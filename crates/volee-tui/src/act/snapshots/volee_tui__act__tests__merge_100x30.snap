@@ -9,8 +9,8 @@ expression: screen(&mut app)
 │   ◆ lead-shop          ◉ │┃  The orders endpoints are documented.                                ┃
 │                          │┃                                                                      ┃
 │ ▾ MISSIONS ───────────── │┃  RISK LOW                                                            ┃
-│   ◆ auth-refactor      ● │┃  · documentation only                                                ┃
-│   ◆ checkout           ◉ │┃                                                                      ┃
+│   ▣ auth-refactor      ● │┃  · documentation only                                                ┃
+│   ▣ checkout           ◉ │┃                                                                      ┃
 │                          │┃  AI REVIEW · an opinion, never a gate                                ┃
 │ ▾╔═ merge docs/orders into main? (docs-api) ══════════════════════════════════════════════════╗  ┃
 │  ║                                                                                            ║  ┃

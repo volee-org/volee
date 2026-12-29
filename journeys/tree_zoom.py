@@ -53,7 +53,10 @@ def launches(agent):
 def card(ui, agent):
     """Where the card of `agent` is: how far its middle is from that of the tree, and its row.
     Or None."""
-    top = re.compile(r"[╭┏][─━] (?:◆ )?" + re.escape(agent.name) + r" [^╮┓]*[╮┓]")
+    # The frame says what it is: double for a lead, square for a mission, light for a worker,
+    # dashes for a session on its own, thick when selected. The word gives way to the name.
+    top = re.compile(r"[╭┏╔┌][─━═╌╍] (?:[◆▣] (?:LEAD |MISSION )?)?" + re.escape(agent.name)
+                     + r" [^╮┓╗┐]*[╮┓╗┐]")
     for row, line in enumerate(C.view(ui)):
         found = top.search(line)
         if found:
@@ -132,7 +135,7 @@ def run(j):
     for name, chief in MISSIONS:
         link(j, people[chief], "mission", "{}-{}".format(j.prefix, name), "--lead", boss.name)
         j.require("the mission {} comes to the tree".format(name),
-                  j.wait(lambda: "◆ " + people[chief].name in view(ui), 30), ui.screen())
+                  j.wait(lambda: re.search("▣ (?:MISSION )?" + re.escape(people[chief].name), view(ui)), 30), ui.screen())
     for label in WORKERS:
         link(j, people[label], "worker", "--mission", j.prefix + "-goal")
     j.require("the nine have a card", j.wait(lambda: None not in cards(ui, people).values(), 60), ui.screen())

@@ -8,10 +8,10 @@ expression: shown
 │   ◆ lead               ○ │┃  mission/search-cart                                shop-api → main  ┃
 │                          │┃                                                                      ┃
 │ ▾ MISSIONS ───────────── │┃  ▸ ● 1  Index the cart lines                   opus medium   20 min  ┃
-│   ◆ checkout-slow      ● │┃    ● 2  Draw the search box                    opus medium   18 min  ┃
-│   ◆ volee 0.25.1       ● │┃  a add an action   V prepare a version   esc back                    ┃
-│   ◆ login-times 3 next ○ │┃                         ▸◆ search-cart  ●                            ┃
-│▸  ◆ search-cart        ● │┃ ┌─────────────────────────────────┤                                  ┃
+│   ▣ checkout-slow      ● │┃    ● 2  Draw the search box                    opus medium   18 min  ┃
+│   ▣ volee 0.25.1       ● │┃  a add an action   V prepare a version   esc back                    ┃
+│   ▣ login-times 3 next ○ │┃                         ▸▣ search-cart  ●                            ┃
+│▸  ▣ search-cart        ● │┃ ┌─────────────────────────────────┤                                  ┃
 │                          │┃ │ ╭─ box ──────────────────────────────────────────────────────────╮ ┃
 │                          │┃ │ │ ○ idle · 3 min                                                 │ ┃
 │                          │┃ │ │ shop-web                                                       │ ┃

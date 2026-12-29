@@ -5,19 +5,19 @@ expression: "screen(&mut app, width, height)"
  VOLEE   ◉ 1 waits for you  api-orders 12 min                                    ✓ 1 finished   3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━┓
-│ ▾ LEADS ──────────────── │┃             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮             ┃
+│ ▾ LEADS ──────────────── │┃             ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗             ┃
 │   ◆ ╔═ settings of volee ═ good practice ═ settings of api-orders ═════════════════════════════════════════════╗     ┃
 │     ║                                                             │                                            ║     ┃
 │ ▾ MI║  FOR EVERYTHING ─────────────────────────────────────────── │ what volee does by itself, for everything  ║     ┃
-│   ◆ ║  ▸ what volee does            ‹ looks after ›   chosen here │                                            ║     ┃
-│   ◆ ║                                                             │ It does what costs you nothing, and tells  ║     ┃
+│   ▣ ║  ▸ what volee does            ‹ looks after ›   chosen here │                                            ║     ┃
+│   ▣ ║                                                             │ It does what costs you nothing, and tells  ║     ┃
 │     ║  THE PRACTICES ──────────────────────────────────────────── │ you in the Journal with how to undo it.    ║     ┃
-│ ▾ ON║    a heavy session              does it          everything │                                            ║s ─╮ ┃
+│ ▾ ON║    a heavy session              does it          everything │                                            ║s ─┐ ┃
 │   ⠋ ║    a model by kind of task      does it          everything │ Example: A report that asks nothing waits  ║   │ ┃
 │   ○ ║    quiet reports                nothing   apart, everything │ for your lead's next turn instead of       ║   │ ┃
 │     ║    a check in each brief        does it          everything │ waking it.                                 ║   │ ┃
 │     ║    agents at once               does it          everything │                                            ║   │ ┃
-│     ║    two agents on one file       always    protects the work │ Whatever you choose, volee never deletes   ║───╯ ┃
+│     ║    two agents on one file       always    protects the work │ Whatever you choose, volee never deletes   ║───┘ ┃
 │     ║    instructions too long        proposes         everything │ work, merges on red or publishes without   ║n ━┓ ┃
 │     ║    the right percentage         shown                a fact │ your yes.                                  ║8% ┃ ┃
 │     ║    a stop by the quota          does it          everything │                                            ║━━━┛ ┃

@@ -26,9 +26,9 @@ expression: "screen(&mut app, width, height)"
 │ branch   feat/orders     │┃                                                                      ┃
 │ changes  +212 −18 ↑3     │┃                                                                      ┃
 │ role     on its own · n… │┃                                                                      ┃
+│ started  outside volee   │┃                                                                      ┃
+│ lead     none · L gives… │┃                                                                      ┃
 │ model    Opus 5.5        │┃                                                                      ┃
 │ ctx      38%             │┃                                                                      ┃
-│ where    a terminal      │┃                                                                      ┃
-│ ◇ cart totals            │┃                                                                      ┃
 ╰ M answer  ↵ open  d diff ╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  LIST   ↵ open  │ M Messages 1  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

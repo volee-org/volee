@@ -9,9 +9,9 @@ expression: "screen(&mut app, size)"
 │▸  ◆ lead-shop                ● │┃                           ┃ ● working · 12 min                                                                               ┃                           ┃
 │                                │┃                           ┃ missions 3  workers 9                                                                            ┃                           ┃
 │ ▾ MISSIONS ─────────────────── │┃                           ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                           ┃
-│   ◆ mission-billing          ● │┃                         ┌───────────────────────────────────────────────────┼─────────────────────────────────────────────────┐                          ┃
-│   ◆ mission-mobile           ● │┃ ╭─ mission-billing ─────────────────────────────╮  ╭─ mission-mobile ──────────────────────────────╮  ╭─ mission-search ──────────────────────────────╮  ┃
-│   ◆ mission-search           ● │┃ │ ● 2 at work                                   │  │ ● 2 at work                                   │  │ ● 2 at work                                   │  ┃
+│   ▣ mission-billing          ● │┃                         ┌───────────────────────────────────────────────────┼─────────────────────────────────────────────────┐                          ┃
+│   ▣ mission-mobile           ● │┃ ╭─ mission-billing ─────────────────────────────╮  ╭─ mission-mobile ──────────────────────────────╮  ╭─ mission-search ──────────────────────────────╮  ┃
+│   ▣ mission-search           ● │┃ │ ● 2 at work                                   │  │ ● 2 at work                                   │  │ ● 2 at work                                   │  ┃
 │                                │┃ │ Coordinates billing                           │  │ Coordinates mobile                            │  │ Coordinates search                            │  ┃
 │ ▾ ON THEIR OWN ─────────────── │┃ │ ● invoices                            working │  │ ● offline-cart                        working │  │ ● index                               working │  ┃
 │   ○ nightly-deps             ○ │┃ │   ◇ reads part 0 of invoices            2 min │  │   ◇ reads part 0 of offline-cart        2 min │  │   ◇ reads part 0 of index               2 min │  ┃

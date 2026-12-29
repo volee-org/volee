@@ -7,7 +7,7 @@ expression: shown
 ┏ Tree  List  v ━ all 5  waits for you 0  at work 2  finished 0  repo…  / ━━━━━┓
 ┃   NAME              STATE        SINCE   WHAT IT DOES             REPOSITORY ┃
 ┃ ▾ ◆ lead-shop       ○ idle       41 min  missions 1  workers 0    shop       ┃
-┃ ╰── ◆ auth-refactor ● working    7 min                            shop-api   ┃
+┃ ╰── ▣ auth-refactor ● working    7 min                            shop-api   ┃
 ┃ ▾ ON THEIR OWN                                                               ┃
 ┃ ├── nightly-deps    ● working    1 h                              shop       ┃
 ┃ ╰── try-ratatui     ○ idle       52 min  Try ratatui widgets on … sandbox    ┃

@@ -5,26 +5,26 @@ expression: "screen(&mut app, width, height)"
  VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  / ━━━━┓
-│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮   ┃
-│   ◆ lead-shop          ◉ │┃   │ missions 2  workers 3                                    38% │   ┃
-│                          │┃   │ shop                                                         │   ┃
-│ ▾ MISSIONS ───────────── │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
-│   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
-│   ◆ checkout           ◉ │┃  ╭─ ◆ auth-refactor ─ ● 7 min ─╮  ┃  ╭─ ◆ checkout ──── ◉ 1 waits ─╮ ┃
+│ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗   ┃
+│   ◆ lead-shop          ◉ │┃   ║ missions 2  workers 3                                    38% ║   ┃
+│                          │┃   ║ shop                                                         ║   ┃
+│ ▾ MISSIONS ───────────── │┃   ╚══════════════════════════════════════════════════════════════╝   ┃
+│   ▣ auth-refactor      ● │┃                                   ┃                                  ┃
+│   ▣ checkout           ◉ │┃  ┌─ ▣ auth-refactor ─ ● 7 min ─┐  ┃  ┌─ ▣ checkout ──── ◉ 1 waits ─┐ ┃
 │                          │┃  │ shop-api                    │┈┈┃┈┈│ Sell more than one thing p… │ ┃
 │ ▾ ON THEIR OWN ───────── │┃  │ ct╔═ ␣ leader ═══════════════════════════════════════════════════╗┃
-│   ● nightly-deps       ● │┃  ╰───║                                                              ║┃
+│   ● nightly-deps       ● │┃  └───║                                                              ║┃
 │   ○ try-ratatui        ○ │┃      ║  a agents…        lead, mission, link, end                   ║┃
-│                          │┃     ╭║  g git…           changes, review, fix, merge                ║┃
-│                          │┃     │║  o open           everything volee knows of it               ║┃
-╰─ ? keys ─────────────────╯┃     │║  u interface…     theme, sound, setup, demo                  ║┃
-╭─ api-orders ─────────────╮┃     ╰║  , settings       who decides, sound, theme (also ,)         ║┃
-│ ◉ permission · 12 min    │┃     ╭║  k keys           every key of this screen (also ?)          ║┃
-│ Bash  pytest             │┃     │║  M Messages       who waits for you, and answering           ║┃
-│ tests/orders -q          │┃     │║  J Journal        what happened, the newest first            ║┃
-│ Run the order tests      │┃     ╰║  W Worktrees      what each one weighs, and tidying          ║┃
-│ repo     shop-api        │┃      ║  H History        the closed missions, and their result      ║┃
-│ branch   feat/orders     │┃      ║  v tree or list   the same agents, as a list                 ║┃
+│                          │┃      ║  g git…           changes, review, fix, merge                ║┃
+│                          │┃     O║  o open           everything volee knows of it               ║┃
+╰─ ? keys ─────────────────╯┃     ╭║  u interface…     theme, sound, setup, demo                  ║┃
+╭─ api-orders ─────────────╮┃     ╎║  , settings       who decides, sound, theme (also ,)         ║┃
+│ ◉ permission · 12 min    │┃     ╎║  k keys           every key of this screen (also ?)          ║┃
+│ Bash  pytest             │┃     ╰║  M Messages       who waits for you, and answering           ║┃
+│ tests/orders -q          │┃     ╭║  J Journal        what happened, the newest first            ║┃
+│ Run the order tests      │┃     ╎║  W Worktrees      what each one weighs, and tidying          ║┃
+│ repo     shop-api        │┃     ╎║  H History        the closed missions, and their result      ║┃
+│ branch   feat/orders     │┃     ╰║  v tree or list   the same agents, as a list                 ║┃
 │ changes  +212 −18 ↑3     │┃      ║  / filter         who the tree shows (also /)                ║┃
 │ mission  checkout        │┃      ║  q quit           the daemon keeps running                   ║┃
 │ role     worker          │┃      ║                                                              ║┃

@@ -5,15 +5,15 @@ expression: "text(&cells(&mut app, 100, 30))"
  VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  / ━━━━┓
-│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮   ┃
-│   ◆ lead-shop       ╔═ theme ══════════════════════════════════════════════╗             38% │   ┃
-│                     ║                                                      ║                 │   ┃
-│ ▾ MISSIONS ─────────║  ▸ Follow the terminal ✓                             ║─────────────────╯   ┃
-│   ◆ auth-refactor   ║    Classic                                           ║                     ┃
-│   ◆ checkout        ║    Catppuccin Latte                                  ║ut ──── ◉ 1 waits ─╮ ┃
+│ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗   ┃
+│   ◆ lead-shop       ╔═ theme ══════════════════════════════════════════════╗             38% ║   ┃
+│                     ║                                                      ║                 ║   ┃
+│ ▾ MISSIONS ─────────║  ▸ Follow the terminal ✓                             ║═════════════════╝   ┃
+│   ▣ auth-refactor   ║    Classic                                           ║                     ┃
+│   ▣ checkout        ║    Catppuccin Latte                                  ║ut ──── ◉ 1 waits ─┐ ┃
 │                     ║    Catppuccin Frappé                                 ║ than one thing p… │ ┃
 │ ▾ ON THEIR OWN ─────║    Catppuccin Macchiato                              ║ 1 finished · …    │ ┃
-│   ● nightly-deps    ║    Catppuccin Mocha                                  ║───────────────────╯ ┃
+│   ● nightly-deps    ║    Catppuccin Mocha                                  ║───────────────────┘ ┃
 │   ○ try-ratatui     ║    Tokyo Night                                       ║r… ━ ◉ permission ━┓ ┃
 │                     ║    Tokyo Night Light                                 ║pytest             ┃ ┃
 │                     ║    Gruvbox Dark                                      ║orders -q          ┃ ┃

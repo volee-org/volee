@@ -440,6 +440,7 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
         .position(|l| match l {
             Line::Agent(id) | Line::Left(id) => Some(id) == app.selected.as_ref(),
             Line::Closed(..) => app.selected.as_deref() == Some(CLOSED),
+            Line::Head(section, ..) => app.selected.as_deref() == Some(section.id()),
             _ => false,
         })
         .unwrap_or(0);
@@ -495,14 +496,21 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 if *folded && *count > 0 {
                     text = format!("{text} {count}");
                 }
-                let x = put(
-                    buffer,
-                    inside.x + 1,
-                    y,
-                    inside.width - 1,
-                    &text,
-                    bold(theme::MAUVE),
-                );
+                // Chosen like a line: the mark of the selection before it, its name lit.
+                let selected = focused && app.selected.as_deref() == Some(section.id());
+                if selected {
+                    put(buffer, inside.x, y, 1, "▸", bold(theme::LAVENDER));
+                }
+                let hue = if selected {
+                    theme::LAVENDER
+                } else {
+                    theme::MAUVE
+                };
+                let x = put(buffer, inside.x + 1, y, inside.width - 1, &text, bold(hue));
+                hits.push((
+                    Rect::new(inside.x, y, inside.width, 1),
+                    section.id().to_owned(),
+                ));
                 for x in x + 1..inside.right().saturating_sub(1) {
                     buffer[(x, y)].set_symbol("─").set_style(fg(theme::FAINT));
                 }
@@ -527,8 +535,9 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 };
                 let selected = Some(id) == app.selected.as_ref();
                 let status = app.status(agent);
-                let lead = app.leads(agent);
-                let mark = if lead { "◆" } else { glyph(app, status) };
+                let sign = cards::role::Role::of(app, agent).sign();
+                let lead = sign.is_some();
+                let mark = sign.unwrap_or_else(|| glyph(app, status));
                 if selected {
                     put(buffer, inside.x, y, 1, "▸", bold(theme::LAVENDER));
                 }

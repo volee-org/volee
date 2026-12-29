@@ -7,7 +7,7 @@ expression: "screen(&mut app, width, height)"
 ┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  / ━━━━━┓
 ┃   NAME                      STATE           SINCE   WHAT IT DOES             ┃
 ┃ ▾ ◆ lead-shop               ◉ 1 waits       41 min  missions 2  workers 3    ┃
-┃ ├─▾ ◆ checkout              ◉ 1 waits       12 min  Sell more than one thin… ┃
+┃ ├─▾ ▣ checkout              ◉ 1 waits       12 min  Sell more than one thin… ┃
 ┃▌│ ├─▾ api-orders            ◉ permission    12 min  Bash: pytest tests/orde… ┃
 ┃ │ │ ├── cart totals         ◇ runs          2 min   Explore                  ┃
 ┃ │ │ ├── watch the build     ◎ runs          4 min   compiling volee-daemon   ┃
@@ -15,7 +15,7 @@ expression: "screen(&mut app, width, height)"
 ┃ │ │ ╰── gate.sh             ▫ runs          30 min  left on its own          ┃
 ┃ │ ├── docs-api              ✓ finished      26 min  Documents the orders en… ┃
 ┃ │ ╰── web-checkout          ● working       3 min   changes CartPage.tsx     ┃
-┃ ╰── ◆ auth-refactor         ● working       7 min                            ┃
+┃ ╰── ▣ auth-refactor         ● working       7 min                            ┃
 ┃ ▾ ON THEIR OWN                                                               ┃
 ┃ ├── nightly-deps            ● working       1 h                              ┃
 ┃ ╰── try-ratatui             ○ idle          52 min  Try ratatui widgets on … ┃

@@ -8,10 +8,10 @@ expression: "screen(&mut app, size)"
 │   ◆ lead-shop          ● │┃ ┃ ● 2 at work                                                      ┃ ┃
 │                          │┃ ┃ Coordinates search                                               ┃ ┃
 │ ▾ MISSIONS ───────────── │┃ ┃ index works, results-page finished, typo-tolerance works.        ┃ ┃
-│   ◆ mission-billing    ● │┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
-│   ◆ mission-docs       ○ │┃ ┌─────────────────────────────────┤                                  ┃
-│   ◆ mission-mobile     ● │┃ │ ╭─ index ────────────────────────────────────────────────────────╮ ┃
-│▸  ◆ mission-search     ● │┃ │ │ ● working · 2 min                                              │ ┃
+│   ▣ mission-billing    ● │┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
+│   ▣ mission-docs       ○ │┃ ┌─────────────────────────────────┤                                  ┃
+│   ▣ mission-mobile     ● │┃ │ ╭─ index ────────────────────────────────────────────────────────╮ ┃
+│▸  ▣ mission-search     ● │┃ │ │ ● working · 2 min                                              │ ┃
 │                          │┃ │ │ Builds the index of search                                     │ ┃
 │                          │┃ │ │ 2 commits, not in main yet.                                    │ ┃
 │                          │┃ │ │ ◇ subagent: reads part 0 of index                        2 min │ ┃

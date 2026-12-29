@@ -11,12 +11,12 @@ expression: "screen(&mut app, size)"
 │   ║     O>   ◉ actions-daemon    4 min  │    AB     ✓ has finished · 6 h                                         ║   ┃
 │   ║     AD   git push origin…           │           +32 −5 · 2 files · 1 commit                                  ║   ┃
 │   ║                                     │                                                                        ║   ┃
-│   ║     O>   ◉ birds-nests      21 min  │ Finished, nobody waits for an answer: 1 commit is not in main. Merge   ║─╮ ┃
+│   ║     O>   ◉ birds-nests      21 min  │ Finished, nobody waits for an answer: 1 commit is not in main. Merge   ║─┐ ┃
 │   ║     BN   Do I keep "The great…      │ it, ask for a correction, keep it for later, or say you saw it.        ║ │ ┃
 │   ║                                     │                                                                        ║ │ ┃
 │   ║   YOUR OPINION · 1                  │    1 Merge it                                                          ║ │ ┃
 │   ║     ->   ◐ shop-design      10 min  │      Its work opens first: there, m asks, then merges into main.       ║ │ ┃
-│   ║     SD   The cover of the page      │                                                                        ║─╯ ┃
+│   ║     SD   The cover of the page      │                                                                        ║─┘ ┃
 │   ║                                     │    2 Read the change                                                   ║━┓ ┃
 │   ║   FINISHED · 2                      │      It opens here. Nothing changes.                                   ║ ┃ ┃
 │   ║   nobody waits for an answer        │                                                                        ║ ┃ ┃

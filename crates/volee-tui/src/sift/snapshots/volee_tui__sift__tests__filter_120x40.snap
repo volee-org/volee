@@ -5,19 +5,19 @@ expression: shown
  VOLEE   ◉ 1 waits for you  api-orders 12 min                                    ✓ 1 finished   3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━┓
-│ ▾ LEADS ──────────────── │┃             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮             ┃
-│   ◆ lead-shop          ◉ │┃             │ missions 2  workers 3                                        │             ┃
-│                          │┃             │ shop                                                         │             ┃
-│ ▾ MISSIONS ───────────── │┃             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │             ┃
-│   ◆ auth-refactor      ● │┃             │ Opus 5.5                                                     │             ┃
-│   ◆ checkout           ◉ │┃             ╰──────────────────────────────────────────────────────────────╯             ┃
+│ ▾ LEADS ──────────────── │┃             ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗             ┃
+│   ◆ lead-shop          ◉ │┃             ║ missions 2  workers 3                                        ║             ┃
+│                          │┃             ║ shop                                                         ║             ┃
+│ ▾ MISSIONS ───────────── │┃             ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║             ┃
+│   ▣ auth-refactor      ● │┃             ║ Opus 5.5                                                     ║             ┃
+│   ▣ checkout           ◉ │┃             ╚══════════════════════════════════════════════════════════════╝             ┃
 │                          │┃                                             ┃                                            ┃
-│ ▾ ON THEIR OWN ───────── │┃  ╭╔═ filter ═════════════════════════════════════════════╗ut ─────── ◉ 1 worker waits ─╮ ┃
+│ ▾ ON THEIR OWN ───────── │┃  ┌╔═ filter ═════════════════════════════════════════════╗N checkout ────── ◉ 1 waits ─┐ ┃
 │   ● nightly-deps       ● │┃  │║                                                      ║ than one thing per cart     │ ┃
 │   ○ try-ratatui        ○ │┃  │║  / ▏ a word, or ↑↓                                   ║ 1 finished · 1 working      │ ┃
 │                          │┃  │║                                                      ║ shop-docs, shop-web         │ ┃
-│                          │┃  ╰║  ▌ everything                                     8  ║▱▱▱ 38%                      │ ┃
-│                          │┃   ║    waits for you                                  1  ║─────────────────────────────╯ ┃
+│                          │┃  └║  ▌ everything                                     8  ║▱▱▱ 38%                      │ ┃
+│                          │┃   ║    waits for you                                  1  ║─────────────────────────────┘ ┃
 │                          │┃   ║    at work                                        3  ║rders ━━━━━ ▷2 ◉ permission ━┓ ┃
 │                          │┃   ║    finished                                       1  ║pytest tests/orders -q       ┃ ┃
 │                          │┃   ║    opinion                                        0  ║18 ↑3                    38% ┃ ┃
@@ -31,7 +31,7 @@ expression: shown
 │ ◉ permission · 12 min    │┃   ║  ↵ keep   ↑↓ choose   esc as it was                  ║▰▱▱▱▱▱ 38%                   │ ┃
 │ Bash  pytest             │┃   ║                                                      ║─────────────────────────────╯ ┃
 │ tests/orders -q          │┃   ╚══════════════════════════════════════════════════════╝heckout ─ ● working · 3 min ─╮ ┃
-│ Run the order tests      │┃                                                 •┈│ changes CartPage.tsx               │ ┃
+│ Run the order tests      │┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯      •┈│ changes CartPage.tsx               │ ┃
 │ repo     shop-api        │┃                                                   │ +96 −4 ↑1                      22% │ ┃
 │ branch   feat/orders     │┃                                                   │ Rebuilds the checkout page         │ ┃
 │ changes  +212 −18 ↑3     │┃                                                   │ feat/checkout                      │ ┃

@@ -8,8 +8,8 @@ expression: "screen(&mut app, size)"
 │▸  ◆ lead               ◉ │┃ ┃ ◉ 1 waits · 3 min                                                                    ┃ ┃
 │                          │┃ ┃ missions 2  workers 8                                                                ┃ ┃
 │ ▾ MISSIONS ───────────── │┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
-│   ◆ cart               ◉ │┃                      ┌──────────────────────┴─────────────────────┐                      ┃
-│   ◆ search             ● │┃ ╭─ cart ──────────────────────────────────╮  ╭─ search ────────────────────────────────╮ ┃
+│   ▣ cart               ◉ │┃                      ┌──────────────────────┴─────────────────────┐                      ┃
+│   ▣ search             ● │┃ ╭─ cart ──────────────────────────────────╮  ╭─ search ────────────────────────────────╮ ┃
 │                          │┃ │ ◉ 1 waits · 6 min                       │  │ ● 3 at work                             │ ┃
 │                          │┃ │ Make the cart of the shop fast.         │  │ Make the search of the shop fast.       │ ┃
 │                          │┃ │ Last said: Two parts are left.          │  │ Last said: Two parts are left.          │ ┃

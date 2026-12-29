@@ -11,12 +11,12 @@ expression: "screen(&mut app, size)"
 │   ║     O>   ◉ actions-daemon    4 min  │    SD     ◐ asks your opinion, and goes on · 10 min                    ║   ┃
 │   ║     AD   git push origin…           │                                                                        ║   ┃
 │   ║                                     │                                                                        ║   ┃
-│   ║     O>   ◉ birds-nests      21 min  │ Which of the two covers do you prefer?                                 ║─╮ ┃
+│   ║     O>   ◉ birds-nests      21 min  │ Which of the two covers do you prefer?                                 ║─┐ ┃
 │   ║     BN   Do I keep "The great…      │                                                                        ║ │ ┃
 │   ║                                     │ e  https://example.com/covers                                          ║ │ ┃
 │   ║   YOUR OPINION · 1                  │                                                                        ║ │ ┃
 │   ║  ▌  ->   ◐ shop-design      10 min  │    1 The oak                                                           ║ │ ┃
-│   ║  ▌  SD   The cover of the page      │                                                                        ║─╯ ┃
+│   ║  ▌  SD   The cover of the page      │                                                                        ║─┘ ┃
 │   ║                                     │    2 The birch                                                         ║━┓ ┃
 │   ║   FINISHED · 2                      │                                                                        ║ ┃ ┃
 │   ║   nobody waits for an answer        │    i answer in your own words                                          ║ ┃ ┃

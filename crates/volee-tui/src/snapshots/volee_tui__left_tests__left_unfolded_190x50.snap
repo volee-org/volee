@@ -5,11 +5,11 @@ expression: shown
  VOLEE   ✓ nothing waits for you                                                                                                                                       2 at work · 1 mission
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 4  waits for you 0  at work 2  finished 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead-shop ────────────────────────────── ○ idle · 41 min ─╮                                             ┃
-│   ◆ lead-shop                ○ │┃                                             │ missions 1  workers 0                                        │                                             ┃
+│ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead-shop ═════════════════════════ ○ idle · 41 min ═╗                                             ┃
+│   ◆ lead-shop                ○ │┃                                             ║ missions 1  workers 0                                        ║                                             ┃
 │                ╔═ Worktrees ═ M Messages ═ J Journal ═ H History ═════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                ┃
 │ ▾ MISSIONS ────║  1 worktree                                                                                                                                              ║                ┃
-│   ◆ auth-refact║    ▾ left by checkout                                                                                                                                    ║                ┃
+│   ▣ auth-refact║    ▾ left by checkout                                                                                                                                    ║                ┃
 │                ║      shop-web                                                                                                                                            ║                ┃
 │ ▾ ON THEIR OWN ║    ▸ feat/checkout                        ↑2           no proof that its work landed                                                                     ║                ┃
 │   ● nightly-dep║                                                                                                                                                          ║                ┃
@@ -42,10 +42,10 @@ expression: shown
 │ repo     sandbo║                                                                                                                                                          ║                ┃
 │ branch   main  ║                                                                                                                                                          ║                ┃
 │ role     on its║                                                                                                                                                          ║                ┃
-│ ctx      ?     ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                ┃
-│ where    a term║  /work/shop-web                                                                                                                                          ║                ┃
-│                ║  against main                                                                                                                                            ║                ┃
-│                ║  no proof that its work landed                                                                                                                           ║                ┃
+│ started  outsid║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                ┃
+│ lead     none ·║  /work/shop-web                                                                                                                                          ║                ┃
+│ ctx      ?     ║  against main                                                                                                                                            ║                ┃
+│ where    a term║  no proof that its work landed                                                                                                                           ║                ┃
 │                ╚═ ↵ all of it   d diff   s set aside   p prepare   / filter ══════════════════════════════════════════════════════════════════════════════════════════════╝                ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃

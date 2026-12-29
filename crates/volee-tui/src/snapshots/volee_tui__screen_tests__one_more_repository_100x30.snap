@@ -10,10 +10,10 @@ expression: shown
 │   ║    what                                                                                  ║   ┃
 │ ▾ ║    repositories +4  [ ] sandbox  [x] one  + a path                                       ║   ┃
 │   ║  ▸ path         ▏                                                                        ║   ┃
-│   ║    name                                                                                  ║─╮ ┃
+│   ║    name                                                                                  ║─┐ ┃
 │   ║    agents       ‹ a coordinator ›   it starts one agent per action                       ║ │ ┃
 │ ▾ ║    under        ‹ nobody ›                                                               ║ │ ┃
-│   ║    coordinator  ‹ opus ›   best: coordinates a mission                                   ║─╯ ┃
+│   ║    coordinator  ‹ opus ›   best: coordinates a mission                                   ║─┘ ┃
 │   ║    effort       ‹ medium ›                                                               ║━┓ ┃
 │   ║    its agents   ‹ sonnet ›                                                               ║ ┃ ┃
 │   ║    their effort ‹ medium ›                                                               ║ ┃ ┃

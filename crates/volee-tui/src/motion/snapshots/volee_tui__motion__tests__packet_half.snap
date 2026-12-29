@@ -5,37 +5,37 @@ expression: text(&buffer)
  VOLEE   ✓ 1 finished                                                                                                                                                 4 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 4  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead-shop ────────────────────────────── ○ idle · 41 min ─╮                                             ┃
-│   ◆ lead-shop                ○ │┃                                             │ missions 2  workers 3                                        │                                             ┃
-│                                │┃                                             │ shop                                                         │                                             ┃
-│ ▾ MISSIONS ─────────────────── │┃                                             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                             ┃
-│   ◆ auth-refactor            ⠏ │┃                                             │ Opus 5.5                                                     │                                             ┃
-│   ◆ checkout                 ⠏ │┃                                             ╰──────────────────────────────────────────────────────────────╯                                             ┃
+│ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead-shop ═════════════════════════ ○ idle · 41 min ═╗                                             ┃
+│   ◆ lead-shop                ○ │┃                                             ║ missions 2  workers 3                                        ║                                             ┃
+│                                │┃                                             ║ shop                                                         ║                                             ┃
+│ ▾ MISSIONS ─────────────────── │┃                                             ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                             ┃
+│   ▣ auth-refactor            ⠏ │┃                                             ║ Opus 5.5                                                     ║                                             ┃
+│   ▣ checkout                 ⠏ │┃                                             ╚══════════════════════════════════════════════════════════════╝                                             ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │ ▾ ON THEIR OWN ─────────────── │┃                                                                             •                                                                            ┃
 │   ⠏ nightly-deps             ⠏ │┃                                                                             ┃                                                                            ┃
 │   ○ try-ratatui              ○ │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
-│                                │┃                                       ╭─ ◆ auth-refactor ──── ⠏ working ─╮  ┃  ╭─ ◆ checkout ─────── ⠏ 2 at work ─╮   ┏━ api-orders ━━━━ ▷1 ⠏ working ━┓ ┃
+│                                │┃                                       ┌─ ▣ auth-refactor ──── ⠏ working ─┐  ┃  ┌─ ▣ checkout ─────── ⠏ 2 at work ─┐   ┏━ api-orders ━━━━ ▷1 ⠏ working ━┓ ┃
 │                                │┃                                       │ shop-api                         │┈┈•┈┈│ Sell more than one thing per     │•●┈┃ +212 −18 ↑3                    ┃ ┃
 │                                │┃                                       │ ctx ▰▰▰▱▱▱▱▱ 38%                 │     │ cart                             │ ┊ ┃ Builds the orders API behind … ┃ ┃
 │                                │┃                                       │ Opus 5.5                         │     │ 1 finished · 2 working           │ ┊ ┃ feat/orders                    ┃ ┃
-│                                │┃                                       ╰──────────────────────────────────╯     │ shop-api, shop-docs, shop-web    │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
+│                                │┃                                       └──────────────────────────────────┘     │ shop-api, shop-docs, shop-web    │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
 │                                │┃                                                                                │ ctx ▰▰▰▱▱▱▱▱ 38%                 │ ● ┃ Opus 5.5                       ┃ ┃
 │                                │┃                                                                                │ Opus 5.5                         │ • ┗━ + zoom · o detail · ↵ open ━━━┛ ┃
-│                                │┃                                                                                ╰──────────────────────────────────╯ ·   ◆ cart totals             2 min  ┃
+│                                │┃                                                                                └──────────────────────────────────┘ ·   ◆ cart totals             2 min  ┃
 │                                │┃                                                                                                                     ┊   ◎ watch the build         4 min  ┃
 │                                │┃                                                                                                                     ┊   ▶ cargo test --workspace  5 min  ┃
 │                                │┃                                                                                                                     ┊                                    ┃
 │                                │┃                                                                                                                     ┊ ╭─ docs-api ──────── ✓ finished ─╮ ┃
-│                                │┃    ╭─ nightly-deps ───── ⠏ working ─╮   ╭─ try-ratatui ───────── ○ idle ─╮                                          •┈│ +40 −0 ↑1                      │ ┃
-│                                │┃    │ deps                           │   │ Try ratatui widgets on a       │                                          • │ Documents the orders endpoints │ ┃
-│                                │┃    │ ctx ▰▰▰▱▱▱▱▱ 38%               │   │ scratch project                │                                          ┊ │ docs/orders                    │ ┃
-│                                │┃    │ Opus 5.5                       │   │ main                           │                                          ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
-│                                │┃    ╰────────────────────────────────╯   ╰────────────────────────────────╯                                          ┊ │ Haiku 4.5                      │ ┃
-│                                │┃                                                                                                                     ┊ ╰────────────────────────────────╯ ┃
-│                                │┃                                                                                                                     ┊                                    ┃
+│                                │┃                                                                                                                     •┈│ +40 −0 ↑1                      │ ┃
+│                                │┃    On their own ──────────────────────────────────────────────────────────                                          • │ Documents the orders endpoints │ ┃
+│                                │┃    ╭╌ nightly-deps ╌╌╌╌╌ ⠏ working ╌╮   ╭╌ try-ratatui ╌╌╌╌╌╌╌╌╌ ○ idle ╌╮                                          ┊ │ docs/orders                    │ ┃
+│                                │┃    ╎ deps                           ╎   ╎ Try ratatui widgets on a       ╎                                          ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
+│                                │┃    ╎ ctx ▰▰▰▱▱▱▱▱ 38%               ╎   ╎ scratch project                ╎                                          ┊ │ Haiku 4.5                      │ ┃
+│                                │┃    ╎ Opus 5.5                       ╎   ╎ main                           ╎                                          ┊ ╰────────────────────────────────╯ ┃
+│                                │┃    ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯   ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯                                          ┊                                    ┃
 ╰─ ? keys ───────────────────────╯┃                                                                                                                     •                                    ┃
 ╭─ api-orders ───────────────────╮┃                                                                                                                     ┊                                    ┃
 │ ⠏ working · 12 min             │┃                                                                                                                     ┊                                    ┃

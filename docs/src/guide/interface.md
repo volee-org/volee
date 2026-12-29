@@ -23,7 +23,8 @@ as it was ([ADR 0071](../adr/0071-the-tree-is-the-only-screen.md)).
   under a mission is reached through the mission in the tree). A yellow `◐` on the left
   of the state, here and in the list, says that the agent would like
   [your opinion](decisions.md#for-you), or, here, one under it. `←` and `→` fold a section: it then says `◉` when
-  it hides one that waits for you, else `◐`.
+  it hides one that waits for you, else `◐`. The heading of a section is a line like another:
+  `←` on an agent goes to it, `→` or `↵` on it opens the section again, and a click on it turns it.
   Under 100 columns it is a panel over the tree, opened with `tab`.
 - **Under the rail**, always in the same place: what the selected agent asks, or the few
   facts volee has on it. Without a rail, its card says it.
@@ -356,6 +357,28 @@ sign of work: `1 finished · 1 working` when it has no coordinator, or `1 finish
 short; `3 at work` when its coordinator has finished its own turn, or `finished · 3 at work` where
 there is room.
 
+**What a card is** is said three times, none of them by a colour, which stays for the state
+and for the agent:
+
+| | Sign and word | Frame | Selected |
+| --- | --- | --- | --- |
+| A lead | `◆ LEAD` | double, and the widest card | double still, in the colour of the selection |
+| A mission | `▣ MISSION` | single, square corners | thick |
+| A worker | none | light, round corners | thick |
+| A session on its own | none | dashes, linked to nothing | thick dashes |
+
+When the card is narrow the word leaves before the name is cut, and the sign stays. The same
+signs are before the names in the rail, in the list and on the overview.
+
+**What nobody leads is set apart.** When there is a lead, the missions it does not lead are
+under a quiet heading, `Without a lead`, below its own, and the sessions nobody started from
+volee are under `On their own`, with a blank row above when rows are free. Nothing links them
+to the trunk, on purpose: the detail of one says who started it, and `lead  none · L gives it one`.
+
+**The head of its bird** is at the start of the first line of a card, in the colours the agent
+has on the oak and in Messages. It is three characters, never moves and says nothing of the
+state. It is not drawn without true colours, nor on a card too narrow for it.
+
 **With several leads**, the selection says whose mission is whose. Select a lead, and its missions
 and their agents light up. Select an agent, and its way up to its lead does.
 
@@ -397,8 +420,8 @@ them, then the sessions ON THEIR OWN. Only the name moves with the depth: every 
 is at the same place on every row.
 
 There is no column for the role. It is read where the row is: under which lead, under which
-mission, or under ON THEIR OWN. `◆` is before the name of what leads, a lead or a mission,
-and the detail of the selected row says its role in words.
+mission, or under ON THEIR OWN. `◆` is before the name of a lead and `▣` before the name of a
+mission, as on the cards, and the detail of the selected row says its role in words.
 
 - `s` changes the order, and the lower edge of the frame says which one: most urgent first,
   latest first (whose state changed last), by name. It orders neighbours only, so a family

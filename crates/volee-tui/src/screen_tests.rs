@@ -287,6 +287,9 @@ fn arrows_follow_the_links_of_the_cards_and_tab_changes_zone() {
     press(&mut app, &[KeyCode::Right]);
     assert_eq!(app.selected.as_deref(), Some("api-orders"));
     press(&mut app, &[KeyCode::Tab, KeyCode::Char('g')]);
+    let heading = crate::app::Section::Leads.id();
+    assert_eq!(app.selected.as_deref(), Some(heading), "the rail");
+    press(&mut app, &[KeyCode::Char('j')]);
     assert_eq!(app.selected.as_deref(), Some("lead-shop"), "the rail");
 }
 

@@ -9,8 +9,8 @@ expression: "screen(&mut app, width, height)"
 │   ◆ lead-shop║  ▸ cargo test --workspace  ● 5 min                                                                                                                           ║              ┃
 │              ║    watch the build  ● 4 min                                                                                                                                  ║              ┃
 │ ▾ MISSIONS ──║    cart totals  ● 2 min                                                                                                                                      ║              ┃
-│   ◆ auth-refa║    pytest orders  ✓ 3 min                                                                                                                                    ║              ┃
-│   ◆ checkout ║    npm run lint  ✗ 19 min                                                                                                                                    ║              ┃
+│   ▣ auth-refa║    pytest orders  ✓ 3 min                                                                                                                                    ║              ┃
+│   ▣ checkout ║    npm run lint  ✗ 19 min                                                                                                                                    ║              ┃
 │              ║    2 of 8                                                                                                                                                    ║              ┃
 │ ▾ ON THEIR OW║                                                                                                                                                              ║              ┃
 │   ● nightly-d║  $ cargo test --workspace                                                                                                                                    ║              ┃

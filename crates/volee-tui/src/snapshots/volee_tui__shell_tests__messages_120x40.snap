@@ -12,12 +12,12 @@ expression: shown
 │   ║     O>   ◉ try-ratatui      12 min  │    AO     ◉ asks you a permission · 12 min                             ║   ┃
 │   ║     TR   Bash: pytest…              │           its terminal asks too: the first answer wins                 ║   ┃
 │   ║                                     │                                                                        ║   ┃
-│ ▾ ║  ▌  O>   ◉ api-orders       12 min  │ It wants to run this command:                                          ║─╮ ┃
+│ ▾ ║  ▌  O>   ◉ api-orders       12 min  │ It wants to run this command:                                          ║─┐ ┃
 │   ║  ▌  AO   Bash: pytest…              │                                                                        ║ │ ┃
 │   ║                                     │  $ pytest tests/orders -q                                              ║ │ ┃
 │   ║     O>   ◉ web-checkout     12 min  │                                                                        ║ │ ┃
 │   ║     WC   Bash: pytest…              │ Run the order tests                                                    ║ │ ┃
-│   ║                                     │                                                                        ║─╯ ┃
+│   ║                                     │                                                                        ║─┘ ┃
 │   ║   FINISHED · 1                      │    1 Allow, this time only                                             ║━┓ ┃
 │   ║   nobody waits for an answer        │                                                                        ║ ┃ ┃
 │   ║     ^>   ✓ docs-api         26 min  │    2 Deny                                                              ║ ┃ ┃

@@ -145,9 +145,39 @@ impl Slot<'_> {
     }
 }
 
+/// Why some cards are set apart from those that hang from the trunk: nothing
+/// links them, and without a word it reads as a link that is missing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Apart {
+    /// Missions nobody leads.
+    NoLead,
+    /// Sessions nothing is above.
+    Alone,
+}
+
+impl Apart {
+    pub(crate) fn words(self) -> &'static str {
+        match self {
+            Self::NoLead => "Without a lead",
+            Self::Alone => "On their own",
+        }
+    }
+}
+
+/// The quiet line over the cards that are set apart, on its own row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Heading {
+    pub(crate) what: Apart,
+    pub(crate) x: i32,
+    pub(crate) y: i32,
+    pub(crate) width: i32,
+}
+
 /// Where everything goes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Plan<'a> {
+    /// What is said over the cards nothing links, each over the first of them.
+    pub(crate) headings: Vec<Heading>,
     /// The crown, then the left side and the right one, each from the top.
     pub(crate) slots: Vec<Slot<'a>>,
     /// The cells of the trunk, and those that join several leads to it, row by

@@ -8,7 +8,7 @@ expression: shown
 │   ◆ lead                     ○ │┃                                ┏━ cart ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓                                ┃
 │                                │┃                                ┃ ● 1 at work                                                                                      ┃                                ┃
 │ ▾ MISSIONS ─────────────────── │┃                                ┃ Make the cart of 0.27.0 fast on a slow network.                                                  ┃                                ┃
-│▸  ◆ cart                     ● │┃                                ┃ Last said: The two halves work together. The page of the orders comes next, once cart-tests      ┃                                ┃
+│▸  ▣ cart                     ● │┃                                ┃ Last said: The two halves work together. The page of the orders comes next, once cart-tests      ┃                                ┃
 │                                │┃                                ┃ knows the currency.                                                                              ┃                                ┃
 │                                │┃                                ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                ┃
 │                                │┃                                                                                  │                                                                                 ┃

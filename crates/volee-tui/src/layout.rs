@@ -8,7 +8,7 @@ use volee_proto::ui::{Place, UiAgent};
 use crate::app::App;
 use crate::draw::zoom;
 use crate::tree;
-use crate::trunk::{Point, Way};
+use crate::trunk::{Apart, Heading, Point, Way};
 use crate::zoom::Level;
 
 /// How an agent is drawn.
@@ -72,12 +72,18 @@ impl Node<'_> {
 pub(crate) struct Plan<'a> {
     pub(crate) nodes: Vec<Node<'a>>,
     pub(crate) height: i32,
+    /// What is said over the lines nothing links, as over the cards.
+    pub(crate) headings: Vec<Heading>,
 }
 
 impl<'a> Plan<'a> {
     fn of(nodes: Vec<Node<'a>>) -> Self {
         let height = nodes.iter().map(Node::end).max().unwrap_or(0);
-        Self { nodes, height }
+        Self {
+            nodes,
+            height,
+            headings: Vec::new(),
+        }
     }
 
     pub(crate) fn find(&self, id: &str) -> Option<&Node<'a>> {
@@ -170,12 +176,44 @@ pub(crate) fn lines(app: &App, width: i32) -> Plan<'_> {
         single || agent.place == Place::Lead || !tree::children(app, agent).is_empty()
     };
     let (trees, alone): (Vec<&UiAgent>, Vec<&UiAgent>) = roots.into_iter().partition(heads);
-    let mut blocks: Vec<Vec<Node>> = trees.iter().map(|root| block(app, root, width)).collect();
-    blocks.push(grid(app, &alone, width));
+    // Under a lead, what nothing links is set apart and says why, as on the cards:
+    // the missions nobody leads, with their workers or not, then the sessions on
+    // their own.
+    let led = trees.iter().any(|root| root.place == Place::Lead);
+    let (above, unled): (Vec<&UiAgent>, Vec<&UiAgent>) = trees
+        .into_iter()
+        .partition(|root| !led || root.place == Place::Lead);
+    let (single, alone): (Vec<&UiAgent>, Vec<&UiAgent>) = alone
+        .into_iter()
+        .partition(|agent| led && app.is_mission(agent));
+    let heading = |what: Apart, first: bool| (led && first).then_some(what);
+    let mut blocks: Vec<(Option<Apart>, Vec<Node>)> = Vec::new();
+    blocks.extend(above.iter().map(|root| (None, block(app, root, width))));
+    for root in &unled {
+        let first = !blocks.iter().any(|(what, _)| what.is_some());
+        blocks.push((heading(Apart::NoLead, first), block(app, root, width)));
+    }
+    if !single.is_empty() {
+        let first = !blocks.iter().any(|(what, _)| what.is_some());
+        blocks.push((heading(Apart::NoLead, first), grid(app, &single, width)));
+    }
+    if !alone.is_empty() {
+        blocks.push((heading(Apart::Alone, true), grid(app, &alone, width)));
+    }
     let mut nodes: Vec<Node> = Vec::new();
-    for mut block in blocks {
+    let mut headings = Vec::new();
+    for (what, mut block) in blocks {
         // A blank line before the next lead.
-        let down = nodes.iter().map(|n| n.end() + 1).max().unwrap_or(0);
+        let mut down = nodes.iter().map(|n| n.end() + 1).max().unwrap_or(0);
+        if let Some(what) = what.filter(|_| !block.is_empty()) {
+            headings.push(Heading {
+                what,
+                x: 1,
+                y: down,
+                width: (width - 2).max(0),
+            });
+            down += 1;
+        }
         let bands = nodes.iter().map(|n| n.band + 1).max().unwrap_or(0);
         for node in &mut block {
             node.y += down;
@@ -186,7 +224,10 @@ pub(crate) fn lines(app: &App, width: i32) -> Plan<'_> {
         }
         nodes.append(&mut block);
     }
-    Plan::of(nodes)
+    Plan {
+        headings,
+        ..Plan::of(nodes)
+    }
 }
 
 /// One tree: the missions side by side in as many rows as needed, the workers of

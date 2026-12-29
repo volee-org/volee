@@ -5,12 +5,12 @@ expression: drawn
  VOLEE   ◉ 1 waits for you  api-orders 12 min                                    ✓ 1 finished   3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━┓
-│ ▾ LEADS ──────────────── │┃                                      ◆ checkout  ◉                                       ┃
+│ ▾ LEADS ──────────────── │┃                                      ▣ checkout  ◉                                       ┃
 │   ◆ lead-shop          ◉ │┃                                             │                                            ┃
 │                          │┃         ┏━ api-orders ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓         ┃
 │ ▾ MISSIONS ───────────── │┃         ┃ ◉ permission · 12 min                                                ┃         ┃
-│   ◆ auth-refactor      ● │┃         ┃ Builds the orders API behind the cart                                ┃         ┃
-│   ◆ checkout           ◉ │┃         ┃ Waits for you to allow a command.                                    ┃         ┃
+│   ▣ auth-refactor      ● │┃         ┃ Builds the orders API behind the cart                                ┃         ┃
+│   ▣ checkout           ◉ │┃         ┃ Waits for you to allow a command.                                    ┃         ┃
 │                          │┃         ┃ 3 commits, not in main yet.                                          ┃         ┃
 │ ▾ ON THEIR OWN ───────── │┃         ┃ ◇ subagent: cart totals                                        2 min ┃         ┃
 │   ● nightly-deps       ● │┃         ┃ ◎ monitor: watch the build                                     4 min ┃         ┃

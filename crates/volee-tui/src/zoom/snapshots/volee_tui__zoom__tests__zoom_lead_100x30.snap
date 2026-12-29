@@ -9,9 +9,9 @@ expression: "screen(&mut app, size)"
 │▸  ◆ lead-shop          ● │┃ ┃ ● working · 12 min                                               ┃ ┃
 │                          │┃ ┃ missions 3  workers 9                                            ┃ ┃
 │ ▾ MISSIONS ───────────── │┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
-│   ◆ mission-billing    ● │┃ ┌─────────────────────────────────┤                                  ┃
-│   ◆ mission-mobile     ● │┃ │ ╭─ mission-billing ──────────────────────────────────────────────╮ ┃
-│   ◆ mission-search     ● │┃ │ │ ● 2 at work                                                    │ ┃
+│   ▣ mission-billing    ● │┃ ┌─────────────────────────────────┤                                  ┃
+│   ▣ mission-mobile     ● │┃ │ ╭─ mission-billing ──────────────────────────────────────────────╮ ┃
+│   ▣ mission-search     ● │┃ │ │ ● 2 at work                                                    │ ┃
 │                          │┃ │ │ Coordinates billing                                            │ ┃
 │ ▾ ON THEIR OWN ───────── │┃ │ │ ● invoices                                             working │ ┃
 │   ○ nightly-deps       ○ │┃ │ │ ● receipts                                             working │ ┃

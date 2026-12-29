@@ -9,9 +9,9 @@ expression: "small(&mut app, 80, 24)"
 ┃  ║  CUT · resumed with a                                                  ║  ┃
 ┃  ║  ▸ worker api · refunds                                                ║  ┃
 ┃  ║      the machine stopped, 2 h ago                                      ║  ┃
-┃  ║    coordinator refunds                                                 ║╮ ┃
+┃  ║    coordinator refunds                                                 ║┐ ┃
 ┃  ║      the machine stopped, 2 h ago                                      ║│ ┃
-┃  ║                                                                        ║╯ ┃
+┃  ║                                                                        ║┘ ┃
 ┃  ║  YOU CHOOSE · volee cannot tell that it was cut                        ║┓ ┃
 ┃  ║    worker docs · refunds                                               ║┃ ┃
 ┃  ║      you or its terminal ended it, 2 h ago                             ║┛ ┃

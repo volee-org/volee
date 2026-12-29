@@ -7,9 +7,9 @@ expression: shown
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 5  waits for you 0  at work 2  finished 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃   NAME              STATE        SINCE   WHAT IT DOES                                          REPOSITORY CHANGES         BRANCH          CTX  MODEL     ┃
 │   ◆ lead-shop                ○ │┃ ▾ ◆ lead-shop       ○ idle       41 min  missions 1  workers 0                                 shop                       main            38%  Opus 5.5  ┃
-│                                │┃ ╰── ◆ auth-refactor ● working    7 min                                                         shop-api                   main            38%  Opus 5.5  ┃
+│                                │┃ ╰── ▣ auth-refactor ● working    7 min                                                         shop-api                   main            38%  Opus 5.5  ┃
 │ ▾ MISSIONS ─────────────────── │┃ ▾ ON THEIR OWN                                                                                                                                           ┃
-│   ◆ auth-refactor            ● │┃ ├── nightly-deps    ● working    1 h                                                           shop                       deps            38%  Opus 5.5  ┃
+│   ▣ auth-refactor            ● │┃ ├── nightly-deps    ● working    1 h                                                           shop                       deps            38%  Opus 5.5  ┃
 │   ▾ former leads (1)           │┃ ╰── try-ratatui     ○ idle       52 min  Try ratatui widgets on a scratch project              sandbox                    main            ?              ┃
 │     lead-developer (gone)      │┃ ▾ FORMER LEADS                                                                                                                                           ┃
 │▸    ◌ web-checkout           ○ │┃▌╰── web-checkout    ◌ ended      3 min   left by the former lead lead-developer                shop-web   +96 −4 ↑1       feat/checkout   22%  Opus 5.5  ┃
@@ -44,10 +44,10 @@ expression: shown
 │ changes  +96 −4 ↑1             │┃                                                                                                                                                          ┃
 │ left by  the former lead lead… │┃                                                                                                                                                          ┃
 │ role     worker                │┃                                                                                                                                                          ┃
+│ started  outside volee         │┃                                                                                                                                                          ┃
+│ lead     none · L gives it one │┃                                                                                                                                                          ┃
 │ model    Opus 5.5              │┃                                                                                                                                                          ┃
 │ ctx      22%                   │┃                                                                                                                                                          ┃
-│                                │┃                                                                                                                                                          ┃
-│                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 ╰ d diff  o detail ──────────────╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛

@@ -50,6 +50,22 @@ pub enum Section {
 impl Section {
     pub(crate) const ALL: [Self; 4] = [Self::Leads, Self::Missions, Self::Before, Self::Own];
 
+    /// What is selected on the heading of the section in the rail: no session id
+    /// looks like this.
+    pub(crate) fn id(self) -> &'static str {
+        match self {
+            Self::Leads => "\u{1}section-leads",
+            Self::Missions => "\u{1}section-missions",
+            Self::Before => "\u{1}section-before",
+            Self::Own => "\u{1}section-own",
+        }
+    }
+
+    /// The section whose heading `id` is.
+    pub(crate) fn headed(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|section| section.id() == id)
+    }
+
     pub(crate) fn title(self) -> &'static str {
         match self {
             Self::Leads => "LEADS",
@@ -678,6 +694,11 @@ impl App {
     /// one takes it, of those `around` it first.
     fn keep_a_selection(&mut self, around: &[String]) {
         if self.selected_agent().is_some_and(|a| self.stands(a)) {
+            return;
+        }
+        // The heading of a section, while the keys are in the rail.
+        let on_rail = self.zone == Zone::Rail || self.overlay == Some(Overlay::Rail);
+        if on_rail && self.on_a_section() {
             return;
         }
         let listed = self.urgent();
@@ -1333,11 +1354,17 @@ impl App {
     fn rail_ids(&self) -> Vec<String> {
         let mut ids = Vec::new();
         for section in Section::ALL {
+            let closed = self.closed_missions();
+            let agents = self.section(section);
+            if agents.is_empty() && (section != Section::Missions || closed.is_empty()) {
+                continue;
+            }
+            // Its heading is a line like another: a folded section is reached again.
+            ids.push(section.id().to_owned());
             if self.folded.contains(&section) {
                 continue;
             }
-            ids.extend(self.section(section).iter().map(|a| a.session_id.clone()));
-            let closed = self.closed_missions();
+            ids.extend(agents.iter().map(|a| a.session_id.clone()));
             if section == Section::Missions && !closed.is_empty() {
                 ids.push(CLOSED.to_owned());
                 if self.closed_unfolded() {
@@ -1430,17 +1457,48 @@ impl App {
                 self.open_closed(key == KeyCode::Right);
             }
             KeyCode::Left | KeyCode::Right if on_rail => {
-                let section = self.selected_agent().and_then(|a| self.section_of(a));
-                if key == KeyCode::Left {
-                    self.folded.extend(section);
-                } else if let Some(section) = section {
-                    self.folded.remove(&section);
-                }
+                let Some(section) = self.rail_section() else {
+                    return;
+                };
+                self.fold_section(section, key == KeyCode::Left);
             }
             KeyCode::Left if all => self.fold(),
             KeyCode::Right if all => self.unfold(),
             _ => {}
         }
+    }
+
+    /// The section of the rail the selection is in, or on the heading of.
+    fn rail_section(&self) -> Option<Section> {
+        let headed = self.selected.as_deref().and_then(Section::headed);
+        headed.or_else(|| self.selected_agent().and_then(|a| self.section_of(a)))
+    }
+
+    /// Whether the heading of a section of the rail is selected.
+    pub(crate) fn on_a_section(&self) -> bool {
+        let headed = self.selected.as_deref().and_then(Section::headed);
+        headed.is_some_and(|section| self.rail_ids().iter().any(|id| id == section.id()))
+    }
+
+    /// Folds a section of the rail or opens it. Folded, the selection goes to its
+    /// heading when it was inside: it is never on a line out of sight.
+    pub(crate) fn fold_section(&mut self, section: Section, fold: bool) {
+        if fold {
+            let inside = self.selected_agent().and_then(|a| self.section_of(a)) == Some(section);
+            self.folded.insert(section);
+            if inside {
+                self.selected = Some(section.id().to_owned());
+            }
+        } else {
+            self.folded.remove(&section);
+        }
+    }
+
+    /// The same from Enter or a click on the heading: the other way.
+    pub(crate) fn turn_section(&mut self, section: Section) {
+        let folded = self.folded.contains(&section);
+        self.selected = Some(section.id().to_owned());
+        self.fold_section(section, !folded);
     }
 
     /// Whether the rail is on screen, for the keys to go to.
@@ -2171,6 +2229,11 @@ impl App {
                 KeyCode::Enter if rail && self.selected.as_deref() == Some(CLOSED) => {
                     self.open_closed(!self.closed_open);
                 }
+                KeyCode::Enter if rail && self.on_a_section() => {
+                    if let Some(section) = self.rail_section() {
+                        self.turn_section(section);
+                    }
+                }
                 KeyCode::Tab | KeyCode::Enter if rail => self.overlay = None,
                 // Any other key closes a window that only says something.
                 _ if !rail => self.overlay = None,
@@ -2274,6 +2337,11 @@ impl App {
             KeyCode::Enter if self.selected.as_deref() == Some(CLOSED) => {
                 self.open_closed(!self.closed_open);
             }
+            KeyCode::Enter if self.zone == Zone::Rail && self.on_a_section() => {
+                if let Some(section) = self.rail_section() {
+                    self.turn_section(section);
+                }
+            }
             KeyCode::Enter => match self.can_press(Do::View) {
                 Ok(()) => {
                     let id = self.selected_agent()?.session_id.clone();
@@ -2364,7 +2432,13 @@ impl App {
                     return self.played(effect);
                 }
                 // Gone since, it is not chosen, nor what took its place.
-                if let Some(id) = row.filter(|id| self.hits.iter().any(|(_, on)| on == id)) {
+                if let Some(section) = row.as_deref().and_then(Section::headed) {
+                    // The heading of a section of the rail: its triangle and its name.
+                    if self.has_rail() {
+                        self.zone = Zone::Rail;
+                    }
+                    self.turn_section(section);
+                } else if let Some(id) = row.filter(|id| self.hits.iter().any(|(_, on)| on == id)) {
                     self.selected = Some(id);
                     self.zoom.turned = None;
                 }

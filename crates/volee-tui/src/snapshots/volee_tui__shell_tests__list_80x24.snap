@@ -10,7 +10,7 @@ expression: shown
 ┃ ├── try-ratatui             ◉ permission    52 min  Bash: pytest tests/orde… ┃
 ┃ ╰── nightly-deps            ● working       1 h                              ┃
 ┃ ▾ ◆ lead-shop               ◉ 2 wait        41 min  missions 2  workers 3    ┃
-┃ ├─▾ ◆ checkout              ◉ 2 wait        12 min  Sell more than one thin… ┃
+┃ ├─▾ ▣ checkout              ◉ 2 wait        12 min  Sell more than one thin… ┃
 ┃▌│ ├─▾ api-orders            ◉ permission    12 min  Bash: pytest tests/orde… ┃
 ┃ │ │ ├── cart totals         ◇ runs          2 min   Explore                  ┃
 ┃ │ │ ├── watch the build     ◎ runs          4 min   compiling volee-daemon   ┃
@@ -18,7 +18,7 @@ expression: shown
 ┃ │ │ ╰── gate.sh             ▫ runs          30 min  left on its own          ┃
 ┃ │ ├── web-checkout          ◉ permission    3 min   Bash: pytest tests/orde… ┃
 ┃ │ ╰── docs-api              ✓ finished      26 min  Documents the orders en… ┃
-┃ ╰── ◆ auth-refactor         ● working       7 min                            ┃
+┃ ╰── ▣ auth-refactor         ● working       7 min                            ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃

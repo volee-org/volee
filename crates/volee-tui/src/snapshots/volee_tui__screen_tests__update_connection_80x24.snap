@@ -5,9 +5,9 @@ expression: "screen(&mut app, width, height)"
  VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  / ━━━━━┓
-┃       ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮       ┃
-┃       │ missions 2  workers 3                                    38% │       ┃
-┃       ╰──────────────────────────────────────────────────────────────╯       ┃
+┃       ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗       ┃
+┃       ║ missions 2  workers 3                                    38% ║       ┃
+┃       ╚══════════════════════════════════════════════════════════════╝       ┃
 ┃╔═ Claude Code connection ═══════════════════════════════════════════════════╗┃
 ┃║                                                                            ║┃
 ┃║  Update the Claude Code connection?                                        ║┃
@@ -20,7 +20,7 @@ expression: "screen(&mut app, width, height)"
 ┃║  [Enter] yes   [n] no, do not ask again   [esc] later                      ║┃
 ┃║                                                                            ║┃
 ┃╚════════════════════════════════════════════════════════════════════════════╝┃
-┃                                             ╰──────────────────────────────╯ ┃
+┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯        ╰──────────────────────────────╯ ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃

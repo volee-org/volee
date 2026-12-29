@@ -101,6 +101,12 @@ here of them:
   which stays red.
 - **`+` goes by steps**: the mission of the selected agent, then that agent.
 
+## Amended in 0.32.0
+
+[ADR 0071](0071-the-tree-is-the-only-screen.md), point 22: on its side, the missions of a
+lead come before those nobody leads, which are under a heading of their own, as the sessions
+on their own are. A mission still never changes side.
+
 ## Alternatives considered
 
 - **The indented list of narrow terminals for the overview.** It is a tree too, but one

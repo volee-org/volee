@@ -8,10 +8,10 @@ expression: shown
 │   ◆ lead               ○ │┃                                                                      ┃
 │                          │┃  Thirty days, renewed at each visit.                                 ┃
 │ ▾ MISSIONS ───────────── │┃                                                                      ┃
-│   ◆ checkout-slow      ● │┃  The cookie is set in `session.ts` with `maxAge` of thirty days.     ┃
-│   ◆ volee 0.25.1       ● │┃  Nothing shortens it when the password changes: a stolen cookie      ┃
-│▸  ◆ login-times        ○ │┃  lives until it runs out.                                            ┃
-│   ◆ search-cart        ● │┃                                                                      ┃
+│   ▣ checkout-slow      ● │┃  The cookie is set in `session.ts` with `maxAge` of thirty days.     ┃
+│   ▣ volee 0.25.1       ● │┃  Nothing shortens it when the password changes: a stolen cookie      ┃
+│▸  ▣ login-times        ○ │┃  lives until it runs out.                                            ┃
+│   ▣ search-cart        ● │┃                                                                      ┃
 │                          │┃  Nothing was changed.                                                ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃

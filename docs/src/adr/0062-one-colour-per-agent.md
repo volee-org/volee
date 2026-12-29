@@ -44,7 +44,8 @@ of the messages be the bird of the tree, the same from one day to the next.
 4. **Where it is shown.** On the birds and in Messages. The cards of the Tree and the
    lists show the state of an agent, not its colours.
    Replaced by [0071](0071-the-tree-is-the-only-screen.md), point 13, for the new tree: the
-   cards and the list have the colours too.
+   cards and the list have the colours too. Since 0.32.0 a card also has the head of the
+   agent's bird, on one line, in these colours only (0071, point 23).
 5. `UiAgent.plumage` is absent from an older daemon, and read as absent when a newer one
    names a colour this client does not know. The rest of the agent is read.
 

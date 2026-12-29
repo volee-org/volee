@@ -7,7 +7,7 @@ expression: "screen(&mut app, width, height)"
 ┏ Tree  List  v ━ all 15  waits for you 0  at work 7  / ━━━┓
 ┃   NAME                              STATE         SINCE  ┃
 ┃▌▾ ◆ lead-shop                       ● working     12 min ┃
-┃ ├─▾ ◆ mission-mobile                ● 2 at work          ┃
+┃ ├─▾ ▣ mission-mobile                ● 2 at work          ┃
 ┃ │ ├─▾ push-notices                  ✓ finished    6 min  ┃
 ┃ │ │ ├── reads part 0 of push-notic… ◇ runs        2 min  ┃
 ┃ │ │ ╰── reads part 2 of push-notic… ◇ runs        4 min  ┃
@@ -17,7 +17,7 @@ expression: "screen(&mut app, width, height)"
 ┃ │   ├── reads part 0 of offline-ca… ◇ runs        2 min  ┃
 ┃ │   ├── reads part 2 of offline-ca… ◇ runs        4 min  ┃
 ┃ │   ╰── reads part 4 of offline-ca… ◇ runs        6 min  ┃
-┃ ├─▾ ◆ mission-search                ● 2 at work          ┃
+┃ ├─▾ ▣ mission-search                ● 2 at work          ┃
 ┃ │ ├─▾ results-page                  ✓ finished    6 min  ┃
 ┃ │ │ ├── reads part 0 of results-pa… ◇ runs        2 min  ┃
 ┃ │ │ ╰── reads part 2 of results-pa… ◇ runs        4 min  ┃
