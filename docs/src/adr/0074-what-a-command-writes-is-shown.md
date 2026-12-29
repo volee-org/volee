@@ -28,12 +28,13 @@ Measured with Claude Code 2.1.358 on macOS:
 
 ### Where it is seen
 
-1. **`R` opens what the agent launched**, from the tree, the list and a conversation, in the frame
+1. **`O` opens what the agent launched**, from the tree, the list and a conversation, in the frame
    of ADR 0060: what failed, what runs, what has ended; then, for the one chosen, the whole
    command, its state, since when, when it last wrote, and what it writes, live. It opens on a
    failure the agent has not taken up, else on the first that runs. `tab` goes to the next one, `o`
    to the conversation, and `esc` gives back the exact place the person came from. A click on a line
-   under a card opens that one. In the work screen `R` stays Risk.
+   under a card opens that one. `O` as in output: `R` is the risk in the work screen, and is kept
+   free elsewhere for a review.
 2. The text follows its end. Once the person went up nothing moves, the bottom line counts what
    arrived, and `G` goes back. It is read, searched and copied with the keys of ADR 0073.
 3. **`+` on a mission stays a tree.** Same trunk, same links and points: the mission on top, its
@@ -44,7 +45,7 @@ Measured with Claude Code 2.1.358 on macOS:
 4. **What has ended has no card**: it is a line in the card of its agent. **A failure keeps its
    card, in red, with its error,** until the agent launches something again or ends its turn, as in
    point 14 of ADR 0071.
-5. The arrows and the mouse go to these cards. `Enter` or `R` opens the window on that command, and
+5. The arrows and the mouse go to these cards. `Enter` or `O` opens the window on that command, and
    `esc` comes back to the same card. The rail keeps the agent selected.
 6. When room is short in `+`, in this order: fewer lines of output, then of last actions, then none;
    a card becomes one line; then three lines and `+ N`, when that avoids scrolling; then the tree
@@ -96,6 +97,6 @@ Measured with Claude Code 2.1.358 on macOS:
 - **A list « what runs » in the card of the agent**, the first version of `+`: the person wanted the
   links to stay and each command to be a card.
 - **A card for what has ended too**: the person asked to see what runs. The result of a finished
-  command is in the window of `R`.
+  command is in the window of `O`.
 - **A key to stop a command**: the agent that launched it would not know why it ended. The person
   can say it to the agent.

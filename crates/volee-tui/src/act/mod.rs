@@ -1321,8 +1321,8 @@ impl App {
             }
             return Some(None);
         }
-        // `R` is the risk in the work screen only: elsewhere, what the agent launched.
-        if c == 'R' && !self.reading_work() {
+        // What the agent launched, as in output: `R` is kept for the risk and a review.
+        if c == 'O' {
             return Some(self.open_output(None));
         }
         let what = match c {

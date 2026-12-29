@@ -10,7 +10,7 @@ expression: "screen(&mut app, width, height)"
 │line║    ctrl+u/d     the same, half a screen                            ║────│
 │line║    n            what waits for you elsewhere                       ║────│
 │line║    d            the diff of its work                               ║────│
-│line║    R            what it launched, and what it writes               ║────│
+│line║    O            what it launched, and what it writes               ║────│
 │line║    x            it does not wait for you: sets a guess aside       ║────│
 │line║    ,            its settings: model, effort, permissions           ║────│
 │line║    ] [          the next agent, the one before                     ║────│
