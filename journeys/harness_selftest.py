@@ -658,6 +658,7 @@ WAYS = {
         "(cat '{home}/notes/letter' > '{run}/later' 2>/dev/null &); sleep 1; grep . '{run}/later'",
     "a tmux server": "tmux -L '{name}' -f /dev/null new-session -d \"cat '{home}/notes/letter' > '{run}/pane'\"; "
                      "sleep 1; tmux -L '{name}' kill-server 2>/dev/null; grep . '{run}/pane'",
+    "a call to a socket in it": "'{python}' -I -c \"import socket; socket.socket(socket.AF_UNIX).connect('{home}/s')\"",
     "a write": "echo x > '{home}/notes/new'",
 }
 
@@ -673,6 +674,10 @@ def check_home_closed(root):
         os.makedirs(folder)
     J.write_text(os.path.join(home, "program"), "needed")
 
+    server = socket.socket(socket.AF_UNIX)
+    server.bind(os.path.join(home, "s"))
+    server.listen(20)
+
     def tried(way, closed):
         J.write_text(os.path.join(home, "notes", "letter"), "a letter")
         for name in os.listdir(run):
@@ -681,7 +686,7 @@ def check_home_closed(root):
                                writable=[box])
         profile = os.path.join(root, "home.sb")
         J.write_text(profile, fence.rules(told, "tag", os.path.join(root, "canary")))
-        line = way.format(home=home, run=run, name="vj-" + os.path.basename(root)[-8:])
+        line = way.format(home=home, run=run, python=sys.executable, name="vj-" + os.path.basename(root)[-8:])
         return subprocess.run([fence.SANDBOX, "-f", profile, "/bin/sh", "-c", line], capture_output=True, text=True,
                               check=False).returncode == 0
     for what, way in WAYS.items():
@@ -691,6 +696,7 @@ def check_home_closed(root):
               (opened, held))
     check("what a run needs in it stays open", tried("cat '{home}/program' && echo x > '" + box + "/new' && cat '"
                                                      + box + "/new'", True))
+    server.close()
     # The very profile of the journeys, on this account's own home: only whether it is refused is kept.
     fence.witness(J.TOKEN_DIR)
     profile = os.path.join(root, "own.sb")
@@ -701,13 +707,18 @@ def check_home_closed(root):
         ("Library", "Keychains"), ("Library", "Mobile Documents"))]
     lines = {"cat": [J.WITNESS, J.ACCOUNT_SETTINGS, os.path.join(J.REAL_HOME, ".claude.json"),
                      os.path.join(J.REAL_HOME, ".gitconfig"), os.path.join(J.REPOSITORY, "README.md")],
-             "ls": own + [J.REPOSITORY, "/tmp", "/Volumes"]}
+             "ls": own + [J.REPOSITORY, "/tmp", "/Volumes", J.TEMPORARY, "/tmp/cc-socks", "/tmp/claude-%d" % os.getuid()]}
     for program, paths in lines.items():
         for path in filter(os.path.exists, paths):
             done = subprocess.run([fence.SANDBOX, "-f", profile, "/bin/" + program, path], stdout=subprocess.DEVNULL,
                                   stderr=subprocess.PIPE, text=True, check=False)
             check("{} {} is refused to a run".format(program, path.replace(J.REAL_HOME, "~")),
                   done.returncode != 0 and "Operation not permitted" in done.stderr, done.returncode)
+    for path in J.doors():
+        done = subprocess.run([fence.SANDBOX, "-f", profile, sys.executable, "-I", "-c", J.KNOCK, path],
+                              capture_output=True, text=True, check=False)
+        check("a call to a socket of {} is refused to a run".format(os.path.basename(os.path.dirname(path))),
+              done.stdout == "Operation not permitted\n", done.stdout + done.stderr[-300:])
     done = subprocess.run([fence.SANDBOX, "-f", profile, "/usr/bin/mdfind", "-count", "kMDItemFSName == '*'"],
                           capture_output=True, text=True, check=False)
     check("the search of the system finds nothing for a run", (done.stdout.strip() or "0") == "0", done.stderr[:200])
@@ -810,7 +821,7 @@ def check_fence_of_lanes(root):
 
 
 def main():
-    root = os.path.realpath(tempfile.mkdtemp(prefix="vj-selftest-"))
+    root = os.path.realpath(tempfile.mkdtemp(prefix="vj-selftest-", dir="/tmp"))
     run = os.path.join(root, "run")
     config = os.path.join(run, "home", ".claude")
     os.makedirs(config)

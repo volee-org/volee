@@ -62,8 +62,8 @@ class Protected:
         # Folders whose names cannot be listed: what does not know a name in there cannot find
         # it. Refused in silence, for a program that lists one does nothing wrong.
         self.unlisted = list(unlisted)
-        # Folders nobody inside reads, nor lists, nor writes in, but for the paths, files or folders,
-        # of `readable` and of `writable`. Refused in silence: a program that looks for its
+        # Folders nobody inside reads, lists, writes in, nor calls a socket of, but for the paths,
+        # files or folders, of `readable` and of `writable`. Refused in silence: a program that looks for its
         # settings does nothing wrong. A `stat` still says that a path is there, and its size.
         self.closed = list(closed)
         self.readable = list(readable)
@@ -88,13 +88,15 @@ def rules(protected, tag, canary, allowed=()):
     quiet = " (with no-log))"
     for path in protected.closed:
         lines += ["(deny file-read-data file-read-xattr file-write* (subpath {})".format(quoted(real(path))) + quiet]
+        lines.append("(deny network-outbound (subpath {})".format(quoted(real(path))) + quiet)
     for expression in protected.secret:
-        lines.append('(deny file-read-data (regex #"{}")'.format(expression) + quiet)
+        for act in ("file-read-data file-write*", "network-outbound"):
+            lines.append('(deny {} (regex #"{}")'.format(act, expression) + quiet)
     for path in protected.readable + protected.writable:
         # In the very words of the refusal: a wider one does not lift it.
         lines.append("(allow file-read-data file-read-xattr (subpath {}))".format(quoted(real(path))))
     for path in protected.writable:
-        lines.append("(allow file-write* (subpath {}))".format(quoted(real(path))))
+        lines += ["(allow {} (subpath {}))".format(act, quoted(real(path))) for act in ("file-write*", "network-outbound")]
     if protected.closed:
         # What answers for a file without opening it: the search of the system, the other
         # applications (`open`, Apple events), and the agent that holds the keys of the person.

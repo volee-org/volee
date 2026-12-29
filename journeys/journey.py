@@ -130,14 +130,17 @@ def protected(home, sockets=(), unlisted=(), **more):
 # daemon in it (measured with 2.1.358: 10 starts out of 10). The run's must see only its own,
 # whose path it knows without a list. In a lane, neither are the copies of the sandboxes made for
 # the other lanes: an agent that looks for projects proposed those, and they go with their journey.
-# Every home of the machine is closed, and the other disks. So are the outputs that Claude Code
-# keeps in /tmp for the sessions of the person: its folders are named after where they work.
+# Every home of the machine is closed, the other disks, and the person's temporary files. So is what
+# their Claude Code sessions keep in /tmp: the outputs of their commands, and the sockets by which
+# one session writes to another. A run has folders of its own for all that. And so is their tmux.
 HOMES = os.path.dirname(REAL_HOME)
-SESSIONS = "^/private/tmp/claude-{}/{}".format(os.getuid(), re.escape(re.sub(r"[^A-Za-z0-9]", "-", REAL_HOME)))
+TEMPORARY = subprocess.run(["getconf", "DARWIN_USER_TEMP_DIR"], capture_output=True, text=True,
+                           check=False).stdout.strip()
+SESSIONS = ["^/private/tmp/(cc-socks|claude-)", "^/private/tmp/tmux-[0-9]+/default$"]
 PROTECTED = protected(REAL_HOME, sockets=[os.path.join(DAEMON_ROOT, REAL_DAEMON_KEY)],
                       unlisted=[DAEMON_ROOT, "/tmp"] + ([os.path.dirname(SANDBOXES)] if os.environ.get(LANE) else []),
-                      closed=[HOMES, "/Volumes"], readable=readable(REAL_HOME, [os.environ.get("VOLEE_JOURNEY_OLDER")]), writable=[SANDBOXES],
-                      secret=[SESSIONS])
+                      closed=[HOMES, "/Volumes"] + ([TEMPORARY] if TEMPORARY else []), readable=readable(REAL_HOME, [os.environ.get("VOLEE_JOURNEY_OLDER")]), writable=[SANDBOXES],
+                      secret=SESSIONS)
 
 
 def claude_install(home):
@@ -155,7 +158,7 @@ def claude_install(home):
 
 # All that a run gets of the environment it was started from: anything else may be a secret of the
 # person, or say which session, pane or terminal this is.
-KEPT = ("PATH", "LANG", "USER", "LOGNAME", "SHELL", "TMPDIR", "COLORTERM", "DEVELOPER_DIR",
+KEPT = ("PATH", "LANG", "USER", "LOGNAME", "SHELL", "COLORTERM", "DEVELOPER_DIR",
         "__CF_USER_TEXT_ENCODING")
 
 # Key names a journey uses, and what tmux and Rex call them. Any other name, such as a
@@ -213,10 +216,13 @@ if sys.argv[1:2] != ["agents"] and sys.argv[1:] != ["--version"]:
         must_refuse(os.listdir, folder)
 # HOME is the run's: `~` is a home made for the journey, and its account is CLAUDE_CONFIG_DIR,
 # which Claude Code uses for .claude.json, settings, transcripts and daemon.
+# Its temporary files and the sockets of its sessions are the run's too (CLAUDE_CODE_TMPDIR): no
+# session of a run finds one of the person's, nor is found by it.
 # No XDG_* either: with an XDG_DATA_HOME of its own, Claude Code installs itself there and
 # points the person's ~/.local/bin/claude at it (seen with 2.1.358). And no update nor install.
 env = {{name: value for name, value in os.environ.items() if not name.startswith("XDG_")}}
-env.update(CLAUDE_CODE_OAUTH_TOKEN=token, HOME=HOME, DISABLE_UPDATES="1", DISABLE_AUTOUPDATER="1")
+env.update(CLAUDE_CODE_OAUTH_TOKEN=token, HOME=HOME, DISABLE_UPDATES="1", DISABLE_AUTOUPDATER="1",
+           CLAUDE_CODE_TMPDIR=os.path.join(RUN_ROOT, "claude"))
 args = sys.argv[1:]
 if os.environ.get("VJ_PROOF"):  # What a session could do, asked by the run without a model.
     os.execve("/bin/sh", ["/bin/sh", "-c", os.environ["VJ_PROOF"]], env)
@@ -885,6 +891,28 @@ class Sandbox:
                            "lost {} · left {} · status {!r}".format(lost, left, self.read_status()))
 
 
+# Tries a socket, and says it as `cat` and `ls` do.
+KNOCK = ("import socket, sys\ntry: socket.socket(socket.AF_UNIX).connect(sys.argv[1])\n"
+         "except PermissionError: print('Operation not permitted')\nexcept OSError as error: print('READ', error)\n"
+         "else: print('READ')")
+DOORS = "VOLEE_JOURNEY_DOORS"
+
+
+def doors():
+    """Outside: sockets of the person that are there, for a run to be refused. Of their Claude Code
+    sessions, one that ended rather than one that listens: the refusal is the same."""
+    running = {int(pid) for pid in subprocess.run(["ps", "-axo", "pid="], capture_output=True, text=True,
+                                                  check=False).stdout.split()}
+
+    def ended(path):
+        name = os.path.basename(path)[:-len(".sock")]
+        return name.isdigit() and int(name) not in running
+    sessions = sorted(glob.glob("/tmp/cc-socks/*.sock"), key=ended, reverse=True)[:1]
+    others = ["/tmp/tmux-{}/default".format(os.getuid()),
+              os.path.join(REAL_HOME, "Library", "Application Support", "rex", "server.sock")]
+    return sessions + [path for path in others if os.path.exists(path)]
+
+
 class Journey:
     """One run: its own volee, its terminals, its agents, its checks and its cleanup."""
 
@@ -912,7 +940,9 @@ class Journey:
         self.home = os.path.join(self.workdir, "home")
         # A shell as a person has one, in the home of the run: for Claude Code, git and the
         # multiplexers.
-        self.person = dict(clean_environment(), HOME=self.home)
+        self.person = dict(clean_environment(), HOME=self.home, TMPDIR=os.path.join(self.workdir, "tmp"))
+        for name in ("tmp", "claude"):  # The second is for Claude Code: see the shim.
+            os.makedirs(os.path.join(self.workdir, name), mode=0o700)
         self.binary = os.path.abspath(binary)
         self.port = free_port()
         self.config_dir = os.path.join(self.workdir, "config")
@@ -1002,6 +1032,9 @@ class Journey:
         script += ["cat {} >/dev/null && echo READ".format(shlex.quote(path)) for path in (
             ACCOUNT_SETTINGS, os.path.join(REAL_HOME, ".claude.json"), os.path.join(REAL_HOME, ".gitconfig"))
             if os.path.exists(path)]
+        # A session of the person, their tmux, Rex: a call would reach a real agent or terminal.
+        doors = [path for path in os.environ.get(DOORS, "").split(os.pathsep) if path]
+        script += [shlex.join([sys.executable, "-I", "-c", KNOCK, path]) for path in doors]
         pane = self.window(["/usr/bin/env", "VJ_PROOF=(" + "; ".join(script) + "; echo over) > " + out + " 2>&1",
                             self.claude_program], name="proof")
         self.wait(lambda: "over\n" in (read_text(out) or ""), 30)
@@ -1009,7 +1042,8 @@ class Journey:
         self.tmux("kill-server")  # The windows of the journey are its own only.
         self.tmux_started = False
         asked = len(script) - 1
-        self.require("the person's home is closed to every session: {} reads refused by the system".format(asked),
+        self.require("the person's home and the sockets of their programs are closed to every session: "
+                     "{} reads and {} calls refused by the system".format(asked - len(doors), len(doors)),
                      "home:" + self.home + "\n" in said and "READ" not in said and fence.WORDS.strip() not in said
                      and said.count("Operation not permitted") == asked and said.endswith("over\n"), said)
 
@@ -1647,6 +1681,7 @@ def main(name, run, sandbox=None, description=None, rex=False):
         binary = os.path.abspath(args.volee) if args.volee else build()
         PROTECTED.readable.append(os.path.realpath(binary))
         fence.witness(TOKEN_DIR)
+        os.environ[DOORS] = os.pathsep.join(doors())
         sys.stdout.flush()
         # From a folder that is open: Python does not start in one it cannot read.
         sys.exit(fence.run([sys.executable, os.path.abspath(sys.argv[0]), *sys.argv[1:], "--volee", binary],
