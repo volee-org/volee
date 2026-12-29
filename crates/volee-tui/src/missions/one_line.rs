@@ -1,5 +1,6 @@
 //! A mission is one line, one card and one count, whoever coordinates it (ADR 0061).
 
+use volee_core::AgentState;
 use volee_proto::roles::RoleSource;
 use volee_proto::ui::{Place, Snapshot, UiAgent};
 
@@ -70,11 +71,13 @@ fn a_linked_coordinator_is_the_line_of_its_mission() {
     }
 }
 
-/// Two were linked: each is an agent and has its line, and there is no third one.
+/// Two were linked: one is the line of the mission and the other is under it. It stays the
+/// same one whatever the order of the list and whoever works or ended, or the cards move.
 #[test]
-fn a_second_coordinator_adds_its_own_line_only() {
+fn of_two_coordinators_the_same_one_is_always_the_line_of_the_mission() {
     let mut snapshot = linked(2);
-    let mut second = snapshot.agents[1].clone();
+    let first = snapshot.agents.iter().find(|a| a.session_id == "coord");
+    let mut second = first.expect("in the fixture").clone();
     second.session_id = "second".to_owned();
     second.name = Some("second".to_owned());
     snapshot.agents.push(second);
@@ -83,8 +86,23 @@ fn a_second_coordinator_adds_its_own_line_only() {
             agent.parent = Some("lead".to_owned());
         }
     }
-    let app = at(snapshot);
-    assert_eq!(lines(&app).len(), 2, "{:?}", lines(&app));
-    assert_eq!(app.under("coord").len(), 2);
-    assert!(app.under("second").is_empty());
+    let mut turned = snapshot.clone();
+    turned.agents.reverse();
+    for agent in &mut turned.agents {
+        match agent.session_id.as_str() {
+            "coord" => (agent.alive, agent.kept, agent.state) = (false, true, None),
+            "second" => agent.state = Some(AgentState::Working),
+            _ => {}
+        }
+    }
+    for snapshot in [snapshot, turned] {
+        let mut app = at(snapshot);
+        assert_eq!(lines(&app).len(), 1, "{:?}", lines(&app));
+        assert_eq!(app.section(Section::Missions)[0].session_id, "coord");
+        assert_eq!(app.under("coord").len(), 3);
+        assert!(app.under("second").is_empty());
+        let shown = screen(&mut app, 190, 50);
+        assert!(shown.contains("missions 1  workers 2"), "{shown}");
+        assert!(shown.contains("second"), "it is reached: {shown}");
+    }
 }

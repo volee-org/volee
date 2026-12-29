@@ -91,11 +91,7 @@ pub(crate) fn with_nodes(mut snapshot: Snapshot) -> Snapshot {
             team.next().is_some_and(stays) && team.next().is_none()
         } else {
             let mut agents = snapshot.agents.iter();
-            agents.any(|a| {
-                a.place == Place::Mission
-                    && a.mission.as_ref() == Some(&card.name)
-                    && (stays(a) || a.finished)
-            })
+            agents.any(|a| coordinates(a, card) && (stays(a) || a.finished))
         };
         if is_it {
             under_linked(&mut snapshot.agents, card);
@@ -128,27 +124,33 @@ pub(crate) fn with_nodes(mut snapshot: Snapshot) -> Snapshot {
 
 /// Puts the agents of a mission under the coordinator that was linked to it. Once its
 /// session ended, or while another one is there too, their reports go to the lead: they
-/// are its agents all the same.
+/// are its agents all the same. Of two coordinators, one is the line of the mission and
+/// the other is under it: the same one as in the birds, by what never changes, so that no
+/// card moves when one of them works or ends.
 fn under_linked(agents: &mut [UiAgent], card: &MissionCard) {
-    let chiefs = agents.iter().filter(|a| {
-        let linked = matches!(
-            a.role_source,
-            Some(RoleSource::Linked | RoleSource::Proposed)
-        );
-        linked && a.place == Place::Mission && a.mission.as_ref() == Some(&card.name) && stays(a)
-    });
-    let chief = chiefs.min_by_key(|a| (!a.alive, &a.session_id));
-    let Some(chief) = chief.map(|a| a.session_id.clone()) else {
+    let there = agents.iter().filter(|a| coordinates(a, card));
+    let there: Vec<String> = there.map(|a| a.session_id.clone()).collect();
+    let chief = agents.iter().filter(|a| coordinates(a, card) && stays(a));
+    let Some(chief) = chief.min_by_key(|a| &a.session_id) else {
         return;
     };
-    let of_it = |a: &&UiAgent| a.place == Place::Mission && a.mission.as_ref() == Some(&card.name);
-    let there = agents.iter().filter(of_it);
-    let there: Vec<String> = there.map(|a| a.session_id.clone()).collect();
-    for agent in agents.iter_mut().filter(|a| works_for(a, card)) {
-        if !agent.parent.as_ref().is_some_and(|p| there.contains(p)) {
+    let linked = matches!(
+        chief.role_source,
+        Some(RoleSource::Linked | RoleSource::Proposed)
+    );
+    let chief = chief.session_id.clone();
+    for agent in agents.iter_mut().filter(|a| a.session_id != chief) {
+        let above = agent.parent.as_ref().is_some_and(|p| there.contains(p));
+        if coordinates(agent, card)
+            || works_for(agent, card) && !above && (linked || there.len() > 1)
+        {
             agent.parent = Some(chief.clone());
         }
     }
+}
+
+fn coordinates(agent: &UiAgent, card: &MissionCard) -> bool {
+    agent.place == Place::Mission && agent.mission.as_ref() == Some(&card.name)
 }
 
 /// The agents and missions as the daemon says them: closing one acts on
@@ -441,7 +443,14 @@ impl App {
 
     /// Whether this line is a mission: a coordinator, or [`App::mission_shown`].
     pub(crate) fn is_mission(&self, agent: &UiAgent) -> bool {
-        agent.place == Place::Mission || self.mission_shown(agent).is_some()
+        agent.place == Place::Mission && !self.second(agent) || self.mission_shown(agent).is_some()
+    }
+
+    /// Whether another coordinator of its mission is the line of that mission.
+    pub(crate) fn second(&self, agent: &UiAgent) -> bool {
+        let above = agent.parent.as_deref().and_then(|id| self.agent(id));
+        agent.place == Place::Mission
+            && above.is_some_and(|a| a.place == Place::Mission && a.mission == agent.mission)
     }
 
     /// Whether it carries the mark of what others hang from: a lead or a
