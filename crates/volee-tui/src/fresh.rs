@@ -65,8 +65,18 @@ impl App {
                 KEYS.to_owned(),
             ]
         } else {
-            vec![
-                fresh.line(&name),
+            let mut lines = vec![fresh.line(&name)];
+            if matches!(
+                fresh.state,
+                volee_proto::fresh::State::Ready { note: true, .. }
+            ) {
+                lines.push(
+                    "Its notes are older than your last word to it: volee asks it for them \
+                     first. That is one more turn of its conversation, its cache warm."
+                        .to_owned(),
+                );
+            }
+            lines.extend([
                 "Same name, same role, same agents under it. It starts from a handover volee \
                  writes and from its own notes; what was only said in its conversation and is \
                  in neither is not carried."
@@ -75,7 +85,8 @@ impl App {
                  back to it."
                     .to_owned(),
                 KEYS.to_owned(),
-            ]
+            ]);
+            lines
         };
         let title = TITLE.to_owned();
         self.overlay = Some(Overlay::Told(Report { title, lines }));
@@ -181,6 +192,7 @@ mod tests {
         let ready = State::Ready {
             tokens: 300_000,
             cold: false,
+            note: true,
         };
         let mut app = tests::app(ready);
         app.fresh_key();

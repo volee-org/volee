@@ -61,6 +61,8 @@ pub(crate) struct Lead {
     pub(crate) session: String,
     /// When volee last added to its notes.
     pub(crate) noted_at: Option<i64>,
+    /// When volee last asked it for its notes.
+    pub(crate) note_asked_at: Option<i64>,
     pub(crate) asked: Option<Asked>,
     pub(crate) making: Option<Making>,
     pub(crate) went: Option<Went>,
