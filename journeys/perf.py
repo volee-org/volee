@@ -519,29 +519,14 @@ def another_session(bench, rng):
     return 1
 
 
-def seen(bench, names, patience=30):
-    """Waits until volee lists `names`."""
-    until, missing = time.time() + patience, set(names)
-    while time.time() < until:
-        missing -= {one.get("name") for one in json.loads(bench.run(bench.binary, "ls", "--json"))}
-        if not missing:
-            return
-        time.sleep(1)
-    raise RuntimeError("volee does not list {}".format(", ".join(sorted(missing))))
-
-
 def a_mission(bench, number):
     """A mission opened with two agents that sleep, then closed once they are gone."""
     name = "week-{}".format(number)
-    path, trees = bench.work.repository(name, 2)
-    bench.mission(name, path)
-    workers = []
-    for tree in trees:
-        worker = bench.add(tree, "{}-{}".format(name, len(workers)))
-        bench.record(worker, "worker", mission=name, parent=bench.lead.session)
-        workers.append(worker)
-    # One that leaves before volee listed it may still be starting: no mission closes on it.
-    seen(bench, [worker.name for worker in workers])
+    path, _ = bench.work.repository(name, 0)
+    # As `volee launch worker` does: the first one is launched for no mission, and the daemon opens
+    # one, named after it, that nobody coordinates. Only the daemon says so of a mission: one that
+    # is written from here would wait for its coordinator, and not close.
+    workers = [bench.launch(name, path), bench.launch(name + "-1", path, mission=name)]
     bench.play([(0, worker, *said) for _ in range(11) for worker in workers
                 for said in worker.next()], on_time=False)
     for worker in workers:
