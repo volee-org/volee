@@ -1704,6 +1704,7 @@ impl App {
                 return Some(Effect::Call(Call::Link(
                     session,
                     volee_proto::roles::Role::Alone,
+                    None,
                 )));
             }
             Act::TellRole => {
@@ -2208,7 +2209,10 @@ impl App {
                 crate::link::LinkKey::Link(role) => {
                     let session = form.session.clone();
                     self.overlay = None;
-                    Some(Effect::Call(Call::Link(session, role)))
+                    // A session the person names has no brief: the text of its
+                    // role goes once with its notice (ADR 0078).
+                    let told = launch::role_text(&role, &self.launching);
+                    Some(Effect::Call(Call::Link(session, role, told)))
                 }
             };
         }

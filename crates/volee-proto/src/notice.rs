@@ -65,3 +65,30 @@ pub struct TellParams {
     /// The session id.
     pub session_id: String,
 }
+
+/// The most characters of the text of a role that a notice carries (ADR 0078):
+/// the added context of a hook is not a brief.
+pub const ROLE_TOLD_MAX: usize = 8_000;
+
+/// The line that opens the text of a role in a notice: it is there once.
+pub const ROLE_TEXT: &str = "YOUR ROLE, IN FULL (said once)";
+
+/// Adds the text of its role to the notice that waits for a session the person
+/// named (ADR 0078): once per naming, at its next hook, never as a message.
+#[derive(Debug, Clone, Copy)]
+pub struct RolesInstruct;
+
+impl Method for RolesInstruct {
+    const NAME: &'static str = "roles.instruct";
+    type Params = InstructParams;
+    type Output = Acted;
+}
+
+/// Parameters of [`RolesInstruct`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InstructParams {
+    /// The session id.
+    pub session_id: String,
+    /// The text of its role, at most [`ROLE_TOLD_MAX`] characters.
+    pub text: String,
+}

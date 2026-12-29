@@ -154,9 +154,12 @@ about 6,700; a lead 15,349 and about 9,800), "what always holds" last in each, t
 person's files read at a launch and put first, the refusal of a file that is not text,
 `volee instructions` and `show`, and the line of the launch form.
 
+The text of a role given once to a session named with `L` or `volee link` (section 5) is
+built too: the client writes it, the daemon adds it to the notice that waits
+(`roles.instruct`, the person only, 8,000 characters at most), and it leaves with it.
+
 Not built yet, and said here so that nobody reads it as done: the list of the files in the
-settings window with the key that opens one, and the text of a role given once to a
-session named with `L` (section 5).
+settings window with the key that opens one.
 
 ## Consequences
 

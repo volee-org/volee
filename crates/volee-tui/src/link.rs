@@ -384,6 +384,11 @@ pub(crate) fn draw(form: &LinkForm, buffer: &mut Buffer, area: Rect) {
         "It stays where it is and is not typed in.",
         fg(theme::DIM),
     );
+    line(
+        buffer,
+        "A lead or a coordinator gets the text of its role once, at its next turn.",
+        fg(theme::DIM),
+    );
     for (text, style) in notice {
         line(buffer, &text, style);
     }

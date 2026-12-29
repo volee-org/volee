@@ -118,8 +118,10 @@ pub const LONG_WAIT: &str = "long_wait";
 pub const COORDINATOR_WORTH: &str = "coordinator_worth";
 /// Merging finished work whose checks pass, without a key.
 pub const AUTO_MERGE: &str = "auto_merge";
+/// Guessed waits that grew old are set aside.
+pub const OLD_GUESSED_WAITS: &str = "old_guessed_waits";
 
-/// Every practice, in the order of ADR 0079, section 5, then the automatic merge.
+/// Every practice, in the order of ADR 0079, section 5.
 pub const PRACTICES: &[Practice] = &[
     practice(HEAVY_SESSION, Class::OnByDefault, true),
     practice(MODEL_BY_TASK, Class::OnByDefault, false),
@@ -133,6 +135,7 @@ pub const PRACTICES: &[Practice] = &[
     practice(LONG_WAIT, Class::Forced, false),
     practice(COORDINATOR_WORTH, Class::Advised, true),
     practice(AUTO_MERGE, Class::Advised, true),
+    practice(OLD_GUESSED_WAITS, Class::OnByDefault, false),
 ];
 
 /// The practice named `name`.
@@ -616,10 +619,12 @@ mod tests {
     #[test]
     fn the_names_are_those_of_the_decision_and_none_is_twice() {
         let mut names: Vec<&str> = PRACTICES.iter().map(|practice| practice.name).collect();
-        assert_eq!(names.len(), 12);
+        let all = names.len();
+        assert!(all >= 13, "a practice is never taken away: {all}");
         names.sort_unstable();
         names.dedup();
-        assert_eq!(names.len(), 12);
+        assert_eq!(names.len(), all);
+        assert!(names.iter().all(|name| find(name).is_some()));
         for position in Position::ALL {
             assert_eq!(Position::parse(position.word()), Some(position));
         }

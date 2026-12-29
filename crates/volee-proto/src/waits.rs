@@ -115,6 +115,29 @@ pub struct SetWaitAside {
     pub since: i64,
 }
 
+/// Brings back the wait that was set aside for an agent, by the person or by
+/// volee itself (ADR 0079, 5.13): it is shown again while the agent still says
+/// so, and volee does not set that one aside by itself again. The person brings
+/// back any; an agent only its own.
+#[derive(Debug, Clone, Copy)]
+pub struct WaitsBringBack;
+
+impl Method for WaitsBringBack {
+    const NAME: &'static str = "waits.bring_back";
+    type Params = BringWaitBack;
+    type Output = Acted;
+}
+
+/// Parameters of [`WaitsBringBack`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BringWaitBack {
+    /// The agent's session.
+    pub session_id: String,
+    /// The Claude Code session the client runs in, when it says one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+}
+
 /// Whether the terminal of an interface has the focus, told each time it
 /// changes on the connection that reads the snapshots. An interface that never
 /// says counts as one that is looked at.

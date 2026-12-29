@@ -10,6 +10,7 @@ with its help, `space a l` starts a lead, `space a a` links. Proved by transcrip
     python3 journeys/link_role.py
 """
 import json
+import os
 import re
 import time
 
@@ -25,6 +26,10 @@ def notified(agent):
 
 def run(j, nomux=False):
     j.require("the journey's daemon starts", j.start_daemon())
+    # The person's own instructions for a lead (ADR 0078): a file beside config.lua.
+    os.makedirs(os.path.join(j.config_dir, "instructions"), exist_ok=True)
+    with open(os.path.join(j.config_dir, "instructions", "lead.md"), "w") as file:
+        file.write("Sign your reports with the word heron.\n")
     boss = j.agent("boss")
     one = j.agent("one")
     two = j.agent("two")
@@ -56,6 +61,31 @@ def run(j, nomux=False):
     j.require("it is a lead", j.wait(lambda: any(
         l.split()[:2] == [boss.name, "lead"] for l in j.volee("ls").stdout.splitlines()), 20),
         j.volee("ls").stdout[:400])
+
+    # ---- the lead was not launched by volee: the text of its role goes with its notice, once ----
+    def told_in_full(agent):
+        return sum(json.dumps(entry).count("YOUR ROLE, IN FULL") for entry in agent.transcript())
+
+    turns = len(boss.prompts())
+    time.sleep(10)
+    j.check("nothing woke the lead and nothing was sent to it",
+            len(boss.prompts()) == turns and told_in_full(boss) == 0)
+    boss.pane.type("Reply OK only, no tools.")
+    boss.pane.keys("Enter")
+    j.require("at its next turn its transcript carries the text of its role",
+              j.wait(lambda: told_in_full(boss) >= 1, 90, 3))
+    said = "".join(json.dumps(entry) for entry in boss.transcript())
+    j.check("the person's own words first, and what always holds",
+            "Sign your reports with the word heron." in said and "WHAT ALWAYS HOLDS" in said
+            and said.find("heron") < said.find("WHAT ALWAYS HOLDS"))
+    j.check("volee's long way of working for a lead is left out, and it says how to read it",
+            "is left out here" in said and "instructions show lead" in said)
+    first = told_in_full(boss)
+    boss.pane.type("Reply OK again, no tools.")
+    boss.pane.keys("Enter")
+    time.sleep(25)
+    j.check("it is said once: a second turn carries it no more", told_in_full(boss) == first,
+            "{} then {}".format(first, told_in_full(boss)))
 
     # ---- one: linked, not woken; told at its next turn -------------------------------------------
     before = len(one.prompts())

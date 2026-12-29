@@ -502,6 +502,35 @@ pub fn whole_brief(request: &Request, setup: &Setup) -> Result<(Vec<String>, Str
     Ok((said, text))
 }
 
+/// The text of its role for a session the person names lead or coordinator
+/// (ADR 0078): it was not launched by volee, so it has no brief. Within the
+/// limit of a notice: when the whole text is over it, the person's own words
+/// and what always holds, and where to read the rest. None for another role,
+/// and when a file of the person cannot be read: nothing is said by halves.
+pub fn role_text(role: &volee_proto::roles::Role, setup: &Setup) -> Option<String> {
+    use volee_proto::roles::Role;
+    let (kind, name) = match role {
+        Role::Lead => (Kind::Lead, "lead".to_owned()),
+        Role::Coordinator { mission, .. } => (Kind::Mission, mission.clone()),
+        Role::Worker { .. } | Role::Alone => return None,
+    };
+    let files = own::read(&setup.instructions, kind, &[]).ok()?;
+    let request = Request {
+        kind,
+        name,
+        ..Request::default()
+    };
+    let own = own::part(&files);
+    let volee = briefs::brief(&request, setup);
+    Some(briefs::within(
+        &own,
+        &volee,
+        own::role(kind),
+        &setup.program,
+        volee_proto::notice::ROLE_TOLD_MAX,
+    ))
+}
+
 /// The plan of `request`, its session called `id` when it opens in a tab.
 /// `place` is where volee runs. Refusals are one sentence for the person.
 pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<Plan, String> {

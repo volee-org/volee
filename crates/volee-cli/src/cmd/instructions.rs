@@ -55,7 +55,7 @@ pub(crate) fn list() -> Result<()> {
             let path = own::file(folder, role, Some(&repo.name));
             if lines(&path).is_some() {
                 let what = format!("{} in {}", own::role(role), repo.name);
-                println!("  {what:<12} {:<10} {}", said(&path), path.display());
+                println!("  {what:<22} {:<10} {}", said(&path), path.display());
             }
         }
     }

@@ -236,7 +236,7 @@ The narrowest wins: a mission, then its project, then everything. A practice set
 its name wins over the position of a scope, even a narrower one; between two that name
 it, the narrowest wins. The names are `heavy_session`, `model_by_task`, `quiet_reports`,
 `check_in_brief`, `agents_at_once`, `short_instructions`, `coordinator_worth`,
-`quota_stop` and `auto_merge`. `same_file` and `long_wait` protect the work and
+`quota_stop`, `auto_merge` and `old_guessed_waits`. `same_file` and `long_wait` protect the work and
 `right_window` is a display: no position turns them off.
 
 As for every setting, what you choose in volee wins over the line, and `r` goes back to

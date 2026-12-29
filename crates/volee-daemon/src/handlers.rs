@@ -125,6 +125,10 @@ pub(crate) async fn dispatch(
             missions::resolve_role(shared, &mut params.role);
             respond(missions::linked(shared, peer, params).await)
         }
+        volee_proto::notice::RolesInstruct::NAME => {
+            let params = parse::<volee_proto::notice::RolesInstruct>(params)?;
+            respond(acts::instruct_role(shared, peer, params).await)
+        }
         volee_proto::notice::RolesTell::NAME => {
             respond(acts::tell_role(shared, parse::<volee_proto::notice::RolesTell>(params)?).await)
         }
@@ -335,6 +339,10 @@ pub(crate) async fn dispatch(
         waits::WaitsSetAside::NAME => {
             let params = parse::<waits::WaitsSetAside>(params)?;
             respond(crate::waits::set_aside(shared, peer, params).await)
+        }
+        waits::WaitsBringBack::NAME => {
+            let params = parse::<waits::WaitsBringBack>(params)?;
+            respond(crate::waits::old::bring_back(shared, peer, params).await)
         }
         other => Err(unknown(other)),
     }
