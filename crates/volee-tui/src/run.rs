@@ -603,7 +603,9 @@ fn interface(options: &Options, alone: bool) -> Closed {
                     call(&asked, &options.socket, sender);
                 }
                 Some(Effect::KeepLook(chosen)) => {
-                    if let Err(error) = theme::settings::save(&options.settings, &chosen) {
+                    if let Err(error) =
+                        theme::settings::save(&options.settings, &chosen, held(options, &home))
+                    {
                         app.note = Some(format!(
                             "theme not kept: {}: {error}",
                             options.settings.display()
@@ -620,7 +622,11 @@ fn interface(options: &Options, alone: bool) -> Closed {
                 }
                 Some(Effect::KeepWait(after)) => {
                     app.note = Some(
-                        match theme::settings::save_birds_after(&options.settings, after) {
+                        match theme::settings::save_birds_after(
+                            &options.settings,
+                            after,
+                            held(options, &home),
+                        ) {
                             Ok(()) => "kept: when the birds come by themselves".to_owned(),
                             Err(error) => {
                                 format!("not kept: {}: {error}", options.settings.display())
@@ -633,13 +639,16 @@ fn interface(options: &Options, alone: bool) -> Closed {
                 }
                 Some(Effect::KeepSound(kept)) => {
                     let file = &options.sound_file;
-                    if let Err(error) = volee_sound::save_changes(file, &kept.before, &kept.after) {
+                    let held = held(options, &home);
+                    let saved = volee_sound::save_changes(file, &kept.before, &kept.after, held);
+                    if let Err(error) = saved {
                         app.note = Some(format!(
                             "sound not kept: {}: {error}",
                             options.sound_file.display()
                         ));
                     } else {
                         app.sound.chosen = volee_sound::load_chosen(file);
+                        app.sound.config = volee_sound::under(&app.sound.config, file);
                         app.note =
                             Some("sound kept: the daemon uses it at the next one".to_owned());
                     }
@@ -1043,6 +1052,15 @@ impl Viewed {
         }
         live.is_none() && self.handle.take().is_some()
     }
+}
+
+/// Whether `config.lua` holds a setting as something is kept: it may have changed
+/// since the interface opened.
+fn held(options: &Options, home: &Path) -> impl Fn(&volee_config::settings::Spec) -> bool {
+    let file = options.settings.with_file_name("config.lua");
+    let written = volee_config::Config::load(&file, home).ok();
+    let written = written.map(|config| config.written);
+    move |spec| volee_config::chosen::holds(written.as_ref(), spec)
 }
 
 /// The size of a terminal of volee's own: the room of a conversation, exactly.

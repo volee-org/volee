@@ -7,11 +7,12 @@
 use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 use std::time::Duration;
 
 use serde_json::{Map, Value};
 
-use crate::settings::{Kind, NONE, Said, Spec, at, put};
+use crate::settings::{Kind, NONE, Said, Spec, Written, at, put};
 
 /// A file of volee's own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -136,15 +137,67 @@ fn wait_for(mut takes: impl FnMut() -> Result<(), TryLockError>) -> io::Result<(
 }
 
 /// Keeps these values in the file at `path`, together; `None` takes away what
-/// was chosen. A file that cannot be read is left as it is.
-pub fn choose(path: &Path, values: &[(&Spec, Option<&Value>)]) -> io::Result<()> {
+/// was chosen. `held`: whether `config.lua` holds a setting, which its value then
+/// wins over. A file that cannot be read is left as it is.
+pub fn choose(
+    path: &Path,
+    values: &[(&Spec, Option<&Value>)],
+    held: impl Fn(&Spec) -> bool,
+) -> io::Result<()> {
     change(path, |table| {
         for (spec, value) in values {
-            // No hours are written as none: whoever reads the file expects hours.
-            let none = |value: &&Value| matches!(spec.kind, Kind::Hours(_)) && **value == NONE;
-            put(table, spec.at, value.filter(|value| !none(value)));
+            keep(table, spec, *value, held(spec));
         }
     })
+}
+
+/// Where a file of volee's repeats what was chosen over a line of `config.lua`, by
+/// the names of the settings. Without it a choice does not win over the line: a
+/// volee before 0.30.2 wrote some that had no effect (ADR 0066).
+const OVER: &str = "over_config_lua";
+
+/// Hours chosen as none, which their own key does not say.
+static NO_HOURS: LazyLock<Value> = LazyLock::new(|| Value::from(NONE));
+
+/// Puts in `table` what was chosen for `spec`, or takes it away. `held`: over a line
+/// of `config.lua`.
+pub fn keep(table: &mut Map<String, Value>, spec: &Spec, value: Option<&Value>, held: bool) {
+    // No hours are written as none: whoever reads the file expects hours.
+    let none = |value: &&Value| matches!(spec.kind, Kind::Hours(_)) && **value == NONE;
+    put(table, spec.at, value.filter(|value| !none(value)));
+    let mut marks = match table.remove(OVER) {
+        Some(Value::Object(marks)) => marks,
+        _ => Map::new(),
+    };
+    match value.filter(|_| held) {
+        Some(value) => marks.insert(spec.key.to_owned(), value.clone()),
+        None => marks.remove(spec.key),
+    };
+    if !marks.is_empty() {
+        table.insert(OVER.to_owned(), Value::Object(marks));
+    }
+}
+
+/// What `table` says was chosen for `spec` over a line of `config.lua`: only when its
+/// own key still says the same.
+fn over<'a>(table: &'a Value, spec: &Spec) -> Option<&'a Value> {
+    let marked = table.get(OVER)?.get(spec.key)?;
+    let own = at(table, spec.at).or_else(|| {
+        let hours = matches!(spec.kind, Kind::Hours(_));
+        hours.then(|| &*NO_HOURS)
+    });
+    own.filter(|own| *own == marked)
+}
+
+/// Whether what `table` says of `spec` was chosen over a line of `config.lua`.
+pub fn is_over(table: &Value, spec: &Spec) -> bool {
+    over(table, spec).is_some()
+}
+
+/// Whether `config.lua` holds `spec`, `None` when it does not load: a choice made
+/// then is one made over whatever it says.
+pub fn holds(written: Option<&Written>, spec: &Spec) -> bool {
+    written.is_none_or(|written| written.get(spec).is_some())
 }
 
 /// What volee's own files said when they were read.
@@ -168,6 +221,9 @@ impl Chosen {
     /// What its file says of `spec`, or the file a volee before this one read
     /// when its own says nothing.
     pub fn said(&self, spec: &Spec) -> Said<'_> {
+        if let Some(value) = self.table(spec.kept).and_then(|table| over(table, spec)) {
+            return Said::Over(value);
+        }
         match self.of(spec.kept, spec.at) {
             Said::Nothing => self.before(spec).map_or(Said::Nothing, Said::This),
             said => said,
@@ -180,6 +236,11 @@ impl Chosen {
         let silent = self.of(spec.kept, spec.at) == Said::Nothing;
         let (kept, _) = spec.before.filter(|_| silent)?;
         self.before(spec).map(|_| kept)
+    }
+
+    fn table(&self, kept: Kept) -> Option<&Value> {
+        let (_, table) = self.0.iter().find(|(file, _)| *file == kept)?;
+        table.as_ref()
     }
 
     fn of(&self, kept: Kept, path: &str) -> Said<'_> {
@@ -215,13 +276,13 @@ mod tests {
         let auto = find("review.auto").unwrap();
         assert_eq!(Chosen::read(&config).said(auto), Said::Nothing);
         fs::write(&file, r#"{"later": {"x": 1}, "review": {"new": 2}}"#).unwrap();
-        choose(&file, &[(auto, Some(&json!(false)))]).unwrap();
+        choose(&file, &[(auto, Some(&json!(false)))], |_| false).unwrap();
         assert_eq!(Chosen::read(&config).said(auto), Said::This(&json!(false)));
         assert_eq!(
             Value::Object(read(&file).unwrap()),
             json!({ "later": { "x": 1 }, "review": { "new": 2, "auto": false } })
         );
-        choose(&file, &[(auto, None)]).unwrap();
+        choose(&file, &[(auto, None)], |_| false).unwrap();
         assert_eq!(Chosen::read(&config).said(auto), Said::Nothing);
         assert!(!config.exists(), "config.lua is never written");
         let left: Vec<_> = fs::read_dir(dir.path()).unwrap().collect();
@@ -239,7 +300,7 @@ mod tests {
         let chosen = Chosen::read(&config);
         assert_eq!(chosen.said(spec), Said::This(&json!(false)));
         assert_eq!(chosen.elsewhere(spec), Some(Kept::Sound));
-        choose(&file, &[(spec, Some(&json!(true)))]).unwrap();
+        choose(&file, &[(spec, Some(&json!(true)))], |_| false).unwrap();
         let chosen = Chosen::read(&config);
         assert_eq!(chosen.said(spec), Said::This(&json!(true)));
         assert_eq!(chosen.elsewhere(spec), None);
@@ -260,7 +321,7 @@ mod tests {
         let file = Kept::Sound.beside(&config);
         let hours = find("sound.quiet_hours").unwrap();
         fs::write(&file, r#"{"volume": 30, "quiet_hours": "22:00-07:00"}"#).unwrap();
-        choose(&file, &[(hours, Some(&json!(NONE)))]).unwrap();
+        choose(&file, &[(hours, Some(&json!(NONE)))], |_| false).unwrap();
         assert_eq!(Value::Object(read(&file).unwrap()), json!({ "volume": 30 }));
         assert_eq!(Chosen::read(&config).said(hours), Said::Nothing);
     }
@@ -274,7 +335,7 @@ mod tests {
         for broken in ["{ \"review\": ", "[]", ""] {
             fs::write(&file, broken).unwrap();
             assert_eq!(Chosen::read(&config).said(auto), Said::Unreadable);
-            choose(&file, &[(auto, Some(&json!(true)))]).expect_err("not written over");
+            choose(&file, &[(auto, Some(&json!(true)))], |_| false).expect_err("not written over");
             assert_eq!(fs::read_to_string(&file).unwrap(), broken);
         }
     }
@@ -323,10 +384,10 @@ mod tests {
         let file = dir.path().join("settings.json");
         let held = turn(dir.path()).unwrap();
         let auto = find("review.auto").unwrap();
-        let why = choose(&file, &[(auto, Some(&json!(false)))]).unwrap_err();
+        let why = choose(&file, &[(auto, Some(&json!(false)))], |_| false).unwrap_err();
         assert_eq!(why.kind(), io::ErrorKind::TimedOut);
         drop(held);
-        choose(&file, &[(auto, Some(&json!(false)))]).unwrap();
+        choose(&file, &[(auto, Some(&json!(false)))], |_| false).unwrap();
     }
 
     #[cfg(unix)]
@@ -339,7 +400,7 @@ mod tests {
         fs::write(&file, "{}").unwrap();
         for (mode, on) in [(0o600, false), (0o640, true)] {
             fs::set_permissions(&file, fs::Permissions::from_mode(mode)).unwrap();
-            choose(&file, &[(auto, Some(&json!(on)))]).unwrap();
+            choose(&file, &[(auto, Some(&json!(on)))], |_| false).unwrap();
             let now = fs::metadata(&file).unwrap().permissions().mode();
             assert_eq!(now & 0o777, mode);
         }
@@ -354,12 +415,13 @@ mod tests {
         let file = dir.path().join("settings.json");
         std::os::unix::fs::symlink(&real, &file).unwrap();
         let auto = find("review.auto").unwrap();
-        choose(&file, &[(auto, Some(&json!(false)))]).unwrap();
+        choose(&file, &[(auto, Some(&json!(false)))], |_| false).unwrap();
         assert!(file.is_symlink());
         assert!(fs::read_to_string(&real).unwrap().contains("false"));
         // One that leads nowhere is not replaced by a file.
         fs::remove_file(&real).unwrap();
-        choose(&file, &[(auto, Some(&json!(false)))]).expect_err("a link that leads nowhere");
+        choose(&file, &[(auto, Some(&json!(false)))], |_| false)
+            .expect_err("a link that leads nowhere");
         assert!(file.is_symlink());
     }
 }

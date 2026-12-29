@@ -2,7 +2,7 @@
 -- The file returns a table and runs in the same sandbox as the rules.
 -- Docs: https://volee-org.github.io/volee/guide/configuration.html
 -- What `,` changes in the interface (`volee config ls`) can be set here too:
--- it then wins, and is no longer changed there.
+-- what you then choose there wins over this file, which volee never writes.
 -- Decisions about a change (risk, merge, how long a question is
 -- held) are not here: they live in rules.lua next to this file.
 
@@ -63,7 +63,7 @@ return {
   sound = {
     -- A sound when an agent has a question for you, played by the daemon even
     -- when no interface is open. `space u n` in the interface or `volee sound`
-    -- choose and try it; what is set here wins over what they choose.
+    -- choose and try it, over what is set here too.
     -- enabled = true,        -- false = never a sound
     -- volume = 70,           -- 0 to 100
     -- name = "Glass",        -- a system sound (`volee sound ls`) or a file;
@@ -131,12 +131,12 @@ return {
   -- animations = true,
 
   -- After how many minutes without a key or the mouse the birds show by
-  -- themselves: 1, 5, 10, 30 or "never". Set here, it wins over the choice made
-  -- in the interface.
+  -- themselves: 1, 5, 10, 30 or "never". `space u b` in the interface changes it
+  -- too.
   -- birds_after = 5,
 
-  -- The theme of the terminal interface (see `volee theme ls`). Set here, it
-  -- wins over the one chosen with `space u t` in the interface.
+  -- The theme of the terminal interface (see `volee theme ls`). `space u t`
+  -- in the interface changes it too.
   -- theme = "auto",
 
   -- What `d` opens on a change: "delta" (default), "lazygit" (uncommitted

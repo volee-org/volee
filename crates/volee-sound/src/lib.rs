@@ -19,7 +19,8 @@ pub use catalog::{available, default_name, resolve_file};
 pub use player::{PlayError, Player, play, play_with};
 pub use report::report;
 pub use settings::{
-    DEFAULT_REMIND_AFTER, DEFAULT_VOLUME, FILE, Kind, Resolved, Settings, load_chosen, save_changes,
+    DEFAULT_REMIND_AFTER, DEFAULT_VOLUME, FILE, Kind, Resolved, Settings, load_chosen,
+    save_changes, under,
 };
 
 /// The terminal bell: the last resort of a terminal program (the command line,

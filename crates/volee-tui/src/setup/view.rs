@@ -730,7 +730,7 @@ fn choices(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> (Lines,
         text(
             &mut lines,
             format!(
-                "config.lua says {} = {}{at}, and it wins: volee does not touch it",
+                "config.lua says {} = {}{at}: kept. The settings (,) change it later",
                 review.key,
                 review.on()
             ),

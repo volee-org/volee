@@ -145,7 +145,7 @@ it, and `n` opens it over them; they go with it. A window that opens by itself i
 
 `space u b` says after how long: 1, 5, 10 or 30 minutes, or never. The choice is kept in
 [`tui.json`](configuration.md#tuijson), and is the line `birds at rest` of the [settings](interface.md#settings); `birds_after` in
-[`config.lua`](configuration.md#animations-and-theme) wins over it. While the terminal does not have
+[`config.lua`](configuration.md#animations-and-theme) says it too, and a choice made here wins over it. While the terminal does not have
 the focus, they are drawn once every two seconds at most.
 
 ## The film

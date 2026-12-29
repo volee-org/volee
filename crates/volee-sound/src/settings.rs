@@ -5,7 +5,7 @@ use std::path::Path;
 
 use serde_json::{Map, Value};
 use volee_config::chosen::{self, Kept};
-use volee_config::settings::{NONE, at, put};
+use volee_config::settings::{NONE, Spec, all, at, find, put};
 use volee_config::{QuietHours, Sound, SoundKind};
 
 use crate::catalog::default_name;
@@ -179,7 +179,9 @@ impl Settings {
     /// plays. The notification keeps its defaults: one mistake never cuts both.
     fn read(config: Option<&Sound>, chosen: &Chosen) -> Self {
         let nothing = Sound::default();
-        let said = config.unwrap_or(&nothing);
+        // Without what was chosen over it, which then wins.
+        let left = without(config.unwrap_or(&nothing), &chosen.over);
+        let said = &left;
         let mut settings = Self::merge(said, &chosen.sound);
         let mut lines = Vec::new();
         if config.is_none() {
@@ -187,10 +189,9 @@ impl Settings {
             lines.push("config.lua unreadable, no sound".to_owned());
         }
         if chosen.broken {
-            let silent = said.enabled.is_none() || said.quiet_hours.is_none();
-            settings.enabled &= !silent;
-            let cuts = if silent { "no sound" } else { "default used" };
-            lines.push(format!("{FILE} unreadable, {cuts}"));
+            // A silence may have been chosen over what `config.lua` says.
+            settings.enabled = false;
+            lines.push(format!("{FILE} unreadable, no sound"));
         }
         for key in &chosen.wrong {
             let (kind, field) = key.split_once('.').unwrap_or((key, "enabled"));
@@ -233,7 +234,7 @@ impl Settings {
                     (set, "default used".to_owned())
                 }
             };
-            // What `config.lua` says wins: the wrong value cuts nothing.
+            // What `config.lua` says holds: the wrong value cuts nothing.
             if !set {
                 lines.push(format!("{FILE}: \"{key}\" unreadable, {cuts}"));
             }
@@ -283,11 +284,50 @@ struct Chosen {
     broken: bool,
     /// The keys with a wrong value, such as `question.enabled`.
     wrong: Vec<String>,
+    /// The keys chosen over a line of `config.lua` (ADR 0066).
+    over: Vec<&'static str>,
+}
+
+/// What `config.lua` says, without what was chosen in `sound.json` over it.
+pub fn under(config: &Sound, path: &Path) -> Sound {
+    without(config, &read_chosen(path).over)
+}
+
+fn without(config: &Sound, over: &[&str]) -> Sound {
+    if over.is_empty() {
+        return config.clone();
+    }
+    let mut table = match serde_json::to_value(config) {
+        Ok(Value::Object(table)) => table,
+        _ => return config.clone(),
+    };
+    for key in over {
+        put(&mut table, key, None);
+    }
+    serde_json::from_value(Value::Object(table)).unwrap_or_else(|_| config.clone())
+}
+
+/// The setting of the key `key` of `sound.json`; none for the player, which is
+/// chosen by hand only.
+fn spec(key: &str) -> Option<&'static Spec> {
+    find(&format!("sound.{key}")).filter(|spec| spec.kept == Kept::Sound)
 }
 
 fn read_chosen(path: &Path) -> Chosen {
     match chosen::read(path) {
-        Ok(table) => each_key(table),
+        Ok(table) => {
+            let table = Value::Object(table);
+            let over = all().filter(|spec| spec.kept == Kept::Sound);
+            let over = over.filter(|spec| chosen::is_over(&table, spec));
+            let over = over.map(|spec| spec.at).collect();
+            let Value::Object(table) = table else {
+                return Chosen::default();
+            };
+            Chosen {
+                over,
+                ..each_key(table)
+            }
+        }
         Err(error) => {
             tracing::debug!("{}: {error}", path.display());
             Chosen {
@@ -350,20 +390,30 @@ fn each_key(mut table: Map<String, Value>) -> Chosen {
     };
     Chosen {
         sound,
-        broken: false,
         wrong,
+        ..Chosen::default()
     }
 }
 
 /// Writes what changed between `before` and `after`, and nothing else: the file
-/// may say more than `before` did, or something newer. One that cannot be read is
+/// may say more than `before` did, or something newer. `held`: whether `config.lua`
+/// holds a setting, which what is chosen then wins over. One that cannot be read is
 /// left as it is.
-pub fn save_changes(path: &Path, before: &Sound, after: &Sound) -> io::Result<()> {
+pub fn save_changes(
+    path: &Path,
+    before: &Sound,
+    after: &Sound,
+    held: impl Fn(&Spec) -> bool,
+) -> io::Result<()> {
     let (before, after) = (serde_json::to_value(before)?, serde_json::to_value(after)?);
     let changed = |key: &&str| at(&before, key) != at(&after, key);
     chosen::change(path, |table| {
         for key in KEYS.into_iter().filter(changed) {
-            put(table, key, at(&after, key));
+            let value = at(&after, key);
+            match spec(key) {
+                Some(spec) => chosen::keep(table, spec, value, held(spec)),
+                None => put(table, key, value),
+            }
         }
     })
 }
@@ -441,11 +491,11 @@ mod tests {
             },
             ..Sound::default()
         };
-        save_changes(&path, &Sound::default(), &chosen).expect("saved");
+        save_changes(&path, &Sound::default(), &chosen, |_| false).expect("saved");
         assert_eq!(load_chosen(&path), chosen);
         std::fs::write(&path, "{ not json").expect("written");
         assert_eq!(load_chosen(&path), Sound::default());
-        save_changes(&path, &Sound::default(), &chosen)
+        save_changes(&path, &Sound::default(), &chosen, |_| false)
             .expect_err("a broken file is left as it is");
         assert_eq!(std::fs::read_to_string(&path).expect("read"), "{ not json");
     }
@@ -461,7 +511,7 @@ mod tests {
         assert_eq!(chosen.volume, Some(30));
         chosen.volume = None;
         chosen.question.enabled = Some(false);
-        save_changes(&path, &before, &chosen).expect("saved");
+        save_changes(&path, &before, &chosen, |_| false).expect("saved");
         let table = Value::Object(chosen::read(&path).expect("a table"));
         assert_eq!(
             table,
@@ -477,12 +527,12 @@ mod tests {
         let text = r#"{"name": "Hero", "player": "/bin/play", "permission": {"name": "Ping"}}"#;
         std::fs::write(&path, text).expect("written");
         let before = Sound::default();
-        save_changes(&path, &before, &before).expect("nothing to save");
+        save_changes(&path, &before, &before, |_| false).expect("nothing to save");
         let louder = Sound {
             volume: Some(80),
             ..Sound::default()
         };
-        save_changes(&path, &before, &louder).expect("saved");
+        save_changes(&path, &before, &louder, |_| false).expect("saved");
         let table = Value::Object(chosen::read(&path).expect("a table"));
         assert_eq!(
             table,
@@ -499,7 +549,7 @@ mod tests {
     fn the_list_of_settings_has_the_same_defaults() {
         let settings = Settings::default();
         let mut listed = 0;
-        for spec in volee_config::settings::all() {
+        for spec in all() {
             if spec.kept != Kept::Sound {
                 continue;
             }
@@ -641,7 +691,7 @@ mod tests {
             let before = load_chosen(&path);
             let mut after = before.clone();
             change(&mut after);
-            save_changes(&path, &before, &after).expect("saved");
+            save_changes(&path, &before, &after, |_| false).expect("saved");
             Settings::load(&dir.path().join("config.lua"), dir.path())
         };
         let read = choose(|chosen| chosen.volume = Some(50));
@@ -649,5 +699,32 @@ mod tests {
         assert_eq!((read.volume, read.trouble().as_deref()), (50, Some(left)));
         let read = choose(|chosen| chosen.enabled = Some(true));
         assert_eq!((read.enabled, read.trouble()), (true, None));
+    }
+
+    #[test]
+    fn what_was_chosen_over_config_lua_wins_key_by_key_and_the_player_never() {
+        let dir = tempfile::tempdir().expect("a directory");
+        let config_file = dir.path().join("config.lua");
+        let path = dir.path().join(FILE);
+        let lua = "return { sound = { volume = 30, player = 'none', \
+                   question = { enabled = true, name = 'Ping' } } }";
+        std::fs::write(&config_file, lua).expect("written");
+        // As a volee before 0.30.2 left it: it had no effect, and has none.
+        std::fs::write(&path, r#"{"volume": 90, "player": "/bin/x"}"#).expect("written");
+        let load = || Settings::load(&config_file, dir.path());
+        assert_eq!(load().volume, 30);
+        let before = load_chosen(&path);
+        let mut after = before.clone();
+        after.question.enabled = Some(false);
+        after.volume = Some(50);
+        save_changes(&path, &before, &after, |_| true).expect("saved");
+        let read = load();
+        assert_eq!(read.volume, 50);
+        assert!(!read.plays(Kind::Question));
+        assert_eq!(read.kind(Kind::Question).name, "Ping", "not changed");
+        assert_eq!(read.player.as_deref(), Some("none"));
+        // It cannot be read: the silence chosen there may be lost.
+        std::fs::write(&path, "{").expect("written");
+        assert!(!load().plays(Kind::Question));
     }
 }

@@ -1289,14 +1289,14 @@ screen.
 | --- | --- |
 | `↑↓` | Another line |
 | `←→`, `space` | Change it. It holds at once, in every open interface. |
-| `r` | Back to its default, when you chose it |
+| `r` | Take your choice away: back to what `config.lua` says, or to the default |
 | `p` | Hear the sound of the line |
 | `e` | Open `config.lua` at the line that sets it |
 | `tab` | The [settings of the selected agent](#the-settings-of-an-agent), or of the one whose conversation is open |
 | `esc`, `,` | Close |
 
-A line that `config.lua` sets does not change here: the window shows what is written
-there, to remove or to edit. Letting the lead answer for you asks `y` first, and says
+A line that `config.lua` sets changes here like any other: what you choose wins over it.
+The window then says both, and `r` goes back to what the file says. Letting the lead answer for you asks `y` first, and says
 what the lead can never do. Everything else is in
 [Settings chosen in volee](configuration.md#settings-chosen-in-volee).
 

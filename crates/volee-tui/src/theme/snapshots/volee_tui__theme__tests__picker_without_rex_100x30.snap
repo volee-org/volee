@@ -23,8 +23,8 @@ expression: "text(&cells(&mut app, 100, 30))"
 │ Bash  pytest        ║  b  background: the terminal's · b if the text is    ║                     ┃
 │ tests/orders -q     ║  hard to read                                        ║                     ┃
 │ Run the order tests ║  theme "rex": Rex not found, following the terminal  ║                     ┃
-│ repo     shop-api   ║  config.lua sets theme = "rex": it wins, ↵ will not  ║                     ┃
-│ branch   feat/orders║  keep yours.                                         ║                     ┃
+│ repo     shop-api   ║  config.lua sets theme = "rex": the one you keep     ║                     ┃
+│ branch   feat/orders║  here wins over it.                                  ║                     ┃
 │ changes  +212 −18 ↑3║                                                      ║                     ┃
 │ mission  checkout   ║  ↑↓ look   ↵ keep   esc back                         ║                     ┃
 │ role     worker     ║                                                      ║                     ┃

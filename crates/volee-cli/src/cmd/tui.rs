@@ -29,7 +29,8 @@ pub(crate) fn demo() -> ExitCode {
         let (settings, theme) = (super::theme::file(&paths), super::theme::configured(&paths));
         let config = volee_config::Config::load(&paths.config_file(), &super::repos::home())
             .unwrap_or_default();
-        let (mouse, after) = (config.mouse, config.birds_after);
+        let after = wait(&config, &paths);
+        let mouse = config.mouse;
         closed(volee_tui::demo(
             &super::name(),
             settings,
@@ -60,6 +61,15 @@ fn needs_a_terminal() -> Result<()> {
     Ok(())
 }
 
+/// The wait of the birds in `config.lua`, unless one was chosen over it (ADR 0066).
+fn wait(
+    config: &volee_config::Config,
+    paths: &volee_proto::paths::Paths,
+) -> Option<volee_config::BirdsAfter> {
+    let over = volee_tui::theme::settings::is_over(&super::theme::file(paths), "birds_after");
+    config.birds_after.filter(|_| !over)
+}
+
 fn open(setup: bool, finish: bool) -> Result<()> {
     needs_a_terminal()?;
     let paths = paths()?;
@@ -81,8 +91,8 @@ fn open(setup: bool, finish: bool) -> Result<()> {
         theme: super::theme::configured(&paths),
         sound_file: paths.config_dir.join(volee_sound::FILE),
         view_file: paths.state_dir.join(volee_tui::kept::FILE),
-        birds_after: config.birds_after,
-        sound: config.sound,
+        birds_after: wait(&config, &paths),
+        sound: volee_sound::under(&config.sound, &paths.config_dir.join(volee_sound::FILE)),
         mouse: config.mouse,
         host: Some(std::sync::Arc::new(super::setup_host::Host::new(
             paths,

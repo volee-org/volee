@@ -447,7 +447,7 @@ What runs in a new worktree before its agent
 volee sound status               # what plays, with which player (also in `volee doctor`)
 volee sound ls                   # the system sounds you can name
 volee sound test [kind]          # play one once: question (default), permission, opinion, finished
-volee sound set volume 40        # kept in sound.json; config.lua wins
+volee sound set volume 40        # kept in sound.json
 volee sound set name Hero
 volee sound set permission.enabled on
 ```
@@ -459,7 +459,7 @@ The keys are `enabled`, `volume`, `name` and `<kind>.<enabled|name>`; see
 
 ```sh
 volee theme ls
-volee theme set nord     # at once in every open interface; config.lua wins
+volee theme set nord     # at once in every open interface
 volee completions fish    # bash, elvish, fish, powershell, zsh
 ```
 

@@ -3,7 +3,8 @@
 - Status: Accepted. Amends [0031](0031-the-lead-answers-for-the-person.md) (where
   `lead.answers` is set) and [0032](0032-sound-when-an-agent-needs-you.md) (who
   writes `sound.json`).
-- Date: 2026-12-27
+- Date: 2026-12-27, amended on 2026-12-29: a line of `config.lua` is changed in volee
+  too (*One order*, *A choice over a line*).
 
 ## Context
 
@@ -29,10 +30,48 @@ left as it is: a change is then refused and says so. One volee at a time reads,
 changes and writes, held on the folder, so two at once lose nothing, and the file
 keeps its rights.
 
-**One order.** For each setting, `config.lua`, then what was chosen in volee, then
-the default. One pure function (`volee_config::settings`) decides, and says where
-the value comes from. What `config.lua` sets cannot be changed in volee: the window
-shows the line and opens it.
+**One order.** For each setting, what was chosen in volee over the line of
+`config.lua`, then `config.lua`, then what was chosen in volee while `config.lua` said
+nothing of it, then the default. One pure function (`volee_config::settings`) decides,
+and says where the value comes from.
+
+| `config.lua` | Chosen in volee | What holds | Shown as |
+| --- | --- | --- | --- |
+| nothing | nothing | the default | default |
+| nothing | a value | the value chosen | chosen here |
+| a line | nothing | the line | `config.lua`, with the line |
+| a line | a value, over that line | the value chosen | chosen here, and what `config.lua` says |
+| a line | a value, before the line was there | the line | `config.lua`, with the line |
+
+So everything is set in volee, whether or not a line of `config.lua` says it, and volee
+still never writes that file. `r` takes the choice away: the line holds again, or the
+default when there is none. The commands, the theme picker, the window of the birds and
+the sound window follow the same rule. The program that plays the sounds stays by hand
+only: a file of volee's never wins over `config.lua` for it.
+
+**A choice over a line is marked.** Until 0.30.1 `config.lua` always won, so a file of
+volee's may hold an older choice that has no effect under a line. It must not start to
+count with an update, `lead.answers` above all. A choice made while `config.lua` holds the
+setting is therefore written twice in the same file: its value where it always was, and
+the same value under its name in `over_config_lua`:
+
+```json
+{ "review": { "auto": false }, "over_config_lua": { "review.auto": false } }
+```
+
+It wins over the line only when both say the same. A choice with no mark, from an older
+volee or edited by hand, does not: it wins once it is chosen again. When `config.lua` does
+not load as something is chosen, the mark is written, since the line cannot be ruled out,
+but never for the right of the lead. An older volee does not know `over_config_lua`: it
+keeps it, and goes by `config.lua` as it always did. If it changes the value, the two no
+longer agree and the mark counts for nothing.
+
+**For the right of the lead the mark is not enough.** `lead.answers` on wins over a "no" of
+`config.lua` only when the daemon remembers that the person chose it over that very line.
+If what `config.lua` says of it changes afterwards, that is forgotten: a "no" written there
+later holds. An "off" chosen over an "on" of `config.lua` holds as long as the daemon or the
+file says so, so that taking it out of the file does not give the right back. Going back to
+an "on" of `config.lua` with `r` gives the right: it is asked twice, as turning it on is.
 
 **The daemon changes them.** The interface and the commands ask it
 (`settings.list`, `settings.set`). It reads the files again when one of them
@@ -43,8 +82,8 @@ snapshot, so every open interface follows. The theme picker, the sound window an
 window of the birds still write their own file: they try things out before they keep
 one, and write only what they changed.
 
-The guided start does the same for the review it asks about: a line it wrote in
-`config.lua` would win over whatever the person chooses later.
+The guided start does the same for the review it asks about, and writes no line of it in
+`config.lua`. When a line is there already, it shows it and does not ask.
 
 **Who may change one.** The daemon looks at who calls, as in
 [0059](0059-in-doubt-it-is-not-the-person.md), never at what the call says. "The
@@ -68,9 +107,10 @@ does not count, before or after a restart, and the window and the Journal say so
 Another setting changed in the file counts, since a person may edit it, and the
 Journal says it did not go through volee.
 
-**What cannot be read gives nothing away.** When a file cannot be read, or
-`config.lua` does not load, the lead does not answer. The other settings keep what
-the daemon remembers of the person's choice. When it remembers nothing, the reviews
+**What cannot be read gives nothing away.** When `settings.json` cannot be read, or
+`config.lua` does not load, the lead does not answer, whatever the other file says. The
+other settings keep what the daemon remembers of the person's choice, and whether it was
+made over a line. When it remembers nothing of a file it never read, the reviews
 are off, since they spend a quota, and the rest is at its default: a broken file
 never cuts the notifications nor the reports. The daemon also remembers what
 `config.lua` said when it last loaded: a "no" to the reviews written there still
@@ -83,8 +123,9 @@ a kind whose own switch cannot be read is silent alone: someone who cut the soun
 is not woken by a typing mistake. Any other key is at its default,
 `notify_unfocused` included, so the notification is never cut by one. The screen
 names the file, the key and what it cuts, until it is corrected, and so it does for
-the choice of the notification in `settings.json`. A key `config.lua` already sets
-cuts nothing.
+the choice of the notification in `settings.json`. A wrong key that `config.lua` sets
+cuts nothing. A whole `sound.json` that cannot be read silences whatever `config.lua`
+says: a silence may have been chosen over it.
 
 **What came while the notifications were off is not told later.** The daemon counts
 it as seen: switched on again, they tell what comes from then on.
@@ -103,12 +144,13 @@ birds kept by their own windows. At the first start with this memory, a lead tha
 answers already is said to be on, not to be turned on: what it was is not known.
 
 **A lead that answers for the person is on screen as long as it does.** The top line
-of every open interface says so, with the key that changes it, or "in
-config.lua" when that file holds it. Nothing proves that the person gave this right, so
-they must see it without reading the Journal.
+of every open interface says so, with the key that changes it, and "in config.lua" when
+that file gives it. Nothing proves that the person gave this right, so they must see it
+without reading the Journal.
 
-**What `config.lua` holds is said first**, with its line, to whoever asks to change it.
-Only the person is told to change it there: an agent is told why it changes nothing.
+**Both are said.** Where a choice wins over a line, the window and `volee config ls` give
+the choice, what `config.lua` says and on which line: nobody finds a line without effect
+and no reason for it.
 
 ## Consequences
 
@@ -120,8 +162,8 @@ Only the person is told to change it there: an agent is told why it changes noth
   none runs.
 - **This guards against an agent that oversteps, not against a program built to
   deceive.** An agent with a shell runs as the user. It can write `lead.answers =
-  true` in `config.lua`, which is the person's word: it counts, and the Journal says
-  it came from there. It can write the daemon's database, and nothing says so. In a
+  true` in `config.lua`, which is the person's word: it counts, unless "off" was chosen
+  over it in volee, and the Journal says it came from there. It can write the daemon's database, and nothing says so. In a
   terminal of its own, such as a window it opens in the person's tmux, it passes for
   the person ([0059](0059-in-doubt-it-is-not-the-person.md)), and an interface it
   opens there passes for theirs: the parents of such a program are those of any other
@@ -133,8 +175,15 @@ Only the person is told to change it there: an agent is told why it changes noth
 
 - **Write `config.lua`.** One place to look at, but a program cannot be edited by
   another without losing what its author meant.
-- **Let `settings.json` win over `config.lua`.** What is chosen last would always
-  hold, but the person who wrote a line would find it without effect.
+- **Let `config.lua` always win**, as until 0.30.1. The person had to open a file to change
+  what they saw in the window, for `lead.answers` first.
+- **Let everything in `settings.json` win over `config.lua`.** Shorter to say, but an
+  update would bring back choices that had no effect, and a line written after a choice
+  would do nothing.
+- **Tell an older choice by its date or by the version that wrote the file.** A file is
+  written whole: one change would make all it holds recent.
+- **Keep the marks in the database only.** The interface and the sounds read their files
+  without the daemon, and the choice would not follow the files to another machine.
 - **One file for everything**, `tui.json` and `sound.json` moved into it. Tidier, at
   the price of a migration, and an older volee would no longer read them.
 - **Keep everything in the database.** Nothing an agent edits by hand, but nothing

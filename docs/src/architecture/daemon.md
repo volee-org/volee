@@ -199,7 +199,8 @@ what is under it ([ADR 0036](../adr/0036-the-lead-merges-and-tidies-on-request.m
 ## Settings
 
 `settings.rs` ([ADR 0066](../adr/0066-settings-volee-writes.md)) holds the settings of
-the moment: `config.lua`, then what was chosen in volee, then the defaults. It looks
+the moment: what was chosen in volee over a line of `config.lua`, that file, what was
+chosen besides, then the defaults. It looks
 at the files each time a value is needed and reads them again when one changed. The
 reports, the reviews, the notifications and the rights ask it, never the
 configuration read at the start. It is what writes `settings.json`, for the person

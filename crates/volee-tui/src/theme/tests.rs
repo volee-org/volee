@@ -243,7 +243,7 @@ fn enter_keeps_the_theme() {
 }
 
 #[test]
-fn the_theme_of_config_lua_wins_and_the_picker_says_so() {
+fn a_theme_is_picked_over_the_one_of_config_lua_and_the_picker_says_so() {
     let mut app = app();
     let saved = Settings {
         theme: Some("dracula".to_owned()),
@@ -261,21 +261,23 @@ fn the_theme_of_config_lua_wins_and_the_picker_says_so() {
     }
     assert!(matches!(app.overlay, Some(Overlay::Themes(_))));
     insta::assert_snapshot!("picker_config_100x30", text(&cells(&mut app, 100, 30)));
-    press(&mut app, KeyCode::Down);
-    let kept = press(&mut app, KeyCode::Enter);
-    assert_eq!(
-        kept,
+    // Left as it is, it is no choice.
+    let look = |theme: Option<&str>| {
         Some(Effect::KeepLook(Settings {
-            theme: None,
+            theme: theme.map(str::to_owned),
             background: Background::Terminal,
         }))
-    );
-    assert_eq!(app.look.theme, "nord");
-    assert!(
-        app.note
-            .as_deref()
-            .is_some_and(|n| n.contains("config.lua"))
-    );
+    };
+    assert_eq!(press(&mut app, KeyCode::Enter), look(None));
+    assert_eq!(app.look.config.as_deref(), Some("nord"));
+    for key in [' ', 'u', 't'] {
+        press(&mut app, KeyCode::Char(key));
+    }
+    press(&mut app, KeyCode::Down);
+    let next = app.look.theme.clone();
+    assert_ne!(next, "nord");
+    assert_eq!(press(&mut app, KeyCode::Enter), look(Some(&next)));
+    assert_eq!((&app.look.theme, &app.look.config), (&next, &None));
 }
 
 #[test]
@@ -287,20 +289,24 @@ fn the_choice_is_written_beside_the_other_keys() {
         theme: Some("nord".to_owned()),
         background: Background::Theme,
     };
-    settings::save(&file, &chosen).unwrap();
+    settings::save(&file, &chosen, |_| false).unwrap();
     assert_eq!(settings::load(&file), chosen);
     std::fs::write(&file, r#"{"other": 1, "theme": "nord"}"#).unwrap();
     // No theme to keep: the one written stays.
-    settings::save(&file, &Settings::default()).unwrap();
+    settings::save(&file, &Settings::default(), |_| true).unwrap();
+    assert!(!settings::is_over(&file, "theme"));
     let text = std::fs::read_to_string(&file).unwrap();
     assert!(
         text.contains("\"other\": 1") && text.contains("\"nord\""),
         "{text}"
     );
+    // Chosen over the line of config.lua, it says so.
+    settings::save(&file, &chosen, |_| true).unwrap();
+    assert!(settings::is_over(&file, "theme"));
     // A file that cannot be read is not replaced.
     std::fs::write(&file, "not json").unwrap();
     assert_eq!(settings::load(&file), Settings::default());
-    assert!(settings::save(&file, &chosen).is_err());
+    assert!(settings::save(&file, &chosen, |_| false).is_err());
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "not json");
 }
 

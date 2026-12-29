@@ -260,17 +260,14 @@ fn under(app: &App) -> Option<Vec<Part>> {
         add(words.clone(), bold(theme::YELLOW), None);
     }
     // A right of the person's, which nothing proves that they gave (ADR 0066): said
-    // as long as it is on, with what takes it back: the key, or their own file.
+    // as long as it is on, with the key that takes it back.
     if app.snapshot.lead_answers {
         let row = volee_proto::settings::find(&app.snapshot.settings, "lead.answers");
         let theirs = row.is_some_and(|r| r.source == volee_proto::settings::Source::ConfigLua);
         let settings = crate::gestures::SETTINGS;
-        let how = if theirs {
-            "in config.lua".to_owned()
-        } else {
-            format!("{} changes it", settings.label())
-        };
-        let press = (!theirs && app.overlay.is_none()).then_some(Press::Key(KeyCode::Char(',')));
+        let from = if theirs { "in config.lua: " } else { "" };
+        let how = format!("{from}{} changes it", settings.label());
+        let press = (app.overlay.is_none()).then_some(Press::Key(KeyCode::Char(',')));
         let words = format!("the lead answers for you ({how})");
         add(words, fg(theme::PEACH), press);
     }

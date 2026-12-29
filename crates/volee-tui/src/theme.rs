@@ -384,7 +384,7 @@ pub struct Look {
     pub rex: Vec<Theme>,
     /// The theme chosen with the picker, or `config.lua`'s.
     pub theme: String,
-    /// What `config.lua` sets: it wins over the picker.
+    /// What `config.lua` sets, unless one was chosen over it.
     pub config: Option<String>,
     /// Whose background is shown.
     pub background: Background,

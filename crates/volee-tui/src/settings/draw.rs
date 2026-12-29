@@ -7,7 +7,9 @@ use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr;
 use volee_proto::settings::{Group, Setting, Source, find};
 
-use super::window::{ANSWERS, Window, beneath_sounds, is_heard, said, under_sounds, words};
+use super::window::{
+    ANSWERS, Window, beneath_sounds, in_config, is_heard, said, under_sounds, words,
+};
 use crate::app::App;
 use crate::draw::windows::{keep_the_colors, keys, open_at, wrap};
 use crate::draw::{put, windows};
@@ -378,7 +380,8 @@ impl Column<'_> {
     }
 }
 
-/// What the line does, and why it does not change here when it does not.
+/// What the line does, what `config.lua` says of it, and why it does not change here
+/// when it does not.
 fn detail(buffer: &mut Buffer, room: Rect, setting: &Setting, beside: bool) {
     let words = words(&setting.key);
     let most = if beside { usize::MAX } else { UNDER };
@@ -393,8 +396,8 @@ fn detail(buffer: &mut Buffer, room: Rect, setting: &Setting, beside: bool) {
     if beside {
         column.say(name, 1, bold(theme::LAVENDER));
     }
-    let config = setting.source == Source::ConfigLua;
-    // On a small screen, what holds the line says more than what it does.
+    let config = in_config(setting);
+    // On a small screen, what config.lua says matters more than what the line does.
     if let Some(problem) = &setting.problem {
         column.say(problem, most, fg(theme::YELLOW));
     }
@@ -404,20 +407,22 @@ fn detail(buffer: &mut Buffer, room: Rect, setting: &Setting, beside: bool) {
         let most = if beside || !limits { most } else { 2 };
         column.say(about, most, fg(theme::TEXT));
     }
+    if let Some(refused) = &setting.refused {
+        column.say(refused, most, fg(theme::PEACH));
+    }
     if config {
-        let why = if beside {
-            "Written in config.lua, which always wins: volee never changes that file. To change \
-             it here, remove this:"
-        } else {
-            "Written in config.lua, which wins. To change it here, remove this:"
+        let why = match &setting.config {
+            Some(line) => format!(
+                "Chosen in volee; config.lua says \"{}\": r to go back to it.",
+                said(&setting.key, line)
+            ),
+            None => "Written in config.lua. What you choose here wins over it:".to_owned(),
         };
-        column.say(why, most, fg(theme::PEACH));
+        column.say(&why, most, fg(theme::PEACH));
         for line in &setting.lines {
             let text = format!("  {}  {}", line.number, line.text);
             column.say(&text, 1, bold(theme::TEXT));
         }
-    } else if let Some(refused) = &setting.refused {
-        column.say(refused, most, fg(theme::PEACH));
     }
     for limit in words.map_or(&[][..], |words| words.limits) {
         column.say(limit, most, fg(theme::DIM));
@@ -425,7 +430,7 @@ fn detail(buffer: &mut Buffer, room: Rect, setting: &Setting, beside: bool) {
     if let Some(file) = &setting.read_from {
         let text = format!("Read from {file}. What you choose here is kept in settings.json.");
         column.say(&text, most, fg(theme::PEACH));
-    } else if beside && setting.source == Source::Chosen {
+    } else if beside && !config && setting.source == Source::Chosen {
         let usual = said(&setting.key, &setting.default);
         let text = format!("Chosen here. The default is \"{usual}\": r to go back to it.");
         column.say(&text, most, fg(theme::DIM));
@@ -457,13 +462,18 @@ fn asks(buffer: &mut Buffer, room: Rect, setting: &Setting, beside: bool) {
 /// The keys that do something on this line.
 fn foot(buffer: &mut Buffer, whole: Rect, setting: &Setting, agent: bool) {
     let mut line = vec!["↑↓ line"];
-    if setting.source == Source::ConfigLua {
-        line.push("e open config.lua");
-    } else if setting.refused.is_none() {
+    if setting.refused.is_none() {
         line.push("←→ change");
     }
     if setting.source == Source::Chosen {
-        line.push("r default");
+        line.push(if setting.config.is_some() {
+            "r config.lua"
+        } else {
+            "r default"
+        });
+    }
+    if in_config(setting) {
+        line.push("e open it");
     }
     if is_heard(&setting.key) {
         line.push("p hear it");

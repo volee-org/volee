@@ -300,7 +300,7 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
         Some(Overlay::Update(file)) => update(buffer, area, &file),
         Some(Overlay::Themes(picker)) => crate::picker::draw(app, &picker, buffer, area),
         Some(Overlay::Wait(window)) => crate::saver::draw(app, window, buffer, area),
-        Some(Overlay::Sound(window)) => crate::chime::draw(app, &window, buffer, area),
+        Some(Overlay::Sound(window)) => crate::chime::draw(&window, buffer, area),
         Some(Overlay::Settings(window)) => crate::settings::draw(app, &window, buffer, area),
         Some(Overlay::AgentSettings(window)) => {
             crate::settings::agent::draw(app, &window, buffer, area);

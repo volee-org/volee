@@ -1703,7 +1703,7 @@ fn a_lead_that_answers_for_the_person_is_said_as_long_as_it_does() {
         let shown = screen(&mut app, width, height);
         assert!(shown.contains(says), "{width}x{height}\n{shown}");
     }
-    // The window does not change what their own file says.
+    // Given by their own file, it is taken back the same way.
     let mut written = snapshot();
     written.lead_answers = true;
     written.settings = crate::settings::invented();
@@ -1712,7 +1712,7 @@ fn a_lead_that_answers_for_the_person_is_said_as_long_as_it_does() {
     row.source = volee_proto::settings::Source::ConfigLua;
     app.take(written);
     let shown = screen(&mut app, 80, 24);
-    let theirs = "the lead answers for you (in config.lua)";
+    let theirs = "the lead answers for you (in config.lua: , changes it)";
     assert!(shown.contains(theirs) && !shown.contains(says), "{shown}");
     app.take(snapshot());
     assert!(!screen(&mut app, 80, 24).contains("answers for you"));

@@ -22,7 +22,7 @@ pub enum Group {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Source {
-    /// The person wrote it in `config.lua`: it is changed there only.
+    /// The person wrote it in `config.lua`, and chose nothing over it in volee.
     ConfigLua,
     /// It was chosen in volee.
     Chosen,
@@ -63,10 +63,14 @@ pub struct Setting {
     /// it is said for the person.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refused: Option<String>,
+    /// What `config.lua` says, when what was chosen in volee wins over it: what it
+    /// goes back to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub config: Option<Value>,
     /// Why what a file says does not count, when it does not.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub problem: Option<String>,
-    /// The lines of `config.lua` that hold it, when it does and they are
+    /// The lines of `config.lua` that say it, when it does and they are
     /// written plainly.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lines: Vec<Line>,
