@@ -276,6 +276,8 @@ pub enum Overlay {
     Practice(crate::settings::practice::Window),
     /// The same, asked once of somebody who updated.
     PracticeQuestion(crate::settings::practice::Question),
+    /// The advice that is said, with its three answers.
+    Advice(Box<volee_proto::practice::Advice>),
     /// After how long the birds come by themselves.
     Wait(crate::saver::Window),
     /// Where a session goes: lead, mission, or on its own.
@@ -1995,6 +1997,9 @@ impl App {
         if let Some(Overlay::PracticeQuestion(question)) = self.overlay {
             return self.practice_question_key(question, key.code);
         }
+        if let Some(Overlay::Advice(advice)) = self.overlay.clone() {
+            return self.advice_key(advice, key.code);
+        }
         if let Some(Overlay::Wait(window)) = self.overlay {
             return self.wait_key(window, key.code);
         }
@@ -2085,6 +2090,7 @@ impl App {
                 self.overlay = Some(Overlay::Help);
             }
             KeyCode::Char('b') => return self.open_birds(),
+            KeyCode::Char(crate::settings::practice::advice::KEY) => self.open_advice(),
             KeyCode::Char('A') => match self.can_press(Do::Again) {
                 Ok(()) => self.open_again(),
                 Err(why) => self.say(why),

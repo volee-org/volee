@@ -2258,9 +2258,7 @@ fn advice_of(
     let agent = snapshot.agents.iter().find(|a| a.session_id == parent);
     let about = (report.parent_name.clone()).unwrap_or_else(|| parent.chars().take(8).collect());
     let tokens = quiet.weighs(parent).tokens;
-    let size = tokens.map_or_else(String::new, |tokens| {
-        format!(" of {}k tokens", tokens / 1000)
-    });
+    let size = tokens.map_or_else(String::new, |tokens| format!(": {}k tokens", tokens / 1000));
     let cache = match held.why {
         volee_proto::report::HeldWhy::Cold => "its cache was cold",
         _ => "its cache could not be read",
@@ -2276,10 +2274,10 @@ fn advice_of(
         always: project.clone().map_or(Scope::All, Scope::Project),
         project,
         mission: agent.and_then(|a| a.mission.clone()),
-        seen: format!("a report woke {about} and asked it nothing, and {cache}"),
+        seen: format!("a report woke {about} for nothing{size}"),
         why: format!(
-            "its whole conversation{size} was written again. Held, such a report rides on its \
-             next turn"
+            "{cache}, so its whole conversation was written again. Held, such a report rides \
+             on its next turn"
         ),
         cost: tokens.unwrap_or(0),
         yes: None,

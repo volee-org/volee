@@ -162,10 +162,10 @@ impl Actions {
             project: Some(project.clone()),
             mission: None,
             seen: format!(
-                "the work of {name} is finished and passes: {} into {} ({reason})",
+                "{name} is done: {} can merge into {}",
                 target.branch, target.base
             ),
-            why: "it waits for your key, and it can be merged without one".to_owned(),
+            why: format!("its checks pass ({reason}), and it only waits for your key"),
             cost: 0,
             yes: Some((
                 format!("merges {} into {} now", target.branch, target.base),

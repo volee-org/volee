@@ -1431,6 +1431,27 @@ Somebody who had volee before this setting is asked once, at a calm moment, with
 cursor on "volee proposes". `↵` keeps the line, `esc` leaves it for the window. Until an
 answer, volee does and says nothing new.
 
+### An advice
+
+Where volee proposes a practice, what it saw is said in the row under the top line:
+`advice:`, what was seen with its number, then why when the row has room, then `!`. It is
+there only while the agent it is about rests and no permission or question waits for you,
+and only one at a time: what protects the work first, then what costs most. An advice
+whose fact is no longer true leaves the row without a word.
+
+`!` opens it, whatever agent you are on: the window says whom it is about, what was seen
+and why.
+
+| Keys | Effect |
+| --- | --- |
+| `y` | Yes: volee does it at once. Absent when nothing is left to do for this one. |
+| `n` | Not now. A second "not now" for the same agent, project or mission ends it. |
+| `a` | Always: that practice is set to "volee looks after it" for the scope the window names. |
+| `esc` | Later: the advice stays in the row |
+
+Each answer is a line of the Journal, with how to undo it. What was ended by two "not
+now" is listed in the settings, and `g` gives it back.
+
 ## Themes
 
 `space u t` lists the themes and shows the one under the cursor on the whole screen.

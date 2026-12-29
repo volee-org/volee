@@ -311,3 +311,94 @@ fn the_question_at_three_sizes() {
         );
     }
 }
+
+/// An advice the daemon chose to say: a merge that would pass.
+fn advised(yes: bool) -> View {
+    let mut view = invented();
+    view.advice = Some(volee_proto::practice::Advice {
+        id: "auto_merge/project:shop/abc".to_owned(),
+        practice: AUTO_MERGE.to_owned(),
+        subject: Subject::Project("shop".to_owned()),
+        about: "builder, in shop".to_owned(),
+        seen: "builder is done: fix/cart can merge into main".to_owned(),
+        why: "its checks pass (low risk), and it only waits for your key".to_owned(),
+        yes: yes.then(|| "merges fix/cart into main now".to_owned()),
+        always: Scope::Project("shop".to_owned()),
+    });
+    view
+}
+
+#[test]
+fn the_row_says_what_was_seen_with_its_number_and_the_window_has_three_answers() {
+    for (width, height) in SIZES {
+        let mut app = with(advised(true));
+        let shown = screen(&mut app, width, height);
+        // Somebody who never presses the key still read the fact.
+        let fact = "advice: builder is done: fix/cart can merge into main";
+        assert!(shown.contains(fact), "{shown}");
+        insta::assert_snapshot!(format!("advice_row_{width}x{height}"), shown);
+        assert_eq!(key(&mut app, KeyCode::Char('!')), None);
+        assert!(matches!(app.overlay, Some(Overlay::Advice(_))));
+        let shown = screen(&mut app, width, height);
+        for words in ["About builder, in shop", "y yes", "n not now", "a always"] {
+            assert!(shown.contains(words), "{words}: {shown}");
+        }
+        insta::assert_snapshot!(format!("advice_{width}x{height}"), shown);
+    }
+}
+
+#[test]
+fn the_why_is_shortened_before_the_fact() {
+    let advice = advised(true).advice.unwrap();
+    let narrow = super::advice::line(&advice, 60);
+    assert!(narrow.contains(&advice.seen), "{narrow}");
+    assert!(!narrow.contains("its checks"), "{narrow}");
+    assert!(narrow.ends_with("! answers"), "{narrow}");
+    let wide = super::advice::line(&advice, 170);
+    assert!(wide.contains(&advice.why), "{wide}");
+    let between = super::advice::line(&advice, 100);
+    assert!(
+        between.contains(&advice.seen) && between.contains('…'),
+        "{between}"
+    );
+}
+
+#[test]
+fn each_answer_is_asked_at_once_and_escape_asks_nothing() {
+    let answered = |code| {
+        let mut app = with(advised(true));
+        key(&mut app, KeyCode::Char('!'));
+        let effect = key(&mut app, code);
+        assert_eq!(app.overlay, None);
+        effect
+    };
+    for (code, answer) in [
+        (KeyCode::Char('y'), volee_proto::practice::Answer::Yes),
+        (KeyCode::Char('n'), volee_proto::practice::Answer::NotNow),
+        (KeyCode::Char('a'), volee_proto::practice::Answer::Always),
+    ] {
+        let Some(Effect::Practice(Ask::Answer(params))) = answered(code) else {
+            panic!("{code:?}");
+        };
+        assert_eq!(
+            (params.id.as_str(), params.answer),
+            ("auto_merge/project:shop/abc", answer)
+        );
+    }
+    assert_eq!(answered(KeyCode::Esc), None);
+    // Nothing left to do: yes is not a key, and the window says so.
+    let mut app = with(advised(false));
+    key(&mut app, KeyCode::Char('!'));
+    assert_eq!(key(&mut app, KeyCode::Char('y')), None);
+    assert!(matches!(app.overlay, Some(Overlay::Advice(_))));
+    let shown = screen(&mut app, 120, 40);
+    assert!(
+        shown.contains("Nothing is left to do for this one"),
+        "{shown}"
+    );
+    assert!(!shown.contains("y yes"), "{shown}");
+    // With no advice, the key says so and opens nothing.
+    let mut app = with(invented());
+    assert_eq!(key(&mut app, KeyCode::Char('!')), None);
+    assert_eq!(app.overlay, None);
+}

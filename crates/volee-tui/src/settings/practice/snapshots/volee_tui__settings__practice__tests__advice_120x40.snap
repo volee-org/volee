@@ -1,0 +1,44 @@
+---
+source: crates/volee-tui/src/settings/practice/tests.rs
+expression: shown
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                     ✓ 1 to read   3 at work · 2 missions
+ advice: builder is done: fix/cart can merge into main · ! answers · ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━┓
+│ ▾ LEADS ──────────────── │┃             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮             ┃
+│   ◆ lead-shop          ◉ │┃             │ missions 2  workers 3                                        │             ┃
+│                          │┃             │ shop                                                         │             ┃
+│ ▾ MISSIONS ───────────── │┃             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │             ┃
+│   ◆ auth-refactor      ⠋ │┃             │ Opus 5.5                                                     │             ┃
+│   ◆ checkout           ◉ │┃             ╰──────────────────────────────────────────────────────────────╯             ┃
+│                          │┃                                             •                                            ┃
+│ ▾ ON THEIR OWN ───────── │┃  ╭─ ◆ auth-refactor ─ ⠋ working · 7 min ─╮  ┃  ╭─ ◆ checkout ─────── ◉ 1 worker waits ─╮ ┃
+│   ⠋ nightly-deps       ⠋ │┃  │ shop-api                              │┈┈┃┈┈│ Sell more than one thing per cart     │ ┃
+│   ○ try-ratatui     ╔═  advice  ═══════════════════════════════════════════════════════════════╗d · 1 working      │ ┃
+│                     ║                                                                          ║, shop-web         │ ┃
+│                     ║  About builder, in shop                                                  ║                   │ ┃
+│                     ║  practice: auto_merge                                                    ║───────────────────╯ ┃
+│                     ║                                                                          ║━ ▷1 ◉ permission ━┓ ┃
+│                     ║  Seen: builder is done: fix/cart can merge into main.                    ║               38% ┃ ┃
+│                     ║  Why: its checks pass (low risk), and it only waits for your key.        ║er · o detail ━━━━━┛ ┃
+│                     ║                                                                          ║              2 min  ┃
+│                     ║  y  yes: volee merges fix/cart into main now.                            ║d             4 min  ┃
+│                     ║  a  always: volee looks after it by itself, for the project shop.        ║orkspace      5 min  ┃
+│                     ║  n  not now: a second one for this project ends this advice.             ║finished · 26 min ─╮ ┃
+│                     ║                                                                          ║                   │ ┃
+╰─ ? keys ────────────║                                                                          ║ders endpoints     │ ┃
+╭─ api-orders ────────║  y yes   n not now   a always   esc later                                ║                   │ ┃
+│ ◉ permission · 12 mi╚══════════════════════════════════════════════════════════════════════════╝                   │ ┃
+│ Waits for permission, in │┃     ╰────────────────────────────────────╯      ┊ ╰────────────────────────────────────╯ ┃
+│ its terminal.            │┃                                                 • ╭─ web-checkout ─ ⠋ working · 3 min ─╮ ┃
+│ repo     shop-api        │┃                                                 •┈│ changes CartPage.tsx               │ ┃
+│ branch   feat/orders     │┃                                                   │ +96 −4 ↑1                      22% │ ┃
+│ changes  +212 −18 ↑3     │┃                                                   │ Rebuilds the checkout page         │ ┃
+│ mission  checkout        │┃                                                   │ feat/checkout                      │ ┃
+│ role     worker          │┃                                                   ╰────────────────────────────────────╯ ┃
+│ model    Opus 5.5        │┃                                                                                          ┃
+│ ctx      38%             │┃                                                                                          ┃
+│ where    a terminal      │┃                                                                                          ┃
+│ ◇ cart totals            │┃                                                                                          ┃
+╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ ADVICE   esc close

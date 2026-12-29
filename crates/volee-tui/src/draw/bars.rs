@@ -246,7 +246,7 @@ fn under(app: &App) -> Option<Vec<Part>> {
         return Some(vec![said(error.clone(), fg(theme::PEACH))]);
     }
     let mut parts = Vec::new();
-    let mut add = |words: String, style, press| {
+    let add = |parts: &mut Vec<Part>, words: String, style, press| {
         if !parts.is_empty() {
             parts.push(said("·".to_owned(), fg(theme::FAINT)));
         }
@@ -254,10 +254,15 @@ fn under(app: &App) -> Option<Vec<Part>> {
     };
     // What is wrong on this machine, said as long as it is.
     if let Some(free) = app.snapshot.disk_low {
-        add(format!("only {free} GB free"), bold(theme::YELLOW), None);
+        add(
+            &mut parts,
+            format!("only {free} GB free"),
+            bold(theme::YELLOW),
+            None,
+        );
     }
     if let Some(words) = &app.snapshot.unreadable {
-        add(words.clone(), bold(theme::YELLOW), None);
+        add(&mut parts, words.clone(), bold(theme::YELLOW), None);
     }
     // A right of the person's, which nothing proves that they gave (ADR 0066): said
     // as long as it is on, with the key that takes it back.
@@ -269,9 +274,22 @@ fn under(app: &App) -> Option<Vec<Part>> {
         let how = format!("{from}{} changes it", settings.label());
         let press = (app.overlay.is_none()).then_some(Press::Key(KeyCode::Char(',')));
         let words = format!("the lead answers for you ({how})");
-        add(words, fg(theme::PEACH), press);
+        add(&mut parts, words, fg(theme::PEACH), press);
     }
+    let without = app.without_role().len();
     let again = app.to_resume();
+    // What the counts after the advice take, at most.
+    let counts = if again > 0 { 24 } else { 0 } + if without > 0 { 38 } else { 0 };
+    // One advice at most, chosen by the daemon (ADR 0079), before the counts: what
+    // was seen and its number are always there, the why as far as the row has
+    // room once the counts are written.
+    if let Some(advice) = &app.snapshot.practice.advice {
+        let room = usize::from(app.width.saturating_sub(wide(&parts) + GAP + 4 + counts));
+        let words = crate::settings::practice::advice::line(advice, room);
+        let key = crate::settings::practice::advice::KEY;
+        let press = (app.overlay.is_none()).then_some(Press::Key(KeyCode::Char(key)));
+        add(&mut parts, words, fg(theme::LAVENDER), press);
+    }
     if again > 0 {
         let mut words = format!("↺ {again} to resume");
         let key = app.can_press(Do::Again).is_ok();
@@ -279,17 +297,16 @@ fn under(app: &App) -> Option<Vec<Part>> {
             words.push_str(" · A");
         }
         let press = key.then_some(Press::Key(KeyCode::Char('A')));
-        add(words, bold(theme::PEACH), press);
+        add(&mut parts, words, bold(theme::PEACH), press);
     }
     // Outside the first start, the sessions nobody ranked are counted, with the
     // key that ranks them.
-    let without = app.without_role().len();
     if without > 0 && !app.newcomer() {
         let mut words = format!("◇ {without} without a role");
         if app.can_press(Do::Link).is_ok() {
             words = format!("{words} · {} links them", crate::gestures::LINK.label());
         }
-        add(words, fg(theme::MAUVE), None);
+        add(&mut parts, words, fg(theme::MAUVE), None);
     }
     (!parts.is_empty()).then_some(parts)
 }
@@ -485,6 +502,7 @@ fn mode(app: &App) -> (String, Color) {
                 | Overlay::PracticeQuestion(_),
             ),
         ) => ("SETTINGS", theme::YELLOW),
+        (_, Some(Overlay::Advice(_))) => ("ADVICE", theme::YELLOW),
         (_, Some(Overlay::Sound(_))) => ("SOUND", theme::YELLOW),
         (_, Some(Overlay::Leader(_))) => ("MENU", theme::YELLOW),
         (_, Some(Overlay::Link(_))) => ("LINK", theme::YELLOW),
