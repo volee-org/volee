@@ -467,7 +467,7 @@ async fn a_merge_that_waits_is_not_looked_at_before_its_time() {
     tokio::task::spawn_blocking(move || {
         actions.waits().clear();
         for _ in 0..3 {
-            actions.look_again();
+            actions.look_again(true);
             actions.merge_by_rules(&handle, &cards, &going);
         }
         assert!(actions.next_look().is_some());
