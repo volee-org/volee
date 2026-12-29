@@ -123,6 +123,9 @@ def run(j):
 
     # ---- the cards, as the missions come --------------------------------------------------
     link(j, boss, "lead")
+    # volee opens on the tree once a lead exists, and chooses on the first state it is given.
+    j.require("the daemon says who leads", j.wait(lambda: C.listed(j).get(boss.name, {}).get("place") == "lead", 15),
+              C.listed(j).get(boss.name))
     ui = opens(j)
     j.require("volee opens on the cards by itself",
               C.joined(ui) and C.shape(ui) == "tree" and ui.sees(CARDS, timeout=30), ui.screen())
