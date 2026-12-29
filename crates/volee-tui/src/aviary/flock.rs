@@ -142,12 +142,11 @@ impl App {
             // The agent above it has its question first: it expects an answer, so it does not
             // sleep, and nothing is asked of the person, so it does not call.
             Status::AsksAbove => State::Awake,
-            // Its session ended, whatever was last said of it.
-            Status::Gone => State::Resting,
             // Nothing was said of it yet: it is not said to sleep.
             Status::Idle | Status::Waits(_) if agent.state.is_none() => State::Awake,
-            // Those under it that wait call themselves.
-            Status::Idle | Status::Waits(_) => State::Resting,
+            // Those under it that wait call themselves. One whose session ended rests too,
+            // whatever was last said of it.
+            Status::Gone | Status::Idle | Status::Waits(_) => State::Resting,
         }
     }
 

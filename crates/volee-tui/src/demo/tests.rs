@@ -132,7 +132,7 @@ fn a_permission_is_allowed_and_the_agent_works_on() {
 fn the_journal_has_only_kinds_the_daemon_writes() {
     const YOURS: [&str; 5] = ["allow", "deny", "answer", "merge", "fix"];
     let journal = &demo().demo.expect("a demo").journal;
-    assert!(!journal.is_empty());
+    assert_ne!(journal.len(), 0);
     for line in journal {
         assert!(YOURS.contains(&line.kind.as_str()), "{line:?}");
     }

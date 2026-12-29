@@ -140,15 +140,7 @@ pub(super) fn apply(file: &RolesFile, agents: &mut [UiAgent], missions: &mut Vec
     }
     // Who was linked to a mission since it was opened leads those launched there.
     for card in missions.iter_mut().filter(|m| m.closed_on.is_none()) {
-        // Its line on screen, also once its session ended or while another one is there too:
-        // that gives no right.
-        let coordinates = |a: &UiAgent| {
-            a.place == Place::Mission
-                && a.mission.as_ref() == Some(&card.name)
-                && crate::trees::is_linked(a)
-                && (a.alive || a.kept)
-        };
-        if agents.iter().any(coordinates) {
+        if agents.iter().any(|a| is_line_of(a, &card.name)) {
             card.no_session = false;
         }
         let linked = crate::missions::linked_coordinator(agents, &card.name);
@@ -187,6 +179,15 @@ pub(super) fn apply(file: &RolesFile, agents: &mut [UiAgent], missions: &mut Vec
             });
         }
     }
+}
+
+/// Whether a coordinator linked to the mission `name` is its line on screen: also once its
+/// session ended, or while another one is there too. That gives no right.
+fn is_line_of(agent: &UiAgent, name: &str) -> bool {
+    agent.place == Place::Mission
+        && agent.mission.as_deref() == Some(name)
+        && crate::trees::is_linked(agent)
+        && (agent.alive || agent.kept)
 }
 
 /// The mission a role is part of.
