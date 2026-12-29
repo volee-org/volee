@@ -64,6 +64,8 @@ MEASURES = {
     "work interface cpu": Measure("interface at work, processor", "ms/s", 0.25, 5.0),
     "work interface instructions": Measure("interface at work, instructions", "M/s", 0.10, 10),
     "work written": Measure("interface at work, written", "B/s", 0.10, 500),
+    # How often it draws: with the two lines above, whether it draws more often or more each time.
+    "work drawings": Measure("interface at work, drawings", "/s", None, None),
     "daemon memory peak": Measure("daemon, the most memory it took", "MB", 0.20, 3.0),
     "daemon memory start": Measure("daemon, memory before the work", "MB", 0.20, 3.0),
     "daemon memory end": Measure("daemon, memory after the work", "MB", 0.20, 3.0),
@@ -144,6 +146,30 @@ class Window:
                 "written": (written - was_written) / seconds, "others": max(0.0, others)}
 
 
+class Drawings(threading.Thread):
+    """Counts how often the interface writes to its terminal: what it writes after it wrote nothing
+    for four milliseconds is another drawing. Two that are closer count for one."""
+
+    def __init__(self, bench):
+        super().__init__(daemon=True)
+        self.bench, self.count, self.over = bench, 0, threading.Event()
+
+    def run(self):
+        size, last = self.bench.written(), 0.0
+        while not self.over.is_set():
+            now, at = self.bench.written(), time.perf_counter()
+            if now != size:
+                if at - last > 0.004:
+                    self.count += 1
+                size, last = now, at
+            time.sleep(0.001)
+
+    def end(self):
+        self.over.set()
+        self.join()
+        return self.count
+
+
 def work_plan(bench, agents, seconds, rng):
     """What `agents` send in a window: a call every two or three seconds each, its result a
     moment later. Made before the window, so that making it is not measured."""
@@ -222,13 +248,15 @@ def load(binary, count, scene, work):
         working(bench, bench.agents)
         planned = work_plan(bench, bench.agents, WORK, rng)
         waits = []
-        window = Window(bench)
+        window, drawings, began = Window(bench), Drawings(bench), time.time()
+        drawings.start()
         playing = threading.Thread(target=lambda: waits.extend(bench.play(planned)))
         playing.start()
         while playing.is_alive():
             window.sample()
             time.sleep(rng.uniform(0.5, 0.9))
         playing.join()
+        drawn = drawings.end() / (time.time() - began)
         worked = window.end()
         if len(waits) != len(planned):
             raise RuntimeError("{} hooks of {} were answered".format(len(waits), len(planned)))
@@ -267,6 +295,7 @@ def load(binary, count, scene, work):
         "work interface cpu": worked["interface"]["cpu"] * 1000,
         "work interface instructions": worked["interface"]["instructions"],
         "work written": worked["written"],
+        "work drawings": drawn,
         "hook median": statistics.median(waits),
         "hook slowest": waits[min(len(waits) - 1, int(len(waits) * 0.99))],
         "to screen": statistics.median(seen),
