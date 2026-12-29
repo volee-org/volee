@@ -64,6 +64,14 @@ volee drops a key that comes too soon after a window opens: wait for what it sho
 It calls a model and lasts a minute or more. What the agents write is not the same twice: wait for the
 words of volee, not for theirs.
 
+The agents of a film read nothing of yours. Their home is the one of the trial, and the system refuses
+to read your own: only this repository, Claude Code and the test token stay open. Each run tries to
+list your home first, and stops when it can. So the program cannot be built there: give it with `--volee`.
+
+`first-start` plays the first start as its page says it: an empty folder, `claude` typed there once, yes,
+`/exit`, then `volee`. The AI that looks for the projects may ask about a folder, or not: the steps with
+`only` answer when it does. When it asks for a permission instead, the scene stops: play it again.
+
 ## The birds
 
 The pictures of `guides/birds` are in `docs/public/birds`, and have a command of their own:

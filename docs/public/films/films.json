@@ -35,6 +35,12 @@
     "seconds": 5.4,
     "volee": "volee 0.30.0 (9f98088)"
   },
+  "first-start": {
+    "width": 930,
+    "height": 1102,
+    "seconds": 9.2,
+    "volee": "volee 0.30.0 (9f98088)"
+  },
   "fix": {
     "width": 930,
     "height": 970,

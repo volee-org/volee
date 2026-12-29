@@ -122,7 +122,13 @@ class Sandbox:
 
     def settles(self):
         """Until the AI of the first start asks the person something, or has handed over its list."""
-        if not self.j.wait(lambda: "to navigate" in self.ui.screen() or self._proposed(), 200, 1):
+        def settled():
+            screen = self.ui.screen()
+            # A command it may not run without a yes: the scene has no answer to that.
+            if "Do you want to proceed?" in screen:
+                raise RuntimeError("the AI asks for a permission: " + screen)
+            return "to navigate" in screen or self._proposed()
+        if not self.j.wait(settled, 200, 1):
             raise RuntimeError("the AI neither asked nor handed over a list")
 
     def proposed(self):

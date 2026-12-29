@@ -9,7 +9,7 @@ export default {
     project("shop-web", "The pages of the shop."),
     project("shop-docs", "The help of the shop, for its customers."),
     project("old-test", "A copy of shop-web to try a color. Not used any more."),
-    ["starts_in", "volee-start", "haiku"],
+    ["starts_in", "volee-start", "sonnet"],
   ],
   start: "welcome to volee",
   before: [
@@ -38,10 +38,10 @@ export default {
     { key: "Enter", only: "to navigate" },
     { ask: ["proposed"], out: true },
     { hold: 1.5 },
-    // Once leaves the writing, once more closes the session. With no question, once is enough.
+    // Once leaves the writing, once more closes the session. With no question, the second does nothing.
     { key: "C-q" },
     { hold: 0.8 },
-    { key: "C-q", only: "▸ terminal" },
+    { key: "C-q" },
     { see: "your projects" },
     { hold: 3 },
     { key: "Enter" },
