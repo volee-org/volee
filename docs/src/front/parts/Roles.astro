@@ -6,8 +6,8 @@ const { t, lang } = Astro.props;
 <section class="wrap" id="roles">
   <h2 set:html={t('roles.h')} />
   <p set:html={t('roles.b1')} />
-  <ol class="roles-four">
+  <ul class="roles-four">
     {panels(lang).map((drawing, i) => <li><Fragment set:html={drawing} /><p set:html={t(`roles.b2.${i + 1}`)} /></li>)}
-  </ol>
+  </ul>
   <p set:html={t('roles.b3')} />
 </section>
