@@ -5,24 +5,24 @@ expression: shown
  VOLEE   ◉ 3 wait for you  try-ratatui   api-orders   web-checkout ✓ 1 to read
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 8  waits for you 3  at work 2  to read 1  repo…  / ━━━━━━┓
-┃      NAME              STATE        SINCE   REPOSITORY CTX   CHANGES         ┃
-┃                                                                              ┃
-┃  ▾ ON THEIR OWN                                                              ┃
-┃      ◉ try-ratatui     permission   52 min  sandbox    ?                     ┃
-┃      ● nightly-deps    working      1 h     shop       38%                   ┃
-┃  ▾ ◆ lead-shop         2 wait       41 min  shop       38%                   ┃
-┃    ▾ ◆ checkout        2 wait       12 min  shop       38%                   ┃
-┃▸       ◉ api-orders    permission   12 min  shop-api   38%   +212 −18 ↑3     ┃
-┃        ◉ web-checkout  permission   3 min   shop-web   22%   +96 −4 ↑1       ┃
-┃        ✓ docs-api      finished     26 min  shop-docs  38%   +40 −0 ↑1       ┃
-┃      ◆ auth-refactor   working      7 min   shop-api   38%                   ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
+┃   NAME                      STATE           SINCE   WHAT IT DOES             ┃
+┃ ▾ ON THEIR OWN                                                               ┃
+┃ ├── try-ratatui             ◉ permission    52 min  Bash: pytest tests/orde… ┃
+┃ ╰── nightly-deps            ● working       1 h                              ┃
+┃ ▾ ◆ lead-shop               ◉ 2 wait        41 min  missions 2  workers 3    ┃
+┃ ├─▾ ◆ checkout              ◉ 2 wait        12 min  Sell more than one thin… ┃
+┃▌│ ├─▾ api-orders            ◉ permission    12 min  Bash: pytest tests/orde… ┃
+┃ │ │ ├── cart totals         ◇ runs          2 min   Explore                  ┃
+┃ │ │ ├── watch the build     ◎ runs          4 min   compiling volee-daemon   ┃
+┃ │ │ ├── cargo test --works… ▷ runs          5 min   cargo test --workspace   ┃
+┃ │ │ ╰── gate.sh             ▫ runs          30 min  left on its own          ┃
+┃ │ ├── web-checkout          ◉ permission    3 min   Bash: pytest tests/orde… ┃
+┃ │ ╰── docs-api              ✓ finished      26 min  Documents the orders en… ┃
+┃ ╰── ◆ auth-refactor         ● working       7 min                            ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
-┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+┃                                                                              ┃
+┃                                                                              ┃
+┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  LIST   M Messages 4  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

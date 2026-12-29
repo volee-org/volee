@@ -4,25 +4,25 @@ expression: shown
 ---
  VOLEE   ✓ nothing waits for you · 2 next
 ┏ Tree  List  v ━ all 7  waits for you 0  at work 2  to read 0  repo…  / ━━━━━━┓
-┃                                                                              ┃
-┃   ◆ login-times  1 done · 3 proposed        mission     ◌ to close      38%  ┃
-┃ ▸ ◆ search-cart  2 done                     mission     ○ to close           ┃
-┃   ├─ ● box                                  agent       ◌ to close      38%  ┃
-┃   ╰─ ● index                                worker      ◌ to close      38%  ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
+┃  ╭─ ◆ login-times ──── ◌ to close ─╮     ┏━ ◆ search-cart ━━━━ ○ to close ━┓ ┃
+┃  │ How long does a login last?     │     ┃ Search inside the cart          ┃ ┃
+┃  │ 1 done · 3 proposed             │     ┃ 2 done                          ┃ ┃
+┃  │ shop-web                        │     ┃ shop-api, shop-web              ┃ ┃
+┃  │ ctx ▰▰▰▱▱▱▱▱ 38%                │     ┗━ space a c close · + zoom ━━━━━━┛ ┃
+┃  ╰─────────────────────────────────╯      ┊                                  ┃
+┃                                           ┊ ╭─ box ─────────── ◌ to close ─╮ ┃
+┃                                           •┈│ shop-web                     │ ┃
+┃                                           ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%             │ ┃
+┃                                           ┊ │ Opus 5.5                     │ ┃
+┃                                           ┊ ╰──────────────────────────────╯ ┃
+┃                                           ┊                                  ┃
+┃                                           ┊ ╭─ index ───────── ◌ to close ─╮ ┃
+┃                                           •┈│ ctx ▰▰▰▱▱▱▱▱ 38%             │ ┃
+┃                                             │ Opus 5.5                     │ ┃
+┃                                             ╰──────────────────────────────╯ ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
-┗━ space a c close · + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+┃                                                                              ┃
+┃                                                                              ┃
+┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   v list  │ M Messages  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

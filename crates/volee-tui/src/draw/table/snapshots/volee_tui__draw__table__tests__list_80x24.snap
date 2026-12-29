@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/draw/table/tests.rs
+expression: "lines.join(\"\\n\")"
+---
+ VOLEE   ◉ 1 waits for you  api-orders               ◐ 1 opinion   ✓ 1 to read
+ ◇ 2 without a role · L links them
+┏ Tree  List  v ━ all 14  waits for you 1  at work 9  to read 1  opinion 1  / ━┓
+┃   NAME                      STATE           SINCE   WHAT IT DOES             ┃
+┃ ▾ ◆ lead-shop               ◉ 1 waits       41 min  missions 2  workers 9    ┃
+┃ ├─▾ ◆ checkout              ◉ 1 waits       12 min  Sell more than one thin… ┃
+┃▌│ ├─▾ api-orders            ◉ permission    12 min  Bash: pytest tests/orde… ┃
+┃ │ │ ├── cart totals         ◇ runs          2 min   Explore                  ┃
+┃ │ │ ├── watch the build     ◎ runs          4 min   compiling volee-daemon   ┃
+┃ │ │ ├── cargo test --works… ▷ runs          5 min   cargo test --workspace   ┃
+┃ │ │ ╰── gate.sh             ▫ runs          30 min  left on its own          ┃
+┃ │ ├─▾ web-checkout          ● working ◐     3 min   ◐ The wording of the pa… ┃
+┃ │ │ ╰─▾ the-second-…s-tests ● working       3 min   changes CartPage.tsx     ┃
+┃ │ │   ╰─▾ エ ー ジ ェ ン …る 作 業  ● working       3 min   changes CartPage.tsx     ┃
+┃ │ │     ╰─▾ réécritur…e-été ● working       3 min   changes CartPage.tsx     ┃
+┃ │ │       ╰─▾ 🚀 🚀 🚀 -l…e-👩‍👩‍👧  ● working       3 min   changes CartPage.tsx     ┃
+┃ │ │         ╰─▾ x           ● working       3 min   changes CartPage.tsx     ┃
+┃ │ │           ╰── one-m…ers ● working       3 min   changes CartPage.tsx     ┃
+┃ │ ╰── docs-api              ✓ finished      26 min  Documents the orders en… ┃
+┃ ╰── ◆ auth-refactor         ● working       7 min                            ┃
+┃ ▾ ON THEIR OWN                                                               ┃
+┃ ├── nightly-deps            ● working       1 h                              ┃
+┗━ s most urgent first ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ LIST   M Messages 3  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

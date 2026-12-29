@@ -16,11 +16,17 @@ use anyhow::{Context, Result, bail};
 use volee_config::hook_port::{Asker, HookPort};
 use volee_harness::Version;
 use volee_harness::claude::MINIMUM_VERSION;
+use volee_proto::client::Client;
+use volee_proto::methods::Empty;
 use volee_proto::paths::Paths;
+use volee_proto::ui::UiSubscribe;
 use volee_setup::agents::{self, Agent, Change, Hooks, Report, Scope, Wiring};
 
 use super::agent_hooks;
 use crate::connect::paths;
+
+/// How long the daemon has to say whether the lead may answer.
+const LEAD_PATIENCE: Duration = Duration::from_secs(2);
 
 /// What `volee doctor` was asked.
 #[derive(Debug)]
@@ -56,6 +62,7 @@ pub(crate) fn run(options: &Options) -> Result<()> {
     }
     report_hooks(&wiring, project);
     report_daemon(port);
+    report_lead(&paths);
     Ok(())
 }
 
@@ -283,6 +290,28 @@ fn report_rules(rules: &volee_rules::Rules) {
     }
     if rules.is_degraded() {
         println!("  until fixed, every change is treated as high risk with no automatic merge");
+    }
+}
+
+/// Says what Claude Code still asks the person while their lead may answer for them. The
+/// daemon that runs knows whether that counts; none is started for it.
+fn report_lead(paths: &Paths) {
+    let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    else {
+        return;
+    };
+    let asked = runtime.block_on(async {
+        let asked = async {
+            let client = Client::connect(&paths.socket).await.ok()?;
+            let snapshot = client.call::<UiSubscribe>(Empty {}).await.ok()?;
+            snapshot.still_asked()
+        };
+        tokio::time::timeout(LEAD_PATIENCE, asked).await.ok()?
+    });
+    if let Some(asked) = asked {
+        println!("  lead     {asked}");
     }
 }
 

@@ -1,0 +1,24 @@
+---
+source: crates/volee-tui/src/rows/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+ VOLEE   ✓ 3 to read
+ ◇ 2 without a role · L links them
+┏ Tree  List  v ━ all 15  / ━━━━━━━━━━━┓
+┃   NAME          STATE         SINCE  ┃
+┃▌▾ ◆ lead-shop   ● working     12 min ┃
+┃ ├─▾ ◆ missi…ile ● 2 at work          ┃
+┃ │ ├─▾ push-…ces ✓ finished    6 min  ┃
+┃ │ │ ├── reads … ◇ runs        2 min  ┃
+┃ │ │ ╰── reads … ◇ runs        4 min  ┃
+┃ │ ├─▾ onboa…ing ● working     2 min  ┃
+┃ │ │ ╰── reads … ◇ runs        2 min  ┃
+┃ │ ╰─▾ offli…art ● working     10 min ┃
+┃ │   ├── reads … ◇ runs        2 min  ┃
+┃ │   ├── reads … ◇ runs        4 min  ┃
+┃ │   ╰── reads … ◇ runs        6 min  ┃
+┃ ├─▾ ◆ missi…rch ● 2 at work          ┃
+┃ │ ├─▾ resul…age ✓ finished    6 min  ┃
+┃ │ │ ├── reads … ◇ runs        2 min  ┃
+┗━ s most urgent first ━━ ▾ 8 more ━━━━┛
+ LIST   M Messages 3  J Journal

@@ -5,50 +5,50 @@ expression: by_model
  VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                           ✓ 1 to read   3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                                      ╭─ lead-shop · Opus 5.5 ───────────────────╮                                                        ┃
-│   ◆ lead-shop                ◉ │┃                                                      │ ◉ 1 worker waits                         │                                                        ┃
-│                                │┃                                                      │ missions 2  workers 3                    │                                                        ┃
-│ ▾ MISSIONS ─────────────────── │┃                                                      │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                                        ┃
-│   ◆ auth-refactor            ● │┃                                                      │ shop                                     │                                                        ┃
-│   ◆ checkout                 ◉ │┃                                                      ╰──────────────────────────────────────────╯                                                        ┃
-│                                │┃                                                                            ┊                                                                             ┃
-│ ▾ ON THEIR OWN ─────────────── │┃                                    •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                                                            ┃
-│   ● nightly-deps             ● │┃                                    ┊                                                        ┊                                                            ┃
-│   ○ try-ratatui              ○ │┃                    ╭─ auth-refactor · Opus 5.5 ───╮                         ╭─ checkout · Opus 5.5 ────────╮                                             ┃
-│                                │┃                    │ ● working · 7 min            │                         │ ◉ 1 worker waits             │                                             ┃
+│ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮                                             ┃
+│   ◆ lead-shop                ◉ │┃                                             │ missions 2  workers 3                                        │                                             ┃
+│                                │┃                                             │ shop                                                         │                                             ┃
+│ ▾ MISSIONS ─────────────────── │┃                                             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                             ┃
+│   ◆ auth-refactor            ● │┃                                             │ Opus 5.5                                                     │                                             ┃
+│   ◆ checkout                 ◉ │┃                                             ╰──────────────────────────────────────────────────────────────╯                                             ┃
+│                                │┃                                                                             ┃                                                                            ┃
+│ ▾ ON THEIR OWN ─────────────── │┃                                                                             ┃                                                                            ┃
+│   ● nightly-deps             ● │┃                                                                             ┃                                                                            ┃
+│   ○ try-ratatui              ○ │┃                                                                             ┃                                                                            ┃
+│                                │┃                                                                             ┃                                                                            ┃
 │                                │┃     ╔═ web-checkout ═════════════════════════════════════════════════════════════════════════════════════════════╗                                       ┃
-│                                │┃     ║                                                                                                            ║                                       ┃
-│                                │┃     ║  about      Rebuilds the checkout page                                                                     ║                                       ┃
-│                                │┃     ║  role       worker                                                                                         ║                                       ┃
-│                                │┃     ║  state      ● working 3 min                                                                                ║┈┈┈┈┈•                                 ┃
-│                                │┃     ║  mission    checkout                                                                                       ║     ┊                                 ┃
-│                                │┃     ║  repo       shop-web                                                                                       ║checkout ━━━━━━━━┓                     ┃
-│                                │┃     ║  branch     feat/checkout                                                                                  ║king · 3 min     ┃                     ┃
-│                                │┃     ║  base       main                                                                                           ║checkout         ┃                     ┃
-│                                │┃     ║  changes    +96 −4 ↑1                                                                                      ║5.5              ┃                     ┃
-│                                │┃     ║  model      Opus 5.5                                                                                       ║▰▱▱▱▱▱▱ 22%      ┃                     ┃
-│                                │┃     ║  ctx        22%                                                                                            ║4 ↑1             ┃                     ┃
-│                                │┃     ║  directory  /work/shop-web                                                                                 ║ src/cart/CartP… ┃                     ┃
-│                                │┃     ║  process    48000                                                                                          ║                 ┃                     ┃
-│                                │┃     ║  session    web-checkout                                                                                   ║om · o detail ━━━┛                     ┃
-│                                │┃     ║                                                                                                            ║                                       ┃
-│                                │┃     ║  Edit: src/cart/CartPage.tsx                                                                               ║                                       ┃
-│                                │┃     ║                                                                                                            ║                                       ┃
-│                                │┃     ║  esc close                                                                                                 ║                                       ┃
-│                                │┃     ║                                                                                                            ║                                       ┃
-╰─ ? keys ───────────────────────╯┃     ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════╝                                       ┃
-╭─ web-checkout ─────────────────╮┃                                                                                                                                                          ┃
-│ ● working · 3 min              │┃                                                                                                                                                          ┃
-│ repo     shop-web              │┃                                                                                                                                                          ┃
-│ branch   feat/checkout         │┃                                                                                                                                                          ┃
-│ changes  +96 −4 ↑1             │┃                                                                                                                                                          ┃
-│ mission  checkout              │┃                                                                                                                                                          ┃
-│ role     worker                │┃                                                                                                                                                          ┃
-│ model    Opus 5.5              │┃                                                                                                                                                          ┃
-│ ctx      22%                   │┃                                                                                                                                                          ┃
-│ where    a terminal            │┃                                                                                                                                                          ┃
+│                                │┃     ║                                                                                                            ║╮   ╭─ api-orders ─ ▷1 ◉ permission ─╮ ┃
+│                                │┃     ║  about      Rebuilds the checkout page                                                                     ║│┈•┈│ Bash: pytest tests/orders -q   │ ┃
+│                                │┃     ║  role       worker                                                                                         ║│ ┊ │ +212 −18 ↑3                    │ ┃
+│                                │┃     ║  state      ● working 3 min                                                                                ║│ ┊ │ Builds the orders API behind … │ ┃
+│                                │┃     ║  mission    checkout                                                                                       ║│ ┊ │ feat/orders                    │ ┃
+│                                │┃     ║  repo       shop-web                                                                                       ║│ ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
+│                                │┃     ║  branch     feat/checkout                                                                                  ║│ ┊ ╰────────────────────────────────╯ ┃
+│                                │┃     ║  base       main                                                                                           ║╯ ┊   ◇ cart totals             2 min  ┃
+│                                │┃     ║  changes    +96 −4 ↑1                                                                                      ║  ┊   ◎ watch the build         4 min  ┃
+│                                │┃     ║  model      Opus 5.5                                                                                       ║  ┊   ▷ cargo test --workspace  5 min  ┃
+│                                │┃     ║  ctx        22%                                                                                            ║  ┊                                    ┃
+│                                │┃     ║  directory  /work/shop-web                                                                                 ║  ┊ ╭─ docs-api ──────── ✓ finished ─╮ ┃
+│                                │┃    ╭║  process    48000                                                                                          ║  •┈│ +40 −0 ↑1                      │ ┃
+│                                │┃    │║  session    web-checkout                                                                                   ║  ┊ │ Documents the orders endpoints │ ┃
+│                                │┃    │║                                                                                                            ║  ┊ │ docs/orders                    │ ┃
+│                                │┃    │║  changes CartPage.tsx                                                                                      ║  ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
+│                                │┃    ╰║                                                                                                            ║  ┊ │ Haiku 4.5                      │ ┃
+│                                │┃     ║  esc close                                                                                                 ║  ┊ ╰────────────────────────────────╯ ┃
+│                                │┃     ║                                                                                                            ║  ┊                                    ┃
+╰─ ? keys ───────────────────────╯┃     ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════╝  ┊                                    ┃
+╭─ web-checkout ─────────────────╮┃                                                                                                                     ┊                                    ┃
+│ ● working · 3 min              │┃                                                                                                                     ┊                                    ┃
+│ repo     shop-web              │┃                                                                                                                     ┊ ┏━ web-checkout ━━━━━ ● working ━┓ ┃
+│ branch   feat/checkout         │┃                                                                                                                     •┈┃ changes CartPage.tsx           ┃ ┃
+│ changes  +96 −4 ↑1             │┃                                                                                                                       ┃ +96 −4 ↑1                      ┃ ┃
+│ mission  checkout              │┃                                                                                                                       ┃ Rebuilds the checkout page     ┃ ┃
+│ role     worker                │┃                                                                                                                       ┃ feat/checkout                  ┃ ┃
+│ model    Opus 5.5              │┃                                                                                                                       ┃ ctx ▰▰▱▱▱▱▱▱ 22%               ┃ ┃
+│ ctx      22%                   │┃                                                                                                                       ┃ Opus 5.5                       ┃ ┃
+│ where    a terminal            │┃                                                                                                                       ┗━ + zoom · o detail · ↵ open ━━━┛ ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
-╰ ↵ open  d diff  o detail ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛
+╰ ↵ open  d diff  o detail ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  DETAIL   esc close

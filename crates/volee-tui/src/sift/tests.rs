@@ -119,6 +119,44 @@ fn a_filter_keeps_the_parents_of_what_it_shows_in_both_shapes() {
     }
 }
 
+/// A worker of a mission has no line of its own in the rail: without who is above
+/// it, a filter that shows it would leave the rail empty beside the tree.
+#[test]
+fn a_filter_on_a_worker_keeps_its_lead_and_its_mission_in_the_rail() {
+    let size = (200, 56);
+    let mut app = app();
+    app.sift(Filter::from("web-checkout"));
+    assert_eq!(shown(&app), ["web-checkout"]);
+    let ids = |app: &App, section| -> Vec<String> {
+        let agents = app.section(section).into_iter();
+        agents.map(|a| a.session_id.clone()).collect()
+    };
+    assert_eq!(ids(&app, Section::Leads), ["lead-shop"]);
+    assert_eq!(ids(&app, Section::Missions), ["checkout"]);
+    assert_eq!(ids(&app, Section::Own), [""; 0]);
+
+    // The arrows go through the same ones.
+    app.zone = crate::app::Zone::Rail;
+    app.selected = Some("lead-shop".to_owned());
+    let text = screen(&mut app, size.0, size.1);
+    assert!(text.contains("▾ LEADS"), "{text}");
+    press(&mut app, "↓");
+    assert_eq!(app.selected.as_deref(), Some("checkout"));
+    screen(&mut app, size.0, size.1);
+    app.take(app.snapshot.clone());
+    assert_eq!(app.selected.as_deref(), Some("checkout"), "it is let there");
+
+    // Folded, a section counts the lines it has once unfolded.
+    for section in [Section::Leads, Section::Missions] {
+        let lines = ids(&app, section).len();
+        app.folded.insert(section);
+        let text = screen(&mut app, size.0, size.1);
+        let head = format!("▸ {} {lines}", section.title());
+        assert!(text.contains(&head), "{head}\n{text}");
+        app.folded.remove(&section);
+    }
+}
+
 #[test]
 fn turning_the_tree_into_a_list_keeps_the_filter_and_the_selection() {
     let mut app = app();
@@ -230,24 +268,21 @@ fn the_list_at_every_size() {
     }
 }
 
-/// The tree has one tree at a time: who the filter shows in another one is said.
+/// The tree has every lead, mission and session at once: the filter leaves nobody
+/// out, whoever is selected.
 #[test]
-fn a_filter_says_who_it_shows_in_another_tree() {
+fn a_filter_shows_in_the_tree_all_that_it_shows_in_the_list() {
     for (width, height) in SIZES {
         let mut app = app();
         app.sift(Filter::Working);
-        app.selected = Some("web-checkout".to_owned());
-        let elsewhere = crate::tree::elsewhere(&app);
-        assert_eq!(elsewhere, 1, "nightly-deps, on its own");
-        let text = screen(&mut app, width, height);
-        assert!(text.contains("1 more"), "{text}");
-        assert!(text.contains("v lists all"), "{text}");
-        app.key(KeyCode::Char('v').into());
-        let text = screen(&mut app, width, height);
-        assert!(text.contains("nightly-deps"), "{text}");
-        assert!(!text.contains("v lists all"), "{text}");
-        app.sift(Filter::All);
-        assert_eq!(crate::tree::elsewhere(&app), 0);
+        for selected in ["web-checkout", "nightly-deps"] {
+            app.selected = Some(selected.to_owned());
+            assert_eq!(crate::tree::elsewhere(&app), 0);
+            let text = screen(&mut app, width, height);
+            assert!(text.contains("nightly-deps"), "{text}");
+            assert!(text.contains("web-checkout"), "{text}");
+            assert!(!text.contains("v lists all"), "{text}");
+        }
     }
 }
 

@@ -9,20 +9,20 @@ expression: "small(&mut app, 80, 24)"
 ┃  ║  CUT · resumed with a                                                  ║  ┃
 ┃  ║  ▸ worker api · refunds                                                ║  ┃
 ┃  ║      the machine stopped, 2 h ago                                      ║  ┃
-┃ ▸║    coordinator refunds                                                 ║  ┃
-┃  ║      the machine stopped, 2 h ago                                      ║  ┃
-┃  ║                                                                        ║  ┃
-┃  ║  YOU CHOOSE · volee cannot tell that it was cut                        ║  ┃
-┃  ║    worker docs · refunds                                               ║  ┃
-┃  ║      you or its terminal ended it, 2 h ago                             ║  ┃
-┃  ║                                                                        ║  ┃
-┃  ║  CANNOT GO ON                                                          ║  ┃
-┃  ║    worker old · refunds                                                ║  ┃
-┃  ║      cannot be resumed: its conversation is not found, 2 h ago         ║  ┃
-┃  ║                                                                        ║  ┃
-┃  ║  ↵ resume it   a resume the 2 cut   x leave it ended   esc             ║  ┃
+┃  ║    coordinator refunds                                                 ║╮ ┃
+┃  ║      the machine stopped, 2 h ago                                      ║│ ┃
+┃  ║                                                                        ║╯ ┃
+┃  ║  YOU CHOOSE · volee cannot tell that it was cut                        ║┓ ┃
+┃  ║    worker docs · refunds                                               ║┃ ┃
+┃  ║      you or its terminal ended it, 2 h ago                             ║┛ ┃
+┃  ║                                                                        ║╮ ┃
+┃  ║  CANNOT GO ON                                                          ║│ ┃
+┃  ║    worker old · refunds                                                ║╯ ┃
+┃  ║      cannot be resumed: its conversation is not found, 2 h ago         ║╮ ┃
+┃  ║                                                                        ║│ ┃
+┃  ║  ↵ resume it   a resume the 2 cut   x leave it ended   esc             ║╯ ┃
 ┃  ║                                                                        ║  ┃
 ┃  ╚════════════════════════════════════════════════════════════════════════╝  ┃
 ┃                                                                              ┃
-┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━━━━━━━━━ 2 hidden · . show ━┛
+┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  RESUME   esc close

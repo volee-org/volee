@@ -114,6 +114,7 @@ mod tests {
             choices: Vec::new(),
             up_to: None,
             refused: None,
+            config: None,
             problem: None,
             lines: Vec::new(),
             read_from: None,
@@ -183,7 +184,7 @@ mod tests {
         let file = dir.path().join("tui.json");
         crate::theme::settings::save_birds(&file, app.aviary.taste).expect("written");
         let one = json!("nightingale");
-        volee_config::chosen::choose(&file, &[(known, Some(&one))]).expect("written");
+        volee_config::chosen::choose(&file, &[(known, Some(&one))], |_| false).expect("written");
         let taste = crate::theme::settings::load_birds(&file);
         assert_eq!(taste.plumage, Plumage::Nightingale);
         assert_eq!(taste.pixels, pixels);

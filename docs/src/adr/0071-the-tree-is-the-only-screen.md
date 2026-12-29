@@ -75,10 +75,29 @@ when there is no room, and to see what is running in the tree, but not what has 
    ([0054](0054-the-birds.md)); several leads stand side by side there. The trunk goes down. Each
    mission is one branch, on one side only: its coordinator beside the trunk, its agents
    further out, on more rows under their own branch when the width is short.
+   Several leads share that one trunk, so nothing on it says whose mission is whose. The selection
+   does: selecting a lead lights its missions and their agents, frames and links, and the trunk down
+   to them; selecting a mission or an agent lights its way up to its lead. The other links fade.
+   Only colours change, nobody moves, and what an agent wants from the person still comes first on
+   its frame. Under one lead nothing is lit: there is nothing to tell apart.
 9. **A mission has the same side as in the oak**: the largest team first, each on the side with
-   fewer agents, the right one first. The side is kept, in one place that both screens read. A
+   fewer agents, the right one first. The sessions on their own do not count for a mission: they
+   come and go, or get a role. When they counted, eight of them on the right sent three missions
+   that came one by one to the left, and the right half stayed empty once they had joined these
+   missions. With as much on both sides, a mission takes the half the sessions on their own are
+   not on: the first mission of somebody who had only such sessions went under them, a half of
+   both screens stayed empty, and the great oak was drawn smaller to hold them on one side. The
+   side is kept, in one place that both screens read. A
    new mission goes to the bottom of its side, so nobody moves. Only the side is shared:
-   birds and cards do not have the same height.
+   birds and cards do not have the same height. The sides, and the order on each one, are kept
+   from one start to the next. When the oak has no room for a mission on its side, it puts it on
+   the other one in its own drawing, for that moment: nothing is written, and the cards do not
+   move. When the oak shows a mission before the tree does, the side it chose is kept for both.
+   At the first start after an older volee, its oak gives the sides. If it has several missions,
+   all on one side, that half would stay empty for good: only then, once, every mission is given
+   a side again by the rule above, and the oak follows. An oak with all of its missions on one
+   side is set aside at the next starts too when the kept sides have them on both. So one that
+   put them there for want of room is drawn afresh at the next start.
 10. **An agent keeps its place.** It depends on who is there and on the size of the screen, never
     on what an agent does. All the places have the same height. What an agent runs is written
     in its own place, and its card gives up lines for it: a program that starts moves nobody.
@@ -129,14 +148,20 @@ when there is no room, and to see what is running in the tree, but not what has 
     fainter, on the frame of its card when no state speaks there. The list has it on the name.
     This replaces point 4 of ADR 0062, as in the mock-up the person accepted: an agent is then
     the same on its card, in its messages and among the birds. The frame is red when it waits
-    for the person, yellow when it asks for an opinion, green when its work is finished. Red
+    for the person, yellow when it asks for an opinion, green when its work is finished. A
+    mission is not finished while one of its agents works: it has the sign of work then, never a
+    green frame, and says what is to read with its count (`1 finished`, `to read · 1 at work`),
+    since a mission once said `finished`, in green, while an agent of it still worked. Red
     stays for who waits and for what failed: a colour that a theme draws too close to its red is
     not used on a card, name included. One that a theme draws close to its green or its yellow
     is not used on the frame, which is grey then; the name and the link keep it. The full tones
     are compared, not the faint ones, which are all far from them: a green or a yellow frame
     always tells a state. A test measures both in each theme. A state is always written with a
     word or a sign as well, never told by a colour alone, and where a card is narrow the word of
-    an agent that waits is the last thing to go: the name is cut before it, then the marks.
+    an agent that waits is the last thing to go: the name is cut before it, then the marks. A
+    preparation has a shorter word that says the same (`prep 6 s`, `your yes?`, `no start`): it
+    comes before a name is cut, since two missions that begin alike looked the same beside
+    `preparing 6 s`.
 14. **What runs is shown under the card of who launched it**: commands, subagents, monitors,
     programs left on their own. Three lines at most, each with a name a person understands and since
     when. The name is the description the agent gave, else the program and its own argument
@@ -156,6 +181,10 @@ when there is no room, and to see what is running in the tree, but not what has 
     split, and an agent counts as urgent as the most urgent under it. `h` and `l` fold and
     unfold; a folded row says how many it hides and whether one waits. The list moves only as
     far as the selected row needs, as the tree does: a click never moves the rows under it.
+    On a narrow screen whole columns leave, in this order: model, activity, context, branch,
+    diff, repository, what it does; the name, the state and since when stay.
+    The role has no column: the place of a row says it, `◆` marks what leads, and the
+    detail of the selected row says it in words.
 
 ### Only facts
 

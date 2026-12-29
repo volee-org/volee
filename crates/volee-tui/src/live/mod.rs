@@ -8,6 +8,8 @@ pub(crate) mod io;
 mod unsent;
 
 #[cfg(test)]
+mod aside_tests;
+#[cfg(test)]
 mod tests;
 
 use ratatui::crossterm::event::{
@@ -414,6 +416,9 @@ const IN_THE_WAY: &str = "Not opened: your text is not sent. esc closes it first
 /// Said when the agent was never reached.
 pub(crate) const NOT_SENT: &str = "What you typed was not sent.";
 
+/// The letters that act in the tree and that a conversation does not have.
+const OF_THE_TREE: &str = " .+-=0/AEGJLPRWZbeghlmoprvw";
+
 impl App {
     /// The key that leaves the view.
     pub(crate) fn back_key(&self) -> Chord {
@@ -603,6 +608,7 @@ impl App {
             }
             KeyCode::Char('u') if plain && self.can_undo() => self.undo(),
             KeyCode::Char('d') if plain => return self.diff_of_the_view(),
+            KeyCode::Char('x') if plain => return self.aside_in_the_view(key),
             KeyCode::Char(',') if plain => {
                 self.hold_the_rest();
                 return self.open_agent_settings();
@@ -612,6 +618,9 @@ impl App {
             KeyCode::Char('?') if plain => {
                 self.help_scroll = 0;
                 self.overlay = Some(Overlay::Help);
+            }
+            KeyCode::Char(c) if plain && OF_THE_TREE.contains(c) => {
+                self.drop_for_the_tree(key, c);
             }
             KeyCode::Char(_) if plain => self.drop_the_text(key),
             _ => {}
@@ -655,6 +664,24 @@ impl App {
             }
         }
         None
+    }
+
+    /// `x`: this agent does not wait for the person, as in the tree.
+    fn aside_in_the_view(&mut self, key: KeyEvent) -> Option<Effect> {
+        self.hold_after_the_command(key);
+        let session = self.live.as_ref()?.agent_session().to_owned();
+        // What is open under the conversation may be about another agent.
+        let kept = self.act.put_aside();
+        let selected = self.selected.replace(session.clone());
+        let can = self.can(Do::NotWaiting);
+        self.selected = selected;
+        self.act.take_back(kept);
+        if let Err(why) = can {
+            self.mention(why);
+            return None;
+        }
+        let since = self.may_set_aside(self.agent(&session)?)?;
+        Some(self.not_waiting(session, since))
     }
 
     /// `d`: the work of this agent, over its conversation.

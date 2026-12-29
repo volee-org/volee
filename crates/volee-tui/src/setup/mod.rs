@@ -14,6 +14,8 @@ mod theme;
 pub(crate) mod view;
 
 #[cfg(test)]
+mod refused_tests;
+#[cfg(test)]
 pub(crate) mod tests;
 
 use std::collections::HashMap;
@@ -161,6 +163,8 @@ pub(crate) enum Outcome {
     Demo,
     /// Ask the machine.
     Ask(Ask),
+    /// Open a program in volee's own terminal, over the setup.
+    Terminal(crate::terminal::Attach),
     /// Open the AI's session again, in volee's own terminal.
     Reopen(crate::terminal::Attach),
 }
@@ -237,6 +241,10 @@ pub struct Wizard {
     watching: bool,
     /// The AI's session as it was opened, to open it again.
     pub(crate) reopen: Option<crate::terminal::Attach>,
+    /// The AI's session did not start: `t` opens Claude Code where it would.
+    pub(crate) refused: bool,
+    /// Claude Code is open for that: the session starts again once it is closed.
+    pub(crate) asking: bool,
     /// How many times the session was looked at without being listed.
     pub(crate) unlisted_looks: u32,
     /// The lead that was started, for the last screen.
@@ -286,6 +294,8 @@ impl Wizard {
             sessions_done: false,
             watching: false,
             reopen: None,
+            refused: false,
+            asking: false,
             unlisted_looks: 0,
             lead_started: None,
             lead_pending: None,
@@ -371,6 +381,9 @@ impl Wizard {
             }
             // The session works: volee follows it.
             Reply::Claude(Ok(launched)) => {
+                self.refused = false;
+                // What was said while it started, or of a refusal before, is over.
+                self.note = None;
                 self.told = launched.lines;
                 self.step = Step::Following;
                 self.cursor = 0;
@@ -380,7 +393,14 @@ impl Wizard {
                 Some(Ask::Follow)
             }
             Reply::Claude(Err(why)) => {
-                self.note = Some(why);
+                self.refused = true;
+                // On as many lines as it takes, whatever its own were.
+                let why = why.split_whitespace().collect::<Vec<_>>().join(" ");
+                self.note = Some(format!(
+                    "Not started yet. Claude Code says: {why} · It often asks you to trust \
+                     volee's empty folder first: t opens Claude Code there, in volee. Answer, \
+                     close it, and the session starts. m goes on without an AI."
+                ));
                 None
             }
             Reply::Followed(progress) => {
@@ -493,7 +513,7 @@ impl Wizard {
         if self.to_connect() {
             items.push((Item::Agents, was(Item::Agents).unwrap_or(true)));
         }
-        // What config.lua says wins, and is changed there only.
+        // What config.lua says is an answer already: the settings change it.
         if self.review_is_written().is_none() {
             // Unticked until somebody chose: it spends quota, so it waits for a
             // yes.
@@ -698,8 +718,8 @@ impl Wizard {
                     tasks.extend(self.chosen_theme().cloned().map(Task::Theme));
                 }
                 Item::Lazygit if *ticked => tasks.push(Task::Lazygit),
-                // Nobody said: it is on.
-                Item::Review if *ticked != self.review.as_ref().is_none_or(Setting::on) => {
+                // Nobody said: it is off.
+                Item::Review if *ticked != self.review.as_ref().is_some_and(Setting::on) => {
                     tasks.push(Task::Review(*ticked));
                 }
                 Item::Agents | Item::Review | Item::Lazygit | Item::Theme => {}
@@ -798,6 +818,13 @@ impl Wizard {
             (Step::Choices, KeyCode::Char('o')) => self.read_whole(host),
             (Step::Choices, KeyCode::Enter) => self.prompt = Some(Prompt::Write),
             (Step::Ai, KeyCode::Enter) => return self.start_session(),
+            (Step::Ai, KeyCode::Char('t')) if self.refused => match host.ask_there() {
+                Ok(attach) => {
+                    self.asking = true;
+                    return Outcome::Terminal(attach);
+                }
+                Err(why) => self.note = Some(why),
+            },
             (Step::Ai, KeyCode::Char('m')) => {
                 self.step = Step::Projects;
                 self.cursor = 0;

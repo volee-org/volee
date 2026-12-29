@@ -29,6 +29,15 @@ A person with no AI ticks the projects volee saw (`m`). No key leaves a
 project out of the hooks: there is none per project any more, and unticking a
 project in the list is enough.
 
+The session starts in an empty folder of volee's own, `first-start` in the state
+directory, and no longer where the person typed `volee`: Claude Code reads the
+folder it starts in without asking, and asks once per folder whether it is trusted.
+In its background it has no terminal to ask in and does not start. volee then shows
+what it said, whole, matching none of its words, and opens nothing by itself: `t`
+opens `claude /exit` there, in a terminal of volee's own, the person answers, and the
+session starts once they close it. volee never answers for them and never writes
+`~/.claude.json`.
+
 ## Decision (0.18, where not replaced above)
 
 - The first run without a `config.lua` opens the setup once: it looks, shows
@@ -50,6 +59,13 @@ project in the list is enough.
   asked, by two rules given with `--allowedTools`: one reads and the other only
   types, so the person's Enter is the agreement. Nothing is written in a
   settings file, and any other command, also one chained to these, still asks.
+- What that session reads is asked of it, not enforced. volee allows it the marks of a
+  project without a question and refuses it keys, credentials, `.env` files and
+  `~/.config`, with rules of Claude Code. Those rules do not cover every command (a search
+  of a whole folder), Claude Code reads the folder a session starts in without asking, and
+  the rules of the person's own settings are added. So the screens say: volee asks it to
+  read only the marks of projects, nothing prevents it from reading more, and `m` does the
+  step with no AI. A real wall is still to do.
 - `volee demo` shows the interface on invented data, with no daemon, no Claude
   Code and no cost, and says it is a demo on every screen.
 

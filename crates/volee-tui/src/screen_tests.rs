@@ -276,14 +276,16 @@ fn it_opens_on_what_is_most_urgent_and_the_selection_never_moves_by_itself() {
 fn arrows_follow_the_links_of_the_cards_and_tab_changes_zone() {
     let mut app = app();
     screen(&mut app, 190, 50);
-    press(&mut app, &[KeyCode::Up]);
+    assert_eq!(app.selected.as_deref(), Some("api-orders"));
+    // The mission is on the right of the trunk: left goes back along its branch.
+    press(&mut app, &[KeyCode::Left]);
     assert_eq!(app.selected.as_deref(), Some("checkout"));
     press(&mut app, &[KeyCode::Up]);
     assert_eq!(app.selected.as_deref(), Some("lead-shop"));
-    press(&mut app, &[KeyCode::Down, KeyCode::Right]);
+    press(&mut app, &[KeyCode::Right]);
     assert_eq!(app.selected.as_deref(), Some("checkout"));
-    press(&mut app, &[KeyCode::Down, KeyCode::Right]);
-    assert_eq!(app.selected.as_deref(), Some("docs-api"));
+    press(&mut app, &[KeyCode::Right]);
+    assert_eq!(app.selected.as_deref(), Some("api-orders"));
     press(&mut app, &[KeyCode::Tab, KeyCode::Char('g')]);
     assert_eq!(app.selected.as_deref(), Some("lead-shop"), "the rail");
 }
@@ -324,13 +326,21 @@ fn a_card_shows_the_running_subagents_before_the_ended_ones() {
     api.drones = vec![ended; 8];
     let mut running = api.drones[0].clone();
     running.ended_at = None;
-    running.task = Some("newest".to_owned());
+    running.how = None;
+    running.name = Some("newest".to_owned());
     api.drones.push(running);
     let mut app = app();
     app.take(snapshot);
     let drawn = screen(&mut app, 190, 50);
+    // Right of the rail: what ended has no line there, nor is it counted.
+    let tree = |line: &str| line.chars().skip(34).collect::<String>();
+    let launched: Vec<String> = drawn
+        .lines()
+        .map(tree)
+        .filter(|l| l.contains('◇'))
+        .collect();
     assert!(
-        drawn.contains("◇ newest") && !drawn.contains("more"),
+        launched.len() == 1 && launched[0].contains("◇ newest"),
         "{drawn}"
     );
 }
@@ -798,7 +808,7 @@ fn x_outside_a_mission_of_volee_says_why() {
 fn an_open_mission_keeps_its_ended_agents_and_closed_ones_fold() {
     let mut app = on_mission("checkout");
     assert_eq!(app.hidden(), 1, "only the ended session on its own");
-    assert_eq!(app.hidden_words(), "1 ended session");
+    assert_eq!(app.hidden_parts(), (1, 0));
     let folded = screen(&mut app, 190, 50);
     assert!(folded.contains("web-checkout") && folded.contains("ended"));
     assert!(folded.contains("closed (2)") && !folded.contains("Passkeys"));
@@ -930,9 +940,9 @@ fn a_merged_work_says_where_it_went_and_with_which_commit() {
     assert!(card.contains("merged → main e632641"), "{card}");
     press(&mut app, &[KeyCode::Esc]);
     press(&mut app, &[KeyCode::Char('v')]);
+    // A narrow list keeps the word, in the state: where it went is on the card.
     let narrow = screen(&mut app, 80, 24);
-    assert!(narrow.contains("merged → main"), "{narrow}");
-    assert!(!narrow.contains("merged → mai…"), "{narrow}");
+    assert!(narrow.contains("✓ merged "), "{narrow}");
 }
 
 #[test]
@@ -1011,7 +1021,7 @@ fn a_worker_with_nobody_above_it_is_in_the_rail_and_its_tree_is_reachable() {
         .collect();
     assert!(rail.contains(&"loose-worker".to_owned()), "{rail:?}");
     assert!(wide.contains("loose-worker"), "{wide}");
-    // Selected, it is the root of the Tree, side by side with the others.
+    // Selected, it is in the Tree, beside the others.
     app.selected = Some("loose-worker".to_owned());
     let rows = crate::tree::rows(&app);
     assert!(
@@ -1085,7 +1095,7 @@ fn an_ended_agent_whose_work_landed_leaves_every_count() {
     let mut app = with_ended_finished_worker();
     let header = |app: &mut App| screen(app, 190, 50).lines().next().unwrap().to_owned();
     assert!(header(&mut app).contains("2 to read"));
-    assert_eq!(app.hidden_words(), "1 ended session, 3 old launches");
+    assert_eq!(app.hidden_parts(), (1, 3));
     for agent in &mut app.snapshot.agents {
         if agent.session_id == "pay-worker" {
             agent.finished = false;
@@ -1099,7 +1109,7 @@ fn an_ended_agent_whose_work_landed_leaves_every_count() {
     }
     assert!(header(&mut app).contains("1 to read"));
     assert!(!screen(&mut app, 190, 50).contains("pay-worker"));
-    assert_eq!(app.hidden_words(), "2 ended sessions, 3 old launches");
+    assert_eq!(app.hidden_parts(), (2, 3));
     press(&mut app, &[KeyCode::Char('M')]);
     let messages = screen(&mut app, 190, 50);
     assert!(messages.contains("1 to read"), "{messages}");
@@ -1703,7 +1713,7 @@ fn a_lead_that_answers_for_the_person_is_said_as_long_as_it_does() {
         let shown = screen(&mut app, width, height);
         assert!(shown.contains(says), "{width}x{height}\n{shown}");
     }
-    // The window does not change what their own file says.
+    // Given by their own file, it is taken back the same way.
     let mut written = snapshot();
     written.lead_answers = true;
     written.settings = crate::settings::invented();
@@ -1712,7 +1722,7 @@ fn a_lead_that_answers_for_the_person_is_said_as_long_as_it_does() {
     row.source = volee_proto::settings::Source::ConfigLua;
     app.take(written);
     let shown = screen(&mut app, 80, 24);
-    let theirs = "the lead answers for you (in config.lua)";
+    let theirs = "the lead answers for you (in config.lua: , changes it)";
     assert!(shown.contains(theirs) && !shown.contains(says), "{shown}");
     app.take(snapshot());
     assert!(!screen(&mut app, 80, 24).contains("answers for you"));
@@ -1744,5 +1754,57 @@ fn a_second_repository_is_typed_right_after_the_first() {
             "{shown}"
         );
         insta::assert_snapshot!(format!("one_more_repository_{width}x{height}"), shown);
+    }
+}
+
+/// It may hold a secret (ADR 0071, point 14): the panel, the sheet and the zoom name it.
+#[test]
+fn a_command_as_it_was_typed_is_only_where_the_person_judges_it() {
+    let mut machine = snapshot();
+    let web = machine
+        .agents
+        .iter_mut()
+        .find(|a| a.session_id == "web-checkout");
+    let web = web.expect("in the fixture");
+    let typed = "TOKEN=abc curl https://shop.test/orders";
+    web.doing = Some(format!("Bash: {typed}"));
+    web.did = vec![crate::fixture::did(0, "runs curl")];
+    web.more_ended = 4;
+    let command = |id: &str, name: &str| volee_proto::ui::Drone {
+        id: id.to_owned(),
+        kind: "bash".to_owned(),
+        task: Some(typed.to_owned()),
+        name: Some(name.to_owned()),
+        source: volee_proto::ui::DroneSource::Command,
+        started_at: crate::fixture::minutes(5),
+        ..volee_proto::ui::Drone::default()
+    };
+    let mut gone = command("2", "npm test");
+    gone.ended_at = Some(crate::fixture::minutes(3));
+    gone.how = Some(volee_proto::ui::How::Unknown);
+    gone.last = Some(format!("Background command \"{typed}\" completed"));
+    web.drones = vec![command("1", "Ask the server for the orders"), gone];
+    for (width, height) in SIZES {
+        let mut app = app();
+        app.take(machine.clone());
+        app.selected = Some("web-checkout".to_owned());
+        let panel = screen(&mut app, width, height);
+        assert!(!panel.contains("TOKEN"), "{panel}");
+        press(&mut app, &[KeyCode::Char('o')]);
+        let sheet = screen(&mut app, width, height);
+        assert!(!sheet.contains("TOKEN"), "{sheet}");
+        if height > 40 {
+            assert!(panel.contains("▷ Ask the server for the"), "{panel}");
+            for words in [
+                "bash Ask the server for the orders  ·  running 5 min",
+                "bash npm test  ·  ended 3 min ago",
+                "4 finished",
+            ] {
+                assert!(sheet.contains(words), "{words}: {sheet}");
+            }
+        }
+        press(&mut app, &[KeyCode::Esc, KeyCode::Char('+')]);
+        let zoom = screen(&mut app, width, height);
+        assert!(!zoom.contains("TOKEN"), "{zoom}");
     }
 }

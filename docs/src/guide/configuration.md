@@ -35,7 +35,7 @@ written in `config.lua`, under the same names:
 | Name | In the window | Default |
 | --- | --- | --- |
 | `lead.answers` | the lead answers for me | off |
-| `review.auto` | automatic review | on |
+| `review.auto` | automatic review | off. An install from before volee 0.31.0 keeps it on |
 | `reports.enabled`, `reports.wake` | reports: `wake`, `wait` or `none` | `wake` |
 | `sound.enabled` | sounds | on |
 | `sound.volume` | volume | 70 |
@@ -48,17 +48,22 @@ written in `config.lua`, under the same names:
 | `birds_after` | birds at rest | 5 minutes |
 | `birds.feathers` | plumage: `swallow`, `pompon` or `nightingale`. Not in `config.lua` | `swallow` |
 
-**What `config.lua` says always wins**, then what you chose in volee, then the
-default. volee never writes `config.lua`: to change in volee a setting that is
-written there, remove its line. A change holds at once, in the daemon and in every
-open interface; an edit by hand, within two seconds.
+**Every line changes in volee, whether or not `config.lua` says it.** What you choose in
+volee over a line of `config.lua` wins from then on; the window and `volee config ls` give
+both, and `r` (or `volee config reset`) goes back to the line. A line you write in
+`config.lua` after a choice wins until you choose again. volee never writes `config.lua`.
+A change holds at once, in the daemon and in every open interface; an edit by hand,
+within two seconds.
 
-What you choose goes to `settings.json`, `tui.json` or `sound.json`. A `notify_unfocused`
+What you choose goes to `settings.json`, `tui.json` or `sound.json`. What was chosen over
+a line of `config.lua` is there twice, the second time in `over_config_lua`: without it,
+as for a choice made before volee 0.31.0, the line wins. `lead.answers` counts only when
+you chose it in the window; a "no" you write in `config.lua` after a yes holds. A `notify_unfocused`
 written in `sound.json` for volee 0.26 counts until you choose one here. volee keeps what
 it does not know in them. When one of them cannot be read, volee leaves it as it
 is, refuses to change it and says so in the window and in the Journal. The lead then
 does not answer for you, and nothing is reviewed by itself unless volee remembers
-that you chose it. When it is `config.lua` that does not load, what it said last holds.
+that you chose it, or `config.lua` turns it on. When it is `config.lua` that does not load, what it said last holds.
 
 The automatic review switched off starts nothing more, not even a review that was
 waiting; one that runs already completes. Switched on again, it reads what finishes from then on: ask
@@ -67,7 +72,7 @@ with `r` for the rest.
 ```sh
 volee config ls                   # each setting, its value, where it comes from
 volee config set reports wait     # choose one
-volee config reset reports        # back to the default
+volee config reset reports        # back to config.lua, or to the default
 ```
 
 No agent changes a setting: the daemon looks at who calls. A script with no terminal
@@ -75,7 +80,7 @@ may change the theme, the animations, the birds and the sounds, among those of t
 system (`volee sound ls`), but neither the reminder nor the quiet hours. The rest
 needs a terminal of yours, and `lead.answers` the window or `config.lua`. A program
 in a terminal is not proven to be you, and the Journal says so: while the lead answers
-for you, the top line of every open volee says it, and when `config.lua` holds it. If something else writes `lead.answers` in `settings.json`, it does not
+for you, the top line of every open volee says it, and when `config.lua` gives it. If something else writes `lead.answers` in `settings.json`, it does not
 count, and the Journal says so. An agent that can run any command can still edit
 `config.lua` itself: see
 [ADR 0066](../adr/0066-settings-volee-writes.md).
@@ -163,7 +168,7 @@ after that hour ([what happens then](interface.md#a-question-volee-no-longer-hol
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `enabled` | `true` | Whether finished work is reviewed at all. |
-| `auto` | `true` | Review as soon as an agent has finished work; `false`: only when you ask (`r`). |
+| `auto` | `false` | `true`: review as soon as an agent has finished work, on your quota; `false`: only when you ask (`r`). |
 | `timeout` | `300` | Seconds one reviewer may run. |
 | `concurrency` | `1` | Reviews running at once. |
 
@@ -309,9 +314,9 @@ terminal before volee noticed it plays nothing. Finished work that was
 already finished when the daemon started plays nothing either.
 
 `volee sound set`, the settings and the sound window write `sound.json` beside
-`config.lua`; a key that `config.lua` sets wins, key by key. The daemon reads both
+`config.lua`; what is chosen there over a key of `config.lua` wins, key by key. The daemon reads both
 at each sound, so a change applies without a restart. No command writes `player`,
-which names a program volee runs.
+which names a program volee runs: the one of `config.lua` always wins.
 
 A value of `sound.json` that cannot be read costs no other key:
 
@@ -395,8 +400,8 @@ three seconds is stopped, and volee says so.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `animations` | `true` | Cards that unfold, messages that travel, a border that pulses for you, a spinner on a working agent. They run only while something moves. `false`: a still screen. |
-| `birds_after` | `5` | Minutes without a key or the mouse before the [birds](birds.md) show by themselves: `1`, `5`, `10`, `30` or `"never"`. It wins over the choice made in the interface, which is kept in `tui.json`. |
-| `theme` | unset | A name from `volee theme ls`. It wins over the theme chosen with `space u t`, which is kept in `tui.json`. Unset and unchosen, the interface [follows the terminal](../reference/themes.md). |
+| `birds_after` | `5` | Minutes without a key or the mouse before the [birds](birds.md) show by themselves: `1`, `5`, `10`, `30` or `"never"`. The interface changes it too, in `tui.json`. |
+| `theme` | unset | A name from `volee theme ls`. `space u t` changes it too, in `tui.json`. Unset and unchosen, the interface [follows the terminal](../reference/themes.md). |
 
 ## agents
 

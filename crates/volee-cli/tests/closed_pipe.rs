@@ -345,8 +345,9 @@ fn a_command_with_an_effect_goes_to_its_end_unread() {
 }
 
 /// What `volee daemon stop` says of a daemon that answers its stop with `answer`, or
-/// closes without a word, and whose process ends a second later; and whether that
-/// process still ran when it was said.
+/// closes without a word; and whether its process still ran when the command returned.
+/// That process ends once volee says that it waits for it, never after a delay: a volee
+/// that waits for nothing finds it running, however slow the machine.
 fn told_to_stop(answer: Option<serde_json::Value>) -> (bool, String, bool) {
     use std::io::{BufRead, BufReader, Write};
     let home = Home::new();
@@ -377,17 +378,29 @@ fn told_to_stop(answer: Option<serde_json::Value>) -> (bool, String, bool) {
             break;
         }
     });
-    let ending = std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_secs(1));
-        process.kill().unwrap();
-        process.wait().unwrap();
-    });
-    let out = home.volee(&["daemon", "stop"]).output().unwrap();
+    let mut stop = home
+        .volee(&["daemon", "stop"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut text = String::new();
+    for line in BufReader::new(stop.stdout.take().unwrap()).lines() {
+        let line = line.unwrap();
+        if line.starts_with("It finishes what it was doing") {
+            process.kill().unwrap();
+            process.wait().unwrap();
+        }
+        text.push_str(&line);
+        text.push('\n');
+    }
+    let out = stop.wait_with_output().unwrap();
     let there = runs(&pid.to_string());
+    // Already ended when volee waited for it.
+    let _ = process.kill();
+    process.wait().unwrap();
     daemon.join().unwrap();
-    ending.join().unwrap();
-    let text = [out.stdout, out.stderr].concat();
-    let text = String::from_utf8_lossy(&text).into_owned();
+    text.push_str(&String::from_utf8_lossy(&out.stderr));
     (out.status.success(), text, there)
 }
 

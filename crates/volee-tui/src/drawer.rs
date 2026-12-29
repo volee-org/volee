@@ -118,6 +118,8 @@ pub(crate) enum Press {
     Request(String),
     /// A row of the Journal or of Worktrees.
     Row(usize),
+    /// The sign of a row of the list that folds.
+    Fold(String),
     /// Closes the drawer.
     Close,
     /// Nothing: what is there takes the click from what is under it.
@@ -353,6 +355,10 @@ impl App {
                 self.list_click(row);
                 None
             }
+            Press::Fold(id) => {
+                self.fold_or_open(&id);
+                None
+            }
             Press::Close => {
                 self.close_drawer();
                 None
@@ -387,6 +393,8 @@ impl App {
         self.shape = shape;
         self.kept.shape = Some(shape);
         self.opened = true;
+        // Where the wheel went in one says nothing of the other.
+        self.zoom.turned = None;
     }
 
     /// The shape and the drawer, to compare what is on screen.

@@ -3,8 +3,8 @@
 `volee theme ls` lists every theme and whether it is available; `volee theme set <theme>`
 for each of them, then the interface starts in it (the colour codes of its screen, one
 line per theme, are different from the others'); the picker (`T`) keeps a theme in
-tui.json; and a `theme` in config.lua wins over tui.json, which `theme ls`, `theme set`
-and the picker all say.
+tui.json; a `theme` written in config.lua afterwards holds, and one chosen over it wins:
+`theme ls` and the picker say both.
 
 No agent, no sandbox, no model.
 
@@ -125,29 +125,35 @@ def run(j):
             colours(ui)[:100])
     C.quits(ui)
 
-    # ---- config.lua wins ---------------------------------------------------------------------------------------------
+    # ---- over config.lua ---------------------------------------------------------------------------------------------
     j.config('theme = "nord",\n')
     listing = j.volee("theme", "ls")
-    j.check("`theme ls` marks the theme of config.lua and says it wins",
+    j.check("`theme ls` marks the theme of config.lua: dracula was chosen before that line",
             any(line.startswith("* nord") for line in listing.stdout.splitlines())
-            and 'config.lua sets theme = "nord": it wins over `theme set`' in listing.stdout,
+            and 'config.lua sets theme = "nord": `theme set` wins over it' in listing.stdout,
             listing.stdout[-200:])
-    done = j.volee("theme", "set", "gruvbox-dark")
-    j.check("`theme set` is refused, and says to change it in config.lua",
-            done.returncode == 1 and "which wins: change it there" in done.stderr
-            and chosen() == "dracula", done.stderr.strip())
     ui = j.interface(cols=120, rows=30)
     ui.sees("no agent yet", timeout=30)
     j.check("the interface starts in nord, not in the dracula of tui.json",
             colours(ui) == printed["nord"] != printed["dracula"], colours(ui)[:100])
     ui.keys("Space", "u", "t")
     j.require("the picker opens", ui.sees("theme", "Dracula"))
-    j.check("the picker says config.lua wins and that ↵ will not keep the choice",
-            ui.sees('config.lua sets theme = "nord"', "it wins"), ui.screen()[-600:])
-    ui.keys("Down")
+    j.check("the picker says what config.lua sets, and that ↵ wins over it",
+            ui.sees('config.lua sets theme = "nord"', "wins over it"), ui.screen()[-600:])
     ui.keys("Enter")
     time.sleep(1)
-    j.check("↵ in the picker changes nothing in tui.json", chosen() == "dracula", chosen())
+    j.check("↵ on the theme of config.lua is no choice", chosen() == "dracula", chosen())
+    C.quits(ui)
+    done = j.volee("theme", "set", "gruvbox-dark")
+    listing = j.volee("theme", "ls").stdout
+    j.check("`theme set` wins over config.lua, and `theme ls` says both",
+            done.returncode == 0 and chosen() == "gruvbox-dark"
+            and any(line.startswith("* gruvbox-dark") for line in listing.splitlines())
+            and 'config.lua says "nord"' in listing, done.stderr.strip() + listing[-200:])
+    ui = j.interface(cols=120, rows=30)
+    ui.sees("no agent yet", timeout=30)
+    j.check("and the interface starts in it", colours(ui) == printed["gruvbox-dark"],
+            colours(ui)[:100])
     C.quits(ui)
     rex_cases(j, printed)
 

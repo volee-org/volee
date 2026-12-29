@@ -5,6 +5,7 @@ use volee_proto::tune::Change;
 use volee_proto::ui::{DecisionKind, OnMission, Place, UiAgent};
 
 use crate::app::{App, Status};
+use crate::launched;
 use crate::missions::facts::is_node;
 use crate::tree;
 
@@ -58,19 +59,24 @@ fn now(app: &App, agent: &UiAgent) -> Option<String> {
         return Some(ended(format!("Now: {what}")));
     }
     let doing = agent.doing.as_deref()?.trim();
-    let what = match doing.split_once(": ") {
-        Some(("Edit" | "MultiEdit" | "Write" | "NotebookEdit", path)) => {
+    // Who a message is for, by the name the person knows.
+    let written = || {
+        let sent = agent.sent.iter().max_by_key(|sent| sent.at)?;
+        let to = app.agent(&app.addressed(&sent.to)?)?;
+        Some(format!("writes to {}", App::name(to)))
+    };
+    let written = (doing == "SendMessage").then(written).flatten();
+    let what = match (written, doing.split_once(": ")) {
+        (Some(what), _) => what,
+        // The daemon says every call in words since 0.31.0.
+        _ if !agent.did.is_empty() => launched::now(agent)?,
+        (_, Some(("Edit" | "MultiEdit" | "Write" | "NotebookEdit", path))) => {
             format!("changes {}", path.rsplit(['/', '\\']).next()?)
         }
-        None if doing == "SendMessage" => {
-            let sent = agent.sent.iter().max_by_key(|sent| sent.at)?;
-            let to = app.agent(&app.addressed(&sent.to)?)?;
-            format!("writes to {}", App::name(to))
-        }
         // The name of a tool, or a tool and what it was given.
-        Some(_) => return None,
-        None if !doing.contains(' ') => return None,
-        None => doing.to_owned(),
+        (_, Some(_)) => return None,
+        (_, None) if !doing.contains(' ') => return None,
+        (_, None) => doing.to_owned(),
     };
     Some(ended(format!("Now: {what}")))
 }
@@ -96,10 +102,15 @@ enum Stuck {
     You,
     Stopped,
     Lead,
+    /// The agent above has its question.
+    Above,
 }
 
 fn stuck(app: &App, agent: &UiAgent) -> Option<Stuck> {
     let status = app.own_status(agent);
+    if status == Status::AsksAbove {
+        return Some(Stuck::Above);
+    }
     if !status.waits_for_you() {
         return None;
     }
@@ -204,7 +215,7 @@ pub(crate) fn commits(app: &App, agent: &UiAgent) -> Option<String> {
 }
 
 /// Who works in a mission, when that teaches something its cards do not: who
-/// waits for the person, the first, and with `out`, because some of the cards
+/// waits for an answer, for that of the person first, and with `out`, because some of the cards
 /// are out of the screen, what the others do.
 pub(crate) fn crew(app: &App, on: &UiAgent, out: bool) -> Option<String> {
     let mut team = tree::subtree(app, on).split_off(1);
@@ -227,6 +238,11 @@ pub(crate) fn crew(app: &App, on: &UiAgent, out: bool) -> Option<String> {
         (Stuck::You, "waits for you", "wait for you"),
         (Stuck::Stopped, "stopped", "stopped"),
         (Stuck::Lead, "waits for its lead", "wait for their lead"),
+        (
+            Stuck::Above,
+            "asked the one above it",
+            "asked the one above them",
+        ),
     ] {
         match more.iter().filter(|(of, _)| *of == by).count() {
             0 => {}
@@ -277,11 +293,12 @@ fn what_they_do(app: &App, agents: &[&UiAgent], after_others: bool) -> String {
 }
 
 /// Who says what comes next, when nothing else does: nobody works, nobody
-/// waits, and the one that coordinates said nothing.
+/// waits for an answer, and the one that coordinates said nothing.
 pub(crate) fn next(app: &App, on: &UiAgent) -> Option<String> {
     let rests = |agent: &&UiAgent| {
         let status = app.own_status(agent);
-        status != Status::Working && !status.waits_for_you()
+        let waits = status.waits_for_you() || status == Status::AsksAbove;
+        status != Status::Working && !waits
     };
     let team = tree::subtree(app, on);
     if on.last_said.is_some() || !team.iter().filter(|a| !is_node(a)).all(rests) {

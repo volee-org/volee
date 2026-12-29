@@ -22,9 +22,11 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
 import common as C
+import fence
 import journey as J
 
 # The interface looks at the versions about every 30 s.
@@ -55,7 +57,9 @@ def build_older(workdir):
     text = J.read_text(manifest)
     # The package version and the versions the crates ask of each other.
     current = re.search(r'(?m)^version = "([0-9.]+)"', text).group(1)
-    lowered = text.replace('"{}"'.format(current), '"0.0.1"')
+    lowered = "".join(line.replace('"{}"'.format(current), '"0.0.1"')
+                      if line.startswith("version") or "path =" in line else line  # Not a crate of somebody.
+                      for line in text.splitlines(True))
     J.write_text(manifest, lowered)
     target = os.path.join(tempfile.gettempdir(), "volee-journeys-older-target")
     env = dict(J.cargo_path(J.clean_environment()), CARGO_TARGET_DIR=target)
@@ -64,6 +68,14 @@ def build_older(workdir):
     if done.returncode != 0:
         raise SystemExit("cargo build of the older copy failed")
     return os.path.join(target, "release", "volee")
+
+
+def older_first():
+    """Outside the fence, where the sources and cargo can be read: the older volee, when none was
+    given."""
+    if not fence.inside() and not os.environ.get("VOLEE_JOURNEY_OLDER") and not {"-h", "--help"} & set(sys.argv):
+        os.environ["VOLEE_JOURNEY_OLDER"] = build_older(tempfile.mkdtemp(prefix="volee-older-"))
+        J.PROTECTED.readable.append(os.path.realpath(os.environ["VOLEE_JOURNEY_OLDER"]))
 
 
 def install(source, path):
@@ -144,4 +156,5 @@ def run(j):
 
 
 if __name__ == "__main__":
+    older_first()
     J.main("stale-window", run, description=__doc__)

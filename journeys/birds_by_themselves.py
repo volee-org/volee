@@ -7,7 +7,7 @@ down, the wheel, a click on List, two on a card, and, while a permission waits, 
 pace of a hand and a paste of several lines. They do not come over a
 text being written. A request that arrives keeps them there, its bird calls, and `n` opens it: `1`
 then Enter runs the command. `space u b` keeps "never", still kept after a restart, and what `config.lua` says
-wins over it.
+holds until one is chosen over it.
 
     python3 journeys/birds_by_themselves.py
 """

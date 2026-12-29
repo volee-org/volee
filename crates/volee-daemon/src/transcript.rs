@@ -18,6 +18,9 @@
 //!   assistant said just before;
 //! - the **commands run** with their outcome (tests included);
 //! - the assistant's **final summary**.
+//!
+//! [`tail`] reads the last messages for the person who asks for them, and
+//! keeps nothing.
 
 // Style lints that cost more than they give in this parsing code.
 #![allow(
@@ -36,6 +39,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use serde_json::Value;
+use volee_proto::conversation::{MAX_TEXT, MAX_TOTAL, Message, Speaker, Tail};
 
 /// A line longer than this is skipped (a pasted blob, not conversation).
 const MAX_LINE: usize = 4 * 1024 * 1024;
@@ -803,6 +807,127 @@ fn collect_assistant(
     true
 }
 
+/// The last messages of the conversation in `path`, as they were written: what the agent
+/// said and, unless `agent_only`, what it was told. Only the end of the file is read, at
+/// most the largest of [`TAILS`], and what is left out is said. Nothing is kept.
+pub(crate) fn tail(path: &Path, limit: usize, agent_only: bool) -> Result<Tail, Unavailable> {
+    let io = |error: std::io::Error| match error.kind() {
+        std::io::ErrorKind::NotFound => Unavailable::NotFound,
+        _ => Unavailable::Io(error.kind().to_string()),
+    };
+    let mut file = std::fs::File::open(path).map_err(io)?;
+    let size = file.metadata().map_err(io)?.len();
+    let mut found = Tail::default();
+    for length in TAILS {
+        let start = size.saturating_sub(length);
+        file.seek(SeekFrom::Start(start)).map_err(io)?;
+        let mut bytes = Vec::new();
+        (&mut file)
+            .take(length)
+            .read_to_end(&mut bytes)
+            .map_err(io)?;
+        // It starts in the middle of a line.
+        let cut = bytes.iter().position(|byte| *byte == b'\n');
+        let whole = match cut {
+            _ if start == 0 => &bytes[..],
+            Some(at) => &bytes[at + 1..],
+            None => &[],
+        };
+        found = last_of(messages(whole, agent_only), limit);
+        found.left_out |= start > 0;
+        if start == 0 || found.messages.len() >= limit {
+            break;
+        }
+    }
+    Ok(found)
+}
+
+/// How much of the end of a transcript is read for its last messages: more only when
+/// the first did not hold enough of them.
+const TAILS: [u64; 2] = [128 * 1024, 4 * 1024 * 1024];
+
+/// The messages of the main thread in `bytes`, the oldest first. Claude Code writes a
+/// message in several lines, one for each of its parts.
+fn messages(bytes: &[u8], agent_only: bool) -> Vec<Message> {
+    let mut found: Vec<(Option<String>, Message)> = Vec::new();
+    for line in bytes.split(|byte| *byte == b'\n') {
+        let Ok(line) = serde_json::from_slice::<Value>(line) else {
+            continue;
+        };
+        let is = |key: &str| line.get(key).and_then(Value::as_bool) == Some(true);
+        let by = match line.get("type").and_then(Value::as_str) {
+            Some("assistant") => Speaker::Agent,
+            Some("user") if !agent_only => Speaker::Person,
+            _ => continue,
+        };
+        // A summary Claude Code made of the conversation is nobody's message.
+        if is("isSidechain") || is("isCompactSummary") {
+            continue;
+        }
+        let Some(message) = line.get("message") else {
+            continue;
+        };
+        // `<synthetic>` is not a reply of a model.
+        let model = message.get("model").and_then(Value::as_str);
+        if model.is_some_and(|model| model.starts_with('<')) {
+            continue;
+        }
+        let text = match message.get("content") {
+            Some(Value::String(text)) => text.clone(),
+            Some(Value::Array(parts)) => {
+                let texts = parts
+                    .iter()
+                    .filter(|part| part.get("type").and_then(Value::as_str) == Some("text"));
+                let texts = texts.filter_map(|part| part.get("text")?.as_str());
+                texts.collect::<Vec<_>>().join("\n\n")
+            }
+            _ => continue,
+        };
+        let text = crate::letters::cleaned(&text);
+        if text.is_empty() || by == Speaker::Person && !is_human(&line, &text) {
+            continue;
+        }
+        let id = str_of(message, "id").filter(|_| by == Speaker::Agent);
+        if let Some((known, last)) = found.last_mut()
+            && id.is_some()
+            && *known == id
+        {
+            last.text.push_str("\n\n");
+            last.text.push_str(&text);
+            continue;
+        }
+        let at = str_of(&line, "timestamp").and_then(|at| parse_time(&at));
+        let cut = false;
+        found.push((id, Message { by, at, text, cut }));
+    }
+    found.into_iter().map(|(_, message)| message).collect()
+}
+
+/// The newest `limit` of `all`, within what an answer may weigh.
+fn last_of(all: Vec<Message>, limit: usize) -> Tail {
+    let mut kept = Vec::new();
+    let mut room = MAX_TOTAL;
+    let total = all.len();
+    for mut message in all.into_iter().rev().take(limit) {
+        let mut length = message.text.chars().count();
+        if length > MAX_TEXT {
+            message.text = message.text.chars().take(MAX_TEXT).collect();
+            (message.cut, length) = (true, MAX_TEXT);
+        }
+        if length > room {
+            break;
+        }
+        room -= length;
+        kept.push(message);
+    }
+    kept.reverse();
+    Tail {
+        left_out: kept.len() < total,
+        messages: kept,
+        why: None,
+    }
+}
+
 /// Whether a user line is something the person typed: not a hook's or the
 /// harness's own message.
 fn is_human(line: &Value, text: &str) -> bool {
@@ -1522,6 +1647,107 @@ mod tests {
         let t = read_str(&[meta, notif, reminder, real].join("\n"), None);
         assert_eq!(t.prompts.len(), 1);
         assert_eq!(t.prompts[0].text, "real one");
+    }
+
+    fn tail_of(text: &str, limit: usize, agent_only: bool) -> Tail {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("s.jsonl");
+        std::fs::write(&path, text).unwrap();
+        tail(&path, limit, agent_only).unwrap()
+    }
+
+    fn said(id: &str, text: &str) -> String {
+        line(
+            &serde_json::json!({"type": "assistant", "timestamp": "2026-01-01T00:00:01Z",
+            "message": {"id": id, "model": "claude-haiku-4-5",
+                "content": [{"type": "text", "text": text}]}}),
+        )
+    }
+
+    #[test]
+    fn the_last_messages_are_what_was_written_and_nothing_else() {
+        let of = |blocks: Value| assistant(&blocks, "2026-01-01T00:00:02Z");
+        let text = [
+            user("Read the cart.", "2026-01-01T00:00:00Z"),
+            of(serde_json::json!([{"type": "thinking", "thinking": "hm"}])),
+            said("m1", "I look at **it**:\n\n\t- `cart.rs`\u{1b}[31m\u{7}"),
+            of(serde_json::json!([{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "ls"}}])),
+            result("t", &serde_json::json!("out"), false),
+            said("m2", "First."),
+            said("m2", "Second."),
+            user("<system-reminder>x</system-reminder>", "2026-01-01T00:00:03Z"),
+            line(&serde_json::json!({"type": "user", "isCompactSummary": true,
+                "message": {"content": "so far"}})),
+            line(&serde_json::json!({"type": "assistant",
+                "message": {"model": "<synthetic>", "content": [{"type": "text", "text": "API Error"}]}})),
+            "{ not json".to_owned(),
+        ]
+        .join("\n");
+        let found = tail_of(&text, 5, false);
+        let all: Vec<(Speaker, &str)> = found
+            .messages
+            .iter()
+            .map(|m| (m.by, m.text.as_str()))
+            .collect();
+        assert_eq!(
+            all,
+            [
+                (Speaker::Person, "Read the cart."),
+                (Speaker::Agent, "I look at **it**:\n\n\t- `cart.rs`[31m"),
+                (Speaker::Agent, "First.\n\nSecond."),
+            ]
+        );
+        assert!(!found.left_out && found.why.is_none());
+        assert!(found.messages.iter().all(|m| m.at.is_some() && !m.cut));
+        let only = tail_of(&text, 5, true);
+        assert!(only.messages.iter().all(|m| m.by == Speaker::Agent));
+        let one = tail_of(&text, 1, false);
+        assert_eq!(one.messages[0].text, "First.\n\nSecond.");
+        assert!(one.left_out);
+        assert_eq!(tail_of("", 5, false), Tail::default());
+    }
+
+    #[test]
+    fn a_subagents_words_are_not_the_agents() {
+        let side = line(
+            &serde_json::json!({"type": "assistant", "isSidechain": true,
+            "message": {"id": "x", "content": [{"type": "text", "text": "from below"}]}}),
+        );
+        let found = tail_of(&[said("m1", "mine"), side].join("\n"), 5, false);
+        assert_eq!(found.messages.len(), 1);
+        assert_eq!(found.messages[0].text, "mine");
+    }
+
+    #[test]
+    fn the_last_messages_are_bounded_and_say_what_they_left_out() {
+        let long = "é".repeat(MAX_TEXT + 1);
+        let many: Vec<String> = (0..20).map(|n| said(&format!("m{n}"), &long)).collect();
+        let found = tail_of(&many.join("\n"), 200, false);
+        let total: usize = found.messages.iter().map(|m| m.text.chars().count()).sum();
+        assert!(total <= MAX_TOTAL && total > MAX_TOTAL / 2, "{total}");
+        assert!(found.left_out && found.messages.iter().all(|m| m.cut));
+        // The answer of a tool fills the end of the file: more of it is read, once.
+        let noise = |size: usize| result("t", &serde_json::json!("x".repeat(size)), false);
+        let hidden = [said("m1", "before"), noise(200 * 1024), said("m2", "after")].join("\n");
+        let found = tail_of(&hidden, 2, false);
+        assert_eq!(found.messages.len(), 2);
+        assert!(!found.left_out);
+        let far = [
+            said("m1", "before"),
+            noise(5 * 1024 * 1024),
+            said("m2", "after"),
+        ]
+        .join("\n");
+        let found = tail_of(&far, 2, false);
+        assert_eq!(found.messages.len(), 1);
+        assert!(found.left_out, "nobody knows what is before");
+    }
+
+    #[test]
+    fn a_conversation_that_is_not_there_says_so() {
+        let folder = tempfile::tempdir().unwrap();
+        let gone = tail(&folder.path().join("no.jsonl"), 5, false);
+        assert_eq!(gone, Err(Unavailable::NotFound));
     }
 
     #[test]

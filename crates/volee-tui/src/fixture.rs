@@ -3,8 +3,8 @@
 
 use volee_core::state::{AgentState, InputRequest};
 use volee_proto::ui::{
-    Changes, DecisionCard, DecisionKind, DescribedBy, Description, Drone, DroneEnd, DroneSource,
-    MissionCard, Place, Snapshot, UiAgent,
+    Changes, DecisionCard, DecisionKind, DescribedBy, Description, Did, Drone, DroneEnd,
+    DroneSource, How, MissionCard, Place, Snapshot, UiAgent,
 };
 use volee_proto::work::{Action, Asker, Origin, Step, TreeCard, Version, VersionCard};
 
@@ -66,9 +66,20 @@ fn subagent(id: &str, kind: &str, task: &str, started: i64, ended: Option<i64>) 
         id: id.to_owned(),
         kind: kind.to_owned(),
         task: Some(task.to_owned()),
+        name: Some(task.to_owned()),
         started_at: minutes(started),
         ended_at: ended.map(minutes),
+        how: ended.map(|_| How::Done),
         ..Drone::default()
+    }
+}
+
+/// A call of its last ones, `at` minutes ago.
+pub(crate) fn did(at: i64, what: &str) -> Did {
+    Did {
+        at: minutes(at),
+        what: what.to_owned(),
+        ..Did::default()
     }
 }
 
@@ -86,8 +97,10 @@ fn launched(
         kind: kind.to_owned(),
         task: Some(task.to_owned()).filter(|task| !task.is_empty()),
         source,
+        name: Some(if task.is_empty() { kind } else { task }.to_owned()),
         started_at: minutes(started),
         ended_at: ended.map(minutes),
+        how: ended.map(|_| How::Done),
         last: last.map(str::to_owned),
         ..Drone::default()
     }
@@ -181,6 +194,8 @@ fn plain() -> Snapshot {
                 Some("exit code 2"),
             );
             failed.end = DroneEnd::Failed;
+            // It launched something since: that one is behind it.
+            (failed.how, failed.code) = (Some(How::Failed), Some(2));
             failed
         },
     ];
@@ -197,6 +212,11 @@ fn plain() -> Snapshot {
     described(&mut web, "Rebuilds the checkout page", DescribedBy::Model);
     web.changes = Some(changes(3, 96, 4, 1));
     web.doing = Some("Edit: src/cart/CartPage.tsx".to_owned());
+    web.did = vec![
+        did(6, "reads CartPage.tsx"),
+        did(4, "Run the tests of the cart"),
+        did(1, "changes CartPage.tsx"),
+    ];
     web.context_percent = Some(22);
     let mut docs = agent(
         "docs-api",

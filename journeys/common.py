@@ -304,8 +304,9 @@ def inside(ui):
 def selected(ui):
     """The name on the row the cursor is on in the list, cut as it is there, or ''."""
     for line in view(ui):
-        if line.startswith("▸"):
-            return next((word for word in line[1:].split() if len(word) > 1), "")
+        if line.startswith(("▸", "▌")):
+            # Who is under another has a branch of the tree before its name.
+            return next((word for word in line[1:].split() if len(word) > 1 and word.strip("╰├─│▾▸")), "")
     return ""
 
 
@@ -314,6 +315,16 @@ def about(ui):
     for line in ui.screen().splitlines():
         found = re.match(r"╭─ (\S+) ─", line)
         if found and found.group(1) != "RAIL":
+            return found.group(1)
+    return ""
+
+
+def panel(ui, label):
+    """What the panel under the rail says after `label` of the selected agent (`role`, `mission`), cut
+    as it is there, or ''."""
+    for line in ui.screen().splitlines():
+        found = re.match(r"│ {}\s+(.*?)\s*│".format(re.escape(label)), line)
+        if found:
             return found.group(1)
     return ""
 

@@ -1,0 +1,24 @@
+---
+source: crates/volee-tui/src/rows/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+ VOLEE   ✓ 3 to read
+ ◇ 2 without a role · L links them
+┏ Tree  List  v ━ all 15  / ━━━━━━━━━━━┓
+┃ ┏━ ◆ lead-shop ━━━━━━━━ ● working ━┓ ┃
+┃ ┃ missions 3  workers 9        38% ┃ ┃
+┃ ┗━ + zoom · o detail · ↵ open ━━━━━┛ ┃
+┃  ╭─ ◆ mi… ─ ● ─╮  ┃  ╭─ ◆ mi… ─ ● ─╮ ┃
+┃  │ Coordinate… │┈┈┃┈┈│ Coordinate… │ ┃
+┃  ╰─────────────╯  ┃  ╰─────────────╯ ┃
+┃  ╭─ o… ─ ● ─╮ ┊   ┃   ┊ ╭─ i… ─ ● ─╮ ┃
+┃  │ shop-ios │┈•   ┃   •┈│ shop-api │ ┃
+┃  ╰──────────╯ ┊   ┃   ┊ ╰──────────╯ ┃
+┃  ╭─ o… ─ ● ─╮ ┊   ┃   ┊ ╭─ r… ─ ● ─╮ ┃
+┃  │ shop-ios │┈•   ┃   •┈│ shop-web │ ┃
+┃  ╰──────────╯ ┊   ┃   ┊ ╰──────────╯ ┃
+┃  ╭─ p… ─ ✓ ─╮ ┊   ┃   ┊ ╭─ t… ─ ✓ ─╮ ┃
+┃  │ shop-api │┈•   ┃   •┈│ shop-api │ ┃
+┃  ╰──────────╯     ┃     ╰──────────╯ ┃
+┗━ - overview ━━ ▾ 6 more ━━━━━━━━━━━━━┛
+ TREE   M Messages 3  J Journal

@@ -10,8 +10,8 @@ use volee_proto::act::{
 use volee_proto::between::{AgentMessage, AgentMessages, Delivery, Party};
 use volee_proto::disk::{Build, DiskView, TreeWeight};
 use volee_proto::ui::{
-    Changes, DecisionCard, DecisionKind, DescribedBy, Description, Drone, DroneEnd, DroneSource,
-    MissionCard, Place, Snapshot, Suggestion, UiAgent,
+    Changes, DecisionCard, DecisionKind, DescribedBy, Description, Did, Drone, DroneEnd,
+    DroneSource, How, MissionCard, Place, Snapshot, Suggestion, UiAgent,
 };
 
 use std::collections::BTreeMap;
@@ -25,6 +25,21 @@ const OBJECTIVE: &str = "Let a customer be refunded from the order page";
 
 pub(super) fn path(repo: &str) -> String {
     format!("/code/{repo}")
+}
+
+/// One of the last calls of an agent.
+fn did(at: i64, what: &str) -> Did {
+    Did {
+        at,
+        what: what.to_owned(),
+        ..Did::default()
+    }
+}
+
+/// `agent` starts something else, said in words already.
+pub(super) fn starts(agent: &mut UiAgent, what: Option<String>, now: i64) {
+    agent.did.extend(what.iter().map(|what| did(now, what)));
+    agent.doing = what;
 }
 
 pub(super) fn launching() -> Setup {
@@ -188,12 +203,19 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
         now,
     );
     api.doing = Some("Bash: make migrate".to_owned());
+    api.did = vec![
+        did(now - 5 * 60_000, "reads refund.rs"),
+        did(now - 3 * 60_000, "changes refund.rs"),
+        did(now - 60_000, "Apply the new table of refunds"),
+    ];
+    api.more_ended = 4;
     api.changes = Some(changes(6, 184, 12, 2));
     api.drones = vec![
         Drone {
             id: "s1".to_owned(),
             kind: "Explore".to_owned(),
             task: Some("how orders are paid".to_owned()),
+            name: Some("how orders are paid".to_owned()),
             started_at: now - 3 * 60_000,
             ..Drone::default()
         },
@@ -201,6 +223,7 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
             id: "c1".to_owned(),
             kind: "bash".to_owned(),
             task: Some("cargo test --workspace".to_owned()),
+            name: Some("Run all the tests".to_owned()),
             source: DroneSource::Command,
             started_at: now - 2 * 60_000,
             ..Drone::default()
@@ -209,6 +232,7 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
             id: "m1".to_owned(),
             kind: "monitor".to_owned(),
             task: Some("watch the migration".to_owned()),
+            name: Some("watch the migration".to_owned()),
             source: DroneSource::Monitor,
             started_at: now - 90_000,
             last: Some("applied 0042_refunds".to_owned()),
@@ -217,6 +241,7 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
         Drone {
             id: "4242".to_owned(),
             kind: "gate.sh".to_owned(),
+            name: Some("gate.sh".to_owned()),
             source: DroneSource::Program,
             started_at: now - 40 * 60_000,
             ..Drone::default()
@@ -225,10 +250,14 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
             id: "c2".to_owned(),
             kind: "bash".to_owned(),
             task: Some("npm run lint".to_owned()),
+            name: Some("Check the style of the code".to_owned()),
             source: DroneSource::Command,
             started_at: now - 6 * 60_000,
             ended_at: Some(now - 60_000),
             end: DroneEnd::Failed,
+            how: Some(How::Failed),
+            code: Some(2),
+            stays: true,
             last: Some("Background command \"npm run lint\" completed (exit code 2)".to_owned()),
             ..Drone::default()
         },
@@ -548,14 +577,6 @@ pub(super) fn journal(now: i64) -> Vec<JournalLine> {
             message: message.to_owned(),
         };
     vec![
-        line(
-            3,
-            9,
-            "docs",
-            "docs-fix",
-            "finished",
-            "docs-fix left 1 commit.",
-        ),
         line(
             2,
             26,

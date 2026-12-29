@@ -1,6 +1,6 @@
 [package]
 name = "volee-cli"
-description = "volee, a control tower for coding agents: see every agent, decide what waits for you and act, from your terminal."
+description = "The control tower for your coding agents: a coding agent orchestrator for your terminal that shows who needs you."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -7,7 +7,6 @@ expression: shown
   ┏━ choose your AI ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
   ┃  ✓ config.lua written                                                    ┃
   ┃  ✓ volee is connected                                                    ┃
-  ┃  ✓ automatic review: off                                                 ┃
   ┃                                                                          ┃
   ┃  An AI can look at your disk with you and list your projects in volee.   ┃
   ┃  It asks when it is not sure, and proposes: nothing is written until     ┃
@@ -18,10 +17,11 @@ expression: shown
   ┃                        worked in 3 places                                ┃
   ┃    ○ Codex         not supported yet · its marks in 1 project            ┃
   ┃                                                                          ┃
-  ┃  ↵ opens a session here, in volee: it reads, it cannot edit files,       ┃
-  ┃  and volee follows it here. It uses your account's quota.                ┃
-  ┃  m  no AI: tick the projects yourself                                    ┃
-  ┃                                                                          ┃
+  ┃  ↵ opens a session here, in volee. volee asks it to read only the marks  ┃
+  ┃  of projects. Nothing prevents it from reading more, with your rights    ┃
+  ┃  and settings. m does this step by hand, with no AI.                     ┃
+  ┃  The marks are README, CLAUDE.md and the like; it is asked to stay out   ┃
+  ┃    ↓ 6 more below                                                        ┃
   ┃                                                                          ┃
   ┃  ↑↓ choose   ↵ open its session   m by hand   c check again   esc skip   ┃
   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛

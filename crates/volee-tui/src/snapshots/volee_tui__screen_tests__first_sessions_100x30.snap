@@ -4,19 +4,19 @@ expression: "screen(&mut app, width, height)"
 ---
  VOLEE   ◉ 1 waits for you  api-orders
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 3  waits for you 1  at work 1  to read 0  / ━━━━━┓
-│ ▾ ON THEIR OWN ───────── │┃      NAME          STATE        SINCE  REPO     CTX  CHANGES         ┃
-│▸  ◉ api-orders         ◉ │┃                                                                      ┃
-│   ○ try-ratatui        ○ │┃▸   ◉ api-orders    permission   12 min shop-api 38%  +212 −18 ↑3     ┃
-│   ● web-checkout       ● │┃    ● web-checkout  working      3 min  shop-web 22%  +96 −4 ↑1       ┃
-│                          │┃    ○ try-ratatui   idle         52 min sandbox  ?                    ┃
+│ ▾ ON THEIR OWN ───────── │┃   NAME                     STATE           SINCE                     ┃
+│▸  ◉ api-orders         ◉ │┃▌▾ api-orders               ◉ permission    12 min                    ┃
+│   ○ try-ratatui        ○ │┃ ├── cart totals            ◇ runs          2 min                     ┃
+│   ● web-checkout       ● │┃ ├── watch the build        ◎ runs          4 min                     ┃
+│                          │┃ ├── cargo test --workspace ▷ runs          5 min                     ┃
+│                          │┃ ╰── gate.sh                ▫ runs          30 min                    ┃
+│                          │┃   web-checkout             ● working       3 min                     ┃
+│                          │┃   try-ratatui              ○ idle          52 min                    ┃
 │                          │┃                                                                      ┃
 │                          │┃  These are your Claude Code sessions, started as usual. When one     ┃
 │                          │┃  needs you it turns red: M answers it, ↵ shows its screen.           ┃
 │                          │┃  ␣ a w starts an agent that volee can follow; L puts a session       ┃
-│                          │┃  under a lead or a mission.                                          ┃
-│                          │┃                                                                      ┃
-│                          │┃                                                                      ┃
-╰─ ? keys ─────────────────╯┃                                                                      ┃
+╰─ ? keys ─────────────────╯┃  under a lead or a mission.                                          ┃
 ╭─ api-orders ─────────────╮┃                                                                      ┃
 │ ◉ permission · 12 min    │┃                                                                      ┃
 │ Bash  pytest             │┃                                                                      ┃
@@ -30,5 +30,5 @@ expression: "screen(&mut app, width, height)"
 │ ctx      38%             │┃                                                                      ┃
 │ where    a terminal      │┃                                                                      ┃
 │ ◇ cart totals            │┃                                                                      ┃
-╰ M answer  ↵ open  d diff ╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ M answer  ↵ open  d diff ╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  LIST   ↵ open  │ M Messages 1  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

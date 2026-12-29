@@ -5,24 +5,24 @@ expression: shown
  VOLEE   ✓ nothing waits for you
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 8  waits for you 0  at work 3  to read 0  repo…  / ━━━━━━┓
+┃       ╭─ ◆ lead-shop ────────────────────────────── ○ idle · 41 min ─╮       ┃
+┃       │ missions 2  workers 3                                    38% │       ┃
+┃       ╰──────────────────────────────────────────────────────────────╯       ┃
+┃                                       ┃                                      ┃
+┃  ╭─ ◆ auth-refactor ─── ● working ─╮  ┃  ╭─ ◆ checkout ────── ● 1 at work ─╮ ┃
+┃  │ shop-api                        │┈┈┃┈┈│ Sell more than one thing per c… │ ┃
+┃  ╰─────────────────────────────────╯     ╰─────────────────────────────────╯ ┃
+┃                                           ┊ ╭─ api-orders ───── ▷4 ○ idle ─╮ ┃
+┃     ╭─ try-ratatui ─────── ○ idle ─╮      •┈│ shop-api                     │ ┃
+┃     │ Try ratatui widgets on a sc… │      ┊ ╰──────────────────────────────╯ ┃
+┃     ╰──────────────────────────────╯      ┊ ┏━ docs-api ━━━━━━━━ ✓ merged ━┓ ┃
+┃     ╭─ nightly-deps ─── ● working ─╮      •┈┃ merged → main 7f1939b    38% ┃ ┃
+┃     │ deps                         │      ┊ ┗━ + zoom · o detail · ↵ open ━┛ ┃
+┃     ╰──────────────────────────────╯      ┊ ╭─ web-checkout ─── ● working ─╮ ┃
+┃                                           •┈│ changes CartPage.tsx         │ ┃
+┃                                             ╰──────────────────────────────╯ ┃
 ┃                                                                              ┃
-┃   ◆ lead-shop                               lead        ○ idle          38%  ┃
-┃   ├─ ◆ auth-refactor                        mission     ● working       38%  ┃
-┃   ╰─ ◆ checkout                             mission     ○ idle          38%  ┃
-┃      ├─ ● api-orders                        worker      ○ idle          38%  ┃
-┃      │  ├─ ◇ Explore: cart totals                                  ● 2 min   ┃
-┃      │  ├─ ◎ monitor: watch the build                              ● 4 min   ┃
-┃      │  ├─ ▷ bash: cargo test --workspace                          ● 5 min   ┃
-┃      │  ├─ ▫ gate.sh                                               ● 30 min  ┃
-┃      │  ╰─ ◇ run tests: pytest orders                              ✓ 3 min   ┃
-┃ ▸    ├─ ● docs-api                          worker      ✓ merged        38%  ┃
-┃      ╰─ ● web-checkout                      worker      ● working       22%  ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  TREE   ↵ open  │ M Messages  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

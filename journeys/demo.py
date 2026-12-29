@@ -11,6 +11,7 @@ No agent, no sandbox, no model.
 """
 import hashlib
 import os
+import re
 import time
 
 import common as C
@@ -86,8 +87,9 @@ def scenes(j, opened, label, back=None):
     check("the first is chosen, then sent", C.answer(ui, "1"), ui.screen())
     C.back(ui)
     check("it is allowed once: the agent works on", j.wait(
-        lambda: any("refunds-api" in line and "working" in line
-                    for line in ui.screen().splitlines()), 10), ui.screen()[-900:])
+        lambda: C.about(ui) == "refunds-api" and any(
+            re.match(r"│ \S working\s+│", line) for line in ui.screen().splitlines()), 10),
+          ui.screen())
     C.show(ui, "Journal")
     check("the journal says it", ui.sees("Allowed: Bash: make migrate"))
     leave(ui)

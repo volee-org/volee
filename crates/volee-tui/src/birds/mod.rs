@@ -50,5 +50,6 @@ pub use paint::{Fineness, Ink};
 pub(crate) use paint::{hue, mix as blend, ramp};
 pub use painter::{Line, Painter};
 pub(crate) use portrait::portrait;
+pub(crate) use scene::sides;
 pub use scene::{Scene, Story, TICKS, Way};
 pub(crate) use talk::{KEPT, reading};

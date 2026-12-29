@@ -167,6 +167,11 @@ impl Item {
         !matches!(self.kind, Kind::ToRead | Kind::Opinion | Kind::AsksAbove)
     }
 
+    /// Whether volee holds it, and sends the answer.
+    pub(crate) fn held(&self) -> bool {
+        self.card.is_some() || self.kind == Kind::Opinion
+    }
+
     /// Why `x` does not put it away.
     pub(crate) fn not_aside(&self) -> &'static str {
         if self.kind == Kind::AsksAbove {

@@ -9,7 +9,6 @@ account's settings are never touched. Proved by the screen and the disk.
 
     python3 journeys/ignore.py
 """
-import hashlib
 import json
 import os
 import time
@@ -17,17 +16,9 @@ import time
 import journey as J
 
 
-def digest(path):
-    try:
-        with open(path, "rb") as file:
-            return hashlib.sha256(file.read()).hexdigest()
-    except OSError:
-        return None
-
-
 def run(j):
     box = j.sandbox
-    real = digest(J.ACCOUNT_SETTINGS)
+    real = J.digest(J.ACCOUNT_SETTINGS)
     kept = os.path.join(j.state_dir, "ignored-projects.json")
 
     def ignored():

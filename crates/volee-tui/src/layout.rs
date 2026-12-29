@@ -1,22 +1,21 @@
-//! Where every agent of the Tree goes, at each of its levels, and the links
-//! between them. One plan is drawn, walked by the arrows and scrolled.
+//! Where every agent goes on the overview, one line each, and in a zoom, and the
+//! links between them. One plan is drawn, walked by the arrows and scrolled. The
+//! cards have a plan of their own: [`crate::trunk`].
 
 use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{Place, UiAgent};
 
 use crate::app::App;
-use crate::draw::{cards, zoom};
+use crate::draw::zoom;
 use crate::tree;
+use crate::trunk::{Point, Way};
 use crate::zoom::Level;
-
-pub(crate) type Point = (i32, i32);
 
 /// How an agent is drawn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Look {
     /// Its name and its state.
     Line,
-    Card,
     /// What it is for, and all that runs.
     Large,
     /// The same, alone on the view: what each thing says last too.
@@ -31,8 +30,8 @@ pub(crate) struct Node<'a> {
     pub(crate) y: i32,
     pub(crate) width: i32,
     pub(crate) height: i32,
-    /// Lines of subagents under the card.
-    pub(crate) below: i32,
+    /// How much a larger card says.
+    pub(crate) parts: usize,
     /// The corners of the link from the agent above, both ends covered by the
     /// two agents; empty for one that hangs from nothing on screen.
     pub(crate) via: Vec<Point>,
@@ -46,9 +45,9 @@ impl Node<'_> {
         self.x + self.width / 2
     }
 
-    /// The line under it and its subagents.
+    /// The line under it.
     pub(crate) fn end(&self) -> i32 {
-        self.y + self.height + self.below
+        self.y + self.height
     }
 
     /// The cells of its link, from the agent above down to it.
@@ -72,18 +71,13 @@ impl Node<'_> {
 /// The agents of a level, each after the one it hangs from.
 pub(crate) struct Plan<'a> {
     pub(crate) nodes: Vec<Node<'a>>,
-    pub(crate) width: i32,
     pub(crate) height: i32,
 }
 
 impl<'a> Plan<'a> {
-    fn of(nodes: Vec<Node<'a>>, width: i32) -> Self {
+    fn of(nodes: Vec<Node<'a>>) -> Self {
         let height = nodes.iter().map(Node::end).max().unwrap_or(0);
-        Self {
-            nodes,
-            width,
-            height,
-        }
+        Self { nodes, height }
     }
 
     pub(crate) fn find(&self, id: &str) -> Option<&Node<'a>> {
@@ -91,126 +85,16 @@ impl<'a> Plan<'a> {
     }
 }
 
-/// What the Tree shows at `level` within `width` columns.
+/// What the overview or a zoom shows within `width` columns.
 pub(crate) fn plan(app: &App, level: Level, width: i32) -> Plan<'_> {
-    match level {
-        Level::Overview => lines(app, width),
-        Level::Zoom => zoomed(app, width),
-        // The outline is a list of its own.
-        Level::Outline | Level::Cards => cards(app, width),
+    if level == Level::Zoom {
+        zoomed(app, width)
+    } else {
+        lines(app, width)
     }
 }
 
 const GAP: i32 = 2;
-
-// ---- cards -----------------------------------------------------------------
-
-/// Rows between a card and its children: the links.
-const LINK: i32 = 3;
-
-/// The cards side by side, as wide as they are.
-pub(crate) fn cards(app: &App, width: i32) -> Plan<'_> {
-    match tree::roots(app).as_slice() {
-        [root] => {
-            let mut nodes = Vec::new();
-            hang(app, root, (0, 0), 0, Vec::new(), &mut nodes);
-            Plan::of(nodes, span(app, root, 0))
-        }
-        many => Plan::of(rows_of(app, many, width), width),
-    }
-}
-
-/// The width the cards of the tree take, 0 when they wrap to any width.
-pub(crate) fn cards_width(app: &App) -> i32 {
-    match tree::roots(app).as_slice() {
-        [root] => span(app, root, 0),
-        _ => 0,
-    }
-}
-
-/// The width of the subtree under `agent`.
-fn span(app: &App, agent: &UiAgent, depth: usize) -> i32 {
-    let own = cards::size(app, agent).0;
-    if depth > 6 {
-        return own;
-    }
-    own.max(spans(app, &tree::children(app, agent), depth))
-}
-
-fn spans(app: &App, children: &[&UiAgent], depth: usize) -> i32 {
-    let wide = children.iter().map(|c| span(app, c, depth + 1) + GAP);
-    wide.sum::<i32>() - GAP
-}
-
-fn hang<'a>(
-    app: &'a App,
-    agent: &'a UiAgent,
-    (left, y): Point,
-    depth: usize,
-    via: Vec<Point>,
-    into: &mut Vec<Node<'a>>,
-) {
-    let (width, height) = cards::size(app, agent);
-    let total = span(app, agent, depth);
-    let node = Node {
-        agent,
-        look: Look::Card,
-        x: left + (total - width) / 2,
-        y,
-        width,
-        height,
-        below: cards::below(app, agent),
-        via,
-        band: depth,
-        column: 0,
-    };
-    let (from, end) = (node.centre(), node.end());
-    into.push(node);
-    if depth > 6 {
-        return;
-    }
-    let children = tree::children(app, agent);
-    let mut x = left + (total - spans(app, &children, depth)) / 2;
-    let top = end + LINK;
-    for child in children {
-        let own = span(app, child, depth + 1);
-        let card = cards::size(app, child).0;
-        let to = x + (own - card) / 2 + card / 2;
-        let via = vec![(from, end - 1), (from, top - 2), (to, top - 2), (to, top)];
-        hang(app, child, (x, top), depth + 1, via, into);
-        x += own + GAP;
-    }
-}
-
-/// Sessions on their own, side by side in as many rows as needed.
-fn rows_of<'a>(app: &'a App, agents: &[&'a UiAgent], width: i32) -> Vec<Node<'a>> {
-    let mut nodes = Vec::new();
-    let (mut x, mut y, mut tallest) = (0, 0, 0);
-    for &agent in agents {
-        let (w, h) = cards::size(app, agent);
-        if x > 0 && x + w > width {
-            x = 0;
-            y += tallest + 1;
-            tallest = 0;
-        }
-        let below = cards::below(app, agent);
-        nodes.push(Node {
-            agent,
-            look: Look::Card,
-            x,
-            y,
-            width: w,
-            height: h,
-            below,
-            via: Vec::new(),
-            band: 0,
-            column: 0,
-        });
-        x += w + GAP;
-        tallest = tallest.max(h + below);
-    }
-    nodes
-}
 
 // ---- lines -----------------------------------------------------------------
 
@@ -232,7 +116,7 @@ fn line_width(app: &App, agent: &UiAgent) -> i32 {
         0
     };
     let next = app.next_of(agent).map_or(0, |next| 1 + next.width());
-    let wide = 2 + app.title(agent).width() + state + runs + next;
+    let wide = 2 + app.title(agent).width() + state + runs + next + zoom::ASKS;
     i32::try_from(wide).unwrap_or(WIDEST).min(WIDEST)
 }
 
@@ -270,20 +154,44 @@ fn line(agent: &UiAgent, (x, y): Point, width: i32, via: Vec<Point>) -> Node<'_>
         y,
         width,
         height: 1,
-        below: 0,
+        parts: 0,
         via,
         band: 0,
         column: 0,
     }
 }
 
-/// The whole tree on lines: the missions side by side in as many rows as
-/// needed, the workers of each under it. Never wider than `width`.
+/// Everybody on lines: each lead with its missions, one under the other, then
+/// the sessions on their own. Never wider than `width`.
 pub(crate) fn lines(app: &App, width: i32) -> Plan<'_> {
     let roots = tree::roots(app);
-    let [root] = roots.as_slice() else {
-        return Plan::of(grid(app, &roots, width), width);
+    let single = roots.len() == 1;
+    let heads = |agent: &&UiAgent| {
+        single || agent.place == Place::Lead || !tree::children(app, agent).is_empty()
     };
+    let (trees, alone): (Vec<&UiAgent>, Vec<&UiAgent>) = roots.into_iter().partition(heads);
+    let mut blocks: Vec<Vec<Node>> = trees.iter().map(|root| block(app, root, width)).collect();
+    blocks.push(grid(app, &alone, width));
+    let mut nodes: Vec<Node> = Vec::new();
+    for mut block in blocks {
+        // A blank line before the next lead.
+        let down = nodes.iter().map(|n| n.end() + 1).max().unwrap_or(0);
+        let bands = nodes.iter().map(|n| n.band + 1).max().unwrap_or(0);
+        for node in &mut block {
+            node.y += down;
+            node.band += bands;
+            for (_, y) in &mut node.via {
+                *y += down;
+            }
+        }
+        nodes.append(&mut block);
+    }
+    Plan::of(nodes)
+}
+
+/// One tree: the missions side by side in as many rows as needed, the workers of
+/// each under it.
+fn block<'a>(app: &'a App, root: &'a UiAgent, width: i32) -> Vec<Node<'a>> {
     let mut seen = vec![root.session_id.as_str()];
     let mut columns: Vec<Vec<Under>> = Vec::new();
     // The workers of the lead itself: one column, under no mission.
@@ -305,7 +213,7 @@ pub(crate) fn lines(app: &App, width: i32) -> Plan<'_> {
         let mut nodes = Vec::new();
         let left = 1 + (width - 1 - wide) / 2;
         settle(app, &column, (left, 0), wide, &[], (0, 0), &mut nodes);
-        return Plan::of(nodes, width);
+        return nodes;
     }
     if let [(_, depth, _)] = loose.as_mut_slice() {
         // Alone, it hangs from the lead as a mission does.
@@ -355,7 +263,7 @@ pub(crate) fn lines(app: &App, width: i32) -> Plan<'_> {
         }
         bar += 1 + tallest;
     }
-    Plan::of(nodes, width)
+    nodes
 }
 
 fn count(n: usize) -> i32 {
@@ -483,10 +391,31 @@ pub(crate) fn overflows(app: &App, on: &UiAgent, width: i32, above: usize) -> bo
 }
 
 /// The agent zoomed on with those under it, in as many rows as needed: never
-/// wider than `width`. One that leads nothing keeps the one above it.
+/// wider than `width`. One that leads nothing keeps the one above it. The cards say
+/// all that the room allows: what has ended and the last calls never make them scroll.
 pub(crate) fn zoomed(app: &App, width: i32) -> Plan<'_> {
+    let room = app.room().1;
+    let on = app.zoom.on.last().and_then(|id| app.agent(id));
+    let whole = zoomed_with(app, width, on.map_or(0, zoom::most));
+    if whole.height <= room {
+        return whole;
+    }
+    // The most that fits: a card that says more is never shorter.
+    let (mut fits, mut over) = (0, on.map_or(1, zoom::most));
+    while over - fits > 1 {
+        let half = fits.midpoint(over);
+        if zoomed_with(app, width, half).height <= room {
+            fits = half;
+        } else {
+            over = half;
+        }
+    }
+    zoomed_with(app, width, fits)
+}
+
+fn zoomed_with(app: &App, width: i32, parts: usize) -> Plan<'_> {
     let Some(on) = app.zoom.on.last().and_then(|id| app.agent(id)) else {
-        return Plan::of(Vec::new(), width);
+        return Plan::of(Vec::new());
     };
     let under = tree::zoomed(app, on).split_off(1);
     let mut nodes = Vec::new();
@@ -513,7 +442,8 @@ pub(crate) fn zoomed(app: &App, width: i32) -> Plan<'_> {
     };
     let left = ((width - own) / 2).max(i32::from(look == Look::Line));
     let centre = left + own / 2;
-    let above = tree::parent_of(app, on).filter(|_| on.place != Place::Mission);
+    // A mission has nothing above it; the other coordinator of one has that mission.
+    let above = tree::parent_of(app, on).filter(|_| on.place != Place::Mission || app.second(on));
     if let Some(above) = above {
         let wide = line_width(app, above).min(width - 1);
         let x = (centre - wide / 2).max(1);
@@ -528,9 +458,9 @@ pub(crate) fn zoomed(app: &App, width: i32) -> Plan<'_> {
         width: wide,
         height: match look {
             Look::Line => 1,
-            _ => zoom::height(app, agent, wide),
+            _ => zoom::height(app, agent, wide, parts),
         },
-        below: 0,
+        parts,
         via,
         band: 1,
         column: 0,
@@ -574,19 +504,10 @@ pub(crate) fn zoomed(app: &App, width: i32) -> Plan<'_> {
         }
         bar = lowest;
     }
-    Plan::of(nodes, width)
+    Plan::of(nodes)
 }
 
 // ---- the arrows ------------------------------------------------------------
-
-/// Where an arrow leads.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Way {
-    Up,
-    Down,
-    Left,
-    Right,
-}
 
 impl Plan<'_> {
     /// The agent an arrow goes to from `id`, by what is on screen.
@@ -611,7 +532,9 @@ impl Plan<'_> {
         let found = match way {
             Way::Up => {
                 let nodes = self.nodes.iter().filter(|n| n.y < from.y);
-                nodes.filter(over).max_by_key(|n| n.y).or(above)
+                let nearest = nodes.clone().filter(over).max_by_key(|n| n.y);
+                // The first line of a lead goes to the one before it.
+                nearest.or(above).or_else(|| nodes.max_by_key(|n| n.y))
             }
             Way::Down => {
                 let nodes = self.nodes.iter().filter(|n| n.y > from.y);

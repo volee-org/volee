@@ -1,9 +1,11 @@
 //! Pull requests, from the forge that hosts a repository: the [`Forge`]
 //! trait, and [`GhCli`], which asks the GitHub CLI.
 
+use std::collections::HashMap;
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use volee_core::delivery::{ChecksState, PrState, PullRequest};
@@ -39,6 +41,15 @@ pub struct BranchHead<'a> {
     /// The commit the branch points to.
     pub tip: &'a str,
 }
+
+/// How long after volee first saw a commit in a pull request an empty list of checks
+/// means that there are none (ADR 0013). A host writes the first one down a moment after
+/// a push: seconds, as a rule, and this leaves room for a slow one.
+const CHECKS_SETTLE: Duration = Duration::from_secs(120);
+
+/// How far apart the same list of checks must be read twice, all passed, to be taken for
+/// the whole list (ADR 0013).
+const CHECKS_TWICE: Duration = Duration::from_secs(60);
 
 /// How many merged pull requests [`Forge::merged`] reads. An older one is not
 /// found, and then proves nothing.
@@ -203,6 +214,84 @@ pub struct ForgeStatus {
 pub struct GhCli {
     runner: Runner,
     timeout: Duration,
+    arrivals: Arrivals,
+}
+
+/// Since when each open pull request, by its address, is known to be at its commit.
+///
+/// The time is that of the first answer that showed the commit there, on this machine's
+/// steady clock: the commit had arrived by then, so the wait may be too long, never too
+/// short. The date in a commit is from before any push, and a date of the forge would be
+/// compared with a clock that may be wrong.
+#[derive(Debug, Default)]
+struct Arrivals(Mutex<HashMap<String, Seen>>);
+
+/// What was read of a pull request at one commit.
+#[derive(Debug)]
+struct Seen {
+    head: String,
+    since: Instant,
+    /// The checks that had all passed at the last reading, and since when the list is
+    /// the same.
+    passed: Option<(Vec<String>, Instant)>,
+}
+
+impl Arrivals {
+    /// Notes `pr`, read by a call that lasted from `asked` to `answered`, and says that
+    /// its checks are not known yet when none is listed too soon to tell, or that they
+    /// passed once when `listed`, their names, was not read twice. `listed` is `None`
+    /// when they were not asked for.
+    fn settle(
+        &self,
+        pr: &mut PullRequest,
+        listed: Option<Vec<String>>,
+        asked: Instant,
+        answered: Instant,
+    ) {
+        let mut seen = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if !matches!(pr.state, PrState::Open | PrState::Draft) {
+            seen.remove(&pr.url);
+            return;
+        }
+        // Without its commit, nothing says since when it is there.
+        let known = pr.head.as_ref().map(|head| {
+            let new = || Seen {
+                head: head.clone(),
+                since: answered,
+                passed: None,
+            };
+            let known = seen.entry(pr.url.clone()).or_insert_with(new);
+            if known.head != *head {
+                *known = new();
+            }
+            known
+        });
+        let past = |since, wait| asked.saturating_duration_since(since) >= wait;
+        if pr.checks == ChecksState::None
+            && !known
+                .as_ref()
+                .is_some_and(|known| past(known.since, CHECKS_SETTLE))
+        {
+            pr.checks = ChecksState::Unknown;
+        }
+        let Some(listed) = listed else { return };
+        if pr.checks != ChecksState::Passing {
+            if let Some(known) = known {
+                known.passed = None;
+            }
+            return;
+        }
+        let twice = known.is_some_and(|known| match &known.passed {
+            Some((names, since)) if *names == listed => past(*since, CHECKS_TWICE),
+            _ => {
+                known.passed = Some((listed, answered));
+                false
+            }
+        });
+        if !twice {
+            pr.checks = ChecksState::PassingOnce;
+        }
+    }
 }
 
 impl GhCli {
@@ -249,6 +338,7 @@ impl GhCli {
         Self {
             runner,
             timeout: Self::DEFAULT_TIMEOUT,
+            arrivals: Arrivals::default(),
         }
     }
 
@@ -331,7 +421,9 @@ impl Forge for GhCli {
         }
         // `gh pr list --head` matches the branch name only, in every fork:
         // the candidates are filtered by repository and commit below.
-        self.runner
+        let asked = Instant::now();
+        let found = self
+            .runner
             .request(repo, self.timeout)
             .args(["pr", "list"])
             // `--head=` keeps a branch that starts with a dash from looking
@@ -339,17 +431,28 @@ impl Forge for GhCli {
             .arg(format!("--head={}", head.branch))
             .args(["--state", "all", "--json", PR_FIELDS, "--limit"])
             .arg(CANDIDATES.to_string())
-            .parse(|output| parse_pull_requests(output, head))
+            .parse(|output| parse_pull_requests(output, head))?;
+        Ok(found.map(|(mut pr, listed)| {
+            self.arrivals
+                .settle(&mut pr, Some(listed), asked, Instant::now());
+            pr
+        }))
     }
 
     fn pull_requests(&self, repo: &Path) -> Result<Option<PullRequests>, GitError> {
-        self.runner
+        let asked = Instant::now();
+        let mut found = self
+            .runner
             .request(repo, self.timeout)
             .args(["pr", "list", "--state", "all", "--json"])
             .args([LISTED_FIELDS, "--limit"])
             .arg(LISTED.to_string())
-            .parse(parse_listed)
-            .map(Some)
+            .parse(parse_listed)?;
+        let answered = Instant::now();
+        for (_, _, pr) in &mut found.list {
+            self.arrivals.settle(pr, None, asked, answered);
+        }
+        Ok(Some(found))
     }
 
     fn merged(&self, repo: &Path) -> Result<Vec<MergedPullRequest>, GitError> {
@@ -457,8 +560,11 @@ struct GhPullRequest {
     state: String,
     #[serde(default)]
     is_draft: bool,
+    /// The list of its checks. `gh` writes `[]` when the commit has none, and `null` when
+    /// it got no commit to read them from. Kept as it came: a list volee does not
+    /// understand is one it did not read.
     #[serde(default)]
-    status_check_rollup: Option<Vec<GhCheck>>,
+    status_check_rollup: Option<serde_json::Value>,
     /// The commit at the head of the pull request.
     #[serde(default)]
     head_ref_oid: Option<String>,
@@ -497,7 +603,7 @@ impl GhPullRequest {
         Ok(PullRequest {
             number: self.number,
             state: pr_state(&self.state, self.is_draft)?,
-            checks: checks_state(self.status_check_rollup.as_deref().unwrap_or_default()),
+            checks: checks_state(self.status_check_rollup),
             url: self.url,
             head: self.head_ref_oid,
             base: self.base_ref_name,
@@ -520,9 +626,18 @@ struct GhOwner {
 /// One check of a pull request: a check run (GitHub Actions and apps) or a
 /// commit status (older integrations).
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct GhCheck {
     #[serde(rename = "__typename", default)]
     kind: String,
+    /// What a check run is called, and the workflow it is of.
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    workflow_name: Option<String>,
+    /// What a commit status is called.
+    #[serde(default)]
+    context: Option<String>,
     /// A check run's progress: `QUEUED`, `IN_PROGRESS`, `COMPLETED`...
     #[serde(default)]
     status: Option<String>,
@@ -544,17 +659,18 @@ enum Outcome {
 
 /// Parses `gh pr list --json` with [`PR_FIELDS`], most recent first: the
 /// first pull request that is the branch's (see [`Forge::pull_request`]),
-/// if any.
+/// if any, with the names of its checks.
 fn parse_pull_requests(
     output: &[u8],
     head: &BranchHead<'_>,
-) -> Result<Option<PullRequest>, ParseError> {
+) -> Result<Option<(PullRequest, Vec<String>)>, ParseError> {
     let list: Vec<GhPullRequest> = serde_json::from_slice(output)
         .map_err(|error| ParseError::new(format!("not a list of pull requests: {error}")))?;
     let Some(found) = list.into_iter().find(|candidate| candidate.is_from(head)) else {
         return Ok(None);
     };
-    found.read().map(Some)
+    let names = names(found.status_check_rollup.as_ref());
+    Ok(Some((found.read()?, names)))
 }
 
 /// Parses `gh pr list --json` with [`LISTED_FIELDS`]. One whose branch or
@@ -633,8 +749,13 @@ fn pr_state(state: &str, is_draft: bool) -> Result<PrState, ParseError> {
 
 /// The combined state of a pull request's checks: failing as soon as one
 /// failed, pending while one runs, passing when all passed (or were
-/// skipped), none without checks.
-fn checks_state(checks: &[GhCheck]) -> ChecksState {
+/// skipped), none when the list is empty (see [`Arrivals`]), not read without a list.
+fn checks_state(listed: Option<serde_json::Value>) -> ChecksState {
+    let checks: Option<Vec<GhCheck>> =
+        listed.and_then(|listed| serde_json::from_value(listed).ok());
+    let Some(checks) = checks else {
+        return ChecksState::Unread;
+    };
     let outcomes: Vec<Outcome> = checks.iter().map(outcome).collect();
     if outcomes.is_empty() {
         ChecksState::None
@@ -645,6 +766,25 @@ fn checks_state(checks: &[GhCheck]) -> ChecksState {
     } else {
         ChecksState::Passing
     }
+}
+
+/// The kinds and names of the checks listed, in an order of their own. Nothing for a
+/// list volee does not understand, which is not one that passed either.
+fn names(listed: Option<&serde_json::Value>) -> Vec<String> {
+    let checks: Vec<GhCheck> = listed
+        .and_then(|listed| Vec::deserialize(listed).ok())
+        .unwrap_or_default();
+    let mut names: Vec<String> = checks
+        .into_iter()
+        .map(|check| {
+            format!(
+                "{:?}",
+                (check.kind, check.workflow_name, check.name, check.context)
+            )
+        })
+        .collect();
+    names.sort();
+    names
 }
 
 fn outcome(check: &GhCheck) -> Outcome {
@@ -726,7 +866,7 @@ mod tests {
             origin: Some(&origin),
             tip: TIP,
         };
-        parse_pull_requests(output, &head)
+        Ok(parse_pull_requests(output, &head)?.map(|(pr, _)| pr))
     }
 
     #[test]
@@ -887,7 +1027,7 @@ mod tests {
         );
         assert_eq!(
             parse(without_checks.as_bytes()).unwrap().unwrap().checks,
-            ChecksState::None
+            ChecksState::Unread
         );
         // Output of a `gh` too old to print heads: no pull request is proven
         // to be the branch's.
@@ -896,6 +1036,99 @@ mod tests {
             None
         );
         assert!(parse(b"no pull requests").is_err());
+    }
+
+    #[test]
+    fn an_empty_list_says_no_checks_only_a_while_after_the_commit_arrived() {
+        let arrivals = Arrivals::default();
+        let start = Instant::now();
+        let read_at = |url: &str, head: &str, checks, after: Duration| {
+            let mut pr = PullRequest {
+                number: 1,
+                url: url.to_owned(),
+                state: PrState::Open,
+                checks,
+                head: Some(head.to_owned()),
+                base: None,
+            };
+            let asked = start + after;
+            // The answer comes a second later: the wait is counted from it.
+            let listed = Some(Vec::new());
+            arrivals.settle(&mut pr, listed, asked, asked + Duration::from_secs(1));
+            pr.checks
+        };
+        let (none, unknown) = (ChecksState::None, ChecksState::Unknown);
+        let second = Duration::from_secs(1);
+        assert_eq!(read_at("u", "a", none, Duration::ZERO), unknown);
+        assert_eq!(read_at("u", "a", none, CHECKS_SETTLE), unknown);
+        assert_eq!(read_at("u", "a", none, CHECKS_SETTLE + second), none);
+        // A new commit counts from the start again, and so does another pull request.
+        let later = CHECKS_SETTLE * 2;
+        assert_eq!(read_at("u", "b", none, later), unknown);
+        assert_eq!(read_at("v", "a", none, later), unknown);
+        assert_eq!(
+            read_at("u", "b", none, later + CHECKS_SETTLE + second),
+            none
+        );
+        // What the forge does say is never changed, nor what was not read.
+        for checks in [
+            ChecksState::Pending,
+            ChecksState::Failing,
+            ChecksState::Unread,
+        ] {
+            assert_eq!(read_at("w", "a", checks, later), checks);
+        }
+    }
+
+    #[test]
+    fn checks_that_pass_are_the_whole_list_once_it_was_read_twice() {
+        let arrivals = Arrivals::default();
+        let start = Instant::now();
+        let read_at = |head: &str, checks, listed: Option<&[&str]>, after: u64| {
+            let mut pr = PullRequest {
+                number: 1,
+                url: "u".to_owned(),
+                state: PrState::Open,
+                checks,
+                head: Some(head.to_owned()),
+                base: None,
+            };
+            let at = start + Duration::from_secs(after);
+            let listed = listed.map(|names| names.iter().map(|&name| name.to_owned()).collect());
+            arrivals.settle(&mut pr, listed, at, at);
+            pr.checks
+        };
+        let (once, passing) = (ChecksState::PassingOnce, ChecksState::Passing);
+        let (alone, both) = (Some(&["a"][..]), Some(&["a", "b"][..]));
+        assert_eq!(read_at("x", passing, alone, 0), once);
+        assert_eq!(read_at("x", passing, alone, 59), once);
+        // A reading that did not ask for the checks changes nothing.
+        read_at("x", ChecksState::Unread, None, 59);
+        assert_eq!(read_at("x", passing, alone, 60), passing);
+        // Another check, as many under other names, one that runs, a new commit: each
+        // starts again.
+        assert_eq!(read_at("x", passing, both, 200), once);
+        assert_eq!(read_at("x", passing, Some(&["a", "c"]), 300), once);
+        assert_eq!(
+            read_at("x", ChecksState::Pending, both, 400),
+            ChecksState::Pending
+        );
+        assert_eq!(read_at("x", passing, both, 500), once);
+        assert_eq!(read_at("y", passing, both, 600), once);
+        assert_eq!(read_at("y", passing, both, 660), passing);
+    }
+
+    #[test]
+    fn checks_are_named_by_their_kind_and_name_whatever_their_order() {
+        let read = |json: &str| names(Some(&serde_json::from_str(json).unwrap()));
+        let run = r#"{"__typename":"CheckRun","workflowName":"CI","name":"test","status":"COMPLETED","conclusion":"SUCCESS"}"#;
+        let status = r#"{"__typename":"StatusContext","context":"test","state":"SUCCESS"}"#;
+        let both = read(&format!("[{run},{status}]"));
+        assert_eq!(both.len(), 2);
+        assert_eq!(both, read(&format!("[{status},{run}]")));
+        assert_ne!(read(&format!("[{run}]")), read(&format!("[{status}]")));
+        let other = run.replace("\"CI\"", "\"Docs\"");
+        assert_ne!(read(&format!("[{run}]")), read(&format!("[{other}]")));
     }
 
     #[test]

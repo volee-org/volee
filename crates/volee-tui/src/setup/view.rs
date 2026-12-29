@@ -175,7 +175,12 @@ pub(crate) fn draw(wizard: &Wizard, context: &Context<'_>, buffer: &mut Buffer, 
     if inside.height < 3 {
         return;
     }
-    let keys = footer(wizard, keys);
+    // Nor what is said above the keys: its end is often what to do.
+    let (keys, _) = wrap_lines(
+        footer(wizard, keys),
+        0,
+        usize::from(at.width.saturating_sub(4)),
+    );
     let room = usize::from(inside.height).saturating_sub(keys.len() + 1);
     // The line the arrows are on stays visible.
     let skip = (cursor + 3)
@@ -432,7 +437,11 @@ fn content(
             let (lines, cursor) = ais(wizard);
             dim(
                 &mut keys,
-                "↑↓ choose   ↵ open its session   m by hand   c check again   esc skip",
+                if wizard.refused {
+                    "↵ start it again   t open Claude Code there   m by hand   c check again   esc skip"
+                } else {
+                    "↑↓ choose   ↵ open its session   m by hand   c check again   esc skip"
+                },
             );
             ("choose your AI", lines, cursor, keys)
         }
@@ -556,7 +565,7 @@ fn found_lines(found: &Detection, wizard: &Wizard, context: &Context<'_>) -> Lin
     let mut lines = Lines::new();
     text(
         &mut lines,
-        "volee watches your coding agents and puts what needs you on one screen.",
+        "volee is the control tower for your coding agents: a coding agent orchestrator for your terminal that shows who needs you.",
     );
     blank(&mut lines);
     text(
@@ -730,7 +739,7 @@ fn choices(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> (Lines,
         text(
             &mut lines,
             format!(
-                "config.lua says {} = {}{at}, and it wins: volee does not touch it",
+                "config.lua says {} = {}{at}: kept. The settings (,) change it later",
                 review.key,
                 review.on()
             ),
@@ -803,11 +812,35 @@ fn ais(wizard: &Wizard) -> (Lines, usize) {
     blank(&mut lines);
     text(
         &mut lines,
-        "↵ opens a session here, in volee: it reads, it cannot edit files,",
+        "↵ opens a session here, in volee. volee asks it to read only the marks",
     );
     text(
         &mut lines,
-        "and volee follows it here. It uses your account's quota.",
+        "of projects. Nothing prevents it from reading more, with your rights",
+    );
+    text(
+        &mut lines,
+        "and settings. m does this step by hand, with no AI.",
+    );
+    text(
+        &mut lines,
+        "The marks are README, CLAUDE.md and the like; it is asked to stay out",
+    );
+    text(
+        &mut lines,
+        "of keys, credentials, .env files and ~/.config. It has no tool to edit",
+    );
+    text(
+        &mut lines,
+        "files; Claude Code asks before a command, unless your settings allow",
+    );
+    text(
+        &mut lines,
+        "it. volee follows the session here. It uses your account's quota.",
+    );
+    text(
+        &mut lines,
+        "It starts in an empty folder of volee's own: Claude Code asks once if you trust it.",
     );
     dim(&mut lines, "m  no AI: tick the projects yourself");
     (lines, cursor)

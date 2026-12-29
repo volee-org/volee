@@ -1,12 +1,16 @@
-//! Agents as an indented list: which rows, how deep, and what is folded. All
-//! lists every tree and folds them; the overview of the Tree lists one and
-//! folds nothing. `draw::table` draws both.
+//! The list, the other shape of the tree (ADR 0071, point 16): which rows, how
+//! deep, in which order, and what is folded. `draw::table` draws them.
+//!
+//! A sort orders brothers only: a family is never split. [`all`] gives the rows
+//! the arrows walk; [`lines`] adds what the agents run, which is only read.
 
-use std::collections::BTreeSet;
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BTreeSet};
 
-use volee_proto::ui::{Place, UiAgent};
+use volee_proto::ui::{Drone, Place, UiAgent};
 
 use crate::app::{App, CLOSED, Section};
+use crate::kept::Sort;
 
 /// The heading of the sessions on their own, which folds and is selected as an
 /// agent is: no session id looks like this.
@@ -36,8 +40,10 @@ pub(crate) struct Item {
     /// person.
     pub(crate) hidden: usize,
     pub(crate) waiting: usize,
-    /// It would like an opinion, or one that its fold hides would.
-    pub(crate) opinion: bool,
+    /// How many of them would like an opinion.
+    pub(crate) opinions: usize,
+    /// How many things it runs that the fold hides, when it hides nobody.
+    pub(crate) runs: usize,
     /// It is there only to say where a match of the filter is.
     pub(crate) context: bool,
 }
@@ -63,13 +69,90 @@ fn ancestors(app: &App, session: &str) -> Vec<String> {
     found
 }
 
+/// The place of every listed agent among its brothers: the smallest comes first.
+struct Order<'a> {
+    place: BTreeMap<&'a str, usize>,
+    /// The places under this one are those of who wants the person, or holds
+    /// somebody who does: blocked, or for an opinion. None in the other orders.
+    wants: usize,
+}
+
+impl Order<'_> {
+    fn of(&self, agent: &UiAgent) -> usize {
+        let place = self.place.get(agent.session_id.as_str());
+        place.copied().unwrap_or(usize::MAX)
+    }
+}
+
+/// Sorts `agents`, all those listed, and says the place of each: it is worth the
+/// first of all those under it, except by name. The filter changes no place, so
+/// the rows it leaves keep their order. Every key ends with the session: two
+/// agents are never equal, and nothing moves by itself.
+fn order<'a>(app: &App, agents: &mut [&'a UiAgent]) -> Order<'a> {
+    let sort = app.kept.sort;
+    let name = |a: &UiAgent| {
+        let title = app.title(a);
+        (title.to_lowercase(), title, a.session_id.clone())
+    };
+    match sort {
+        // An opinion comes after what is blocked and before what is to read
+        // (ADR 0072), the one asked for the longest ago first. It is what
+        // [`App::wanted`] says, of the agent alone: the place of the first one goes
+        // up to those above it.
+        Sort::Urgency => agents.sort_by_cached_key(|a| {
+            let opinion = app.opinion_of(a).map(|card| card.since);
+            let call = match opinion {
+                _ if app.own_status(a).waits_for_you() => (0, 0),
+                Some(since) => (1, since),
+                None => (2, 0),
+            };
+            (call, app.urgency(a))
+        }),
+        // The change that SINCE counts from, never the last event: the rows would
+        // move under the eyes of the person.
+        Sort::Latest => agents.sort_by_cached_key(|a| (Reverse(a.since), name(a))),
+        Sort::Name => agents.sort_by_cached_key(|a| name(a)),
+    }
+    let mut place: BTreeMap<&str, usize> = BTreeMap::new();
+    for (at, agent) in agents.iter().enumerate() {
+        place.insert(&agent.session_id, at);
+    }
+    let mut wants = 0;
+    if sort != Sort::Name {
+        for (at, agent) in agents.iter().enumerate() {
+            for above in ancestors(app, &agent.session_id) {
+                if let Some(place) = place.get_mut(above.as_str()) {
+                    *place = at.min(*place);
+                }
+            }
+        }
+    }
+    if sort == Sort::Urgency {
+        let first = agents.iter();
+        wants = first
+            .take_while(|a| app.own_status(a).waits_for_you() || app.opinion_of(a).is_some())
+            .count();
+    }
+    let order = Order { place, wants };
+    agents.sort_by_key(|a| order.of(a));
+    order
+}
+
+/// What a fold hides.
+#[derive(Clone, Copy, Default)]
+struct Hidden {
+    agents: usize,
+    waiting: usize,
+    opinions: usize,
+}
+
 /// The list being made.
 struct Walk<'a> {
     app: &'a App,
-    /// The listed agents, those that wait for the person or hold one that does
-    /// first, then those for an opinion, then the most urgent.
+    /// The listed agents, in the order of the list.
     agents: Vec<&'a UiAgent>,
-    /// The rows the filter keeps, `None` without one.
+    order: Order<'a>,
+    /// The rows the filter keeps, who is above them included, `None` without one.
     kept: Option<BTreeSet<String>>,
     /// What holds the selection is shown open, whatever its fold says: the
     /// selection never goes out of sight.
@@ -87,17 +170,10 @@ impl<'a> Walk<'a> {
             .iter()
             .filter(|a| app.listed(a))
             .collect();
-        agents.sort_by_cached_key(|a| (app.wanted(a), app.urgency(a)));
+        let order = order(app, &mut agents);
         let kept = (!app.filter.is_empty()).then(|| {
-            agents
-                .iter()
-                .filter(|a| app.shown(a))
-                .flat_map(|a| {
-                    let mut ids = ancestors(app, &a.session_id);
-                    ids.push(a.session_id.clone());
-                    ids
-                })
-                .collect()
+            let stands = agents.iter().filter(|a| app.stands(a));
+            stands.map(|a| a.session_id.clone()).collect()
         });
         let mut open = BTreeSet::new();
         if let Some(on) = &app.selected {
@@ -106,6 +182,7 @@ impl<'a> Walk<'a> {
         Self {
             app,
             agents,
+            order,
             kept,
             open,
             placed: BTreeSet::new(),
@@ -130,19 +207,23 @@ impl<'a> Walk<'a> {
             .collect()
     }
 
-    /// Puts all that is under `agent` inside its fold: how many, and how many
-    /// of them wait; and whether one would like an opinion.
-    fn hide(&mut self, agent: &'a UiAgent) -> (usize, usize, bool) {
-        let (mut hidden, mut waiting, mut opinion) = (0, 0, false);
-        for child in self.under(agent) {
-            if self.placed.insert(&child.session_id) {
-                let (more, wait, asked) = self.hide(child);
-                hidden += 1 + more;
-                waiting += wait + usize::from(self.app.own_status(child).waits_for_you());
-                opinion |= asked || self.app.opinion_of(child).is_some();
+    /// Puts `agents` and all that is under them inside a fold, and says what it
+    /// hides.
+    fn hide(&mut self, agents: &[&'a UiAgent]) -> Hidden {
+        let mut hidden = Hidden::default();
+        for agent in agents {
+            if !self.placed.insert(&agent.session_id) {
+                continue;
             }
+            let below = self.under(agent);
+            let more = self.hide(&below);
+            let waits = self.app.own_status(agent).waits_for_you();
+            let asks = self.app.opinion_of(agent).is_some();
+            hidden.agents += 1 + more.agents;
+            hidden.waiting += usize::from(waits) + more.waiting;
+            hidden.opinions += usize::from(asks) + more.opinions;
         }
-        (hidden, waiting, opinion)
+        hidden
     }
 
     fn folded(&self, id: &str) -> bool {
@@ -154,19 +235,30 @@ impl<'a> Walk<'a> {
             return;
         }
         let children = self.under(agent);
-        let folded = !children.is_empty() && self.folded(&agent.session_id);
-        let (hidden, waiting, opinion) = if folded {
-            self.hide(agent)
+        // A filter shows who it finds, and nothing of what they run.
+        let runs = match self.kept {
+            None => crate::tree::programs(self.app, agent).len(),
+            Some(_) => 0,
+        };
+        let folds = !children.is_empty() || runs > 0;
+        let folded = folds && self.folded(&agent.session_id);
+        let hidden = if folded {
+            self.hide(&children)
         } else {
-            (0, 0, false)
+            Hidden::default()
         };
         self.items.push(Item {
             id: agent.session_id.clone(),
             depth,
-            fold: (!children.is_empty()).then_some(folded),
-            hidden,
-            waiting,
-            opinion: opinion || self.app.opinion_of(agent).is_some(),
+            fold: folds.then_some(folded),
+            hidden: hidden.agents,
+            waiting: hidden.waiting,
+            opinions: hidden.opinions,
+            runs: if folded && hidden.agents == 0 {
+                runs
+            } else {
+                0
+            },
             context: !self.app.shown(agent),
         });
         if folded {
@@ -186,32 +278,38 @@ impl<'a> Walk<'a> {
     }
 
     /// Before which of `others` the group goes: the first one less urgent than it
-    /// when one of the group wants the person, else after them all.
+    /// when one of the group wants the person, else after them all. In the other
+    /// orders a group is always after them.
     fn rank(&self, group: &[&UiAgent], others: &[&UiAgent]) -> usize {
-        let app = self.app;
-        let place = |a: &UiAgent| (app.wanted(a), app.urgency(a));
-        let first = group.iter().find(|a| app.wanted(a) < 2).map(|a| place(a));
+        let first = group.iter().map(|a| self.order.of(a)).min();
         first
-            .and_then(|first| others.iter().position(|a| first < place(a)))
+            .filter(|first| *first < self.order.wants)
+            .and_then(|first| others.iter().position(|a| first < self.order.of(a)))
             .unwrap_or(others.len())
     }
 
     /// What closed missions left, by mission, under a heading that is folded
     /// until the person opens it.
     fn add_closed(&mut self) {
-        let missions = self.app.closed_missions();
-        let agents: Vec<_> = missions.iter().flat_map(|m| &m.agents).copied().collect();
+        let mut agents = Vec::new();
+        for mut mission in self.app.closed_missions() {
+            mission.agents.sort_by_key(|a| self.order.of(a));
+            agents.extend(mission.agents);
+        }
         if agents.is_empty() {
             return;
         }
         let folded = !self.app.closed_unfolded();
+        let asks = |a: &&&UiAgent| self.app.opinion_of(a).is_some();
+        let opinions = agents.iter().filter(asks).count();
         self.items.push(Item {
             id: CLOSED.to_owned(),
             depth: 0,
             fold: Some(folded),
             hidden: if folded { agents.len() } else { 0 },
             waiting: 0,
-            opinion: folded && agents.iter().any(|a| self.app.opinion_of(a).is_some()),
+            opinions: if folded { opinions } else { 0 },
+            runs: 0,
             context: self.kept.is_some(),
         });
         if !folded {
@@ -237,24 +335,26 @@ impl<'a> Walk<'a> {
         if agents.is_empty() {
             return;
         }
-        let inside = agents
-            .iter()
-            .any(|a| Some(&a.session_id) == self.app.selected.as_ref());
-        let folded = !inside && self.folded(&id);
-        let waits = |a: &&&UiAgent| self.app.own_status(a).waits_for_you();
-        let waiting = agents.iter().filter(waits).count();
+        let inside = |a: &&UiAgent| {
+            Some(&a.session_id) == self.app.selected.as_ref() || self.open.contains(&a.session_id)
+        };
+        let folded = !agents.iter().any(inside) && self.folded(&id);
+        let hidden = if folded {
+            self.hide(agents)
+        } else {
+            Hidden::default()
+        };
         self.items.push(Item {
             id,
             depth,
             fold: Some(folded),
-            hidden: if folded { agents.len() } else { 0 },
-            waiting: if folded { waiting } else { 0 },
-            opinion: folded && agents.iter().any(|a| self.app.opinion_of(a).is_some()),
+            hidden: hidden.agents,
+            waiting: hidden.waiting,
+            opinions: hidden.opinions,
+            runs: 0,
             context: self.kept.is_some(),
         });
         if folded {
-            let hidden = agents.iter().map(|a| a.session_id.as_str());
-            self.placed.extend(hidden);
             return;
         }
         for agent in agents {
@@ -263,7 +363,7 @@ impl<'a> Walk<'a> {
     }
 }
 
-/// Every agent of All: the leads and what is under them, then the sessions on
+/// Every agent of the list: the leads and what is under them, then the sessions on
 /// their own, before the trees less urgent than them when one waits.
 pub(crate) fn all(app: &App) -> Vec<Item> {
     let mut walk = Walk::new(app);
@@ -302,92 +402,236 @@ pub(crate) fn all(app: &App) -> Vec<Item> {
     // Alone in the list, they need no heading.
     let alone = trees.is_empty() && looped.is_empty();
     let heading = !(own.is_empty() || alone);
-    let place = |a: &UiAgent| (app.wanted(a), app.urgency(a));
-    let first = own.first().filter(|a| app.wanted(a) < 2);
-    let mut waits = first.map(|a| place(a));
     let trees: Vec<&UiAgent> = trees.into_iter().chain(looped).collect();
-    let before_at = walk.rank(&before, &trees);
-    for (at, tree) in trees.into_iter().enumerate() {
+    let (before_at, own_at) = (walk.rank(&before, &trees), walk.rank(&own, &trees));
+    // After the last tree, what is left goes in the same order.
+    for at in 0..=trees.len() {
         if at == before_at {
             walk.add_under(BEFORE.to_owned(), &before, 0);
         }
-        if waits.as_ref().is_some_and(|own| *own < place(tree)) {
-            waits = None;
+        if at == own_at {
             walk.add_own(&own, heading);
         }
-        walk.add(tree, 0);
-    }
-    if before
-        .iter()
-        .any(|a| !walk.placed.contains(a.session_id.as_str()))
-    {
-        walk.add_under(BEFORE.to_owned(), &before, 0);
-    }
-    if !own
-        .iter()
-        .any(|a| walk.placed.contains(a.session_id.as_str()))
-        && !own.is_empty()
-    {
-        walk.add_own(&own, heading);
+        if let Some(tree) = trees.get(at) {
+            walk.add(tree, 0);
+        }
     }
     walk.add_closed();
     walk.items
 }
 
-/// The tree the Tree shows, in its order, nothing folded.
-pub(crate) fn tree(app: &App) -> Vec<Item> {
-    crate::tree::rows(app)
-        .into_iter()
-        .filter_map(|row| {
-            let id = row.id?;
-            let agent = app.agent(&id);
-            Some(Item {
-                opinion: agent.is_some_and(|a| app.opinion_of(a).is_some()),
-                id,
-                depth: row.depth,
-                fold: None,
-                hidden: 0,
-                waiting: 0,
-                context: false,
-            })
-        })
+/// Which lines of the list are on screen.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Roll {
+    /// The first one.
+    pub(crate) top: usize,
+    /// How many there is room for, as last drawn.
+    pub(crate) room: usize,
+}
+
+/// What a line of the list shows.
+#[derive(Clone, Debug)]
+pub(crate) enum Shows<'a> {
+    Row(Item),
+    /// Something `of` runs, or that failed: it is only read. `nth` is its place
+    /// among them.
+    Run {
+        of: &'a str,
+        drone: &'a Drone,
+        nth: usize,
+    },
+}
+
+/// One line of the list, and what is drawn before its name.
+#[derive(Clone, Debug)]
+pub(crate) struct Line<'a> {
+    pub(crate) guide: String,
+    pub(crate) shows: Shows<'a>,
+}
+
+/// The rows of [`all`], each unfolded agent with what it runs after those under
+/// it, and the lines that say who is under whom.
+pub(crate) fn lines(app: &App) -> Vec<Line<'_>> {
+    /// Ends the rows from `depth` on: what they run comes after all of theirs.
+    fn end<'a>(
+        app: &'a App,
+        open: &mut Vec<(usize, String)>,
+        depth: usize,
+        shown: &mut Vec<(usize, Shows<'a>)>,
+    ) {
+        while open.last().is_some_and(|(above, _)| *above >= depth) {
+            let Some((above, id)) = open.pop() else {
+                return;
+            };
+            let Some(agent) = app.agent(&id) else {
+                continue;
+            };
+            let runs = crate::tree::programs(app, agent).into_iter().enumerate();
+            shown.extend(runs.map(|(nth, drone)| {
+                let of = agent.session_id.as_str();
+                (above + 1, Shows::Run { of, drone, nth })
+            }));
+        }
+    }
+    let mut shown: Vec<(usize, Shows)> = Vec::new();
+    let mut open: Vec<(usize, String)> = Vec::new();
+    for item in all(app) {
+        end(app, &mut open, item.depth, &mut shown);
+        if item.fold == Some(false) && app.filter.is_empty() {
+            open.push((item.depth, item.id.clone()));
+        }
+        shown.push((item.depth, Shows::Row(item)));
+    }
+    end(app, &mut open, 0, &mut shown);
+    let depths: Vec<usize> = shown.iter().map(|(depth, _)| *depth).collect();
+    let guides = guides(&depths);
+    let lines = guides.into_iter().zip(shown);
+    lines
+        .map(|(guide, (_, shows))| Line { guide, shows })
         .collect()
 }
 
+/// The lines before each name, two columns for each depth: they say who has
+/// somebody else after it under the same one.
+fn guides(depths: &[usize]) -> Vec<String> {
+    // Read from the end: whether one more comes at each depth.
+    let mut more: Vec<bool> = Vec::new();
+    let mut guides: Vec<String> = depths
+        .iter()
+        .rev()
+        .map(|&depth| {
+            more.resize(depth + 1, false);
+            let mut guide: String = more
+                .iter()
+                .take(depth)
+                .skip(1)
+                .map(|more| if *more { "│ " } else { "  " })
+                .collect();
+            if depth > 0 {
+                guide.push_str(if more[depth] { "├─" } else { "╰─" });
+            }
+            more[depth] = true;
+            guide
+        })
+        .collect();
+    guides.reverse();
+    guides
+}
+
 impl App {
-    /// `←` in All: folds the row, or goes to what it is under.
-    pub(crate) fn fold(&mut self) {
-        let items = all(self);
-        let Some(at) = items
-            .iter()
-            .position(|i| Some(&i.id) == self.selected.as_ref())
-        else {
-            return;
-        };
-        if items[at].id == CLOSED {
-            self.open_closed(false);
-        } else if items[at].fold == Some(false) && self.filter.is_empty() {
-            self.kept.folded.insert(items[at].id.clone());
-        } else if let Some(parent) = items[..at]
-            .iter()
-            .rev()
-            .find(|i| i.depth < items[at].depth && !i.context)
-        {
-            self.selected = Some(parent.id.clone());
+    /// The first line on screen in a list with room for `room` of `lines`: the
+    /// last one, moved only as much as the selected agent needs to be there. After
+    /// the wheel it needs nothing, until a key (ADR 0071).
+    pub(crate) fn first_line(&self, lines: &[Line], room: usize) -> usize {
+        let top = self.roll.top.min(lines.len().saturating_sub(room));
+        let turned = self.zoom.turned.as_ref();
+        let wanted = self.selected.as_ref().filter(|id| turned != Some(*id));
+        let on = |line: &Line| matches!(&line.shows, Shows::Row(item) if Some(&item.id) == wanted);
+        match lines.iter().position(on) {
+            Some(at) if at < top => at,
+            Some(at) => top.max((at + 1).saturating_sub(room)),
+            None => top,
         }
     }
 
-    /// `→` in All: unfolds the row.
-    pub(crate) fn unfold(&mut self) {
-        // The filter shows no fold: none changes unseen.
-        if !self.filter.is_empty() {
+    /// The wheel in the list: it scrolls, and never moves the selection. Nothing
+    /// moves while all is on the screen.
+    pub(crate) fn turn_list(&mut self, down: bool) {
+        const LINES: usize = 3;
+        let lines = lines(self).len();
+        let top = if down {
+            self.roll.top + LINES
+        } else {
+            self.roll.top.saturating_sub(LINES)
+        };
+        let top = top.min(lines.saturating_sub(self.roll.room));
+        if top != self.roll.top {
+            self.roll.top = top;
+            self.zoom.turned.clone_from(&self.selected);
+        }
+    }
+
+    /// `h` in the list: folds the row, or goes to what it is under.
+    pub(crate) fn fold(&mut self) {
+        let items = all(self);
+        let on = |i: &Item| Some(&i.id) == self.selected.as_ref();
+        let Some(at) = items.iter().position(on) else {
+            return;
+        };
+        let item = &items[at];
+        if item.fold == Some(false) && self.filter.is_empty() {
+            if item.id == CLOSED {
+                self.open_closed(false);
+            } else {
+                self.kept.folded.insert(item.id.clone());
+            }
             return;
         }
-        if self.selected.as_deref() == Some(CLOSED) {
-            self.open_closed(true);
-        } else if let Some(on) = &self.selected {
-            self.kept.folded.remove(on);
+        // Up from one parent to the next: a row less deep may be a cousin.
+        let mut depth = item.depth;
+        for row in items[..at].iter().rev() {
+            if row.depth < depth {
+                depth = row.depth;
+                if !row.context {
+                    self.selected = Some(row.id.clone());
+                    return;
+                }
+            }
         }
+    }
+
+    /// `l` in the list: unfolds the row, or goes to the first one under it.
+    pub(crate) fn unfold(&mut self) {
+        let items = all(self);
+        let on = |i: &Item| Some(&i.id) == self.selected.as_ref();
+        let Some(at) = items.iter().position(on) else {
+            return;
+        };
+        let item = &items[at];
+        if item.fold == Some(true) {
+            if item.id == CLOSED {
+                self.open_closed(true);
+            } else {
+                self.kept.folded.remove(&item.id);
+            }
+            return;
+        }
+        let under = items[at + 1..].iter();
+        let first = under
+            .take_while(|row| row.depth > item.depth)
+            .find(|row| !row.context);
+        if let Some(first) = first {
+            self.selected = Some(first.id.clone());
+        }
+    }
+
+    /// A click on the sign of a row: folds it or unfolds it, and selects it, so
+    /// that a fold never hides the selection.
+    pub(crate) fn fold_or_open(&mut self, id: &str) {
+        if !self.filter.is_empty() {
+            self.say("A filter shows all it finds: nothing folds.".to_owned());
+            return;
+        }
+        let Some(item) = all(self).into_iter().find(|item| item.id == id) else {
+            return;
+        };
+        self.selected = Some(item.id.clone());
+        let opens = item.fold == Some(true);
+        if item.id == CLOSED {
+            self.open_closed(opens);
+        } else if opens {
+            self.kept.folded.remove(&item.id);
+        } else {
+            self.kept.folded.insert(item.id);
+        }
+    }
+
+    /// `s` in the list: the next order. The frame says which one, and the
+    /// selection stays.
+    pub(crate) fn sort_next(&mut self) {
+        let at = Sort::ALL.iter().position(|sort| *sort == self.kept.sort);
+        let next = at.map_or(0, |at| (at + 1) % Sort::ALL.len());
+        self.kept.sort = Sort::ALL[next];
     }
 
     /// Forgets the folds of sessions that are gone for good.

@@ -40,9 +40,12 @@ def run(j):
     j.require("the journey's daemon starts", j.start_daemon())
     writer = j.agent("writer", mode="acceptEdits",
                      extra=("--allowedTools", "SendMessage,ToolSearch,ListAgents"))
-    reader = j.agent("reader")
+    # One that asks what to do with a message waits for the person: nobody does here.
+    reader = j.agent("reader", "Later another session writes to you. Its message asks for nothing: use "
+                     "no tool, ask nothing, reply with the single word noted. Now reply ok.")
     ui = j.interface(cols=190, rows=50)
     j.require("volee lists them", ui.sees(writer.name[:18], reader.name[:18], timeout=60))
+    j.require("the second one rests", j.wait(reader.resting, 90, 1), reader.pane.screen()[-800:])
 
     ask(writer, reader.name, "HELLO-READER")
     first = j.wait(lambda: sent(writer, "HELLO-READER"), 120, 1)

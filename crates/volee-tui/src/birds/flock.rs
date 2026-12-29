@@ -139,6 +139,9 @@ pub struct Mission {
     pub slot: usize,
     /// The lead its coordinator answers to, when it is there.
     pub lead: Option<String>,
+    /// The side of the trunk it has on every screen: -1 on the left, 1 on the right. Without one,
+    /// the tree chooses. The tree of the moment puts it on the other one rather than fold.
+    pub side: Option<i32>,
 }
 
 /// Everybody.
@@ -272,6 +275,7 @@ mod tests {
             workers: vec![worker.clone()],
             slot: 1,
             lead: None,
+            side: None,
         };
         assert_eq!(mission.ribbon(), hue::PEACH);
         assert_eq!(mission.chief_dress(), worn(hue::SKY, false));
@@ -303,6 +307,7 @@ mod tests {
                     workers: Vec::new(),
                     slot,
                     lead: None,
+                    side: None,
                 };
                 assert_eq!(mission.chief_dress().coat, coat);
                 assert_ne!(mission.ribbon(), coat, "{slot}");

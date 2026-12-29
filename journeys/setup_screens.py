@@ -15,7 +15,6 @@ volee writes are those of the journey's home, never the person's. No agent, no s
 
     python3 journeys/setup_screens.py
 """
-import hashlib
 import json
 import os
 import re
@@ -42,14 +41,6 @@ def line_of(ui, needle):
     return ""
 
 
-def digest(path):
-    try:
-        with open(path, "rb") as file:
-            return hashlib.sha256(file.read()).hexdigest()
-    except OSError:
-        return None
-
-
 def make_repository(j, parent, name, marks=()):
     path = os.path.join(parent, name)
     os.makedirs(path)
@@ -72,7 +63,7 @@ def run(j):
     account = os.path.join(j.home, ".claude", "settings.json")
     j.env["CLAUDE_CONFIG_DIR"] = os.path.join(j.home, ".claude")
     j._write_wrapper()
-    real = digest(J.ACCOUNT_SETTINGS)
+    real = J.digest(J.ACCOUNT_SETTINGS)
 
     near = os.path.join(j.home, "code")
     far = os.path.join(j.home, "elsewhere")
@@ -152,7 +143,7 @@ def run(j):
             ui.sees(j.config_file.replace(j.home, "~"), "new file, for you to fill"))
     ui.keys("o")
     j.check("o shows the file that would be written: no repository in it",
-            ui.sees("the whole file", "return {", "settings.json: review.auto = false")
+            ui.sees("the whole file", "return {") and "review.auto" not in ui.screen()
             and "repos = {" not in ui.screen() and "path =" not in ui.screen(), ui.screen()[-600:])
     j.check("o names, in full on its own line, the account file the connection touches",
             any(re.fullmatch(r"[┃│║ ]*([/~]\S*settings\.json)[┃│║ ]*", line)
@@ -160,13 +151,13 @@ def run(j):
     ui.keys("Escape")
     nothing_written("with the choices on screen")
     ui.keys("Enter")
-    j.require("Enter asks before writing", ui.sees("Write 4 changes?", "y yes"))
+    j.require("Enter asks before writing", ui.sees("Write 3 changes?", "y yes"))
     nothing_written("while the question waits")
     ui.keys("n")
-    j.check("another key than y takes the question away", ui.lacks("Write 4 changes?"))
+    j.check("another key than y takes the question away", ui.lacks("Write 3 changes?"))
     nothing_written("after that key")
     ui.keys("Enter")
-    ui.sees("Write 4 changes?")
+    ui.sees("Write 3 changes?")
     ui.keys("y")
     j.require("y writes and goes on to the AIs",
               ui.sees("choose your AI", "config.lua written", "volee is connected", timeout=30))
@@ -181,8 +172,10 @@ def run(j):
     j.check("config.lua holds no choice either: it would win over the next one",
             "review =" not in written, written[-300:])
     settings = json.loads(J.read_text(os.path.join(j.config_dir, "settings.json")) or "{}")
-    j.check("the daemon keeps the no to the automatic review in settings.json",
-            settings.get("review") == {"auto": False}, settings)
+    j.check("the automatic review is off, with nothing written: nobody chose it",
+            "review" not in settings and any(
+                line.split()[:3] == ["review.auto", "off", "default"]
+                for line in j.volee("config", "ls").stdout.splitlines()), settings)
     try:
         theme = json.loads(J.read_text(tui_json) or "{}")
     except json.JSONDecodeError:
@@ -203,8 +196,11 @@ def run(j):
     # ---- the AIs --------------------------------------------------------------------------------------------
     j.check("the AIs are listed, Claude Code first",
             ui.sees("THE AIS OF THIS MACHINE", "Claude Code", "volee works with it"), ui.screen()[-600:])
-    ui.keys("Down", "Enter")
-    j.check("Codex is named and refused, nothing opens", ui.sees("Codex: not supported yet."))
+    ui.keys("Down")
+    j.check("the cursor goes to Codex", j.wait(
+        lambda: any("▸" in line and "Codex" in line for line in ui.screen().splitlines()), 5), ui.screen())
+    ui.keys("Enter")
+    j.check("Codex is named and refused, nothing opens", ui.sees("Codex: not supported yet."), ui.screen())
 
     # ---- by hand: the projects -----------------------------------------------------------------------------
     ui.keys("m")
@@ -278,4 +274,5 @@ def run(j):
 
 
 if __name__ == "__main__":
-    J.main("setup-screens", run, description=__doc__)
+    # volee finds a folder of the history again by listing each one above it.
+    J.main("setup-screens", run, lists_tmp=True, description=__doc__)

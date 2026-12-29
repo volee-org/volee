@@ -5,30 +5,30 @@ expression: "screen(&mut app, width, height)"
  VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃                                                                      ┃
-│   ◆ lead-shop          ◉ │┃ ▸ ● try-ratatui                     on its own  ○ idle               ┃
-│   ╔═ link · try-ratatui ═════════════════════════════════════════════════════════════════════╗%  ┃
+│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮   ┃
+│   ◆ lead-shop          ◉ │┃   │ missions 2  workers 3                                    38% │   ┃
+│   ╔═ link · try-ratatui ═════════════════════════════════════════════════════════════════════╗   ┃
 │ ▾ ║                                                                                          ║   ┃
 │   ║  Claude Code · a terminal · on its own, not linked                                       ║   ┃
-│   ║                                                                                          ║   ┃
-│   ║  WHERE DOES IT GO?                                                                       ║   ┃
-│ ▾ ║                                                                                          ║   ┃
-│   ║  ▸ 1  worker of lead lead-shop              one task, straight under the lead            ║   ┃
-│▸  ║    2  new mission under lead-shop           this session becomes its coordinator         ║   ┃
-│   ║    3  make it a lead                        you talk to it, it starts the others         ║   ┃
-│   ║    4  on its own                            no link (this is also how you unlink)        ║   ┃
-╰─ ?║                                                                                          ║   ┃
-╭─ t║                                                                                          ║   ┃
-│ ○ ║  WILL RECORD   « try-ratatui » becomes a worker of lead lead-shop.                       ║   ┃
-│ re║  It stays where it is and is not typed in.                                               ║   ┃
-│ br║                                                                                          ║   ┃
-│ ro║                                                                                          ║   ┃
-│ ct║  1-9 or ↑↓ choose   ↵ link   esc cancel                                                  ║   ┃
-│ wh║                                                                                          ║   ┃
-│   ╚══════════════════════════════════════════════════════════════════════════════════════════╝   ┃
+│   ║                                                                                          ║─╮ ┃
+│   ║  WHERE DOES IT GO?                                                                       ║ │ ┃
+│ ▾ ║                                                                                          ║ │ ┃
+│   ║  ▸ 1  worker of lead lead-shop              one task, straight under the lead            ║─╯ ┃
+│▸  ║    2  new mission under lead-shop           this session becomes its coordinator         ║─╮ ┃
+│   ║    3  make it a lead                        you talk to it, it starts the others         ║ │ ┃
+│   ║    4  on its own                            no link (this is also how you unlink)        ║ │ ┃
+╰─ ?║                                                                                          ║─╯ ┃
+╭─ t║                                                                                          ║─╮ ┃
+│ ○ ║  WILL RECORD   « try-ratatui » becomes a worker of lead lead-shop.                       ║ │ ┃
+│ re║  It stays where it is and is not typed in.                                               ║ │ ┃
+│ br║                                                                                          ║─╯ ┃
+│ ro║                                                                                          ║─╮ ┃
+│ ct║  1-9 or ↑↓ choose   ↵ link   esc cancel                                                  ║ │ ┃
+│ wh║                                                                                          ║ │ ┃
+│   ╚══════════════════════════════════════════════════════════════════════════════════════════╝─╯ ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
-╰ ↵ open  o detail ────────╯┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
+╰ ↵ open  o detail ────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  LINK   esc close

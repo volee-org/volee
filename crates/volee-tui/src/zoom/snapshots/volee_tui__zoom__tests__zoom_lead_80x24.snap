@@ -5,10 +5,10 @@ expression: "screen(&mut app, size)"
  VOLEE   ✓ 3 to read
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 15  waits for you 0  at work 7  to read 3  repo…  / ━━━━━┓
-┃                               ▸◆ lead-shop  ●                                ┃
+┃                              ▸◆ lead-shop  ●                                 ┃
 ┃ ┌─────────────────────────────────────┤                                      ┃
 ┃ │ ╭─ mission-billing ──────────────────────────────────────────────────────╮ ┃
-┃ │ │ ○ idle · 9 min                                                         │ ┃
+┃ │ │ ● 2 at work                                                            │ ┃
 ┃ │ │ Coordinates billing                                                    │ ┃
 ┃ │ │ ● invoices                                                     working │ ┃
 ┃ │ │ ● receipts                                                     working │ ┃
@@ -16,7 +16,7 @@ expression: "screen(&mut app, size)"
 ┃ │ ╰────────────────────────────────────────────────────────────────────────╯ ┃
 ┃ ├──────────────────────────────────────┐                                     ┃
 ┃ │ ╭─ mission-mobile ───────────────────────────────────────────────────────╮ ┃
-┃ │ │ ○ idle · 9 min                                                         │ ┃
+┃ │ │ ● 2 at work                                                            │ ┃
 ┃ │ │ Coordinates mobile                                                     │ ┃
 ┃ │ │ ● offline-cart                                                 working │ ┃
 ┃ │ │ ● onboarding                                                   working │ ┃
@@ -24,5 +24,5 @@ expression: "screen(&mut app, size)"
 ┃ │ ╰────────────────────────────────────────────────────────────────────────╯ ┃
 ┃ └──────────────────────────────────────┐                                     ┃
 ┃   ╭─ mission-search ───────────────────────────────────────────────────────╮ ┃
-┗━ o detail · ↵ open · esc back · 0 auto ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+┗━ o detail · ↵ open · esc back ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   M Messages 3  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

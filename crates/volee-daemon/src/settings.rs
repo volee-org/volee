@@ -1,5 +1,5 @@
-//! The settings as they hold now (ADR 0066): `config.lua`, then what was
-//! chosen in volee, then the defaults. They are read again when one of the
+//! The settings as they hold now (ADR 0066): what was chosen in volee over a line
+//! of `config.lua`, that file, what was chosen besides, the defaults. They are read again when one of the
 //! files changes, so a change needs no restart, whoever made it.
 //!
 //! The daemon is the one that writes `settings.json`, since it is the one that
@@ -14,7 +14,7 @@ use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use volee_config::chosen::{Chosen, Kept, choose};
+use volee_config::chosen::{Chosen, Kept, choose, holds};
 use volee_config::settings::{
     self as rules, Config as Says, Memory, NONE, ROWS, Row, Said, Settled, Shape, Spec, Written,
     shown,
@@ -31,6 +31,8 @@ use crate::support::blocking;
 
 /// The right of the person's: whether a lead answers for them.
 pub(crate) const ANSWERS: &str = "lead.answers";
+/// Whether finished work is reviewed by itself.
+const REVIEW: &str = "review.auto";
 /// Whether the person is notified while an interface is open without the focus.
 pub(crate) const UNFOCUSED: &str = "sound.notify_unfocused";
 
@@ -58,17 +60,24 @@ struct Remembered {
     /// What was chosen, by key; of a guarded one, only what the person chose
     /// through the daemon.
     chosen: BTreeMap<String, Value>,
+    /// Those of them chosen over a line of `config.lua`; of a guarded one, over the
+    /// very line that is there.
+    over: BTreeSet<String>,
     /// What `config.lua` said when it last loaded; `None` when it never did.
     lua: Option<BTreeMap<String, Value>>,
     /// The values that held, by row.
     held: BTreeMap<String, Value>,
     /// What was already said to be wrong.
     told: BTreeSet<String>,
+    /// The automatic review is known to be off until it is chosen: a new install, or
+    /// one whose value was written once.
+    review_off: bool,
 }
 
 impl Remembered {
     fn of(&self, spec: &Spec) -> Memory<'_> {
         match self.chosen.get(spec.key) {
+            Some(value) if self.over.contains(spec.key) => Memory::Over(value),
             Some(value) => Memory::This(value),
             None if self.files.contains(spec.kept.file()) => Memory::Nothing,
             None => Memory::None,
@@ -81,26 +90,53 @@ impl Remembered {
         Some(Written::keep(|spec| lua.get(spec.key).cloned()))
     }
 
-    fn keep(&mut self, spec: &Spec, value: Option<&Value>) {
+    /// Remembers `value`, chosen `over` a line of `config.lua` or not.
+    fn keep(&mut self, spec: &Spec, value: Option<&Value>, over: bool) {
+        if over && value.is_some() {
+            self.over.insert(spec.key.to_owned());
+        } else {
+            self.over.remove(spec.key);
+        }
         match value {
             Some(value) => self.chosen.insert(spec.key.to_owned(), value.clone()),
             None => self.chosen.remove(spec.key),
         };
     }
 
+    /// Takes in what `config.lua` says now. A right given over what it said before
+    /// is not one given over what it says now.
+    fn reads(&mut self, written: &Written) {
+        let said: BTreeMap<String, Value> = (written.all())
+            .map(|(key, value)| (key.to_owned(), value.clone()))
+            .collect();
+        for spec in rules::all().filter(|spec| spec.guarded) {
+            let before = self.lua.as_ref().and_then(|lua| lua.get(spec.key));
+            if before != said.get(spec.key) {
+                self.over.remove(spec.key);
+            }
+        }
+        self.lua = Some(said);
+    }
+
     /// Takes in what the files say. A right is only remembered when the person
-    /// chose it, but it is forgotten as soon as its file no longer gives it.
+    /// chose it, but it is forgotten as soon as its file no longer gives it. Taken
+    /// away over a line of `config.lua`, it stays so until the person chooses again.
     fn read(&mut self, chosen: &Chosen) {
         for spec in rules::all() {
+            let off = |value: &Value| *value == spec.default.value();
+            let taken = spec.guarded
+                && self.over.contains(spec.key)
+                && self.chosen.get(spec.key).is_some_and(off);
             match chosen.said(spec) {
                 Said::Unreadable => continue,
-                Said::Nothing => self.keep(spec, None),
-                Said::This(value) if spec.accepts(value) => {
-                    if !spec.guarded || *value == spec.default.value() {
-                        self.keep(spec, Some(value));
+                _ if taken => {}
+                Said::Nothing => self.keep(spec, None, false),
+                said @ (Said::This(value) | Said::Over(value)) if spec.accepts(value) => {
+                    if !spec.guarded || off(value) {
+                        self.keep(spec, Some(value), matches!(said, Said::Over(_)));
                     }
                 }
-                Said::This(_) => {}
+                Said::This(_) | Said::Over(_) => {}
             }
             self.files.insert(spec.kept.file().to_owned());
         }
@@ -147,6 +183,8 @@ impl Now {
 struct State {
     stamps: Vec<Stamp>,
     memory: Remembered,
+    /// What `config.lua` says; `None` when it does not load.
+    written: Option<Written>,
     now: Arc<Now>,
 }
 
@@ -157,6 +195,8 @@ pub(crate) struct Live {
     /// What a configuration that came from no file says.
     given: Written,
     store: Mutex<Option<Store>>,
+    /// Whether a volee ran here before this daemon started; `None` when nobody can tell.
+    ran_before: Option<bool>,
     state: Mutex<Option<State>>,
 }
 
@@ -185,6 +225,13 @@ fn given(config: &volee_config::Config) -> Written {
     })
 }
 
+/// Whether a volee ran on this database: it remembers its settings, or an event of an
+/// agent. A daemon asks before it writes anything there. `None` when it cannot be read.
+fn ran_before(store: &Store) -> Option<bool> {
+    let settings = store.kept(MEMORY).ok()?.is_some();
+    Some(settings || store.hook_event_count().ok()? > 0)
+}
+
 fn now_ms() -> i64 {
     crate::acts::now_ms()
 }
@@ -197,8 +244,10 @@ impl Live {
         config: &volee_config::Config,
         store: Option<Store>,
     ) -> Self {
+        let ran_before = store.as_ref().map_or(Some(false), ran_before);
         Self {
             config_file,
+            ran_before,
             home: std::env::var_os("HOME")
                 .map(PathBuf::from)
                 .unwrap_or_default(),
@@ -282,9 +331,7 @@ impl Live {
         let mut kept = memory.clone();
         let (written, unread) = match volee_config::Config::load(&self.config_file, &self.home) {
             Ok(config) => {
-                let said = config.written.all();
-                let said = said.map(|(key, value)| (key.to_owned(), value.clone()));
-                kept.lua = Some(said.collect());
+                kept.reads(&config.written);
                 (Some(config.written), false)
             }
             Err(error) => {
@@ -292,7 +339,10 @@ impl Live {
                 (kept.written(), true)
             }
         };
-        let chosen = Chosen::read(&self.config_file);
+        let mut chosen = Chosen::read(&self.config_file);
+        if self.keep_the_review(&mut kept, written.as_ref().filter(|_| !unread), &chosen) {
+            chosen = Chosen::read(&self.config_file);
+        }
         kept.read(&chosen);
         let mut values: BTreeMap<_, Settled> = rules::all()
             .map(|spec| {
@@ -338,7 +388,11 @@ impl Live {
         // Whether what a file of volee's says of `row` is not what it said.
         let moved = |row: &Row| {
             let of = |spec: &&Spec| part_of(row, spec.key);
-            (rules::all().filter(of)).any(|s| memory.chosen.get(s.key) != kept.chosen.get(s.key))
+            let differs = |s: &Spec| {
+                let over = memory.over.contains(s.key) != kept.over.contains(s.key);
+                over || memory.chosen.get(s.key) != kept.chosen.get(s.key)
+            };
+            rules::all().filter(of).any(differs)
         };
         let moved: BTreeSet<&str> = ROWS.iter().filter(|r| moved(r)).map(|r| r.key).collect();
         self.tell(&rows, &values, &mut kept, change, &moved);
@@ -348,8 +402,70 @@ impl Live {
         State {
             stamps,
             memory: kept,
+            written: written.filter(|_| !unread),
             now: Arc::new(Now { values, rows, loud }),
         }
+    }
+
+    /// Writes the automatic review as chosen, once, where a volee ran before it was off
+    /// by default: nothing changes there. Returns whether it wrote. While a file cannot
+    /// be read it guesses nothing, and looks again when the files change.
+    fn keep_the_review(
+        &self,
+        kept: &mut Remembered,
+        written: Option<&Written>,
+        chosen: &Chosen,
+    ) -> bool {
+        if kept.review_off {
+            return false;
+        }
+        let Some(spec) = rules::find(REVIEW) else {
+            return false;
+        };
+        match self.ran_before {
+            Some(true) => {}
+            Some(false) => {
+                kept.review_off = true;
+                return false;
+            }
+            None => return false,
+        }
+        let Some(written) = written else { return false };
+        match chosen.said(spec) {
+            Said::Unreadable => return false,
+            Said::Nothing if !holds(Some(written), spec) && self.given.get(spec).is_none() => {}
+            _ => {
+                kept.review_off = true;
+                return false;
+            }
+        }
+        let on = Value::from(true);
+        let file = spec.kept.beside(&self.config_file);
+        if let Err(error) = choose(&file, &[(spec, Some(&on))], |_| false) {
+            tracing::warn!(%error, "the automatic review cannot be written as chosen");
+            return false;
+        }
+        kept.keep(spec, Some(&on), false);
+        kept.held.insert(REVIEW.to_owned(), on);
+        kept.review_off = true;
+        let store = self.store.lock().unwrap_or_else(PoisonError::into_inner);
+        let said = store.as_ref().map(|store| {
+            store.journal_add(&NewJournalEntry {
+                at: now_ms(),
+                repo: "",
+                branch: spec.kept.file(),
+                tip: "",
+                kind: "setting",
+                ok: true,
+                automatic: true,
+                message: "review.auto stays on, as it was here: it is off by default on a new \
+                          install now. The settings (,) turn it off",
+            })
+        });
+        if let Some(Err(error)) = said {
+            tracing::warn!(%error, "cannot write the journal");
+        }
+        true
     }
 
     fn remember(&self, kept: &Remembered) {
@@ -487,7 +603,7 @@ impl Live {
         })
     }
 
-    /// Changes the setting `key`, or puts its default back. Whoever calls this
+    /// Changes the setting `key`, or takes away what was chosen. Whoever calls this
     /// checked who asks.
     pub(crate) fn set(&self, key: &str, value: Option<&Value>, by: By) -> Acted {
         let mut state = self.state();
@@ -501,13 +617,11 @@ impl Live {
         let Some(before) = state.as_ref().and_then(find) else {
             return acted(false, "the settings cannot be read");
         };
-        if let Some(why) = before.refused {
-            return acted(false, why);
-        }
         let parts = match value.map(|value| row.split(value)).transpose() {
             Ok(parts) => parts,
             Err(why) => return acted(false, why),
         };
+        let reset = parts.is_none();
         let parts: Vec<(&Spec, Option<Value>)> = if let Some(parts) = parts {
             // A key that is left as it is is not written.
             parts.into_iter().filter(|(_, v)| v.is_some()).collect()
@@ -522,7 +636,7 @@ impl Live {
                     before: None,
                     ..*spec
                 };
-                let said = matches!(chosen.said(&moved), Said::This(_));
+                let said = matches!(chosen.said(&moved), Said::This(_) | Said::Over(_));
                 said.then(|| spec.default.value())
             };
             row.parts.iter().map(|spec| (spec, default(spec))).collect()
@@ -546,7 +660,16 @@ impl Live {
         let file = kept.beside(&self.config_file);
         let written: Vec<(&Spec, Option<&Value>)> =
             parts.iter().map(|(spec, v)| (*spec, v.as_ref())).collect();
-        if let Err(error) = choose(&file, &written) {
+        // A right is not given over a line nobody can read.
+        let config = state.as_ref().and_then(|state| state.written.as_ref());
+        let given = |spec: &Spec| self.given.get(spec).is_some();
+        let held: Vec<&str> = (parts.iter().map(|(spec, _)| *spec))
+            .filter(|spec| !reset && (given(spec) || holds(config, spec)))
+            .filter(|spec| !spec.guarded || config.is_some())
+            .map(|spec| spec.key)
+            .collect();
+        let over = |spec: &Spec| held.contains(&spec.key);
+        if let Err(error) = choose(&file, &written, over) {
             return acted(
                 false,
                 format!(
@@ -558,7 +681,7 @@ impl Live {
         }
         if let Some(state) = state.as_mut() {
             for (spec, value) in &written {
-                state.memory.keep(spec, *value);
+                state.memory.keep(spec, *value, over(spec));
             }
             self.remember(&state.memory);
         }
@@ -595,7 +718,9 @@ fn row_named(key: &str) -> Option<Row> {
 /// in `settings.json` now, and what `sound.json` says of it counts for nothing once
 /// something is chosen there.
 fn notification(lines: &mut Vec<String>, unfocused: &Settled, said: Said<'_>) {
-    let Said::This(value) = said else { return };
+    let (Said::This(value) | Said::Over(value)) = said else {
+        return;
+    };
     let old = format!("{}: \"notify_unfocused\"", Kept::Sound.file());
     lines.retain(|line| !line.starts_with(&old));
     if unfocused.source == rules::Source::ConfigLua || unfocused.spec.accepts(value) {
@@ -657,26 +782,29 @@ fn setting(
     );
     let default = called(joined(&|part| part.spec.default.value()), usual);
     let has = |source| parts.iter().any(|part| part.source == source);
-    let source = if has(rules::Source::ConfigLua) {
-        Source::ConfigLua
-    } else if has(rules::Source::Chosen) {
+    let source = if has(rules::Source::Chosen) {
         Source::Chosen
+    } else if has(rules::Source::ConfigLua) {
+        Source::ConfigLua
     } else {
         Source::Default
     };
-    let held = |part: &&&Settled| part.source == rules::Source::ConfigLua;
+    let held = |part: &&&Settled| part.source == rules::Source::ConfigLua || part.config.is_some();
+    // What it goes back to once nothing is chosen any more.
+    let beneath = (source == Source::Chosen && parts.iter().any(|part| held(&part))).then(|| {
+        let below = |part: &Settled| match (&part.config, part.source) {
+            (Some(line), _) => line.clone(),
+            (None, rules::Source::ConfigLua) => part.value.clone(),
+            (None, _) => part.spec.default.value(),
+        };
+        called(joined(&below), usual)
+    });
     let lines: Vec<Line> = parts
         .iter()
         .filter(held)
         .filter_map(|part| volee_config::locate::line_of(config, part.spec.key))
         .map(|(number, text)| Line { number, text })
         .collect();
-    let refused = parts.iter().find(held).map(|part| {
-        let at = lines
-            .first()
-            .map_or_else(String::new, |line| format!(", line {}", line.number));
-        format!("config.lua says {}{at}, and it wins{THERE}", part.spec.key)
-    });
     let (mut choices, up_to) = row.offered();
     if row.shape == Shape::Sound {
         choices.extend(sounds.iter().map(|name| Value::from(name.as_str())));
@@ -702,7 +830,8 @@ fn setting(
         source,
         choices,
         up_to,
-        refused,
+        refused: None,
+        config: beneath,
         problem: problems(&parts),
         lines,
         read_from: None,
@@ -792,20 +921,6 @@ fn who_changes(caller: &Caller, key: &str, interface: bool) -> Result<By, String
     }
 }
 
-/// How the person changes what `config.lua` holds.
-const THERE: &str = ": change it there, or remove it to choose in volee";
-
-/// What is said to who does not change a setting, `why`. `held`: what is said of one
-/// that `config.lua` holds. That comes first: volee itself does not change it. Only
-/// the person is told to edit their file.
-fn told(caller: &Caller, held: Option<&str>, why: String) -> String {
-    match held {
-        Some(held) if *caller == Caller::Person => held.to_owned(),
-        Some(held) => format!("{}. {why}", held.strip_suffix(THERE).unwrap_or(held)),
-        None => why,
-    }
-}
-
 /// Why who calls does not change `key`.
 fn refusal(caller: &Caller, key: &str) -> String {
     let what = if key == ANSWERS {
@@ -826,9 +941,7 @@ pub(crate) async fn list(
     let caller = crate::acts::caller_of(shared, peer, None).await.0;
     let mut rows = shared.live.now().await?.rows().to_vec();
     for row in &mut rows {
-        if let Err(why) = who_changes(&caller, &row.key, true) {
-            row.refused = Some(told(&caller, row.refused.as_deref(), why));
-        }
+        row.refused = who_changes(&caller, &row.key, true).err();
     }
     Ok(rows)
 }
@@ -844,11 +957,7 @@ pub(crate) async fn set(
     let live = Arc::clone(&shared.live);
     let by = match who_changes(&caller, &params.key, interface) {
         Ok(by) => by,
-        Err(why) => {
-            let find = move || live.find(&live.read_now(), &params.key);
-            let held = blocking(find).await?.and_then(|row| row.refused);
-            return Ok(acted(false, told(&caller, held.as_deref(), why)));
-        }
+        Err(why) => return Ok(acted(false, why)),
     };
     let done = blocking(move || live.set(&params.key, params.value.as_ref(), by)).await?;
     if done.ok
@@ -860,39 +969,44 @@ pub(crate) async fn set(
 }
 
 #[cfg(test)]
+mod over_tests;
+#[cfg(test)]
+mod review_tests;
+
+#[cfg(test)]
 mod tests {
     use serde_json::json;
-    use volee_config::settings::{CLOSED, UNSEEN, WAIT, WAKE};
+    use volee_config::settings::{CLOSED, UNSEEN, WAIT};
 
     use super::*;
     use crate::delegation::Doubt;
 
     /// A folder with volee's files, and the database that outlives a daemon.
-    struct Bench {
-        dir: tempfile::TempDir,
+    pub(super) struct Bench {
+        pub(super) dir: tempfile::TempDir,
     }
 
     impl Bench {
-        fn new() -> Self {
+        pub(super) fn new() -> Self {
             Self {
                 dir: tempfile::tempdir().unwrap(),
             }
         }
 
-        fn write(&self, file: &str, text: &str) {
+        pub(super) fn write(&self, file: &str, text: &str) {
             std::fs::write(self.dir.path().join(file), text).unwrap();
         }
 
-        fn text(&self, file: &str) -> String {
+        pub(super) fn text(&self, file: &str) -> String {
             std::fs::read_to_string(self.dir.path().join(file)).unwrap()
         }
 
-        fn store(&self) -> Store {
+        pub(super) fn store(&self) -> Store {
             Store::open(&self.dir.path().join("volee.db")).unwrap()
         }
 
         /// A daemon that starts.
-        fn live(&self) -> Live {
+        pub(super) fn live(&self) -> Live {
             let file = self.dir.path().join("config.lua");
             let config = volee_config::Config::load(&file, self.dir.path())
                 .unwrap_or_else(|e| volee_config::Config::instead_of(&file, self.dir.path(), &e));
@@ -900,7 +1014,7 @@ mod tests {
         }
 
         /// What the Journal says of the settings, the oldest first.
-        fn journal(&self) -> Vec<String> {
+        pub(super) fn journal(&self) -> Vec<String> {
             let mut said: Vec<String> = (self.store().journal(50).unwrap().into_iter())
                 .map(|entry| entry.message)
                 .collect();
@@ -909,7 +1023,7 @@ mod tests {
         }
     }
 
-    fn row(live: &Live, key: &str) -> Setting {
+    pub(super) fn row(live: &Live, key: &str) -> Setting {
         let now = live.read_now();
         volee_proto::settings::find(now.rows(), key)
             .unwrap()
@@ -920,16 +1034,16 @@ mod tests {
     fn a_choice_holds_at_once_and_after_a_restart_and_is_in_the_journal() {
         let bench = Bench::new();
         let live = bench.live();
-        assert!(live.on("review.auto") && !live.on(ANSWERS));
+        assert!(!live.on("review.auto") && !live.on(ANSWERS));
         assert!(
-            live.set("review.auto", Some(&json!(false)), By::Interface)
+            live.set("review.auto", Some(&json!(true)), By::Interface)
                 .ok
         );
-        assert!(!live.on("review.auto"));
+        assert!(live.on("review.auto"));
         assert_eq!(row(&live, "review.auto").source, Source::Chosen);
         assert!(live.set(ANSWERS, Some(&json!(true)), By::Interface).ok);
         let again = bench.live();
-        assert!(again.on(ANSWERS) && !again.on("review.auto"));
+        assert!(again.on(ANSWERS) && again.on("review.auto"));
         assert!(again.set("review.auto", None, By::Interface).ok);
         assert_eq!(row(&again, "review.auto").source, Source::Default);
         assert_eq!(bench.text("settings.json").matches("review").count(), 0);
@@ -937,10 +1051,10 @@ mod tests {
         assert_eq!(
             bench.journal(),
             [
-                "review.auto: on → off, in volee, from a terminal, not proven to be you",
+                "review.auto: off → on, in volee, from a terminal, not proven to be you",
                 "lead.answers: off → on, in volee, from a terminal, not proven to be you. The lead may answer the questions of \
                  its agents for you",
-                "review.auto: off → on, in volee, from a terminal, not proven to be you",
+                "review.auto: on → off, in volee, from a terminal, not proven to be you",
                 "lead.answers: on → off, in volee, from a terminal, not proven to be you. Only you answer the questions of the \
                  agents",
             ]
@@ -1045,7 +1159,8 @@ mod tests {
         );
         // It loads again, without the line.
         bench.write("config.lua", "return {}");
-        assert!(live.on("review.auto"));
+        let review = row(&live, "review.auto");
+        assert_eq!((review.source, review.problem), (Source::Default, None));
         // A daemon that never read it spends nothing, and says why.
         let other = Bench::new();
         other.write("config.lua", "return {");
@@ -1056,7 +1171,7 @@ mod tests {
     }
 
     #[test]
-    fn config_lua_wins_says_where_and_is_never_written() {
+    fn a_line_of_config_lua_holds_and_says_where() {
         let bench = Bench::new();
         let lua = "return {\n  reports = { wake = false },\n}\n";
         bench.write("config.lua", lua);
@@ -1066,13 +1181,6 @@ mod tests {
         assert_eq!(reports.source, Source::ConfigLua);
         assert_eq!(reports.lines[0].number, 2);
         assert_eq!(reports.lines[0].text, "reports = { wake = false },");
-        let refused = live.set("reports", Some(&json!(WAKE)), By::Interface);
-        assert!(
-            !refused.ok && refused.message.contains("line 2"),
-            "{refused:?}"
-        );
-        assert!(!live.set("reports", None, By::Interface).ok);
-        assert_eq!(bench.text("config.lua"), lua);
         // Changed there, it holds at once.
         bench.write("config.lua", "return { reports = { enabled = false } }");
         assert!(!live.read_now().reports().enabled);
@@ -1177,42 +1285,11 @@ mod tests {
     }
 
     #[test]
-    fn what_config_lua_holds_is_said_first_to_whoever_asks() {
-        let bench = Bench::new();
-        bench.write(
-            "config.lua",
-            "return {\n  lead = { answers = true },\n  sound = { volume = 30 },\n}\n",
-        );
-        let live = bench.live();
-        let refused = |key: &str| live.find(&live.read_now(), key).unwrap().refused;
-        for (key, line) in [(ANSWERS, 2), ("sound.volume", 3)] {
-            let says = format!("config.lua says {key}, line {line}, and it wins");
-            for by in [By::Interface, By::Command, By::Unknown] {
-                let done = live.set(key, Some(&json!(40)), by);
-                assert!(!done.ok && done.message.starts_with(&says), "{done:?}");
-            }
-            // The person is told where to change it, never by a command or not.
-            let to_the_person = told(&Caller::Person, refused(key).as_deref(), "no".to_owned());
-            assert_eq!(to_the_person, format!("{says}{THERE}"));
-            // Another is told why it changes nothing, and not to edit the file.
-            let agent = Caller::Agent("s-lead".to_owned());
-            for who in [agent, Caller::Unknown(Doubt::Unlisted)] {
-                let why = refusal(&who, key);
-                let said = told(&who, refused(key).as_deref(), why);
-                assert!(said.starts_with(&format!("{says}. ")), "{said}");
-                assert!(said.contains("only the person"), "{said}");
-                assert!(!said.contains("change it there"), "{said}");
-            }
-        }
-        assert_eq!(refused("review.auto"), None);
-    }
-
-    #[test]
     fn a_right_that_was_on_before_this_memory_is_not_said_to_be_turned_on() {
         let bench = Bench::new();
         bench.write(
             "config.lua",
-            "return { lead = { answers = true }, review = { auto = false } }",
+            "return { lead = { answers = true }, review = { auto = true } }",
         );
         let said = "lead.answers is on, in config.lua. The lead may answer the questions of \
                     its agents for you";
@@ -1229,7 +1306,7 @@ mod tests {
             journal[1..],
             [
                 "lead.answers: on → off, in config.lua. Only you answer the questions of the agents",
-                "review.auto: off → on, in config.lua",
+                "review.auto: on → off, in config.lua",
             ]
         );
     }
@@ -1462,7 +1539,7 @@ mod tests {
             () = tokio::time::sleep(Duration::from_millis(50)) => {}
         }
         end.send(()).unwrap();
-        assert!(now.await.unwrap().on("review.auto"));
+        assert!(now.await.unwrap().on("notifications.enabled"));
         thread.join().unwrap();
     }
 
@@ -1470,7 +1547,7 @@ mod tests {
     fn a_reading_that_was_cut_is_an_error_and_not_a_no() {
         let bench = Bench::new();
         let live = Arc::new(bench.live());
-        assert!(live.on("review.auto"));
+        assert!(live.on("notifications.enabled"));
         let runtime = tokio::runtime::Runtime::new().unwrap();
         let handle = runtime.handle().clone();
         runtime.shutdown_background();

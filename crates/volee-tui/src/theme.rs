@@ -118,12 +118,17 @@ impl From<Role> for Color {
     }
 }
 
+/// Whether the active theme is drawn on a light ground.
+pub(crate) fn on_light() -> bool {
+    ACTIVE.get().appearance == Appearance::Light
+}
+
 /// The color of an agent, in the active theme: the one place that turns a
 /// [`Hue`] into a color, for its name, its card and its portrait. A theme has
 /// no teal, pink or sky of its own: they are those of the birds, darker on a
 /// light ground so that a name stays readable.
 pub(crate) fn hue(hue: Hue) -> Color {
-    let light = ACTIVE.get().appearance == Appearance::Light;
+    let light = on_light();
     let own = |dark: u32, on_light: u32| Color::from_u32(if light { on_light } else { dark });
     match hue {
         Hue::Blue => BLUE.into(),
@@ -384,7 +389,7 @@ pub struct Look {
     pub rex: Vec<Theme>,
     /// The theme chosen with the picker, or `config.lua`'s.
     pub theme: String,
-    /// What `config.lua` sets: it wins over the picker.
+    /// What `config.lua` sets, unless one was chosen over it.
     pub config: Option<String>,
     /// Whose background is shown.
     pub background: Background,

@@ -6,10 +6,10 @@ expression: shown
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  / ━━━━━┓
 │ ▾ ╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════ esc close ═╗   ┃
 │   ║  ▌ For you  1 to read     Between agents                             tab the other part  ║   ┃
-│   ║  ──────────────────────────────────────────────────────────────────────────────────────  ║   ┃
+│   ║  ──────────────────────────────────────────────────────────────────────────────────────  ║t? ┃
 │ ▾ ║   ✓ login-times                                                                          ║   ┃
 │▸  ║                                                                                          ║   ┃
-│   ║     ->     login-times · mission · shop-web                                              ║   ┃
+│   ║     ^>     login-times · mission · shop-web                                              ║   ┃
 │   ║     LT     ✓ has finished · 6 min                                                        ║   ┃
 │   ║                                                                                          ║   ┃
 │   ║                                                                                          ║   ┃
@@ -30,5 +30,5 @@ expression: shown
 │ ◇ ║                                                                                          ║   ┃
 │   ║  This just came: read it first.                                                          ║   ┃
 │   ╚═ 1 choose   i write   o its conversation   tab between agents ═══════════════════════════╝   ┃
-╰ ↵ open  d diff ──────────╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ ↵ open  d diff ──────────╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys
