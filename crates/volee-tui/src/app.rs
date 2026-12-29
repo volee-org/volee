@@ -2442,6 +2442,12 @@ impl App {
                         self.zone = Zone::Rail;
                     }
                     self.turn_section(section);
+                } else if let Some((session, id)) = row.as_deref().and_then(crate::output::line_of)
+                {
+                    // A line about something an agent launched: what it writes.
+                    self.selected = Some(session.to_owned());
+                    let effect = self.open_output(Some(id));
+                    return self.played(effect);
                 } else if let Some(id) = row.filter(|id| self.hits.iter().any(|(_, on)| on == id)) {
                     self.selected = Some(id);
                     self.zoom.turned = None;

@@ -477,3 +477,65 @@ fn r_is_left_free_out_of_the_work_screen() {
         "{asked:?}"
     );
 }
+
+#[test]
+fn a_click_on_a_line_of_a_larger_card_opens_what_that_one_writes() {
+    use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+    let mut app = zoomed();
+    let on = launcher(&app);
+    screen(&mut app, 190, 50);
+    let wanted = super::line_id(&on, "c1");
+    let hit = app.hits.iter().rev().find(|(_, id)| *id == wanted);
+    let (row, _) = hit.expect("the line of the command is recorded");
+    let (column, row) = (row.x + 3, row.y);
+    for kind in [
+        MouseEventKind::Down(MouseButton::Left),
+        MouseEventKind::Up(MouseButton::Left),
+    ] {
+        app.mouse(MouseEvent {
+            kind,
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        });
+    }
+    assert_eq!(app.overlay, Some(Overlay::Output));
+    assert_eq!(
+        (app.output.session.as_str(), app.output.id.as_str()),
+        (on.as_str(), "c1")
+    );
+    // A click elsewhere on the card still only selects its agent.
+    assert_eq!(super::line_of(&on), None);
+}
+
+#[test]
+fn where_the_text_comes_from_is_said_and_the_code_claude_code_gave_is_apart() {
+    let mut said = Output {
+        wrote_at: Some(NOW - 4_000),
+        ..Output::default()
+    };
+    assert_eq!(super::source(NOW, &said, true), ["last line 4 s ago"]);
+    said.exited = Some(2);
+    assert_eq!(
+        super::source(NOW, &said, false).last().map(String::as_str),
+        Some("Claude Code says: exited with code 2")
+    );
+    said.told = true;
+    assert_eq!(
+        super::source(NOW, &said, false)[0],
+        "what Claude Code gave its agent when it ended"
+    );
+
+    // The code is said once, in the reading that held its line: it is kept.
+    let mut app = opened();
+    answer(
+        &mut app,
+        Output {
+            exited: Some(2),
+            ..read(lines(0..3), 10)
+        },
+    );
+    answer(&mut app, read(Vec::new(), 10));
+    let drawn = screen(&mut app, 190, 50);
+    assert!(drawn.contains("exited with code 2"), "{drawn}");
+}

@@ -6,7 +6,7 @@ use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 use volee_proto::output::Reading;
 use volee_proto::ui::Drone;
 
-use super::{Shown, listed, no_output, state, wrote};
+use super::{Shown, listed, no_output, source, state};
 use crate::app::App;
 use crate::draw::put;
 use crate::draw::windows::{foot, open_at};
@@ -154,10 +154,14 @@ fn about(app: &App, buffer: &mut Buffer, room: Rect, mut y: u16, drone: Option<&
         .map_or(theme::BLUE.into(), |(_, hue)| hue);
     let running = drone.is_some_and(|drone| drone.ended_at.is_none());
     let x = put(buffer, room.x, y, room.width, &stands, fg(hue));
-    let wrote_at = said.and_then(|said| said.wrote_at);
-    if let Some(wrote) = wrote(app.now, wrote_at, running) {
+    let mut x = x;
+    for part in said
+        .map(|said| source(app.now, said, running))
+        .into_iter()
+        .flatten()
+    {
         let rest = room.right().saturating_sub(x);
-        put(buffer, x, y, rest, &format!(" · {wrote}"), fg(theme::DIM));
+        x = put(buffer, x, y, rest, &format!(" · {part}"), fg(theme::DIM));
     }
     y += 1;
     put(

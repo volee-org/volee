@@ -115,6 +115,9 @@ impl Shown {
         if read.none.is_none() {
             self.next = read.next.take();
         }
+        // Said once, with the line it was read in.
+        let before = self.said.as_ref().filter(|_| !read.again);
+        read.exited = read.exited.or(before.and_then(|said| said.exited));
         self.said = Some(read);
     }
 
@@ -446,4 +449,33 @@ impl App {
         let tail = self.last.said.get(&(session.to_owned(), id.to_owned()))?;
         (!tail.lines.is_empty()).then_some(tail)
     }
+}
+
+/// What is said after the state of a command about where its text comes from: when it
+/// last wrote, or that it is what Claude Code gave the agent, and the code Claude Code
+/// said it ended with.
+pub(crate) fn source(now: i64, said: &Output, running: bool) -> Vec<String> {
+    let mut parts = Vec::new();
+    if said.told {
+        parts.push("what Claude Code gave its agent when it ended".to_owned());
+    } else {
+        parts.extend(wrote(now, said.wrote_at, running));
+    }
+    if let Some(code) = said.exited {
+        parts.push(format!("Claude Code says: exited with code {code}"));
+    }
+    parts
+}
+
+/// What marks, among what a click hits, a line about something an agent launched.
+const LINE: &str = "\u{1f}launched\u{1f}";
+
+/// What a click on a line about `id`, launched by the agent of `session`, hits.
+pub(crate) fn line_id(session: &str, id: &str) -> String {
+    format!("{LINE}{session}\u{1f}{id}")
+}
+
+/// The session and the id a click hit, when it hit such a line.
+pub(crate) fn line_of(hit: &str) -> Option<(&str, &str)> {
+    hit.strip_prefix(LINE)?.split_once('\u{1f}')
 }
