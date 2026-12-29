@@ -968,3 +968,16 @@ fn a_mission_whose_branch_is_there_already_takes_another_name() {
     );
     assert_eq!(refused.instead, "refunds-3");
 }
+
+#[test]
+fn zz_measure() {
+    for kind in [Kind::Worker, Kind::Mission, Kind::Lead] {
+        for answers in [false, true] {
+            let text = told(kind, answers);
+            eprintln!("SIZE {kind:?} answers={answers} chars={} lines={}", text.chars().count(), text.lines().count());
+        }
+    }
+    let seat = volee_proto::records::Seat { branch: "mission/refunds".into(), own: true, ..Default::default() };
+    let rec = volee_proto::records::LaunchRecord { mission: Some("refunds".into()), action: Some(3), ..Default::default() };
+    eprintln!("SIZE seat own={} action={}", seat::seat_words(&seat, "volee").chars().count(), seat::action_words(&rec, "volee").chars().count());
+}

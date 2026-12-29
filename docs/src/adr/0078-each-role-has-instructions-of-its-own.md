@@ -109,6 +109,8 @@ gives a file of the person no way to take a tool away or to give one.
 - `volee instructions` lists the files that exist, where they are and how many lines
   each has; `volee instructions show <role> [--repo <project>]` prints the whole text an
   agent of that role would get now, the person's part and volee's.
+  It prints the person's own files, which is right in the person's terminal. An agent
+  may read the text of its own role only: who calls is checked, as for `volee practice`.
 - The launch form says in one line which of the person's files the launch will read.
 - The settings window lists the files and opens one in the person's editor.
 
@@ -122,10 +124,21 @@ it and restarts nobody. `volee instructions` says so, and so does the settings w
 A fresh conversation for a heavy lead (ADR 0080) is a new launch: it reads the files as
 they are then.
 
-Left open: a session the person names lead or coordinator with `L` was not launched by
-volee and gets its rights with one sentence. Whether it should get the whole text of the
-role, once, on its next hook, is not decided here: that is a text delivered to a running
-session, which this section otherwise rules out.
+**One exception, through a door that exists.** A session the person names lead or
+coordinator with `L` was not launched by volee, so it has no brief. It gets the text of
+its role once, at its next hook, in the notice that already tells it its role (ADR
+0063): no wake, no new kind of message. Its bounds:
+
+- once per naming, never again for that naming, and never when a file changes;
+- the person's files first, as in a launch;
+- the added context of a hook is not a brief, so it has a limit in characters, a named
+  value (`role_told_max`). When the whole text is over it, what is given is the person's
+  own words and "what always holds", and the notice says that volee's way of working was
+  left out and how to read it (`volee instructions show`);
+- the window of `L` says what the session will be told and what does not change (it
+  keeps its editing tools).
+
+Nothing else is ever sent to a running agent because a file changed.
 
 ### 6. Words for any agent program
 
