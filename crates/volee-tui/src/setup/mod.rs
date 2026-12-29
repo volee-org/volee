@@ -397,9 +397,9 @@ impl Wizard {
                 // On as many lines as it takes, whatever its own were.
                 let why = why.split_whitespace().collect::<Vec<_>>().join(" ");
                 self.note = Some(format!(
-                    "The session did not start. {why} · t opens Claude Code in that folder, \
-                     in volee: answer what it asks, close it, and the session starts. m goes \
-                     on without an AI."
+                    "Not started yet. Claude Code says: {why} · It often asks you to trust \
+                     volee's empty folder first: t opens Claude Code there, in volee. Answer, \
+                     close it, and the session starts. m goes on without an AI."
                 ));
                 None
             }
