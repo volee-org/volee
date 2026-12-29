@@ -29,6 +29,7 @@ mod evidence;
 mod film;
 mod follow;
 mod forge_ready;
+mod fresh;
 mod handlers;
 mod history;
 pub mod hook_server;
