@@ -66,6 +66,8 @@ pub(crate) struct Info {
     pub(crate) held_question_timeout: Duration,
     /// The person's editors (`editors` in the rules).
     pub(crate) editors: Vec<volee_rules::Editor>,
+    /// The repositories the personal file lets merge by themselves.
+    pub(crate) auto_merge_repos: Vec<String>,
 }
 
 enum Job {
@@ -168,6 +170,7 @@ impl Loaded {
                 let _ = reply.send(Info {
                     held_question_timeout: rules.settings().held_question_timeout(),
                     editors: rules.editors().to_vec(),
+                    auto_merge_repos: rules.settings().auto_merge_repos.clone(),
                 });
             }
             #[cfg(test)]
@@ -397,6 +400,7 @@ impl RulesService {
         .unwrap_or_else(|| Info {
             held_question_timeout: Settings::default().held_question_timeout(),
             editors: Vec::new(),
+            auto_merge_repos: Vec::new(),
         })
     }
 

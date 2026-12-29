@@ -95,6 +95,29 @@ impl Method for PracticeGiveBack {
     type Output = Acted;
 }
 
+/// Parameters of [`PracticeNotNow`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NotNowParams {
+    /// The practice, by name.
+    pub practice: String,
+    /// Who or what the advice was about.
+    pub subject: Subject,
+    /// The subject as the person read it.
+    #[serde(default)]
+    pub name: Option<String>,
+}
+
+/// The person answered "not now" to an advice. The second time for the same
+/// practice and the same subject, it is no longer said.
+#[derive(Clone, Copy, Debug)]
+pub struct PracticeNotNow;
+
+impl Method for PracticeNotNow {
+    const NAME: &'static str = "practice.not_now";
+    type Params = NotNowParams;
+    type Output = Acted;
+}
+
 /// Parameters of [`PracticeStance`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StanceParams {

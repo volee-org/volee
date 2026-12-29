@@ -41,6 +41,7 @@ mod notices;
 mod notify;
 mod overlap;
 mod places;
+mod practice;
 mod prepare;
 mod project_acts;
 mod questions;

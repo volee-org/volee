@@ -276,6 +276,7 @@ fn plain() -> Snapshot {
         settled: Vec::new(),
         lead_answers: false,
         settings: Vec::new(),
+        practice: volee_proto::practice::View::default(),
         lead_first: std::collections::BTreeMap::new(),
         disk_low: None,
         unreadable: None,
