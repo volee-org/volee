@@ -32,7 +32,7 @@ runs in a terminal volee does not own, and volee types into no terminal
   `auto_merge` (never at high risk) and the repository is listed in
   `auto_merge_repos` of the personal rules file, once per tip, and the journal
   says it was a rule.
-- **An automatic merge waits for the checks** (since 0.30.2; before, it ignored
+- **An automatic merge waits for the checks** (since 0.31.0; before, it ignored
   them). It is held to what a lead is
   ([0036](0036-the-lead-merges-and-tidies-on-request.md)):
 

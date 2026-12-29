@@ -55,7 +55,7 @@ through this one.
 ## Consequences
 
 - "Merge it" is enough, and the person still sees who merged what.
-- A pull request with no checks at all is merged: nothing failed. Since 0.30.2 that
+- A pull request with no checks at all is merged: nothing failed. Since 0.31.0 that
   is said only when the host was read, and still lists none two minutes after volee
   first saw the commit there ([0013](0013-merge-and-fix-requests.md)). Before, checks
   nobody had read counted as none.
