@@ -71,6 +71,17 @@ Une mission crée une branche dans chaque projet qu'elle touche, nommée `missio
 mission. Les workers y livrent leur travail, morceau par morceau. Quand deux d'entre eux modifient le
 même fichier, volee les prévient tous les deux. [Qui règle le conflit](when-changes-conflict.md#entre-deux-workers-dune-mission)
 
+![Dans l'arbre, la mission start-guide a deux actions en cours, et deux agents au travail. La touche plus ouvre la mission : ce qui est demandé, puis ses deux actions. Plus tard, la même vue dit Ready to merge (prêt à fusionner), shop-api vers main, et les deux agents ont fini : chaque action a sa coche et ce que son agent a fait. La touche moins revient à l'arbre, où la mission dit 2 done (2 faites).](../../../../../public/films/deliver.webp)
+*Deux agents livrent dans la branche de la mission, et il reste un seul changement à lire. Une vingtaine de secondes sont coupées. Ce sont de vrais agents, dans le mode auto de Claude Code, dans un projet d'essai où quelques commandes étaient autorisées d'avance.*
+
+**Pour livrer, un agent lance deux commandes** que volee lui demande : `git rebase` sur la branche de la mission, puis
+`volee deliver`. Dans le mode auto de Claude Code, il arrive que Claude Code lui refuse la première : *Permission for
+this action was denied by the Claude Code auto mode classifier* (cette action a été refusée par le mode auto de Claude
+Code). L'agent vous pose alors une question, et **rien n'est livré tant que vous n'avez pas répondu**. [Répondre à un
+agent](answer-an-agent.md)
+
+<!-- to try: what the agent does after each answer to that question. -->
+
 Vous avez donc **un seul changement à lire par projet**, que deux agents ou six y aient travaillé. Il
 apparaît sous **TO READ** (à lire) quand tout le monde a fini. [Lire un travail et le
 fusionner](read-and-merge.md)
@@ -123,6 +134,9 @@ commits sont là : lisez-les, ou écrivez à l'agent avec `w`.
 renvoie.
 
 **Deux agents s'attendent l'un l'autre.** Dites-le au coordinateur, avec `w` : c'est à lui de trancher.
+
+**Un worker demande s'il doit livrer.** Claude Code lui a refusé une commande que volee demande : [rien n'est livré tant
+que vous n'avez pas répondu](#une-branche-par-projet).
 
 ## Ensuite
 

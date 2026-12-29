@@ -129,6 +129,14 @@ The volee window is not concerned.
 
 </details>
 
+<details><summary>A worker of a mission does not deliver</summary>
+
+To deliver, it runs `git rebase` on the branch of the mission, then `volee deliver`. In the auto mode of Claude Code,
+it happens that Claude Code refuses the first one. The agent then asks you a question: look in Messages.
+[One branch for each project](run-a-mission.md#one-branch-for-each-project)
+
+</details>
+
 <details><summary>An agent says “not proven”</summary>
 
 *may be the worker of …, not proven* means that volee started an agent, and cannot tell whether this
