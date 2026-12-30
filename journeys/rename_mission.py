@@ -17,9 +17,17 @@ import os
 
 import common as C
 import journey as J
-from common import REST, card, listed, state, steps
+from common import REST, card, listed, state
 
 TITLE = "another name for a mission"
+
+
+def asked(j, mission):
+    """The state of each action somebody asked for or started. A real agent may propose a step
+    of its own when it says done (`--next`, once with the word none): nobody started it, it
+    stays `next`, and it is no part of what is checked here."""
+    return [a["state"] for a in card(j, mission).get("actions", [])
+            if not a.get("release") and not (a["origin"] == "proposed" and a["state"] == "next")]
 
 
 def rests(j, name):
@@ -47,7 +55,7 @@ def run(j):
     session = listed(j)[first]["session_id"]
     j.ids.append(session)
     j._write_allowed()
-    j.require("its action is done", j.wait(lambda: steps(j, first) == ["done"], 300, 2), card(j, first))
+    j.require("its action is done", j.wait(lambda: asked(j, first) == ["done"], 300, 2), card(j, first))
     j.require("it rests", rests(j, first), listed(j).get(first))
     was = card(j, first)
 
@@ -91,7 +99,7 @@ def run(j):
     done = j.volee("mission", "ask", first, "Add the line `two` at the end of trials/{}.txt and "
                    "commit only that file. Nothing else.".format(first))
     j.require("one more is asked under the first name", done.returncode == 0, done.stdout + done.stderr)
-    j.require("it is done too", j.wait(lambda: steps(j, second) == ["done", "done"], 300, 2),
+    j.require("it is done too", j.wait(lambda: asked(j, second) == ["done", "done"], 300, 2),
               card(j, second))
     j.check("by the same agent", listed(j)[first]["session_id"] == session
             and "two" in git("show", "mission/{0}:trials/{0}.txt".format(first)).stdout,

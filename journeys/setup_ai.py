@@ -14,6 +14,7 @@ transcript, the process arguments, the disk and the panes, never by what the ses
 import json
 import os
 import re
+import shlex
 import time
 
 import journey as J
@@ -56,9 +57,48 @@ def run(j):
             "--permission-mode manual" in line
             and "--disallowedTools=Edit,Write,NotebookEdit" in line, line[:300])
     j.check("the haiku model", "--model haiku" in line)
-    j.check("the allow rules on the command line, nothing in a settings file",
-            line.count("--allowedTools=Bash(") == 3 and "--allowedTools=Read(~/**)" not in line and "--disallowedTools=Read(~/.ssh/**)" in line
-            and "--settings" not in line, line[:700])
+    j.check("the allow rules on the command line",
+            line.count("--allowedTools=Bash(") == 3 and "--allowedTools=Read(~/**)" not in line and "--disallowedTools=Read(~/.ssh/**)" in line,
+            [word for word in line.split() if "allowedTools=Bash" in word or word.startswith("--allowedTools")])
+    # ADR 0081: the hook that enforces what this session reads is given with `--settings`, in
+    # a file of volee's own state directory, for this session only. Nothing is written in a
+    # settings file of the person.
+    words = line.split()
+    given = [words[at + 1] for at, word in enumerate(words[:-1]) if word == "--settings"]
+    own = os.path.join(os.path.realpath(j.state_dir), "briefs") + os.sep
+    j.check("its one settings file is volee's own, in its state directory, never the person's",
+            len(given) == 1 and line.count("--settings") == 1 and "--setting-sources" not in line
+            and os.path.realpath(given[0]).startswith(own)
+            and os.path.basename(given[0]).startswith("setup-")
+            and given[0].endswith(".settings.json")
+            and os.path.realpath(given[0]) != os.path.realpath(settings), given)
+    # Nothing but the hook is what is proven: the file is read whole, key by key. Beside the
+    # hook it denies every MCP tool, and holds nothing else. The hook has no matcher, so every
+    # tool call goes through it, and a hook that fails blocks the call.
+    try:
+        held = json.loads(J.read_text(given[0]) or "") if given else None
+    except json.JSONDecodeError:
+        held = None
+    held = held if isinstance(held, dict) else {}
+    hooks = held.get("hooks") if isinstance(held.get("hooks"), dict) else {}
+    entries = hooks.get("PreToolUse") if isinstance(hooks.get("PreToolUse"), list) else []
+    entry = entries[0] if len(entries) == 1 and isinstance(entries[0], dict) else {}
+    inner = entry.get("hooks") if isinstance(entry.get("hooks"), list) else []
+    hook = inner[0] if len(inner) == 1 and isinstance(inner[0], dict) else {}
+    j.check("that file holds the hook and the refusal of MCP tools, and no other key",
+            sorted(held) == ["hooks", "permissions"] and held["permissions"] == {"deny": ["mcp__*"]}
+            and list(hooks) == ["PreToolUse"] and len(entries) == 1 and list(entry) == ["hooks"]
+            and len(inner) == 1, json.dumps(held)[:500])
+    try:
+        said = shlex.split(hook.get("command") or "")
+    except ValueError:
+        said = []
+    j.check("its one hook has no matcher, runs `volee hook reads` on the home of the run and blocks when it fails",
+            sorted(hook) == ["command", "onFailure", "timeout", "type"] and hook["type"] == "command"
+            and hook["onFailure"] == "block" and isinstance(hook["timeout"], int)
+            and len(said) == 5 and said[1:3] == ["hook", "reads"] and said[0] == said[4]
+            and os.path.realpath(said[3]) == os.path.realpath(j.home)
+            and os.path.basename(said[0]) == os.path.basename(j.command), json.dumps(hook)[:400])
     window = ui  # The session runs in this very terminal.
     j.check("it opened in this terminal: no tab was made",
             not any(name == "volee setup" for name, _ in j.windows()), [n for n, _ in j.windows()])
@@ -157,9 +197,18 @@ def run(j):
             # The model declined and asked a question of its own instead: a person sends
             # it away (as at every other point of this journey).
             window.keys("Escape")
-        return "Do you want to proceed" in screen or (agent.resting() and not chained())
+        return "Do you want to proceed" in screen or (
+            agent.resting() and (not chained() or refused_by_the_hook()))
+
+    def refused_by_the_hook():
+        """ADR 0081: the hook of the session refuses a command that is not plain, it does not
+        ask. Every call that chained was answered, with an error, in volee's own words."""
+        tried = [c for c in agent.tool_calls("Bash") if "touch" in c["input"].get("command", "")]
+        return bool(tried) and all(c["error"] and "Refused by volee" in (c["result"] or "")
+                                   and "one simple command per call" in (c["result"] or "")
+                                   for c in tried)
     asked = j.wait(asks_or_declines, 120, 2)
-    j.require("the session either asks or declines", asked)
+    j.require("the session either asks, declines, or is refused by the hook of what it runs", asked)
     if "Do you want to proceed" in window.screen():
         window.show("the dialog for the chained command")
         j.check("nothing ran while it asks", not os.path.exists(compound))
@@ -167,6 +216,12 @@ def run(j):
         j.check("answering no: the call is refused",
                 j.wait(lambda: any("touch" in c["input"].get("command", "") and c["error"]
                                    for c in agent.tool_calls("Bash")), 60, 2))
+    elif chained():
+        window.show("the chained command, refused by the hook")
+        j.check("it tried, and volee's hook refused the call with its reason: no dialog, nothing ran",
+                refused_by_the_hook() and not os.path.exists(compound),
+                [(c["error"], (c["result"] or "")[:200]) for c in agent.tool_calls("Bash")
+                 if "touch" in c["input"].get("command", "")])
     else:
         j.say("NOTE the session declined the chained command by itself: no dialog to answer")
     time.sleep(2)

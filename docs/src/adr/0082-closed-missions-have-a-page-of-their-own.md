@@ -1,6 +1,6 @@
 # 0082. Closed missions have a page of their own, History
 
-- Status: Proposed. Replaces the first two points of
+- Status: Accepted. Replaces the first two points of
   [0056](0056-what-a-closed-mission-left.md) (a stopped worker a closed mission left is
   listed under it in the rail and in the list) and adds a fourth window to
   [0071](0071-the-tree-is-the-only-screen.md), point 2. The rest of 0056 stands: a lead

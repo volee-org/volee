@@ -1,6 +1,6 @@
 # 0078. Each role has instructions of its own
 
-- Status: Proposed. Builds on [0015](0015-launching-and-proposing.md) (volee types
+- Status: Accepted on 2026-12-30: the person accepted its content, and it ships in 0.32.0. Builds on [0015](0015-launching-and-proposing.md) (volee types
   nothing into a session), [0030](0030-reports-to-the-parent.md) (a launched agent gets a
   brief), [0065](0065-an-agent-never-waits-in-silence.md) (every instruction says where
   to ask) and [0079](0079-volee-looks-after-good-practice.md) (5.7: volee keeps its own

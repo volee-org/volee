@@ -1,6 +1,7 @@
 # 0084. A mission that grows gets a fresh coordinator above its agents
 
-- Status: Proposed. Adds no case to "the daemon never starts an agent"
+- Status: Accepted on 2026-12-30: the person accepted its content, and it ships in 0.32.0. In this
+  version volee always asks first (see "In this version it is held back"). Adds no case to "the daemon never starts an agent"
   ([0015](0015-launching-and-proposing.md)): the client starts it. Completes
   [0061](0061-missions-are-lists-of-actions.md) ("a coordinator ... that the person, or
   the lead above the mission, links to it later") and is the second half of one practice
@@ -72,8 +73,11 @@ says so. Nothing is hidden behind the word "itself".
 
 **In this version it is held back**, as the fresh lead of ADR 0080 is: one named value
 (`volee_proto::grow::ONLY_ON_A_YES`) keeps "volee looks after it" an advice for this
-practice. Played with real agents, the start by itself worked, and once out of three it
-did not start and said nothing: it was not seen whole twice in a row. Until it is, the
+practice. So what ships is this: volee always asks before it starts a coordinator.
+Played with real agents, the start by itself worked, and once out of three, under load,
+it did not start and said nothing; the cause was not found, and it was not seen whole
+twice in a row. The proof that lifts the limit is that: the start by itself seen whole
+twice in a row, and the cause of the missed one found. Until then, the
 daemon refuses the start "by the setting" with one sentence (`WHY_ONLY_ON_A_YES`), the
 launch that made the mission grow says that sentence, the advice stays, and a yes starts
 the coordinator. Any other refusal of such a start is said by the launch too, in one

@@ -195,11 +195,12 @@ def _run(j, program, pids, shells):
     j.check("and `volee tidy --dry-run` that it would remove it",
             ready.returncode == 0 and os.path.isdir(tree), ready.stdout + ready.stderr)
     C.back(ui)
-    ui.keys(".")
-    j.require("`.` brings back the worker that stands for what the mission left, and it is selected",
-              C.find(ui, worker), ui.screen())
-    ui.keys("Space", "a", "c")
-    j.require("`space a c` on it offers to tidy what the mission left",
+    # A closed mission is in History (ADR 0082): no agent of it is on the tree to select.
+    ui.keys("H")
+    j.require("History has the closed mission, and the worker it left is no longer in the list",
+              ui.sees(mission, timeout=30) and worker not in listed(j), ui.screen())
+    ui.keys("c")
+    j.require("`c` on its line offers to tidy what the mission left",
               ui.sees("tidy what " + mission + " left?", "Would remove the worktree of: " + mission, timeout=60),
               ui.screen()[:3000])
     ui.show("the window that takes up what stayed")
@@ -208,7 +209,7 @@ def _run(j, program, pids, shells):
     j.check("it says that it is at work", ui.sees("closing the mission", timeout=5, every=0.1))
     j.require("then what it did", ui.sees("Removed the worktree of: " + mission, timeout=90), ui.screen()[:3000])
     ui.show("what the second close did")
-    ui.keys("Escape")
+    ui.keys("Escape", "Escape")
     j.check("somebody else's program still runs after it", bool(row(other)))
     j.check("the worktree goes, with the branch volee created",
             not os.path.isdir(tree) and branch not in j.sandbox.read_branches(), sorted(j.sandbox.read_branches()))
