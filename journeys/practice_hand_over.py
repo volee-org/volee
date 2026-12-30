@@ -223,8 +223,14 @@ def run(j):
     count = len(journal())
     # In this version a hand over is done only on a yes: look after proposes too. When the
     # agent of the first mission delivered by itself, the mission it joined is finished too
-    # and its own branch has that commit: volee may say that one first, one advice at a time.
+    # and its branch has that commit: that is no work left, and no advice may name it.
     its = exchanges + " ends"
+    wrong = returns + " ends"
+    by_itself = holds(tip, "mission/" + returns) and \
+        [s for s, _ in given(returns)] == ["done"]
+    j.say("the agent delivered by itself: {}".format(by_itself))
+    j.check("the commit of the first mission is in the branch of the one it joined",
+            holds(tip, "mission/" + returns), git("branch", "-a"))
 
     def facts(when):
         """What volee knows, said in the log: what a red check is read with."""
@@ -237,18 +243,13 @@ def run(j):
                 lines = [line.strip()[:300] for line in log if "hand over" in line]
             j.say("{}: {}: {}".format(when, name, lines[-6:]))
 
-    j.check("look_after: an advice shows", ui.sees("advice:", "ends", timeout=300),
-            ui.screen()[:600])
-    first = [line for line in ui.screen().splitlines() if "advice:" in line]
-    j.say("the advice said first: {}".format(first[:1]))
-    facts("at the first advice")
-    if not ui.sees("advice:", its, timeout=2):
-        # Another one is said first: the person answers not now, and the next one comes.
-        ui.keys("!")
-        j.check("!: the window of the other advice", ui.sees("not now", timeout=15), ui.screen())
-        ui.keys("n")
+    # The quiet of a finished mission may start again a minute after its agent stopped, and
+    # volee looks once a minute when nothing moves: the advice may take two minutes.
     j.check("look_after, two missions could take it: the advice names the mission that ends",
-            ui.sees("advice:", its, timeout=150), ui.screen()[:600])
+            ui.sees("advice:", its, timeout=300), ui.screen()[:600])
+    j.check("no advice names the mission that took the first one in", wrong not in ui.screen(),
+            ui.screen()[:600])
+    facts("at the first advice")
     ui.show("hand_over = look_after, the advice")
     j.check("no action was added anywhere",
             len(given(returns)) == 1 and not given(refunds), C.card(j, returns))
@@ -268,7 +269,9 @@ def run(j):
             j.wait(lambda: "is still open" in j.volee("mission", "handover", exchanges,
                                                       "--dry-run").stdout, 60, 2),
             dry.stdout + dry.stderr)
-    j.still(lambda: len(given(returns)) != 1, quiet=75, timeout=80)
+    j.still(lambda: len(given(returns)) != 1 or wrong in ui.screen(), quiet=75, timeout=80)
+    j.check("still no advice names the mission that took the first one in",
+            wrong not in ui.screen(), ui.screen()[:600])
     j.check("sure, clean and pushed: volee still hands nobody over by itself",
             len(given(returns)) == 1 and len(journal()) == count
             and not any(a for a, line in journal() if a and "Handed" in line), journal())
