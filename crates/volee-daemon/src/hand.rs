@@ -195,10 +195,11 @@ pub(crate) fn read(
             continue;
         }
         let branch = local(&theirs.branch);
-        // What both have beyond the bases of both: the work itself, never what
-        // a base gave them.
         let (their_base, their_origin) = (local(&theirs.base), remote(&theirs.base));
-        let beyond = [&*base, &*origin, &*their_base, &*their_origin];
+        // Of the work that is left only: what the mission it leaves delivered,
+        // and that another mission then took, is not that work.
+        let mut beyond = lacking.clone();
+        beyond.extend([&*their_base, &*their_origin]);
         let held = left::held_by(folder, &tip, &branch, &beyond).map_err(said)?;
         let (asked, hinted) = when::asked_in(&other.actions, &[from_name, &from.name]);
         let sure = match (held, asked) {

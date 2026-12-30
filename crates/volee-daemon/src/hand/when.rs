@@ -70,8 +70,22 @@ impl Left {
 pub(crate) enum Sure {
     /// Its branch already has so many commits of that work.
     Holds(u32),
-    /// An action the person asked in it names the mission the work is of.
+    /// An action the person asked in it, still open, names the mission the
+    /// work is of as `<mission>/<number>`.
     Asked(u32),
+}
+
+/// An action of a mission that has the name of the one the work is of, and
+/// proves nothing: it is said, quoted, and never followed alone.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Hint {
+    /// Its number.
+    pub(crate) action: u32,
+    /// The agent that asked it; `None` for the person, whose words only have
+    /// the name as a word, or whose action is over.
+    pub(crate) by: Option<String>,
+    /// Its goal, cut.
+    pub(crate) goal: String,
 }
 
 /// Another open mission with a branch in the same repository.
@@ -83,10 +97,9 @@ pub(crate) struct Target {
     pub(crate) called: String,
     /// The fact that makes it sure, when there is one.
     pub(crate) sure: Option<Sure>,
-    /// An action somebody else than the person asked in it, which names the
-    /// mission the work is of: the word of an agent, said and never followed
-    /// alone. Its number and who asked.
-    pub(crate) hinted: Option<(u32, String)>,
+    /// An action in it that has the name of the mission the work is of, and
+    /// proves nothing.
+    pub(crate) hinted: Option<Hint>,
     /// The files that conflict when its branch is brought into the work.
     pub(crate) conflicts: Vec<String>,
 }
@@ -96,58 +109,80 @@ impl Target {
     pub(crate) fn because(&self, from: &str) -> String {
         match (&self.sure, &self.hinted) {
             (Some(Sure::Holds(count)), _) => {
-                format!("its branch already has {} of that work", commits(*count))
+                format!("its branch already has {} of what is left", commits(*count))
             }
-            (Some(Sure::Asked(action)), _) => {
-                format!("its action {action}, which you asked, names {from}")
-            }
-            (None, Some((action, who))) => format!(
-                "its action {action}, which {who} asked, names {from}: the word of an agent, \
-                 not yours"
+            (Some(Sure::Asked(action)), _) => format!(
+                "its action {action}, which you asked and is still open, names an action of {from}"
             ),
+            (None, Some(hint)) => match &hint.by {
+                Some(who) => format!(
+                    "its action {} (\"{}\"), which {who} asked, names {from}: the word of an \
+                     agent, not yours",
+                    hint.action, hint.goal
+                ),
+                None => format!(
+                    "its action {} (\"{}\"), which you asked, has the word {from}: a word \
+                     proves nothing",
+                    hint.action, hint.goal
+                ),
+            },
             (None, None) => "it is the only other open mission of this repository".to_owned(),
         }
     }
 }
 
 /// Whether `words` name `mission`: the name alone, or `<mission>/<number>`,
-/// as a whole word. A part of a name is no name.
-pub(crate) fn names(words: &str, mission: &str) -> bool {
+/// as a whole word. A part of a name is no name. With `numbered`, only the
+/// second form: a name alone may be a plain word of the sentence.
+pub(crate) fn names(words: &str, mission: &str, numbered: bool) -> bool {
     let trim: &[char] = &[
         '`', '"', '\'', '(', ')', '[', ']', '<', '>', ',', ';', ':', '.', '!', '?', '#',
     ];
     !mission.is_empty()
         && words.split_whitespace().any(|word| {
             let word = word.trim_matches(trim);
-            let numbered = word.rsplit_once('/').filter(|(_, number)| {
+            let with_number = word.rsplit_once('/').filter(|(_, number)| {
                 !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
             });
-            word == mission || numbered.is_some_and(|(name, _)| name == mission)
+            (!numbered && word == mission) || with_number.is_some_and(|(name, _)| name == mission)
         })
 }
 
-/// What the actions of a mission say of `from`: one the person asked makes it
-/// sure, one an agent asked is a hint. What an agent proposed says nothing,
-/// and neither does an action that was dropped out of the list.
 /// How the key of an action that a hand over added starts.
 pub(crate) const HANDED: &str = "handover:";
 
-pub(crate) fn asked_in(actions: &[Action], from: &[&str]) -> (Option<u32>, Option<(u32, String)>) {
-    let naming = |action: &&Action| {
-        let words = action.words.as_deref().unwrap_or(&action.goal);
-        // One volee wrote for an earlier hand over is nobody's word about this one.
-        let written = (action.key.as_deref()).is_some_and(|key| key.starts_with(HANDED));
-        !written && action.origin == Origin::Asked && from.iter().any(|name| names(words, name))
+/// What the actions of a mission say of `from`. Sure: an action the person
+/// asked, still open, that names it as `<mission>/<number>`. Anything else
+/// that was asked and has its name is a hint: the word of an agent, a plain
+/// word of the person, an action that is over. What an agent proposed says
+/// nothing, and neither does an action volee wrote for an earlier hand over.
+pub(crate) fn asked_in(actions: &[Action], from: &[&str]) -> (Option<u32>, Option<Hint>) {
+    let words = |action: &Action| action.words.clone().unwrap_or_else(|| action.goal.clone());
+    let has = |action: &Action, numbered: bool| {
+        let words = words(action);
+        from.iter().any(|name| names(&words, name, numbered))
     };
     let mut sure = None;
     let mut hinted = None;
-    for action in actions.iter().filter(naming) {
-        if action.by.session.is_none() {
-            sure = sure.or(Some(action.id));
-        } else {
-            let who = action.by.name.clone().unwrap_or_else(|| "an agent".into());
-            hinted = hinted.or(Some((action.id, who)));
+    for action in actions {
+        // One volee wrote for an earlier hand over is nobody's word about this one.
+        let written = (action.key.as_deref()).is_some_and(|key| key.starts_with(HANDED));
+        if written || action.origin != Origin::Asked || !has(action, false) {
+            continue;
         }
+        let open = action.state != Step::Done;
+        if action.by.session.is_none() && open && has(action, true) {
+            sure = sure.or(Some(action.id));
+            continue;
+        }
+        let by = (action.by.session.as_ref())
+            .map(|_| action.by.name.clone().unwrap_or_else(|| "an agent".into()));
+        let goal: String = action.goal.chars().take(60).collect();
+        hinted = hinted.or(Some(Hint {
+            action: action.id,
+            by,
+            goal,
+        }));
     }
     (sure, hinted)
 }
@@ -402,14 +437,17 @@ mod tests {
 
     #[test]
     fn a_mission_is_named_by_a_whole_word_or_with_an_action_number() {
-        assert!(names("finish what refunds left", "refunds"));
-        assert!(names("take over `refunds/3`.", "refunds"));
-        assert!(names("(refunds)", "refunds"));
+        assert!(names("finish what refunds left", "refunds", false));
+        assert!(names("take over `refunds/3`.", "refunds", false));
+        assert!(names("(refunds)", "refunds", false));
         // A part of a name is no name, and a path is not an action.
-        assert!(!names("the refunds-api module", "refunds"));
-        assert!(!names("src/refunds/mod.rs", "refunds"));
-        assert!(!names("refunds/three", "refunds"));
-        assert!(!names("anything", ""));
+        assert!(!names("the refunds-api module", "refunds", false));
+        assert!(!names("src/refunds/mod.rs", "refunds", false));
+        assert!(!names("refunds/three", "refunds", false));
+        // With a number only: a name alone may be a plain word.
+        assert!(names("take over `refunds/3`.", "refunds", true));
+        assert!(!names("finish what refunds left", "refunds", true));
+        assert!(!names("anything", "", false));
     }
 
     #[test]
@@ -419,12 +457,13 @@ mod tests {
             action(1, "something else", Origin::Asked, Asker::person()),
             action(2, "go on from refunds", Origin::Proposed, Asker::person()),
             action(3, "go on from refunds/2", Origin::Asked, lead),
-            action(4, "what refunds left", Origin::Asked, Asker::person()),
+            action(4, "what refunds/1 left", Origin::Asked, Asker::person()),
         ];
         // The lead's is a hint, the person's is sure, what was proposed is nothing.
         let (sure, hinted) = asked_in(&all, &["refunds"]);
         assert_eq!(sure, Some(4));
-        assert_eq!(hinted, Some((3, "boss".to_owned())));
+        let hint = hinted.unwrap();
+        assert_eq!((hint.action, hint.by.as_deref()), (3, Some("boss")));
         assert_eq!(asked_in(&all[..2], &["refunds"]), (None, None));
         // Any of its names counts.
         assert_eq!(asked_in(&all, &["shop-refunds", "refunds"]).0, Some(4));
@@ -438,6 +477,27 @@ mod tests {
             ..Action::default()
         };
         assert_eq!(asked_in(&[written], &["refunds"]), (None, None));
+    }
+
+    /// A word is no proof: a mission called "tests", and the person once asked
+    /// "run the tests" elsewhere. Only an open action of the person that names
+    /// it as `<mission>/<number>` makes a mission sure.
+    #[test]
+    fn a_word_of_the_person_or_an_action_that_is_over_makes_no_mission_sure() {
+        let asked = |id, words: &str| action(id, words, Origin::Asked, Asker::person());
+        let word = asked(1, "run the tests before the merge");
+        let (sure, hinted) = asked_in(&[word], &["tests"]);
+        assert_eq!(
+            (sure, hinted.map(|hint| (hint.action, hint.by))),
+            (None, Some((1, None)))
+        );
+        let over = Action {
+            state: Step::Done,
+            ..asked(2, "take over tests/3")
+        };
+        assert_eq!(asked_in(&[over], &["tests"]).0, None);
+        let open = asked(3, "take over tests/3");
+        assert_eq!(asked_in(&[open], &["tests"]).0, Some(3));
     }
 
     #[test]
@@ -465,14 +525,22 @@ mod tests {
         );
         // The word of an agent picks which one is proposed, and proves nothing.
         let hinted = Target {
-            hinted: Some((3, "boss".to_owned())),
+            hinted: Some(Hint {
+                action: 3,
+                by: Some("boss".to_owned()),
+                goal: String::new(),
+            }),
             ..target("returns")
         };
         let chosen = choose(&[target("carts"), hinted.clone()]);
         assert_eq!(chosen, Ok(Chosen::Candidate(hinted.clone())));
         assert!(hinted.because("refunds").contains("the word of an agent"));
         let both = Target {
-            hinted: Some((1, "boss".to_owned())),
+            hinted: Some(Hint {
+                action: 1,
+                by: Some("boss".to_owned()),
+                goal: String::new(),
+            }),
             ..target("carts")
         };
         assert!(matches!(
