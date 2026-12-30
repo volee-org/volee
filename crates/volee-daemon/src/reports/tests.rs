@@ -1208,6 +1208,42 @@ fn a_report_taken_back_while_its_event_stands_is_said_again() {
     assert_eq!(file.record(found(), true, NOW).len(), 0);
 }
 
+/// A mission that grows (ADR 0084): a report on its way when the coordinator
+/// comes, or when it is taken back, is said once to who is above then.
+#[test]
+fn a_report_on_its_way_follows_its_agent_when_a_coordinator_comes_and_goes() {
+    let found = |tree: &Snapshot| events(tree, &no_stops(), &HashSet::new(), "volee", NOW);
+    // Nobody coordinates the mission: its worker is under the lead.
+    let mut alone = mission_tree(rested("api", "lead", 20_000));
+    alone.agents.remove(1);
+    let mut file = File::default();
+    let first = file.record(found(&alone), true, NOW);
+    assert_eq!(first.len(), 1);
+    assert_eq!(first[0].parent, "lead");
+    // The coordinator comes before the lead read it: the lead is still above,
+    // so it keeps that one, and it is said to nobody twice.
+    let grown = mission_tree(rested("api", "coord", 20_000));
+    assert_eq!(file.withdraw(&grown, NOW).len(), 0);
+    assert_eq!(file.record(found(&grown), true, NOW).len(), 0);
+    assert_eq!(file.reports[0].parent, "lead");
+    // The next one goes to the coordinator.
+    let mut file = File::default();
+    let next = file.record(found(&grown), true, NOW);
+    assert_eq!(next.len(), 1, "{next:?}");
+    assert_eq!(next[0].parent, "coord");
+    // The way back, before the coordinator read it: its session still runs,
+    // and coordinates nothing.
+    let mut back = mission_tree(rested("api", "lead", 20_000));
+    back.agents[1].place = Place::Own;
+    back.agents[1].mission = None;
+    assert_eq!(file.withdraw(&back, NOW).len(), 1);
+    let last = file.record(found(&back), true, NOW);
+    assert_eq!(last.len(), 1, "{last:?}");
+    assert_eq!(last[0].parent, "lead");
+    assert_eq!(file.record(found(&back), true, NOW).len(), 0);
+    assert_eq!(file.withdraw(&back, NOW).len(), 0);
+}
+
 #[test]
 fn a_question_still_open_follows_its_agent_to_another_parent() {
     let mut asking = rested("api", "coord", 0);

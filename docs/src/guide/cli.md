@@ -92,6 +92,7 @@ volee agents [--all] [--json]      # Claude Code's sessions: repository, branch,
 volee mission ls [--all] [--json]  # the open missions; --all adds the closed ones
 volee mission show <name> [--json] # what it has to do: each action, its state, its result
 volee mission rename <name> <new name> # another name to show; its branch keeps the old one
+volee mission coordinate <name> [--back] # a fresh coordinator above its agents; --back undoes it
 volee mission close <name> [--summary <line>] [--dry-run] [--json]
 volee events [--session <id>] [--limit <n>] [--json]
 ```
@@ -123,6 +124,18 @@ its journal stay as they are, and every command takes any name it had. It is
 for you and the lead above the mission, on a closed mission too. `volee mission ls`
 shows the name it was opened with beside, in parentheses; giving it that name again
 takes the other one away.
+
+`volee mission coordinate` starts a fresh coordinator above the agents of a mission that
+has none, in Claude Code's background, for you and the lead above the mission. Nobody is
+stopped: its agents go on with their branch and their actions, and each is told once, at
+its next step, that it reports to the coordinator from now on. The coordinator starts
+from what volee stores of the mission (its objective, its actions, its agents and what
+each was asked, the last reports, the questions that wait), which is whole in its
+instructions. It is refused, with the reason, for a mission that has a coordinator, that
+is being closed or that nobody works in. `--back` puts the mission back as it was: its
+agents report to whoever is above again, and the coordinator is told that it coordinates
+nothing any more. volee does not stop it: you end that session. See [A mission that
+grows](interface.md#a-mission-that-grows).
 
 `volee mission close` closes a mission exactly as `space a c` does, with the
 same refusal and the same tidying ([Closing a

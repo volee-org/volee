@@ -166,6 +166,12 @@ installs nothing, says what is missing, and runs no test.
   person's own instructions are read at a launch from the folder `instructions` beside
   `config.lua` only, put first and never rewritten; volee writes none, reads none from a
   repository, and sends nothing to a running agent when one changes.
+- A mission that nobody coordinates gets a coordinator only on a fact (a path two tasks
+  name, a task that names the action of another agent, or three agents), and only when
+  the person or the lead above says yes, or the person set that volee looks after it. The
+  client starts it; the daemon only turns the launch of the mission into its launch
+  (`mission.grow`), stops nobody, moves no branch, and `volee mission coordinate --back`
+  undoes it (ADR 0084, proposed).
 - A mission has one branch per repository (ADR 0050): the daemon makes
   `mission/<name>` and its worktree, and moves it forward only, when a worker
   of that mission delivers. A worker is ended by its coordinator only through
