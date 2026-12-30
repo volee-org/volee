@@ -112,7 +112,11 @@ gives a file of the person no way to take a tool away or to give one.
   It prints the person's own files, which is right in the person's terminal. An agent
   may read the text of its own role only: who calls is checked, as for `volee practice`.
 - The launch form says in one line which of the person's files the launch will read.
-- The settings window lists the files and opens one in the person's editor.
+- The settings window lists the files and opens one in the person's editor: one row
+  after the last setting, the general files then those of each project, each with its
+  number of lines and never its words; `←→` goes from one to the next and `e` opens the
+  one shown, through the editor act that opens `config.lua`. volee creates none: with no
+  file, the row says where one would go.
 
 ### 5. Agents that already run
 
@@ -136,7 +140,9 @@ its role once, at its next hook, in the notice that already tells it its role (A
   own words and "what always holds", and the notice says that volee's way of working was
   left out and how to read it (`volee instructions show`);
 - the window of `L` says what the session will be told and what does not change (it
-  keeps its editing tools).
+  keeps its editing tools);
+- the key `t` (tell it now) of that window sends the text of the role with the notice
+  as a message, and it stays so, because the person asks for it there.
 
 Nothing else is ever sent to a running agent because a file changed.
 
@@ -158,8 +164,8 @@ The text of a role given once to a session named with `L` or `volee link` (secti
 built too: the client writes it, the daemon adds it to the notice that waits
 (`roles.instruct`, the person only, 8,000 characters at most), and it leaves with it.
 
-Not built yet, and said here so that nobody reads it as done: the list of the files in the
-settings window with the key that opens one.
+The list of the files in the settings window, with the key that opens one (section 4),
+is built too.
 
 ## Consequences
 

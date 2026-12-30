@@ -147,9 +147,11 @@ enum Item<'a> {
     Blank,
     Heading(Group),
     Line(usize, &'a Setting),
+    /// The person's own instructions per role, after the last setting.
+    Own(usize),
 }
 
-fn items(settings: &[Setting], blanks: bool) -> Vec<Item<'_>> {
+fn items(settings: &[Setting], blanks: bool, own: bool) -> Vec<Item<'_>> {
     let mut items = Vec::new();
     let mut group = None;
     for (index, setting) in settings.iter().enumerate() {
@@ -162,16 +164,24 @@ fn items(settings: &[Setting], blanks: bool) -> Vec<Item<'_>> {
         }
         items.push(Item::Line(index, setting));
     }
+    if own {
+        if blanks {
+            items.push(Item::Blank);
+        }
+        items.push(Item::Own(settings.len()));
+    }
     items
 }
 
 /// The window, over `area`.
 pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) {
     let settings = &app.snapshot.settings;
+    let on_own = window.own.listed() && window.at >= settings.len();
     let at = window.at.min(settings.len().saturating_sub(1));
     let Some(current) = settings.get(at) else {
         return;
     };
+    let at = if on_own { settings.len() } else { at };
     let beside = area.width >= BESIDE;
     let size = if !beside {
         (78, 22)
@@ -189,7 +199,7 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
         .collect();
     let whole = frame(buffer, area, size, &tabs, 0);
     // The colors are what is being chosen there.
-    if current.key == "theme" {
+    if current.key == "theme" && !on_own {
         keep_the_colors();
     }
     if whole.width < 24 || whole.height < 8 {
@@ -209,7 +219,7 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
             .saturating_sub(if beside { 6 } else { 12 })
             .max(1),
     );
-    lines(app, buffer, list, at, beside);
+    lines(app, buffer, list, at, beside, &window.own);
     let room = if beside {
         let left = list.right() + 3;
         for y in whole.y + 1..whole.bottom() - 3 {
@@ -230,7 +240,19 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
             whole.bottom().saturating_sub(y + 3).min(6),
         )
     };
-    if window.asks && current.key == ANSWERS {
+    if on_own {
+        window.own.detail(buffer, room, beside);
+        let mut line = vec!["↑↓ line"];
+        if window.own.shown().is_some() {
+            line.extend(["←→ another file", "e open it"]);
+        }
+        if agent.is_some() || practice.is_some() {
+            line.push("tab next");
+        }
+        line.push("esc close");
+        let inside = Rect::new(whole.x + 1, whole.y + 1, whole.width - 2, whole.height - 2);
+        windows::foot(buffer, inside, &line.join("   "));
+    } else if window.asks && current.key == ANSWERS {
         asks(buffer, room, current, beside);
     } else {
         let asked = app.snapshot.still_asked();
@@ -245,12 +267,19 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
     }
 }
 
-fn lines(app: &App, buffer: &mut Buffer, list: Rect, at: usize, beside: bool) {
+fn lines(
+    app: &App,
+    buffer: &mut Buffer,
+    list: Rect,
+    at: usize,
+    beside: bool,
+    own: &super::own::Files,
+) {
     let settings = &app.snapshot.settings;
-    let items = items(settings, beside);
+    let items = items(settings, beside, own.listed());
     let room = usize::from(list.height);
     let here = (items.iter())
-        .position(|item| matches!(item, Item::Line(index, _) if *index == at))
+        .position(|item| matches!(item, Item::Line(index, _) | Item::Own(index) if *index == at))
         .unwrap_or_default();
     let top = (here.saturating_sub(room / 2)).min(items.len().saturating_sub(room));
     let sounds = find(settings, "sound.enabled").is_none_or(Setting::on);
@@ -273,13 +302,16 @@ fn lines(app: &App, buffer: &mut Buffer, list: Rect, at: usize, beside: bool) {
             Item::Line(index, setting) => {
                 one(buffer, line, setting, *index == at, sounds, beside);
             }
+            Item::Own(index) => own.draw_row(buffer, line, *index == at),
         }
     }
     if !beside {
         let y = list.bottom();
         rule(buffer, list.x - 2, y, list.width + 4);
         let hidden = items.iter().skip(top + room);
-        let below = hidden.filter(|item| matches!(item, Item::Line(..))).count();
+        let below = hidden
+            .filter(|item| matches!(item, Item::Line(..) | Item::Own(_)))
+            .count();
         let more = match (top > 0, below) {
             (false, 0) => String::new(),
             (true, 0) => " ▴ ".to_owned(),

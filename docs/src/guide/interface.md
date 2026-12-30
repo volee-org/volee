@@ -1500,6 +1500,13 @@ what the lead can never do. While you have a lead and it may answer, the line, a
 remind you that Claude Code may still ask you before a merge: its permissions are its own. Everything else is in
 [Settings chosen in volee](configuration.md#settings-chosen-in-volee).
 
+The last line, **your instructions**, lists the files you wrote for a role
+(see `volee instructions` in [the commands](cli.md)): the general ones (`lead`, `coordinator`,
+`worker`), then those of each project, each with its number of lines and never its
+words. `←→` goes from one file to the next, and `e` opens the one shown in your editor.
+volee creates none: with no file, the line says where one would go. A change reaches an
+agent at its next launch only.
+
 `volee demo` opens the window too, and keeps nothing.
 
 ### Good practice
