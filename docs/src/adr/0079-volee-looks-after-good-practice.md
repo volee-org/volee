@@ -550,7 +550,9 @@ by this record: they are named so that the trial can try them.
   fresh agent: none that was already in the mission takes it. It starts as any proposed
   action, when the person or the lead above starts it, and the client then launches the
   new worker (ADR 0015 is unchanged). The daemon starts nobody, and the agent that was
-  stuck is never stopped: it is free for another action.
+  stuck is never stopped: it is free for another action. Any other new agent of a mission
+  has the one it takes over from released first, so that it works in the worktree of the
+  mission; this one does not, and gets a worktree of its own.
 - The setting decides. `never`: the action is marked, and nothing is proposed. `propose`:
   an advice of section 4, said when that agent rests, whose yes adds the proposed action.
   `look_after`, set apart by its name: the proposed action is added without the advice,
