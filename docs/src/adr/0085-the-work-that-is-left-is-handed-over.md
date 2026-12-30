@@ -77,6 +77,13 @@ action, and so is the only other open mission of the repository. Two sure missio
 several candidates, are named and none is chosen. By itself, volee reads the state of
 the agent again right before it writes, as the yes of an advice does.
 
+**Never on to a third mission.** What an agent handed over to a mission delivers there
+is in the branch of that mission, beyond its base: it is not work that the agent in the
+folder of that mission left. So while a mission holds an agent that was handed over to
+it, volee neither proposes nor does a hand over of the agent that sits in its folder: a
+real run showed the advice "B ends ... C can take it" right after A was handed over to
+B. The person's own command stays allowed.
+
 **What the action says.** The action added to the other mission names who really handed
 over: the person, the lead by its session, or volee by the setting; never the person for
 what somebody else did. It is given at rest and on purpose without a wake, so it is not
