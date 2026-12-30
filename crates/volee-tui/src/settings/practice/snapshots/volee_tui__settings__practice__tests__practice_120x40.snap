@@ -12,21 +12,21 @@ expression: "screen(&mut app, width, height)"
 │   ▣ ║  ▸ what volee does            ‹ looks after ›   chosen here │                                            ║     ┃
 │   ▣ ║                                                             │ It does what costs you nothing, and tells  ║     ┃
 │     ║  THE PRACTICES ──────────────────────────────────────────── │ you in the Journal with how to undo it.    ║     ┃
-│ ▾ ON║    a heavy session              does it          everything │                                            ║s ─┐ ┃
-│   ⠋ ║    a model by kind of task      does it          everything │ Example: A report that asks nothing waits  ║   │ ┃
-│   ○ ║    quiet reports                nothing   apart, everything │ for your lead's next turn instead of       ║   │ ┃
-│     ║    agents at once               does it          everything │ waking it.                                 ║   │ ┃
-│     ║    two agents on one file       always    protects the work │                                            ║   │ ┃
-│     ║    a coordinator for one wor…   proposes         everything │ Whatever you choose, volee never deletes   ║───┘ ┃
-│     ║    automatic merge              proposes         everything │ work, merges on red or publishes without   ║n ━┓ ┃
-│     ║    old guessed waits            does it          everything │ your yes.                                  ║8% ┃ ┃
-│     ║    close a finished mission     proposes         everything │                                            ║━━━┛ ┃
-│     ║    an agent that is stuck       proposes         everything │ The narrowest wins: a mission, then its    ║min  ┃
-│     ║    share the machine            proposes         everything │ project, then everything. A practice you   ║min  ┃
-│     ║    the work that is left        nothing          everything │ set apart on its line wins over all        ║min  ┃
-│     ║                                                             │ three.                                     ║n ─╮ ┃
-│     ║  NO LONGER SAID ─────────────────────────────────────────── │                                            ║   │ ┃
-╰─ ? k║    a heavy session              builder       refused twice │                                            ║   │ ┃
+│ ▾ ON║    a heavy session              does it          everything │ What changes how you work is proposed,     ║s ─┐ ┃
+│   ⠋ ║    a model by kind of task      at a launch      everything │ unless you set it apart.                   ║   │ ┃
+│   ○ ║    quiet reports                nothing   apart, everything │                                            ║   │ ┃
+│     ║    agents at once               at a launch      everything │ Example: A report that asks nothing waits  ║   │ ┃
+│     ║    two agents on one file       always    protects the work │ for your lead's next turn instead of       ║   │ ┃
+│     ║    a coordinator when needed    proposes         everything │ waking it.                                 ║───┘ ┃
+│     ║    automatic merge              proposes         everything │                                            ║n ━┓ ┃
+│     ║    old guessed waits            does it          everything │ Whatever you choose, volee never deletes   ║8% ┃ ┃
+│     ║    close a finished mission     proposes         everything │ work, merges on red or publishes without   ║━━━┛ ┃
+│     ║    an agent that is stuck       proposes         everything │ your yes.                                  ║min  ┃
+│     ║    share the machine            proposes         everything │                                            ║min  ┃
+│     ║    the work that is left        nothing          everything │ The narrowest wins: a mission, then its    ║min  ┃
+│     ║                                                             │ project, then everything. A practice you   ║n ─╮ ┃
+│     ║  NO LONGER SAID ─────────────────────────────────────────── │ set apart on its line wins over all        ║   │ ┃
+╰─ ? k║    a heavy session              builder       refused twice │ three.                                     ║   │ ┃
 ╭─ api║                                                             │                                            ║   │ ┃
 │ ◉ pe║                                                             │                                            ║   │ ┃
 │ Wait║                                                             │                                            ║───╯ ┃

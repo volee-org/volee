@@ -409,7 +409,8 @@ impl Practices {
         if let Some(name) = practice {
             match rule::find(name) {
                 None => return acted(false, format!("volee knows no practice named {name}")),
-                Some(known) if !known.is_shown() => {
+                // Taking away a position stored for one stays allowed.
+                Some(known) if !known.is_shown() && position.is_some() => {
                     return acted(false, rule::not_in_this_version(name));
                 }
                 Some(known) if !known.is_chosen() => {
@@ -892,8 +893,9 @@ mod tests {
         let bench = Bench::new();
         let practices = bench.practices(&[]);
         for name in NOT_IN_THIS_VERSION {
-            for position in [Some(Position::LookAfter), Some(Position::Never), None] {
-                let done = practices.set(&set(Scope::All, Some(name), position), By::Command);
+            for position in [Position::LookAfter, Position::Propose, Position::Never] {
+                let asked = set(Scope::All, Some(name), Some(position));
+                let done = practices.set(&asked, By::Command);
                 assert!(!done.ok, "{name}");
                 assert!(done.message.contains("not in this version"), "{done:?}");
             }
@@ -929,6 +931,11 @@ mod tests {
         assert!(practices.set(&other, By::Command).ok);
         let after = std::fs::read_to_string(bench.dir.path().join("settings.json")).unwrap();
         assert!(after.contains("quota_stop"), "{after}");
+        // And the person may take away what was stored for one.
+        let away = set(Scope::All, Some("quota_stop"), None);
+        assert!(practices.set(&away, By::Command).ok);
+        let after = std::fs::read_to_string(bench.dir.path().join("settings.json")).unwrap();
+        assert!(!after.contains("quota_stop"), "{after}");
     }
 
     #[test]

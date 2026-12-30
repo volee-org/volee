@@ -13,7 +13,7 @@ expression: "screen(&mut app, width, height)"
 ┃║    quiet reports                nothing                        not chosen  ║┃
 ┃║    agents at once               nothing                        not chosen  ║┃
 ┃║    two agents on one file       always                  protects the work  ║┃
-┃║    a coordinator for one wor…   nothing                        not chosen  ║┃
+┃║    a coordinator when needed    nothing                        not chosen  ║┃
 ┃║    automatic merge              nothing                        not chosen  ║┃
 ┃║──────────────────────────────────────────────────────────────── ▾ 5 more ──║┃
 ┃║  Not chosen yet: volee does and says nothing new until you choose.         ║┃

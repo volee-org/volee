@@ -15,18 +15,18 @@ expression: "screen(&mut app, width, height)"
 │ ▾ ON THEIR OWN ───────────║  FOR EVERYTHING ───────────────────────────────────────────────── │ what volee does by itself, for everything                      ║                           ┃
 │   ⠋ nightly-deps          ║  ▸ what volee does            ‹ looks after ›         chosen here │                                                                ║                           ┃
 │   ○ try-ratatui           ║                                                                   │ It does what costs you nothing, and tells you in the Journal   ║                           ┃
-│                           ║  THE PRACTICES ────────────────────────────────────────────────── │ with how to undo it.                                           ║                           ┃
-│                           ║    a heavy session              does it                everything │                                                                ║                           ┃
-│                           ║    a model by kind of task      does it                everything │ Example: A report that asks nothing waits for your lead's      ║rders ━ ▷1 ◉ permission ━┓ ┃
-│                           ║    quiet reports                nothing         apart, everything │ next turn instead of waking it.                                ║18 ↑3                    ┃ ┃
-│                           ║    agents at once               does it                everything │                                                                ║ the orders API behind … ┃ ┃
-│                           ║    two agents on one file       always          protects the work │ Whatever you choose, volee never deletes work, merges on red   ║rders                    ┃ ┃
-│                           ║    a coordinator for one wor…   proposes               everything │ or publishes without your yes.                                 ║▰▱▱▱▱▱ 38%               ┃ ┃
-│                           ║    automatic merge              proposes               everything │                                                                ║.5                       ┃ ┃
-│                           ║    old guessed waits            does it                everything │ The narrowest wins: a mission, then its project, then          ║m · M answer · o detail ━┛ ┃
-│                           ║    close a finished mission     proposes               everything │ everything. A practice you set apart on its line wins over     ║ totals             2 min  ┃
-│                           ║    an agent that is stuck       proposes               everything │ all three.                                                     ║h the build         4 min  ┃
-│                           ║    share the machine            proposes               everything │                                                                ║o test --workspace  5 min  ┃
+│                           ║  THE PRACTICES ────────────────────────────────────────────────── │ with how to undo it. What changes how you work is proposed,    ║                           ┃
+│                           ║    a heavy session              does it                everything │ unless you set it apart.                                       ║                           ┃
+│                           ║    a model by kind of task      at a launch            everything │                                                                ║rders ━ ▷1 ◉ permission ━┓ ┃
+│                           ║    quiet reports                nothing         apart, everything │ Example: A report that asks nothing waits for your lead's      ║18 ↑3                    ┃ ┃
+│                           ║    agents at once               at a launch            everything │ next turn instead of waking it.                                ║ the orders API behind … ┃ ┃
+│                           ║    two agents on one file       always          protects the work │                                                                ║rders                    ┃ ┃
+│                           ║    a coordinator when needed    proposes               everything │ Whatever you choose, volee never deletes work, merges on red   ║▰▱▱▱▱▱ 38%               ┃ ┃
+│                           ║    automatic merge              proposes               everything │ or publishes without your yes.                                 ║.5                       ┃ ┃
+│                           ║    old guessed waits            does it                everything │                                                                ║m · M answer · o detail ━┛ ┃
+│                           ║    close a finished mission     proposes               everything │ The narrowest wins: a mission, then its project, then          ║ totals             2 min  ┃
+│                           ║    an agent that is stuck       proposes               everything │ everything. A practice you set apart on its line wins over     ║h the build         4 min  ┃
+│                           ║    share the machine            proposes               everything │ all three.                                                     ║o test --workspace  5 min  ┃
 │                           ║    the work that is left        nothing                everything │                                                                ║                           ┃
 │                           ║                                                                   │                                                                ║api ──────── ✓ finished ─╮ ┃
 │                           ║  NO LONGER SAID ───────────────────────────────────────────────── │                                                                ║ ↑1                      │ ┃

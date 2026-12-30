@@ -15,7 +15,7 @@ expression: "screen(&mut app, width, height)"
 │ ▾ ON THEIR OWN ────║                                                                            ║────── ◉ 1 waits ─┐ ┃
 │   ⠋ nightly-deps   ║    volee looks after it                                                    ║hing per cart     │ ┃
 │   ○ try-ratatui    ║      It does what costs you nothing, and tells you in the Journal with     ║ · 1 working      │ ┃
-│                    ║      how to undo it.                                                       ║ shop-web         │ ┃
+│                    ║      how to undo it. What changes how you work is proposed, unless you…    ║ shop-web         │ ┃
 │                    ║      e.g. A report that asks nothing waits for your lead's next turn       ║                  │ ┃
 │                    ║      instead of waking it.                                                 ║──────────────────┘ ┃
 │                    ║                                                                            ║ ▷1 ◉ permission ━┓ ┃

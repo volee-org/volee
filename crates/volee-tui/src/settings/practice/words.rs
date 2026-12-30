@@ -27,7 +27,8 @@ pub(crate) const UPDATED: &str =
 pub(crate) const fn position(position: Position) -> (&'static str, &'static str) {
     match position {
         Position::LookAfter => (
-            "It does what costs you nothing, and tells you in the Journal with how to undo it.",
+            "It does what costs you nothing, and tells you in the Journal with how to undo \
+             it. What changes how you work is proposed, unless you set it apart.",
             "A report that asks nothing waits for your lead's next turn instead of waking it.",
         ),
         Position::Propose => (
@@ -64,6 +65,12 @@ pub(crate) fn only_by_the_command(name: &str) -> Option<&'static str> {
         .then_some(volee_proto::hand::WHY_ONLY_BY_THE_COMMAND)
 }
 
+/// Whether `name` is read only at a launch, where it fills in or says one
+/// line: "volee looks after it" and "volee proposes" then do the same.
+pub(crate) fn at_a_launch(name: &str) -> bool {
+    name == MODEL_BY_TASK || name == AGENTS_AT_ONCE
+}
+
 /// Why volee asks first for `name` whatever its position, when it does: the
 /// sentence of the constant that says so, shown as it is.
 pub(crate) fn asks_first(name: &str) -> Option<&'static str> {
@@ -93,31 +100,32 @@ pub(crate) fn of(name: &str) -> Option<Words> {
             "a heavy session",
             "A long conversation is sent whole with every message. Past a size, a fresh agent \
              costs less.",
-            "When Claude Code compacts a session, volee names what the summary must keep and \
-             gives the agent back its role, its mission and the action in hand. A fresh agent is \
-             only proposed.",
-            "\"builder weighs 260k: start the next action in a fresh agent? y yes  n not now  a \
-             always\"",
+            "When a lead is heavy and rests with its cache warm, volee asks it once, late \
+             in its rest, to write its notes. The fresh conversation itself waits for your \
+             yes.",
+            "\"builder's conversation is 260k: each turn reads all of it again. Give it a \
+             fresh conversation? y yes  n not now  a always\"",
             "Nothing is done or said. The size stays on the card.",
         ),
         MODEL_BY_TASK => words(
             "a model by kind of task",
             "At launch, the model and the effort follow the kind of task, and the reason is \
              printed. Neither is changed in the middle of a task to save.",
-            "A launch picks them: a small fix starts on a small model, a design on a large one. \
-             The one you name always wins.",
-            "The launch shows what it would pick and why: \"a small fix: start it on the small \
-             model? y yes  n your default\"",
-            "Every launch uses your own default.",
+            "A launch fills in the model and the effort from the words of the task and says \
+             why: a small fix starts on a small model, a design on a large one. The one you \
+             name always wins, and d keeps your own.",
+            "The same as when volee looks after it: the launch fills in the model and the \
+             effort from the task and says why, and d keeps your own.",
+            "A launch of a worker or a coordinator uses your own default.",
         ),
         QUIET_REPORTS => words(
             "quiet reports",
             "A report wakes the agent above, which then sends its whole context again.",
-            "A report that asks nothing waits for the next turn of the agent above, and the \
-             reports of 5 minutes go together. One that needs it wakes it. A held report is \
-             shown, and one key sends it.",
-            "\"3 reports woke lead in 5 minutes: hold those that ask nothing? y yes  n not now  \
-             a always\"",
+            "A report that asks nothing waits for the next turn of the agent above and goes \
+             with it. One that needs it wakes it. A held report is shown, and volee report \
+             now sends it.",
+            "\"a report woke lead for nothing: 80k tokens\": nothing is left to do for that \
+             one, a always holds the next ones that ask nothing, n not now.",
             "Reports leave as they did before.",
         ),
         CHECK_IN_BRIEF => words(
@@ -179,25 +187,21 @@ pub(crate) fn of(name: &str) -> Option<Words> {
             "",
         ),
         COORDINATOR_WORTH => words(
-            "a coordinator for one worker",
-            "A coordinator adds about seven tenths to the cost of a single worker, and about a \
-             third to that of two, by what was measured on few missions. What it brings beyond \
-             tokens is in no figure.",
-            "A mission of one worker starts its worker under the lead. When such a mission \
-             grows, the interface or the command that launches the agent starts a fresh \
-             coordinator above them, and nobody is stopped. With no interface open nothing \
-             starts: it stays a proposal.",
-            "At launch: \"one worker: start it under the lead instead? y yes  n as asked\". The \
-             launch goes on as asked on any answer but yes. When a second agent joins and both \
-             tasks name the same file, or one names the action of the other, or a third agent \
-             joins: \"2 agents and no coordinator: the tasks of cart and totals both name \
-             src/cart.rs\", and yes starts a fresh coordinator above them.",
+            "a coordinator when needed",
+            "A coordinator adds about a third to the cost of two workers, and about a \
+             quarter from three. What it brings beyond tokens is in no figure.",
+            "When a second agent joins a mission and both tasks name the same file, or one \
+             names the action of the other, or a third agent joins, a fresh coordinator \
+             above them is proposed. It starts only on your yes, and nobody is stopped.",
+            "\"2 agents and no coordinator: the tasks of cart and totals both name \
+             src/cart.rs. Start a fresh coordinator above them? y yes  n not now  a \
+             always\"",
             "Nothing is said.",
         ),
         STUCK_AGENT => words(
             "an agent that is stuck",
-            "After two failed tries on the same problem an agent stops and says it (volee done \
-             --stuck). A third way in the same conversation carries the two that failed.",
+            "After two failed tries on the same problem, its brief asks an agent to stop \
+             and say it (volee done --stuck), not to try a third way.",
             "An action for a fresh agent is proposed in the mission, with the lines of the one \
              that was stuck. It starts only when you start it, and nobody is stopped.",
             "When that agent rests: \"builder is stuck on action 3 after two tries: propose a \
@@ -229,21 +233,22 @@ pub(crate) fn of(name: &str) -> Option<Words> {
         },
         SHARE_MACHINE => Words {
             limit: Some(
-                "This spares the disk and sets who starts first: it saves no minutes, since one \
-                 whole run already fills the processors. volee counts the runs its hooks hear \
-                 (at least that many run), never a load average. It delays, refuses and stops \
-                 no command: only the next action of a mission waits, 15 min at most, and U \
-                 lets it go. Who goes first is share.first in config.lua: nobody (all go on \
-                 together when a run ends), by_hand (you say who, with U) or nearest (the \
-                 mission with the fewest actions left, a rule of thumb, not a measure).",
+                "This spares the disk and sets who starts first: it saves no minutes. volee \
+             counts the runs its hooks hear (at least that many run), never a load average. \
+             It delays, refuses and stops no command: only the next action of a mission \
+             waits, 15 min at most, and U lets it go. Who goes first is share.first in \
+             config.lua: nobody (all go on together when a run ends), by_hand (you say who, \
+             with U) or nearest (the mission with the fewest actions left, a rule of thumb, \
+             not a measure).",
             ),
             ..words(
                 "share the machine",
                 "Several whole test runs at once share the processors and the disk. From two, \
                  the top line says how many volee sees, for everybody.",
                 "While at least 2 whole test runs are seen (share.at_once), the next action of \
-                 a mission waits. Its line says why and since when, U lets it go, and it goes \
-                 on by itself when a run ends and after 15 min at most. The Journal says both.",
+             a mission waits. Its line says why and since when, U lets it go, and it goes \
+             on after 15 min at most. When a run ends it goes on as share.first says. The \
+             Journal says both.",
                 "\"cart started its next action among at least 2 whole test runs at once: hold \
                  the next ones? y yes  n not now  a always\"",
                 "Nothing is held and nothing is advised. The count stays on the top line.",
@@ -257,12 +262,12 @@ pub(crate) fn of(name: &str) -> Option<Words> {
             ),
             ..words(
                 "automatic merge",
-                "Finished work whose checks all pass is merged without a key. It is done only \
-                 where you set it apart, project by project.",
+                "Finished work whose checks all pass is merged without a key, where you set it \
+             apart, project by project, or where rules.lua lists the project.",
                 "Finished work that passes is merged by itself, and the Journal says it.",
-                "Finished work waits for you, and m merges it.",
-                "Finished work waits for you, and m merges it. volee never offers to do it by \
-                 itself.",
+                "Finished work that passes is offered: your yes merges it, and m still does.",
+                "Finished work waits for you, and m merges it. A project that rules.lua lists \
+                 keeps its automatic merge until you choose for that project.",
             )
         },
         OLD_GUESSED_WAITS => Words {
@@ -331,6 +336,10 @@ pub(crate) fn short(practice: &Practice, verdict: Verdict) -> &'static str {
     if verdict == Verdict::Do && asks_first(practice.name).is_some() {
         return "proposes";
     }
+    // What only a launch says, the same under both positions.
+    if at_a_launch(practice.name) && verdict != Verdict::Nothing {
+        return "at a launch";
+    }
     match (practice.class, verdict) {
         (Class::Forced, _) => "always",
         (Class::Fact, _) => "shown",
@@ -387,6 +396,12 @@ mod tests {
         assert_eq!(short(grows, Verdict::Propose), "proposes");
         assert_eq!(short(grows, Verdict::Nothing), "nothing");
         assert_eq!(short(find(AUTO_MERGE).unwrap(), Verdict::Do), "does it");
+        for name in [MODEL_BY_TASK, AGENTS_AT_ONCE] {
+            let practice = find(name).unwrap();
+            assert_eq!(short(practice, Verdict::Do), "at a launch");
+            assert_eq!(short(practice, Verdict::Propose), "at a launch");
+            assert_eq!(short(practice, Verdict::Nothing), "nothing");
+        }
     }
 
     /// While a hand over needs a yes, its row shows the sentence of the

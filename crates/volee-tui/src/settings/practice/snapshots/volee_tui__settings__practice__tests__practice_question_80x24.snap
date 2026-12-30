@@ -12,7 +12,7 @@ expression: "screen(&mut app, width, height)"
 ┃║                                                                            ║┃
 ┃║    volee looks after it                                                    ║┃
 ┃║      It does what costs you nothing, and tells you in the Journal with     ║┃
-┃║      how to undo it.                                                       ║┃
+┃║      how to undo it. What changes how you work is proposed, unless you…    ║┃
 ┃║  ▸ volee proposes                                                          ║┃
 ┃║      It does nothing by itself: it advises at a calm moment, and one key   ║┃
 ┃║      does it.                                                              ║┃

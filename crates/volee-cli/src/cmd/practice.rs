@@ -94,6 +94,16 @@ fn lines(view: &View, scope: &Scope) -> Vec<String> {
             {
                 "proposes"
             }
+            // What only a launch reads does the same under both positions.
+            Verdict::Do | Verdict::Propose
+                if [
+                    volee_core::practice::MODEL_BY_TASK,
+                    volee_core::practice::AGENTS_AT_ONCE,
+                ]
+                .contains(&practice.name) =>
+            {
+                "at a launch"
+            }
             Verdict::Do => "does it",
             Verdict::Propose => "proposes",
             Verdict::Nothing => "nothing",
@@ -103,11 +113,11 @@ fn lines(view: &View, scope: &Scope) -> Vec<String> {
             && volee_proto::hand::ONLY_BY_THE_COMMAND;
         if off {
             let why = volee_proto::hand::WHY_ONLY_BY_THE_COMMAND;
-            lines.push(format!("  {:<20} {:<9} {why}", practice.name, "nothing"));
+            lines.push(format!("  {:<20} {:<12} {why}", practice.name, "nothing"));
             continue;
         }
         lines.push(format!(
-            "  {:<20} {does:<9} {}",
+            "  {:<20} {does:<12} {}",
             practice.name,
             stance.because()
         ));

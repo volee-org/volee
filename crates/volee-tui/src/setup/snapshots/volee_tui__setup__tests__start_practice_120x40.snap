@@ -10,6 +10,7 @@ expression: "screen(&mut app, width, height)"
             ┃                                                                                              ┃
             ┃    volee looks after it                                                                      ┃
             ┃      It does what costs you nothing, and tells you in the Journal with how to undo it.       ┃
+            ┃      What changes how you work is proposed, unless you set it apart.                         ┃
             ┃      e.g. A report that asks nothing waits for your lead's next turn instead of waking       ┃
             ┃      it.                                                                                     ┃
             ┃                                                                                              ┃
@@ -24,7 +25,6 @@ expression: "screen(&mut app, width, height)"
             ┃  Whatever you choose, volee never deletes work, merges on red or publishes without your      ┃
             ┃  yes.                                                                                        ┃
             ┃  You change it in the settings (,), for everything, a project or a mission.                  ┃
-            ┃                                                                                              ┃
             ┃                                                                                              ┃
             ┃                                                                                              ┃
             ┃                                                                                              ┃

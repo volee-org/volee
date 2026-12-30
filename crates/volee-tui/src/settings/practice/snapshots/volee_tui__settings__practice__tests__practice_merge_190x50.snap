@@ -14,19 +14,19 @@ expression: "screen(&mut app, width, height)"
 │                           ║                                                                   │                                                                ║                           ┃
 │ ▾ ON THEIR OWN ───────────║  FOR EVERYTHING ───────────────────────────────────────────────── │ automatic merge                                                ║                           ┃
 │   ⠋ nightly-deps          ║    what volee does              looks after           chosen here │                                                                ║                           ┃
-│   ○ try-ratatui           ║                                                                   │ Finished work whose checks all pass is merged without a key.   ║                           ┃
-│                           ║  THE PRACTICES ────────────────────────────────────────────────── │ It is done only where you set it apart, project by project.    ║                           ┃
-│                           ║    a heavy session              does it                everything │                                                                ║                           ┃
-│                           ║    a model by kind of task      does it                everything │ Here: Finished work waits for you, and m merges it.            ║rders ━ ▷1 ◉ permission ━┓ ┃
-│                           ║    quiet reports                nothing         apart, everything │                                                                ║18 ↑3                    ┃ ┃
-│                           ║    agents at once               does it                everything │ Why: chosen for everything, in volee.                          ║ the orders API behind … ┃ ┃
+│   ○ try-ratatui           ║                                                                   │ Finished work whose checks all pass is merged without a key,   ║                           ┃
+│                           ║  THE PRACTICES ────────────────────────────────────────────────── │ where you set it apart, project by project, or where           ║                           ┃
+│                           ║    a heavy session              does it                everything │ rules.lua lists the project.                                   ║                           ┃
+│                           ║    a model by kind of task      at a launch            everything │                                                                ║rders ━ ▷1 ◉ permission ━┓ ┃
+│                           ║    quiet reports                nothing         apart, everything │ Here: Finished work that passes is offered: your yes merges    ║18 ↑3                    ┃ ┃
+│                           ║    agents at once               at a launch            everything │ it, and m still does.                                          ║ the orders API behind … ┃ ┃
 │                           ║    two agents on one file       always          protects the work │                                                                ║rders                    ┃ ┃
-│                           ║    a coordinator for one wor…   proposes               everything │ Its limit: a check registered more than a minute after all     ║▰▱▱▱▱▱ 38%               ┃ ┃
-│                           ║  ▸ automatic merge            ‹ proposes ›             everything │ the others passed is not waited for, unless GitHub requires    ║.5                       ┃ ┃
-│                           ║    old guessed waits            does it                everything │ it. Never while a check is red or unknown, and never work      ║m · M answer · o detail ━┛ ┃
-│                           ║    close a finished mission     proposes               everything │ that a rule marks as risky.                                    ║ totals             2 min  ┃
-│                           ║    an agent that is stuck       proposes               everything │                                                                ║h the build         4 min  ┃
-│                           ║    share the machine            proposes               everything │                                                                ║o test --workspace  5 min  ┃
+│                           ║    a coordinator when needed    proposes               everything │ Why: chosen for everything, in volee.                          ║▰▱▱▱▱▱ 38%               ┃ ┃
+│                           ║  ▸ automatic merge            ‹ proposes ›             everything │                                                                ║.5                       ┃ ┃
+│                           ║    old guessed waits            does it                everything │ Its limit: a check registered more than a minute after all     ║m · M answer · o detail ━┛ ┃
+│                           ║    close a finished mission     proposes               everything │ the others passed is not waited for, unless GitHub requires    ║ totals             2 min  ┃
+│                           ║    an agent that is stuck       proposes               everything │ it. Never while a check is red or unknown, and never work      ║h the build         4 min  ┃
+│                           ║    share the machine            proposes               everything │ that a rule marks as risky.                                    ║o test --workspace  5 min  ┃
 │                           ║    the work that is left        nothing                everything │                                                                ║                           ┃
 │                           ║                                                                   │                                                                ║api ──────── ✓ finished ─╮ ┃
 │                           ║  NO LONGER SAID ───────────────────────────────────────────────── │                                                                ║ ↑1                      │ ┃

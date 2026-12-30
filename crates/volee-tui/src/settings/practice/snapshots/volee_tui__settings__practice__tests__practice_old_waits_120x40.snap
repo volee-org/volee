@@ -13,11 +13,11 @@ expression: "screen(&mut app, width, height)"
 │   ▣ ║                                                             │ volee reads in the last words of an agent  ║     ┃
 │     ║  THE PRACTICES ──────────────────────────────────────────── │ that it seems to wait for you. It is a     ║     ┃
 │ ▾ ON║    a heavy session              does it          everything │ guess, and old ones pile up in front of    ║s ─┐ ┃
-│   ⠋ ║    a model by kind of task      does it          everything │ you.                                       ║   │ ┃
+│   ⠋ ║    a model by kind of task      at a launch      everything │ you.                                       ║   │ ┃
 │   ○ ║    quiet reports                nothing   apart, everything │                                            ║   │ ┃
-│     ║    agents at once               does it          everything │ Here: A guess older than 24 h is set       ║   │ ┃
+│     ║    agents at once               at a launch      everything │ Here: A guess older than 24 h is set       ║   │ ┃
 │     ║    two agents on one file       always    protects the work │ aside, and the Journal says it with how    ║   │ ┃
-│     ║    a coordinator for one wor…   proposes         everything │ to get it back.                            ║───┘ ┃
+│     ║    a coordinator when needed    proposes         everything │ to get it back.                            ║───┘ ┃
 │     ║    automatic merge              proposes         everything │                                            ║n ━┓ ┃
 │     ║  ▸ old guessed waits          ‹ does it ›        everything │ Why: chosen for everything, in volee.      ║8% ┃ ┃
 │     ║    close a finished mission     proposes         everything │                                            ║━━━┛ ┃
