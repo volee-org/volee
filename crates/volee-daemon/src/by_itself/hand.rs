@@ -106,8 +106,12 @@ fn settle_when(
 ) -> Came {
     // Taken back once: the person said no, and the command stays theirs. And
     // finished work with nowhere else to go is to merge, as always.
-    let out =
-        verdict == Verdict::Nothing || case.record.taken_back.is_some() || case.targets.is_empty();
+    // And what an agent handed over to its mission delivers there is not work
+    // that the one in the folder of that mission left: never proposed on.
+    let out = verdict == Verdict::Nothing
+        || case.record.taken_back.is_some()
+        || case.targets.is_empty()
+        || case.hosts;
     if out {
         return Came::Out;
     }
@@ -373,6 +377,7 @@ mod tests {
             },
             tip: "abc1234".to_owned(),
             targets,
+            hosts: false,
         }
     }
 
@@ -435,6 +440,19 @@ mod tests {
         let came = settle(&mut looked, &sure(), Verdict::Do, "volee", &mut hand);
         assert_eq!((came, asked), (Came::Offer, 0));
         assert!(looked.told.is_empty());
+    }
+
+    /// A mission that an agent was handed over to: what its branch has beyond
+    /// its base is what that agent delivers there, not work its own agent left.
+    /// It is neither proposed on to a third mission nor handed over alone.
+    #[test]
+    fn the_agent_in_the_folder_of_a_mission_that_took_one_in_is_not_looked_at() {
+        let mut host = sure();
+        host.hosts = true;
+        for verdict in [Verdict::Do, Verdict::Propose] {
+            let came = looks(&mut Looked::default(), &host, verdict);
+            assert_eq!(came, (Came::Out, Vec::new()), "{verdict:?}");
+        }
     }
 
     #[test]

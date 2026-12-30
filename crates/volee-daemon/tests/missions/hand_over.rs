@@ -508,3 +508,68 @@ async fn a_mission_that_only_has_what_was_delivered_is_not_sure_by_git() {
         "{said:?}"
     );
 }
+
+/// The sequence a real run met: an agent is handed over to a mission and
+/// delivers there. The branch of that mission then has a commit its base
+/// lacks, and its own agent sits in its folder: that is no work left, and no
+/// advice proposes to hand it over to a third mission. The third one, which
+/// holds work of its own, is still advised. Run as the advice test above.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs VOLEE_CLOSE_AFTER_SECS=1 in the environment of the test"]
+async fn work_handed_over_to_a_mission_is_not_proposed_on_to_a_third_one() {
+    let world = start().await;
+    world.practice(None, Position::Never).await;
+    let first = common::a_process();
+    world.launched("cart", None, first).await;
+    commit_in(&world, "cart").await;
+    says_done(&world, first, ("cart", 1)).await;
+    let other = common::a_process();
+    world.launched("pay", None, other).await;
+    says_done(&world, other, ("pay", 1)).await;
+    let said = hand(&world, "cart", Some("pay"), false).await;
+    assert!(said.ok, "{said:?}");
+    // It delivers there, and says so.
+    let pay = world.mission("pay", |m| m.actions.len() == 2).await;
+    git(
+        &pay.trees[0].folder,
+        &["merge", "-q", "--no-edit", "mission/cart"],
+    );
+    says_done(&world, first, ("pay", 2)).await;
+    // A third mission holds work of its own.
+    let third = common::a_process();
+    world.launched("ship", None, third).await;
+    let ship = world.mission("ship", |m| !m.trees.is_empty()).await;
+    commit(&ship.trees[0].folder, "ship.rs", "1\n");
+    says_done(&world, third, ("ship", 1)).await;
+    world.practice(Some("hand_over"), Position::Propose).await;
+    // Every advice said in the next looks, the person answering "not now" to each.
+    // With no change of the screen, the next look comes within a minute.
+    let mut seen: Vec<String> = Vec::new();
+    let mut after = 0;
+    for _ in 0..150 {
+        if seen.iter().any(|seen| seen.contains("ship ends")) {
+            after += 1;
+        }
+        if after > 12 {
+            break;
+        }
+        if let Some(advice) = world.advice(false).await {
+            if !seen.contains(&advice.seen) {
+                seen.push(advice.seen.clone());
+            }
+            let answer = practice::AnswerParams {
+                id: advice.id,
+                answer: practice::Answer::NotNow,
+            };
+            let _ = world.client.call::<PracticeAnswer>(answer).await.unwrap();
+        }
+    }
+    assert!(
+        seen.iter().any(|seen| seen.contains("ship ends")),
+        "{seen:?}"
+    );
+    assert!(
+        !seen.iter().any(|seen| seen.contains("pay ends")),
+        "{seen:?}"
+    );
+}

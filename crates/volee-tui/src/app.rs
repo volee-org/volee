@@ -1070,19 +1070,17 @@ impl App {
                 continue;
             }
             let called = self.mission_called(mission).to_owned();
-            let whose = if names.len() == 1 {
-                "Its work is"
+            // Only what is known here: why each stays is said in Worktrees.
+            let stay = if names.len() == 1 {
+                "its worktree stays"
             } else {
-                "Their work is"
+                "their worktrees stay"
             };
             self.hear(Report {
                 title: format!("{called} is closed"),
                 lines: vec![
-                    format!(
-                        "It left {}. {whose} not proven to be in its base.",
-                        names.join(", ")
-                    ),
-                    format!("Nothing is lost: W, under « left by {called} », until you decide."),
+                    format!("It left {}: {stay}.", names.join(", ")),
+                    format!("Nothing is lost: W, under « left by {called} », says why."),
                     "H has the mission and its result.".to_owned(),
                 ],
             });
