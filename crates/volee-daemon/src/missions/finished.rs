@@ -284,8 +284,17 @@ impl Finished {
 
 /// The words `volee` is run with to close `mission` when it is entirely over.
 /// `stops`: the agents of it that rest may be stopped.
-pub(crate) fn words(mission: &str, stops: bool, dry_run: bool) -> Vec<String> {
-    let mut words = vec!["mission", "close", mission, "--finished"];
+pub(crate) fn words(mission: &str, stops: bool, dry_run: bool, quiet_since: i64) -> Vec<String> {
+    let since = quiet_since.to_string();
+    // Whatever moved in it after volee judged it quiet is not stopped.
+    let mut words = vec![
+        "mission",
+        "close",
+        mission,
+        "--finished",
+        "--quiet-since",
+        &since,
+    ];
     if !stops {
         words.push("--stop-nobody");
     }
@@ -650,23 +659,32 @@ mod tests {
     #[test]
     fn the_command_is_the_close_of_the_person_and_never_removes_by_consent() {
         assert_eq!(
-            words("refunds", false, true),
+            words("refunds", false, true, 7),
             [
                 "mission",
                 "close",
                 "refunds",
                 "--finished",
+                "--quiet-since",
+                "7",
                 "--stop-nobody",
                 "--dry-run"
             ]
         );
         assert_eq!(
-            words("refunds", true, false),
-            ["mission", "close", "refunds", "--finished"]
+            words("refunds", true, false, 7),
+            [
+                "mission",
+                "close",
+                "refunds",
+                "--finished",
+                "--quiet-since",
+                "7"
+            ]
         );
         for stops in [true, false] {
             for dry_run in [true, false] {
-                let words = words("refunds", stops, dry_run);
+                let words = words("refunds", stops, dry_run, 7);
                 assert!(!words.iter().any(|word| word == "--remove"));
                 assert!(!words.iter().any(|word| word == "--frozen"));
                 assert!(!words.iter().any(|word| word == "--undone"));

@@ -1075,6 +1075,11 @@ enum MissionCommand {
         /// stopped.
         #[arg(long, requires = "finished")]
         stop_nobody: bool,
+        /// With `--finished`: when the mission was last seen to move, in
+        /// milliseconds since the Unix epoch. An agent that moved or was written
+        /// to since is not stopped. volee gives it.
+        #[arg(long, requires = "finished", value_name = "MILLISECONDS", hide = true)]
+        quiet_since: Option<i64>,
     },
 }
 
@@ -1283,9 +1288,11 @@ async fn mission(what: MissionCommand) -> anyhow::Result<()> {
             undone,
             finished,
             stop_nobody,
+            quiet_since,
         } => {
             let finished = finished.then_some(volee_tui::close::finished::Asked {
                 stops: !stop_nobody,
+                quiet_since,
             });
             let how = cmd::mission::How {
                 summary,

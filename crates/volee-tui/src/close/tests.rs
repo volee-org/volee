@@ -1871,7 +1871,10 @@ const OVER: Closing = Closing {
     by: None,
     frozen: false,
     undone: Vec::new(),
-    finished: Some(finished::Asked { stops: true }),
+    finished: Some(finished::Asked {
+        stops: true,
+        quiet_since: None,
+    }),
 };
 
 /// The plan took a while, and the person wrote to a worker meanwhile: the
