@@ -229,9 +229,10 @@ pub(super) enum Ran {
 }
 
 /// Runs the close of `mission` as the person's own command would.
-fn run(program: &Path, mission: &str, stops: bool, dry_run: bool) -> Ran {
+fn run(program: &Path, mission: &Finished, stops: bool, dry_run: bool) -> Ran {
+    let name = mission.name.as_str();
     let child = Command::new(program)
-        .args(finished::words(mission, stops, dry_run))
+        .args(finished::words(name, stops, dry_run, mission.since))
         // The daemon may have been started from the session of an agent: this
         // close is nobody's but the setting's.
         .env_remove("CLAUDE_CODE_SESSION_ID")
@@ -240,7 +241,7 @@ fn run(program: &Path, mission: &str, stops: bool, dry_run: bool) -> Ran {
         .stderr(Stdio::piped())
         .spawn();
     match child {
-        Ok(child) => follow(child, CLOSE_MAY_TAKE, cuts(dry_run), mission),
+        Ok(child) => follow(child, CLOSE_MAY_TAKE, cuts(dry_run), name),
         Err(error) => Ran::Said(Err(vec![format!(
             "volee could not run its own close: {error}"
         )])),
@@ -386,7 +387,7 @@ impl Service {
             seen.insert(mission.name.clone());
             let by_itself = verdict == Verdict::Do;
             let mut looked = self.looked(&mission.name);
-            let mut close = |stops, dry_run| run(program, &mission.name, stops, dry_run);
+            let mut close = |stops, dry_run| run(program, &mission, stops, dry_run);
             match settle(&mut looked, &mission, by_itself, (now, after), &mut close) {
                 Came::Nothing => {}
                 Came::Closed(said) => self.note_close(&mission, true, &said),
@@ -452,19 +453,37 @@ impl Service {
     }
 }
 
+/// Why a finished mission may be closed, and what the person has to judge
+/// first: they are the one who does.
+pub(super) fn ready(mission: &Finished) -> String {
+    let mut said =
+        vec!["nothing moved in it since, and all it holds is proven in its base".to_owned()];
+    said.extend(mission.forgot.iter().map(|name| {
+        format!(
+            "{name} seemed to wait for you, and volee set that aside by itself: nobody looked \
+             at it (`volee waits --back {name}` shows it again)"
+        )
+    }));
+    if mission.proposed > 0 {
+        let steps = mission.proposed;
+        said.push(format!("{steps} step(s) proposed in it were not started"));
+    }
+    said.join(". ")
+}
+
 /// The advice of a finished mission: its yes closes it, or it says why it stays.
 fn offer_close(mission: &Finished, program: &Path, key: &str, would: Said) -> Offer {
-    let (name, program) = (mission.name.clone(), program.to_path_buf());
+    let (judged, program) = (mission.clone(), program.to_path_buf());
     let (seen, why, event, yes) = match would {
         Ok(report) => (
             format!("{} is finished: every action is done", mission.called),
-            "nothing moved in it since, and all it holds is proven in its base".to_owned(),
+            ready(mission),
             format!("{key}/ready"),
             Some((
                 format!("closes it now. {}", report.join(" ")),
                 Arc::new(move || {
                     // Read again by the close itself, right before it acts.
-                    match run(&program, &name, true, false) {
+                    match run(&program, &judged, true, false) {
                         Ran::Said(report) => report
                             .map(|lines| lines.join(" "))
                             .map_err(|why| why.join(" ")),
@@ -495,6 +514,8 @@ fn offer_close(mission: &Finished, program: &Path, key: &str, would: Said) -> Of
         // project volee does not know, which proposes at most.
         project: Some(mission.filed().to_owned()).filter(|name| !name.is_empty() && mission.sure),
         mission: Some(mission.name.clone()),
+        // The setting is asked for the advice as it was for the mission.
+        projects: Some((mission.projects.clone(), mission.sure)),
         seen,
         why,
         cost: 0,
@@ -698,6 +719,26 @@ mod tests {
     }
 
     #[test]
+    fn the_advice_names_what_the_person_has_to_judge_before_their_yes() {
+        let plain = ready(&mission());
+        assert_eq!(
+            plain,
+            "nothing moved in it since, and all it holds is proven in its base"
+        );
+        let mut open = mission();
+        open.forgot = vec!["wren".to_owned()];
+        open.proposed = 2;
+        let said = ready(&open);
+        assert!(said.starts_with(&plain), "{said}");
+        assert!(said.contains("wren seemed to wait for you"), "{said}");
+        assert!(said.contains("`volee waits --back wren`"), "{said}");
+        assert!(
+            said.contains("2 step(s) proposed in it were not started"),
+            "{said}"
+        );
+    }
+
+    #[test]
     fn a_refusal_is_written_once_and_asked_again_ever_more_rarely() {
         let mut looked = Looked::default();
         let (mut written, mut runs) = (0, 0);
@@ -799,7 +840,15 @@ mod tests {
     fn by_itself_the_close_asks_only_for_what_is_entirely_over() {
         // The agents that rest may be stopped; which ones is judged by the close.
         assert!(std::hint::black_box(STOPS_AT_REST_BY_ITSELF));
-        let words = finished::words("refunds", STOPS_AT_REST_BY_ITSELF, false);
-        assert_eq!(words, ["mission", "close", "refunds", "--finished"]);
+        let words = finished::words("refunds", STOPS_AT_REST_BY_ITSELF, false, 42);
+        let quiet = [
+            "mission",
+            "close",
+            "refunds",
+            "--finished",
+            "--quiet-since",
+            "42",
+        ];
+        assert_eq!(words, quiet);
     }
 }

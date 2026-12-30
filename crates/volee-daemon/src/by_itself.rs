@@ -264,6 +264,7 @@ impl Service {
             agent: None,
             project: old.project.clone(),
             mission: old.mission.clone(),
+            projects: None,
             seen: format!("{} seems to wait for you for {lasted}", old.name),
             why: format!(
                 "volee only guessed it from its last words, more than {} ago, and it still \

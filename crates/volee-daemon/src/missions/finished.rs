@@ -15,7 +15,7 @@ use volee_core::practice::{Project, Scope};
 use volee_proto::letters::LetterState;
 use volee_proto::mission::{display_name, holds_open, parts};
 use volee_proto::notice::NoticeState;
-use volee_proto::ui::{MissionCard, Snapshot, UiAgent};
+use volee_proto::ui::{MissionCard, Place, Snapshot, UiAgent};
 use volee_proto::work::{self, Action, Step, VersionCard};
 
 /// `close_after`: how long a mission must stay finished, counted from the last
@@ -87,6 +87,8 @@ pub(crate) enum NotYet {
     Written(String),
     /// A report on its agents waits for an agent of it.
     Unread(String),
+    /// It was given a coordinator (ADR 0084), which is not seen yet.
+    Awaited,
     /// Something changed in it less than `close_after` ago: this many
     /// milliseconds are left.
     Recent(i64),
@@ -105,6 +107,7 @@ impl NotYet {
             Self::Waits(name) => format!("{name} seems to wait for an answer"),
             Self::Written(name) => format!("a message for {name} is on its way"),
             Self::Unread(name) => format!("{name} did not read a report on its agents yet"),
+            Self::Awaited => "its coordinator was asked for and is not seen yet".to_owned(),
             Self::Recent(left) => format!(
                 "something changed in it a moment ago: {} s more of quiet",
                 left / 1000
@@ -148,6 +151,16 @@ pub(crate) fn judge(
         return Err(NotYet::Holds(line));
     }
     let agents = parts(snapshot, &mission.name);
+    // Given a coordinator that nobody sees yet (ADR 0084): it is on its way.
+    let coordinates = |agent: &UiAgent| {
+        agent.place == Place::Mission
+            && agent.mission.as_ref() == Some(&mission.name)
+            && agent.alive
+            && agent.ended.is_none()
+    };
+    if mission.grew_at.is_some() && !snapshot.agents.iter().any(coordinates) {
+        return Err(NotYet::Awaited);
+    }
     for agent in &agents {
         let session = &agent.session_id;
         let asks = (snapshot.decisions.iter()).any(|card| card.session_id == *session)
@@ -177,7 +190,10 @@ pub(crate) fn judge(
     let moved = agents.iter().filter_map(|agent| agent.since);
     // A message of the person, even one that arrived, starts the quiet again.
     let written = (agents.iter()).filter_map(|agent| Some(agent.letter.as_ref()?.created_at));
-    let since = actions.chain(moved).chain(written).max().unwrap_or(now);
+    // So does a coordinator it was given.
+    let since = (actions.chain(moved).chain(written).chain(mission.grew_at))
+        .max()
+        .unwrap_or(now);
     if now - since < after {
         return Err(NotYet::Recent(after - (now - since)));
     }
@@ -284,8 +300,17 @@ impl Finished {
 
 /// The words `volee` is run with to close `mission` when it is entirely over.
 /// `stops`: the agents of it that rest may be stopped.
-pub(crate) fn words(mission: &str, stops: bool, dry_run: bool) -> Vec<String> {
-    let mut words = vec!["mission", "close", mission, "--finished"];
+pub(crate) fn words(mission: &str, stops: bool, dry_run: bool, quiet_since: i64) -> Vec<String> {
+    let since = quiet_since.to_string();
+    // Whatever moved in it after volee judged it quiet is not stopped.
+    let mut words = vec![
+        "mission",
+        "close",
+        mission,
+        "--finished",
+        "--quiet-since",
+        &since,
+    ];
     if !stops {
         words.push("--stop-nobody");
     }
@@ -495,6 +520,34 @@ mod tests {
     }
 
     #[test]
+    fn a_mission_whose_coordinator_is_awaited_is_not_finished() {
+        // It was just given a coordinator, and nobody coordinates it yet.
+        let mut grown = mission();
+        grown.grew_at = Some(NOW - 30 * MIN);
+        assert_eq!(
+            judged(&grown, &world(vec![agent("a")])),
+            Err(NotYet::Awaited)
+        );
+        // One that ended, or that is of another mission, is not it.
+        let mut gone = agent("c");
+        gone.place = Place::Mission;
+        gone.alive = false;
+        let mut other = agent("d");
+        other.place = Place::Mission;
+        other.mission = Some("orders".to_owned());
+        let seen = world(vec![agent("a"), gone, other]);
+        assert_eq!(judged(&grown, &seen), Err(NotYet::Awaited));
+        // It is seen: the mission is judged as any coordinated one, and giving it
+        // a coordinator was a change of it.
+        let mut coordinator = agent("c");
+        coordinator.place = Place::Mission;
+        let seen = world(vec![agent("a"), coordinator]);
+        assert!(judged(&grown, &seen).is_ok());
+        grown.grew_at = Some(NOW - MIN);
+        assert!(matches!(judged(&grown, &seen), Err(NotYet::Recent(_))));
+    }
+
+    #[test]
     fn a_report_its_agent_did_not_read_keeps_the_mission_open() {
         use volee_proto::report::ReportView;
         let reported = |state: NoticeState, waiting: usize| {
@@ -639,6 +692,7 @@ mod tests {
             NotYet::Waits("agent-a".to_owned()),
             NotYet::Written("agent-a".to_owned()),
             NotYet::Unread("agent-a".to_owned()),
+            NotYet::Awaited,
             NotYet::Recent(30_000),
         ];
         for reason in reasons {
@@ -650,23 +704,32 @@ mod tests {
     #[test]
     fn the_command_is_the_close_of_the_person_and_never_removes_by_consent() {
         assert_eq!(
-            words("refunds", false, true),
+            words("refunds", false, true, 7),
             [
                 "mission",
                 "close",
                 "refunds",
                 "--finished",
+                "--quiet-since",
+                "7",
                 "--stop-nobody",
                 "--dry-run"
             ]
         );
         assert_eq!(
-            words("refunds", true, false),
-            ["mission", "close", "refunds", "--finished"]
+            words("refunds", true, false, 7),
+            [
+                "mission",
+                "close",
+                "refunds",
+                "--finished",
+                "--quiet-since",
+                "7"
+            ]
         );
         for stops in [true, false] {
             for dry_run in [true, false] {
-                let words = words("refunds", stops, dry_run);
+                let words = words("refunds", stops, dry_run, 7);
                 assert!(!words.iter().any(|word| word == "--remove"));
                 assert!(!words.iter().any(|word| word == "--frozen"));
                 assert!(!words.iter().any(|word| word == "--undone"));

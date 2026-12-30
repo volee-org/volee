@@ -60,6 +60,10 @@ pub(crate) struct Offer {
     /// The project and the mission it applies in, for the setting.
     pub(crate) project: Option<String>,
     pub(crate) mission: Option<String>,
+    /// Every project it applies in and whether that is all of them, when it is
+    /// about more than one or volee is not sure: the setting is then asked as
+    /// whoever made the advice asked it, and `project` is not read.
+    pub(crate) projects: Option<(Vec<String>, bool)>,
     /// What was seen, with its number.
     pub(crate) seen: String,
     /// Why it matters.
@@ -217,9 +221,12 @@ impl Practices {
             };
             // An advice about a mission whose project was not given is about a
             // project volee does not know, not about everything.
-            let project = match (offer.project.as_deref(), &offer.mission) {
-                (None, Some(_)) => volee_core::practice::Project::NotSure(&[]),
-                (project, _) => volee_core::practice::Project::or_everything(project),
+            let project = match (&offer.projects, offer.project.as_deref(), &offer.mission) {
+                // Asked as whoever made it asked.
+                (Some((names, true)), ..) => volee_core::practice::Project::among(names),
+                (Some((names, false)), ..) => volee_core::practice::Project::NotSure(names),
+                (None, None, Some(_)) => volee_core::practice::Project::NotSure(&[]),
+                (None, project, _) => volee_core::practice::Project::or_everything(project),
             };
             let place = Place {
                 project,
@@ -393,6 +400,7 @@ mod tests {
             agent: Some(agent.to_owned()),
             project: Some("shop".to_owned()),
             mission: None,
+            projects: None,
             seen: format!("{agent} weighs {cost} tokens"),
             why: "each turn sends them all again".to_owned(),
             cost,
@@ -540,6 +548,46 @@ mod tests {
             "{}",
             line.message
         );
+    }
+
+    #[test]
+    fn an_advice_in_several_projects_is_judged_as_it_was_made() {
+        use volee_core::practice::CLOSE_FINISHED;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("config.lua"), "return {}").unwrap();
+        let store = Store::open(&dir.path().join("volee.db")).unwrap();
+        let config = dir.path().join("config.lua");
+        let practices = Practices::new(config, Box::new(Vec::new), Some(store));
+        // Nothing is said for everything, but that the question was answered:
+        // both projects of the mission say propose.
+        let set = |scope: Scope, practice: Option<&str>, position| {
+            let params = SetParams {
+                scope,
+                practice: practice.map(str::to_owned),
+                position: Some(position),
+            };
+            assert!(practices.set(&params, By::Interface).ok);
+        };
+        set(Scope::All, None, Position::Never);
+        for project in ["shop", "site"] {
+            let scope = Scope::Project(project.to_owned());
+            set(scope, Some(CLOSE_FINISHED), Position::Propose);
+        }
+        let mut close = offer(CLOSE_FINISHED, "a", "e1", 0);
+        close.subject = Subject::Mission("refunds".to_owned());
+        (close.agent, close.project) = (None, None);
+        close.mission = Some("refunds".to_owned());
+        close.projects = Some((vec!["shop".to_owned(), "site".to_owned()], true));
+        practices.offer(close.clone());
+        let rests = machine(Vec::new());
+        assert!(practices.advice(&rests).is_some());
+        // One of them says never: it is not shown.
+        set(
+            Scope::Project("site".to_owned()),
+            Some(CLOSE_FINISHED),
+            Position::Never,
+        );
+        assert_eq!(practices.advice(&rests), None);
     }
 
     #[test]

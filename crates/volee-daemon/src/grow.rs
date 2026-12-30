@@ -606,6 +606,7 @@ fn advice_of(
         // project volee does not know, which proposes at most.
         project: projects.one().map(str::to_owned),
         mission: Some(name),
+        projects: None,
         seen: format!("{} agents and no coordinator: {}", tasks.len(), fact.says()),
         why: format!(
             "a fresh coordinator above {} says who touches what and reads their reports. \

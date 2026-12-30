@@ -36,7 +36,8 @@ impl Alive {
         Ok(Self {
             listed: living.map(|s| (s.key.id.clone(), s.pid)).collect(),
             commands: volee_mux::process::commands()
-                .ok_or("the running programs could not be read")?,
+                .ok_or(
+            "the running programs could not be read: the machine did not answer in 3 seconds. Nothing was changed: ask again")?,
         })
     }
 
