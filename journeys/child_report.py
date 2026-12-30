@@ -234,9 +234,23 @@ def run(j):
         finally:
             store.close()
 
+    def count():
+        return {name: (ended(name), turns_ended(name)) for name in workers}
+
+    # The window opens once what was told holds for 10 s: a turn that ended just before
+    # it, and whose report is handed over inside it, must not read as a report said again.
+    seen = [count()]
+    def holds():
+        seen.append(count())
+        return [told for told, _ in seen[-1].values()] == [told for told, _ in seen[-2].values()]
+    j.wait(holds, 120, 10)
+    before = seen[-1]
     settled, wrote = len(turns_with(coordinator, REPORT)), written_by_volee()
     j.wait(lambda: False, 90)
-    counts = {name: (ended(name), turns_ended(name)) for name in workers}
+    counts = count()
+    j.check("nothing loops: in the 90 s, no worker has more new reports than new ended turns",
+            all(counts[name][0] - before[name][0] <= counts[name][1] - before[name][1]
+                for name in workers), (before, counts))
     j.say("reports after 90 s: {} then {}; reports and ended turns of each: {}".format(
         settled, len(turns_with(coordinator, REPORT)), counts))
     j.check("the coordinator was told of each worker that ended",
