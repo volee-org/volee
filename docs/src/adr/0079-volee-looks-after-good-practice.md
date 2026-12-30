@@ -541,7 +541,8 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   the release workflow did after; no agent of it works, asks, holds a permission, seems to wait (a
   guess counts here: closing would answer it for the person), was interrupted, has a
   message on its way or a report on its agents it did not read; it was not given a
-  coordinator that nobody sees yet (ADR 0084), which also counts as a change of it; and nothing changed in it for `close_after`, counted from the last
+  coordinator that nobody sees yet (ADR 0084), which also counts as a change of it (one that
+  came and is gone keeps it open too, and the person is told how to take it back); and nothing changed in it for `close_after`, counted from the last
   change of anything: an action, the state of an agent, a message of the person. The
   second is the plan of the close itself, with its proofs (ADRs 0006 and 0035), read by
   the close right before it acts (ADR 0083).

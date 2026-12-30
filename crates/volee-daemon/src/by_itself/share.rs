@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, PoisonError};
 
-use volee_core::practice::{Part, Place, SHARE_MACHINE, Scope, Subject, Verdict, find};
+use volee_core::practice::{Part, Place, SHARE_MACHINE, Subject, Verdict, find};
 use volee_proto::share::runs_say;
 use volee_proto::ui::{MissionCard, Snapshot};
 use volee_proto::work::Step;
@@ -20,7 +20,7 @@ use crate::share::{lasted, note};
 fn stances<'a>(
     practices: &Practices,
     snapshot: &'a Snapshot,
-) -> Vec<(&'a MissionCard, Verdict, Option<String>, Scope)> {
+) -> Vec<(&'a MissionCard, Verdict, Projects)> {
     let Some(practice) = find(SHARE_MACHINE) else {
         return Vec::new();
     };
@@ -37,8 +37,7 @@ fn stances<'a>(
         };
         let subject = Subject::Mission(card.name.clone());
         let verdict = (practices.stance(practice, Part::Act, &place, Some(&subject))).verdict;
-        let one = projects.one().map(str::to_owned);
-        (card, verdict, one, projects.always(&card.name))
+        (card, verdict, projects)
     })
     .collect()
 }
@@ -54,13 +53,13 @@ impl Service {
         }
         let (mut chosen, mut proposed) = (HashSet::new(), HashMap::new());
         let mut left = HashMap::new();
-        for (card, verdict, project, always) in stances(practices, snapshot) {
+        for (card, verdict, projects) in stances(practices, snapshot) {
             match verdict {
                 Verdict::Do => {
                     chosen.insert(card.name.clone());
                 }
                 Verdict::Propose => {
-                    proposed.insert(card.name.clone(), (project, always));
+                    proposed.insert(card.name.clone(), projects);
                 }
                 Verdict::Nothing => {}
             }
@@ -75,10 +74,9 @@ impl Service {
         }
         let mut offered = HashSet::new();
         for (mission, runs, since) in share.passing() {
-            if let Some((project, always)) = proposed.get(&mission) {
+            if let Some(projects) = proposed.get(&mission) {
                 offered.insert(mission.clone());
-                let filed = (project.as_deref(), always.clone());
-                practices.offer(self.hold_offer(&mission, filed, runs, since));
+                practices.offer(self.hold_offer(&mission, projects, runs, since));
             }
         }
         // Fewer runs, or another setting: the advice leaves with its fact.
@@ -89,16 +87,10 @@ impl Service {
         *before = offered;
     }
 
-    /// `filed`: the one project the advice is about, when it is sure, and what
-    /// its "always" is for.
-    fn hold_offer(
-        &self,
-        mission: &str,
-        filed: (Option<&str>, Scope),
-        runs: u32,
-        since: i64,
-    ) -> Offer {
-        let (project, always) = filed;
+    /// `projects`: those of the mission. The advice is filed under the one that
+    /// is sure, and judged again in all of them, as the round asked.
+    fn hold_offer(&self, mission: &str, projects: &Projects, runs: u32, since: i64) -> Offer {
+        let (project, always) = (projects.one(), projects.always(mission));
         let (shared, name) = (Arc::clone(&self.shared), mission.to_owned());
         let most = lasted(shared.share.values().hold_max_ms);
         Offer {
@@ -110,7 +102,7 @@ impl Service {
             agent: None,
             project: project.map(str::to_owned),
             mission: Some(mission.to_owned()),
-            projects: None,
+            projects: Some((projects.names.clone(), projects.sure)),
             seen: format!("{mission} started its next action among {}", runs_say(runs)),
             why: "they share the processors and the disk; holding it changes who ends first \
                   and spares the disk, not the minutes"
@@ -131,6 +123,7 @@ impl Service {
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
+    use volee_core::practice::Scope;
 
     use volee_proto::ui::UiAgent;
     use volee_proto::work::TreeCard;
@@ -192,7 +185,15 @@ mod tests {
             ..Snapshot::default()
         };
         let found: Vec<_> = (stances(&practices, &snapshot).into_iter())
-            .map(|(card, verdict, project, always)| (card.name.as_str(), verdict, project, always))
+            .map(|(card, verdict, projects)| {
+                let (one, always) = (
+                    projects.one().map(str::to_owned),
+                    projects.always(&card.name),
+                );
+                // What its advice carries: all of them, and whether they are sure.
+                assert_eq!(projects.sure, card.name == "one" || card.name == "two");
+                (card.name.as_str(), verdict, one, always)
+            })
             .collect();
         let mission = |name: &str| Scope::Mission(name.to_owned());
         let site = Some("site".to_owned());
