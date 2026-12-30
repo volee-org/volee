@@ -156,6 +156,7 @@ fn perform(asked: Asked) -> Result<()> {
         words: None,
         from_outside: false,
         questions_first: asked.questions_first,
+        joins: false,
     };
     // The advice of a launch (ADR 0079): never a refusal, and nothing of what
     // the person said "never" to, where the model is then their own default.

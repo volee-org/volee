@@ -1123,6 +1123,41 @@ missions under it; its coordinator and its workers may not. A closed mission is 
 command. The Journal says who did it
 ([ADR 0068](../adr/0068-a-mission-has-another-name.md)).
 
+## A mission that grows
+
+A mission often starts as one agent, with no coordinator: one worker under a lead, or
+under you, is cheaper that way. When a second agent joins it, volee looks at what each
+was asked, and at nothing an agent said:
+
+- both tasks name the same file or folder, or one names the action the other does: the
+  works depend on each other;
+- neither, and there are three agents or more.
+
+Then the row says an [advice](#an-advice), with the fact it read: `2 agents and no
+coordinator: the tasks of cart and totals both name src/cart.rs`. Two agents with
+nothing in common get none: your lead goes without.
+
+`!` then `y` starts a **fresh coordinator** above them, in Claude Code's background.
+Nobody is stopped and nothing is converted: the agents go on in the same sessions, with
+their branch and their actions, and each is told once, at its next step and without
+being woken, that it reports to the coordinator from now on. The coordinator is called
+`<mission>-coordinator`, since the first agent of a mission has its name. It starts from
+what volee stores, put whole in its instructions: the objective, the actions and their
+results, each agent with what it was asked and its last report, the branches, and the
+questions that wait, which stay yours. Its own reports go to whoever asked for the
+mission.
+
+`a` (always) sets this practice to "volee looks after it": from then on the interface,
+or the `volee launch` that adds the agent, starts the coordinator in the same go. With
+no interface open nothing starts, and the advice stays a proposal: volee's daemon starts
+no agent here.
+
+From a terminal, you or the lead above the mission: `volee mission coordinate <name>`.
+The way back is `volee mission coordinate <name> --back`: the agents report to whoever is
+above again, and are told once. The coordinator is told that it coordinates nothing any
+more, and volee does not stop it: end it as [any agent](#ending-an-agent). The Journal
+has both lines, the first with the command of the way back.
+
 ## Closing a mission
 
 A mission stays on screen until you close it: its coordinator, its workers and

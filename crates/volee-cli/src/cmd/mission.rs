@@ -117,3 +117,51 @@ pub(crate) async fn close(name: String, how: How) -> Result<()> {
     }
     Ok(())
 }
+
+/// `volee mission coordinate`: a fresh coordinator above the agents of a
+/// mission that has none (ADR 0084), started by this command as `volee launch`
+/// starts any agent; with `back`, the mission is again as it was. The daemon
+/// checks who asks: the person, or the lead above the mission.
+pub(crate) async fn coordinate(
+    mission: String,
+    back: bool,
+    model: Option<String>,
+    effort: Option<String>,
+) -> Result<()> {
+    use anyhow::{Context, bail};
+    use volee_proto::grow::{BackParams, MissionGrowBack};
+    use volee_tui::launch::grow;
+    let by = std::env::var("CLAUDE_CODE_SESSION_ID").ok();
+    if back {
+        let params = BackParams {
+            mission,
+            failed: None,
+            by,
+        };
+        let client = crate::connect::connect_or_start().await?;
+        let acted = client.call::<MissionGrowBack>(params).await?;
+        if !acted.ok {
+            bail!("{}", acted.message);
+        }
+        println!("{}", acted.message);
+        return Ok(());
+    }
+    let snapshot = snapshot().await?;
+    let setup = super::launch::setup(&crate::connect::paths()?)?;
+    let asked = grow::Asked {
+        mission,
+        model,
+        effort,
+        by_setting: false,
+    };
+    // It talks to the daemon and to `claude` without the runtime.
+    let done = tokio::task::spawn_blocking(move || grow::coordinate(&asked, &setup, &snapshot))
+        .await
+        .context("the launch of the coordinator stopped")?;
+    let text = done.report.lines.join("\n");
+    if !done.ok {
+        bail!("{text}");
+    }
+    println!("{text}");
+    Ok(())
+}

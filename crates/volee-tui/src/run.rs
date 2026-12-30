@@ -638,6 +638,16 @@ fn interface(options: &Options, alone: bool) -> Closed {
                 Some(Effect::Setting(params)) => {
                     ask_setting(params, &options.socket, &way, &sender);
                 }
+                Some(Effect::Practice(crate::settings::practice::Ask::Does(params, does))) => {
+                    let (setup, snapshot) = (app.launching.clone(), app.snapshot.clone());
+                    let deed = Some(Deed::here("a coordinator being started"));
+                    let sender = way.carry(deed, &sender);
+                    thread::spawn(move || {
+                        let said = launch::grow::on_yes(&setup, &snapshot, params, &does);
+                        let reply = Reply::Practice(said);
+                        let _ = sender.send(Message::Reply(Box::new(reply)));
+                    });
+                }
                 Some(Effect::Practice(ask)) => {
                     crate::settings::practice::send(ask, &options.socket, way.carry(None, &sender));
                 }

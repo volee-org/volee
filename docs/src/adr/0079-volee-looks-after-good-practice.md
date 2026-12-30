@@ -452,6 +452,15 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   decisions taken, checks done) is in no figure, and the line says so.
 - Class: **advised**, and never a refusal: the launch goes on as asked on any answer but
   yes. Six and eight missions are few; the ranges are wide.
+- Its second half ([0084](0084-a-fresh-coordinator-when-a-mission-grows.md)): a mission
+  that started with one worker and no coordinator, as advised here, and then grows.
+  Fact: a file or a folder named in the tasks of two of its agents, or a task that names
+  the action another agent does; with neither, three agents. Two agents with nothing in
+  common are independent, and nothing is said. What volee says names the fact: "2 agents
+  and no coordinator: the tasks of A and B both name `src/cart.rs`", and the yes starts a
+  fresh coordinator above them, which stops nobody. Set to "volee looks after it" by its
+  name, the client that launches the agent which makes the mission grow starts it in the same go;
+  with no client open nothing starts, and it stays a proposal.
 
 **5.12 The automatic merge (`auto_merge`).**
 - Page: none. It is volee's own, and it existed before this decision: `auto_merge` and

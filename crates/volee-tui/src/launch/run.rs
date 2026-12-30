@@ -214,6 +214,12 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
     match outcome {
         Ok((mut lines, open)) => {
             lines.extend(note);
+            // A mission of one that grows (ADR 0084).
+            if let (volee_proto::ui::Place::Worker, Some(mission)) =
+                (plan.record.kind, &plan.record.mission)
+            {
+                lines.extend(super::grow::by_setting(setup, mission));
+            }
             let mut ended = done(title, true, lines);
             ended.open = open;
             ended

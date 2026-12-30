@@ -39,6 +39,9 @@ pub enum Ask {
     GiveBack(About),
     /// The answer to the advice that is said.
     Answer(volee_proto::practice::AnswerParams),
+    /// A yes whose act is a launch: this interface does it once the daemon
+    /// took the answer, since the daemon starts no agent (ADR 0084).
+    Does(volee_proto::practice::AnswerParams, volee_proto::grow::Does),
 }
 
 /// Asks the daemon, off the loop.
@@ -49,10 +52,10 @@ pub(crate) fn ask(socket: &Path, ask: Ask) -> Acted {
         Ask::Asked => blocking::call::<PracticeAsked>(socket, Empty {}, quick),
         Ask::GiveBack(about) => blocking::call::<PracticeGiveBack>(socket, about, quick),
         // "yes" does the act before the daemon answers: a merge asks for its checks.
-        Ask::Answer(params) => blocking::call::<volee_proto::practice::PracticeAnswer>(
-            socket,
-            params,
-            Duration::from_secs(120),
+        Ask::Answer(params) | Ask::Does(params, _) => blocking::call::<
+            volee_proto::practice::PracticeAnswer,
+        >(
+            socket, params, Duration::from_secs(120)
         ),
     };
     said.unwrap_or_else(|error| Acted {
@@ -355,7 +358,7 @@ pub(crate) fn pretend(view: &mut View, asked: Ask) {
         Ask::GiveBack(about) => view
             .silenced
             .retain(|one| one.practice != about.practice || one.subject != about.subject),
-        Ask::Answer(_) => view.advice = None,
+        Ask::Answer(_) | Ask::Does(..) => view.advice = None,
     }
 }
 

@@ -105,6 +105,21 @@ impl Offer {
             why: self.why.clone(),
             yes: self.yes.as_ref().map(|(words, _)| words.clone()),
             always: self.always.clone(),
+            does: self.does(),
+        }
+    }
+
+    /// What the client that reads the yes does itself, when the act is a
+    /// launch: a coordinator above a mission that grew (ADR 0084). Read from
+    /// the practice and its subject, which only that advice has together.
+    fn does(&self) -> Option<volee_proto::grow::Does> {
+        match &self.subject {
+            Subject::Mission(mission) if self.practice == rule::COORDINATOR_WORTH => {
+                Some(volee_proto::grow::Does::Coordinate {
+                    mission: mission.clone(),
+                })
+            }
+            _ => None,
         }
     }
 

@@ -105,10 +105,14 @@ impl App {
         });
         // It is answered: it leaves the row before the next snapshot says so.
         self.snapshot.practice.advice = None;
-        Some(Effect::Practice(Ask::Answer(AnswerParams {
+        let params = AnswerParams {
             id: advice.id.clone(),
             answer,
-        })))
+        };
+        Some(Effect::Practice(match advice.does.clone() {
+            Some(does) if answer != Answer::NotNow => Ask::Does(params, does),
+            _ => Ask::Answer(params),
+        }))
     }
 }
 
