@@ -118,7 +118,7 @@ return {
     -- that many run. It delays no command: only the next action of a mission.
     -- at_once = 2,         -- from how many runs a next action waits; 0 = never
     -- first = "nobody",    -- "nobody": all go on together when a run ends;
-                            -- "by_hand": you say who, with H;
+                            -- "by_hand": you say who, with U;
                             -- "nearest": the mission with the fewest actions left
   },
 

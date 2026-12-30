@@ -27,7 +27,7 @@ expression: "screen(&mut app, width, height)"
 │     ║    old guessed waits            nothing          not chosen │                                            ║n ─╮ ┃
 │     ║    close a finished mission     nothing          not chosen │                                            ║   │ ┃
 ╰─ ? k║    an agent that is stuck       nothing          not chosen │                                            ║   │ ┃
-╭─ api║                                                             │                                            ║   │ ┃
+╭─ api║    share the machine            nothing          not chosen │                                            ║   │ ┃
 │ ◉ pe║                                                             │                                            ║   │ ┃
 │ Wait║                                                             │                                            ║───╯ ┃
 │ its ║                                                             │                                            ║n ─╮ ┃

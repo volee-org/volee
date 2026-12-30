@@ -319,7 +319,7 @@ impl State {
 fn held_says(values: &Values, goal: &str, action: u32, runs: u32) -> String {
     format!(
         "its next action (#{action}, {goal}) waits: {}. It goes on when one ends, and after {} \
-         at most; H in volee lets it go now. No command is delayed or stopped. To stop this: \
+         at most; U in volee lets it go now. No command is delayed or stopped. To stop this: \
          the settings (,), good practice",
         runs_say(runs),
         lasted(values.hold_max_ms),
@@ -415,7 +415,7 @@ impl Share {
         state.passing.remove(mission);
         Ok(format!(
             "the next actions of {mission} wait while the whole runs are that many, {} at most \
-             each; H lets one go",
+             each; U lets one go",
             lasted(self.values.hold_max_ms)
         ))
     }
