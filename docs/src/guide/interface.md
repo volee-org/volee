@@ -1268,8 +1268,8 @@ line in [**History**](#the-three-windows) (`H`), with its result.
 Nothing is lost. A stopped worker whose work is not proven to have landed, and the
 stopped coordinator with it, are in **Worktrees** (`W`) under **left by** and the
 name of the mission, until you decide: remove it once its work landed, set it
-aside, or take the close up again. volee says so once, when the mission is closed,
-and History says it on the line of that mission. It is never there while it runs or
+aside, or take the close up again. History says it on the line of that mission
+(nothing else says it when the mission is closed). It is never there while it runs or
 waits for you: then it is in the tree like any session. The birds keep what the
 mission left on the oak.
 

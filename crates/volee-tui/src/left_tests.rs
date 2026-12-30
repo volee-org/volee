@@ -6,7 +6,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use volee_core::AgentState;
 use volee_proto::ui::{MissionCard, Place, Snapshot};
 
-use crate::app::{App, CLOSED, Overlay, Section, Zone};
+use crate::app::{App, CLOSED, Section, Zone};
 use crate::drawer::Shape;
 use crate::screen_tests::{app, screen};
 use crate::sift::Filter;
@@ -204,13 +204,6 @@ fn rows(app: &App, names: &[&str]) -> volee_proto::act::WorktreeList {
     }
 }
 
-fn is_read(asks: Option<&crate::app::Effect>) -> bool {
-    matches!(
-        asks,
-        Some(crate::app::Effect::Call(crate::act::Call::Worktrees))
-    )
-}
-
 fn closed_here(app: &mut App) -> Option<crate::app::Effect> {
     app.reply(crate::act::Reply::Sent {
         title: "close",
@@ -224,115 +217,71 @@ fn closed_here(app: &mut App) -> Option<crate::app::Effect> {
 
 /// The close made in the window, as the release gate played it: three agents, one
 /// whose worktree stays, one whose work was taken over and one set aside. The
-/// mission is marked closed before the last two worktrees are removed.
+/// mission is marked closed before the last two worktrees are removed, and
+/// nothing here knows when they are: the interface says nothing of what the
+/// mission left (ADR 0082), at the close and ever after. Worktrees has it.
 #[test]
-fn closing_a_mission_says_once_how_many_worktrees_it_left() {
+fn closing_a_mission_says_nothing_of_what_it_left() {
     let mut app = app();
     app.take(open());
-    assert_eq!(app.overlay, None);
-    // The close is still at work here: the three worktrees are still there, and
-    // volee does not ask, nor conclude from a read that comes meanwhile.
-    app.act.busy = Some("closing the mission, tidying what is done…");
+    // No read of the worktrees is asked for it either.
     assert_eq!(app.take(three()), None);
     let all = rows(&app, &[LEFT, "api-checkout", "old-checkout"]);
     app.reply(crate::act::Reply::Worktrees(all));
     assert_eq!(app.overlay, None);
-    // It is over: the worktrees are read, and one stays.
-    assert!(is_read(closed_here(&mut app).as_ref()));
-    app.overlay = None;
-    let stays = rows(&app, &[LEFT]);
-    app.reply(crate::act::Reply::Worktrees(stays));
-    let Some(Overlay::Told(report)) = app.overlay.clone() else {
-        panic!("{:?}", app.overlay);
-    };
-    assert_eq!(report.title, "checkout is closed");
-    let said = report.lines.join(" ");
-    assert!(said.contains("It left 1 worktree."), "{said}");
-    // It names nobody: Worktrees does.
-    for name in [LEFT, "api-checkout", "old-checkout"] {
-        assert!(!said.contains(name), "{said}");
-    }
-    assert!(!said.contains("proven"), "{said}");
-    assert!(said.contains("W, under « left by checkout »"), "{said}");
-    for (width, height) in [(80, 24), (100, 30), (190, 50)] {
-        let shown = screen(&mut app, width, height);
-        assert!(shown.contains("Nothing is lost"), "{shown}");
-    }
-    // Once: neither the next snapshot nor the next read says it again.
-    app.overlay = None;
-    app.take(three());
-    let stays = rows(&app, &[LEFT]);
-    app.reply(crate::act::Reply::Worktrees(stays));
+    // The close answers, and what was decided is carried out: one stays.
+    assert_eq!(closed_here(&mut app), None);
     assert_eq!(app.overlay, None);
-    // One that left nobody says nothing.
-    let mut app = self::app();
-    app.take(open());
-    app.take({
-        let mut snapshot = closed();
-        snapshot.agents.retain(|a| a.session_id != LEFT);
-        snapshot
-    });
-    assert_eq!(app.overlay, None);
+    for _ in 0..2 {
+        assert_eq!(app.take(three()), None);
+        let stays = rows(&app, &[LEFT]);
+        app.reply(crate::act::Reply::Worktrees(stays));
+        assert_eq!(app.overlay, None);
+    }
+    // It is in Worktrees, under the mission that left it.
+    let group = app.group_of(&app.act.worktrees.rows[0]);
+    assert_eq!(group, crate::act::trees::Group::Left("checkout".to_owned()));
 }
 
-/// The read of the worktrees fails: the next picture asks again, and what the
-/// mission left is still said, with the words for several.
+/// A read of the worktrees that fails brings no window either, and nothing
+/// asks again for it.
 #[test]
-fn a_read_that_fails_is_asked_again_for_what_a_mission_left() {
+fn a_read_that_fails_says_nothing_of_what_a_mission_left() {
     let mut app = app();
     app.take(open());
-    assert!(is_read(app.take(three()).as_ref()));
+    assert_eq!(app.take(three()), None);
     app.reply(crate::act::Reply::Failed(
         "the daemon did not answer".to_owned(),
     ));
     app.overlay = None;
-    // Asked again at the next picture, once.
-    assert!(is_read(app.take(three()).as_ref()));
-    assert!(!is_read(app.take(three()).as_ref()));
+    assert_eq!(app.take(three()), None);
     let stay = rows(&app, &[LEFT, "api-checkout"]);
     app.reply(crate::act::Reply::Worktrees(stay));
-    let Some(Overlay::Told(report)) = app.overlay.clone() else {
-        panic!("{:?}", app.overlay);
-    };
-    let said = report.lines.join(" ");
-    assert!(said.contains("It left 2 worktrees."), "{said}");
-    assert!(said.contains("Nothing is lost"), "{said}");
+    assert_eq!(app.overlay, None);
 }
 
-/// The close removed the worktree and deleted the branch as merged: the agent is
-/// still put away with its mission, and nothing of it stays. Nothing is said.
+/// The close removed the worktree and deleted the branch as merged: nothing of
+/// it stays, and nothing is said.
 #[test]
 fn a_close_that_left_nothing_says_nothing() {
     let mut app = app();
     app.take(open());
-    // The close is still at work here: volee does not even ask yet.
-    app.act.busy = Some("closing the mission, tidying what is done…");
     assert_eq!(app.take(closed()), None);
-    let still = rows(&app, &[LEFT]);
-    app.reply(crate::act::Reply::Worktrees(still));
-    assert_eq!(app.take(closed()), None);
-    assert_eq!(app.overlay, None);
-    // It is over: now the worktrees are read.
-    assert!(is_read(closed_here(&mut app).as_ref()));
-    assert_eq!(app.overlay, None);
+    assert_eq!(closed_here(&mut app), None);
     // No worktree of it is left: only the main checkout.
     let main = volee_proto::act::WorktreeRow {
         main: true,
         path: "/code/shop-web".into(),
         ..volee_proto::act::WorktreeRow::default()
     };
-    let read = |rows, reading| volee_proto::act::WorktreeList {
+    let read = |rows| volee_proto::act::WorktreeList {
         rows,
-        reading,
         ..volee_proto::act::WorktreeList::default()
     };
-    // While the daemon still reads, nothing is concluded.
-    app.reply(crate::act::Reply::Worktrees(read(vec![main.clone()], true)));
+    app.reply(crate::act::Reply::Worktrees(read(vec![main])));
     assert_eq!(app.overlay, None);
-    app.reply(crate::act::Reply::Worktrees(read(vec![main], false)));
-    assert_eq!(app.overlay, None);
-    // And a later read that would show one does not bring it back: it was judged.
-    let late = read(vec![row(&app)], false);
+    // Nor does a later read that shows one.
+    let late = read(vec![row(&app)]);
     app.reply(crate::act::Reply::Worktrees(late));
     assert_eq!(app.overlay, None);
 }

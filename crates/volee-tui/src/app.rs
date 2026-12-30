@@ -598,6 +598,16 @@ const DIGIT: &str = "No list here. M Messages, J Journal, W Worktrees, H History
 /// How long an ended subagent stays on screen.
 pub(crate) const SUBAGENT_LINGER_MS: i64 = 5 * 60_000;
 
+/// Whether the interface says, when a mission is closed, how many worktrees it
+/// left: no, in 0.32 (ADR 0082). Nothing here knows when a close is over: the
+/// daemon forgets it the moment the mission is marked closed, and a close made
+/// in a window, this one or another, removes after that the worktrees the
+/// person decided of. A read made too early counts worktrees that are going,
+/// and a window that says a number Worktrees does not show is worse than none.
+/// Worktrees, under « left by », and History say it. It comes back when the
+/// daemon holds the close until what was decided is carried out.
+const SAYS_WHAT_WAS_LEFT: bool = false;
+
 impl App {
     /// A new interface, called `command` by the person.
     pub fn new(command: &str) -> Self {
@@ -636,7 +646,7 @@ impl App {
         let closed_now = self.closed_since(&snapshot);
         self.snapshot = crate::missions::facts::with_nodes(snapshot);
         // What each left is said once the worktrees are read again: not before.
-        if !closed_now.is_empty() {
+        if SAYS_WHAT_WAS_LEFT && !closed_now.is_empty() {
             let waiting = self.act.closed_now.get_or_insert_default();
             waiting.names.extend(closed_now);
             waiting.asked = false;

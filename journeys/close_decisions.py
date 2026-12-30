@@ -135,17 +135,15 @@ def run(j):
     said = journal(j, "aside")
     j.check("the Journal says who took the one over, and that the other was set aside",
             len(said) == 2 and sum("taken over (" in line for line in said) == 1, said)
-    # The interface says once how many worktrees the mission left (ADR 0082), once the close
-    # is over: the two that were decided of are gone, one stays. It names no agent.
-    if not ui.sees("It left ", timeout=30):
-        ui.keys("Escape")  # The report of the close was still over it.
-    j.require("the interface says once what the closed mission left",
-              ui.sees(mission + " is closed", "It left ", "Nothing is lost", timeout=60), ui.screen())
-    told = next((line for line in ui.screen().split("\n") if "It left " in line), "")
-    j.check("one worktree, the one that stays, and no agent is named",
-            "It left 1 worktree." in told and not any(n in told for n in names), told)
-    ui.show("what the mission left, said once")
-    ui.keys("Escape", "Escape")
+    # The interface says nothing of what the mission left (ADR 0082, in 0.32): nothing knows
+    # when the close is over, and Worktrees is where it is read, below. Neither over the
+    # report of the close nor once it is closed.
+    j.check("no window says what the closed mission left",
+            not ui.sees("It left ", timeout=20), ui.screen())
+    ui.keys("Escape")
+    j.check("nor once the report of the close is closed",
+            not ui.sees("It left ", timeout=10) and ui.lacks("Nothing is lost"), ui.screen())
+    ui.keys("Escape")
     C.to_list(ui)
     # A closed mission leaves the list with its agents (ADR 0082): the one that stays is in
     # Worktrees, left by it.
