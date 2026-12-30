@@ -536,24 +536,31 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   that the mission is in History (ADR 0082), and how to stop this. A refusal is written
   once in the Journal, and nothing changes. A general position never closes: under it,
   the close is proposed.
-- **By itself, nobody is stopped.** Under `look_after` the close is run with
-  `--stop-nobody`: a mission one of whose agents would have to be stopped is not closed,
-  and the Journal says so. Letting volee stop an agent at rest on the strength of the
-  setting alone changes a written rule (ADR 0020: an agent is ended only when the person
-  confirms it), and is therefore not decided here. It is one constant of the daemon,
-  off. The bounds it would have are already those of `--finished`: only an agent of that
-  mission and of no other, never a lead, at rest, with nothing running, no prompt
-  scheduled, no question, wait or unread message; never `claude rm`, never a force
-  option; its conversation stays.
+- **By itself, only agents at rest are stopped, and the person said so** (their yes of
+  2026-12-29, given again through the question of the worker that built this; ADR 0020
+  is amended). Only where the person set `close_finished` apart to `look_after`, never by
+  default. The close stops an agent only when it is of that mission and of no other, is
+  not a lead, rests, runs nothing, has no prompt scheduled, no question, no wait (a guess
+  counts), no interruption and no message it did not read. One agent that does not fit,
+  and the whole close is refused: nobody is stopped. The means are those of the person's
+  close: `claude stop` or `SIGTERM`, never `claude rm`, never a force option; its
+  conversation stays, and the Journal says how to take it up again. The proofs are read
+  again by the close right before it stops anybody. `--remove` is never given. One
+  constant of the daemon turns this off; the close is then run with `--stop-nobody`, and
+  a mission one of whose agents is still there stays open.
+- In any doubt nothing is stopped or removed: the Journal says why, once, and the
+  mission stays in the lists as finished, the person's to close (`space a c`). An advice
+  cannot be shown there today: advice is said only under `propose`.
 - What the daemon cannot know: whether the person has that mission open in an interface,
   or reads one of its agents. `close_after` is the only guard, and a message to one of
   its agents starts it again.
 - A late refusal is possible: between the plan and the act, a worktree may be judged
   again and kept. The close then says what it kept, as it does for the person, and the
   Journal has it.
-- A neighbouring case stays a proposal, never done alone: a mission whose work is
-  delivered and pushed but waits for another version to be merged. Closing it keeps its
-  branch and its folder, and is not built yet.
+- A neighbouring case is only ever proposed, never done alone (decided, not built yet): a
+  mission whose work is delivered and pushed but waits for another version to be merged.
+  volee proposes to close it as soon as it ends, and that close keeps its branch and its
+  folder.
 - Class: **advised**.
 
 **5.12 Two settings for the agents volee starts (proposed, not decided).**

@@ -102,7 +102,10 @@ installs nothing, says what is missing, and runs no test.
 - Observe, never own: the daemon never starts an agent, holds a terminal or
   types into one. Only the client starts one, when the person or a lead they
   started asks, and it types nothing into a session once it runs (ADR 0015). It ends one only when the
-  person confirms it, by a signal or `claude stop`, never by typing (ADR 0020).
+  person confirms it, by a signal or `claude stop`, never by typing (ADR 0020), or, where
+  they chose that volee closes finished missions (`close_finished` set apart to
+  `look_after`), when such a mission is closed: only its own agents at rest, never a lead,
+  by the same means, and nobody when one does not fit (ADR 0079, 5.14).
   One narrow exception (ADR 0067): to change the settings of an agent, the daemon stops
   it at rest and starts it again on its conversation. It serves one written request of
   the person, or of the lead above it for the model and the effort only, once, stops

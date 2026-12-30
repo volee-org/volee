@@ -29,11 +29,11 @@ use crate::missions::finished::{self, Finished};
 use crate::practice::Offer;
 
 /// Whether volee, when it closes a mission by itself, may stop the agents of it
-/// that rest. Off: such a mission is proposed, and the yes of the person stops
-/// them, as a close by hand does. Turning it on changes a written rule (ADR
-/// 0020, "it ends one only when the person confirms it"): that is the
-/// person's to decide, not this constant's.
-pub(crate) const STOPS_AT_REST_BY_ITSELF: bool = false;
+/// that rest: the person said yes (ADR 0020 as amended, ADR 0079, 5.14). Which
+/// agents is the close's own judgment (`--finished`): of that mission and of no
+/// other, never a lead, at rest with nothing running, asked or unread. Off, such
+/// a mission stays open and the Journal says why.
+pub(crate) const STOPS_AT_REST_BY_ITSELF: bool = true;
 
 /// How long a close may run before volee gives it up: it reads git and the
 /// forge, and stops programs that take a moment to leave.
@@ -127,7 +127,8 @@ pub(super) fn closed(mission: &Finished, quiet_ms: i64, report: &[String]) -> St
     format!(
         "Closed {} by itself: every action was done and nothing moved in it for {}. {} It is \
          in History (H) with what it was for and what came of each action, and nothing that is \
-         not proven in its base was removed. To stop this: the settings (,), good practice, \
+         not proven in its base was removed. An agent it stopped was at rest and keeps its \
+         conversation: `claude --resume` in its folder takes it up again. To stop this: the settings (,), good practice, \
          close a finished mission",
         mission.called,
         crate::waits::old::lasted(quiet_ms),
@@ -361,6 +362,7 @@ mod tests {
         assert!(said.contains("for 10 min"), "{said}");
         assert!(said.contains("Removed 1 worktree."), "{said}");
         assert!(said.contains("History (H)"), "{said}");
+        assert!(said.contains("keeps its conversation"), "{said}");
         assert!(said.contains("To stop this"), "{said}");
     }
 
@@ -372,7 +374,10 @@ mod tests {
     }
 
     #[test]
-    fn nobody_is_stopped_by_itself_until_the_person_says_so() {
-        assert!(!std::hint::black_box(STOPS_AT_REST_BY_ITSELF));
+    fn by_itself_the_close_asks_only_for_what_is_entirely_over() {
+        // The agents that rest may be stopped; which ones is judged by the close.
+        assert!(std::hint::black_box(STOPS_AT_REST_BY_ITSELF));
+        let words = finished::words("refunds", STOPS_AT_REST_BY_ITSELF, false);
+        assert_eq!(words, ["mission", "close", "refunds", "--finished"]);
     }
 }

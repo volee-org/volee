@@ -4,6 +4,9 @@
   of a mission that delivered everything removes its worktree too. Amended by
   [0067](0067-the-settings-of-one-agent.md): to change the settings of an agent, the
   daemon stops it and starts it again, and `claude rm` is used on a session without `-w`
+  Amended by [0079](0079-volee-looks-after-good-practice.md), 5.14: where the person set
+  `close_finished` apart to `look_after`, closing a finished mission stops its agents
+  that rest without a confirmation each time, by the same client and the same means
 - Date: 2026-12-15
 
 ## Context
@@ -31,6 +34,13 @@ also leaves its `git worktree lock`, whose reason names its process.
   variables or process, or a background session.
 - Once the process is gone, the lock it left is taken off, only when its
   reason names that process.
+- One case needs no confirmation each time (ADR 0079, 5.14): the person chose that
+  volee closes finished missions (`close_finished` set apart to `look_after`, never a
+  default). The close, still run by the client, then stops the agents of that mission
+  that rest: of that mission and of no other, never a lead, with nothing running, no
+  question, no wait and no message they did not read. The means do not change, the
+  conversation stays, the Journal says it, and one agent that does not fit means that
+  nobody is stopped.
 
 ## Consequences
 
