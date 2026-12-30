@@ -18,10 +18,10 @@ const MISSIONS_EVERY: Duration = Duration::from_secs(5);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pace {
     /// How long after its stop a turn may still be followed by a subagent or a task
-    /// ([`SETTLE_MS`]).
+    /// (`reports::SETTLE_MS`).
     pub settle: Duration,
     /// How long a new report waits before a wake, for the ones that follow it
-    /// ([`GROUP_MS`]).
+    /// (`reports::GROUP_MS`).
     pub group: Duration,
     /// How long after an end that nobody asked for a session is not started again:
     /// less than a report takes to leave.
