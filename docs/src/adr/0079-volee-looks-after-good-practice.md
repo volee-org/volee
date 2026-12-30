@@ -731,6 +731,10 @@ by this record: they are named so that the trial can try them.
   actions of that mission while the runs are that many: that yes ends with them, when
   they are fewer or can no longer be counted. `look_after`, set apart by its
   name: the hold, as above. A general position never holds: under it, it is proposed.
+  The setting is asked for the projects the mission holds, as its close reads them
+  (5.14): among several the most careful holds, and where one is not known nothing is
+  held by itself, it is proposed at most. "Always" on the advice is for the project when
+  there is exactly one and it is sure, else for the mission, never for everything.
 - The brief of a worker says, at every position: test only what you touch as you work,
   and run all the tests once, when all is committed. It treats the cause, since the
   whole runs are where the wait is.

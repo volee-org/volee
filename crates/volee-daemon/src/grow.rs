@@ -19,7 +19,7 @@
 //!   and puts back a mission whose coordinator never came.
 
 mod handover;
-mod place;
+pub(crate) mod place;
 mod when;
 
 use std::collections::HashSet;

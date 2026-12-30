@@ -224,7 +224,7 @@ pub(crate) fn judge(
 /// what the mission holds, not from who is left in it: every agent listed in it,
 /// alive or ended, and each repository it has a branch in, named by an agent
 /// that works under that repository. A repository nobody names is not guessed.
-fn projects_of(mission: &MissionCard, snapshot: &Snapshot) -> (Vec<String>, bool) {
+pub(crate) fn projects_of(mission: &MissionCard, snapshot: &Snapshot) -> (Vec<String>, bool) {
     let of_it = |agent: &&UiAgent| {
         let name = Some(&mission.name);
         agent.mission.as_ref() == name || agent.left_by.as_ref() == name
