@@ -980,7 +980,12 @@ async fn a_stuck_action_is_said_done_after_all_by_who_may() {
     let card = world.mission("cart", |m| !of(m, 1).stuck).await;
     let first = of(&card, 1);
     assert_eq!(first.state, Step::Done);
-    assert_eq!(first.result.as_deref(), Some("Rounded the total by hand."));
+    // What the agent that was stuck tried stays in the list, before it.
+    let result = first.result.as_deref().unwrap_or_default();
+    let tried = TRIED.lines().next().unwrap();
+    assert!(result.contains(tried), "{result}");
+    assert!(result.ends_with("Rounded the total by hand."), "{result}");
+    assert!(result.find(tried) < result.find("Rounded"), "{result}");
     assert_eq!(
         volee_proto::work::undone(&card.actions, false),
         Vec::<&Action>::new()

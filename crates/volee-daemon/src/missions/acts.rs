@@ -357,6 +357,15 @@ fn about<'a>(
     })
 }
 
+/// The result of an action said done: when its agent was stuck on it and it is
+/// done after all, what that agent wrote stays in the list, first.
+fn after_tried(action: &mut Action, stuck: bool, result: String) -> String {
+    match action.result.take().filter(|_| action.stuck && !stuck) {
+        Some(tried) => format!("{tried}\n\n{result}"),
+        None => result,
+    }
+}
+
 fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
     let (mission, action, mine) = about(here, params)?;
     let id = action.id;
@@ -402,7 +411,7 @@ fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
     let written = here.store.rewrite(&mission.id, |record| {
         if let Some(action) = record.actions.iter_mut().find(|a| a.id == id) {
             action.state = Step::Done;
-            action.result = Some(result);
+            action.result = Some(after_tried(action, params.stuck, result));
             action.stuck = params.stuck;
             (action.done_by, action.done_at) = (Some(here.by.clone()), Some(here.now));
             (action.silent_at, action.missed, action.named) = (None, None, None);

@@ -602,11 +602,11 @@ fn advice_of(
         about,
         event: format!("grows:{}:{}", record.id, fact.key()),
         agent: None,
-        // With one project that is sure, the advice asks there; else as for a
-        // project volee does not know, which proposes at most.
+        // Filed under its one sure project; judged again in all of them, as
+        // the round asked, so that it shows where they all say propose.
         project: projects.one().map(str::to_owned),
         mission: Some(name),
-        projects: None,
+        projects: Some((projects.names.clone(), projects.sure)),
         seen: format!("{} agents and no coordinator: {}", tasks.len(), fact.says()),
         why: format!(
             "a fresh coordinator above {} says who touches what and reads their reports. \
@@ -982,6 +982,9 @@ mod tests {
         };
         let offer = advice_of(&two, &record, &tasks, &fact, nothing());
         assert_eq!(offer.project, None);
+        // Judged again as it was made: in both projects, all known.
+        let both = vec!["shop".to_owned(), "site".to_owned()];
+        assert_eq!(offer.projects, Some((both, true)));
         assert_eq!(offer.mission.as_deref(), Some("refunds"));
         assert_eq!(offer.always, Scope::Mission("refunds".to_owned()));
         let unknown = Snapshot {

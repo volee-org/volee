@@ -368,8 +368,17 @@ impl Service {
         let mut seen = HashSet::new();
         for card in snapshot.missions.iter().filter(|m| m.closed_on.is_none()) {
             let after = self.values.close_after_ms;
-            let mission = match finished::judge(card, snapshot, now, after) {
-                Ok(mission) => mission,
+            let (mission, gone) = match finished::judge(card, snapshot, now, after) {
+                Ok(mission) => (mission, None),
+                // Finished but for a coordinator that is gone: nothing is run,
+                // and the person is told as of any close that was refused.
+                Err(why @ finished::NotYet::Gone(_)) => {
+                    let says = format!("{} is not closed: {}.", card.name, why.says());
+                    let finished::NotYet::Gone(mission) = why else {
+                        continue;
+                    };
+                    (*mission, Some(says))
+                }
                 Err(why) => {
                     tracing::trace!(mission = %card.name, why = %why.says(), "not finished");
                     continue;
@@ -387,7 +396,10 @@ impl Service {
             seen.insert(mission.name.clone());
             let by_itself = verdict == Verdict::Do;
             let mut looked = self.looked(&mission.name);
-            let mut close = |stops, dry_run| run(program, &mission, stops, dry_run);
+            let mut close = |stops, dry_run| match &gone {
+                Some(says) => Ran::Said(Err(vec![says.clone()])),
+                None => run(program, &mission, stops, dry_run),
+            };
             match settle(&mut looked, &mission, by_itself, (now, after), &mut close) {
                 Came::Nothing => {}
                 Came::Closed(said) => self.note_close(&mission, true, &said),
