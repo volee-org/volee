@@ -131,7 +131,8 @@ installs nothing, says what is missing, and runs no test.
   a rest when they chose that volee looks after it, only while its cache is warm, never
   while they write to it or a question waits (ADR 0080), and, to an agent handed over to
   another mission, one notice of what changed and of how its commits get there: once, at
-  its next step, never a wake, never a request of the person (ADR 0085, proposed). A held question is answered by the person, or by the
+  its next step, never a wake; it says who asked for the hand over, and that volee wrote
+  it (ADR 0085, proposed). A held question is answered by the person, or by the
   lead above the agent that asks when they let it (ADR 0031): the daemon checks
   who calls. The
   terminal interface's live view is the exception (ADR 0017): while it is open,

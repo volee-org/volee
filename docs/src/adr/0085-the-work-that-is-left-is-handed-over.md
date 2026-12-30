@@ -42,7 +42,16 @@ is deleted because a mission closed.
    and how its commits get there: `git merge mission/<other>` in its worktree (never a
    rebase, which would write again commits that may be those of a whole branch), the
    tests, then the ordinary `volee deliver`, a fast-forward of ADR 0050. A refusal of a
-   delivery says the same to an agent that was handed over.
+   delivery says the same to an agent that was handed over. The notice says the exact fact of
+   who asked: the person, in volee; a lead, by its name, and then "not the person"; or
+   nobody, when the setting the person chose did it. It says that volee wrote it. It does
+   not say that the merge is allowed, and asks nobody to pass over a refusal: when the
+   merge or the delivery is refused to the agent, it works around nothing, keeps its
+   commits where they are and says `volee done --stuck`, so that the work shows as
+   waiting for the person. That is a normal end, not a failure: a real trial on
+   2026-12-30 saw an agent whose merge the auto mode of Claude Code refused, and one
+   that asked the person first. The words were changed once after that trial, to say who
+   asked, and are not tuned until a refusal goes away.
 4. **What volee never does here.** It writes no commit, rebases, merges and pushes
    nothing, moves no branch, stops, starts and wakes nobody, closes no mission, and
    reaches no other repository. Nothing is deleted, and the hand over is no proof that
@@ -100,8 +109,8 @@ stops it; the mission it left has it no more among the agents a close stops.
 - One agent alone and no mission: nothing applies, nothing is said. Two projects: each
   is read alone, and nothing crosses.
 - The text the agent reads is one more thing volee writes to an agent. It is bounded as
-  the others: once, at its next step, never a wake, and it says that it is not a request
-  of the person.
+  the others: once, at its next step, never a wake, and it says who asked and that volee
+  wrote it.
 
 ## Alternatives considered
 

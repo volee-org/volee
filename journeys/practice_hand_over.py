@@ -9,8 +9,10 @@ agent holds one commit. With `hand_over` set to `never` nothing is said and noth
 and the command still says what it would do. With `propose` an advice names the agent, the
 commit and the mission that can take it; nothing moves before the yes; the yes makes it a
 worker of the other mission with one action there, and not one ref of the repository moves.
-The person then writes to it, and the agent itself delivers its commit there, by a merge and
-`volee deliver`, and says that its action is done. With `look_after` a third mission commits:
+The person then writes to it: the agent reads once who asked, and either delivers its commit
+there itself, by a merge and `volee deliver`, or is refused that merge (the auto mode of Claude
+Code may), works around nothing, and volee shows that this work waits for the person, who
+merges it. Both are the normal case, and the run says which it was. With `look_after` a third mission commits:
 two missions could take it and nothing says which, so nothing is done and the Journal says
 why, once; an action the person asks in one of them names it, and then the work is only on
 this machine: nothing is done, and the Journal says that too; once the person pushed its
@@ -20,6 +22,7 @@ back is taken, and volee does not do it again. Judged by git, the Journal and
 
     python3 journeys/practice_hand_over.py
 """
+import json
 import os
 import sqlite3
 
@@ -159,26 +162,53 @@ def run(j):
     j.say("Journal: {}".format(journal()))
     j.check("nobody was woken: the agent still rests",
             C.state(listed(j).get(refunds)) in C.REST, listed(j).get(refunds))
-    # The person writes to it: it reads once what changed, and delivers by itself.
-    sent = j.volee("tell", refunds, "Go on with what volee tells you now.", "--wait", "60")
+    # The person writes to it: it reads once what changed. It delivers by itself, or the
+    # merge is refused to it (the auto mode of Claude Code may): then it works around nothing,
+    # and volee shows that this work waits for the person. Both are the normal case.
+    sent = j.volee("tell", refunds, "Go on.", "--wait", "60")
     j.check("the person writes to it", sent.returncode == 0, sent.stdout + sent.stderr)
-    j.check("the agent itself delivers its commit into the branch of the other mission",
-            j.wait(lambda: holds(tip, "mission/" + returns), 300, 2),
-            git("log", "--oneline", "--all", "-8"))
-    j.check("and says that its action there is done",
-            j.wait(lambda: [s for s, _ in given(returns)] == ["done"], 180, 2),
-            j.volee("mission", "show", returns).stdout)
     agent = J.Agent(j, refunds, session["sessionId"], None)
+
+    def delivered():
+        return holds(tip, "mission/" + returns)
+
+    def waits():
+        its = [a for a in C.card(j, returns).get("actions", [])
+               if a["goal"].startswith("Deliver what")]
+        one = listed(j).get(refunds) or {}
+        return bool((its and its[0].get("stuck")) or one.get("waiting_for"))
+    j.check("the agent delivers its commit there, or stops and volee shows that it waits",
+            j.wait(lambda: delivered() or waits(), 300, 2),
+            j.volee("mission", "show", returns).stdout)
+    heard = [json.dumps(entry) for entry in agent.transcript()]
+    j.check("it read who asked for the hand over, and that volee wrote it",
+            any("The person asked for this hand over" in e for e in heard)
+            and any("volee wrote this notice" in e for e in heard), len(heard))
     ran = [str(c["input"].get("command")) for c in agent.tool_calls("Bash")]
-    j.check("by a merge and `volee deliver`, never a rebase",
-            any("git merge" in c for c in ran) and any("deliver" in c for c in ran)
-            and not any("rebase" in c for c in ran), ran[-8:])
+    j.check("never a rebase, a cherry-pick or a push",
+            not any(word in c for c in ran for word in ("rebase", "cherry-pick", "git push")),
+            ran[-8:])
+    if delivered():
+        j.say("this time: the agent delivered by itself")
+        j.check("by a merge and `volee deliver`",
+                any("git merge" in c for c in ran) and any("deliver" in c for c in ran), ran[-8:])
+        j.check("and says that its action there is done",
+                j.wait(lambda: [s for s, _ in given(returns)] == ["done"], 180, 2),
+                j.volee("mission", "show", returns).stdout)
+    else:
+        j.say("this time: the merge was refused to the agent, and it waits for the person")
+        j.say(j.volee("mission", "show", returns).stdout)
+        j.check("its commit is where it was, and nowhere else",
+                git("rev-parse", "mission/" + refunds) == tip and not delivered())
+        # The gesture is the person's: they merge it themselves, in the other mission.
+        folder = os.path.join(shop, ".claude", "worktrees", returns)
+        git("merge", "-q", "--no-edit", "mission/" + refunds, cwd=folder)
+        j.check("the person merges it there themselves", delivered(), git("branch", "-a"))
     j.check("the commit is the same one, and main did not move",
-            holds(tip, "mission/" + returns) and not holds(tip, "main"))
+            delivered() and not holds(tip, "main"))
     j.check("the mission it left is still open, for the person to close",
             not C.card(j, refunds).get("closed_on"), C.card(j, refunds))
-    j.require("the agents rest", j.wait(
-        lambda: C.state(listed(j).get(refunds)) in C.REST, 120, 2), listed(j).get(refunds))
+    j.wait(lambda: C.state(listed(j).get(refunds)) in C.REST, 60, 2)
     C.to_tree(ui)
     j.check("q quits", C.quits(ui))
 
@@ -206,7 +236,11 @@ def run(j):
     j.check("sure now, and only on this machine: nothing is done, and the Journal says so",
             j.wait(lambda: said("nothing changed", "only what is pushed"), 300, 2), journal())
     j.say("remote branches: {}".format(git("branch", "-r")))
-    j.require("what was asked there is done", j.wait(lambda: finished(returns), 300, 2),
+    def answered():
+        actions = C.card(j, returns).get("actions", [])
+        return any(a["state"] == "done" and a["goal"].startswith("Say in one line")
+                   for a in actions)
+    j.require("what was asked there is done", j.wait(answered, 300, 2),
               j.volee("mission", "show", returns).stdout)
     j.check("still no hand over", len(given(returns)) == 1 and not said("Handed", exchanges),
             journal())

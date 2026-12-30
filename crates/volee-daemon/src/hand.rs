@@ -264,7 +264,20 @@ fn named(
 }
 
 /// What the agent reads once, at its next step.
-fn words(case: &Case, target: &Target, tree: &MissionTree, to: &str) -> String {
+fn words(case: &Case, target: &Target, tree: &MissionTree, to: &str, by: &By) -> String {
+    // The exact fact, and never "the person" for a lead or for the setting.
+    let who = match by {
+        By::Asked(asker) if asker.is_person() => {
+            "The person asked for this hand over, in volee.".to_owned()
+        }
+        By::Asked(asker) => format!(
+            "{} asked for this hand over, in volee: not the person.",
+            whose(asker)
+        ),
+        By::Setting => "Nobody asked for this one: volee did it by itself, as the setting the \
+                        person chose says (hand_over)."
+            .to_owned(),
+    };
     let action = volee_proto::hand::ACTION;
     let left = &case.left;
     let count = left.commits;
@@ -287,8 +300,11 @@ fn words(case: &Case, target: &Target, tree: &MissionTree, to: &str) -> String {
          Nothing was moved: your commits are where they were, in {}.{dirty} To deliver them: bring \
          the branch of that mission into yours with `git merge {}` (never a rebase, which would \
          write your commits again), run the tests, then `volee deliver`, and say `volee done \
-         \"<what came of it>\" --action {action}`.{conflicts} This is not a request of the person: \
-         it changes what you are, and you start it at your next turn.",
+         \"<what came of it>\" --action {action}`.{conflicts} {who} volee wrote \
+         this notice. If the merge or the delivery is refused to you, do not work around it and \
+         try no other words: keep your commits where they are, and say `volee done --stuck \
+         \"<what was refused>\" --action {action}`, so that the person sees that this work \
+         waits for them.",
         left.from,
         if count == 1 { "" } else { "s" },
         target.called,
@@ -458,7 +474,7 @@ pub(crate) fn hand_over(
         By::Asked(asker) => whose(asker),
         By::Setting => "volee".to_owned(),
     };
-    let text = words(&case, &target, tree, &reports_to);
+    let text = words(&case, &target, tree, &reports_to, by);
     let seat = case.record.seat.clone().ok_or("it has no place")?;
     let handed = Handed {
         from: case.from.clone(),
