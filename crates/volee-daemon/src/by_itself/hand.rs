@@ -152,12 +152,15 @@ fn again(shared: &Arc<Shared>, session: &str, to: &str, by: &By) -> Result<Strin
     hand::hand_over(shared, &store, &snapshot, session, Some(to), by, false)
 }
 
+/// The projects of a mission, and whether volee is sure of them.
+type Projects = (Vec<String>, bool);
+
 /// The advice about the work `case` holds. `always` is what "always" is
 /// offered for, never everything; `act` makes what the yes does, for the
 /// mission it is given.
 fn offer(
     case: &Case,
-    always: Scope,
+    (always, projects): (Scope, Projects),
     act: &dyn Fn(String) -> crate::practice::Act,
 ) -> Option<Offer> {
     let left = &case.left;
@@ -217,7 +220,8 @@ fn offer(
         agent: Some(case.session.clone()),
         project: case.project.clone(),
         mission: Some(case.from.clone()),
-        projects: None,
+        // Judged as it was made: with the projects of the mission that ends.
+        projects: Some(projects),
         seen: format!("{} ends: {}", left.from, left.says()),
         why,
         cost: 0,
@@ -321,7 +325,11 @@ impl Service {
                             let by = By::Asked(volee_proto::work::Asker::person());
                             Arc::new(move || again(&shared, &session, &to, &by))
                         };
-                        if let Some(offer) = offer(&case, finished.always(), &act) {
+                        let places = (
+                            finished.always(),
+                            (finished.projects.clone(), finished.sure),
+                        );
+                        if let Some(offer) = offer(&case, places, &act) {
                             practices.offer(offer);
                         }
                     }
@@ -507,8 +515,11 @@ mod tests {
         let mut unknown = sure();
         unknown.project = None;
         let always = Scope::Mission("refunds".to_owned());
-        let offer = offer(&unknown, always.clone(), &act).unwrap();
+        let projects = (vec!["shop".to_owned(), "docs".to_owned()], false);
+        let offer = offer(&unknown, (always.clone(), projects.clone()), &act).unwrap();
         assert_eq!(offer.always, always);
+        // And it is judged with the projects of the mission, as the round asked.
+        assert_eq!(offer.projects, Some(projects));
         assert!(offer.yes.is_some());
     }
 

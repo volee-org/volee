@@ -137,7 +137,9 @@ pub enum Step {
 /// Who asked, started or ended an action.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Asker {
-    /// The session of the agent; `None` for the person.
+    /// The session of the agent; `None` for the person. One value is no session:
+    /// [`crate::hand::BY_VOLEE`], for what volee did by itself as the setting of
+    /// the person says. No agent has that id, and nothing is ever sent to it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<String>,
     /// Its name.
