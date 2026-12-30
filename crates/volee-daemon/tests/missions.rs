@@ -472,18 +472,55 @@ fn hook_of(addr: std::net::SocketAddr, id: &str, cwd: &Path, event: &str, prompt
     )
 }
 
+/// The delays of the daemon of these tests: a tenth of the real ones, in the same
+/// order (a stop settles, a round of the missions sees it, the facts are read less
+/// often). A session is started again as slowly as ever: tests here say by hand what
+/// became of a message before the daemon finds it out.
+fn pace() -> volee_daemon::Pace {
+    volee_daemon::Pace {
+        settle: Duration::from_millis(600),
+        group: Duration::from_millis(500),
+        reports: Duration::from_secs(1),
+        missions: Duration::from_millis(500),
+        facts: Duration::from_secs(1),
+        ..volee_daemon::Pace::default()
+    }
+}
+/// More than a stop takes to settle and a few rounds of the missions after it, at
+/// that pace: what the daemon did not do by then, it does not do by itself.
+const ROUNDS: Duration = Duration::from_secs(3);
+/// More than two readings of the facts at that pace.
+const FACTS: Duration = Duration::from_secs(3);
+
 async fn start() -> World {
     start_reading(Duration::from_millis(100)).await
 }
 
 /// The same, whose daemon reads the sessions by itself every `every` only.
 async fn start_reading(every: Duration) -> World {
-    start_called(every, common::typed).await
+    start_paced(every, common::typed, pace()).await
 }
 
 /// The same, which looks at who calls it with `callers`.
-#[allow(clippy::too_many_lines)] // One daemon, and what stands in for the rest.
 async fn start_called(every: Duration, callers: volee_mux::process::ReadLine) -> World {
+    start_paced(every, callers, pace()).await
+}
+
+/// The same, a turn settling as slowly as it does for the person: for what is seen
+/// between the end of a turn and what the daemon does about it.
+async fn start_settling_slowly() -> World {
+    let settle = volee_daemon::Pace::default().settle;
+    let slow = volee_daemon::Pace { settle, ..pace() };
+    start_paced(Duration::from_millis(100), common::typed, slow).await
+}
+
+/// The same, at the pace `pace`.
+#[allow(clippy::too_many_lines)] // One daemon, and what stands in for the rest.
+async fn start_paced(
+    every: Duration,
+    callers: volee_mux::process::ReadLine,
+    pace: volee_daemon::Pace,
+) -> World {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
     let paths = Paths::rooted(root.join("volee"));
@@ -552,6 +589,7 @@ async fn start_called(every: Duration, callers: volee_mux::process::ReadLine) ->
     };
     evidence.settings.review.enabled = false;
     "false".clone_into(&mut evidence.settings.claude.command);
+    evidence.pace = pace;
     let (socket, database) = (paths.socket.clone(), paths.database());
     let config = Config {
         clock: Arc::new(ManualClock::at(10_000)),
@@ -1108,7 +1146,7 @@ async fn an_action_goes_to_the_agent_that_was_named() {
     // The other one is done, and rests, first.
     assert!(world.done("Right", &[], Some(("cart", 2))).await.ok);
     seen([Working, Idle]).await;
-    tokio::time::sleep(Duration::from_secs(6)).await;
+    tokio::time::sleep(ROUNDS).await;
     let card = world.mission("cart", |_| true).await;
     assert_eq!(of(&card, 3).agent, None, "given to another one");
     seen([Idle, Idle]).await;
@@ -1464,7 +1502,7 @@ async fn a_release_never_starts_by_itself() {
     let ready = |m: &MissionCard| work(m) == [(1, Step::Done)];
     world.mission(name, ready).await;
     // The agent is free, nothing else waits, and it still does not start.
-    tokio::time::sleep(Duration::from_secs(6)).await;
+    tokio::time::sleep(ROUNDS).await;
     let card = world.mission(name, ready).await;
     assert_eq!(step(&card, 2), Some(Step::Next));
     assert!(!card.version.as_ref().unwrap().frozen);
@@ -1961,7 +1999,7 @@ async fn a_coordinator_linked_to_an_open_mission_leads_it() {
 /// and its work are still those of the mission, and it still says that its action is done.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_agent_of_a_mission_linked_as_its_coordinator_loses_nothing() {
-    let world = start().await;
+    let world = start_settling_slowly().await;
     world.tag("v1.2.0");
     let name = "shop-1.2.1";
     let opened = world.fix("The total is wrong").await;
@@ -2530,7 +2568,7 @@ async fn what_the_person_ended_is_not_started_again_by_an_agent() {
         assert!(said.ok && said.launch.is_none(), "{said:?}");
         assert!(said.message.contains("waits for an agent"), "{said:?}");
     }
-    tokio::time::sleep(Duration::from_secs(6)).await;
+    tokio::time::sleep(ROUNDS).await;
     let card = world.mission(name, |m| m.actions.len() == 3).await;
     assert_eq!(step(&card, 3), Some(Step::Next));
     assert_eq!(world.store.newest_letters(0).unwrap().len(), 0);
@@ -2617,7 +2655,7 @@ async fn told_again(world: &World, count: usize) -> String {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     // More than one round of the daemon: it is said once.
-    tokio::time::sleep(Duration::from_secs(6)).await;
+    tokio::time::sleep(ROUNDS).await;
     let mut all = told(world);
     assert_eq!(all.len(), count, "{all:#?}");
     all.pop().unwrap()
@@ -3373,7 +3411,7 @@ async fn setting_aside_keeps_a_proposed_step_the_person_chose() {
     world.sessions.lock().unwrap().clear();
     world.harness.set(Vec::new());
     world.snapshot(|s| s.agents.iter().all(|a| !a.alive)).await;
-    tokio::time::sleep(Duration::from_secs(6)).await;
+    tokio::time::sleep(ROUNDS).await;
     let card = world.mission("cart", |m| m.actions.len() == 2).await;
     let mut last = Aside::default();
     for _ in 0..TRIES {
@@ -3421,7 +3459,7 @@ async fn an_action_is_in_progress_once_its_agent_has_it() {
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
-    tokio::time::sleep(Duration::from_secs(6)).await;
+    tokio::time::sleep(ROUNDS).await;
     let card = world.mission("cart", |_| true).await;
     assert_eq!(step(&card, 2), Some(Step::Next), "nobody said it has it");
     assert_eq!(world.said.lock().unwrap().len(), 1, "handed over once");
@@ -3483,7 +3521,7 @@ async fn an_action_its_agent_missed_is_to_do_again_and_said() {
     assert_eq!(said.session_id, "boss");
     assert!(said.text.contains("mission start cart 2"), "{}", said.text);
     // Nothing hands it over again by itself; whoever is above does.
-    tokio::time::sleep(Duration::from_secs(6)).await;
+    tokio::time::sleep(ROUNDS).await;
     let still = world.mission("cart", |_| true).await;
     assert!(still.actions[1].missed.is_some());
     let again = world.act("cart", begin(2)).await;
@@ -3650,7 +3688,7 @@ async fn tests_on_the_commit_of_the_mission_count_wherever_they_ran() {
     world.hook("b", "UserPromptSubmit").await;
     world.hook("b", "Stop").await;
     // Not while its commit is only there.
-    tokio::time::sleep(Duration::from_secs(12)).await;
+    tokio::time::sleep(FACTS).await;
     let tests = |m: &MissionCard| m.version.as_ref().unwrap().version.tests.clone();
     assert_eq!(tests(&world.mission(name, |_| true).await), None);
     git(&mission, &["merge", "-q", "--ff-only", "b"]);
@@ -3843,7 +3881,7 @@ async fn an_action_whose_launch_died_goes_to_nobody_by_itself() {
 /// the daemon, though the first agent is free.
 async fn waits_for_somebody(world: &World) {
     world.mission("cart", |m| of(m, 2).missed.is_some()).await;
-    tokio::time::sleep(Duration::from_secs(6)).await;
+    tokio::time::sleep(ROUNDS).await;
     let card = world.mission("cart", |_| true).await;
     let action = of(&card, 2);
     assert_eq!(action.agent, None, "{card:?}");
@@ -3941,10 +3979,25 @@ async fn begins(world: &World, id: &str) -> Option<String> {
 
 /// The letters "boss" got that say `words`, once they had the time to come.
 async fn said_to_boss(world: &World, words: &str) -> Vec<String> {
-    tokio::time::sleep(Duration::from_secs(6)).await;
-    let letters = world.store.letters(Some("boss"), 50).unwrap();
-    let all = letters.into_iter().map(|l| l.text);
-    all.filter(|text| text.contains(words)).collect()
+    said_to_boss_after(world, words, 0).await
+}
+
+/// The same, once `first` of them are there, however slow the machine is: what comes
+/// after that had its time too.
+async fn said_to_boss_after(world: &World, words: &str, first: usize) -> Vec<String> {
+    let said = || -> Vec<String> {
+        let letters = world.store.letters(Some("boss"), 50).unwrap();
+        let all = letters.into_iter().map(|l| l.text);
+        all.filter(|text| text.contains(words)).collect()
+    };
+    for _ in 0..TRIES {
+        if said().len() >= first {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    tokio::time::sleep(ROUNDS).await;
+    said()
 }
 
 /// Puts the missions under a lead, "boss".
@@ -3989,7 +4042,7 @@ async fn an_agent_that_comes_once_another_has_its_action_is_told_so() {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     assert_eq!(begins(&world, "after-all").await, None);
-    let late = said_to_boss(&world, "came too late").await;
+    let late = said_to_boss_after(&world, "came too late", 1).await;
     assert_eq!(late.len(), 1, "{late:#?}");
     for name in ["\"after-all\" came too late", whose.as_str()] {
         assert!(late[0].contains(name), "{}", late[0]);
@@ -4015,7 +4068,7 @@ async fn an_agent_whose_launch_was_closed_takes_its_action_back() {
     assert!(is_open);
     // Kept in the database, for a daemon that starts again: without what was typed.
     assert_eq!(launch.first_turn.unwrap().session, "back");
-    assert_eq!(said_to_boss(&world, "after all").await.len(), 1);
+    assert_eq!(said_to_boss_after(&world, "after all", 1).await.len(), 1);
     let again = world.act("cart", at_once(2)).await;
     assert!(!again.ok && again.launch.is_none(), "{again:?}");
 }
@@ -4113,7 +4166,7 @@ async fn a_second_session_with_the_same_task_is_not_stopped() {
     let doubt = "goes on, and volee cannot tell";
     assert_eq!(said_to_boss(&world, doubt).await, Vec::<String>::new());
     assert_eq!(reads("three").await, None);
-    assert_eq!(said_to_boss(&world, doubt).await.len(), 1);
+    assert_eq!(said_to_boss_after(&world, doubt, 1).await.len(), 1);
     assert_eq!(first().as_deref(), Some("two"), "the first one stays");
     is_of(&world, "again").await;
 }
@@ -4238,7 +4291,7 @@ async fn stops(world: &World, id: &str, folder: &Path) {
 
 /// After more than one round of the daemon, the lead was not told that something failed.
 async fn nobody_is_told(world: &World) {
-    tokio::time::sleep(Duration::from_secs(7)).await;
+    tokio::time::sleep(ROUNDS).await;
     let told = told(world);
     assert!(told.is_empty(), "{told:#?}");
 }
@@ -4448,7 +4501,7 @@ async fn who_was_told_that_an_agent_is_lost_is_told_that_it_is_there() {
     assert_eq!(begins(&world, "cart").await, None);
     let has = |m: &MissionCard| step(m, 1) == Some(Step::Doing);
     world.mission("cart", has).await;
-    tokio::time::sleep(Duration::from_secs(6)).await;
+    tokio::time::sleep(ROUNDS).await;
     let letters = world.store.letters(Some("boss"), 50).unwrap();
     let there = letters.iter().filter(|l| l.text.contains("after all"));
     assert_eq!(there.count(), 1, "{letters:#?}");
@@ -4718,7 +4771,7 @@ async fn a_coordinator_is_told_once_after_the_letters_are_erased() {
         }
     }
     assert_eq!(erased, 1);
-    tokio::time::sleep(Duration::from_secs(6)).await;
+    tokio::time::sleep(ROUNDS).await;
     let listed = world
         .client
         .call::<LettersList>(ListLetters::default())
@@ -4855,7 +4908,7 @@ async fn finished_work(world: &World, wanted: bool) -> bool {
 /// agent said that it is done or not (ADR 0050, 0061).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_branch_is_finished_work_once_nothing_asked_waits() {
-    let world = start().await;
+    let world = start_settling_slowly().await;
     let merge = async || {
         let tip = git(&world.repo, &["rev-parse", "mission/a"]);
         let params = MergeParams {
@@ -4947,7 +5000,7 @@ async fn a_branch_is_finished_work_once_nothing_asked_waits() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn only_its_release_merges_a_version() {
-    let world = start().await;
+    let world = start_settling_slowly().await;
     world.tag("v1.2.0");
     let agent = world.fix("The total is wrong").await.launch.unwrap();
     let pid = world.process.id();

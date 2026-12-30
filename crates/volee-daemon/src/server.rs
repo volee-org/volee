@@ -677,6 +677,7 @@ fn spawn_post(
                     actions.projects().map(Path::to_path_buf),
                 ),
                 Arc::clone(&ui),
+                shared.pace.facts,
                 stop.clone(),
             ));
             tokio::spawn(crate::missions::watch(

@@ -118,6 +118,7 @@ const PACE: volee_daemon::Pace = volee_daemon::Pace {
     resume: Duration::from_millis(500),
     reports: Duration::from_secs(1),
     missions: Duration::from_millis(500),
+    facts: Duration::from_secs(1),
 };
 /// Longer than a report takes to leave at that pace (its stop settles, it waits for
 /// the next ones, and a round or two see it: about two seconds), with room for a
@@ -550,6 +551,25 @@ async fn wake(listener: &UnixListener) -> String {
     sent["message"]["content"].as_str().unwrap().to_owned()
 }
 
+/// The coordinator takes what woke it, as an agent does, and the daemon sees it: it
+/// does not go on looking for that until the test is over.
+async fn takes_it(running: &mut Running) {
+    running.harness.set(vec![
+        listed(&running.work, "s-lead", "boss", AgentState::Idle),
+        listed(&running.work, "s-coord", "refunds", AgentState::Working),
+        listed(&running.work, "s-api", "api", AgentState::Idle),
+    ]);
+    until(&mut running.updates, |s| {
+        s.agents.iter().any(|a| {
+            a.session_id == "s-coord"
+                && a.report
+                    .as_ref()
+                    .is_some_and(|r| r.state == NoticeState::Delivered)
+        })
+    })
+    .await;
+}
+
 /// A turn of `session` begins, and ends when told to.
 async fn turn(running: &Running, session: &str, events: &[&str]) {
     for event in events {
@@ -579,6 +599,7 @@ async fn a_session_start_with_no_turn_after_it_does_not_swallow_a_report() {
     assert!(!answer.contains("a report"), "{answer}");
     let words = wake(&listener).await;
     assert!(words.contains("worker \"api\""), "{words}");
+    takes_it(&mut running).await;
 }
 
 /// A worker and its coordinator end their turns in the same instant, in this
@@ -1232,6 +1253,7 @@ async fn a_report_that_cannot_be_marked_as_sent_does_not_leave() {
     assert!(woken.is_err(), "woken with nothing to remember it by");
     std::fs::remove_dir(&blocked).unwrap();
     assert!(wake(&listener).await.contains("worker \"api\""));
+    takes_it(&mut running).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

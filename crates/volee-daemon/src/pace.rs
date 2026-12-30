@@ -32,6 +32,8 @@ pub struct Pace {
     pub reports: Duration,
     /// How often the missions are looked at when nothing changes.
     pub missions: Duration,
+    /// How often what git says of the missions is read.
+    pub facts: Duration,
 }
 
 impl Default for Pace {
@@ -43,6 +45,7 @@ impl Default for Pace {
             resume: crate::actions::fix::RESUME_AFTER,
             reports: REPORTS_EVERY,
             missions: MISSIONS_EVERY,
+            facts: crate::missions::FACTS_EVERY,
         }
     }
 }
@@ -74,5 +77,6 @@ mod tests {
         );
         assert_eq!(pace.reports, Duration::from_secs(10));
         assert_eq!(pace.missions, Duration::from_secs(5));
+        assert_eq!(pace.facts, Duration::from_secs(10));
     }
 }
