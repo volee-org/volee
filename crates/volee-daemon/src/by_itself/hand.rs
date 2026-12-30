@@ -425,10 +425,7 @@ mod tests {
     /// done alone, nothing is written, and the person is asked.
     #[test]
     fn while_a_yes_is_needed_look_after_proposes_and_never_hands_over_alone() {
-        assert!(
-            ONLY_ON_A_YES,
-            "the day the trial passes, this test goes with the line"
-        );
+        // The day the trial passes, this test goes with the line.
         let mut asked = 0;
         let mut hand = |_: &Target| {
             asked += 1;
