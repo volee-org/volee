@@ -13,12 +13,17 @@
 //! included, are a consent only the person gives (`--remove`, never given
 //! here).
 
-use volee_core::state::AgentState;
-use volee_proto::letters::LetterState;
-use volee_proto::mission::display_name;
-use volee_proto::ui::{Place, Snapshot, UiAgent};
+use std::time::Duration;
 
-use super::Plan;
+use volee_core::state::AgentState;
+use volee_proto::blocking;
+use volee_proto::letters::{Letter, LetterState, LettersList, ListLetters};
+use volee_proto::methods::Empty;
+use volee_proto::mission::display_name;
+use volee_proto::notice::NoticeState;
+use volee_proto::ui::{Place, Snapshot, UiAgent, UiSubscribe};
+
+use super::{Plan, Reach, Stop};
 
 /// What the close may do beyond removing what is proven.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -28,13 +33,68 @@ pub struct Asked {
     pub stops: bool,
 }
 
+/// What is true right now of the agents a close would stop: the screen of the
+/// daemon, and every message for one of them that it did not read. Read by
+/// [`look`], right before a judgment: never kept from the plan.
+#[derive(Clone, Debug, Default)]
+pub struct Now {
+    /// The daemon's view.
+    pub snapshot: Snapshot,
+    /// The messages for those agents that did not arrive, the old ones included:
+    /// the card of an agent shows only its newest.
+    pub unread: Vec<Letter>,
+}
+
+/// Reads [`Now`] for the agents `plan` would stop.
+///
+/// # Errors
+///
+/// The daemon did not answer: in words. Nothing is known then, and nobody is
+/// stopped.
+pub fn look(plan: &Plan, reach: &Reach) -> Result<Now, String> {
+    let snapshot = blocking::call::<UiSubscribe>(&reach.socket, Empty {}, ASK)
+        .map_err(|error| format!("the daemon did not say how its agents are: {error}"))?;
+    let mut unread = Vec::new();
+    for stop in &plan.stop {
+        let asked = ListLetters {
+            session_id: Some(stop.session.clone()),
+            limit: Some(MESSAGES),
+            ..ListLetters::default()
+        };
+        let letters =
+            blocking::call::<LettersList>(&reach.socket, asked, ASK).map_err(|error| {
+                format!(
+                    "the daemon did not say which messages {} has: {error}",
+                    stop.name
+                )
+            })?;
+        unread.extend(letters.into_iter().filter(|letter| {
+            letter.session_id == stop.session && letter.state != LetterState::Arrived
+        }));
+    }
+    Ok(Now { snapshot, unread })
+}
+
+/// How long the daemon has to answer one of those.
+const ASK: Duration = Duration::from_secs(60);
+/// How many of the messages of one agent are looked at, the newest first.
+const MESSAGES: u32 = 200;
+
 /// Why `agent`, which the close would stop, must not be stopped without the
-/// person in front of it; `None` when nothing holds it.
-fn held(agent: &UiAgent, mission: &str) -> Option<&'static str> {
+/// person in front of it; `None` when nothing holds it. In doubt, it is held.
+fn held(agent: &UiAgent, mission: &str, now: &Now) -> Option<&'static str> {
+    // A state volee does not know is no rest.
     let still = matches!(
         agent.state,
-        None | Some(AgentState::Idle | AgentState::Done | AgentState::Stopped)
+        Some(AgentState::Idle | AgentState::Done | AgentState::Stopped)
     );
+    let unread = (now.unread.iter()).any(|letter| letter.session_id == agent.session_id)
+        || (agent.letter.as_ref()).is_some_and(|letter| letter.state != LetterState::Arrived);
+    let report = (agent.report.as_ref()).is_some_and(|report| {
+        report.state == NoticeState::Waiting || report.waiting > 0 || report.held.is_some()
+    });
+    let asks = (now.snapshot.decisions.iter()).any(|card| card.session_id == agent.session_id)
+        || (now.snapshot.lapsed.iter()).any(|one| one.card.session_id == agent.session_id);
     if agent.place == Place::Lead {
         Some("is a lead: volee never stops one by itself")
     } else if agent.mission.as_deref() != Some(mission) {
@@ -45,12 +105,14 @@ fn held(agent: &UiAgent, mission: &str) -> Option<&'static str> {
         Some("still has something running")
     } else if agent.crons.is_some() {
         Some("has a prompt scheduled")
-    } else if agent.waits_for_person.is_some() || agent.asks_above.is_some() {
+    } else if asks || agent.waits_for_person.is_some() || agent.asks_above.is_some() {
         Some("seems to wait for an answer")
     } else if agent.interrupted.is_some() {
         Some("was interrupted and may be waiting for what you write next")
-    } else if (agent.letter.as_ref()).is_some_and(|letter| letter.state != LetterState::Arrived) {
+    } else if unread {
         Some("has a message that it did not read yet")
+    } else if report {
+        Some("has a report on its agents that it did not read yet")
     } else if agent.preparation.is_some() {
         Some("did not start yet")
     } else if agent.doubt.is_some() {
@@ -60,10 +122,29 @@ fn held(agent: &UiAgent, mission: &str) -> Option<&'static str> {
     }
 }
 
+/// Why the agent of `stop` must not be stopped now, as a sentence; `None`
+/// when it may be.
+#[must_use]
+pub fn holds(plan: &Plan, stop: &Stop, now: &Now, asked: Asked) -> Option<String> {
+    let agents = &now.snapshot.agents;
+    let agent = agents.iter().find(|agent| agent.session_id == stop.session);
+    let name = agent.map_or_else(|| stop.name.clone(), display_name);
+    if !asked.stops {
+        return Some(format!(
+            "{name} is still there, at rest: closing would stop it, and this close stops nobody"
+        ));
+    }
+    match agent.map(|agent| held(agent, &plan.mission, now)) {
+        None => Some(format!("{name} is no longer listed")),
+        Some(Some(held)) => Some(format!("{name} {held}")),
+        Some(None) => None,
+    }
+}
+
 /// Why `plan` is not the close of a mission that is entirely over, one
 /// sentence each. Empty: it may be closed as it is planned.
 #[must_use]
-pub fn refusals(plan: &Plan, snapshot: &Snapshot, asked: Asked) -> Vec<String> {
+pub fn refusals(plan: &Plan, now: &Now, asked: Asked) -> Vec<String> {
     let mut why = Vec::new();
     if plan.resumed {
         why.push("it is closed already: what that close left is yours to decide".to_owned());
@@ -111,23 +192,49 @@ pub fn refusals(plan: &Plan, snapshot: &Snapshot, asked: Asked) -> Vec<String> {
     if plan.tidy.iter().any(|tidy| tidy.consented) {
         why.push("a worktree holds ignored files only you agree to lose".to_owned());
     }
-    for stop in &plan.stop {
-        let agent = (snapshot.agents.iter()).find(|agent| agent.session_id == stop.session);
-        let name = agent.map_or_else(|| stop.name.clone(), display_name);
-        if !asked.stops {
-            why.push(format!(
-                "{name} is still there, at rest: closing would stop it, and volee stops nobody \
-                 without your yes"
-            ));
-            continue;
-        }
-        match agent.map(|agent| held(agent, &plan.mission)) {
-            None => why.push(format!("{name} is no longer listed")),
-            Some(Some(held)) => why.push(format!("{name} {held}")),
-            Some(None) => {}
+    why.extend(guards(plan, now, asked));
+    why
+}
+
+/// Why one of the agents `plan` would stop must not be: what changes while a
+/// plan is read, and is judged again right before each stop.
+#[must_use]
+pub fn guards(plan: &Plan, now: &Now, asked: Asked) -> Vec<String> {
+    (plan.stop.iter())
+        .filter_map(|stop| holds(plan, stop, now, asked))
+        .collect()
+}
+
+/// What is said of an agent that was not tried because another one was held.
+pub const NOT_TRIED: &str = "not tried: the close ended before it";
+
+/// The refusal of a close that ended while it stopped the agents: who was
+/// held, and who was already stopped. `ended` is in the order of `plan.stop`.
+#[must_use]
+pub fn late(plan: &Plan, ended: &[Result<String, String>]) -> Vec<String> {
+    let mut lines = vec![format!(
+        "Not closed: {} stopped being entirely over while it was closed.",
+        plan.mission
+    )];
+    let mut stopped = Vec::new();
+    for (stop, ended) in plan.stop.iter().zip(ended) {
+        match ended {
+            Ok(_) => stopped.push(stop.name.as_str()),
+            Err(why) if why == NOT_TRIED => {}
+            Err(why) if why.starts_with(&stop.name) => lines.push(format!("- {why}")),
+            Err(why) => lines.push(format!("- {}: {why}", stop.name)),
         }
     }
-    why
+    lines.push(if stopped.is_empty() {
+        "- Nobody else was stopped, and no worktree was removed.".to_owned()
+    } else {
+        format!(
+            "- Nobody else was stopped, and no worktree was removed. Stopped before that, at \
+             rest, and its conversation stays: {}.",
+            stopped.join(", ")
+        )
+    });
+    lines
 }
 
 /// The refusal as it is printed: its title, then each reason.
@@ -145,7 +252,7 @@ mod tests {
     use volee_proto::ui::{AsksAbove, Drone, WaitsForPerson};
     use volee_proto::work::Action;
 
-    use super::super::{Note, Stop, Tidy};
+    use super::super::{Note, Tidy};
     use super::*;
 
     const STOPS: Asked = Asked { stops: true };
@@ -162,10 +269,13 @@ mod tests {
         }
     }
 
-    fn snapshot(agents: Vec<UiAgent>) -> Snapshot {
-        Snapshot {
-            agents,
-            ..Snapshot::default()
+    fn snapshot(agents: Vec<UiAgent>) -> Now {
+        Now {
+            snapshot: Snapshot {
+                agents,
+                ..Snapshot::default()
+            },
+            unread: Vec::new(),
         }
     }
 
@@ -217,7 +327,7 @@ mod tests {
     fn nobody_is_stopped_without_the_leave_to() {
         let why = one(&plan(&["a"]), vec![agent("a")], Asked::default());
         assert!(why.contains("agent-a is still there, at rest"), "{why}");
-        assert!(why.contains("stops nobody without your yes"), "{why}");
+        assert!(why.contains("this close stops nobody"), "{why}");
     }
 
     #[test]
@@ -265,9 +375,76 @@ mod tests {
             let why = one(&plan(&["a"]), vec![one_agent], STOPS);
             assert!(why.contains(said), "{said}: {why}");
         }
+        // A state volee does not know is no rest.
+        let mut unknown = agent("a");
+        unknown.state = None;
+        assert!(one(&plan(&["a"]), vec![unknown], STOPS).contains("is not at rest"));
         // One that the listing lost between the plan and now is not stopped blind.
         let why = one(&plan(&["a"]), Vec::new(), STOPS);
         assert!(why.contains("no longer listed"), "{why}");
+    }
+
+    #[test]
+    fn an_agent_with_anything_unread_is_never_stopped() {
+        use volee_proto::report::ReportView;
+        let letter = |state: LetterState| Letter {
+            session_id: "a".to_owned(),
+            state,
+            ..Letter::default()
+        };
+        // Its newest message did not arrive.
+        for state in [
+            LetterState::Waiting,
+            LetterState::Sent,
+            LetterState::NotArrived,
+        ] {
+            let mut written = agent("a");
+            written.letter = Some(letter(state));
+            let why = one(&plan(&["a"]), vec![written], STOPS);
+            assert!(why.contains("a message that it did not read"), "{why}");
+        }
+        // Its newest arrived, and an older one still waits.
+        let mut read = agent("a");
+        read.letter = Some(letter(LetterState::Arrived));
+        let mut now = snapshot(vec![read.clone()]);
+        assert_eq!(refusals(&plan(&["a"]), &now, STOPS), Vec::<String>::new());
+        now.unread = vec![letter(LetterState::Waiting)];
+        let why = refusals(&plan(&["a"]), &now, STOPS);
+        assert!(why[0].contains("a message that it did not read"), "{why:?}");
+        // A message for somebody else holds nobody.
+        now.unread[0].session_id = "z".to_owned();
+        assert_eq!(refusals(&plan(&["a"]), &now, STOPS), Vec::<String>::new());
+
+        // A report on its agents that waits, is held, or is one of several.
+        let report = |state: NoticeState, waiting: usize| ReportView {
+            state,
+            summary: String::new(),
+            created_at: 0,
+            via: None,
+            why: None,
+            waiting,
+            held: None,
+        };
+        for (state, waiting) in [(NoticeState::Waiting, 0), (NoticeState::Delivered, 1)] {
+            let mut told = agent("a");
+            told.report = Some(report(state, waiting));
+            let why = one(&plan(&["a"]), vec![told], STOPS);
+            assert!(why.contains("a report on its agents"), "{why}");
+        }
+        let mut told = agent("a");
+        told.report = Some(report(NoticeState::Delivered, 0));
+        assert_eq!(
+            refusals(&plan(&["a"]), &snapshot(vec![told]), STOPS),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn an_agent_that_did_not_start_or_may_go_on_elsewhere_is_not_stopped() {
+        let mut doubted = agent("a");
+        doubted.doubt = Some(volee_proto::ui::Doubt::default());
+        let why = one(&plan(&["a"]), vec![doubted], STOPS);
+        assert!(why.contains("may go on in another session"), "{why}");
     }
 
     #[test]
