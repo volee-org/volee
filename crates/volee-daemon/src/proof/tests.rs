@@ -271,10 +271,19 @@ fn every_doubt_is_unknown_and_never_tested() {
     let merged = std::process::Command::new("git")
         .arg("-C")
         .arg(&desk.repo)
+        // With its own identity, as every other git of this desk: on a machine
+        // where git cannot guess one, a merge refuses before it starts, fails
+        // as well, and leaves no merge under way.
+        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+        .args(["-c", "commit.gpgsign=false"])
         .args(["merge", "side"])
         .output()
         .unwrap();
     assert!(!merged.status.success());
+    assert!(
+        desk.repo.join(".git/MERGE_HEAD").exists(),
+        "the merge stopped on a conflict: {merged:?}"
+    );
     desk.checked("t1");
     assert_eq!(desk.doubt(), Some(Doubt::NoTree));
 

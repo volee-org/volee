@@ -56,6 +56,10 @@ use volee_proto::work::{
 };
 use volee_store::Store;
 
+/// What the daemon answers when `ps` gave nothing in the time it has. It says to try
+/// again, and a person would: no test here proves that this machine is fast.
+const NO_PROGRAMS: &str = "the running programs could not be read";
+
 const TOKEN: &str = "missions-test-token";
 
 fn now() -> Timestamp {
@@ -242,8 +246,17 @@ impl World {
             undone: vec![1],
             ..CloseMissionParams::default()
         };
-        let said = self.client.call::<RecordsCloseMission>(params).await;
-        said.map(|_| ()).map_err(|error| error.to_string())
+        for _ in 0..TRIES {
+            let said = self
+                .client
+                .call::<RecordsCloseMission>(params.clone())
+                .await;
+            match said.map(|_| ()).map_err(|error| error.to_string()) {
+                Err(why) if why.contains(NO_PROGRAMS) => {}
+                said => return said,
+            }
+        }
+        Err(NO_PROGRAMS.to_owned())
     }
 
     /// What a client asks right before it starts the agent of `id`.
@@ -6022,7 +6035,16 @@ impl World {
             source: RoleSource::Linked,
             by: None,
         };
-        self.client.call::<RolesLink>(params).await.unwrap();
+        for _ in 0..TRIES {
+            match self.client.call::<RolesLink>(params.clone()).await {
+                Err(error) if error.to_string().contains(NO_PROGRAMS) => {}
+                said => {
+                    said.unwrap();
+                    return;
+                }
+            }
+        }
+        panic!("{NO_PROGRAMS}");
     }
 }
 
