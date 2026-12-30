@@ -994,6 +994,24 @@ enum MissionCommand {
         #[arg(long, value_name = "ACTION")]
         before: Option<u32>,
     },
+    /// Hand an agent over to another mission, with the commits it still holds
+    /// and that its own mission did not deliver. No commit moves: the agent
+    /// becomes a worker of the other mission and delivers them there itself,
+    /// with `volee deliver`. For you, or a lead above both missions.
+    Handover {
+        /// The agent: its name, its session or the start of it.
+        agent: String,
+        /// The mission its work goes to. Without one, the only mission of the
+        /// same repository that can take it.
+        mission: Option<String>,
+        /// Take it back: the agent is a worker of its first mission again.
+        /// Nothing is undone in git.
+        #[arg(long, conflicts_with = "mission")]
+        back: bool,
+        /// Only say what would be done.
+        #[arg(long)]
+        dry_run: bool,
+    },
     /// Start a fresh coordinator above the agents of a mission that has none:
     /// you, or the lead above it. Nobody is stopped: its agents go on, and are
     /// told once, at their next step, that they report to it. It starts in
@@ -1264,6 +1282,12 @@ async fn mission(what: MissionCommand) -> anyhow::Result<()> {
             before,
         } => cmd::work::act(mission, Change::Move { id, before }).await,
         MissionCommand::Rename { mission, name } => cmd::work::rename(mission, name).await,
+        MissionCommand::Handover {
+            agent,
+            mission,
+            back,
+            dry_run,
+        } => cmd::mission::handover(agent, mission, back, dry_run).await,
         MissionCommand::Coordinate {
             mission,
             back,

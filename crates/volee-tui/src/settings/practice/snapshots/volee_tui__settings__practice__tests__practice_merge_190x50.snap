@@ -31,10 +31,10 @@ expression: "screen(&mut app, width, height)"
 │                           ║    old guessed waits            does it                everything │                                                                ║api ──────── ✓ finished ─╮ ┃
 │                           ║    close a finished mission     proposes               everything │                                                                ║ ↑1                      │ ┃
 │                           ║    an agent that is stuck       proposes               everything │                                                                ║nts the orders endpoints │ ┃
-│                           ║                                                                   │                                                                ║rders                    │ ┃
-│                           ║  NO LONGER SAID ───────────────────────────────────────────────── │                                                                ║▰▱▱▱▱▱ 38%               │ ┃
-│                           ║    a heavy session              builder             refused twice │                                                                ║4.5                      │ ┃
-│                           ║                                                                   │                                                                ║─────────────────────────╯ ┃
+│                           ║    the work that is left        proposes               everything │                                                                ║rders                    │ ┃
+│                           ║                                                                   │                                                                ║▰▱▱▱▱▱ 38%               │ ┃
+│                           ║  NO LONGER SAID ───────────────────────────────────────────────── │                                                                ║4.5                      │ ┃
+│                           ║    a heavy session              builder             refused twice │                                                                ║─────────────────────────╯ ┃
 │                           ║                                                                   │                                                                ║                           ┃
 ╰─ ? keys ──────────────────║                                                                   │                                                                ║                           ┃
 ╭─ api-orders ──────────────║                                                                   │                                                                ║                           ┃

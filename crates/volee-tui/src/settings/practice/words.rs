@@ -3,8 +3,8 @@
 
 use volee_core::practice::{
     AGENTS_AT_ONCE, AUTO_MERGE, CHECK_IN_BRIEF, CLOSE_FINISHED, COORDINATOR_WORTH, Class,
-    HEAVY_SESSION, LONG_WAIT, MODEL_BY_TASK, OLD_GUESSED_WAITS, Position, Practice, QUIET_REPORTS,
-    QUOTA_STOP, RIGHT_WINDOW, SAME_FILE, SHORT_INSTRUCTIONS, STUCK_AGENT, Verdict,
+    HAND_OVER, HEAVY_SESSION, LONG_WAIT, MODEL_BY_TASK, OLD_GUESSED_WAITS, Position, Practice,
+    QUIET_REPORTS, QUOTA_STOP, RIGHT_WINDOW, SAME_FILE, SHORT_INSTRUCTIONS, STUCK_AGENT, Verdict,
 };
 
 /// The question, asked once.
@@ -181,6 +181,31 @@ pub(crate) fn of(name: &str) -> Option<Words> {
              fresh agent with its lines? y yes  n not now  a always\"",
             "The action is marked stuck with its lines, and nothing is proposed.",
         ),
+        HAND_OVER => Words {
+            limit: Some(
+                "No commit is ever moved, rewritten, merged or pushed by volee: the agent \
+                 delivers them itself, with volee deliver. Never to another project, never an \
+                 agent that works or asks. By itself only when one mission is sure by a fact \
+                 (its branch already has part of that work, or an action you asked there names \
+                 the first mission) and all of it is committed, pushed and merges cleanly. \
+                 `volee mission handover <agent> --back` takes it back.",
+            ),
+            ..words(
+                "the work that is left",
+                "A mission ends while one of its agents still holds commits it did not \
+                 deliver, and another open mission of the same project is where they belong. \
+                 The three choices: keep the mission open (never), ask me (propose), hand over \
+                 (volee looks after it).",
+                "The agent becomes a worker of the other mission, with an action there to \
+                 deliver what it holds, and reads that once at its next turn. Nobody is woken, \
+                 and the Journal says it with the way back. Done only where you set this very \
+                 practice apart.",
+                "When that agent rests: \"refunds ends: wren holds 2 commits that refunds did \
+                 not get. returns can take it: hand wren over? y yes  n not now  a always\"",
+                "Nothing is said. The mission stays open with that work, yours to merge, to \
+                 hand over (volee mission handover) or to set aside.",
+            )
+        },
         AUTO_MERGE => Words {
             limit: Some(
                 "Its limit: a check registered more than a minute after all the others passed \

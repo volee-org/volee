@@ -27,10 +27,10 @@ expression: "screen(&mut app, width, height)"
 │     ║  ▸ old guessed waits          ‹ does it ›        everything │ is sent and nobody is stopped. `volee      ║n ─╮ ┃
 │     ║    close a finished mission     proposes         everything │ waits --back <agent>` shows it again, and  ║   │ ┃
 ╰─ ? k║    an agent that is stuck       proposes         everything │ so does the agent when it says it again.   ║   │ ┃
-╭─ api║                                                             │                                            ║   │ ┃
-│ ◉ pe║  NO LONGER SAID ─────────────────────────────────────────── │                                            ║   │ ┃
-│ Wait║    a heavy session              builder       refused twice │                                            ║───╯ ┃
-│ its ║                                                             │                                            ║n ─╮ ┃
+╭─ api║    the work that is left        proposes         everything │                                            ║   │ ┃
+│ ◉ pe║                                                             │                                            ║   │ ┃
+│ Wait║  NO LONGER SAID ─────────────────────────────────────────── │                                            ║───╯ ┃
+│ its ║    a heavy session              builder       refused twice │                                            ║n ─╮ ┃
 │ repo║                                                             │                                            ║   │ ┃
 │ bran║                                                             │                                            ║2% │ ┃
 │ chan║                                                             │                                            ║   │ ┃

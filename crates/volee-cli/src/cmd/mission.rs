@@ -165,3 +165,29 @@ pub(crate) async fn coordinate(
     println!("{text}");
     Ok(())
 }
+
+/// `volee mission handover`: the agent and the commits it still holds go to
+/// another mission (ADR 0085); with `back`, it is of its first mission again.
+/// The daemon checks who asks, reads git, and moves no commit.
+pub(crate) async fn handover(
+    agent: String,
+    mission: Option<String>,
+    back: bool,
+    dry_run: bool,
+) -> Result<()> {
+    use volee_proto::hand::{HandOverParams, MissionHandOver};
+    let params = HandOverParams {
+        agent,
+        to: mission,
+        back,
+        dry_run,
+        by: std::env::var("CLAUDE_CODE_SESSION_ID").ok(),
+    };
+    let client = crate::connect::connect_or_start().await?;
+    let acted = client.call::<MissionHandOver>(params).await?;
+    if !acted.ok {
+        anyhow::bail!("{}", acted.message);
+    }
+    println!("{}", acted.message);
+    Ok(())
+}
