@@ -1,6 +1,7 @@
 # 0079. volee looks after good practice, and has no opinion on how somebody works
 
-- Status: Proposed. Builds on [0015](0015-launching-and-proposing.md) (volee types
+- Status: Accepted on 2026-12-30: the person accepted its content, and it ships in 0.32.0. The
+  thresholds stay defaults that only a trial can confirm (Consequences). Builds on [0015](0015-launching-and-proposing.md) (volee types
   nothing into a session), [0066](0066-settings-volee-writes.md) (the person's choices go
   in a file volee writes) and [0070](0070-agents-share-the-work.md) (agents share the
   work), and gives [0006](0006-delivery-evidence.md) and
@@ -948,7 +949,7 @@ choice, and the first trial says where a build stops looking like a wait.
   stops the growth where it starts, and the sentence in every brief about waiting
   (5.10). Then the notice of 5.10 and the hooks that are not read yet. Then the held
   reports (5.3), which need the sizes of 5.1. The fresh lead (ADR 0080) comes last.
-- This record stays Proposed. Only a trial can confirm, since no threshold was checked
+- This record is accepted with its thresholds as defaults. Only a trial can confirm, since no threshold was checked
   by doing the thing: that a fresh agent at `heavy_session` does the next action as
   well, and what it must read again; that a report held 5 minutes leaves no worker
   waiting for an answer it needed; that the lifetime of the cache can be read on every

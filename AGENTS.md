@@ -18,7 +18,7 @@ starts one itself in three cases: a report or a message for a stopped one
 (ADRs 0030, 0051), a change of its settings that was asked (ADR 0067), and a fresh
 conversation for a lead that has grown heavy, at rest and in the background, when the
 person chose that volee looks after it, and until a trial has passed only on their yes
-(ADR 0080, proposed). The
+(ADR 0080). The
 one exception to typing and reading screens is the live view (ADR 0017).
 Read [docs/src/architecture/overview.md](docs/src/architecture/overview.md)
 before changing anything structural, and the decisions in
@@ -110,7 +110,7 @@ installs nothing, says what is missing, and runs no test.
   it at rest and starts it again on its conversation. It serves one written request of
   the person, or of the lead above it for the model and the effort only, once, stops
   only when the start is ready, and puts the old settings back once when it fails.
-  A second one (ADR 0080, proposed): for a lead that has grown heavy, the daemon starts a
+  A second one (ADR 0080): for a lead that has grown heavy, the daemon starts a
   fresh conversation and stops the old one last. Only a lead that volee started, in the
   background; only at rest, with no question waiting, nothing running with it, the person
   not writing to it and its notes written since their last word; only while the person's
@@ -132,7 +132,7 @@ installs nothing, says what is missing, and runs no test.
   while they write to it or a question waits (ADR 0080), and, to an agent handed over to
   another mission, one notice of what changed and of how its commits get there: once, at
   its next step, never a wake; it says who asked for the hand over, and that volee wrote
-  it (ADR 0085, proposed). A held question is answered by the person, or by the
+  it (ADR 0085). A held question is answered by the person, or by the
   lead above the agent that asks when they let it (ADR 0031): the daemon checks
   who calls. The
   terminal interface's live view is the exception (ADR 0017): while it is open,
@@ -177,7 +177,7 @@ installs nothing, says what is missing, and runs no test.
   the person or the lead above says yes, or the person set that volee looks after it. The
   client starts it; the daemon only turns the launch of the mission into its launch
   (`mission.grow`), stops nobody, moves no branch, and `volee mission coordinate --back`
-  undoes it (ADR 0084, proposed).
+  undoes it (ADR 0084).
 - A mission has one branch per repository (ADR 0050): the daemon makes
   `mission/<name>` and its worktree, and moves it forward only, when a worker
   of that mission delivers. A worker is ended by its coordinator only through
@@ -187,7 +187,7 @@ installs nothing, says what is missing, and runs no test.
   place with a mark of what it was, no commit moved, nobody stopped, started or woken,
   and `volee mission handover <agent> --back` undoes it. It follows the setting of ADR
   0079: volee does it alone only where the person chose look after, and proposes it
-  otherwise (ADR 0085, proposed).
+  otherwise (ADR 0085).
 - The daemon runs commands in a new worktree only when the person agreed to
   exactly them (ADR 0053). Anything new that changes what runs goes in what the
   yes binds (`volee-prepare`). Never show, log or store the content of a settings
