@@ -86,7 +86,7 @@ fn items(view: &View, scope: &Scope, blanks: bool) -> Vec<Item> {
         items.push(Item::Blank);
     }
     items.push(Item::Heading("THE PRACTICES".to_owned()));
-    let practices = volee_core::practice::PRACTICES.len();
+    let practices = volee_core::practice::shown().count();
     items.extend((1..=practices).map(Item::Line));
     if !view.silenced.is_empty() {
         if blanks {

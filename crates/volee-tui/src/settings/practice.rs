@@ -16,7 +16,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use ratatui::crossterm::event::KeyCode;
-use volee_core::practice::{PRACTICES, Part, Place, Position, Practice, Scope, Stance, Verdict};
+use volee_core::practice::{Part, Place, Position, Practice, Scope, Stance, Verdict, shown};
 use volee_proto::act::Acted;
 use volee_proto::blocking;
 use volee_proto::methods::Empty;
@@ -115,7 +115,7 @@ pub(super) enum Line<'a> {
 /// The lines of the tab, in their order.
 pub(super) fn lines(view: &View) -> Vec<Line<'_>> {
     std::iter::once(Line::Scope)
-        .chain(PRACTICES.iter().map(Line::Practice))
+        .chain(shown().map(Line::Practice))
         .chain(view.silenced.iter().map(Line::Silenced))
         .collect()
 }

@@ -19,23 +19,23 @@ expression: "screen(&mut app, width, height)"
 │                           ║    a heavy session              does it                everything │                                                                ║                           ┃
 │                           ║    a model by kind of task      does it                everything │ Example: A report that asks nothing waits for your lead's      ║rders ━ ▷1 ◉ permission ━┓ ┃
 │                           ║    quiet reports                nothing         apart, everything │ next turn instead of waking it.                                ║18 ↑3                    ┃ ┃
-│                           ║    a check in each brief        does it                everything │                                                                ║ the orders API behind … ┃ ┃
-│                           ║    agents at once               does it                everything │ Whatever you choose, volee never deletes work, merges on red   ║rders                    ┃ ┃
-│                           ║    two agents on one file       always          protects the work │ or publishes without your yes.                                 ║▰▱▱▱▱▱ 38%               ┃ ┃
-│                           ║    instructions too long        proposes               everything │                                                                ║.5                       ┃ ┃
-│                           ║    the right percentage         shown                      a fact │ The narrowest wins: a mission, then its project, then          ║m · M answer · o detail ━┛ ┃
-│                           ║    a stop by the quota          does it                everything │ everything. A practice you set apart on its line wins over     ║ totals             2 min  ┃
-│                           ║    a command that only waits    always          protects the work │ all three.                                                     ║h the build         4 min  ┃
-│                           ║    a coordinator for one wor…   proposes               everything │                                                                ║o test --workspace  5 min  ┃
-│                           ║    automatic merge              proposes               everything │                                                                ║                           ┃
-│                           ║    old guessed waits            does it                everything │                                                                ║api ──────── ✓ finished ─╮ ┃
-│                           ║    close a finished mission     proposes               everything │                                                                ║ ↑1                      │ ┃
-│                           ║    an agent that is stuck       proposes               everything │                                                                ║nts the orders endpoints │ ┃
-│                           ║    share the machine            proposes               everything │                                                                ║rders                    │ ┃
-│                           ║    the work that is left        proposes               everything │                                                                ║▰▱▱▱▱▱ 38%               │ ┃
+│                           ║    agents at once               does it                everything │                                                                ║ the orders API behind … ┃ ┃
+│                           ║    two agents on one file       always          protects the work │ Whatever you choose, volee never deletes work, merges on red   ║rders                    ┃ ┃
+│                           ║    a coordinator for one wor…   proposes               everything │ or publishes without your yes.                                 ║▰▱▱▱▱▱ 38%               ┃ ┃
+│                           ║    automatic merge              proposes               everything │                                                                ║.5                       ┃ ┃
+│                           ║    old guessed waits            does it                everything │ The narrowest wins: a mission, then its project, then          ║m · M answer · o detail ━┛ ┃
+│                           ║    close a finished mission     proposes               everything │ everything. A practice you set apart on its line wins over     ║ totals             2 min  ┃
+│                           ║    an agent that is stuck       proposes               everything │ all three.                                                     ║h the build         4 min  ┃
+│                           ║    share the machine            proposes               everything │                                                                ║o test --workspace  5 min  ┃
+│                           ║    the work that is left        nothing                everything │                                                                ║                           ┃
+│                           ║                                                                   │                                                                ║api ──────── ✓ finished ─╮ ┃
+│                           ║  NO LONGER SAID ───────────────────────────────────────────────── │                                                                ║ ↑1                      │ ┃
+│                           ║    a heavy session              builder             refused twice │                                                                ║nts the orders endpoints │ ┃
+│                           ║                                                                   │                                                                ║rders                    │ ┃
+│                           ║                                                                   │                                                                ║▰▱▱▱▱▱ 38%               │ ┃
 │                           ║                                                                   │                                                                ║4.5                      │ ┃
-│                           ║  NO LONGER SAID ───────────────────────────────────────────────── │                                                                ║─────────────────────────╯ ┃
-│                           ║    a heavy session              builder             refused twice │                                                                ║                           ┃
+│                           ║                                                                   │                                                                ║─────────────────────────╯ ┃
+│                           ║                                                                   │                                                                ║                           ┃
 ╰─ ? keys ──────────────────║                                                                   │                                                                ║                           ┃
 ╭─ api-orders ──────────────║                                                                   │                                                                ║                           ┃
 │ ◉ permission · 12 min     ║                                                                   │                                                                ║                           ┃

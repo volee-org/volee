@@ -409,6 +409,9 @@ impl Practices {
         if let Some(name) = practice {
             match rule::find(name) {
                 None => return acted(false, format!("volee knows no practice named {name}")),
+                Some(known) if !known.is_shown() => {
+                    return acted(false, rule::not_in_this_version(name));
+                }
                 Some(known) if !known.is_chosen() => {
                     return acted(
                         false,
@@ -878,6 +881,54 @@ mod tests {
         );
         assert_eq!(practices.said().entries, Vec::<Entry>::new());
         assert_eq!(bench.journal(), Vec::<String>::new());
+    }
+
+    /// What is not in this version: setting one by its name is refused and
+    /// writes nothing; a position stored for one, or written in `config.lua`,
+    /// still loads without a problem, is kept as it is, and nothing reads it.
+    #[test]
+    fn what_is_not_in_this_version_is_refused_by_name_and_a_stored_one_is_kept() {
+        use volee_core::practice::NOT_IN_THIS_VERSION;
+        let bench = Bench::new();
+        let practices = bench.practices(&[]);
+        for name in NOT_IN_THIS_VERSION {
+            for position in [Some(Position::LookAfter), Some(Position::Never), None] {
+                let done = practices.set(&set(Scope::All, Some(name), position), By::Command);
+                assert!(!done.ok, "{name}");
+                assert!(done.message.contains("not in this version"), "{done:?}");
+            }
+        }
+        assert_eq!(practices.said().entries, Vec::<Entry>::new());
+        assert_eq!(bench.journal(), Vec::<String>::new());
+        assert!(!bench.dir.path().join("settings.json").exists());
+        // What an earlier volee stored, and what a config.lua says.
+        let stored = r#"{"practice": {"position": "propose", "apart": {"quota_stop": "never"}}}"#;
+        bench.write("settings.json", stored);
+        bench.write(
+            "config.lua",
+            r#"return { practice = { apart = { check_in_brief = "look_after" } } }"#,
+        );
+        let practices = bench.practices(&[]);
+        let said = practices.said();
+        assert_eq!(
+            (said.unreadable.clone(), said.problems.clone()),
+            (None, Vec::new())
+        );
+        let kept = |name: &str| {
+            let named = |entry: &&Entry| entry.practice.as_deref() == Some(name);
+            said.entries.iter().find(named).map(|entry| entry.position)
+        };
+        assert_eq!(kept("quota_stop"), Some(Position::Never));
+        assert_eq!(kept("check_in_brief"), Some(Position::LookAfter));
+        // The rest is read as before, and another choice keeps the stored one.
+        assert_eq!(
+            verdict(&practices, QUIET_REPORTS, Part::Act, &NOWHERE),
+            Verdict::Propose
+        );
+        let other = set(Scope::All, Some(QUIET_REPORTS), Some(Position::Never));
+        assert!(practices.set(&other, By::Command).ok);
+        let after = std::fs::read_to_string(bench.dir.path().join("settings.json")).unwrap();
+        assert!(after.contains("quota_stop"), "{after}");
     }
 
     #[test]

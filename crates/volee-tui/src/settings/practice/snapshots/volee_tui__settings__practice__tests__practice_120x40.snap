@@ -15,23 +15,23 @@ expression: "screen(&mut app, width, height)"
 │ ▾ ON║    a heavy session              does it          everything │                                            ║s ─┐ ┃
 │   ⠋ ║    a model by kind of task      does it          everything │ Example: A report that asks nothing waits  ║   │ ┃
 │   ○ ║    quiet reports                nothing   apart, everything │ for your lead's next turn instead of       ║   │ ┃
-│     ║    a check in each brief        does it          everything │ waking it.                                 ║   │ ┃
-│     ║    agents at once               does it          everything │                                            ║   │ ┃
-│     ║    two agents on one file       always    protects the work │ Whatever you choose, volee never deletes   ║───┘ ┃
-│     ║    instructions too long        proposes         everything │ work, merges on red or publishes without   ║n ━┓ ┃
-│     ║    the right percentage         shown                a fact │ your yes.                                  ║8% ┃ ┃
-│     ║    a stop by the quota          does it          everything │                                            ║━━━┛ ┃
-│     ║    a command that only waits    always    protects the work │ The narrowest wins: a mission, then its    ║min  ┃
-│     ║    a coordinator for one wor…   proposes         everything │ project, then everything. A practice you   ║min  ┃
-│     ║    automatic merge              proposes         everything │ set apart on its line wins over all        ║min  ┃
-│     ║    old guessed waits            does it          everything │ three.                                     ║n ─╮ ┃
-│     ║    close a finished mission     proposes         everything │                                            ║   │ ┃
-╰─ ? k║    an agent that is stuck       proposes         everything │                                            ║   │ ┃
-╭─ api║    share the machine            proposes         everything │                                            ║   │ ┃
-│ ◉ pe║    the work that is left        proposes         everything │                                            ║   │ ┃
+│     ║    agents at once               does it          everything │ waking it.                                 ║   │ ┃
+│     ║    two agents on one file       always    protects the work │                                            ║   │ ┃
+│     ║    a coordinator for one wor…   proposes         everything │ Whatever you choose, volee never deletes   ║───┘ ┃
+│     ║    automatic merge              proposes         everything │ work, merges on red or publishes without   ║n ━┓ ┃
+│     ║    old guessed waits            does it          everything │ your yes.                                  ║8% ┃ ┃
+│     ║    close a finished mission     proposes         everything │                                            ║━━━┛ ┃
+│     ║    an agent that is stuck       proposes         everything │ The narrowest wins: a mission, then its    ║min  ┃
+│     ║    share the machine            proposes         everything │ project, then everything. A practice you   ║min  ┃
+│     ║    the work that is left        nothing          everything │ set apart on its line wins over all        ║min  ┃
+│     ║                                                             │ three.                                     ║n ─╮ ┃
+│     ║  NO LONGER SAID ─────────────────────────────────────────── │                                            ║   │ ┃
+╰─ ? k║    a heavy session              builder       refused twice │                                            ║   │ ┃
+╭─ api║                                                             │                                            ║   │ ┃
+│ ◉ pe║                                                             │                                            ║   │ ┃
 │ Wait║                                                             │                                            ║───╯ ┃
-│ its ║  NO LONGER SAID ─────────────────────────────────────────── │                                            ║n ─╮ ┃
-│ repo║    a heavy session              builder       refused twice │                                            ║   │ ┃
+│ its ║                                                             │                                            ║n ─╮ ┃
+│ repo║                                                             │                                            ║   │ ┃
 │ bran║                                                             │                                            ║2% │ ┃
 │ chan║                                                             │                                            ║   │ ┃
 │ miss║                                                             │                                            ║   │ ┃

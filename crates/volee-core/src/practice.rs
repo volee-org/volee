@@ -155,12 +155,41 @@ pub const PRACTICES: &[Practice] = &[
     practice(HAND_OVER, Class::Advised, true),
 ];
 
+/// **Not in this version.** The practices the setting knows by name and that
+/// nothing reads yet: no code does, proposes or says anything of them. They are
+/// shown nowhere (the settings window, `volee practice`, the guided start) and
+/// counted nowhere; setting one by its name is refused and writes nothing; a
+/// position stored or written in `config.lua` for one is kept and ignored. A
+/// practice leaves this list in the change that gives it a reader.
+pub const NOT_IN_THIS_VERSION: &[&str] = &[
+    CHECK_IN_BRIEF,
+    SHORT_INSTRUCTIONS,
+    RIGHT_WINDOW,
+    QUOTA_STOP,
+    LONG_WAIT,
+];
+
+/// What is answered to who sets a practice of [`NOT_IN_THIS_VERSION`] by its name.
+pub fn not_in_this_version(name: &str) -> String {
+    format!("{name} is not in this version of volee: nothing reads it yet, and nothing is written")
+}
+
+/// The practices that are shown and counted: all but [`NOT_IN_THIS_VERSION`].
+pub fn shown() -> impl Iterator<Item = &'static Practice> {
+    PRACTICES.iter().filter(|practice| practice.is_shown())
+}
+
 /// The practice named `name`.
 pub fn find(name: &str) -> Option<&'static Practice> {
     PRACTICES.iter().find(|practice| practice.name == name)
 }
 
 impl Practice {
+    /// Whether it is shown and may be set: not one of [`NOT_IN_THIS_VERSION`].
+    pub fn is_shown(&self) -> bool {
+        !NOT_IN_THIS_VERSION.contains(&self.name)
+    }
+
     /// Whether a position can be chosen for it: a forced one and a fact have none.
     pub const fn is_chosen(&self) -> bool {
         matches!(self.class, Class::OnByDefault | Class::Advised)
@@ -853,5 +882,94 @@ mod tests {
             assert_eq!(Position::parse(position.word()), Some(position));
         }
         assert_eq!(Position::parse("always"), None);
+    }
+
+    /// What reads each practice that is shown: the file, and the name it asks the
+    /// setting by. A practice with no reader is not shown ([`NOT_IN_THIS_VERSION`]):
+    /// this test fails when the list grows without a reader or the mark, and when
+    /// a reader no longer names its practice.
+    const READERS: &[(&str, &str, &str)] = &[
+        (
+            HEAVY_SESSION,
+            "volee-daemon/src/fresh/service.rs",
+            "HEAVY_SESSION",
+        ),
+        (
+            MODEL_BY_TASK,
+            "volee-tui/src/launch/advice.rs",
+            "MODEL_BY_TASK",
+        ),
+        (
+            QUIET_REPORTS,
+            "volee-daemon/src/reports.rs",
+            "QUIET_REPORTS",
+        ),
+        (
+            AGENTS_AT_ONCE,
+            "volee-tui/src/launch/advice.rs",
+            "AGENTS_AT_ONCE",
+        ),
+        (SAME_FILE, "volee-tui/src/launch/advice.rs", "SAME_FILE"),
+        (
+            COORDINATOR_WORTH,
+            "volee-daemon/src/grow.rs",
+            "COORDINATOR_WORTH",
+        ),
+        (
+            AUTO_MERGE,
+            "volee-daemon/src/actions/by_setting.rs",
+            "AUTO_MERGE",
+        ),
+        (
+            OLD_GUESSED_WAITS,
+            "volee-daemon/src/by_itself.rs",
+            "OLD_GUESSED_WAITS",
+        ),
+        (
+            CLOSE_FINISHED,
+            "volee-daemon/src/by_itself/close.rs",
+            "CLOSE_FINISHED",
+        ),
+        (
+            STUCK_AGENT,
+            "volee-daemon/src/missions/stuck.rs",
+            "STUCK_AGENT",
+        ),
+        (
+            SHARE_MACHINE,
+            "volee-daemon/src/by_itself/share.rs",
+            "SHARE_MACHINE",
+        ),
+        (HAND_OVER, "volee-daemon/src/by_itself/hand.rs", "HAND_OVER"),
+    ];
+
+    #[test]
+    fn every_practice_that_is_shown_is_read_somewhere_or_bears_the_mark() {
+        let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        for practice in PRACTICES {
+            let reader = READERS.iter().find(|(name, ..)| *name == practice.name);
+            assert_eq!(
+                reader.is_some(),
+                practice.is_shown(),
+                "{}: a practice is shown when it has a reader, and only then",
+                practice.name
+            );
+            let Some((name, file, asks)) = reader else {
+                continue;
+            };
+            let text = std::fs::read_to_string(crates.join(file)).unwrap();
+            let asked = text.contains(&format!("find({asks})"))
+                || text.contains(&format!("rule::{asks}"))
+                || text.contains(&format!("practice::find({asks})"));
+            assert!(asked, "{file} no longer asks the setting about {name}");
+        }
+        assert_eq!(shown().count(), READERS.len());
+        assert_eq!(shown().count() + NOT_IN_THIS_VERSION.len(), PRACTICES.len());
+        for name in NOT_IN_THIS_VERSION {
+            assert!(
+                find(name).is_some_and(|practice| !practice.is_shown()),
+                "{name}"
+            );
+        }
     }
 }

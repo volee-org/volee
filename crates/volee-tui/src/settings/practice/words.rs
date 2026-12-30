@@ -132,15 +132,17 @@ pub(crate) fn of(name: &str) -> Option<Words> {
         AGENTS_AT_ONCE => words(
             "agents at once",
             "Every agent at work draws on the same quota.",
-            "Beyond the number you set, a launch asks for your yes before it starts one more.",
-            "A launch beyond that number says how many already work: \"6 agents work: start one \
-             more? y yes  n not now\"",
-            "Any number starts.",
+            "A launch that puts more than 3 agents at work says it in one line: \"3 agents work \
+             now, this makes 4, above 3\". It starts as you asked.",
+            "A launch that puts more than 3 agents at work says it in one line: \"3 agents work \
+             now, this makes 4, above 3\". It starts as you asked.",
+            "Nothing is said at a launch.",
         ),
         SAME_FILE => words(
             "two agents on one file",
             "Two agents that edit the same file overwrite each other.",
-            "Both read a notice at their next turn, once per file. It decides nothing.",
+            "A launch whose task names a file that an action in hand also names says it in one \
+             line. It stops nothing and tells no agent.",
             "",
             "",
         ),
@@ -321,7 +323,14 @@ pub(crate) const fn brief(position: Position) -> &'static str {
 }
 
 /// What a line says volee does, in a word or two.
-pub(crate) const fn short(practice: &Practice, verdict: Verdict) -> &'static str {
+pub(crate) fn short(practice: &Practice, verdict: Verdict) -> &'static str {
+    // What this version does not do at all, and what it only does on a yes.
+    if only_by_the_command(practice.name).is_some() {
+        return "nothing";
+    }
+    if verdict == Verdict::Do && asks_first(practice.name).is_some() {
+        return "proposes";
+    }
     match (practice.class, verdict) {
         (Class::Forced, _) => "always",
         (Class::Fact, _) => "shown",
@@ -341,9 +350,44 @@ pub(crate) const fn unchanged(practice: &Practice) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use volee_core::practice::PRACTICES;
+    use volee_core::practice::{PRACTICES, find};
 
     use super::*;
+
+    /// The question of the guided start and what is said around it name
+    /// nothing that is not in this version.
+    #[test]
+    fn the_question_of_the_guided_start_names_nothing_that_is_not_in_this_version() {
+        let mut said = vec![QUESTION, NEVER_AUTOMATIC, LATER, UPDATED];
+        for position in Position::ALL {
+            let (does, example) = super::position(position);
+            said.extend([does, example]);
+        }
+        for name in volee_core::practice::NOT_IN_THIS_VERSION {
+            let plain = of(name).unwrap().name;
+            for text in &said {
+                assert!(
+                    !text.contains(name) && !text.contains(plain),
+                    "{name}: {text}"
+                );
+            }
+        }
+    }
+
+    /// The word on the row is what the detail and `volee practice` say: nothing
+    /// for what this version does not do, proposes for what only a yes does.
+    #[test]
+    fn the_word_of_a_row_is_what_really_happens_at_each_position() {
+        let hand = find(HAND_OVER).unwrap();
+        let grows = find(COORDINATOR_WORTH).unwrap();
+        for verdict in [Verdict::Do, Verdict::Propose, Verdict::Nothing] {
+            assert_eq!(short(hand, verdict), "nothing", "{verdict:?}");
+        }
+        assert_eq!(short(grows, Verdict::Do), "proposes");
+        assert_eq!(short(grows, Verdict::Propose), "proposes");
+        assert_eq!(short(grows, Verdict::Nothing), "nothing");
+        assert_eq!(short(find(AUTO_MERGE).unwrap(), Verdict::Do), "does it");
+    }
 
     /// While a hand over needs a yes, its row shows the sentence of the
     /// constant itself, one copy, and no other practice has one.

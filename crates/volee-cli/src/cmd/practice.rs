@@ -3,7 +3,7 @@
 //! agent is refused.
 
 use anyhow::{Result, bail};
-use volee_core::practice::{PRACTICES, Part, Place, Position, Scope, Verdict};
+use volee_core::practice::{Part, Place, Position, Scope, Verdict, shown};
 use volee_proto::methods::{Empty, Method};
 use volee_proto::practice::{
     About, PracticeGiveBack, PracticeRead, PracticeSet, SetParams, Silenced, Subject, View,
@@ -84,9 +84,16 @@ fn lines(view: &View, scope: &Scope) -> Vec<String> {
     };
     lines.push(String::new());
     lines.push(format!("for {}:", scope.says()));
-    for practice in PRACTICES {
+    for practice in shown() {
         let stance = view.said.stance(practice, Part::Act, &place);
         let does = match stance.verdict {
+            // A coordinator above a mission that grows is started only on a yes.
+            Verdict::Do
+                if practice.name == volee_core::practice::COORDINATOR_WORTH
+                    && volee_proto::grow::ONLY_ON_A_YES =>
+            {
+                "proposes"
+            }
             Verdict::Do => "does it",
             Verdict::Propose => "proposes",
             Verdict::Nothing => "nothing",
@@ -226,6 +233,23 @@ mod tests {
         let all = lines(&view(), &Scope::All).join("\n");
         assert!(line(&all, AUTO_MERGE).contains("proposes"), "{all}");
         assert!(line(&all, QUIET_REPORTS).contains("proposes"), "{all}");
+    }
+
+    /// What is not in this version is not printed, under any scope.
+    #[test]
+    fn what_is_not_in_this_version_is_not_printed() {
+        use volee_core::practice::NOT_IN_THIS_VERSION;
+        for scope in [Scope::Project("shop".to_owned()), Scope::All] {
+            let all = lines(&view(), &scope);
+            let rows = all.iter().filter(|line| line.starts_with("  ")).count();
+            assert_eq!(rows, shown().count() + view().silenced.len(), "{all:?}");
+            for name in NOT_IN_THIS_VERSION {
+                assert!(
+                    !all.iter().any(|line| line.contains(name)),
+                    "{name}: {all:?}"
+                );
+            }
+        }
     }
 
     /// In this version the hand over is said as nothing, with why, whatever

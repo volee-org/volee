@@ -3,8 +3,8 @@
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use volee_core::practice::{
-    AUTO_MERGE, Entry, HEAVY_SESSION, KNOWN, OLD_GUESSED_WAITS, PRACTICES, Position, QUIET_REPORTS,
-    Said, Scope, Source, Subject,
+    AUTO_MERGE, Entry, HEAVY_SESSION, KNOWN, NOT_IN_THIS_VERSION, OLD_GUESSED_WAITS, Position,
+    QUIET_REPORTS, Said, Scope, Source, Subject, shown,
 };
 use volee_proto::act::Acted;
 use volee_proto::practice::{About, SetParams, Silenced, View};
@@ -135,7 +135,7 @@ fn the_arrows_change_the_position_for_everything_and_r_takes_the_choice_away() {
 fn a_practice_is_set_apart_on_its_line_and_what_protects_the_work_does_not_change() {
     let mut app = with(invented());
     open(&mut app);
-    let at = |name: &str| 1 + PRACTICES.iter().position(|p| p.name == name).unwrap();
+    let at = |name: &str| 1 + shown().position(|p| p.name == name).unwrap();
     for _ in 0..at(QUIET_REPORTS) {
         key(&mut app, KeyCode::Down);
     }
@@ -278,7 +278,7 @@ fn the_tab_at_three_sizes() {
             screen(&mut app, width, height)
         );
         // On the automatic merge, with the sentence on its limit.
-        let line = |name: &str| PRACTICES.iter().position(|practice| practice.name == name);
+        let line = |name: &str| shown().position(|practice| practice.name == name);
         let merge = line(AUTO_MERGE).unwrap();
         for _ in 0..=merge {
             key(&mut app, KeyCode::Down);
@@ -417,4 +417,32 @@ fn each_answer_is_asked_at_once_and_escape_asks_nothing() {
     let mut app = with(invented());
     assert_eq!(key(&mut app, KeyCode::Char('!')), None);
     assert_eq!(app.overlay, None);
+}
+
+/// What is not in this version is neither a line of the tab nor a word on
+/// the screen, and the tab counts only what it shows.
+#[test]
+fn what_is_not_in_this_version_is_not_a_line_and_is_not_drawn() {
+    let view = chosen();
+    let listed: Vec<&str> = (super::lines(&view).iter())
+        .filter_map(|line| match line {
+            super::Line::Practice(practice) => Some(practice.name),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(listed.len(), shown().count());
+    let mut app = with(chosen());
+    open(&mut app);
+    let drawn = screen(&mut app, 190, 50);
+    for name in NOT_IN_THIS_VERSION {
+        assert!(!listed.contains(name), "{name}");
+        let said = super::words::name(name);
+        assert!(
+            !drawn.contains(said) && !drawn.contains(name),
+            "{said}:\n{drawn}"
+        );
+    }
+    // The last line of the list is the last practice that is shown.
+    let last = shown().last().unwrap();
+    assert!(drawn.contains(super::words::name(last.name)), "{drawn}");
 }

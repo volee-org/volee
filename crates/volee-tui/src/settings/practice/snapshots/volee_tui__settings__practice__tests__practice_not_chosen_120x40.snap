@@ -15,20 +15,20 @@ expression: "screen(&mut app, width, height)"
 │ ▾ ON║    a heavy session              nothing          not chosen │                                            ║s ─┐ ┃
 │   ⠋ ║    a model by kind of task      nothing          not chosen │ Whatever you choose, volee never deletes   ║   │ ┃
 │   ○ ║    quiet reports                nothing          not chosen │ work, merges on red or publishes without   ║   │ ┃
-│     ║    a check in each brief        nothing          not chosen │ your yes.                                  ║   │ ┃
-│     ║    agents at once               nothing          not chosen │                                            ║   │ ┃
-│     ║    two agents on one file       always    protects the work │ The narrowest wins: a mission, then its    ║───┘ ┃
-│     ║    instructions too long        nothing          not chosen │ project, then everything. A practice you   ║n ━┓ ┃
-│     ║    the right percentage         shown                a fact │ set apart on its line wins over all        ║8% ┃ ┃
-│     ║    a stop by the quota          nothing          not chosen │ three.                                     ║━━━┛ ┃
-│     ║    a command that only waits    always    protects the work │                                            ║min  ┃
-│     ║    a coordinator for one wor…   nothing          not chosen │                                            ║min  ┃
-│     ║    automatic merge              nothing          not chosen │                                            ║min  ┃
-│     ║    old guessed waits            nothing          not chosen │                                            ║n ─╮ ┃
-│     ║    close a finished mission     nothing          not chosen │                                            ║   │ ┃
-╰─ ? k║    an agent that is stuck       nothing          not chosen │                                            ║   │ ┃
-╭─ api║    share the machine            nothing          not chosen │                                            ║   │ ┃
-│ ◉ pe║    the work that is left        nothing          not chosen │                                            ║   │ ┃
+│     ║    agents at once               nothing          not chosen │ your yes.                                  ║   │ ┃
+│     ║    two agents on one file       always    protects the work │                                            ║   │ ┃
+│     ║    a coordinator for one wor…   nothing          not chosen │ The narrowest wins: a mission, then its    ║───┘ ┃
+│     ║    automatic merge              nothing          not chosen │ project, then everything. A practice you   ║n ━┓ ┃
+│     ║    old guessed waits            nothing          not chosen │ set apart on its line wins over all        ║8% ┃ ┃
+│     ║    close a finished mission     nothing          not chosen │ three.                                     ║━━━┛ ┃
+│     ║    an agent that is stuck       nothing          not chosen │                                            ║min  ┃
+│     ║    share the machine            nothing          not chosen │                                            ║min  ┃
+│     ║    the work that is left        nothing          not chosen │                                            ║min  ┃
+│     ║                                                             │                                            ║n ─╮ ┃
+│     ║                                                             │                                            ║   │ ┃
+╰─ ? k║                                                             │                                            ║   │ ┃
+╭─ api║                                                             │                                            ║   │ ┃
+│ ◉ pe║                                                             │                                            ║   │ ┃
 │ Wait║                                                             │                                            ║───╯ ┃
 │ its ║                                                             │                                            ║n ─╮ ┃
 │ repo║                                                             │                                            ║   │ ┃

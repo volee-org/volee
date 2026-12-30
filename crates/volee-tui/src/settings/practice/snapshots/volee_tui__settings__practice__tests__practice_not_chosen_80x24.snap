@@ -11,11 +11,11 @@ expression: "screen(&mut app, width, height)"
 ┃║    a heavy session              nothing                        not chosen  ║┃
 ┃║    a model by kind of task      nothing                        not chosen  ║┃
 ┃║    quiet reports                nothing                        not chosen  ║┃
-┃║    a check in each brief        nothing                        not chosen  ║┃
 ┃║    agents at once               nothing                        not chosen  ║┃
 ┃║    two agents on one file       always                  protects the work  ║┃
-┃║    instructions too long        nothing                        not chosen  ║┃
-┃║─────────────────────────────────────────────────────────────── ▾ 10 more ──║┃
+┃║    a coordinator for one wor…   nothing                        not chosen  ║┃
+┃║    automatic merge              nothing                        not chosen  ║┃
+┃║──────────────────────────────────────────────────────────────── ▾ 5 more ──║┃
 ┃║  Not chosen yet: volee does and says nothing new until you choose.         ║┃
 ┃║                                                                            ║┃
 ┃║                                                                            ║┃
