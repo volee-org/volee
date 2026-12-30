@@ -104,7 +104,7 @@ mod tests {
     fn app(runs: u32, held: &[&str]) -> App {
         let mut app = App::new("volee");
         app.now = NOW;
-        app.snapshot.machine = Some(Machine {
+        app.snapshot.machine = Some(Box::new(Machine {
             runs,
             since: Some(NOW - 4 * 60_000),
             held: held
@@ -117,7 +117,7 @@ mod tests {
                     runs: 2,
                 })
                 .collect(),
-        });
+        }));
         app
     }
 

@@ -206,7 +206,7 @@ impl Daemon {
             Box::new(move || listed.info(None).auto_merge_repos),
             Some(volee_store::Store::open(&config.paths.database())?),
         ));
-        let share = crate::share::Values::read(&config.evidence.settings.share, |name| {
+        let share = crate::share::Values::read(config.evidence.settings.share, |name| {
             std::env::var(name).ok()
         });
         let shared = Arc::new(Shared {

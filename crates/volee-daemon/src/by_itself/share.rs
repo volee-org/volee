@@ -56,7 +56,7 @@ impl Service {
         for (mission, runs, since) in share.passing() {
             if let Some(project) = proposed.get(&mission) {
                 offered.insert(mission.clone());
-                practices.offer(self.hold_offer(&mission, project.clone(), runs, since));
+                practices.offer(self.hold_offer(&mission, project.as_deref(), runs, since));
             }
         }
         // Fewer runs, or another setting: the advice leaves with its fact.
@@ -67,7 +67,7 @@ impl Service {
         *before = offered;
     }
 
-    fn hold_offer(&self, mission: &str, project: Option<String>, runs: u32, since: i64) -> Offer {
+    fn hold_offer(&self, mission: &str, project: Option<&str>, runs: u32, since: i64) -> Offer {
         let (shared, name) = (Arc::clone(&self.shared), mission.to_owned());
         let most = lasted(shared.share.values.hold_max_ms);
         Offer {
@@ -77,7 +77,7 @@ impl Service {
             about: mission.to_owned(),
             event: since.to_string(),
             agent: None,
-            project: project.clone(),
+            project: project.map(str::to_owned),
             mission: Some(mission.to_owned()),
             seen: format!("{mission} started its next action among {}", runs_say(runs)),
             why: "they share the processors and the disk; holding it changes who ends first \

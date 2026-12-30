@@ -78,7 +78,7 @@ impl Values {
     /// What `config.lua` says, and what a trial lowers through the environment
     /// of the daemon: `VOLEE_SHARE_HOLD_SECS`, never above [`HOLD_MAX_MS`].
     pub(crate) fn read(
-        config: &volee_config::Share,
+        config: volee_config::Share,
         variable: impl Fn(&str) -> Option<String>,
     ) -> Self {
         let lowered = variable("VOLEE_SHARE_HOLD_SECS")
@@ -347,10 +347,10 @@ impl Share {
     }
 
     /// Counts the runs of a picture that was just built, and says what it shows.
-    pub(crate) fn look(&self, snapshot: &Snapshot, now: i64) -> Option<Machine> {
+    pub(crate) fn look(&self, snapshot: &Snapshot, now: i64) -> Option<Box<Machine>> {
         let mut state = self.state();
         state.look(runs(snapshot), now);
-        state.view()
+        state.view().map(Box::new)
     }
 
     /// Whether the keeper leaves the action `id` of `mission` where it is, and

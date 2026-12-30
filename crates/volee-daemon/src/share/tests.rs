@@ -38,8 +38,10 @@ fn values(first: First) -> Values {
 
 /// A state where volee holds for the missions named, with `runs` seen.
 fn state(runs: u32, chosen: &[&str]) -> State {
-    let mut state = State::default();
-    state.chosen = chosen.iter().map(|name| (*name).to_owned()).collect();
+    let mut state = State {
+        chosen: chosen.iter().map(|name| (*name).to_owned()).collect(),
+        ..State::default()
+    };
     state.look(Some(runs), NOW);
     state
 }
@@ -297,8 +299,8 @@ fn what_the_person_started_themselves_is_never_held() {
 #[test]
 fn a_trial_lowers_the_longest_hold_and_never_raises_it() {
     let config = volee_config::Share::default();
-    let read = |said: &'static str| Values::read(&config, move |_| Some(said.to_owned()));
-    assert_eq!(Values::read(&config, |_| None), Values::default());
+    let read = |said: &'static str| Values::read(config, move |_| Some(said.to_owned()));
+    assert_eq!(Values::read(config, |_| None), Values::default());
     assert_eq!(read("20").hold_max_ms, 20_000);
     assert_eq!(read("7200").hold_max_ms, HOLD_MAX_MS);
     assert_eq!(read("soon").hold_max_ms, HOLD_MAX_MS);
@@ -306,7 +308,7 @@ fn a_trial_lowers_the_longest_hold_and_never_raises_it() {
         at_once: 3,
         first: volee_config::First::Nearest,
     };
-    let values = Values::read(&theirs, |_| None);
+    let values = Values::read(theirs, |_| None);
     assert_eq!((values.at_once, values.first), (3, First::Nearest));
 }
 
