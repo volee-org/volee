@@ -521,7 +521,9 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
 - Fact, in two looks. The first is the screen, by a pure function: every action that was
   asked or started in the mission is done, as the person's close counts them (ADR 0061),
   and at least one is; a step an agent only proposed holds nothing there, but volee never
-  closes past one by itself: the Journal says that it was not started; the version it prepares, when it prepares
+  closes past one by itself: the Journal says that it was not started; the last action
+  that ended is not one its agent was stuck on (`volee done --stuck`, the practice `stuck_agent`): that one is
+  not done; the version it prepares, when it prepares
   one, is published; no agent of it works, asks, holds a permission, seems to wait (a
   guess counts here: closing would answer it for the person), was interrupted, or has a
   message on its way; and nothing changed in it for `close_after`, counted from the last

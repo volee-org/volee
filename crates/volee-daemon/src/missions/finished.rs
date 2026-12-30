@@ -55,6 +55,8 @@ pub(crate) enum NotYet {
     Undone(usize),
     /// It prepares a version that is not published.
     NotPublished,
+    /// The last action that ended is one its agent was stuck on: it is not done.
+    Stuck(u32),
     /// An agent of it works, asks or cannot be placed: the line the close by
     /// hand gives.
     Holds(String),
@@ -75,6 +77,7 @@ impl NotYet {
             Self::NoAction => "no action of it was done: nothing says what it had to do".to_owned(),
             Self::Undone(count) => format!("{count} of its actions are not done"),
             Self::NotPublished => "the version it prepares is not published".to_owned(),
+            Self::Stuck(id) => format!("action {id} is stuck, not done"),
             Self::Holds(line) => line.clone(),
             Self::Waits(name) => format!("{name} seems to wait for an answer"),
             Self::Written(name) => format!("a message for {name} is on its way"),
@@ -109,6 +112,13 @@ pub(crate) fn judge(
         return Err(NotYet::NotPublished);
     }
     let done = |action: &&Action| action.state == Step::Done;
+    // What its agent gave up on is not done, unless something was done after it.
+    let last = (mission.actions.iter())
+        .filter(|action| done(action) && !action.release)
+        .max_by_key(|action| (action.done_at, action.id));
+    if let Some(last) = last.filter(|last| last.stuck) {
+        return Err(NotYet::Stuck(last.id));
+    }
     let proposed = mission.actions.len() - mission.actions.iter().filter(done).count();
     if proposed == mission.actions.len() {
         return Err(NotYet::NoAction);
@@ -287,6 +297,28 @@ mod tests {
     }
 
     #[test]
+    fn a_mission_whose_last_action_is_stuck_is_not_finished() {
+        let mut stuck = mission();
+        stuck.actions[1].stuck = true;
+        assert_eq!(judged(&stuck, &world(Vec::new())), Err(NotYet::Stuck(2)));
+        assert_eq!(NotYet::Stuck(2).says(), "action 2 is stuck, not done");
+        // Something done after it: the mission went on past it.
+        stuck
+            .actions
+            .push(action(3, Step::Done, Some(NOW - 12 * MIN)));
+        assert!(judged(&stuck, &world(Vec::new())).is_ok());
+        // An older one that was stuck does not count either way.
+        let mut older = mission();
+        older.actions[0].stuck = true;
+        assert!(judged(&older, &world(Vec::new())).is_ok());
+        // The same moment: the higher number is the newer one.
+        let mut tie = mission();
+        tie.actions[0].done_at = tie.actions[1].done_at;
+        tie.actions[1].stuck = true;
+        assert_eq!(judged(&tie, &world(Vec::new())), Err(NotYet::Stuck(2)));
+    }
+
+    #[test]
     fn a_version_that_is_not_published_keeps_its_mission_open() {
         let mut version = mission();
         version.version = Some(VersionCard::default());
@@ -377,6 +409,7 @@ mod tests {
             NotYet::NoAction,
             NotYet::Undone(2),
             NotYet::NotPublished,
+            NotYet::Stuck(2),
             NotYet::Holds("agent-a is working.".to_owned()),
             NotYet::Waits("agent-a".to_owned()),
             NotYet::Written("agent-a".to_owned()),
