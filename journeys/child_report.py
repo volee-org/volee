@@ -17,6 +17,7 @@ Proved by transcripts, `volee ls --json` and git, never by what an agent says.
 """
 import json
 import os
+import sqlite3
 
 import common as C
 import journey as J
@@ -201,11 +202,49 @@ def run(j):
             report_of(j, mission))
     j.check("each wake brings its reports once: no hook repeats them in the turn it starts",
             not doubled(coordinator), doubled(coordinator))
-    settled = len(turns_with(coordinator, REPORT))
+    # What would be a loop of volee: a report said again with no new turn of its worker,
+    # or a worker that volee writes to again. A coordinator that chooses to write to a
+    # worker (one that could not deliver, for instance) gives it a real turn, and the end
+    # of that turn is a new fact, reported once: two agents answering each other is theirs.
+    workers = (first, second, asker.name)
+
+    def ended(name):
+        """How many times the coordinator was told that `name` ended its turn."""
+        said = 'The worker "{}" of the mission "{}" ended its turn'.format(name, mission)
+        said = json.dumps(said)[1:-1]
+        # In a turn that wakes it or in the answer of a hook, and nowhere else: Claude
+        # Code also writes the requests it sends, with their history.
+        told = [e for e in coordinator.transcript() if e.get("type") == "user"
+                or (e.get("attachment") or {}).get("type") == "hook_additional_context"]
+        return sum(json.dumps(e, ensure_ascii=False).count(said) for e in told)
+
+    def turns_ended(name):
+        """How many turns of `name` ended, as its hooks told the daemon."""
+        session = (listed(j).get(name) or {}).get("session_id")
+        return len([e for e in j.events(session) if e.get("event") == "Stop"]) if session else 0
+
+    def written_by_volee():
+        """The messages volee itself sent to a worker, as the Journal has them."""
+        database = os.path.join(j.state_dir, "volee.db")
+        store = sqlite3.connect("file:" + database + "?mode=ro", uri=True, timeout=5)
+        try:
+            return [m for (m,) in store.execute(
+                "SELECT message FROM journal WHERE message LIKE 'message to %' "
+                "AND message LIKE '% from volee:%' ORDER BY id")]
+        finally:
+            store.close()
+
+    settled, wrote = len(turns_with(coordinator, REPORT)), written_by_volee()
     j.wait(lambda: False, 90)
-    j.check("nothing loops: no new report in the next 90 s",
-            len(turns_with(coordinator, REPORT)) == settled,
-            (settled, len(turns_with(coordinator, REPORT))))
+    counts = {name: (ended(name), turns_ended(name)) for name in workers}
+    j.say("reports after 90 s: {} then {}; reports and ended turns of each: {}".format(
+        settled, len(turns_with(coordinator, REPORT)), counts))
+    j.check("the coordinator was told of each worker that ended",
+            all(counts[name][0] >= 1 for name in workers), counts)
+    j.check("nothing loops: no report is said again, each is the end of a turn of its worker",
+            all(told <= turns for told, turns in counts.values()), counts)
+    j.check("nothing loops: volee wrote to no worker again in the next 90 s",
+            written_by_volee() == wrote, (wrote, written_by_volee()))
     C.show(ui, "Journal")
     j.check("the Journal has the report lines", ui.sees("report to " + mission, timeout=30))
     ui.show("the Journal")
