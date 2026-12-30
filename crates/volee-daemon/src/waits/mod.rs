@@ -46,7 +46,8 @@ use words::Speaks;
 pub(crate) const CARD_PREFIX: &str = "lapsed:";
 /// Where the store keeps [`Kept`].
 const KEY: &str = "waits";
-/// What was kept longer than this is forgotten.
+/// What was kept longer than this is forgotten: an answer, and what was set
+/// aside for an agent that is no longer shown.
 const KEPT_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 /// How long after a question was asked it may have neither a card nor an
 /// answer without being taken for lapsed.
@@ -321,11 +322,28 @@ impl Kept {
         kept.insert(session, since);
     }
 
+    /// Forgets what was set aside for the agents that are no longer `shown`, once
+    /// the wait it names began longer ago than [`KEPT_MS`]. Whether something went.
+    ///
+    /// A mark names a wait by when it began, so its age says nothing of when the
+    /// mark was written: while the agent is shown, its wait may be too, and a mark
+    /// that went would bring it back (and volee would set it aside again, every
+    /// round). What an agent declared and what the person brought back are never
+    /// forgotten here: ADR 0079, 5.13, promises both whatever their age, and each
+    /// is one small entry per agent that used it.
+    pub(crate) fn forget_gone(&mut self, shown: &HashSet<&str>, now: i64) -> bool {
+        let before = self.aside.len() + self.doubts.len();
+        let stays = |session: &String, since: &mut i64| {
+            shown.contains(session.as_str()) || now - *since < KEPT_MS
+        };
+        self.aside.retain(stays);
+        self.doubts.retain(stays);
+        before != self.aside.len() + self.doubts.len()
+    }
+
     fn write(mut self, store: &Store, now: i64) -> Result<(), StoreError> {
-        self.declared.retain(|_, said| now - said.at < KEPT_MS);
-        self.aside.retain(|_, since| now - *since < KEPT_MS);
-        self.doubts.retain(|_, since| now - *since < KEPT_MS);
-        self.back.retain(|_, since| now - *since < KEPT_MS);
+        // Only an answer has an age of its own: the marks of a wait stay while
+        // their agent is shown ([`Self::forget_gone`]).
         self.answered
             .retain(|_, answer| now - answer.asked < KEPT_MS);
         store.set_meta(KEY, &serde_json::to_string(&self).unwrap_or_default())

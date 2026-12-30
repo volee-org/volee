@@ -514,7 +514,12 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   only after `guessed_wait_old` again. `volee waits --back <agent>` (the daemon call
   `waits.bring_back`) shows again what was set aside, by volee or by `x`; the person
   brings back any, an agent only its own. A wait that was brought back is never set
-  aside by volee again. No window lists the waits set aside: the Journal does, under
+  aside by volee again. What volee remembers of a wait (set aside, brought back, said by
+  the agent) names it by when it began, and stays while its agent is shown, however old
+  the wait is: a mark that expired with the age of the wait would bring it back, and volee
+  would set it aside again at every look. What was set aside is forgotten only once its
+  agent has left the picture and the wait began more than 30 days ago; what was brought
+  back and what an agent said are never forgotten that way. No window lists the waits set aside: the Journal does, under
   `waits`.
 - What it changes for the mission of that agent (ADR 0065, point 10): a guess holds the
   next action of its agent, so setting it aside frees that action, as `x` does. This is

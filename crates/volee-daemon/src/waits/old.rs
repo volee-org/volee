@@ -171,6 +171,26 @@ pub(crate) fn brought_back(store: &LaunchStore) -> std::collections::BTreeMap<St
         .unwrap_or_default()
 }
 
+/// Forgets the marks of the agents that left the picture long ago
+/// ([`Kept::forget_gone`]). Nothing is written when nothing goes. Blocking.
+pub(crate) fn forget_gone(store: &LaunchStore, snapshot: &Snapshot, now: i64) {
+    let shown = snapshot
+        .agents
+        .iter()
+        .map(|agent| agent.session_id.as_str());
+    let shown: std::collections::HashSet<&str> = shown.collect();
+    let done = store.with(|store| {
+        let mut kept = Kept::read(store);
+        if kept.forget_gone(&shown, now) {
+            kept.write(store, now)?;
+        }
+        Ok(())
+    });
+    if let Err(why) = done {
+        tracing::debug!(%why, "the marks of agents that left were not forgotten");
+    }
+}
+
 /// Sets `old` aside, when the agent still seems to wait for that very thing:
 /// `snapshot` is read right before, and `value` is `guessed_wait_old`. What was done, in words, or why not.
 /// Blocking.
@@ -406,6 +426,37 @@ mod tests {
         // What the agent says in a later turn is another wait, old in its turn.
         let later = agent(since + HOUR, false);
         assert!(judged(&later, back).unwrap().is_ok());
+    }
+
+    #[test]
+    fn a_very_old_wait_is_set_aside_once_and_stays_aside() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("volee.db")).unwrap();
+        // Older than anything volee used to keep a mark for.
+        let now = 400 * 24 * HOUR;
+        let since = now - 45 * 24 * HOUR;
+        let waits = agent(since, false);
+        let old = judge(&waits, None, now, GUESSED_WAIT_OLD_MS)
+            .unwrap()
+            .unwrap();
+        assert!(put(&store, &old, now).unwrap());
+        // The mark is there: the wait is hidden, and the next round finds it done.
+        assert_eq!(Kept::read(&store).aside.get("s1"), Some(&since));
+        assert!(!put(&store, &old, now + 60_000).unwrap());
+        // Brought back, it is left alone for good, however old it is.
+        assert_eq!(take_back(&store, "s1", now).unwrap(), Some(since));
+        let another = agent(now - 2 * HOUR, false);
+        let mut other = judge(&another, None, now + 26 * HOUR, GUESSED_WAIT_OLD_MS)
+            .unwrap()
+            .unwrap();
+        other.session = "s2".to_owned();
+        assert!(put(&store, &other, now + 26 * HOUR).unwrap());
+        let back = Kept::read(&store).back.get("s1").copied();
+        assert_eq!(back, Some(since));
+        assert_eq!(
+            judge(&waits, back, now + 26 * HOUR, GUESSED_WAIT_OLD_MS),
+            Some(Err(Left::BroughtBack))
+        );
     }
 
     #[test]
