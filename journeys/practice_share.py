@@ -18,7 +18,7 @@ import time
 
 import common as C
 import journey as J
-from common import REST, card, listed, state, steps
+from common import REST, card, listed, state
 
 # A whole run that lasts, under the longest a Bash call may take when asked.
 LASTS = 330
@@ -29,7 +29,14 @@ RUN = ("Run exactly this, alone in one Bash call, in the foreground, with a time
 
 def task(name, line):
     return ("Create the file trials/{n}.txt if it is not there, add the line `{l}` at its end, and "
-            "commit only that file with the message `feat: {l}`. Nothing else.").format(n=name, l=line)
+            "commit only that file with the message `feat: {l}`. Nothing else, and propose no next "
+            "step.").format(n=name, l=line)
+
+
+def steps(j, mission):
+    """The state of each action somebody asked for: a step the agent proposes all the same
+    is not one, and holds nothing."""
+    return [a["state"] for a in card(j, mission).get("actions", []) if a["origin"] == "asked"]
 
 
 def run(j):
@@ -121,7 +128,7 @@ def played(j, git, sandbox):
     ui.keys("Escape")
     C.to_tree(ui)
     j.check("its panel says it in full",
-            ui.sees("Its next action (#2)", "whole test", "It goes on when one ends",
+            ui.sees("Its next action (#", "whole test", "It goes on when one ends",
                     timeout=20), ui.screen())
     ui.show("the panel of the held mission")
     j.check("the runs still go on", all(map(running, runners)))
