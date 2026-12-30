@@ -1,0 +1,392 @@
+//! A mission that is finished, as far as the screen says it (ADR 0079, 5.14).
+//!
+//! [`judge`] is the first of two looks, and a pure one: every action done, the
+//! version published when the mission prepares one, nobody at work, nothing
+//! that waits, nobody writing to it, and all of that for
+//! [`CLOSE_AFTER_MS`]. It proves nothing about the work: the second look is the
+//! plan of the close itself (`volee mission close --finished`), which reads git
+//! and the forge and refuses as soon as anything would stay.
+//!
+//! A mission that is not finished gets no advice and no line: it is simply
+//! under way. Each reason has its sentence all the same, for a log and for the
+//! tests.
+
+use volee_proto::letters::LetterState;
+use volee_proto::mission::{display_name, holds_open, parts};
+use volee_proto::ui::{MissionCard, Snapshot};
+use volee_proto::work::{Step, VersionCard};
+
+/// `close_after`: how long a mission must stay finished, counted from the last
+/// change of anything in it, before volee closes it by itself. A default, to
+/// become the person's: 10 minutes.
+pub(crate) const CLOSE_AFTER_MS: i64 = 10 * 60 * 1000;
+
+/// A mission that looks finished.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Finished {
+    /// The name it was opened with.
+    pub(crate) name: String,
+    /// What people call it.
+    pub(crate) called: String,
+    /// The project of its agents, when they are of one.
+    pub(crate) project: Option<String>,
+    /// The last change of anything in it.
+    pub(crate) since: i64,
+}
+
+impl Finished {
+    /// What names this state of the mission: the same one is looked at once.
+    pub(crate) fn key(&self) -> String {
+        format!("{}@{}", self.name, self.since)
+    }
+}
+
+/// Why a mission is not finished yet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum NotYet {
+    /// It is closed.
+    Closed,
+    /// It has no action: nothing says what it had to do.
+    NoAction,
+    /// This many actions are not done.
+    Undone(usize),
+    /// It prepares a version that is not published.
+    NotPublished,
+    /// An agent of it works, asks or cannot be placed: the line the close by
+    /// hand gives.
+    Holds(String),
+    /// An agent of it seems to wait, or was interrupted.
+    Waits(String),
+    /// A message is on its way to an agent of it.
+    Written(String),
+    /// Something changed in it less than `close_after` ago: this many
+    /// milliseconds are left.
+    Recent(i64),
+}
+
+impl NotYet {
+    /// Why, in a sentence.
+    pub(crate) fn says(&self) -> String {
+        match self {
+            Self::Closed => "it is closed already".to_owned(),
+            Self::NoAction => "it has no action: nothing says what it had to do".to_owned(),
+            Self::Undone(count) => format!("{count} of its actions are not done"),
+            Self::NotPublished => "the version it prepares is not published".to_owned(),
+            Self::Holds(line) => line.clone(),
+            Self::Waits(name) => format!("{name} seems to wait for an answer"),
+            Self::Written(name) => format!("a message for {name} is on its way"),
+            Self::Recent(left) => format!(
+                "something changed in it a moment ago: {} s more of quiet",
+                left / 1000
+            ),
+        }
+    }
+}
+
+/// Whether `mission` looks finished at `now`, quiet for `after`.
+pub(crate) fn judge(
+    mission: &MissionCard,
+    snapshot: &Snapshot,
+    now: i64,
+    after: i64,
+) -> Result<Finished, NotYet> {
+    if mission.closed_on.is_some() {
+        return Err(NotYet::Closed);
+    }
+    if mission.actions.is_empty() {
+        return Err(NotYet::NoAction);
+    }
+    let undone = (mission.actions.iter())
+        .filter(|action| action.state != Step::Done)
+        .count();
+    if undone > 0 {
+        return Err(NotYet::Undone(undone));
+    }
+    if (mission.version.as_ref()).is_some_and(|version| !VersionCard::released(version)) {
+        return Err(NotYet::NotPublished);
+    }
+    if let Some(line) = holds_open(snapshot, &mission.name).into_iter().next() {
+        return Err(NotYet::Holds(line));
+    }
+    let agents = parts(snapshot, &mission.name);
+    for agent in &agents {
+        let session = &agent.session_id;
+        let asks = (snapshot.decisions.iter()).any(|card| card.session_id == *session)
+            || (snapshot.lapsed.iter()).any(|lapsed| lapsed.card.session_id == *session);
+        if asks
+            || agent.waits_for_person.is_some()
+            || agent.asks_above.is_some()
+            || agent.interrupted.is_some()
+        {
+            return Err(NotYet::Waits(display_name(agent)));
+        }
+        if (agent.letter.as_ref()).is_some_and(|letter| letter.state != LetterState::Arrived) {
+            return Err(NotYet::Written(display_name(agent)));
+        }
+    }
+    let actions = mission.actions.iter().flat_map(|action| {
+        [Some(action.at), action.started_at, action.done_at]
+            .into_iter()
+            .flatten()
+    });
+    let moved = agents.iter().filter_map(|agent| agent.since);
+    // A message of the person, even one that arrived, starts the quiet again.
+    let written = (agents.iter()).filter_map(|agent| Some(agent.letter.as_ref()?.created_at));
+    let since = actions.chain(moved).chain(written).max().unwrap_or(now);
+    if now - since < after {
+        return Err(NotYet::Recent(after - (now - since)));
+    }
+    let mut projects: Vec<&String> = (agents.iter())
+        .filter_map(|agent| agent.repo.as_ref())
+        .collect();
+    projects.sort_unstable();
+    projects.dedup();
+    Ok(Finished {
+        name: mission.name.clone(),
+        called: (mission.shown.clone()).unwrap_or_else(|| mission.name.clone()),
+        project: match projects[..] {
+            [one] => Some(one.clone()),
+            _ => None,
+        },
+        since,
+    })
+}
+
+/// The words `volee` is run with to close `mission` when it is entirely over.
+/// `stops`: the agents of it that rest may be stopped.
+pub(crate) fn words(mission: &str, stops: bool, dry_run: bool) -> Vec<String> {
+    let mut words = vec!["mission", "close", mission, "--finished"];
+    if !stops {
+        words.push("--stop-nobody");
+    }
+    if dry_run {
+        words.push("--dry-run");
+    }
+    words.into_iter().map(str::to_owned).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use volee_core::state::AgentState;
+    use volee_proto::letters::Letter;
+    use volee_proto::ui::{AsksAbove, DecisionCard, UiAgent, WaitsForPerson};
+    use volee_proto::work::Action;
+
+    use super::*;
+
+    const MIN: i64 = 60_000;
+    const NOW: i64 = 1_000 * MIN;
+
+    fn action(id: u32, state: Step, done_at: Option<i64>) -> Action {
+        Action {
+            id,
+            state,
+            at: NOW - 60 * MIN,
+            done_at,
+            ..Action::default()
+        }
+    }
+
+    fn mission() -> MissionCard {
+        MissionCard {
+            name: "refunds".to_owned(),
+            actions: vec![
+                action(1, Step::Done, Some(NOW - 30 * MIN)),
+                action(2, Step::Done, Some(NOW - 20 * MIN)),
+            ],
+            ..MissionCard::default()
+        }
+    }
+
+    fn agent(session: &str) -> UiAgent {
+        UiAgent {
+            session_id: session.to_owned(),
+            name: Some(format!("agent-{session}")),
+            mission: Some("refunds".to_owned()),
+            repo: Some("shop".to_owned()),
+            state: Some(AgentState::Idle),
+            since: Some(NOW - 15 * MIN),
+            alive: true,
+            ..UiAgent::default()
+        }
+    }
+
+    fn world(agents: Vec<UiAgent>) -> Snapshot {
+        Snapshot {
+            agents,
+            ..Snapshot::default()
+        }
+    }
+
+    fn judged(mission: &MissionCard, world: &Snapshot) -> Result<Finished, NotYet> {
+        judge(mission, world, NOW, CLOSE_AFTER_MS)
+    }
+
+    #[test]
+    fn every_action_done_and_quiet_for_the_delay_is_finished() {
+        let found = judged(&mission(), &world(vec![agent("a"), agent("b")])).unwrap();
+        assert_eq!(found.name, "refunds");
+        assert_eq!(found.called, "refunds");
+        assert_eq!(found.project.as_deref(), Some("shop"));
+        // The last change of anything: the agents came to rest after the last action.
+        assert_eq!(found.since, NOW - 15 * MIN);
+        assert_eq!(found.key(), format!("refunds@{}", NOW - 15 * MIN));
+        // With no agent left, the actions say since when.
+        let alone = judged(&mission(), &world(Vec::new())).unwrap();
+        assert_eq!(alone.since, NOW - 20 * MIN);
+        assert_eq!(alone.project, None);
+    }
+
+    #[test]
+    fn a_mission_under_way_is_not_finished() {
+        let mut closed = mission();
+        closed.closed_on = Some("2026-12-29".to_owned());
+        assert_eq!(judged(&closed, &world(Vec::new())), Err(NotYet::Closed));
+
+        let mut empty = mission();
+        empty.actions.clear();
+        assert_eq!(judged(&empty, &world(Vec::new())), Err(NotYet::NoAction));
+
+        let mut doing = mission();
+        doing.actions.push(action(3, Step::Doing, None));
+        doing.actions.push(action(4, Step::Next, None));
+        assert_eq!(judged(&doing, &world(Vec::new())), Err(NotYet::Undone(2)));
+
+        let mut works = agent("a");
+        works.state = Some(AgentState::Working);
+        let held = judged(&mission(), &world(vec![works])).unwrap_err();
+        assert!(
+            matches!(&held, NotYet::Holds(line) if line.contains("is working")),
+            "{held:?}"
+        );
+    }
+
+    #[test]
+    fn a_version_that_is_not_published_keeps_its_mission_open() {
+        let mut version = mission();
+        version.version = Some(VersionCard::default());
+        assert_eq!(
+            judged(&version, &world(Vec::new())),
+            Err(NotYet::NotPublished)
+        );
+    }
+
+    #[test]
+    fn a_question_a_wait_or_a_guess_keeps_it_open() {
+        let waits = |change: &dyn Fn(&mut UiAgent)| {
+            let mut one = agent("a");
+            change(&mut one);
+            judged(&mission(), &world(vec![one]))
+        };
+        let name = || Err(NotYet::Waits("agent-a".to_owned()));
+        // Even a guess: closing would answer it for the person.
+        assert_eq!(
+            waits(&|a| a.waits_for_person = Some(WaitsForPerson::default())),
+            name()
+        );
+        assert_eq!(
+            waits(&|a| a.asks_above = Some(AsksAbove::default())),
+            name()
+        );
+        assert_eq!(waits(&|a| a.interrupted = Some(NOW)), name());
+        // A permission of an agent that works is said by the close itself.
+        let mut asking = world(vec![agent("a")]);
+        let card = serde_json::json!({
+            "id": "d1", "kind": "permission", "session_id": "a", "tool_name": "Bash",
+            "summary": "ls", "tool_input": {}, "suggestions": [], "questions": null,
+            "created_at": 1, "expires_at": 2,
+        });
+        (asking.decisions).push(serde_json::from_value::<DecisionCard>(card).unwrap());
+        assert!(judged(&mission(), &asking).is_err());
+    }
+
+    #[test]
+    fn a_message_of_the_person_starts_the_quiet_again() {
+        let mut written = agent("a");
+        written.letter = Some(Letter {
+            state: LetterState::Waiting,
+            created_at: NOW - MIN,
+            ..Letter::default()
+        });
+        assert_eq!(
+            judged(&mission(), &world(vec![written.clone()])),
+            Err(NotYet::Written("agent-a".to_owned()))
+        );
+        // Arrived, it still counts as a change: the agent may answer it.
+        if let Some(letter) = &mut written.letter {
+            letter.state = LetterState::Arrived;
+        }
+        assert_eq!(
+            judged(&mission(), &world(vec![written])),
+            Err(NotYet::Recent(9 * MIN))
+        );
+    }
+
+    #[test]
+    fn the_delay_counts_from_the_last_change_of_anything() {
+        let mut fresh = agent("a");
+        fresh.since = Some(NOW - 4 * MIN);
+        assert_eq!(
+            judged(&mission(), &world(vec![fresh])),
+            Err(NotYet::Recent(6 * MIN))
+        );
+        let mut just = mission();
+        just.actions[1].done_at = Some(NOW - CLOSE_AFTER_MS);
+        assert!(judged(&just, &world(Vec::new())).is_ok());
+        just.actions[1].done_at = Some(NOW - CLOSE_AFTER_MS + 1);
+        assert_eq!(judged(&just, &world(Vec::new())), Err(NotYet::Recent(1)));
+    }
+
+    #[test]
+    fn agents_of_two_projects_give_no_project() {
+        let mut other = agent("b");
+        other.repo = Some("site".to_owned());
+        let found = judged(&mission(), &world(vec![agent("a"), other])).unwrap();
+        assert_eq!(found.project, None);
+    }
+
+    #[test]
+    fn every_reason_has_its_sentence() {
+        let reasons = [
+            NotYet::Closed,
+            NotYet::NoAction,
+            NotYet::Undone(2),
+            NotYet::NotPublished,
+            NotYet::Holds("agent-a is working.".to_owned()),
+            NotYet::Waits("agent-a".to_owned()),
+            NotYet::Written("agent-a".to_owned()),
+            NotYet::Recent(30_000),
+        ];
+        for reason in reasons {
+            assert_ne!(reason.says(), "", "{reason:?}");
+        }
+        assert_eq!(NotYet::Undone(2).says(), "2 of its actions are not done");
+    }
+
+    #[test]
+    fn the_command_is_the_close_of_the_person_and_never_removes_by_consent() {
+        assert_eq!(
+            words("refunds", false, true),
+            [
+                "mission",
+                "close",
+                "refunds",
+                "--finished",
+                "--stop-nobody",
+                "--dry-run"
+            ]
+        );
+        assert_eq!(
+            words("refunds", true, false),
+            ["mission", "close", "refunds", "--finished"]
+        );
+        for stops in [true, false] {
+            for dry_run in [true, false] {
+                let words = words("refunds", stops, dry_run);
+                assert!(!words.iter().any(|word| word == "--remove"));
+                assert!(!words.iter().any(|word| word == "--frozen"));
+                assert!(!words.iter().any(|word| word == "--undone"));
+            }
+        }
+    }
+}

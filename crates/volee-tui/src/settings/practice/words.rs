@@ -2,9 +2,9 @@
 //! practice in plain words, with what will happen and an example.
 
 use volee_core::practice::{
-    AGENTS_AT_ONCE, AUTO_MERGE, CHECK_IN_BRIEF, COORDINATOR_WORTH, Class, HEAVY_SESSION, LONG_WAIT,
-    MODEL_BY_TASK, OLD_GUESSED_WAITS, Position, Practice, QUIET_REPORTS, QUOTA_STOP, RIGHT_WINDOW,
-    SAME_FILE, SHORT_INSTRUCTIONS, STUCK_AGENT, Verdict,
+    AGENTS_AT_ONCE, AUTO_MERGE, CHECK_IN_BRIEF, CLOSE_FINISHED, COORDINATOR_WORTH, Class,
+    HEAVY_SESSION, LONG_WAIT, MODEL_BY_TASK, OLD_GUESSED_WAITS, Position, Practice, QUIET_REPORTS,
+    QUOTA_STOP, RIGHT_WINDOW, SAME_FILE, SHORT_INSTRUCTIONS, STUCK_AGENT, Verdict,
 };
 
 /// The question, asked once.
@@ -206,6 +206,26 @@ pub(crate) fn of(name: &str) -> Option<Words> {
                 "\"wren seems to wait for you for 2 days: set it aside? y yes  n not now  a \
                  always\"",
                 "A guessed wait stays until you answer it or set it aside with x.",
+            )
+        },
+        CLOSE_FINISHED => Words {
+            limit: Some(
+                "Its limit: only what your own close removes with proof. A worktree with a \
+                 change, a branch that is not proven in its base, a build or any file git \
+                 ignores, an agent that cannot be placed: the mission stays open and volee \
+                 says why. By itself it stops nobody: a mission one of whose agents is still \
+                 there is proposed, and your yes stops those that rest.",
+            ),
+            ..words(
+                "close a finished mission",
+                "A mission whose every action is done, with nobody at work and nothing that \
+                 waits, stays in your lists until you close it. It is done by itself only \
+                 where you set it apart.",
+                "After 10 minutes with nothing moving in it, volee runs your own close on it. \
+                 The Journal says what was removed, and History keeps the mission.",
+                "\"refunds is finished: every action is done. Close it? y yes  n not now  a \
+                 always\"",
+                "A finished mission stays open until you close it (space a c).",
             )
         },
         _ => return None,

@@ -29,8 +29,8 @@ expression: "screen(&mut app, width, height)"
 │                           ║    a coordinator for one wor…   nothing                not chosen │                                                                ║o test --workspace  5 min  ┃
 │                           ║    automatic merge              nothing                not chosen │                                                                ║                           ┃
 │                           ║    old guessed waits            nothing                not chosen │                                                                ║api ──────── ✓ finished ─╮ ┃
-│                           ║    an agent that is stuck       nothing                not chosen │                                                                ║ ↑1                      │ ┃
-│                           ║                                                                   │                                                                ║nts the orders endpoints │ ┃
+│                           ║    close a finished mission     nothing                not chosen │                                                                ║ ↑1                      │ ┃
+│                           ║    an agent that is stuck       nothing                not chosen │                                                                ║nts the orders endpoints │ ┃
 │                           ║                                                                   │                                                                ║rders                    │ ┃
 │                           ║                                                                   │                                                                ║▰▱▱▱▱▱ 38%               │ ┃
 │                           ║                                                                   │                                                                ║4.5                      │ ┃

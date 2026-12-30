@@ -506,6 +506,56 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   the one effect beyond the screen, and the line of the Journal is its trace.
 - Class: **on by default**.
 
+**5.14 A finished mission is closed (`close_finished`).**
+- Page: none. It is volee's own: a mission that is over stays in every list until the
+  person closes it (ADR 0028), and closing is always the same gesture.
+- Fact, in two looks. The first is the screen, by a pure function: every action of the
+  mission is done, and there is at least one; the version it prepares, when it prepares
+  one, is published; no agent of it works, asks, holds a permission, seems to wait (a
+  guess counts here: closing would answer it for the person), was interrupted, or has a
+  message on its way; and nothing changed in it for `close_after`, counted from the last
+  change of anything: an action, the state of an agent, a message of the person. The
+  second is the plan of the close itself, with its proofs (ADRs 0006 and 0035), read by
+  the close right before it acts (ADR 0083).
+- Lever: the person's own close, and no other path. The daemon runs its own program,
+  `volee mission close <name> --finished`, as a child of its own: the same plan, the same
+  refusal, the same daemon calls (`worktrees.tidy`, `records.close_mission`). The session
+  variable of an agent is taken out of its environment.
+- `--finished` is "entirely over, or nothing at all". It refuses, and then no agent is
+  stopped and no worktree is removed, as soon as the plan would keep a worktree (work not
+  proven in its base, a change that is not committed, files git ignores: a build is one,
+  and only the person removes one, ADR 0053), leave an agent it cannot place or stop,
+  close past an action that is not done or an opinion not given, close past a coordinator
+  that seems frozen, or leave a program in a terminal. The options that give a consent
+  (`--remove`, `--frozen`, `--undone`) cannot be given with it. Each refusal is a sentence.
+- The setting decides. `never`: nothing. `propose`: an advice, once the mission looks
+  finished; its yes runs that close, which stops the agents of the mission that rest, as
+  the close by hand does: the yes is the confirmation ADR 0020 asks for. When the close
+  would refuse, the advice says why and offers nothing to do. `look_after`, set apart by
+  its name: after `close_after` the close is run, and the Journal says what was removed,
+  that the mission is in History (ADR 0082), and how to stop this. A refusal is written
+  once in the Journal, and nothing changes. A general position never closes: under it,
+  the close is proposed.
+- **By itself, nobody is stopped.** Under `look_after` the close is run with
+  `--stop-nobody`: a mission one of whose agents would have to be stopped is not closed,
+  and the Journal says so. Letting volee stop an agent at rest on the strength of the
+  setting alone changes a written rule (ADR 0020: an agent is ended only when the person
+  confirms it), and is therefore not decided here. It is one constant of the daemon,
+  off. The bounds it would have are already those of `--finished`: only an agent of that
+  mission and of no other, never a lead, at rest, with nothing running, no prompt
+  scheduled, no question, wait or unread message; never `claude rm`, never a force
+  option; its conversation stays.
+- What the daemon cannot know: whether the person has that mission open in an interface,
+  or reads one of its agents. `close_after` is the only guard, and a message to one of
+  its agents starts it again.
+- A late refusal is possible: between the plan and the act, a worktree may be judged
+  again and kept. The close then says what it kept, as it does for the person, and the
+  Journal has it.
+- A neighbouring case stays a proposal, never done alone: a mission whose work is
+  delivered and pushed but waits for another version to be merged. Closing it keeps its
+  branch and its folder, and is not built yet.
+- Class: **advised**.
+
 **5.12 Two settings for the agents volee starts (proposed, not decided).**
 
 Both are documented settings of Claude Code, both would be passed only to the agents
@@ -590,6 +640,7 @@ to a fresh one; the briefs volee itself adds; and every session nobody is lookin
 | 5.10 a command that only waits | yes | hooks for Claude Code; nothing elsewhere yet |
 | 5.11 a coordinator for one worker | yes | volee's own |
 | 5.13 old guessed waits | yes | the guess is read from hooks of Claude Code (ADR 0065) |
+| 5.14 a finished mission is closed | yes | volee's own, git and the forge |
 | 5.12 two settings (proposed) | no | Claude Code only: its setting names |
 | 5.14 an agent that is stuck | yes | volee's own: the agent says it with a command |
 
@@ -690,6 +741,9 @@ in the transcript). When it cannot, it holds nothing and calls nothing cold.
 **`guessed_wait_old`** (5.13): 24 hours. Not measured: it is the value the person who
 asked for it gave for themselves, a constant in the code today, and a default that is to
 become the person's own.
+
+**`close_after`** (5.14): 10 minutes without a change in the mission. Not measured: a
+constant in the code today, and a default that is to become the person's own.
 
 **`wait_too_long`** (5.10): study c did not measure it. The default is the person's
 choice, and the first trial says where a build stops looking like a wait.

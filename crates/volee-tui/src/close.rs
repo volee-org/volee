@@ -1730,6 +1730,7 @@ fn guard(tidy: &Tidy, now: &Sensitive) -> Option<Note> {
 }
 
 pub mod decide;
+pub mod finished;
 pub mod programs;
 
 #[cfg(test)]
