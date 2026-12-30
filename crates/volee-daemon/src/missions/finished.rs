@@ -296,6 +296,23 @@ mod tests {
         );
     }
 
+    /// A launch that failed to start waits for a choice of the person: volee closes
+    /// nothing over it, and says why.
+    #[test]
+    fn a_launch_that_failed_to_start_holds_a_finished_mission() {
+        let mut failed = agent("late");
+        failed.preparation = Some(volee_proto::prepare::Preparation {
+            launch: "late".to_owned(),
+            phase: volee_proto::prepare::Phase::Failed,
+            ..Default::default()
+        });
+        let held = judged(&mission(), &world(vec![failed])).unwrap_err();
+        assert!(
+            matches!(&held, NotYet::Holds(line) if line.contains("volee prepare give-up")),
+            "{held:?}"
+        );
+    }
+
     #[test]
     fn a_mission_whose_last_action_is_stuck_is_not_finished() {
         let mut stuck = mission();

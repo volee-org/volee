@@ -1359,13 +1359,22 @@ pub(crate) async fn close_record(
     let Some(launch) = known else {
         return Ok(Empty {});
     };
-    let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
-    crate::delegation::may_forget(&snapshot, &caller, &launch)
-        .map_err(DaemonError::InvalidParams)?;
+    may_close(shared, peer, &launch).await?;
     write_records(shared, move |store, now| {
         store.close_launch(&params.id, now).map(|_| ())
     })
     .await
+}
+
+/// Refuses when who calls from `peer` may not close `launch`: the rule of
+/// [`close_record`], for what closes a launch together with something else.
+pub(crate) async fn may_close(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    launch: &LaunchRecord,
+) -> Result<(), DaemonError> {
+    let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
+    crate::delegation::may_forget(&snapshot, &caller, launch).map_err(DaemonError::InvalidParams)
 }
 
 /// `records.close_mission`: the person says a mission is over. The same rule

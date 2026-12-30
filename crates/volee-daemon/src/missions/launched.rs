@@ -568,11 +568,15 @@ pub(crate) async fn not_started(
         );
         return Ok(volee_proto::methods::Empty {});
     }
-    let done = crate::ui::close_record(shared, peer, CloseParams { id: params.id }).await?;
-    if let Some(worker) = known {
-        given_up(shared, worker, None).await?;
+    // The launch of a mission is closed and its action put back as one fact: a round of
+    // the missions that came between the two found an action on its way to a launch that
+    // is over, and said of it "it is gone" for good.
+    if let Some(worker) = known.filter(|l| in_a_mission(l)) {
+        crate::ui::may_close(shared, peer, &worker).await?;
+        left(shared, worker, None, true).await?;
+        return Ok(volee_proto::methods::Empty {});
     }
-    Ok(done)
+    crate::ui::close_record(shared, peer, CloseParams { id: params.id }).await
 }
 
 /// The launch of `worker`, which never came, was closed. A mission that was only
@@ -583,6 +587,17 @@ pub(crate) async fn given_up(
     worker: LaunchRecord,
     by: Option<Caller>,
 ) -> Result<(), DaemonError> {
+    left(shared, worker, by, false).await
+}
+
+/// [`given_up`], which first closes the launch itself when `closes`: nothing then sees
+/// it closed with its action still on its way to it.
+async fn left(
+    shared: &Arc<Shared>,
+    worker: LaunchRecord,
+    by: Option<Caller>,
+    closes: bool,
+) -> Result<(), DaemonError> {
     let (Place::Worker, Some(name)) = (worker.kind, worker.mission) else {
         return Ok(());
     };
@@ -590,6 +605,9 @@ pub(crate) async fn given_up(
     let now = crate::acts::now_ms();
     blocking(move || {
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
+        if closes {
+            store.close(&worker.id)?;
+        }
         let launches = store.open()?;
         let Some(mission) = record_of(&launches, &name) else {
             return Ok(());

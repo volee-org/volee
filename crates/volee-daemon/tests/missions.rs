@@ -5102,7 +5102,18 @@ async fn an_agent_is_started_only_while_its_launch_is_wanted() {
         .call::<PrepareUnstarted>(unstarted)
         .await
         .unwrap();
-    // It failed for sure: nothing holds the mission.
+    // It failed for sure, and waits for a choice of the person: a close over it would
+    // drop what was asked without saying so. The refusal says what to do.
+    let failed = |a: &UiAgent| a.preparation.as_ref().is_some_and(|p| p.why.is_some());
+    world.snapshot(|s| s.agents.iter().any(failed)).await;
+    let why = world.close("cart").await.unwrap_err();
+    assert!(why.contains("late did not start"), "{why}");
+    assert!(why.contains("volee prepare give-up late"), "{why}");
+    // Given up, it holds nothing.
+    let launch = "late".to_owned();
+    let said = world.client.call::<PrepareAbandon>(LaunchRef { launch });
+    assert!(said.await.unwrap().ok);
+    world.snapshot(|s| !s.agents.iter().any(failed)).await;
     world.close("cart").await.unwrap();
     let why = world.starts("late").await.unwrap_err();
     assert!(why.contains("given up, or its mission was closed"), "{why}");
