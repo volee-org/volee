@@ -1,0 +1,243 @@
+"""The work that is left goes to another mission with its agent, under each position of good
+practice (ADR 0085; ADR 0079, 5.15).
+
+A repository of the run's own, with a remote of its own. `space a w` launches missions that
+one agent does (haiku). The delay after which a mission is finished is lowered to 20 s by the
+daemon's environment, and every other practice is `never` all along, so that nothing but the
+hand over is at play. One mission only reads; a second commits a line and is never merged: its
+agent holds one commit. With `hand_over` set to `never` nothing is said and nothing changes,
+and the command still says what it would do. With `propose` an advice names the agent, the
+commit and the mission that can take it; nothing moves before the yes; the yes makes it a
+worker of the other mission with one action there, and not one ref of the repository moves.
+The person then writes to it, and the agent itself delivers its commit there, by a merge and
+`volee deliver`, and says that its action is done. With `look_after` a third mission commits:
+two missions could take it and nothing says which, so nothing is done and the Journal says
+why, once; an action the person asks in one of them names it, and then the work is only on
+this machine: nothing is done, and the Journal says that too; once the person pushed its
+branch, volee hands the agent over by itself and the Journal says the way back. That way
+back is taken, and volee does not do it again. Judged by git, the Journal and
+`volee mission show --json`.
+
+    python3 journeys/practice_hand_over.py
+"""
+import os
+import sqlite3
+
+import common as C
+import journey as J
+from common import launch, listed, new_worker
+
+
+def run(j):
+    shop = j.scratch_repository("shop")
+    J.write_claude_json(j.claude_config, [j.workdir, shop])
+    J.write_text(os.path.join(shop, "cart.txt"), "apples\npears\nplums\n")
+    j.env.update(VOLEE_CLOSE_AFTER_SECS="20")
+
+    def git(*args, cwd=shop):
+        return j.run(["git", "-C", cwd, *args], env=j.env).stdout.strip()
+
+    def holds(tip, branch):
+        done = j.run(["git", "-C", shop, "merge-base", "--is-ancestor", tip, branch], env=j.env)
+        return done.returncode == 0
+    git("add", "-A")
+    git("commit", "-qm", "feat: a cart")
+    origin = os.path.join(j.workdir, "origin.git")
+    j.run(["git", "init", "-q", "--bare", origin], env=j.env)
+    git("remote", "add", "origin", origin)
+    git("push", "-q", "origin", "main")
+
+    def settle(position):
+        j.stop_daemon()
+        # Every other practice is off: finished work that could merge has an advice too.
+        j.config('practice = {{ position = "never", apart = {{ hand_over = "{}" }} }},\n'.format(position))
+        j.require("the daemon starts, hand_over = " + position, j.start_daemon())
+
+    def journal():
+        store = sqlite3.connect("file:" + os.path.join(j.state_dir, "volee.db") + "?mode=ro",
+                                uri=True, timeout=5)
+        try:
+            return list(store.execute(
+                "SELECT automatic, message FROM journal WHERE kind = 'handover' ORDER BY id"))
+        finally:
+            store.close()
+
+    def answers():
+        """What the Journal says of the answers to an advice."""
+        store = sqlite3.connect("file:" + os.path.join(j.state_dir, "volee.db") + "?mode=ro",
+                                uri=True, timeout=5)
+        try:
+            return [line for (line,) in store.execute(
+                "SELECT message FROM journal WHERE kind = 'advice' ORDER BY id")]
+        finally:
+            store.close()
+
+    def said(*words):
+        return [line for _, line in journal() if all(word in line for word in words)]
+
+    def refs():
+        return git("for-each-ref", "--format=%(refname) %(objectname)", "refs/heads")
+
+    def finished(name):
+        states = C.steps(j, name)
+        return "done" in states and "doing" not in states
+
+    def given(mission):
+        """The actions of `mission` that deliver what an agent left, as (state, goal)."""
+        actions = C.card(j, mission).get("actions", [])
+        return [(a["state"], a["goal"]) for a in actions if a["goal"].startswith("Deliver what")]
+
+    def mission(ui, name, task):
+        new_worker(j, ui, shop, name, task)
+        session = launch(j, ui, name)
+        j.require(name + ": volee lists its agent", j.wait(lambda: name in listed(j), 60),
+                  ui.screen())
+        j.require(name + ": what was asked is done", j.wait(lambda: finished(name), 240, 2),
+                  j.volee("mission", "show", name).stdout)
+        j.require(name + ": its agent rests", j.wait(
+            lambda: C.state(listed(j).get(name)) in C.REST, 120, 2), listed(j).get(name))
+        C.to_tree(ui)
+        return session
+
+    def commits(name, file, line):
+        return ("Add the line {line} at the end of {file} with your edit tool (create the file "
+                "when it is not there), then run `git add {file}` and then `git commit -m "
+                "\"feat: {line}\"`, each alone in one Bash call. Do nothing else, and propose "
+                "no next step.").format(file=file, line=line)
+
+    returns, refunds, exchanges = (j.prefix + "-" + n for n in ("returns", "refunds", "exchanges"))
+
+    # ---- never ---------------------------------------------------------------------------
+    j.volee("repos", "add", shop)
+    settle("never")
+    ui = j.interface(cwd=shop)
+    j.require("the Tree is up", C.up(ui))
+    mission(ui, returns, "How many lines does cart.txt have? Read it and answer. Change nothing.")
+    session = mission(ui, refunds, commits(refunds, "cart.txt", "cherries"))
+    tip = git("rev-parse", "mission/" + refunds)
+    j.require("its work is committed on its branch, and not in main",
+              "cherries" in git("show", "mission/" + refunds + ":cart.txt")
+              and not holds(tip, "main"), git("branch", "-a"))
+    before = refs()
+    j.still(lambda: journal(), quiet=45, timeout=50)
+    j.check("never: the Journal says nothing of a hand over", not journal(), journal())
+    j.check("never: no advice in the row", "advice:" not in ui.screen(), ui.screen()[:400])
+    j.check("never: no action was added to the other mission", not given(returns),
+            C.card(j, returns))
+    would = j.volee("mission", "handover", refunds, "--dry-run")
+    j.check("the command still says what it would do, and why that mission",
+            would.returncode == 0 and "Would hand" in would.stdout
+            and "the only other open mission" in would.stdout, would.stdout + would.stderr)
+    j.say(would.stdout.strip())
+    j.check("and it changed nothing", not given(returns) and refs() == before)
+    ui.show("hand_over = never")
+    j.check("q quits", C.quits(ui))
+
+    # ---- propose -------------------------------------------------------------------------
+    settle("propose")
+    ui = j.interface(cwd=shop)
+    j.check("propose: an advice says who holds what",
+            ui.sees("advice:", "ends", timeout=120), ui.screen()[:600])
+    ui.show("hand_over = propose, the row")
+    j.check("propose: nothing changes before the yes",
+            not given(returns) and not journal() and refs() == before)
+    ui.keys("!")
+    j.check("!: the window says what the yes does, and that no commit moves",
+            ui.sees("hands", "No commit", "stays open", timeout=15), ui.screen())
+    ui.show("the advice")
+    ui.keys("y")
+    j.check("y: the agent has an action in the other mission, in its hands",
+            j.wait(lambda: [s for s, _ in given(returns)] == ["doing"], 60, 1),
+            C.card(j, returns))
+    j.check("and the Journal says it was on the yes",
+            j.wait(lambda: any("You answered yes" in line and "NOT" not in line
+                               for line in answers()), 15, 1), answers())
+    ui.show("after the yes")
+    j.check("not one ref of the repository moved", refs() == before, refs())
+    j.check("the Journal says who went where, with what, and the way back",
+            j.wait(lambda: said("Handed", "No commit moved", "--back"), 15, 1), journal())
+    j.say("Journal: {}".format(journal()))
+    j.check("nobody was woken: the agent still rests",
+            C.state(listed(j).get(refunds)) in C.REST, listed(j).get(refunds))
+    # The person writes to it: it reads once what changed, and delivers by itself.
+    sent = j.volee("tell", refunds, "Go on with what volee tells you now.", "--wait", "60")
+    j.check("the person writes to it", sent.returncode == 0, sent.stdout + sent.stderr)
+    j.check("the agent itself delivers its commit into the branch of the other mission",
+            j.wait(lambda: holds(tip, "mission/" + returns), 300, 2),
+            git("log", "--oneline", "--all", "-8"))
+    j.check("and says that its action there is done",
+            j.wait(lambda: [s for s, _ in given(returns)] == ["done"], 180, 2),
+            j.volee("mission", "show", returns).stdout)
+    agent = J.Agent(j, refunds, session["sessionId"], None)
+    ran = [str(c["input"].get("command")) for c in agent.tool_calls("Bash")]
+    j.check("by a merge and `volee deliver`, never a rebase",
+            any("git merge" in c for c in ran) and any("deliver" in c for c in ran)
+            and not any("rebase" in c for c in ran), ran[-8:])
+    j.check("the commit is the same one, and main did not move",
+            holds(tip, "mission/" + returns) and not holds(tip, "main"))
+    j.check("the mission it left is still open, for the person to close",
+            not C.card(j, refunds).get("closed_on"), C.card(j, refunds))
+    j.require("the agents rest", j.wait(
+        lambda: C.state(listed(j).get(refunds)) in C.REST, 120, 2), listed(j).get(refunds))
+    C.to_tree(ui)
+    j.check("q quits", C.quits(ui))
+
+    # ---- look_after ----------------------------------------------------------------------
+    settle("look_after")
+    ui = j.interface(cwd=shop)
+    j.require("the Tree is up", C.up(ui))
+    mission(ui, exchanges, commits(exchanges, "notes.txt", "swaps"))
+    work = git("rev-parse", "mission/" + exchanges)
+    count = len(journal())
+    j.check("look_after, two missions could take it: nothing is done, and the Journal says why",
+            j.wait(lambda: said("nothing changed", "could each take it"), 300, 2), journal())
+    j.check("no action was added anywhere",
+            len(given(returns)) == 1 and not given(refunds), C.card(j, returns))
+    lines = len(journal())
+    j.still(lambda: len(journal()) != lines, quiet=45, timeout=50)
+    j.check("and the same reason is written once", len(journal()) == lines == count + 1,
+            journal())
+    # The person asks an action there that names the mission: that one is sure.
+    asked = j.volee("mission", "ask", returns,
+                    "Say in one line whether cart.txt has a line cherries, for {}. Read only, "
+                    "change nothing, propose no next step.".format(exchanges))
+    j.require("the person asks an action that names it", asked.returncode == 0,
+              asked.stdout + asked.stderr)
+    j.check("sure now, and only on this machine: nothing is done, and the Journal says so",
+            j.wait(lambda: said("nothing changed", "only what is pushed"), 300, 2), journal())
+    j.say("remote branches: {}".format(git("branch", "-r")))
+    j.require("what was asked there is done", j.wait(lambda: finished(returns), 300, 2),
+              j.volee("mission", "show", returns).stdout)
+    j.check("still no hand over", len(given(returns)) == 1 and not said("Handed", exchanges),
+            journal())
+    # The person pushes its branch: the clean case.
+    git("push", "-q", "origin", "mission/" + exchanges)
+    before = refs()
+    j.check("pushed: volee hands the agent over by itself",
+            j.wait(lambda: len(given(returns)) == 2, 300, 2), journal())
+    by_itself = [line for automatic, line in journal()
+                 if automatic and "Handed" in line and exchanges in line]
+    j.check("the Journal says it was by itself, why that mission, and the way back",
+            by_itself and "--back" in by_itself[-1] and "which you asked" in by_itself[-1],
+            journal())
+    j.say("Journal: {}".format(by_itself))
+    j.check("not one ref of the repository moved", refs() == before, refs())
+    ui.show("hand_over = look_after, handed over by itself")
+    # The way back.
+    back = j.volee("mission", "handover", exchanges, "--back")
+    j.check("--back: it is a worker of its own mission again",
+            back.returncode == 0 and "again" in back.stdout, back.stdout + back.stderr)
+    j.check("its action there is gone", j.wait(lambda: len(given(returns)) == 1, 30, 1),
+            C.card(j, returns))
+    j.still(lambda: len(given(returns)) != 1, quiet=45, timeout=50)
+    j.check("and volee does not hand it over again by itself",
+            len(given(returns)) == 1 and len(by_itself) == 1
+            and len([1 for a, line in journal() if a and "Handed" in line]) == 1, journal())
+    j.check("its commit is where it was, and nowhere else",
+            git("rev-parse", "mission/" + exchanges) == work
+            and not holds(work, "mission/" + returns))
+    j.check("q quits", C.quits(ui))
+
+
+if __name__ == "__main__":
+    J.main("practice-hand-over", run, description=__doc__)

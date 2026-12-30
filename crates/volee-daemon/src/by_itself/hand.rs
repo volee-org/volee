@@ -99,20 +99,21 @@ fn offer(shared: &Arc<Shared>, case: &Case) -> Option<Offer> {
         Ok(Chosen::Sure(target) | Chosen::Candidate(target)) => {
             let (shared, session) = (Arc::clone(shared), case.session.clone());
             let to = target.name.clone();
-            let mut does = format!(
-                "hands {} over to {}: it becomes a worker of that mission and delivers its \
-                 commits there itself, with `volee deliver`. No commit moves, nobody is woken",
+            // Short, and what matters first: the window cuts what a yes does.
+            let does = format!(
+                "hands {} over to {}. No commit moves: it delivers them there itself",
                 left.agent, target.called
             );
+            let mut more = String::new();
             if !left.dirty.is_empty() {
-                does.push_str("; it has files that are not committed");
+                more.push_str(". It has files that are not committed");
             }
             if !target.conflicts.is_empty() {
-                does.push_str("; the merge conflicts, and it settles that");
+                more.push_str(". The merge conflicts, and it settles that");
             }
             if left.in_mission_folder {
-                does = format!(
-                    "{does}. {} then stays open, since its own folder is where {} works: you \
+                more = format!(
+                    "{more}. {} then stays open, since its own folder is where {} works: you \
                      close it",
                     left.from, left.agent
                 );
@@ -125,7 +126,7 @@ fn offer(shared: &Arc<Shared>, case: &Case) -> Option<Offer> {
             });
             (
                 format!(
-                    "{} can take it: {}",
+                    "{} can take it: {}{more}",
                     target.called,
                     target.because(&left.from)
                 ),
