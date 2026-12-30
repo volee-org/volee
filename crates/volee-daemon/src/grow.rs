@@ -369,6 +369,7 @@ fn begin(
         coordinator: &params.name,
         when: &date,
         now: now_ms(),
+        under_way: &under_way,
     };
     let text = handover::text(
         snapshot,

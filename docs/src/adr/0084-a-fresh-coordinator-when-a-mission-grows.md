@@ -141,7 +141,7 @@ daemon that stops in between says it again at worst, and never to nobody. An age
 session comes later, because its project was being prepared, is told when it is seen.
 One that the coordinator launches is not: its brief says whom it reports to.
 
-The handover names as well an agent that was launched and whose session is not seen yet,
+The handover names as well an agent whose launch is still under way and whose session is not seen yet,
 with what it was asked: a coordinator may start right after the launch that made the
 mission grow.
 

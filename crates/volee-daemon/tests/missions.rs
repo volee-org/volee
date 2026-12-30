@@ -6961,8 +6961,9 @@ async fn a_coordinator_that_never_comes_gives_the_mission_back() {
     world.grown_to_two().await;
     let before = world.opened();
     assert!(world.grow(false).await.ok);
-    // Awaited: it is not put back while its launch may still come.
-    tokio::time::sleep(Duration::from_millis(400)).await;
+    // Awaited, and shown so: it is not put back while its launch may still come.
+    // What is shown is waited for, never taken from a picture of before the call.
+    world.mission("cart", |m| !m.no_session).await;
     assert!(world.cart().grew.is_some());
     world
         .rewrite(|record| {
@@ -6972,8 +6973,15 @@ async fn a_coordinator_that_never_comes_gives_the_mission_back() {
             }
         })
         .await;
-    world.mission("cart", |m| m.no_session).await;
+    // The record itself says when it was put back; then what is shown follows.
+    for _ in 0..TRIES {
+        if world.cart().grew.is_none() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
     assert_eq!(world.opened(), before);
+    world.mission("cart", |m| m.no_session).await;
     let journal = world.store.journal(20).unwrap();
     let said = |words: &str| journal.iter().any(|entry| entry.message.contains(words));
     assert!(said("nobody came within two minutes"), "{journal:#?}");

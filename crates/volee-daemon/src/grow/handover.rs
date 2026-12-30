@@ -43,6 +43,8 @@ pub(crate) struct Named<'a> {
     pub(crate) when: &'a dyn Fn(i64) -> String,
     /// Now.
     pub(crate) now: i64,
+    /// Whether a launch is still under way: its agent may come.
+    pub(crate) under_way: &'a dyn Fn(&LaunchRecord) -> bool,
 }
 
 fn quoted(words: &str) -> String {
@@ -188,6 +190,8 @@ pub(crate) fn text(
             && launch.mission.as_deref() == Some(name)
             && launch.done_at.is_none()
             && !seen(launch)
+            // One that failed and was not closed comes no more.
+            && (named.under_way)(launch)
     });
     let mut none = agents.is_empty();
     for launch in coming {
@@ -406,6 +410,8 @@ mod tests {
             // Gone, and of another mission: neither is one of its agents.
             coming("l4", "gone", "refunds", Some(4)),
             coming("l5", "stranger", "elsewhere", None),
+            // Its launch failed, and its record was not closed.
+            coming("l6", "failed", "refunds", None),
         ];
         let last = [
             Last {
@@ -449,6 +455,7 @@ mod tests {
             coordinator: "refunds-coordinator",
             when: &when,
             now: 10,
+            under_way: &|launch| launch.id == "l3",
         };
         text(
             &snapshot,
@@ -490,6 +497,7 @@ mod tests {
             !said.contains("- gone") && !said.contains("stranger"),
             "{said}"
         );
+        assert!(!said.contains("- failed"), "{said}");
         assert!(!said.contains("not of this mission"), "{said}");
         assert!(!said.contains('\u{2014}'));
     }

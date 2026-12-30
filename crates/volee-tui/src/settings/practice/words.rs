@@ -60,8 +60,11 @@ pub(crate) struct Words {
 /// Why volee asks first for `name` whatever its position, when it does: the
 /// sentence of the constant that says so, shown as it is.
 pub(crate) fn asks_first(name: &str) -> Option<&'static str> {
-    (name == HAND_OVER && volee_proto::hand::ONLY_ON_A_YES)
-        .then_some(volee_proto::hand::WHY_ONLY_ON_A_YES)
+    if name == HAND_OVER && volee_proto::hand::ONLY_ON_A_YES {
+        return Some(volee_proto::hand::WHY_ONLY_ON_A_YES);
+    }
+    (name == COORDINATOR_WORTH && volee_proto::grow::ONLY_ON_A_YES)
+        .then_some(volee_proto::grow::WHY_ONLY_ON_A_YES)
 }
 
 /// The words of `name`; none for a practice this interface is too old to know.
@@ -169,10 +172,9 @@ pub(crate) fn of(name: &str) -> Option<Words> {
              third to that of two, by what was measured on few missions. What it brings beyond \
              tokens is in no figure.",
             "A mission of one worker starts its worker under the lead. When such a mission \
-             grows, a fresh coordinator above its agents is proposed, and your yes starts it: \
-             volee asks before it starts one, even where it looks after this, since that start \
-             was not yet seen whole twice in a row. The launch that made the mission grow says \
-             so.",
+             grows, the interface or the command that launches the agent starts a fresh \
+             coordinator above them, and nobody is stopped. With no interface open nothing \
+             starts: it stays a proposal.",
             "At launch: \"one worker: start it under the lead instead? y yes  n as asked\". The \
              launch goes on as asked on any answer but yes. When a second agent joins and both \
              tasks name the same file, or one names the action of the other, or a third agent \
@@ -352,6 +354,23 @@ mod tests {
                 .unwrap()
                 .contains("once in three")
         );
+    }
+
+    /// While a coordinator above a mission that grows needs a yes, its row shows
+    /// the sentence of the constant itself, one copy.
+    #[test]
+    fn the_row_of_a_coordinator_shows_why_volee_asks_first() {
+        let why = volee_proto::grow::WHY_ONLY_ON_A_YES;
+        assert_eq!(
+            asks_first(COORDINATOR_WORTH),
+            volee_proto::grow::ONLY_ON_A_YES.then_some(why)
+        );
+        // Written to be shown as it is: no run of spaces, and no second copy.
+        assert!(!why.contains("  "), "{why}");
+        let said = of(COORDINATOR_WORTH).unwrap();
+        for text in [said.does, said.proposes, said.about] {
+            assert!(!text.contains("twice in a row"), "{text}");
+        }
     }
 
     #[test]
