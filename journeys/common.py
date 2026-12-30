@@ -349,6 +349,15 @@ def find(ui, name, timeout=15):
     return there()
 
 
+def keeps_practice(ui):
+    """The step of the guided start after the colors, asked once: what volee does of good practice
+    by itself (ADR 0079). Enter keeps the line the cursor is on. Whether it was asked with the
+    cursor on `volee proposes`: Enter alone never gives `volee looks after it`."""
+    asked = ui.sees("good practice · asked once", "▸ volee proposes")
+    ui.keys("Enter")
+    return asked
+
+
 def quits(ui):
     """Leaves volee with q, once nothing is over the tree or the list. Whether it ended well."""
     for _ in range(4):

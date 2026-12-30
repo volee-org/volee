@@ -27,6 +27,7 @@ import shlex
 import time
 import uuid
 
+import common as C
 import journey as J
 import nomux as N
 
@@ -74,9 +75,10 @@ def _run(j, sandbox, real, v):
     for _ in range(2):
         ui.keys("Enter")
         time.sleep(1)
+    j.require("good practice, asked once, the cursor on `volee proposes`", C.keeps_practice(ui))
     j.require("choices", ui.sees("your choices"))
     ui.keys("Enter")
-    ui.sees("Write 3 changes?")
+    ui.sees("Write 4 changes?")
     ui.keys("y")
     j.require("the AI step", ui.card("choose your AI", "Claude Code", timeout=30))
     before = N.session_ids(j)
