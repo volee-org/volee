@@ -1306,10 +1306,12 @@ practice](configuration.md) named `hand_over` has the three choices:
   says it, for example "refunds ends: wren holds 2 commits that refunds did not get.
   returns can take it (its branch already has 1 commit of what is left): hand wren over?".
   Yes does it;
-- **hand over** (`look_after`, set apart by its name): volee does it by itself, only
-  when one mission is sure by a fact, everything is committed and pushed, and the merge
-  conflicts nowhere. Anything else is written once in the Journal with the reason and
-  the command, and nothing is done. A mission is sure only when its branch already has
+- **hand over** (`look_after`, set apart by its name): in this version volee asks here
+  too, with the same advice, and never hands over by itself. The trial where the agent
+  delivers by itself in the mission it joined passed once in three: the other times
+  Claude Code refused it the merge or the delivery, and it waited for you. It comes back
+  when that trial passes each time, and then only when one mission is sure by a fact,
+  everything is committed and pushed, and the merge conflicts nowhere. A mission is sure only when its branch already has
   commits of what is left itself, or when an action you asked there, still open, names
   an action of the mission that ends, as `refunds/3`. A word alone proves nothing: the
   advice then quotes the action and leaves the choice to you.

@@ -184,12 +184,12 @@ pub(crate) fn of(name: &str) -> Option<Words> {
         ),
         HAND_OVER => Words {
             limit: Some(
-                "No commit is ever moved, rewritten, merged or pushed by volee: the agent \
-                 delivers them itself, with volee deliver. Never to another project, never an \
-                 agent that works or asks. By itself only when one mission is sure by a fact \
-                 (its branch already has part of that work, or an action you asked there names \
-                 the first mission) and all of it is committed, pushed and merges cleanly. \
-                 `volee mission handover <agent> --back` takes it back.",
+                "For now volee asks before it hands an agent over, even when it looks after \
+                 it: the trial where the agent delivers by itself in the mission it joined \
+                 passed once in three, and this comes back when it passes each time. No commit \
+                 is ever moved, rewritten, merged or pushed by volee: the agent delivers them \
+                 itself, with volee deliver. Never to another project, never an agent that \
+                 works or asks. `volee mission handover <agent> --back` takes it back.",
             ),
             ..words(
                 "the work that is left",
@@ -326,6 +326,20 @@ mod tests {
     use volee_core::practice::PRACTICES;
 
     use super::*;
+
+    /// While a hand over needs a yes, its row says so, with the reason.
+    #[test]
+    fn the_row_of_the_work_that_is_left_says_that_volee_asks_first_and_why() {
+        let limit = of(HAND_OVER).and_then(|words| words.limit).unwrap();
+        let said = limit.split_whitespace().collect::<Vec<_>>().join(" ");
+        let why = volee_proto::hand::WHY_ONLY_ON_A_YES;
+        let why = why.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert_eq!(
+            said.contains(&why),
+            volee_proto::hand::ONLY_ON_A_YES,
+            "{said}"
+        );
+    }
 
     #[test]
     fn every_practice_has_its_words_and_what_can_be_chosen_has_an_example_for_each_answer() {

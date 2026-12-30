@@ -55,6 +55,16 @@ pub struct Handed {
     pub told: bool,
 }
 
+/// **The one line a real trial changes.** The trial where the agent delivers by
+/// itself in the mission it joined passed once in three: until it passes each
+/// time, a hand over is done only on the person's yes, and "volee looks after
+/// it", even set apart for this practice, stays an advice.
+pub const ONLY_ON_A_YES: bool = true;
+
+/// Why, in the one sentence the settings window says beside the practice
+/// `hand_over` while [`ONLY_ON_A_YES`] holds.
+pub const WHY_ONLY_ON_A_YES: &str = "For now volee asks before it hands an agent over, even when it looks after it: the      trial where the agent delivers by itself in the mission it joined passed once in      three, and this comes back when it passes each time.";
+
 /// What stands for a session when volee did it by itself, as the setting of
 /// the person says: no session has that id, and it is not the person.
 pub const BY_VOLEE: &str = "volee";

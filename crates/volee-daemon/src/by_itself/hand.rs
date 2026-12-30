@@ -4,6 +4,10 @@
 //! `close_after`), one of its agents still holds commits nothing delivered,
 //! and another open mission of the same repository may take them. Then:
 //!
+//! In this version a hand over is done only on a yes ([`ONLY_ON_A_YES`]):
+//! "volee looks after it" proposes too, and what follows about doing it alone
+//! is what comes back the day the trial passes.
+//!
 //! - "volee looks after it", set for this very practice: the agent is handed
 //!   over when exactly one mission is sure by a fact and the case is clean
 //!   (everything committed, pushed, and a merge that does not conflict). Any
@@ -19,6 +23,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, PoisonError};
 
 use volee_core::practice::{HAND_OVER, Part, Place, Scope, Verdict, find};
+use volee_proto::hand::ONLY_ON_A_YES;
 use volee_proto::mission::parts;
 use volee_proto::ui::{Place as Role, Snapshot};
 use volee_store::NewJournalEntry;
@@ -78,7 +83,21 @@ pub(super) enum Came {
 
 /// One look at `case` under `verdict`, what the setting says for that agent.
 /// `hand` hands it over to the mission it is given, on the facts read again.
+/// While [`ONLY_ON_A_YES`] holds, nothing is done alone: it is proposed.
 pub(super) fn settle(
+    looked: &mut Looked,
+    case: &Case,
+    verdict: Verdict,
+    volee: &str,
+    hand: &mut dyn FnMut(&when::Target) -> Result<String, String>,
+) -> Came {
+    settle_when(ONLY_ON_A_YES, looked, case, verdict, volee, hand)
+}
+
+/// [`settle`], with whether a hand over needs the person's yes: the seam of
+/// the tests of what volee does alone, for the day the trial passes.
+fn settle_when(
+    only_on_a_yes: bool,
     looked: &mut Looked,
     case: &Case,
     verdict: Verdict,
@@ -92,7 +111,7 @@ pub(super) fn settle(
     if out {
         return Came::Out;
     }
-    if verdict == Verdict::Propose {
+    if verdict == Verdict::Propose || only_on_a_yes {
         return Came::Offer;
     }
     match alone(case).and_then(|target| hand(&target)) {
@@ -385,12 +404,32 @@ mod tests {
             asked.push(target.name.clone());
             Ok("Handed".to_owned())
         };
-        let outcome = settle(looked, case, verdict, "volee", &mut hand);
+        let outcome = settle_when(false, looked, case, verdict, "volee", &mut hand);
         (outcome, asked)
     }
 
     fn sure() -> Case {
         case(vec![target("returns", Some(Sure::Holds(1)))])
+    }
+
+    /// In this version a hand over is only proposed (`ONLY_ON_A_YES`): under
+    /// "volee looks after it", even for the clean and sure case, nothing is
+    /// done alone, nothing is written, and the person is asked.
+    #[test]
+    fn while_a_yes_is_needed_look_after_proposes_and_never_hands_over_alone() {
+        assert!(
+            ONLY_ON_A_YES,
+            "the day the trial passes, this test goes with the line"
+        );
+        let mut asked = 0;
+        let mut hand = |_: &Target| {
+            asked += 1;
+            Ok(String::new())
+        };
+        let mut looked = Looked::default();
+        let came = settle(&mut looked, &sure(), Verdict::Do, "volee", &mut hand);
+        assert_eq!((came, asked), (Came::Offer, 0));
+        assert!(looked.told.is_empty());
     }
 
     #[test]
@@ -452,12 +491,12 @@ mod tests {
         let mut looked = Looked::default();
         let mut hand =
             |_: &Target| Err("wren works: an agent is handed over only at rest".to_owned());
-        let came = settle(&mut looked, &sure(), Verdict::Do, "volee", &mut hand);
+        let came = settle_when(false, &mut looked, &sure(), Verdict::Do, "volee", &mut hand);
         assert!(
             matches!(&came, Came::Kept(said) if said.contains("wren works")),
             "{came:?}"
         );
-        let came = settle(&mut looked, &sure(), Verdict::Do, "volee", &mut hand);
+        let came = settle_when(false, &mut looked, &sure(), Verdict::Do, "volee", &mut hand);
         assert_eq!(came, Came::Told);
     }
 
