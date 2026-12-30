@@ -373,6 +373,12 @@ async fn the_agent_in_the_folder_of_its_mission_goes_with_the_whole_branch() {
     world
         .snapshot(|s| mission_of(s, "cart").as_deref() == Some("pay"))
         .await;
+    // The close of the mission it left has nobody of it to stop, and the one it
+    // joined is not finished while its action there is not done.
+    let now = world.snapshot(|_| true).await;
+    assert!(volee_proto::mission::parts(&now, "cart").is_empty());
+    let pay = world.mission("pay", |m| m.actions.len() == 2).await;
+    assert!(!volee_proto::work::undone(&pay.actions, true).is_empty());
     // Nobody else is given the folder it works in.
     let next = LaunchRecord {
         mission: Some("cart".to_owned()),

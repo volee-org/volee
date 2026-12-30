@@ -307,6 +307,61 @@ mod tests {
         assert!(alone(&local).unwrap_err().contains("only on this machine"));
     }
 
+    /// The close of a finished mission (5.14) never takes the mission an agent
+    /// was handed over to for finished while that agent has its action there,
+    /// so it is never stopped by it; and the mission it left has it no more
+    /// among the agents a close stops.
+    #[test]
+    fn the_close_of_a_finished_mission_leaves_a_handed_over_agent_alone() {
+        use volee_core::state::AgentState;
+        use volee_proto::ui::{MissionCard, UiAgent};
+        use volee_proto::work::{Action, Step};
+        let (min, now) = (60_000, 1_000 * 60_000);
+        let action = |id, state, agent: &str| Action {
+            id,
+            state,
+            at: now - 60 * min,
+            started_at: Some(now - 50 * min),
+            done_at: (state == Step::Done).then_some(now - 40 * min),
+            agent: Some(agent.to_owned()),
+            ..Action::default()
+        };
+        // As the hand over leaves them: the agent is of "returns", with the
+        // action it was given there in its hands.
+        let wren = UiAgent {
+            session_id: "s1".to_owned(),
+            name: Some("wren".to_owned()),
+            place: Role::Worker,
+            mission: Some("returns".to_owned()),
+            state: Some(AgentState::Idle),
+            alive: true,
+            since: Some(now - 40 * min),
+            ..UiAgent::default()
+        };
+        let left = MissionCard {
+            name: "refunds".to_owned(),
+            actions: vec![action(1, Step::Done, "l1")],
+            ..MissionCard::default()
+        };
+        let joined = MissionCard {
+            name: "returns".to_owned(),
+            actions: vec![action(1, Step::Done, "l0"), action(2, Step::Doing, "l1")],
+            ..MissionCard::default()
+        };
+        let snapshot = Snapshot {
+            agents: vec![wren],
+            missions: vec![left.clone(), joined.clone()],
+            ..Snapshot::default()
+        };
+        assert_eq!(
+            finished::judge(&joined, &snapshot, now, 10 * min),
+            Err(finished::NotYet::Undone(1))
+        );
+        // The mission it left may look finished: no agent of it is left to stop.
+        assert!(finished::judge(&left, &snapshot, now, 10 * min).is_ok());
+        assert!(parts(&snapshot, "refunds").is_empty());
+    }
+
     #[test]
     fn the_journal_says_what_was_left_why_and_the_command() {
         let said = kept(&case(Vec::new()), "two could take it", "volee");
