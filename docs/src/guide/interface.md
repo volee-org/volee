@@ -1593,7 +1593,7 @@ screen.
 | `r` | Take your choice away: back to what `config.lua` says, or to the default |
 | `p` | Hear the sound of the line |
 | `e` | Open `config.lua` at the line that sets it |
-| `tab` | The [settings of the selected agent](#the-settings-of-an-agent), or of the one whose conversation is open |
+| `tab` | [Good practice](#good-practice); `tab` again, the [settings of the selected agent](#the-settings-of-an-agent), or of the one whose conversation is open |
 | `esc`, `,` | Close |
 
 A line that `config.lua` sets changes here like any other: what you choose wins over it.
