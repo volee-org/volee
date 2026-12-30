@@ -144,13 +144,14 @@ def run(j):
     def text(path):
         with open(path, encoding="utf-8") as file:
             return file.read()
+    missing = []
     brief = next((text(p) for p in briefs if "Handover of the mission" in text(p)), "")
     j.check("the brief it starts with holds the handover, whole: both workers, what each was "
             "asked, and that nobody was stopped",
-            all(word in brief for word in (
+            not (missing := [word for word in (
                 "You are the coordinator of the mission", first, second, "It was asked:",
-                "Its agents were not stopped", "trials/notes.txt")),
-            (len(briefs), brief[-1500:]))
+                "Its agents were not stopped", "## Questions that wait") if word not in brief]),
+            (len(briefs), missing, brief[brief.find("# Handover"):][:2500]))
     j.check("it starts on the handover, not on a task",
             j.wait(lambda: told(above, "Read the handover in your instructions") == 1, 120, 2),
             [e.get("type") for e in above.transcript()[:6]])
