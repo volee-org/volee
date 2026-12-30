@@ -1040,6 +1040,13 @@ mod tests {
         sources: Arc<Sources>,
     }
 
+    /// No git outlives its bench, be it one that was given minutes and a test that failed.
+    impl Drop for Bench {
+        fn drop(&mut self) {
+            self.repos.leash().pull();
+        }
+    }
+
     const A_MOMENT: Duration = Duration::from_millis(300);
 
     type Settled = HashMap<Question, Answer>;
@@ -1054,10 +1061,14 @@ mod tests {
         fn waiting(stopped: Duration, gives_up: Duration) -> Self {
             let dir = tempfile::tempdir().unwrap();
             let program = dir.path().join("git");
-            let script = "#!/bin/sh\necho \"$2\" >> \"$(dirname \"$0\")/asked\"\n\
+            // What it takes is read before it says that it sleeps: once that is said,
+            // nothing a test does to the file changes how long it does.
+            let script = "#!/bin/sh\nhere=\"$(dirname \"$0\")\"\n\
+                          echo \"$2\" >> \"$here/asked\"\n\
                           while [ -e \"$2.hold\" ]; do sleep 0.02; done\n\
                           case \" $* \" in *' status '*)\n\
-                          [ -e \"$2.slow\" ] && sleep \"$(cat \"$2.slow\")\";; esac\n\
+                          takes=\"$(cat \"$2.slow\" 2>/dev/null)\"\n\
+                          [ -n \"$takes\" ] && echo \"$2\" >> \"$here/slept\" && sleep \"$takes\";; esac\n\
                           exec git \"$@\"\n";
             std::fs::write(&program, script).unwrap();
             std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -1111,9 +1122,35 @@ mod tests {
 
         /// How often git was asked something in `folder`.
         fn asked(&self, folder: &Path) -> usize {
-            let asked = std::fs::read_to_string(self.path("asked")).unwrap_or_default();
+            self.noted("asked", folder)
+        }
+
+        /// How often git began to take its time in `folder`: from then on it does, whatever
+        /// becomes of the file that says how long.
+        fn slept(&self, folder: &Path) -> usize {
+            self.noted("slept", folder)
+        }
+
+        fn noted(&self, file: &str, folder: &Path) -> usize {
+            let noted = std::fs::read_to_string(self.path(file)).unwrap_or_default();
             let folder = folder.to_str().unwrap();
-            asked.lines().filter(|at| *at == folder).count()
+            noted.lines().filter(|at| *at == folder).count()
+        }
+
+        /// What ends the question git is asked now in `repo`.
+        fn leash_of(&self, repo: &Path) -> Arc<Leash> {
+            let state = lock(&self.repos.state);
+            Arc::clone(&state[&root_of(repo)].run.as_ref().unwrap().leash)
+        }
+
+        /// The rest of `repo`, which a test may hold open or end: what it proves then does
+        /// not depend on how fast the machine reads.
+        fn rests(&self, repo: &Path, rest: Option<Rest>) -> Option<Rest> {
+            let mut state = lock(&self.repos.state);
+            let repo = state.get_mut(&root_of(repo)).unwrap();
+            let before = repo.rests;
+            repo.rests = rest.or(before);
+            before
         }
 
         fn read(&self, folders: &[PathBuf], count: u64) -> HashMap<Question, Answer> {
@@ -1199,7 +1236,11 @@ mod tests {
         for at in 0..10 {
             bench.let_go(&format!("silent-{at}"));
         }
-        Bench::until("they answer", || bench.repos.late() == 10);
+        // Not a count of the runs that ended late: on a slow machine the one that answers
+        // is late too.
+        Bench::until("they answer", || {
+            all[..10].iter().all(|silent| !bench.runs(silent))
+        });
         assert_eq!(bench.read(&all, 3).len(), 11);
     }
 
@@ -1305,26 +1346,25 @@ mod tests {
     /// It does not wait: the question that hangs is ended, and its own is asked at once.
     #[test]
     fn an_act_does_not_wait_for_a_question_that_hangs_since_before_it() {
-        const GIVEN: Duration = Duration::from_secs(4);
+        // Longer than this test waits for anything: an act that waited for the question
+        // that hangs would never be settled here. No clock says that it did not wait.
+        const GIVEN: Duration = Duration::from_secs(600);
         let bench = Bench::new(GIVEN);
         let shop = [bench.repo("shop")];
         bench.slow("shop", "600");
         // Nobody waits for long: the question hangs on, by itself.
         assert_eq!(of(&bench.read(&shop, 1), &shop[0]), None);
-        assert!(bench.runs(&shop[0]));
+        Bench::until("git hangs", || bench.slept(&shop[0]) == 1);
+        let hung = bench.leash_of(&shop[0]);
         // git answers again, to whoever asks now.
         std::fs::remove_file(bench.path("shop.slow")).unwrap();
-        let asked = Instant::now();
         let found = bench.settle(&shop, &shop, 1);
-        let waited = asked.elapsed();
         assert_eq!(of(&found, &shop[0]), Some(Ok(1)));
-        assert!(
-            waited < GIVEN / 2,
-            "the act waited {waited:?}, the time left to the question that hung"
-        );
+        assert!(hung.is_over(), "the question that hung was ended");
     }
 
     /// Two acts wait: the second one does not end what the first one may be waiting for.
+    /// git is given up on, as ever, and only then is its own asked.
     #[test]
     fn an_act_ends_nothing_while_another_one_waits() {
         const GIVEN: Duration = Duration::from_secs(4);
@@ -1332,12 +1372,13 @@ mod tests {
         let shop = [bench.repo("shop")];
         bench.slow("shop", "600");
         assert_eq!(of(&bench.read(&shop, 1), &shop[0]), None);
+        Bench::until("git hangs", || bench.slept(&shop[0]) == 1);
+        let hung = bench.leash_of(&shop[0]);
         std::fs::remove_file(bench.path("shop.slow")).unwrap();
         let _another = bench.repos.acting();
-        let asked = Instant::now();
         let found = bench.settle(&shop, &shop, 1);
         assert_eq!(of(&found, &shop[0]), Some(Ok(1)));
-        assert!(asked.elapsed() > GIVEN / 2, "{:?}", asked.elapsed());
+        assert!(!hung.is_over(), "nobody ended the question that hung");
     }
 
     /// A question that has not kept its place for long is waited for: ending it would cost
@@ -1360,22 +1401,50 @@ mod tests {
 
     #[test]
     fn a_slow_repository_rests_as_long_as_it_took() {
+        const SLOW: Duration = Duration::from_millis(600);
         let bench = Bench::new(Duration::from_secs(60));
         let shop = [bench.repo("shop")];
         bench.slow("shop", "0.6");
-        let (mut busy, mut looked, mut count) = (0, 0, 0);
-        let started = Instant::now();
-        while started.elapsed() < Duration::from_secs(6) {
-            count += 1;
-            bench.read(&shop, count);
-            looked += 1;
-            busy += usize::from(bench.runs(&shop[0]));
-            std::thread::sleep(Duration::from_millis(20));
+        bench.read(&shop, 1);
+        Bench::until("it is read", || !bench.runs(&shop[0]));
+        let rest = bench.rests(&shop[0], None).expect("it is slow: it rests");
+        // As long as it took, from when it was asked: twice that in all.
+        assert!(rest.until - rest.since >= SLOW * 2, "{rest:?}");
+        let found = bench.read(&shop, 1);
+        assert_eq!(of(&found, &shop[0]), Some(Ok(1)));
+
+        // The rest is held open: a slow machine reads inside it too. git is left alone.
+        let open = Rest {
+            until: Instant::now() + Duration::from_secs(3600),
+            ..rest
+        };
+        bench.rests(&shop[0], Some(open));
+        let once = bench.asked(&shop[0]);
+        for count in 2..5 {
+            let found = bench.read(&shop, count);
+            assert_eq!(of(&found, &shop[0]), Some(Ok(1)), "the numbers of before");
+            assert!(!bench.runs(&shop[0]), "git runs while its repository rests");
         }
-        assert!(busy > 0, "it is slow");
-        assert!(busy * 10 < looked * 7, "git ran {busy} times of {looked}");
+        assert_eq!(bench.asked(&shop[0]), once);
         // An act does not wait for the end of the rest.
-        bench.settle(&shop, &shop, count);
+        let found = bench.settle(&shop, &shop, 4);
+        assert_eq!(of(&found, &shop[0]), Some(Ok(4)));
+        Bench::until("the run of the act is over", || !bench.runs(&shop[0]));
+        let twice = bench.asked(&shop[0]);
+        assert!(twice > once);
+        assert_eq!(bench.read(&shop, 5).len(), 1);
+        assert_eq!(bench.asked(&shop[0]), twice, "it rests on, after the act");
+
+        // The rest is over: git is asked again.
+        let over = Rest {
+            until: Instant::now(),
+            ..rest
+        };
+        bench.rests(&shop[0], Some(over));
+        Bench::until("it is read again", || {
+            of(&bench.read(&shop, 5), &shop[0]) == Some(Ok(5))
+        });
+        assert!(bench.asked(&shop[0]) > twice);
     }
 
     #[test]
