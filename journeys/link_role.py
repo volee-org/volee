@@ -97,6 +97,15 @@ def run(j, nomux=False):
         saying it again."""
         return sum(count for kind, count in where(agent) if kind == "hook_additional_context")
 
+    def others(agent):
+        """Per kind of entry, how many times it carries the text: every kind but the
+        request entries, so that the check trusts no single name of kind."""
+        kinds = {}
+        for kind, count in where(agent):
+            if kind != "api-request-blob":
+                kinds[kind] = kinds.get(kind, 0) + count
+        return kinds
+
     def written(agent):
         """The count once the turn that carries it is written whole: Claude Code writes
         one turn in several entries, and a count read between two of them is too low."""
@@ -110,6 +119,7 @@ def run(j, nomux=False):
     # A turn may carry it late (the answer of a hook): counted only once the lead rests.
     j.check("the lead rests after its first turn", j.wait(boss.resting, 120, 2), boss.listed())
     first = written(boss)
+    kinds = others(boss)
     turns = len(boss.prompts())
     boss.pane.type("Reply OK again, no tools.")
     boss.pane.keys("Enter")
@@ -119,6 +129,8 @@ def run(j, nomux=False):
     after = written(boss)
     j.check("it is said once: a second turn carries it no more", after == first and first > 0,
             "{} then {}: {}".format(first, after, where(boss)))
+    j.check("no kind of entry but the requests carries it more after the second turn",
+            others(boss) == kinds, "{} then {}: {}".format(kinds, others(boss), where(boss)))
 
     # ---- one: linked, not woken; told at its next turn -------------------------------------------
     before = len(one.prompts())
