@@ -104,6 +104,7 @@
   - [0073. Text is selected from the keyboard too](adr/0073-text-is-selected-from-the-keyboard-too.md)
   - [0074. What a command writes is shown, live](adr/0074-what-a-command-writes-is-shown.md)
   - [0078. Each role has instructions of its own](adr/0078-each-role-has-instructions-of-its-own.md)
+  - [0082. Closed missions have a page of their own, History](adr/0082-closed-missions-have-a-page-of-their-own.md)
   - [0083. An act reads again before it acts](adr/0083-an-act-reads-again-before-it-acts.md)
   - [0084. A mission that grows gets a fresh coordinator above its agents](adr/0084-a-fresh-coordinator-when-a-mission-grows.md)
   - [0085. The work that is left goes to another mission with its agent](adr/0085-the-work-that-is-left-is-handed-over.md)
