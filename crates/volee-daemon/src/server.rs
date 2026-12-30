@@ -540,17 +540,7 @@ async fn start_hook_server(
             resumer: Arc::new(crate::actions::fix::ClaudeCli::new(
                 &shared.settings.claude.command,
             )),
-            timing: {
-                let mut timing = crate::actions::fix::Timing::default();
-                if let Some(dir) = &shared.fix.socket_dir {
-                    timing.socket_dir.clone_from(dir);
-                }
-                if let Some(within) = shared.fix.confirm_within {
-                    timing.confirm_within = within;
-                }
-                (timing.settle, timing.cut) = (shared.pace.resume, shared.pace.cut);
-                timing
-            },
+            timing: crate::actions::fix::Timing::of(&shared.fix, shared.pace),
             assessments,
             agents: Arc::clone(&agents),
             projects: shared

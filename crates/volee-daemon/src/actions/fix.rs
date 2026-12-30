@@ -314,6 +314,22 @@ impl Default for Timing {
     }
 }
 
+impl Timing {
+    /// The real one, but for where `sources` says the sockets are and how long a
+    /// delivery waits, at the pace `pace`.
+    pub(crate) fn of(sources: &super::FixSources, pace: crate::pace::Pace) -> Self {
+        let mut timing = Self::default();
+        if let Some(dir) = &sources.socket_dir {
+            timing.socket_dir.clone_from(dir);
+        }
+        if let Some(within) = sources.confirm_within {
+            timing.confirm_within = within;
+        }
+        (timing.settle, timing.cut) = (pace.resume, pace.cut);
+        timing
+    }
+}
+
 /// How a request the person typed in volee starts.
 pub(crate) const FROM_THE_PERSON: &str = "This is a request from the person you work for";
 /// What the first line of another agent's words says, after its name.
