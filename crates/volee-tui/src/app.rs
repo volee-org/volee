@@ -2302,6 +2302,7 @@ impl App {
             }
             KeyCode::Char('b') => return self.open_birds(),
             KeyCode::Char(crate::settings::practice::advice::KEY) => self.open_advice(),
+            KeyCode::Char(crate::held::KEY) => return self.let_held_go(),
             KeyCode::Char('A') => match self.can_press(Do::Again) {
                 Ok(()) => self.open_again(),
                 Err(why) => self.say(why),

@@ -633,6 +633,62 @@ by this record: they are named so that the trial can try them.
   proposes, as for every advised practice.
 - Class: **advised**.
 
+**5.16 The machine agents share (`share_machine`).**
+- Page: none. It is volee's own, and it was measured before anything was promised, on
+  one machine of ten cores and 64 GB while two whole test runs of this repository ran.
+  The processors were full (2 % idle). Memory was not a limit (13 GB unused, no swap).
+  The load average said 57 to 71 while one plain computation took 1.0 to 2.3 times its
+  time alone, and eight at once 2.9 times: a load average says little there, and volee
+  reads none. A whole run alone kept 9.6 of the 10 cores busy for its 402 seconds, and
+  100 of its 4,013 tests made 56 % of that. So two runs cannot both go at full speed, and
+  queueing them gains nothing on the total: it only changes who ends first. Whether a
+  run among others really takes longer than alone was not settled: no whole run was
+  launched to compare, and an earlier count on the same machine found about the same
+  time alone and among others. The disk is the resource whose end stops everybody:
+  several builds of 30 to 60 GB filled it once.
+- Fact: the whole test runs the hooks of the agents volee knows say are running now, in
+  any repository: a command an agent waits for (`PreToolUse` of `Bash` with no end yet)
+  whose line launches every test, by the fixed table of launchers volee already has, a
+  pipe or a redirection after it included. It is a floor, and is always written "at
+  least N": a wrapper (`just check`), a command in the background, another terminal and
+  a session without volee's hooks are not counted. The free disk is the fact of ADR 0053.
+- What is shown to everybody, in no class: from two runs, the top line says "at least N
+  whole test runs at once" and for how long. One agent alone sees nothing new.
+- Lever: only what is volee's own, the moment the daemon gives the next action of a
+  mission to an agent that rests (ADR 0061). While the runs seen are `heavy_at_once` or
+  more, that action stays where it is. The agent rests with its turn ended, so nothing is
+  lost and a message still reaches it. The top line and the panel of that mission say
+  what waits, why, since when and until when; `U` lets it go (the daemon call
+  `share.let_go`, the person's only); the Journal says the hold and its end.
+- A hold ends by itself: when the runs are fewer than the value, when they cannot be
+  counted, when the daemon starts again (a hold lives in memory, and no store keeps
+  it), when the setting no longer asks for it, and after `hold_max` whatever runs. An
+  action that went on is not held a second time.
+- Never touched: an action the person started themselves, an agent that waits for the
+  person, a question or a permission (the hold only ever applies to an action that would
+  go to an agent that rests, ADR 0065), and any command. A held action is not said
+  stuck, failed or missed: it is a next action, as before.
+- Who goes first, the person's choice (`share.first` in `config.lua`): `nobody`, the
+  default, lets every held action go on together when a run ends; `by_hand` lets none go
+  by itself before `hold_max`, and the person says who with `U`; `nearest` lets the
+  mission with the fewest actions left go first, then one more a minute. "Nearest to
+  the end" is a rule of thumb, counted in actions, not a measure of what is left.
+- The setting decides. `never`: nothing is held or advised. `propose`: when a mission
+  starts its next action among that many runs, an advice whose yes holds the next
+  actions of that mission while the runs are that many. `look_after`, set apart by its
+  name: the hold, as above. A general position never holds: under it, it is proposed.
+- The brief of a worker says, at every position: test only what you touch as you work,
+  and run all the tests once, when all is committed. It treats the cause, since the
+  whole runs are where the wait is.
+- **No hook is held and no command is refused.** A `PreToolUse` answer that comes late
+  keeps the turn of the agent open (the harm of 5.10: no message reaches it), and by the
+  hooks page the call goes on at the timeout or when the daemon is gone, so the hold
+  would end in a rush of commands. A refusal decides in the place of the agent, which
+  may try again in a loop. And either would hold what is not volee's own.
+- What is not promised: that anything goes faster. This spares the disk and sets an
+  order. The minutes are in the tests themselves and in running fewer whole runs.
+- Class: **advised**.
+
 ### 6. What is left to Claude Code, and what only volee sees
 
 Claude Code already advises inside one session, with a key to apply it: `/usage` lists
@@ -666,6 +722,7 @@ to a fresh one; the briefs volee itself adds; and every session nobody is lookin
 | 5.14 a finished mission is closed | yes | volee's own, git and the forge |
 | 5.12 two settings (proposed) | no | Claude Code only: its setting names |
 | 5.15 an agent that is stuck | yes | volee's own: the agent says it with a command |
+| 5.16 the machine agents share | yes | hooks for Claude Code (a `Bash` call with no end yet); the hold is volee's own |
 
 Each agent module (ADR 0022) says which facts it can give. A program that gives no measure
 gets no advice: volee does not guess a size from a word count, nor a quota from a clock.
@@ -767,6 +824,15 @@ become the person's own.
 
 **`close_after`** (5.14): 10 minutes without a change in the mission. Not measured: a
 constant in the code today, and a default that is to become the person's own.
+
+**`heavy_at_once`** (5.16): 2 whole test runs seen at once. Not a threshold found in
+figures: one run alone already fills the processors of the machine it was measured on,
+so 2 is the first number at which something is shared. It is the person's
+(`share.at_once`; 0 holds nothing).
+
+**`hold_max`** (5.16): 15 minutes, a constant. Not measured: about twice a whole run of
+this repository, so that a hold never outlasts the run it waits for by much. A trial
+lowers it through the environment of the daemon, and nothing raises it.
 
 **`wait_too_long`** (5.10): study c did not measure it. The default is the person's
 choice, and the first trial says where a build stops looking like a wait.

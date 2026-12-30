@@ -62,6 +62,7 @@ mod server;
 mod services;
 mod set_aside;
 mod settings;
+mod share;
 mod support;
 mod test_run;
 mod transcript;

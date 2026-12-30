@@ -333,6 +333,7 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
         practice: crate::settings::practice::invented(),
         lead_first: BTreeMap::new(),
         disk_low: None,
+        machine: None,
         unreadable: None,
         revision: 1,
         updated_at: Some(now),

@@ -166,6 +166,10 @@ pub struct Snapshot {
     /// fewer than the person wants (`disk.warn_below`, ADR 0053).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub disk_low: Option<u64>,
+    /// The whole test runs seen at once and the next actions that wait for
+    /// them (ADR 0079, 5.16): absent under two runs with nothing held.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub machine: Option<Box<crate::share::Machine>>,
     /// The settings of the sound that cannot be read, on one line: the file, the
     /// key and what it cuts (ADR 0065).
     #[serde(default, skip_serializing_if = "Option::is_none")]

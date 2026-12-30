@@ -476,7 +476,7 @@ fn who_changes(caller: &Caller, interface: bool) -> Result<By, String> {
     })
 }
 
-async fn by(shared: &Arc<Shared>, peer: Option<u32>) -> Result<By, String> {
+pub(crate) async fn by(shared: &Arc<Shared>, peer: Option<u32>) -> Result<By, String> {
     let caller = crate::acts::caller_of(shared, peer, None).await.0;
     let interface = shared.ui.get().is_some_and(|ui| ui.is_open_in(peer));
     who_changes(&caller, interface)

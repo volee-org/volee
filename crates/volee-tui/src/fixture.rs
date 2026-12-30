@@ -279,6 +279,7 @@ fn plain() -> Snapshot {
         practice: volee_proto::practice::View::default(),
         lead_first: std::collections::BTreeMap::new(),
         disk_low: None,
+        machine: None,
         unreadable: None,
         revision: 1,
         updated_at: Some(NOW),

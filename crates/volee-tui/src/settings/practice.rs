@@ -42,6 +42,8 @@ pub enum Ask {
     /// A yes whose act is a launch: this interface does it once the daemon
     /// took the answer, since the daemon starts no agent (ADR 0084).
     Does(volee_proto::practice::AnswerParams, volee_proto::grow::Does),
+    /// The next action of a mission, held while the machine is shared, goes on.
+    LetGo(volee_proto::share::LetGo),
 }
 
 /// Asks the daemon, off the loop.
@@ -51,6 +53,7 @@ pub(crate) fn ask(socket: &Path, ask: Ask) -> Acted {
         Ask::Set(params) => blocking::call::<PracticeSet>(socket, params, quick),
         Ask::Asked => blocking::call::<PracticeAsked>(socket, Empty {}, quick),
         Ask::GiveBack(about) => blocking::call::<PracticeGiveBack>(socket, about, quick),
+        Ask::LetGo(which) => blocking::call::<volee_proto::share::ShareLetGo>(socket, which, quick),
         // "yes" does the act before the daemon answers: a merge asks for its checks.
         Ask::Answer(params) | Ask::Does(params, _) => blocking::call::<
             volee_proto::practice::PracticeAnswer,
@@ -359,6 +362,8 @@ pub(crate) fn pretend(view: &mut View, asked: Ask) {
             .silenced
             .retain(|one| one.practice != about.practice || one.subject != about.subject),
         Ask::Answer(_) | Ask::Does(..) => view.advice = None,
+        // The demo holds nothing.
+        Ask::LetGo(_) => {}
     }
 }
 

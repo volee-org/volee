@@ -4,7 +4,7 @@
 use volee_core::practice::{
     AGENTS_AT_ONCE, AUTO_MERGE, CHECK_IN_BRIEF, CLOSE_FINISHED, COORDINATOR_WORTH, Class,
     HEAVY_SESSION, LONG_WAIT, MODEL_BY_TASK, OLD_GUESSED_WAITS, Position, Practice, QUIET_REPORTS,
-    QUOTA_STOP, RIGHT_WINDOW, SAME_FILE, SHORT_INSTRUCTIONS, STUCK_AGENT, Verdict,
+    QUOTA_STOP, RIGHT_WINDOW, SAME_FILE, SHARE_MACHINE, SHORT_INSTRUCTIONS, STUCK_AGENT, Verdict,
 };
 
 /// The question, asked once.
@@ -181,6 +181,28 @@ pub(crate) fn of(name: &str) -> Option<Words> {
              fresh agent with its lines? y yes  n not now  a always\"",
             "The action is marked stuck with its lines, and nothing is proposed.",
         ),
+        SHARE_MACHINE => Words {
+            limit: Some(
+                "This spares the disk and sets who starts first: it saves no minutes, since one \
+                 whole run already fills the processors. volee counts the runs its hooks hear \
+                 (at least that many run), never a load average. It delays, refuses and stops \
+                 no command: only the next action of a mission waits, 15 min at most, and U \
+                 lets it go. Who goes first is share.first in config.lua: nobody (all go on \
+                 together when a run ends), by_hand (you say who, with U) or nearest (the \
+                 mission with the fewest actions left, a rule of thumb, not a measure).",
+            ),
+            ..words(
+                "share the machine",
+                "Several whole test runs at once share the processors and the disk. From two, \
+                 the top line says how many volee sees, for everybody.",
+                "While at least 2 whole test runs are seen (share.at_once), the next action of \
+                 a mission waits. Its line says why and since when, U lets it go, and it goes \
+                 on by itself when a run ends and after 15 min at most. The Journal says both.",
+                "\"cart started its next action among at least 2 whole test runs at once: hold \
+                 the next ones? y yes  n not now  a always\"",
+                "Nothing is held and nothing is advised. The count stays on the top line.",
+            )
+        },
         AUTO_MERGE => Words {
             limit: Some(
                 "Its limit: a check registered more than a minute after all the others passed \

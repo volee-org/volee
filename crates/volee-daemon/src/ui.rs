@@ -536,6 +536,7 @@ async fn feed(
             let roots = now.view.agents.iter();
             let roots = roots.filter_map(|card| card.repo.as_ref());
             built.disk_low = crate::disk::low(&settings, roots.map(|repo| repo.root.clone()));
+            built.machine = settings.share.look(&built, settings.now());
             let settled = settings.live.read_now();
             built.unreadable = settled.trouble();
             built.lead_answers = settled.on(crate::settings::ANSWERS);
@@ -2363,6 +2364,7 @@ impl Sources {
             again: rows(again),
             rested: rows(rested),
             disk_low: None,
+            machine: None,
             unreadable: None,
         }
     }

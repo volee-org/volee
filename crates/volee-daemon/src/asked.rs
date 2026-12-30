@@ -86,6 +86,7 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         | volee_proto::practice::PracticeAsked::NAME
         | volee_proto::practice::PracticeGiveBack::NAME
         | volee_proto::practice::PracticeAnswer::NAME
+        | volee_proto::share::ShareLetGo::NAME
         | volee_proto::practice::PracticeNotNow::NAME => {
             ToItsEnd("what volee does of good practice")
         }
@@ -425,6 +426,7 @@ mod tests {
             volee_proto::practice::PracticeNotNow::NAME,
             volee_proto::practice::PracticeStance::NAME,
             volee_proto::practice::PracticeAnswer::NAME,
+            volee_proto::share::ShareLetGo::NAME,
             volee_proto::practice::PracticeRead::NAME,
             volee_proto::grow::MissionGrow::NAME,
             volee_proto::grow::MissionGrowBack::NAME,

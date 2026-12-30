@@ -270,6 +270,15 @@ fn under(app: &App) -> Option<Vec<Part>> {
             None,
         );
     }
+    // What agents share on this machine, from two whole runs (ADR 0079, 5.16),
+    // and the next action that waits for it, with the key that lets it go.
+    if let Some(words) = app.runs_line() {
+        add(&mut parts, words, fg(theme::DIM), None);
+    }
+    if let Some(words) = app.held_line() {
+        let press = (app.overlay.is_none()).then_some(Press::Key(KeyCode::Char(crate::held::KEY)));
+        add(&mut parts, words, bold(theme::YELLOW), press);
+    }
     if let Some(words) = &app.snapshot.unreadable {
         add(&mut parts, words.clone(), bold(theme::YELLOW), None);
     }

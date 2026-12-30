@@ -100,6 +100,9 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, Color)> {
         return lines;
     }
     let lost = agent.change.as_ref().filter(|change| change.is_lost());
+    if let Some(said) = app.held_says(agent) {
+        lines.extend(said.map(|line| (line, theme::YELLOW.into())));
+    }
     match status {
         Status::Waiting if lost.is_some() => {
             lines.push((OUT_OF_SIGHT.to_owned(), theme::RED.into()));
