@@ -14,8 +14,8 @@ use crate::act::Acted;
 use crate::methods::Method;
 
 /// How many agents a mission nobody coordinates has when a coordinator is
-/// proposed with no other fact (ADR 0084): from two workers on, a coordinator
-/// adds about a quarter to what they cost, and the works of three are seldom
+/// proposed with no other fact (ADR 0084): a coordinator adds about a third
+/// to what two workers cost, a quarter from three, and the works of three are seldom
 /// apart.
 pub const AGENTS_WITH_NO_FACT: usize = 3;
 

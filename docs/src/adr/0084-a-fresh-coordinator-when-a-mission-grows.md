@@ -16,8 +16,8 @@ ADR 0079 (5.11) advises one worker and no coordinator: with one worker a coordin
 adds about seven tenths to what the worker costs. So a mission often starts as one agent
 under a lead, or under the person, and nobody coordinates it.
 
-Then it grows. A second agent is asked for it, then a third. From two workers a
-coordinator adds about a quarter to what they cost, and what it brings is what a lead
+Then it grows. A second agent is asked for it, then a third. A coordinator adds about a
+third to what two workers cost and a quarter from three (ADR 0079, 5.11), and what it brings is what a lead
 with several missions cannot give: somebody who knows who touches what, reads each report
 and gives the next step. Nothing proposed it, and the only way to get one was to close
 the mission and open another.

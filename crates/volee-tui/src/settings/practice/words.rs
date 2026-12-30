@@ -157,11 +157,18 @@ pub(crate) fn of(name: &str) -> Option<Words> {
         ),
         COORDINATOR_WORTH => words(
             "a coordinator for one worker",
-            "A coordinator adds about four tenths to the cost of a single worker, by what was \
-             measured on few missions. What it brings beyond tokens is in no figure.",
-            "A mission of one worker starts its worker under the lead.",
+            "A coordinator adds about seven tenths to the cost of a single worker, and about a \
+             third to that of two, by what was measured on few missions. What it brings beyond \
+             tokens is in no figure.",
+            "A mission of one worker starts its worker under the lead. When such a mission \
+             grows, the interface or the command that launches the agent starts a fresh \
+             coordinator above them, and nobody is stopped. With no interface open nothing \
+             starts: it stays a proposal.",
             "At launch: \"one worker: start it under the lead instead? y yes  n as asked\". The \
-             launch goes on as asked on any answer but yes.",
+             launch goes on as asked on any answer but yes. When a second agent joins and both \
+             tasks name the same file, or one names the action of the other, or a third agent \
+             joins: \"2 agents and no coordinator: the tasks of cart and totals both name \
+             src/cart.rs\", and yes starts a fresh coordinator above them.",
             "Nothing is said.",
         ),
         AUTO_MERGE => Words {

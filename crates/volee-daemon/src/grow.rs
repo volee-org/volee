@@ -615,7 +615,7 @@ impl Service {
             seen: format!("{} agents and no coordinator: {}", tasks.len(), fact.says()),
             why: format!(
                 "a fresh coordinator above {} says who touches what and reads their reports. \
-                 From two workers it adds about a quarter to what they cost, by what was \
+                 It adds about a third to what two workers cost, a quarter from three, by what was \
                  measured on few missions. Nobody is stopped, and one command goes back",
                 agents.join(" and ")
             ),
