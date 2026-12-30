@@ -109,6 +109,21 @@ fn listed(work: &std::path::Path, id: &str, name: &str, state: AgentState) -> Li
     }
 }
 
+/// The delays of the daemon of these tests: a tenth of the real ones, in the same
+/// order (a stop settles, its report waits for the next ones, a round sees it).
+const PACE: volee_daemon::Pace = volee_daemon::Pace {
+    settle: Duration::from_millis(600),
+    group: Duration::from_millis(500),
+    cut: Duration::from_millis(500),
+    resume: Duration::from_millis(500),
+    reports: Duration::from_secs(1),
+    missions: Duration::from_millis(500),
+};
+/// Longer than a report takes to leave at that pace (its stop settles, it waits for
+/// the next ones, and a round or two see it: about two seconds), with room for a
+/// loaded machine: what did not leave by then does not leave.
+const NEVER: Duration = Duration::from_secs(6);
+
 /// A daemon with a lead, a coordinator in `coordinator` state and its worker.
 async fn start(coordinator: AgentState, wake: bool) -> Running {
     start_holding(coordinator, wake, 600).await
@@ -165,6 +180,7 @@ async fn start_holding(coordinator: AgentState, wake: bool, hold: u64) -> Runnin
         ..EvidenceSources::default()
     };
     evidence.settings.reports.wake = wake;
+    evidence.pace = PACE;
     let rung = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let counter = Arc::clone(&rung);
     let (config_file, home) = (paths.config_file(), root.clone());
@@ -490,7 +506,7 @@ async fn a_resting_coordinator_is_woken_on_its_socket_once() {
         .unwrap();
     assert_eq!(report.via.as_deref(), Some("socket"));
     // No second wake for the same end of turn.
-    let second = tokio::time::timeout(Duration::from_secs(15), listener.accept()).await;
+    let second = tokio::time::timeout(NEVER, listener.accept()).await;
     assert!(second.is_err(), "woken twice");
 }
 
@@ -510,7 +526,7 @@ async fn with_the_wake_off_a_resting_coordinator_is_left_alone() {
         })
     })
     .await;
-    let woken = tokio::time::timeout(Duration::from_secs(16), listener.accept()).await;
+    let woken = tokio::time::timeout(NEVER, listener.accept()).await;
     assert!(woken.is_err(), "woken although the wake is off");
 }
 
@@ -1177,7 +1193,7 @@ async fn a_mission_being_closed_starts_no_coordinator_again() {
             .any(|a| a.session_id == "s-coord" && a.report.is_some())
     })
     .await;
-    tokio::time::sleep(Duration::from_secs(16)).await;
+    tokio::time::sleep(NEVER).await;
     assert_eq!(resumes(&running), "", "started while its mission closes");
     // The close failed: the report leaves.
     running
@@ -1212,7 +1228,7 @@ async fn a_report_that_cannot_be_marked_as_sent_does_not_leave() {
         .unwrap()
         .with_extension("json.tmp");
     std::fs::create_dir(&blocked).unwrap();
-    let woken = tokio::time::timeout(Duration::from_secs(16), listener.accept()).await;
+    let woken = tokio::time::timeout(NEVER, listener.accept()).await;
     assert!(woken.is_err(), "woken with nothing to remember it by");
     std::fs::remove_dir(&blocked).unwrap();
     assert!(wake(&listener).await.contains("worker \"api\""));
@@ -1425,7 +1441,13 @@ async fn with_no_lead(running: &mut Running) {
 }
 
 async fn is_resumed(running: &Running) -> bool {
-    for _ in 0..TRIES {
+    resumed_within(running, Duration::from_secs(60)).await
+}
+
+/// Whether it is started again before `long` is over.
+async fn resumed_within(running: &Running, long: Duration) -> bool {
+    let asked = std::time::Instant::now();
+    while asked.elapsed() < long {
         if !resumes(running).is_empty() {
             return true;
         }
@@ -1444,7 +1466,13 @@ async fn a_coordinator_with_no_lead_the_person_quit_stays_ended_too() {
         end["reason"] = json!(reason);
         post(running.addr, "SessionEnd", &end).await;
         ends_under_a_stopped_coordinator(&mut running).await;
-        assert_ne!(is_resumed(&running).await, stays, "{reason}");
+        // One that stays ended is looked at for longer than a start takes.
+        let long = if stays {
+            2 * NEVER
+        } else {
+            Duration::from_secs(60)
+        };
+        assert_ne!(resumed_within(&running, long).await, stays, "{reason}");
     }
 }
 

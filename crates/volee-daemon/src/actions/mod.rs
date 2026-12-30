@@ -189,15 +189,15 @@ const SOON: &str = "wait";
 
 /// How long after an end that nobody asked for a session is not started again: that
 /// of the terminal it left looks the same until Claude Code lists where it went.
-const CUT_MS: i64 = 5_000;
+pub(crate) const CUT_MS: i64 = 5_000;
 
 /// Why a session that said its end `ago` is not started again yet.
-fn just_ended(reason: Option<&str>, ago: i64) -> Option<&'static str> {
+fn just_ended(reason: Option<&str>, ago: i64, cut: i64) -> Option<&'static str> {
     if reason == Some("clear") {
         return (ago < FOLLOWED_MS)
             .then_some("its conversation was cleared a moment ago: try again");
     }
-    (!crate::again::on_purpose(reason) && ago < CUT_MS)
+    (!crate::again::on_purpose(reason) && ago < cut)
         .then_some("its terminal ended a moment ago, and it may go on elsewhere: try again")
 }
 
@@ -1209,7 +1209,8 @@ impl Actions {
         drop(store);
         if let Some(left) = &digest.left {
             let ago = crate::acts::now_ms() - left.at;
-            let why = just_ended(left.reason.as_deref(), ago);
+            let cut = i64::try_from(self.timing.cut.as_millis()).unwrap_or(i64::MAX);
+            let why = just_ended(left.reason.as_deref(), ago, cut);
             return why.map(str::to_owned);
         }
         // Moved to the background, it says nothing: started again, there would

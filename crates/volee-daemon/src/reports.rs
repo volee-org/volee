@@ -553,7 +553,7 @@ const fn busy(state: Option<&AgentState>) -> bool {
 
 /// Whether `agent` ended its turn, and nothing follows it: a subagent or a task
 /// may, for a moment, and a task left running for longer.
-pub(crate) fn settled(agent: &UiAgent, facts: Option<&StopFacts>, now: i64) -> bool {
+pub(crate) fn settled(agent: &UiAgent, facts: Option<&StopFacts>, now: i64, settle: i64) -> bool {
     if facts.is_some_and(|stop| stop.cut(now).is_some()) {
         // A session with no process is told as dead by the reports.
         return matches!(agent.state, Some(AgentState::Idle | AgentState::Done));
@@ -569,7 +569,7 @@ pub(crate) fn settled(agent: &UiAgent, facts: Option<&StopFacts>, now: i64) -> b
     let told = tasks == 0 || agent.asks_above.is_some() || agent.waits_for_person.is_some();
     at_rest(agent.state.as_ref())
         && over
-        && ended.is_some_and(|at| now - at >= if told { SETTLE_MS } else { TASKS_MS })
+        && ended.is_some_and(|at| now - at >= if told { settle } else { TASKS_MS })
 }
 
 /// The open mission of `agent`.
@@ -587,12 +587,13 @@ fn is_reminded_first(
     child: &UiAgent,
     facts: Option<&StopFacts>,
     now: i64,
+    settle: i64,
 ) -> bool {
     let Some(ended) = facts.and_then(|stop| stop.at).filter(|_| child.alive) else {
         return false;
     };
     let tasks = facts.map_or(0, |stop| stop.background_tasks);
-    let settles = if tasks == 0 { SETTLE_MS } else { TASKS_MS };
+    let settles = if tasks == 0 { settle } else { TASKS_MS };
     let waits = |a: &Action| {
         a.state == ActionStep::Doing
             && a.agent.is_some()
@@ -752,6 +753,7 @@ pub(crate) fn events(
     lead_answers: bool,
     program: &str,
     now: i64,
+    settle: i64,
 ) -> Vec<Event> {
     let by_id: HashMap<&str, &UiAgent> = snapshot
         .agents
@@ -1037,7 +1039,7 @@ pub(crate) fn events(
             });
         }
         // A worker that ended its turn.
-        let settled = |agent: &UiAgent| settled(agent, stops.get(&agent.session_id), now);
+        let settled = |agent: &UiAgent| settled(agent, stops.get(&agent.session_id), now, settle);
         // A turn that ended in an error whose process is gone too.
         if settled(child)
             && let Some(error) = facts
@@ -1054,7 +1056,7 @@ pub(crate) fn events(
         }
         if child.place == Place::Worker
             && settled(child)
-            && !is_reminded_first(snapshot, child, facts, now)
+            && !is_reminded_first(snapshot, child, facts, now, settle)
         {
             let (line, mut text) = ended_turn(child, &who, &name, " and rests");
             match changes_of(child) {
@@ -1098,7 +1100,7 @@ pub(crate) fn events(
             && child.alive
             && at_rest(child.state.as_ref())
             && now - cleared >= DEAD_MS
-            && !is_reminded_first(snapshot, child, facts, now)
+            && !is_reminded_first(snapshot, child, facts, now, settle)
             && let Some(mission) = mission_of(snapshot, child)
             && let Some(action) = in_hand(mission, child)
         {
@@ -1168,7 +1170,8 @@ pub(crate) fn events(
                 let facts = stops.get(&w.session_id);
                 // Its hook says that its turn began, before the listing says it works.
                 let began = facts.is_some_and(|f| f.open.is_some() && f.cut(now).is_none());
-                (w.alive && began) || settled(w) && is_reminded_first(snapshot, w, facts, now)
+                (w.alive && began)
+                    || settled(w) && is_reminded_first(snapshot, w, facts, now, settle)
             };
             let all_rest = workers
                 .iter()
@@ -1778,7 +1781,7 @@ impl File {
         wake: bool,
         now: i64,
     ) -> Vec<Step> {
-        self.plan_quiet(parents, wake, &Quiet::default(), now)
+        self.plan_quiet(parents, wake, &Quiet::default(), now, GROUP_MS)
     }
 
     /// Whom to wake now, and what to give up. `parents` says what each
@@ -1790,6 +1793,7 @@ impl File {
         wake: bool,
         quiet: &Quiet,
         now: i64,
+        group: i64,
     ) -> Vec<Step> {
         let mut by_parent: BTreeMap<&str, Vec<&Report>> = BTreeMap::new();
         for report in self.reports.iter().filter(|r| self.ready(r, now)) {
@@ -1834,7 +1838,7 @@ impl File {
                     }
                     let newest = fresh.iter().map(|r| r.created_at).max().unwrap_or(now);
                     let last = self.wakes.get(parent).copied().unwrap_or(i64::MIN);
-                    if now - newest < GROUP_MS || now.saturating_sub(last) < WAKE_EVERY_MS {
+                    if now - newest < group || now.saturating_sub(last) < WAKE_EVERY_MS {
                         continue;
                     }
                     steps.push(Step::Wake {
@@ -2240,6 +2244,8 @@ pub(crate) struct Watcher {
     pub(crate) actions: Arc<crate::actions::Actions>,
     pub(crate) agents: Arc<crate::agents_view::Agents>,
     pub(crate) snapshots: watch::Receiver<Option<Arc<Snapshot>>>,
+    /// The delays, which only a test shortens.
+    pub(crate) pace: crate::pace::Pace,
 }
 
 fn now_ms() -> i64 {
@@ -2488,7 +2494,7 @@ pub(crate) async fn watch(mut watcher: Watcher, mut stop: watch::Receiver<bool>)
             );
             let handle = tokio::runtime::Handle::current();
             let (memory, latest) = (Arc::clone(&memory), watcher.snapshots.clone());
-            let stopping = stop.clone();
+            let (stopping, pace) = (stop.clone(), watcher.pace);
             let _ = tokio::task::spawn_blocking(move || {
                 round(
                     &path,
@@ -2503,6 +2509,7 @@ pub(crate) async fn watch(mut watcher: Watcher, mut stop: watch::Receiver<bool>)
                     &practices,
                     &latest,
                     &stopping,
+                    pace,
                     &mut memory.lock().unwrap_or_else(PoisonError::into_inner),
                 );
             })
@@ -2510,7 +2517,7 @@ pub(crate) async fn watch(mut watcher: Watcher, mut stop: watch::Receiver<bool>)
         }
         tokio::select! {
             changed = watcher.snapshots.changed() => if changed.is_err() { return },
-            () = tokio::time::sleep(Duration::from_secs(10)) => {}
+            () = tokio::time::sleep(watcher.pace.reports) => {}
             _ = stop.changed() => return,
         }
     }
@@ -2590,6 +2597,7 @@ fn round(
     practices: &crate::practice::Practices,
     latest: &watch::Receiver<Option<Arc<Snapshot>>>,
     stop: &watch::Receiver<bool>,
+    pace: crate::pace::Pace,
     memory: &mut Memory,
 ) {
     let now = now_ms();
@@ -2644,7 +2652,15 @@ fn round(
             .collect();
         (whole, stops, with_workers, launches)
     };
-    let mut found = events(&whole, &stops, &with_workers, lead_answers, program, now);
+    let mut found = events(
+        &whole,
+        &stops,
+        &with_workers,
+        lead_answers,
+        program,
+        now,
+        pace.settle_ms(),
+    );
     for event in found.iter_mut().filter(|e| e.what == What::Ended) {
         let mut agents = whole.agents.iter();
         let child = agents.find(|a| a.session_id == event.child);
@@ -2745,7 +2761,7 @@ fn round(
         note(actions, report, now, true, &said);
     }
     let file = read(path);
-    for step in file.plan_quiet(&parents, wake, &quiet, now) {
+    for step in file.plan_quiet(&parents, wake, &quiet, now, pace.group_ms()) {
         match step {
             Step::GiveUp { ids, why } => {
                 let Ok(gone) = update(path, |file| {

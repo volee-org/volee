@@ -1508,7 +1508,15 @@ mod tests {
                 ..Snapshot::default()
             };
             let stops = HashMap::from([(session, facts.clone())]);
-            reports::events(&snapshot, &stops, &HashSet::new(), false, "volee", now)
+            reports::events(
+                &snapshot,
+                &stops,
+                &HashSet::new(),
+                false,
+                "volee",
+                now,
+                reports::SETTLE_MS,
+            )
         };
         for into in ["w", "copy"] {
             let dir = tempfile::tempdir().unwrap();

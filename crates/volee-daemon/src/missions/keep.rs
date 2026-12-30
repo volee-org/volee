@@ -5,7 +5,6 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, PoisonError};
-use std::time::Duration;
 
 use tokio::sync::watch;
 use volee_core::AgentState;
@@ -20,6 +19,8 @@ use super::{GIVEN_UP, NEVER_CAME, begin, letter_key, received, record_of, who_is
 use crate::digest::Digest;
 use crate::letters::{Post, REMINDER, VOLEE};
 use crate::prepare::cards::{is_card_of, was_started};
+#[cfg(test)]
+use crate::reports::SETTLE_MS;
 use crate::reports::{StopFacts, settled};
 use crate::support::blocking;
 use crate::trees::ONE;
@@ -185,7 +186,8 @@ fn of_one_sent(
     }
 }
 
-/// What each action of `mission` needs. An agent gets one action at a time.
+/// [`needs_within`], a stop settling as the daemon lets it.
+#[cfg(test)]
 fn needs(
     snapshot: &Snapshot,
     stops: &HashMap<String, StopFacts>,
@@ -193,6 +195,20 @@ fn needs(
     launches: &[LaunchRecord],
     ways: &HashMap<u32, Way>,
     now: i64,
+) -> Vec<(u32, Need)> {
+    needs_within(snapshot, stops, mission, launches, ways, now, SETTLE_MS)
+}
+
+/// What each action of `mission` needs. An agent gets one action at a time. A stop
+/// settles in `settle`.
+fn needs_within(
+    snapshot: &Snapshot,
+    stops: &HashMap<String, StopFacts>,
+    mission: &LaunchRecord,
+    launches: &[LaunchRecord],
+    ways: &HashMap<u32, Way>,
+    now: i64,
+    settle: i64,
 ) -> Vec<(u32, Need)> {
     let mut found = Vec::new();
     for action in &mission.actions {
@@ -212,7 +228,7 @@ fn needs(
     };
     let doing = |a: &&Action| a.state == Step::Doing && !left(a);
     for action in mission.actions.iter().filter(doing) {
-        if let Some(need) = of_one_done(snapshot, stops, action, launches, now) {
+        if let Some(need) = of_one_done(snapshot, stops, action, launches, now, settle) {
             found.push((action.id, need));
         }
     }
@@ -269,6 +285,7 @@ fn of_one_done(
     action: &Action,
     launches: &[LaunchRecord],
     now: i64,
+    settle: i64,
 ) -> Option<Need> {
     let launch = launches
         .iter()
@@ -308,7 +325,7 @@ fn of_one_done(
     let ended = facts.and_then(|facts| facts.at).filter(|at| *at > since);
     match ended {
         Some(ended) if !cut && !failed && agent.alive => {
-            if !settled(agent, facts, now) {
+            if !settled(agent, facts, now, settle) {
                 return None;
             }
             // Not one that was stopped: that would start it again.
@@ -350,6 +367,8 @@ pub(crate) struct Keeper {
     pub(crate) halves: std::sync::Mutex<super::Halves>,
     pub(crate) preparations: Option<Arc<crate::prepare::Preparations>>,
     pub(crate) unseen: std::sync::Mutex<Unseen>,
+    /// The delays, which only a test shortens.
+    pub(crate) pace: crate::pace::Pace,
 }
 
 /// Leaves a message of volee's for `session`, once for its key.
@@ -477,7 +496,9 @@ impl Keeper {
             let ways = self.ways(mission, &launches)?;
             let of = mission.mission.as_deref();
             let closing = of.is_some_and(|name| self.store.is_closing(name));
-            for (id, need) in needs(&snapshot, &stops, mission, &launches, &ways, now) {
+            let settle = self.pace.settle_ms();
+            let needs = needs_within(&snapshot, &stops, mission, &launches, &ways, now, settle);
+            for (id, need) in needs {
                 if closing && matches!(&need, Need::Nobody(_) | Need::Missed(_)) {
                     // Its agents are stopped for the close: nothing failed.
                     continue;
@@ -745,7 +766,7 @@ pub(crate) async fn watch(keeper: Keeper, mut stop: watch::Receiver<bool>) {
         }
         tokio::select! {
             changed = snapshots.changed() => if changed.is_err() { return },
-            () = tokio::time::sleep(Duration::from_secs(5)) => {}
+            () = tokio::time::sleep(keeper.pace.missions) => {}
             _ = stop.changed() => return,
         }
     }

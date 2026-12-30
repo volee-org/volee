@@ -95,6 +95,8 @@ pub(crate) struct Shared {
     pub(crate) delegation: Arc<crate::delegation::Setting>,
     /// Where fix requests are delivered and confirmed.
     pub(crate) fix: crate::actions::FixSources,
+    /// The delays of the reports and of the missions.
+    pub(crate) pace: crate::pace::Pace,
     /// The agents view, when configured and Claude Code is available.
     pub(crate) agents: Option<Arc<crate::agents_view::Agents>>,
     /// The snapshot the terminal interface reads, set before the first
@@ -221,6 +223,7 @@ impl Daemon {
             delegation: Arc::new(crate::delegation::Setting::new(Arc::clone(&live))),
             live,
             fix: config.evidence.fix.clone(),
+            pace: config.evidence.pace,
             agents: agents.clone(),
             ui: std::sync::OnceLock::new(),
             preparations: std::sync::OnceLock::new(),
@@ -545,6 +548,7 @@ async fn start_hook_server(
                 if let Some(within) = shared.fix.confirm_within {
                     timing.confirm_within = within;
                 }
+                (timing.settle, timing.cut) = (shared.pace.resume, shared.pace.cut);
                 timing
             },
             assessments,
@@ -646,6 +650,7 @@ fn spawn_reports(
             actions: Arc::clone(actions),
             agents: Arc::clone(&found.agents),
             snapshots: ui.snapshots(),
+            pace: shared.pace,
         },
         stop.clone(),
     ));
@@ -686,6 +691,7 @@ fn spawn_post(
                     halves: std::sync::Mutex::default(),
                     preparations: shared.preparations.get().cloned(),
                     unseen: std::sync::Mutex::default(),
+                    pace: shared.pace,
                 },
                 stop.clone(),
             ));
