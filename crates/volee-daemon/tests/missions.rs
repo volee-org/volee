@@ -1084,6 +1084,10 @@ async fn looked_after_the_fresh_agent_is_proposed_without_an_advice() {
     world
         .practice(Some("stuck_agent"), Position::LookAfter)
         .await;
+    // Its project is read: volee does nothing by itself for an agent it cannot
+    // place yet.
+    let placed = |a: &UiAgent| a.repo.is_some() && a.mission.as_deref() == Some("cart");
+    world.snapshot(|s| s.agents.iter().any(placed)).await;
     {
         let _by = common::run_by(agent);
         assert!(world.stuck(TRIED, None).await.ok);

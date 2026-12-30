@@ -12,7 +12,7 @@
 use std::fmt::Write as _;
 use std::sync::{Arc, PoisonError, Weak};
 
-use volee_core::practice::{self as rule, Part, Place, STUCK_AGENT, Scope, Subject, Verdict};
+use volee_core::practice::{self as rule, Part, STUCK_AGENT, Subject, Verdict};
 use volee_proto::records::LaunchRecord;
 use volee_proto::ui::Snapshot;
 use volee_proto::work::{Action, Asker, Origin, Step};
@@ -117,6 +117,12 @@ impl Stuck {
         format!("{}/{}", self.mission, self.id)
     }
 
+    /// Where it stands for the setting: an agent in a project volee does not
+    /// know is not about everything.
+    fn stands(&self) -> crate::practice::stands::Stands {
+        crate::practice::stands::Stands::of(self.project.as_deref(), Some(&self.mission))
+    }
+
     /// The advice of a fresh agent, whose yes is `yes`.
     fn offer(&self, yes: Act) -> Offer {
         let who = self.by.spoken();
@@ -127,10 +133,10 @@ impl Stuck {
             about: who.clone(),
             event: self.event(),
             agent: Some(self.session.clone()),
-            always: self.project.clone().map_or(Scope::All, Scope::Project),
+            always: self.stands().always(),
             project: self.project.clone(),
             mission: Some(self.mission.clone()),
-            projects: None,
+            projects: self.stands().unsure(),
             seen: format!("{who} is stuck on action {} after two tries", self.id),
             why: "a third way in the same conversation carries the two that failed; a fresh \
                   agent starts from what was learnt, in its own words"
@@ -246,10 +252,8 @@ pub(super) async fn follow(shared: &Arc<Shared>, stuck: Stuck) {
     let verdict = {
         let (shared, stuck, subject) = (Arc::clone(shared), stuck.clone(), subject.clone());
         blocking(move || {
-            let place = Place {
-                project: volee_core::practice::Project::or_everything(stuck.project.as_deref()),
-                mission: Some(&stuck.mission),
-            };
+            let stands = stuck.stands();
+            let place = stands.place();
             let stance = (shared.practice).stance(practice, Part::Advice, &place, Some(&subject));
             stance.verdict
         })
@@ -341,11 +345,13 @@ pub(super) fn settle(practices: &Practices, stuck: &[Stuck], yes: &dyn Fn(&Stuck
         (stuck.iter()).any(|one| one.subject() == *subject && one.event() == event)
     });
     for one in stuck {
-        let place = Place {
-            project: volee_core::practice::Project::or_everything(one.project.as_deref()),
-            mission: Some(&one.mission),
-        };
-        let stance = practices.stance(practice, Part::Advice, &place, Some(&one.subject()));
+        let stands = one.stands();
+        let stance = practices.stance(
+            practice,
+            Part::Advice,
+            &stands.place(),
+            Some(&one.subject()),
+        );
         // Where volee looks after it, the action was proposed when the agent said
         // it: one the person dropped since is not proposed again.
         if stance.verdict == Verdict::Propose {

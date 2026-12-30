@@ -344,6 +344,8 @@ impl Service {
         } else {
             Part::Act
         };
+        // A lead is in no project, and what is asked is about its conversation:
+        // only what the person said for everything holds.
         let place = practice::Place {
             project: practice::Project::Everything,
             mission: None,

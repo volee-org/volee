@@ -17,7 +17,7 @@
 use std::path::PathBuf;
 
 use volee_core::named::{paths_in, same};
-use volee_core::practice::{self as rule, Part, Place, Said, Verdict, Why};
+use volee_core::practice::{self as rule, Part, Place, Project, Said, Verdict, Why};
 use volee_core::state::AgentState;
 use volee_proto::ui::Snapshot;
 use volee_proto::work::Step;
@@ -138,19 +138,63 @@ pub struct Launch<'a> {
     pub task: &'a str,
     /// The repositories it works in.
     pub repos: &'a [PathBuf],
-    /// The project, when one repository is chosen and it has a name.
-    pub project: Option<&'a str>,
+    /// The projects it is in, for the setting.
+    pub project: Project<'a>,
     /// The mission it joins.
     pub mission: Option<&'a str>,
     /// How many agents it starts now: none while nothing is chosen.
     pub starts: usize,
 }
 
+/// The projects of a launch, for the setting (ADR 0079): those of every
+/// repository it starts in.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Projects {
+    names: Vec<String>,
+    /// Whether every repository has a name volee knows.
+    sure: bool,
+}
+
+impl Projects {
+    /// From the name of each repository of the launch, `None` for one volee
+    /// does not know.
+    pub fn of<'a>(repos: impl Iterator<Item = Option<&'a str>>) -> Self {
+        let mut sure = true;
+        let mut names = Vec::new();
+        for name in repos {
+            match name {
+                Some(name) => names.push(name.to_owned()),
+                None => sure = false,
+            }
+        }
+        names.sort_unstable();
+        names.dedup();
+        Self { names, sure }
+    }
+
+    /// A launch in no repository, as a lead's.
+    pub fn default_none() -> Self {
+        Self::of(std::iter::empty())
+    }
+
+    /// Where the setting is asked. In several projects the most careful holds,
+    /// and one volee does not know is never "everything".
+    pub fn project(&self) -> Project<'_> {
+        match (&self.names[..], self.sure) {
+            // In no repository at all, as a lead is: what the person said for
+            // everything is what holds.
+            ([], true) => Project::Everything,
+            (names, true) => Project::among(names),
+            (names, false) => Project::NotSure(names),
+        }
+    }
+}
+
 /// The advice of `launch`, in the order of ADR 0079: what protects the work
 /// first.
 pub fn advice(launch: &Launch<'_>, around: &Around) -> Vec<Advice> {
     let place = Place {
-        project: volee_core::practice::Project::or_everything(launch.project),
+        project: launch.project,
         mission: launch.mission,
     };
     let mut said = Vec::new();
@@ -182,23 +226,21 @@ pub fn advice(launch: &Launch<'_>, around: &Around) -> Vec<Advice> {
 /// effort follow its words here, and the advice of the launch.
 pub fn for_request(request: &Request, setup: &Setup, around: &Around) -> (bool, Vec<Advice>) {
     let repos: Vec<PathBuf> = request.repos.iter().map(|r| r.path.clone()).collect();
-    let project = match request.repos.as_slice() {
-        [only] if request.kind == Kind::Worker => {
-            let mut known = setup.repos.iter();
-            known
-                .find(|repo| repo.path == only.path)
-                .map(|repo| repo.name.as_str())
-        }
-        _ => None,
-    };
+    let named = request.repos.iter().map(|asked| {
+        let mut known = setup.repos.iter();
+        known
+            .find(|repo| repo.path == asked.path)
+            .map(|repo| repo.name.as_str())
+    });
+    let projects = Projects::of(named);
     let place = Place {
-        project: volee_core::practice::Project::or_everything(project),
+        project: projects.project(),
         mission: request.mission.as_deref(),
     };
     let launch = Launch {
         task: request.words.as_deref().unwrap_or(&request.task),
         repos: &repos,
-        project,
+        project: place.project,
         mission: place.mission,
         starts: usize::from(request.kind != Kind::Lead),
     };
@@ -279,7 +321,7 @@ mod tests {
         Launch {
             task,
             repos,
-            project: Some("api"),
+            project: Project::Named("api"),
             mission: None,
             starts: 1,
         }
@@ -372,6 +414,47 @@ mod tests {
             ..launch("x", &repos)
         };
         assert_eq!(advice(&none, &around(9, Position::Propose)), []);
+    }
+
+    #[test]
+    fn never_in_one_project_of_a_launch_holds_for_the_whole_launch() {
+        // Everything follows the words, and one project says never.
+        let mut said = said(Position::LookAfter);
+        said.entries.push(Entry {
+            scope: Scope::Project("web".to_owned()),
+            practice: Some(rule::MODEL_BY_TASK.to_owned()),
+            position: Position::Never,
+            source: Source::Chosen,
+            config: None,
+        });
+        let around = Around {
+            said,
+            ..Around::default()
+        };
+        let follows = |names: &[Option<&str>]| {
+            let projects = Projects::of(names.iter().copied());
+            around.follows_the_words(&Place {
+                project: projects.project(),
+                mission: None,
+            })
+        };
+        assert!(follows(&[Some("api")]));
+        assert!(!follows(&[Some("web")]));
+        // A mission in both: the careful one holds, whatever the order.
+        assert!(!follows(&[Some("api"), Some("web")]));
+        assert!(!follows(&[Some("web"), Some("api")]));
+        // One volee does not know beside it changes nothing to that.
+        assert!(!follows(&[None, Some("web")]));
+        assert!(follows(&[None]));
+        // A lead is in no repository: what is said for everything.
+        assert_eq!(
+            Projects::of(std::iter::empty()).project(),
+            Project::Everything
+        );
+        assert_eq!(
+            Projects::of([None].into_iter()).project(),
+            Project::NotSure(&[])
+        );
     }
 
     #[test]

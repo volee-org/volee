@@ -2256,21 +2256,33 @@ fn now_ms() -> i64 {
         })
 }
 
+/// Where the agent above stands for the setting. One volee does not list, or
+/// whose project it cannot name, is not "everything": nothing is then held by
+/// itself.
+fn stands_of(agent: Option<&UiAgent>) -> crate::practice::stands::Stands {
+    use crate::practice::stands::Stands;
+    match agent {
+        // A lead that works in no repository is in no project: what the person
+        // said for everything is what holds for it.
+        Some(lead) if lead.place == Place::Lead && lead.repo.is_none() => Stands::nowhere(),
+        _ => Stands::of(
+            agent.and_then(|a| a.repo.as_deref()),
+            agent.and_then(|a| a.mission.as_deref()),
+        ),
+    }
+}
+
 /// What the person chose for the quiet reports where `parent` works (ADR 0079):
 /// volee holds them, only says what it would have held, or leaves them as before.
 /// An advice refused twice for this agent is not said again.
 fn mode_of(practices: &crate::practice::Practices, snapshot: &Snapshot, parent: &str) -> Mode {
-    use volee_core::practice::{Part, Place, QUIET_REPORTS, Subject, Verdict, find};
+    use volee_core::practice::{Part, QUIET_REPORTS, Subject, Verdict, find};
     let Some(practice) = find(QUIET_REPORTS) else {
         return Mode::Off;
     };
     let agent = snapshot.agents.iter().find(|a| a.session_id == parent);
-    let place = Place {
-        project: volee_core::practice::Project::or_everything(
-            agent.and_then(|a| a.repo.as_deref()),
-        ),
-        mission: agent.and_then(|a| a.mission.as_deref()),
-    };
+    let stands = stands_of(agent);
+    let place = stands.place();
     let subject = Subject::Agent(parent.to_owned());
     match practices
         .stance(practice, Part::Act, &place, Some(&subject))
@@ -2293,7 +2305,7 @@ fn advice_of(
     snapshot: &Snapshot,
     quiet: &Quiet,
 ) -> crate::practice::Offer {
-    use volee_core::practice::{QUIET_REPORTS, Scope, Subject};
+    use volee_core::practice::{QUIET_REPORTS, Subject};
     let agent = snapshot.agents.iter().find(|a| a.session_id == parent);
     let about = (report.parent_name.clone()).unwrap_or_else(|| parent.chars().take(8).collect());
     let tokens = quiet.weighs(parent).tokens;
@@ -2310,10 +2322,10 @@ fn advice_of(
         about: about.clone(),
         event: report.id.clone(),
         agent: Some(parent.to_owned()),
-        always: project.clone().map_or(Scope::All, Scope::Project),
+        always: stands_of(agent).always(),
+        projects: stands_of(agent).unsure(),
         project,
         mission: agent.and_then(|a| a.mission.clone()),
-        projects: None,
         seen: format!("a report woke {about} for nothing{size}"),
         why: format!(
             "{cache}, so its whole conversation was written again. Held, such a report rides \
