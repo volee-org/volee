@@ -1153,10 +1153,19 @@ results, each agent with what it was asked and its last report, the branches, an
 questions that wait, which stay yours. Its own reports go to whoever asked for the
 mission.
 
-`a` (always) sets this practice to "volee looks after it": from then on the interface,
-or the `volee launch` that adds the agent, starts the coordinator in the same go. With
-no interface open nothing starts, and the advice stays a proposal: volee's daemon starts
-no agent here.
+`a` (always) sets this practice to "volee looks after it" for the project of the
+mission, or for that mission alone when it spans several projects or one of them is not
+known: from then on the interface, or the `volee launch` that adds the agent, starts the
+coordinator in the same go. With no interface open nothing starts, and the advice stays
+a proposal: volee's daemon starts no agent here. A project where you set this practice
+to "never" gets no advice.
+
+The coordinator is started first, and your answer counts only once it started: when the
+start fails, the row says why, the advice stays as it was and nothing is set, `a`
+included. While it starts, two minutes at most, the mission is not closed, and an action
+that was asked and that nobody started waits: it is the coordinator's to start, and its
+instructions list it. If nobody comes, volee puts the mission back by itself and the
+Journal says so.
 
 From a terminal, you or the lead above the mission: `volee mission coordinate <name>`.
 The way back is `volee mission coordinate <name> --back`: the agents report to whoever is
