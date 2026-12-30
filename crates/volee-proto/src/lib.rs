@@ -34,6 +34,7 @@ pub mod disk;
 pub mod film;
 pub mod fresh;
 pub mod grow;
+pub mod hand;
 pub mod history;
 pub mod letters;
 pub mod methods;

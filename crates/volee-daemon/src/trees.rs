@@ -380,7 +380,12 @@ fn is_free(
     launches: &[LaunchRecord],
     around: &Around<'_>,
 ) -> bool {
-    let held = occupant(launches, &tree.folder).is_some_and(|by| by.id != record.id);
+    // One that was handed over to another mission still works there (ADR 0085).
+    let handed = launches.iter().any(|by| {
+        let there = |seat: &Seat| seat.folder == tree.folder;
+        by.id != record.id && by.handed.is_some() && by.seat.as_ref().is_some_and(there)
+    });
+    let held = handed || occupant(launches, &tree.folder).is_some_and(|by| by.id != record.id);
     let at_rest = || {
         on_branch(around.git, &tree.folder, &tree.branch).is_ok_and(|on| on)
             && around

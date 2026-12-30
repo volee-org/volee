@@ -105,6 +105,10 @@ pub struct LaunchRecord {
     /// opened (ADR 0084). Only the daemon writes it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grew: Option<crate::grow::Grew>,
+    /// On the launch of an agent: the mission it was handed over from, with the
+    /// work it still held (ADR 0085). Only the daemon writes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handed: Option<crate::hand::Handed>,
     /// On the launch of a mission: what it has to do, in order. The daemon only
     /// writes it, as the next two.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

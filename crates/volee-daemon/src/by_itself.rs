@@ -11,6 +11,9 @@
 //!    advice whose yes does the same act, judged again right before; an offer
 //!    whose fact is no longer true is withdrawn.
 //!
+//! The rounds: guessed waits that grew old, the work that is left in a mission
+//! that ends (`hand`), and the finished missions (`close`).
+//!
 //! Nothing here is one of the acts ADR 0079, section 2, lists: no work is
 //! deleted, nothing is merged or published, and no agent that works is stopped.
 
@@ -32,6 +35,7 @@ use crate::support::blocking;
 use crate::waits::old::{self, GUESSED_WAIT_OLD_MS, Old};
 
 mod close;
+mod hand;
 
 /// How often the facts are looked at when nothing changes: time alone makes a
 /// wait old.
@@ -87,6 +91,10 @@ pub(crate) struct Service {
     closes: Mutex<close::Closes>,
     /// The agents whose old wait is offered as an advice, by session.
     offered: Mutex<HashSet<String>>,
+    /// What the Journal has of the work that was not handed over, by agent.
+    hands: Mutex<hand::Hands>,
+    /// The agents whose work is looked at, by session, to take an advice back.
+    handed: Mutex<HashSet<String>>,
 }
 
 /// Looks after what the person chose, until `stop`.
@@ -106,6 +114,8 @@ pub(crate) async fn watch(
         program: std::env::current_exe().ok(),
         closes: Mutex::default(),
         offered: Mutex::default(),
+        hands: Mutex::default(),
+        handed: Mutex::default(),
     });
     loop {
         let round = Arc::clone(&service);
@@ -147,6 +157,8 @@ impl Service {
             return;
         };
         self.old_waits(&snapshot);
+        // Before the close: what is handed over no longer holds its mission open.
+        self.left_work(&snapshot);
         self.finished_missions(&snapshot);
     }
 

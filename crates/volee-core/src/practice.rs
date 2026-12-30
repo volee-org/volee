@@ -127,6 +127,10 @@ pub const CLOSE_FINISHED: &str = "close_finished";
 /// proposed, with what was learnt.
 pub const STUCK_AGENT: &str = "stuck_agent";
 
+/// The work an agent still holds when its mission ends goes to another mission,
+/// with the agent.
+pub const HAND_OVER: &str = "hand_over";
+
 /// Every practice, in the order of ADR 0079, section 5.
 pub const PRACTICES: &[Practice] = &[
     practice(HEAVY_SESSION, Class::OnByDefault, true),
@@ -144,6 +148,7 @@ pub const PRACTICES: &[Practice] = &[
     practice(OLD_GUESSED_WAITS, Class::OnByDefault, false),
     practice(CLOSE_FINISHED, Class::Advised, true),
     practice(STUCK_AGENT, Class::Advised, true),
+    practice(HAND_OVER, Class::Advised, true),
 ];
 
 /// The practice named `name`.
