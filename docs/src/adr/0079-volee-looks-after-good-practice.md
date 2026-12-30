@@ -769,7 +769,9 @@ by this record: they are named so that the trial can try them.
   the agent, the commits, the mission and why that one; `look_after`, set apart by its
   name, hands over by itself only the clean case (one sure mission, everything committed
   and pushed, a merge that conflicts nowhere) and writes any other in the Journal with
-  the reason and the command. A general `look_after` proposes.
+  the reason and the command. A general `look_after` proposes. In the version that
+  brings it, `look_after` set apart proposes too (ADR 0085, "Only on a yes, for now"):
+  the trial where the agent delivers by itself passed once in three.
 - Class: **advised**.
 
 ### 6. What is left to Claude Code, and what only volee sees

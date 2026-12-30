@@ -561,7 +561,7 @@ impl App {
                 let card = self.decision(&a.session_id).map(|card| &card.summary);
                 let wait = a.waits_for_person.as_ref().filter(|w| !w.why.is_empty());
                 let why = wait.map(|w| {
-                    let declared = w.declared;
+                    let declared = w.declared || a.unanswered_above.is_some();
                     match flock::guess(Status::InWords { declared }) {
                         Some(guess) => format!("{guess}: {}", w.why),
                         None => w.why.clone(),

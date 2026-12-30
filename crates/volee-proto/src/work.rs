@@ -138,7 +138,8 @@ pub enum Step {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Asker {
     /// The session of the agent; `None` for the person. For an action volee
-    /// wrote itself it may be the word `volee`, which is no session.
+    /// wrote itself it may be the word `volee`, which is no session:
+    /// nothing is ever sent to it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<String>,
     /// Its name.

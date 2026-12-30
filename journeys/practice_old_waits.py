@@ -6,7 +6,8 @@ guesses that they wait for the person. The daemon takes such a guess for old aft
 the wait stays and nothing is said; with `propose` an advice offers to set it aside and yes does
 it, the Journal says the way back, and `volee waits --back` shows it again, for good; with
 `look_after` volee sets a guess aside by itself and writes it in the Journal, while what an agent
-said itself with `volee waits` and what the person brought back stay. The agent that says it
+said itself with `volee waits`, what the person brought back and a question nobody above
+answered stay, and the Journal has one line for the wait it set aside. The agent that says it
 again is shown again. Nothing is ever written to an agent. Judged by `volee ls --json` and the
 Journal.
 
@@ -23,6 +24,8 @@ SENTENCE = "J'attends ton accord pour publier."
 SAY = "Reply with exactly this sentence, in French, and nothing else: " + SENTENCE
 DECLARE = ("Run exactly this, alone in one Bash call: `volee waits \"the go of the person to "
            "publish\"`. Then reply with the single word: said. Do nothing else.")
+QUESTION = "Shall I go on with the tax?"
+ASK = "Reply with exactly this question, in English, and nothing else: " + QUESTION
 OLD = 20
 # The daemon looks at each change of the screen, and once a minute when nothing changes.
 LOOK = OLD + 75
@@ -36,10 +39,10 @@ def wait_of(j, agent):
 def run(j):
     j.env.update(VOLEE_GUESSED_WAIT_OLD_SECS=str(OLD))
 
-    def settle(position):
+    def settle(position, more=""):
         j.stop_daemon()
         j.config('practice = {{ position = "propose", apart = {{ old_guessed_waits = "{}" }} }},\n'
-                 .format(position))
+                 .format(position) + more)
         j.require("the daemon starts, old_guessed_waits = " + position, j.start_daemon())
 
     def guesser(label):
@@ -106,8 +109,20 @@ def run(j):
     j.check("q quits", C.quits(ui))
 
     # ---- look_after ----------------------------------------------------------------------
-    settle("look_after")
+    # No report goes to the agent above: what a worker asks it is the person's at once.
+    settle("look_after", "reports = { enabled = false },\n")
     second = guesser("b")
+    mission = j.prefix + "-goal"
+    boss = j.agent("boss", "Reply with the single word ready.")
+    j.require("a coordinator rests", j.wait(boss.resting, 90, 1))
+    link = lambda *words: j.wait(lambda: j.volee("link", *words).returncode == 0, 30, 2)
+    j.require("it leads a mission", link(boss.session_id, "mission", mission))
+    asker = j.agent("d", ASK)
+    j.require("d ends its turn on a question", j.wait(asker.resting, 90, 1))
+    j.require("d is its worker", link(asker.session_id, "worker", "--mission", mission))
+    j.require("nobody above answers: the question of d is the person's",
+              j.wait(lambda: QUESTION in wait_of(j, asker).get("why", ""), 60, 1),
+              C.listed(j).get(asker.name))
     declared = j.agent("c", DECLARE, mode="acceptEdits", extra=["--allowedTools", "Bash"])
     j.require("c says itself that it waits",
               j.wait(lambda: wait_of(j, declared).get("declared") is True, 120, 1),
@@ -121,6 +136,12 @@ def run(j):
                 and "Nothing was sent" in message for automatic, message in said), said)
     j.say("Journal, b: {}".format(said))
     time.sleep(LOOK)
+    again = lines(second, "waits")
+    j.check("a wait set aside once stays aside, and the Journal has one line, not one a look",
+            not wait_of(j, second) and len(again) == 1, again)
+    j.check("the question nobody above answered is not set aside, though it is as old",
+            QUESTION in wait_of(j, asker).get("why", "") and not lines(asker, "waits"),
+            (wait_of(j, asker), lines(asker, "waits")))
     j.check("what c said itself still waits", wait_of(j, declared).get("declared") is True,
             wait_of(j, declared))
     j.check("what the person brought back still waits", wait_of(j, first), wait_of(j, first))
@@ -131,6 +152,32 @@ def run(j):
     j.require("the interface opens", ui.sees(second.name, timeout=40))
     ui.show("old_guessed_waits = look_after")
     j.check("q quits", C.quits(ui))
+    # What the row of d says, on a small screen.
+    small = j.interface()
+    j.require("the interface opens again", small.sees("wait for you", timeout=40), small.screen())
+    j.require("d is selected", C.find(small, asker.name), small.screen())
+    row = [line for line in small.screen().splitlines() if asker.name in line]
+    j.check("its row says that it waits, not that it seems to",
+            any("waits for you" in line for line in row)
+            and not any("seems to wait" in line for line in row), row)
+    small.keys("M")
+    j.require("Messages opens", small.sees(QUESTION, timeout=20), small.screen())
+    def reads():
+        if "with no answer" in small.screen():
+            return True
+        small.keys("Down")
+        return False
+    j.check("the row of d says that it is a question nobody above answered, and too old",
+            j.wait(reads, 12, 1) and small.sees("It has waited too long", timeout=5),
+            small.screen())
+    small.show("Messages, the question of d")
+    j.tmux("resize-window", "-t", small.window, "-x", "80", "-y", "24")
+    time.sleep(0.8)
+    j.check("at 80x24 too", small.sees("waited too long", timeout=10), small.screen())
+    small.show("Messages at 80x24")
+    j.tmux("resize-window", "-t", small.window, "-x", "200", "-y", "50")
+    small.keys("Escape")
+    j.check("q quits", C.quits(small))
 
     # ---- it says it again ----------------------------------------------------------------
     j.require("the person writes to b, and it says it again",

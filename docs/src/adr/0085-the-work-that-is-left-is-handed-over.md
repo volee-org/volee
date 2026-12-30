@@ -101,6 +101,16 @@ that nothing refers to in the object store of the repository, for git to prune b
   other branch in conflicts nowhere. Any other case is written once in the Journal with
   the reason and the command, and nothing is done. A general `look_after` proposes.
 
+**Only on a yes, for now.** In the version that brings this, `look_after` proposes too,
+even set apart by its name: one named constant, `volee_proto::hand::ONLY_ON_A_YES`, and
+the settings window says why in one sentence (`WHY_ONLY_ON_A_YES`). The real trial where
+the agent delivers by itself in the mission it joined passed once in three: in the two
+other runs the auto mode of Claude Code refused it the merge, then `volee deliver`; it
+worked around nothing, kept its commits and said that it was stuck, and the person
+merged. Handing over alone would then leave work waiting where nobody looks. The day the
+trial passes each time, that one line changes; the tests of what volee does alone run
+with it off, and one test proves that with it on nothing is done alone.
+
 Under the command and the advice, work that is only on this machine and a merge that
 conflicts are said, not refused: the person decides with them in front of them.
 

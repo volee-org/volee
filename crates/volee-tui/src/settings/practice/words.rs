@@ -57,6 +57,13 @@ pub(crate) struct Words {
     pub(crate) limit: Option<&'static str>,
 }
 
+/// Why volee asks first for `name` whatever its position, when it does: the
+/// sentence of the constant that says so, shown as it is.
+pub(crate) fn asks_first(name: &str) -> Option<&'static str> {
+    (name == HAND_OVER && volee_proto::hand::ONLY_ON_A_YES)
+        .then_some(volee_proto::hand::WHY_ONLY_ON_A_YES)
+}
+
 /// The words of `name`; none for a practice this interface is too old to know.
 #[allow(clippy::too_many_lines)] // one arm per practice
 pub(crate) fn of(name: &str) -> Option<Words> {
@@ -187,10 +194,8 @@ pub(crate) fn of(name: &str) -> Option<Words> {
             limit: Some(
                 "No commit is ever moved, rewritten, merged or pushed by volee: the agent \
                  delivers them itself, with volee deliver. Never to another project, never an \
-                 agent that works or asks. By itself only when one mission is sure by a fact \
-                 (its branch already has part of that work, or an action you asked there names \
-                 the first mission) and all of it is committed, pushed and merges cleanly. \
-                 `volee mission handover <agent> --back` takes it back.",
+                 agent that works or asks. `volee mission handover <agent> --back` takes it \
+                 back.",
             ),
             ..words(
                 "the work that is left",
@@ -327,6 +332,27 @@ mod tests {
     use volee_core::practice::PRACTICES;
 
     use super::*;
+
+    /// While a hand over needs a yes, its row shows the sentence of the
+    /// constant itself, one copy, and no other practice has one.
+    #[test]
+    fn the_row_of_the_work_that_is_left_shows_why_volee_asks_first() {
+        let why = volee_proto::hand::WHY_ONLY_ON_A_YES;
+        assert_eq!(
+            asks_first(HAND_OVER),
+            volee_proto::hand::ONLY_ON_A_YES.then_some(why)
+        );
+        assert_eq!(asks_first(AUTO_MERGE), None);
+        // Written to be shown as it is: no run of spaces, and no second copy.
+        assert!(!why.contains("  "), "{why}");
+        assert!(
+            !of(HAND_OVER)
+                .unwrap()
+                .limit
+                .unwrap()
+                .contains("once in three")
+        );
+    }
 
     #[test]
     fn every_practice_has_its_words_and_what_can_be_chosen_has_an_example_for_each_answer() {

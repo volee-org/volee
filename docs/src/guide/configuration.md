@@ -257,8 +257,10 @@ most. `stuck_agent` (an agent said
 is set apart by its name; it never starts or stops anybody. `share_machine` holds the next
 action of a mission only where it is set apart by its name ([share](#share)). `hand_over`
 ([the work that is left](interface.md#the-work-that-is-left)) hands an agent over to
-another mission by itself only where it is set apart by its name, and then only the clean
-case; it never moves a commit. `auto_merge` is done only where it is set apart by
+another mission only on your yes in this version, even where it is set apart by its name:
+the trial where the agent delivers by itself in the mission it joined passed once in
+three, and doing the clean case alone comes back when it passes each time; it never moves
+a commit. `auto_merge` is done only where it is set apart by
 its name, or in a repository that `auto_merge_repos` of your
 [rules](../reference/rules.md) lists, and with every limit of
 [the automatic merge](decisions.md). Whatever you choose, volee never deletes work,

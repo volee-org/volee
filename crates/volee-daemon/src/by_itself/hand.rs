@@ -4,6 +4,10 @@
 //! `close_after`), one of its agents still holds commits nothing delivered,
 //! and another open mission of the same repository may take them. Then:
 //!
+//! In this version a hand over is done only on a yes ([`ONLY_ON_A_YES`]):
+//! "volee looks after it" proposes too, and what follows about doing it alone
+//! is what comes back the day the trial passes.
+//!
 //! - "volee looks after it", set for this very practice: the agent is handed
 //!   over when exactly one mission is sure by a fact and the case is clean
 //!   (everything committed, pushed, and a merge that does not conflict). Any
@@ -19,6 +23,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, PoisonError};
 
 use volee_core::practice::{HAND_OVER, Part, Place, Scope, Verdict, find};
+use volee_proto::hand::ONLY_ON_A_YES;
 use volee_proto::mission::parts;
 use volee_proto::ui::{Place as Role, Snapshot};
 use volee_store::NewJournalEntry;
@@ -78,7 +83,21 @@ pub(super) enum Came {
 
 /// One look at `case` under `verdict`, what the setting says for that agent.
 /// `hand` hands it over to the mission it is given, on the facts read again.
+/// While [`ONLY_ON_A_YES`] holds, nothing is done alone: it is proposed.
 pub(super) fn settle(
+    looked: &mut Looked,
+    case: &Case,
+    verdict: Verdict,
+    volee: &str,
+    hand: &mut dyn FnMut(&when::Target) -> Result<String, String>,
+) -> Came {
+    settle_when(ONLY_ON_A_YES, looked, case, verdict, volee, hand)
+}
+
+/// [`settle`], with whether a hand over needs the person's yes: the seam of
+/// the tests of what volee does alone, for the day the trial passes.
+fn settle_when(
+    only_on_a_yes: bool,
     looked: &mut Looked,
     case: &Case,
     verdict: Verdict,
@@ -92,7 +111,7 @@ pub(super) fn settle(
     if out {
         return Came::Out;
     }
-    if verdict == Verdict::Propose {
+    if verdict == Verdict::Propose || only_on_a_yes {
         return Came::Offer;
     }
     match alone(case).and_then(|target| hand(&target)) {
@@ -133,12 +152,15 @@ fn again(shared: &Arc<Shared>, session: &str, to: &str, by: &By) -> Result<Strin
     hand::hand_over(shared, &store, &snapshot, session, Some(to), by, false)
 }
 
+/// The projects of a mission, and whether volee is sure of them.
+type Projects = (Vec<String>, bool);
+
 /// The advice about the work `case` holds. `always` is what "always" is
 /// offered for, never everything; `act` makes what the yes does, for the
 /// mission it is given.
 fn offer(
     case: &Case,
-    always: Scope,
+    (always, projects): (Scope, Projects),
     act: &dyn Fn(String) -> crate::practice::Act,
 ) -> Option<Offer> {
     let left = &case.left;
@@ -198,7 +220,8 @@ fn offer(
         agent: Some(case.session.clone()),
         project: case.project.clone(),
         mission: Some(case.from.clone()),
-        projects: None,
+        // Judged as it was made: with the projects of the mission that ends.
+        projects: Some(projects),
         seen: format!("{} ends: {}", left.from, left.says()),
         why,
         cost: 0,
@@ -302,7 +325,11 @@ impl Service {
                             let by = By::Asked(volee_proto::work::Asker::person());
                             Arc::new(move || again(&shared, &session, &to, &by))
                         };
-                        if let Some(offer) = offer(&case, finished.always(), &act) {
+                        let places = (
+                            finished.always(),
+                            (finished.projects.clone(), finished.sure),
+                        );
+                        if let Some(offer) = offer(&case, places, &act) {
                             practices.offer(offer);
                         }
                     }
@@ -385,12 +412,29 @@ mod tests {
             asked.push(target.name.clone());
             Ok("Handed".to_owned())
         };
-        let outcome = settle(looked, case, verdict, "volee", &mut hand);
+        let outcome = settle_when(false, looked, case, verdict, "volee", &mut hand);
         (outcome, asked)
     }
 
     fn sure() -> Case {
         case(vec![target("returns", Some(Sure::Holds(1)))])
+    }
+
+    /// In this version a hand over is only proposed (`ONLY_ON_A_YES`): under
+    /// "volee looks after it", even for the clean and sure case, nothing is
+    /// done alone, nothing is written, and the person is asked.
+    #[test]
+    fn while_a_yes_is_needed_look_after_proposes_and_never_hands_over_alone() {
+        // The day the trial passes, this test goes with the line.
+        let mut asked = 0;
+        let mut hand = |_: &Target| {
+            asked += 1;
+            Ok(String::new())
+        };
+        let mut looked = Looked::default();
+        let came = settle(&mut looked, &sure(), Verdict::Do, "volee", &mut hand);
+        assert_eq!((came, asked), (Came::Offer, 0));
+        assert!(looked.told.is_empty());
     }
 
     #[test]
@@ -452,12 +496,12 @@ mod tests {
         let mut looked = Looked::default();
         let mut hand =
             |_: &Target| Err("wren works: an agent is handed over only at rest".to_owned());
-        let came = settle(&mut looked, &sure(), Verdict::Do, "volee", &mut hand);
+        let came = settle_when(false, &mut looked, &sure(), Verdict::Do, "volee", &mut hand);
         assert!(
             matches!(&came, Came::Kept(said) if said.contains("wren works")),
             "{came:?}"
         );
-        let came = settle(&mut looked, &sure(), Verdict::Do, "volee", &mut hand);
+        let came = settle_when(false, &mut looked, &sure(), Verdict::Do, "volee", &mut hand);
         assert_eq!(came, Came::Told);
     }
 
@@ -468,8 +512,11 @@ mod tests {
         let mut unknown = sure();
         unknown.project = None;
         let always = Scope::Mission("refunds".to_owned());
-        let offer = offer(&unknown, always.clone(), &act).unwrap();
+        let projects = (vec!["shop".to_owned(), "docs".to_owned()], false);
+        let offer = offer(&unknown, (always.clone(), projects.clone()), &act).unwrap();
         assert_eq!(offer.always, always);
+        // And it is judged with the projects of the mission, as the round asked.
+        assert_eq!(offer.projects, Some(projects));
         assert!(offer.yes.is_some());
     }
 

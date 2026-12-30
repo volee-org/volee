@@ -13,16 +13,10 @@ The person then writes to it: the agent reads once who asked, and either deliver
 there itself, by a merge and `volee deliver`, or is refused that merge (the auto mode of Claude
 Code may), works around nothing, and volee shows that this work waits for the person, who
 merges it. Both are the normal case, and the run says which it was. With `look_after` a third mission commits:
-two missions could take it and nothing says which, so nothing is done and the Journal says
-why, once; an action the person asks in one of them has its name as a word, which proves
-nothing: the Journal quotes it and nothing is done; an open action of theirs names its
-action by its number, and then the work is only on this machine: nothing is done, and the
-Journal says that too; once the person pushed its
-branch, volee hands the agent over by itself and the Journal says the way back. That way
-back is taken, and volee does not do it again. Judged by git, the Journal and
-`volee mission show --json`.
-
-    python3 journeys/practice_hand_over.py
+in this version a hand over is done only on a yes, so volee proposes there too; even once
+one mission is sure (an open action of the person names its action by its number) and the
+work is pushed, nobody is handed over by itself. The person then does it by the command,
+and takes it back: the commit never moved.
 """
 import json
 import os
@@ -227,61 +221,46 @@ def run(j):
     mission(ui, exchanges, commits(exchanges, "notes.txt", "swaps"))
     work = git("rev-parse", "mission/" + exchanges)
     count = len(journal())
-    j.check("look_after, two missions could take it: nothing is done, and the Journal says why",
-            j.wait(lambda: said("nothing changed", "could each take it"), 300, 2), journal())
+    # In this version a hand over is done only on a yes: look after proposes too.
+    j.check("look_after, two missions could take it: an advice says so, and names the command",
+            ui.sees("advice:", "ends", timeout=300), ui.screen()[:600])
+    ui.show("hand_over = look_after, the advice")
     j.check("no action was added anywhere",
             len(given(returns)) == 1 and not given(refunds), C.card(j, returns))
-    lines = len(journal())
-    j.still(lambda: len(journal()) != lines, quiet=45, timeout=50)
-    j.check("and the same reason is written once", len(journal()) == lines == count + 1,
-            journal())
-    # A word proves nothing: an action the person asks there with the name of the mission in
-    # its words leaves it a candidate among two.
-    word = j.volee("mission", "ask", returns,
-                   "Say in one line whether cart.txt has a line cherries, for {}. Read only, "
-                   "change nothing, propose no next step.".format(exchanges))
-    j.require("the person asks an action with the name as a word", word.returncode == 0,
-              word.stdout + word.stderr)
-    j.check("a word of the person makes no mission sure: the Journal quotes it, nothing is done",
-            j.wait(lambda: said("nothing changed", "nothing proves it", "a word proves nothing"),
-                   150, 2), journal())
-    j.check("no action was added for it", len(given(returns)) == 1, C.card(j, returns))
-    # An open action of the person that names an action of the mission: that one is sure. It
-    # is long on purpose: it is a fact only while it is open.
+    # The very case volee would do alone: one sure mission (an open action of the person
+    # names its action by its number), everything committed and pushed. It is long on
+    # purpose: it is a fact only while it is open.
     asked = j.volee("mission", "ask", returns,
                     "For {}/1: run the command `sleep 110` once, then the command `sleep 110` "
                     "once more, then say in one line whether cart.txt has a line cherries. Read "
                     "only, change nothing, propose no next step.".format(exchanges))
     j.require("the person asks an action that names its action", asked.returncode == 0,
               asked.stdout + asked.stderr)
-    j.check("sure now, and only on this machine: nothing is done, and the Journal says so",
-            j.wait(lambda: said("nothing changed", "only what is pushed"), 150, 2), journal())
-    j.say("remote branches: {}".format(git("branch", "-r")))
-    j.check("still no hand over", len(given(returns)) == 1 and not said("Handed", exchanges),
-            journal())
-    # The person pushes its branch: the clean case.
     git("push", "-q", "origin", "mission/" + exchanges)
     before = refs()
-    j.check("pushed: volee hands the agent over by itself",
-            j.wait(lambda: len(given(returns)) == 2, 150, 2), journal())
-    by_itself = [line for automatic, line in journal()
-                 if automatic and "Handed" in line and exchanges in line]
-    j.check("the Journal says it was by itself, why that mission, and the way back",
-            by_itself and "--back" in by_itself[-1] and "which you asked and is still open" in by_itself[-1],
-            journal())
-    j.say("Journal: {}".format(by_itself))
+    dry = j.volee("mission", "handover", exchanges, "--dry-run")
+    j.check("that mission is sure now, by the open action of the person",
+            j.wait(lambda: "is still open" in j.volee("mission", "handover", exchanges,
+                                                      "--dry-run").stdout, 60, 2),
+            dry.stdout + dry.stderr)
+    j.still(lambda: len(given(returns)) != 1, quiet=75, timeout=80)
+    j.check("sure, clean and pushed: volee still hands nobody over by itself",
+            len(given(returns)) == 1 and len(journal()) == count
+            and not any(a for a, line in journal() if a and "Handed" in line), journal())
+    j.check("and the advice is still there, for the person to answer",
+            ui.sees("advice:", timeout=30), ui.screen()[:600])
+    # The person does it, by the command, and takes it back.
+    done = j.volee("mission", "handover", exchanges)
+    j.check("the person hands it over: to the sure mission",
+            done.returncode == 0 and "is still open" in done.stdout, done.stdout + done.stderr)
+    j.check("it has an action there", j.wait(lambda: len(given(returns)) == 2, 30, 1),
+            C.card(j, returns))
     j.check("not one ref of the repository moved", refs() == before, refs())
-    ui.show("hand_over = look_after, handed over by itself")
-    # The way back.
     back = j.volee("mission", "handover", exchanges, "--back")
     j.check("--back: it is a worker of its own mission again",
             back.returncode == 0 and "again" in back.stdout, back.stdout + back.stderr)
     j.check("its action there is gone", j.wait(lambda: len(given(returns)) == 1, 30, 1),
             C.card(j, returns))
-    j.still(lambda: len(given(returns)) != 1, quiet=45, timeout=50)
-    j.check("and volee does not hand it over again by itself",
-            len(given(returns)) == 1 and len(by_itself) == 1
-            and len([1 for a, line in journal() if a and "Handed" in line]) == 1, journal())
     j.check("its commit is where it was, and nowhere else",
             git("rev-parse", "mission/" + exchanges) == work
             and not holds(work, "mission/" + returns))
