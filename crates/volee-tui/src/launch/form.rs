@@ -186,7 +186,12 @@ impl Form {
             };
         }
         // "never" for this practice, or the person's key: their own default.
-        let follows = !self.own && self.around.follows_the_words(&self.place());
+        let projects = self.projects();
+        let place = volee_core::practice::Place {
+            project: projects.project(),
+            mission: self.joins(),
+        };
+        let follows = !self.own && self.around.follows_the_words(&place);
         let choice = self.choice_of_words().filter(|_| follows);
         let lead = self.kind == Kind::Lead;
         if !follows && !lead {
@@ -208,29 +213,41 @@ impl Form {
         }
     }
 
-    /// The project and the mission the launch is in, as far as the form says.
-    fn place(&self) -> volee_core::practice::Place<'_> {
-        let project = match self.kind {
-            Kind::Worker => self.repo.and_then(|at| self.repos.get(at)),
-            Kind::Mission | Kind::Lead => None,
-        };
-        let mission = self.under.checked_sub(1).and_then(|at| {
+    /// The projects of this launch, for the setting: the repository of a worker,
+    /// every ticked one of a mission, none for a lead.
+    fn projects(&self) -> advice::Projects {
+        match self.kind {
+            Kind::Worker => {
+                let chosen = self.repo.and_then(|at| self.repos.get(at));
+                advice::Projects::of(chosen.into_iter().map(|repo| Some(repo.name.as_str())))
+            }
+            Kind::Mission => {
+                let ticked = self.repos.iter().zip(&self.ticked);
+                let ticked = ticked.filter(|(_, ticked)| **ticked);
+                advice::Projects::of(ticked.map(|(repo, _)| Some(repo.name.as_str())))
+            }
+            Kind::Lead => advice::Projects::default_none(),
+        }
+    }
+
+    /// The mission a worker joins.
+    fn joins(&self) -> Option<&str> {
+        self.under.checked_sub(1).and_then(|at| {
             let missions = &self.parents.missions;
             (self.kind == Kind::Worker)
                 .then(|| missions.get(at).map(|(name, _)| name.as_str()))
                 .flatten()
-        });
-        volee_core::practice::Place {
-            project: volee_core::practice::Project::or_everything(
-                project.map(|repo| repo.name.as_str()),
-            ),
-            mission,
-        }
+        })
     }
 
     /// Whether the model and the effort shown are what the words propose.
     pub(crate) fn follows_the_words(&self) -> bool {
-        !self.own && self.kind != Kind::Lead && self.around.follows_the_words(&self.place())
+        let projects = self.projects();
+        let place = volee_core::practice::Place {
+            project: projects.project(),
+            mission: self.joins(),
+        };
+        !self.own && self.kind != Kind::Lead && self.around.follows_the_words(&place)
     }
 
     /// Takes what the words say of the facts around the launch, once it is
@@ -244,17 +261,14 @@ impl Form {
     pub(crate) fn advice(&self) -> Vec<Advice> {
         let request = self.request();
         let repos: Vec<PathBuf> = request.repos.iter().map(|r| r.path.clone()).collect();
-        let place = self.place();
+        let projects = self.projects();
         let starts = usize::from(self.kind != Kind::Lead && !repos.is_empty());
         advice::advice(
             &advice::Launch {
                 task: &self.task,
                 repos: &repos,
-                project: match place.project {
-                    volee_core::practice::Project::Named(name) => Some(name),
-                    _ => None,
-                },
-                mission: place.mission,
+                project: projects.project(),
+                mission: self.joins(),
                 starts,
             },
             &self.around,

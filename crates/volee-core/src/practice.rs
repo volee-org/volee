@@ -289,8 +289,10 @@ impl<'a> Project<'a> {
         name.map_or(Self::NotSure(&[]), Self::Named)
     }
 
-    /// As it was asked before this rule: `None` is "everything". For what is
-    /// truly about no project, and for a caller that was not looked at yet.
+    /// `None` is "everything": only for what is truly about no project (a lead
+    /// in no repository, a screen that shows what is chosen, a call that names
+    /// its own place). Whoever asks about an agent or a mission uses
+    /// [`Self::of`] or [`Self::among`].
     pub fn or_everything(name: Option<&'a str>) -> Self {
         name.map_or(Self::Everything, Self::Named)
     }

@@ -233,6 +233,7 @@ impl Practices {
                 (Some((names, true)), ..) => volee_core::practice::Project::among(names),
                 (Some((names, false)), ..) => volee_core::practice::Project::NotSure(names),
                 (None, None, Some(_)) => volee_core::practice::Project::NotSure(&[]),
+                // In no mission and no project: an advice about everything.
                 (None, project, _) => volee_core::practice::Project::or_everything(project),
             };
             let place = Place {

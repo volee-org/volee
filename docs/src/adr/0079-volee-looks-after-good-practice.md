@@ -541,7 +541,8 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   the release workflow did after; no agent of it works, asks, holds a permission, seems to wait (a
   guess counts here: closing would answer it for the person), was interrupted, has a
   message on its way or a report on its agents it did not read; it was not given a
-  coordinator that nobody sees yet (ADR 0084), which also counts as a change of it; and nothing changed in it for `close_after`, counted from the last
+  coordinator that nobody sees yet (ADR 0084), which also counts as a change of it (one that
+  came and is gone keeps it open too, and the person is told how to take it back); and nothing changed in it for `close_after`, counted from the last
   change of anything: an action, the state of an agent, a message of the person. The
   second is the plan of the close itself, with its proofs (ADRs 0006 and 0035), read by
   the close right before it acts (ADR 0083).
@@ -731,6 +732,10 @@ by this record: they are named so that the trial can try them.
   actions of that mission while the runs are that many: that yes ends with them, when
   they are fewer or can no longer be counted. `look_after`, set apart by its
   name: the hold, as above. A general position never holds: under it, it is proposed.
+  The setting is asked for the projects the mission holds, as its close reads them
+  (5.14): among several the most careful holds, and where one is not known nothing is
+  held by itself, it is proposed at most. "Always" on the advice is for the project when
+  there is exactly one and it is sure, else for the mission, never for everything.
 - The brief of a worker says, at every position: test only what you touch as you work,
   and run all the tests once, when all is committed. It treats the cause, since the
   whole runs are where the wait is.

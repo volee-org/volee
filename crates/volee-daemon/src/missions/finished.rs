@@ -89,6 +89,9 @@ pub(crate) enum NotYet {
     Unread(String),
     /// It was given a coordinator (ADR 0084), which is not seen yet.
     Awaited,
+    /// Its coordinator came and is gone, and nobody took it back: what would
+    /// be finished without that, for the person to be told.
+    Gone(Box<Finished>),
     /// Something changed in it less than `close_after` ago: this many
     /// milliseconds are left.
     Recent(i64),
@@ -108,6 +111,11 @@ impl NotYet {
             Self::Written(name) => format!("a message for {name} is on its way"),
             Self::Unread(name) => format!("{name} did not read a report on its agents yet"),
             Self::Awaited => "its coordinator was asked for and is not seen yet".to_owned(),
+            Self::Gone(mission) => format!(
+                "its coordinator is gone: take it back with `volee mission coordinate {} --back`, \
+                 or start it again",
+                mission.name
+            ),
             Self::Recent(left) => format!(
                 "something changed in it a moment ago: {} s more of quiet",
                 left / 1000
@@ -151,16 +159,6 @@ pub(crate) fn judge(
         return Err(NotYet::Holds(line));
     }
     let agents = parts(snapshot, &mission.name);
-    // Given a coordinator that nobody sees yet (ADR 0084): it is on its way.
-    let coordinates = |agent: &UiAgent| {
-        agent.place == Place::Mission
-            && agent.mission.as_ref() == Some(&mission.name)
-            && agent.alive
-            && agent.ended.is_none()
-    };
-    if mission.grew_at.is_some() && !snapshot.agents.iter().any(coordinates) {
-        return Err(NotYet::Awaited);
-    }
     for agent in &agents {
         let session = &agent.session_id;
         let asks = (snapshot.decisions.iter()).any(|card| card.session_id == *session)
@@ -198,7 +196,7 @@ pub(crate) fn judge(
         return Err(NotYet::Recent(after - (now - since)));
     }
     let (projects, sure) = projects_of(mission, snapshot);
-    Ok(Finished {
+    let finished = Finished {
         name: mission.name.clone(),
         called: (mission.shown.clone()).unwrap_or_else(|| mission.name.clone()),
         projects,
@@ -217,14 +215,27 @@ pub(crate) fn judge(
             .collect(),
         since,
         proposed,
-    })
+    };
+    // Given a coordinator (ADR 0084) that nobody sees: it is on its way, or it
+    // came and is gone. Either way the mission stays open; the second is said.
+    let above = |agent: &&UiAgent| {
+        agent.place == Place::Mission && agent.mission.as_ref() == Some(&mission.name)
+    };
+    let mut given = snapshot.agents.iter().filter(above);
+    if mission.grew_at.is_some() && !given.clone().any(|a| a.alive && a.ended.is_none()) {
+        return Err(match given.next() {
+            Some(_) => NotYet::Gone(Box::new(finished)),
+            None => NotYet::Awaited,
+        });
+    }
+    Ok(finished)
 }
 
 /// The projects of `mission` and whether they are all known. They come from
 /// what the mission holds, not from who is left in it: every agent listed in it,
 /// alive or ended, and each repository it has a branch in, named by an agent
 /// that works under that repository. A repository nobody names is not guessed.
-fn projects_of(mission: &MissionCard, snapshot: &Snapshot) -> (Vec<String>, bool) {
+pub(crate) fn projects_of(mission: &MissionCard, snapshot: &Snapshot) -> (Vec<String>, bool) {
     let of_it = |agent: &&UiAgent| {
         let name = Some(&mission.name);
         agent.mission.as_ref() == name || agent.left_by.as_ref() == name
@@ -535,8 +546,30 @@ mod tests {
         let mut other = agent("d");
         other.place = Place::Mission;
         other.mission = Some("orders".to_owned());
-        let seen = world(vec![agent("a"), gone, other]);
+        let seen = world(vec![agent("a"), other.clone()]);
         assert_eq!(judged(&grown, &seen), Err(NotYet::Awaited));
+        // It came and is gone: still not finished, and the words say what is
+        // true and what to do, with what would be closed.
+        let seen = world(vec![agent("a"), gone, other]);
+        let Err(NotYet::Gone(left)) = judged(&grown, &seen) else {
+            panic!("{:?}", judged(&grown, &seen));
+        };
+        assert_eq!((left.name.as_str(), left.rested.len()), ("refunds", 1));
+        let says = NotYet::Gone(left).says();
+        assert!(says.contains("its coordinator is gone"), "{says}");
+        assert!(
+            says.contains("volee mission coordinate refunds --back"),
+            "{says}"
+        );
+        // While anything else keeps it open, that is what is said.
+        let mut undone = grown.clone();
+        undone.actions[1].state = Step::Next;
+        let mut gone = agent("c");
+        gone.place = Place::Mission;
+        gone.ended = Some(volee_proto::ui::Ended::ByThePerson);
+        let seen = world(vec![agent("a"), gone]);
+        assert!(matches!(judged(&undone, &seen), Err(NotYet::Undone(_))));
+        assert!(matches!(judged(&grown, &seen), Err(NotYet::Gone(_))));
         // It is seen: the mission is judged as any coordinated one, and giving it
         // a coordinator was a change of it.
         let mut coordinator = agent("c");

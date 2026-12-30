@@ -29,13 +29,14 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use tokio::sync::watch;
-use volee_core::practice::{OLD_GUESSED_WAITS, Part, Place, Scope, Subject, Verdict, find};
+use volee_core::practice::{OLD_GUESSED_WAITS, Part, Subject, Verdict, find};
 use volee_proto::ui::Snapshot;
 
 use crate::actions::Actions;
 use crate::acts::now_ms;
 use crate::missions::finished::CLOSE_AFTER_MS;
 use crate::practice::Offer;
+use crate::practice::stands::Stands;
 use crate::server::Shared;
 use crate::support::blocking;
 use crate::waits::old::{self, GUESSED_WAIT_OLD_MS, Old};
@@ -191,12 +192,11 @@ fn old_guesses(
         let Some(Ok(old)) = old::judge(agent, brought, now, value) else {
             continue;
         };
-        let place = Place {
-            project: volee_core::practice::Project::or_everything(old.project.as_deref()),
-            mission: old.mission.as_deref(),
-        };
+        // An agent volee cannot place is never looked after by itself.
+        let stands = Stands::of(old.project.as_deref(), old.mission.as_deref());
         let subject = Subject::Agent(old.session.clone());
-        let verdict = (practices.stance(practice, Part::Act, &place, Some(&subject))).verdict;
+        let stance = practices.stance(practice, Part::Act, &stands.place(), Some(&subject));
+        let verdict = stance.verdict;
         found.push((old, verdict));
     }
     found
@@ -251,6 +251,7 @@ impl Service {
     }
 
     fn offer(&self, old: &Old, now: i64) -> Offer {
+        let stands = Stands::of(old.project.as_deref(), old.mission.as_deref());
         let (shared, wait) = (Arc::clone(&self.shared), old.clone());
         let value = self.values.guessed_wait_old_ms;
         let lasted = old::lasted(now - old.since);
@@ -264,7 +265,7 @@ impl Service {
             agent: None,
             project: old.project.clone(),
             mission: old.mission.clone(),
-            projects: None,
+            projects: stands.unsure(),
             seen: format!("{} seems to wait for you for {lasted}", old.name),
             why: format!(
                 "volee only guessed it from its last words, more than {} ago, and it still \
@@ -276,7 +277,7 @@ impl Service {
                 "sets this wait aside: nothing is sent, nobody is stopped".to_owned(),
                 Arc::new(move || forget(&shared, &wait, value)),
             )),
-            always: old.project.clone().map_or(Scope::All, Scope::Project),
+            always: stands.always(),
         }
     }
 }
@@ -299,6 +300,8 @@ mod tests {
         let waits = |session: &str, declared| UiAgent {
             session_id: session.to_owned(),
             name: Some(session.to_owned()),
+            // One whose project volee cannot name is `lost`.
+            repo: (session != "lost").then(|| "shop".to_owned()),
             alive: true,
             waits_for_person: Some(WaitsForPerson {
                 since: now - 30 * HOUR,
@@ -308,7 +311,11 @@ mod tests {
             ..UiAgent::default()
         };
         let snapshot = Snapshot {
-            agents: vec![waits("guess", false), waits("said", true)],
+            agents: vec![
+                waits("guess", false),
+                waits("said", true),
+                waits("lost", false),
+            ],
             ..Snapshot::default()
         };
         let back = std::collections::BTreeMap::new();
@@ -320,7 +327,16 @@ mod tests {
 
     #[test]
     fn an_old_guess_is_set_aside_only_where_the_person_chose_that_volee_does() {
-        let guess = |verdict| vec![("guess".to_owned(), verdict)];
+        // An agent in a project volee does not know is never looked after by
+        // itself: proposed at most.
+        let guess = |verdict| {
+            let lost = if verdict == Verdict::Do {
+                Verdict::Propose
+            } else {
+                verdict
+            };
+            vec![("guess".to_owned(), verdict), ("lost".to_owned(), lost)]
+        };
         // Nobody answered, and never: every wait stays where it is.
         assert_eq!(round_under("return {}"), guess(Verdict::Nothing));
         assert_eq!(
