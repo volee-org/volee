@@ -75,6 +75,7 @@ when, an agent, a state and, in the end, a result.
 | `next` | It waits. Either somebody **asked** for it, or an agent of the mission **proposed** it |
 | `doing` | Its agent has it. An agent does one at a time |
 | `done` | The agent said so with `volee done`, and what came of it |
+| `stuck` | The agent said, with `volee done --stuck`, that two tries failed: it is not done, and its lines say what it tried and saw. The sheet of the mission marks it `!` |
 
 - **What was asked starts when the agent is free**, by itself: it reaches the
   agent like [a message](interface.md#writing-to-an-agent).

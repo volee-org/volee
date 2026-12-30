@@ -15,7 +15,7 @@ expression: "screen(&mut app, width, height)"
 ┃║    agents at once               nothing                        not chosen  ║┃
 ┃║    two agents on one file       always                  protects the work  ║┃
 ┃║    instructions too long        nothing                        not chosen  ║┃
-┃║──────────────────────────────────────────────────────────────── ▾ 6 more ──║┃
+┃║──────────────────────────────────────────────────────────────── ▾ 7 more ──║┃
 ┃║  Not chosen yet: volee does and says nothing new until you choose.         ║┃
 ┃║                                                                            ║┃
 ┃║                                                                            ║┃

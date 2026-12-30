@@ -52,7 +52,12 @@ where
     }
 }
 
-pub(crate) async fn done(result: String, next: Vec<String>, action: Option<String>) -> Result<()> {
+pub(crate) async fn done(
+    result: String,
+    next: Vec<String>,
+    action: Option<String>,
+    stuck: bool,
+) -> Result<()> {
     let action = action.as_deref().map(action_named).transpose()?;
     let client = connect_or_start().await?;
     let params = DoneParams {
@@ -60,6 +65,7 @@ pub(crate) async fn done(result: String, next: Vec<String>, action: Option<Strin
         next,
         action,
         by: by(),
+        stuck,
     };
     said(client.call::<MissionDone>(params).await?).await
 }
@@ -179,6 +185,7 @@ fn row(action: &Action, agents: &[UiAgent]) -> [String; 4] {
         Origin::Proposed => "proposed",
     };
     let state = match action.state {
+        Step::Done if action.stuck => "stuck",
         Step::Done => "done",
         Step::Doing if action.silent_at.is_some() => "doing, no result yet",
         Step::Doing => "doing",

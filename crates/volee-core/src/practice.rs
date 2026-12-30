@@ -121,6 +121,10 @@ pub const AUTO_MERGE: &str = "auto_merge";
 /// Guessed waits that grew old are set aside.
 pub const OLD_GUESSED_WAITS: &str = "old_guessed_waits";
 
+/// An agent that says it is stuck after two failed tries: a fresh one is
+/// proposed, with what was learnt.
+pub const STUCK_AGENT: &str = "stuck_agent";
+
 /// Every practice, in the order of ADR 0079, section 5.
 pub const PRACTICES: &[Practice] = &[
     practice(HEAVY_SESSION, Class::OnByDefault, true),
@@ -136,6 +140,7 @@ pub const PRACTICES: &[Practice] = &[
     practice(COORDINATOR_WORTH, Class::Advised, true),
     practice(AUTO_MERGE, Class::Advised, true),
     practice(OLD_GUESSED_WAITS, Class::OnByDefault, false),
+    practice(STUCK_AGENT, Class::Advised, true),
 ];
 
 /// The practice named `name`.

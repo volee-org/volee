@@ -181,6 +181,11 @@ enum Command {
         /// or when it is not your own.
         #[arg(long, value_name = "ACTION")]
         action: Option<String>,
+        /// You are stuck on it after two failed tries: the words are what you
+        /// tried and what you saw, in a few lines. The action is marked stuck,
+        /// not done, and a fresh agent may be proposed with your lines.
+        #[arg(long)]
+        stuck: bool,
     },
     /// Say what is wrong in a repository, for its next version: it goes in the open
     /// mission of that version, or opens it with one agent. In a repository whose
@@ -1313,7 +1318,8 @@ fn async_main(command: Command) -> ExitCode {
                 result,
                 next,
                 action,
-            } => cmd::work::done(result, next, action).await,
+                stuck,
+            } => cmd::work::done(result, next, action, stuck).await,
             Command::Answer {
                 agent,
                 question,

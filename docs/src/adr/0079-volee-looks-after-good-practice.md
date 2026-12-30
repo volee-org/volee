@@ -541,6 +541,32 @@ by this record: they are named so that the trial can try them.
   stands behind it, and only where the fact is read: the window in force for the first,
   one-hour writes in a subagent's transcript for the second.
 
+**5.14 An agent that is stuck (`stuck_agent`).**
+- Page: "If you've corrected Claude more than twice on the same issue in one session, the
+  context is cluttered with failed approaches", and a fresh session "almost always
+  outperforms a long session with accumulated corrections"
+  (<https://code.claude.com/docs/en/best-practices>).
+- Fact: the agent says it, and nothing else does. The brief of a worker tells it, at
+  every position of the setting, to stop after two failed tries on the same problem and
+  to say `volee done --stuck "<what you tried, what you saw>"`. Its last words are never
+  read for this (ADR 0065), and volee counts no tries. Only the agent that does the action
+  says it of that action; its words are kept with the action, six lines at most, and the
+  answer says when they were cut.
+- What it changes: the action is marked stuck, not done, where an action is shown, and
+  the report to the agent above says so and carries the lines.
+- Lever: a proposed action (ADR 0061) added to the mission, whose words are the action
+  that was not done and the lines of the agent, each with who wrote it. It is marked for a
+  fresh agent: none that was already in the mission takes it. It starts as any proposed
+  action, when the person or the lead above starts it, and the client then launches the
+  new worker (ADR 0015 is unchanged). The daemon starts nobody, and the agent that was
+  stuck is never stopped: it is free for another action.
+- The setting decides. `never`: the action is marked, and nothing is proposed. `propose`:
+  an advice of section 4, said when that agent rests, whose yes adds the proposed action.
+  `look_after`, set apart by its name: the proposed action is added without the advice,
+  and the Journal says it with how to undo it (drop that action). A general `look_after`
+  proposes, as for every advised practice.
+- Class: **advised**.
+
 ### 6. What is left to Claude Code, and what only volee sees
 
 Claude Code already advises inside one session, with a key to apply it: `/usage` lists
@@ -572,6 +598,7 @@ to a fresh one; the briefs volee itself adds; and every session nobody is lookin
 | 5.11 a coordinator for one worker | yes | volee's own |
 | 5.13 old guessed waits | yes | the guess is read from hooks of Claude Code (ADR 0065) |
 | 5.12 two settings (proposed) | no | Claude Code only: its setting names |
+| 5.14 an agent that is stuck | yes | volee's own: the agent says it with a command |
 
 Each agent module (ADR 0022) says which facts it can give. A program that gives no measure
 gets no advice: volee does not guess a size from a word count, nor a quota from a clock.

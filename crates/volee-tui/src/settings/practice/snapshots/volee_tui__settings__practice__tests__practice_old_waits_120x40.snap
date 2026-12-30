@@ -25,10 +25,10 @@ expression: "screen(&mut app, width, height)"
 │     ║    a coordinator for one wor…   proposes         everything │ and what an agent said itself with `volee  ║min  ┃
 │     ║    automatic merge              proposes         everything │ waits` never leave by themselves. Nothing  ║min  ┃
 │     ║  ▸ old guessed waits          ‹ does it ›        everything │ is sent and nobody is stopped. `volee      ║n ─╮ ┃
-│     ║                                                             │ waits --back <agent>` shows it again, and  ║   │ ┃
-╰─ ? k║  NO LONGER SAID ─────────────────────────────────────────── │ so does the agent when it says it again.   ║   │ ┃
-╭─ api║    a heavy session              builder       refused twice │                                            ║   │ ┃
-│ ◉ pe║                                                             │                                            ║   │ ┃
+│     ║    an agent that is stuck       proposes         everything │ waits --back <agent>` shows it again, and  ║   │ ┃
+╰─ ? k║                                                             │ so does the agent when it says it again.   ║   │ ┃
+╭─ api║  NO LONGER SAID ─────────────────────────────────────────── │                                            ║   │ ┃
+│ ◉ pe║    a heavy session              builder       refused twice │                                            ║   │ ┃
 │ Wait║                                                             │                                            ║───╯ ┃
 │ its ║                                                             │                                            ║n ─╮ ┃
 │ repo║                                                             │                                            ║   │ ┃

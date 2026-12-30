@@ -12,10 +12,10 @@ pub(super) fn action_words(worker: &LaunchRecord, volee: &str) -> String {
          Your task is one action of a mission. When it is done, say so, then end your turn:\n\
          \x20 {volee} done \"<what came of it, in a few lines>\"{which} --next \"<a step you \
          propose>\"\n\
-         `--next` is for what you saw and did not do, one goal in one line each time; leave it out \
-         when there is nothing. The person sees it in volee and starts it there: never start it \
+         `--next`: what you saw and did not do, one goal in one line each, or none. The person sees it in volee and starts it there: never start it \
          yourself, and do not ask for it. volee gives you the next action when there is one, with \
-         its number, so wait for none. Stuck, or waiting for somebody, is not done.\n"
+         its number, so wait for none. Waiting for somebody is not done. Stuck after two tries:\n\
+         \x20 {volee} done --stuck \"<what you tried, what you saw>\"{which}\n"
     )
 }
 
