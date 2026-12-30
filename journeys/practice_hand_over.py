@@ -143,7 +143,7 @@ def run(j):
             not given(returns) and not journal() and refs() == before)
     ui.keys("!")
     j.check("!: the window says what the yes does, and that no commit moves",
-            ui.sees("hands", "No commit", "stays open", timeout=15), ui.screen())
+            ui.sees("hands", "commit moves", "stays open", timeout=15), ui.screen())
     ui.show("the advice")
     ui.keys("y")
     j.check("y: the agent has an action in the other mission, in its hands",

@@ -93,6 +93,7 @@ fn mission_of(snapshot: &Snapshot, id: &str) -> Option<String> {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[allow(clippy::too_many_lines)] // one story, from the hand over to the delivery
 async fn an_agent_and_its_commits_go_to_another_mission_and_no_commit_moves() {
     let world = start().await;
     let (pid, folder) = cart_and_web(&world).await;
@@ -114,16 +115,16 @@ async fn an_agent_and_its_commits_go_to_another_mission_and_no_commit_moves() {
         dry_run: true,
         ..HandOverParams::default()
     };
-    let would = world.client.call::<MissionHandOver>(params).await.unwrap();
+    let dry = world.client.call::<MissionHandOver>(params).await.unwrap();
     assert!(
-        would.ok && would.message.starts_with("Would hand web over to pay"),
-        "{would:?}"
+        dry.ok && dry.message.starts_with("Would hand web over to pay"),
+        "{dry:?}"
     );
     assert!(
-        would.message.contains("the only other open mission"),
-        "{would:?}"
+        dry.message.contains("the only other open mission"),
+        "{dry:?}"
     );
-    assert!(would.message.contains("only on this machine"), "{would:?}");
+    assert!(dry.message.contains("only on this machine"), "{dry:?}");
     let now = world.snapshot(|_| true).await;
     assert_eq!(mission_of(&now, "web").as_deref(), Some("cart"));
 
@@ -194,8 +195,8 @@ async fn an_agent_and_its_commits_go_to_another_mission_and_no_commit_moves() {
         delivered.ok && delivered.message.contains("Delivered into mission/pay"),
         "{delivered:?}"
     );
-    let head = git(&folder, &["rev-parse", "HEAD"]);
-    assert_eq!(git(&pay, &["rev-parse", "HEAD"]), head);
+    let tip_now = git(&folder, &["rev-parse", "HEAD"]);
+    assert_eq!(git(&pay, &["rev-parse", "HEAD"]), tip_now);
     // The commit it held is the same one, in the branch of the other mission.
     git(
         &world.repo,
@@ -392,9 +393,9 @@ async fn the_agent_in_the_folder_of_its_mission_goes_with_the_whole_branch() {
     // The close of the mission it left has nobody of it to stop, and the one it
     // joined is not finished while its action there is not done.
     let now = world.snapshot(|_| true).await;
-    assert!(volee_proto::mission::parts(&now, "cart").is_empty());
+    assert_eq!(volee_proto::mission::parts(&now, "cart").len(), 0);
     let pay = world.mission("pay", |m| m.actions.len() == 2).await;
-    assert!(!volee_proto::work::undone(&pay.actions, true).is_empty());
+    assert_ne!(volee_proto::work::undone(&pay.actions, true).len(), 0);
     // Nobody else is given the folder it works in.
     let next = LaunchRecord {
         mission: Some("cart".to_owned()),
@@ -413,4 +414,54 @@ async fn the_agent_in_the_folder_of_its_mission_goes_with_the_whole_branch() {
         &["merge-base", "--is-ancestor", &tip, "mission/pay"],
     );
     assert_eq!(git(&world.repo, &["rev-parse", "mission/cart"]).trim(), tip);
+}
+
+/// The advice and its yes, and what volee does alone. Run with the delay of a
+/// finished mission lowered by the environment of the daemon, as the journey
+/// does: `VOLEE_CLOSE_AFTER_SECS=1 cargo test ... -- --ignored the_advice`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs VOLEE_CLOSE_AFTER_SECS=1 in the environment of the test"]
+async fn the_advice_names_the_work_and_its_yes_hands_over() {
+    let world = start().await;
+    world.practice(None, Position::Never).await;
+    let first = common::a_process();
+    world.launched("cart", None, first).await;
+    let folder = commit_in(&world, "cart").await;
+    says_done(&world, first, ("cart", 1)).await;
+    let other = common::a_process();
+    world.launched("pay", None, other).await;
+    says_done(&world, other, ("pay", 1)).await;
+    assert_eq!(world.advice(false).await, None);
+    world.practice(Some("hand_over"), Position::Propose).await;
+    let advice = world.advice(true).await.unwrap();
+    assert_eq!(advice.practice, "hand_over");
+    assert!(
+        advice
+            .seen
+            .contains("cart ends: the branch of cart has 1 commit"),
+        "{advice:?}"
+    );
+    assert!(
+        advice.why.contains("pay can take it") && advice.why.contains("stays open"),
+        "{advice:?}"
+    );
+    // It is still said a few looks later, and the yes is taken.
+    tokio::time::sleep(Duration::from_secs(8)).await;
+    let again = world.advice(true).await.unwrap();
+    assert_eq!(again.id, advice.id);
+    let answer = practice::AnswerParams {
+        id: advice.id,
+        answer: practice::Answer::Yes,
+    };
+    let did = world.client.call::<PracticeAnswer>(answer).await.unwrap();
+    assert!(
+        did.ok && did.message.contains("Handed cart over to pay"),
+        "{did:?}"
+    );
+    world.mission("pay", |m| m.actions.len() == 2).await;
+    assert_eq!(
+        git(&folder, &["rev-parse", "HEAD"]),
+        git(&world.repo, &["rev-parse", "mission/cart"])
+    );
+    assert_eq!(world.advice(false).await, None);
 }

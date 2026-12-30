@@ -181,9 +181,23 @@ impl Service {
         let now = now_ms();
         let mut seen = HashSet::new();
         let mut launches = None;
+        // What was said stays said while nothing proves it false: an agent that
+        // moved a moment ago, or that git could not be asked about, still holds
+        // its work, and the advice the person reads is not taken from under them.
+        let said = (self.handed.lock().unwrap_or_else(PoisonError::into_inner)).clone();
         for card in snapshot.missions.iter().filter(|m| m.closed_on.is_none()) {
-            if finished::judge(card, snapshot, now, self.values.close_after_ms).is_err() {
-                continue;
+            use finished::NotYet;
+            match finished::judge(card, snapshot, now, self.values.close_after_ms) {
+                Ok(_) => {}
+                Err(
+                    NotYet::Recent(_) | NotYet::Waits(_) | NotYet::Written(_) | NotYet::Holds(_),
+                ) => {
+                    let workers = parts(snapshot, &card.name);
+                    let kept = workers.iter().map(|agent| &agent.session_id);
+                    seen.extend(kept.filter(|session| said.contains(*session)).cloned());
+                    continue;
+                }
+                Err(_) => continue,
             }
             for agent in parts(snapshot, &card.name) {
                 if agent.place != Role::Worker {
@@ -207,6 +221,10 @@ impl Service {
                     Ok(case) => case,
                     Err(why) => {
                         tracing::trace!(agent = %agent.session_id, why = %why.says(), "no hand over");
+                        let passing = matches!(why, Refusal::Busy(_) | Refusal::Unreadable(_));
+                        if passing && said.contains(&agent.session_id) {
+                            seen.insert(agent.session_id.clone());
+                        }
                         continue;
                     }
                 };
@@ -364,7 +382,7 @@ mod tests {
         );
         // The mission it left may look finished: no agent of it is left to stop.
         assert!(finished::judge(&left, &snapshot, now, 10 * min).is_ok());
-        assert!(parts(&snapshot, "refunds").is_empty());
+        assert_eq!(parts(&snapshot, "refunds").len(), 0);
     }
 
     #[test]
