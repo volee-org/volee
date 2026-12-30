@@ -250,7 +250,9 @@ Some things are never done under a general position. `short_instructions` and
 lets the interface or the command that launches an agent into [a mission that
 grows](interface.md#a-mission-that-grows) start its coordinator in the same go; with no
 interface open nothing starts, and it stays a proposal. `close_finished` is done only
-where it is set apart by its name. `stuck_agent` (an agent said
+where it is set apart by its name. For a mission in several projects the most careful of them holds (a project set to
+`never` always wins), and a mission whose projects volee cannot all name is proposed at
+most. `stuck_agent` (an agent said
 [`volee done --stuck`](cli.md)) adds its proposed action without an advice only where it
 is set apart by its name; it never starts or stops anybody. `share_machine` holds the next
 action of a mission only where it is set apart by its name ([share](#share)). `auto_merge` is done only where it is set apart by
