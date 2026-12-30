@@ -6729,8 +6729,8 @@ async fn only_who_is_above_a_mission_gives_it_a_coordinator_and_takes_it_back() 
     ] {
         assert!(said.handover.contains(word), "{word}: {}", said.handover);
     }
-    let card = world.mission("cart", |m| !m.no_session).await;
-    assert!(card.grew_at.is_some());
+    let shown = world.mission("cart", |m| !m.no_session).await;
+    assert!(shown.grew_at.is_some());
     let grown = world.opened();
     assert_eq!(grown.name, "cart-coordinator");
     assert!(grown.is_unproven() && grown.cwd == world.projects);
