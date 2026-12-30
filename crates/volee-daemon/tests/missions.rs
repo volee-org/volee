@@ -58,7 +58,7 @@ use volee_store::Store;
 
 /// What the daemon answers when `ps` gave nothing in the time it has. It says to try
 /// again, and a person would: no test here proves that this machine is fast.
-const NO_PROGRAMS: &str = "the running programs could not be read";
+const NO_PROGRAMS: &str = "the running programs could not be read: the machine did not answer in 3 seconds. Nothing was changed: ask again";
 
 const TOKEN: &str = "missions-test-token";
 

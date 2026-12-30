@@ -141,7 +141,8 @@ pub(super) fn is_seen(snapshot: &Snapshot, launch: &LaunchRecord) -> bool {
 /// the background has none: only its hooks tell it ([`super::door`]).
 fn runs(launch: &LaunchRecord) -> Result<Option<u32>, String> {
     let commands = volee_mux::process::commands();
-    let commands = commands.ok_or("the running programs could not be read")?;
+    let commands = commands.ok_or(
+            "the running programs could not be read: the machine did not answer in 3 seconds. Nothing was changed: ask again")?;
     Ok(commands
         .into_iter()
         .find(|(_, command)| is_of(command, &launch.id))
