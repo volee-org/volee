@@ -472,23 +472,19 @@ fn hook_of(addr: std::net::SocketAddr, id: &str, cwd: &Path, event: &str, prompt
     )
 }
 
-/// The delays of the daemon of these tests: a tenth of the real ones, in the same
-/// order (a stop settles, a round of the missions sees it, the facts are read less
-/// often). A session is started again as slowly as ever: tests here say by hand what
-/// became of a message before the daemon finds it out.
+/// The delays of the daemon of these tests: a turn settles, the reports leave and the
+/// facts are read at a tenth of the real delays. The missions are looked at as often
+/// as ever, and a session is started again as slowly: tests here say by hand what
+/// became of a launch or of a message, before a round of the daemon finds it out.
 fn pace() -> volee_daemon::Pace {
     volee_daemon::Pace {
         settle: Duration::from_millis(600),
         group: Duration::from_millis(500),
         reports: Duration::from_secs(1),
-        missions: Duration::from_millis(500),
         facts: Duration::from_secs(1),
         ..volee_daemon::Pace::default()
     }
 }
-/// More than a stop takes to settle and a few rounds of the missions after it, at
-/// that pace: what the daemon did not do by then, it does not do by itself.
-const ROUNDS: Duration = Duration::from_secs(3);
 
 async fn start() -> World {
     start_reading(Duration::from_millis(100)).await
@@ -2653,7 +2649,7 @@ async fn told_again(world: &World, count: usize) -> String {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     // More than one round of the daemon: it is said once.
-    tokio::time::sleep(ROUNDS).await;
+    tokio::time::sleep(Duration::from_secs(6)).await;
     let mut all = told(world);
     assert_eq!(all.len(), count, "{all:#?}");
     all.pop().unwrap()
@@ -4289,7 +4285,7 @@ async fn stops(world: &World, id: &str, folder: &Path) {
 
 /// After more than one round of the daemon, the lead was not told that something failed.
 async fn nobody_is_told(world: &World) {
-    tokio::time::sleep(ROUNDS).await;
+    tokio::time::sleep(Duration::from_secs(7)).await;
     let told = told(world);
     assert!(told.is_empty(), "{told:#?}");
 }
