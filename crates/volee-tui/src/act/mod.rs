@@ -2005,6 +2005,11 @@ impl App {
                 self.act.reading = false;
                 self.act.weighing = false;
                 self.act.again = false;
+                // The read for what a closed mission left may be what failed: the
+                // next picture asks again.
+                if let Some(waiting) = self.act.closed_now.as_deref_mut() {
+                    waiting.asked = false;
+                }
                 // What was removed before that is said too.
                 let mut why = why.clone();
                 for done in [self.tidied_all(), self.cleaned_all()] {

@@ -213,10 +213,13 @@ fn closing_a_mission_says_once_who_it_left_and_where_they_are() {
     assert_eq!(report.title, "checkout is closed");
     let said = report.lines.join(" ");
     // Only the one that Worktrees has under « left by ».
+    // And only what volee knows: that its worktree stays. Why is in Worktrees.
     assert!(
-        said.contains("It left web-checkout. Its work is not proven"),
+        said.contains("It left web-checkout: its worktree stays."),
         "{said}"
     );
+    assert!(!said.contains("proven"), "{said}");
+    assert!(said.contains("says why"), "{said}");
     assert!(said.contains("W, under « left by checkout »"), "{said}");
     for (width, height) in [(80, 24), (100, 30), (190, 50)] {
         let shown = screen(&mut app, width, height);
@@ -240,6 +243,58 @@ fn closing_a_mission_says_once_who_it_left_and_where_they_are() {
         snapshot
     });
     assert_eq!(app.overlay, None);
+}
+
+/// The read of the worktrees fails: the next picture asks again, and what the
+/// mission left is still said, with the words for several.
+#[test]
+fn a_read_that_fails_is_asked_again_for_what_a_mission_left() {
+    let open = || {
+        let mut snapshot = closed();
+        let worker = worker(&mut snapshot);
+        (worker.mission, worker.left_by) = (Some("checkout".to_owned()), None);
+        snapshot.missions[0].closed_on = None;
+        snapshot
+    };
+    // Two of it stay, in the same worktree.
+    let two = || {
+        let mut snapshot = closed();
+        let mut other = worker(&mut snapshot).clone();
+        other.session_id = "api-checkout".to_owned();
+        other.name = Some("api-checkout".to_owned());
+        snapshot.agents.push(other);
+        snapshot
+    };
+    let is_read = |asks: &Option<crate::app::Effect>| {
+        matches!(
+            asks,
+            Some(crate::app::Effect::Call(crate::act::Call::Worktrees))
+        )
+    };
+    let mut app = app();
+    app.take(open());
+    assert!(is_read(&app.take(two())));
+    app.reply(crate::act::Reply::Failed(
+        "the daemon did not answer".to_owned(),
+    ));
+    app.overlay = None;
+    // Asked again at the next picture, once.
+    assert!(is_read(&app.take(two())));
+    assert!(!is_read(&app.take(two())));
+    let stays = volee_proto::act::WorktreeList {
+        rows: vec![row(&app)],
+        ..volee_proto::act::WorktreeList::default()
+    };
+    app.reply(crate::act::Reply::Worktrees(stays));
+    let Some(Overlay::Told(report)) = app.overlay.clone() else {
+        panic!("{:?}", app.overlay);
+    };
+    let said = report.lines.join(" ");
+    assert!(
+        said.contains("It left web-checkout, api-checkout: their worktrees stay."),
+        "{said}"
+    );
+    assert!(said.contains("Nothing is lost"), "{said}");
 }
 
 /// The close removed the worktree and deleted the branch as merged: the agent is
