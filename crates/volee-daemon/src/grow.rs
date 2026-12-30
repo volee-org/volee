@@ -19,6 +19,7 @@
 //!   and puts back a mission whose coordinator never came.
 
 mod handover;
+mod place;
 mod when;
 
 use std::collections::HashSet;
@@ -212,7 +213,12 @@ fn tell(shared: &Shared, session: &str, mission: &str, text: String) {
 
 /// What "volee looks after it" says of this mission: whether the client that
 /// launched an agent into it starts the coordinator in the same go.
-fn by_setting(shared: &Shared, name: &str, fact: Option<&Fact>) -> Result<(), String> {
+fn by_setting(
+    shared: &Shared,
+    projects: &place::Projects,
+    name: &str,
+    fact: Option<&Fact>,
+) -> Result<(), String> {
     let Some(fact) = fact else {
         return Err(format!(
             "nothing says that the works of the mission {name} depend on each other: no \
@@ -222,15 +228,7 @@ fn by_setting(shared: &Shared, name: &str, fact: Option<&Fact>) -> Result<(), St
     let Some(practice) = volee_core::practice::find(COORDINATOR_WORTH) else {
         return Err("this volee knows no such practice".to_owned());
     };
-    let place = Where {
-        project: volee_core::practice::Project::Everything,
-        mission: Some(name),
-    };
-    let subject = Subject::Mission(name.to_owned());
-    let stance = shared
-        .practice
-        .stance(practice, Part::Advice, &place, Some(&subject));
-    match stance.verdict {
+    match stance_of(shared, practice, projects, name).verdict {
         Verdict::Do => Ok(()),
         Verdict::Propose => Err(format!(
             "{}: a coordinator above them is proposed to the person, and none is started here",
@@ -238,6 +236,25 @@ fn by_setting(shared: &Shared, name: &str, fact: Option<&Fact>) -> Result<(), St
         )),
         Verdict::Nothing => Err("the person's setting says nothing is proposed here".to_owned()),
     }
+}
+
+/// What the person's setting says of a coordinator above the mission `name`,
+/// asked in its projects: several, the most careful holds; not all known, volee
+/// never looks after it by itself (ADR 0079).
+fn stance_of(
+    shared: &Shared,
+    practice: &volee_core::practice::Practice,
+    projects: &place::Projects,
+    name: &str,
+) -> volee_core::practice::Stance {
+    let place = Where {
+        project: projects.project(),
+        mission: Some(name),
+    };
+    let subject = Subject::Mission(name.to_owned());
+    shared
+        .practice
+        .stance(practice, Part::Advice, &place, Some(&subject))
 }
 
 fn grown(done: Result<(String, String), String>) -> Grown {
@@ -304,7 +321,12 @@ fn begin(
     when::may(&now_of(store, snapshot, record, tasks.len(), &params.name))?;
     let fact = when::fact(&name, &tasks);
     if params.by_setting {
-        by_setting(shared, &name, fact.as_ref())?;
+        by_setting(
+            shared,
+            &place::projects(record, snapshot),
+            &name,
+            fact.as_ref(),
+        )?;
     }
     let by = asker(snapshot, caller);
     let volee = crate::reports::program();
@@ -501,6 +523,58 @@ fn undo(
     Ok(message)
 }
 
+/// The advice of a coordinator above the agents of the mission `record`
+/// makes, on `fact`.
+fn advice_of(
+    snapshot: &Snapshot,
+    record: &LaunchRecord,
+    tasks: &[when::Task],
+    fact: &Fact,
+) -> crate::practice::Offer {
+    let name = record
+        .mission
+        .clone()
+        .unwrap_or_else(|| record.name.clone());
+    let card = snapshot.missions.iter().find(|card| card.name == name);
+    let about = card.map_or_else(|| name.clone(), |card| card.called().to_owned());
+    // The daemon starts no agent (ADR 0015): the interface that reads the yes
+    // starts it right after this answer, and says so when it cannot.
+    let mission = name.clone();
+    let yes: crate::practice::Act = Arc::new(move || {
+        Ok(format!(
+            "the interface that read the yes starts a fresh coordinator above its agents \
+             now, and says so when it cannot. Nobody is stopped. From a terminal: {} mission \
+             coordinate {mission}",
+            crate::reports::program()
+        ))
+    });
+    let agents: Vec<&str> = tasks.iter().map(|task| task.name.as_str()).collect();
+    let projects = place::projects(record, snapshot);
+    let always = projects.always(&name);
+    crate::practice::Offer {
+        practice: COORDINATOR_WORTH,
+        part: Part::Advice,
+        subject: Subject::Mission(name.clone()),
+        about,
+        event: format!("grows:{}:{}", record.id, fact.key()),
+        agent: None,
+        // With one project that is sure, the advice asks there; else as for a
+        // project volee does not know, which proposes at most.
+        project: projects.one().map(str::to_owned),
+        mission: Some(name),
+        seen: format!("{} agents and no coordinator: {}", tasks.len(), fact.says()),
+        why: format!(
+            "a fresh coordinator above {} says who touches what and reads their reports. \
+             It adds about a third to what two workers cost, a quarter from three, by what was \
+             measured on few missions. Nobody is stopped, and one command goes back",
+            agents.join(" and ")
+        ),
+        cost: 0,
+        yes: Some(("start a fresh coordinator above them".to_owned(), yes)),
+        always,
+    }
+}
+
 /// The look at the missions.
 struct Service {
     shared: Arc<Shared>,
@@ -569,7 +643,13 @@ impl Service {
             let tasks = tasks_of(&snapshot, &launches, &under_way, record);
             let now = now_of(&store, &snapshot, record, tasks.len(), "");
             let fact = when::may(&now).ok().and_then(|()| when::fact(name, &tasks));
-            match fact {
+            // What the board cannot ask for several projects is asked here: where
+            // the setting says nothing is proposed, nothing is offered.
+            let silent = volee_core::practice::find(COORDINATOR_WORTH).is_none_or(|practice| {
+                let projects = place::projects(record, &snapshot);
+                stance_of(&self.shared, practice, &projects, name).verdict == Verdict::Nothing
+            });
+            match fact.filter(|_| !silent) {
                 Some(fact) => self.offer(&snapshot, record, &tasks, &fact),
                 None => self.withdraw(name),
             }
@@ -585,44 +665,9 @@ impl Service {
     }
 
     fn offer(&self, snapshot: &Snapshot, record: &LaunchRecord, tasks: &[when::Task], fact: &Fact) {
-        let name = record
-            .mission
-            .clone()
-            .unwrap_or_else(|| record.name.clone());
-        let card = snapshot.missions.iter().find(|card| card.name == name);
-        let about = card.map_or_else(|| name.clone(), |card| card.called().to_owned());
-        // The daemon starts no agent (ADR 0015): the interface that reads the yes
-        // starts it right after this answer, and says so when it cannot.
-        let mission = name.clone();
-        let yes: crate::practice::Act = Arc::new(move || {
-            Ok(format!(
-                "the interface that read the yes starts a fresh coordinator above its agents \
-                 now, and says so when it cannot. Nobody is stopped. From a terminal: {} mission \
-                 coordinate {mission}",
-                crate::reports::program()
-            ))
-        });
-        let agents: Vec<&str> = tasks.iter().map(|task| task.name.as_str()).collect();
-        self.shared.practice.offer(crate::practice::Offer {
-            practice: COORDINATOR_WORTH,
-            part: Part::Advice,
-            subject: Subject::Mission(name.clone()),
-            about,
-            event: format!("grows:{}:{}", record.id, fact.key()),
-            agent: None,
-            project: None,
-            mission: Some(name.clone()),
-            seen: format!("{} agents and no coordinator: {}", tasks.len(), fact.says()),
-            why: format!(
-                "a fresh coordinator above {} says who touches what and reads their reports. \
-                 It adds about a third to what two workers cost, a quarter from three, by what was \
-                 measured on few missions. Nobody is stopped, and one command goes back",
-                agents.join(" and ")
-            ),
-            cost: 0,
-            yes: Some(("start a fresh coordinator above them".to_owned(), yes)),
-            always: Scope::All,
-        });
+        let offer = advice_of(snapshot, record, tasks, fact);
+        let name = offer.mission.clone().unwrap_or_default();
+        self.shared.practice.offer(offer);
         let mut offered = self.offered.lock().unwrap_or_else(PoisonError::into_inner);
         offered.insert(name);
     }
@@ -824,5 +869,42 @@ mod tests {
         });
         put_back(&mut record);
         assert_eq!(record, opened);
+    }
+
+    fn in_project(id: &str, repo: &str) -> UiAgent {
+        UiAgent {
+            repo: Some(repo.to_owned()),
+            ..agent(id, "refunds")
+        }
+    }
+
+    /// ADR 0079: the advice is asked in the project of the mission, and "always"
+    /// is never for everything.
+    #[test]
+    fn the_advice_is_asked_in_the_project_of_the_mission_and_always_is_never_for_all() {
+        let record = mission();
+        let tasks = [when::Task::default(), when::Task::default()];
+        let fact = Fact::Many { agents: 3 };
+        let one = Snapshot {
+            agents: vec![in_project("cart", "shop"), in_project("totals", "shop")],
+            ..Snapshot::default()
+        };
+        let offer = advice_of(&one, &record, &tasks, &fact);
+        assert_eq!(offer.project.as_deref(), Some("shop"));
+        assert_eq!(offer.always, Scope::Project("shop".to_owned()));
+        let two = Snapshot {
+            agents: vec![in_project("cart", "shop"), in_project("totals", "site")],
+            ..Snapshot::default()
+        };
+        let offer = advice_of(&two, &record, &tasks, &fact);
+        assert_eq!(offer.project, None);
+        assert_eq!(offer.mission.as_deref(), Some("refunds"));
+        assert_eq!(offer.always, Scope::Mission("refunds".to_owned()));
+        let unknown = Snapshot {
+            agents: vec![agent("cart", "refunds")],
+            ..Snapshot::default()
+        };
+        let offer = advice_of(&unknown, &record, &tasks, &fact);
+        assert_eq!(offer.always, Scope::Mission("refunds".to_owned()));
     }
 }
