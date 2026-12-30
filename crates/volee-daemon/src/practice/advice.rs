@@ -164,6 +164,13 @@ fn rests(agent: &UiAgent) -> bool {
         && !crate::waits::answered(agent)
 }
 
+/// Whether `practice` is said as an advice although the setting says that
+/// volee looks after it: what is done only on a yes for now (a hand over,
+/// `volee_proto::hand::ONLY_ON_A_YES`).
+pub(super) fn asks_first(practice: &str, verdict: &Verdict) -> bool {
+    *verdict == Verdict::Do && practice == rule::HAND_OVER && volee_proto::hand::ONLY_ON_A_YES
+}
+
 impl Practices {
     fn board(&self) -> std::sync::MutexGuard<'_, Board> {
         self.board.lock().unwrap_or_else(PoisonError::into_inner)
@@ -232,7 +239,8 @@ impl Practices {
                 project,
                 mission: offer.mission.as_deref(),
             };
-            let proposed = said.stance(practice, offer.part, &place).verdict == Verdict::Propose;
+            let verdict = said.stance(practice, offer.part, &place).verdict;
+            let proposed = verdict == Verdict::Propose || asks_first(practice.name, &verdict);
             // One that left the picture rests for good: the person ended it. Before
             // the first listing nobody knows who runs, and it may be at work.
             let listed = snapshot.updated_at.is_some();
@@ -587,6 +595,43 @@ mod tests {
             Some(CLOSE_FINISHED),
             Position::Never,
         );
+        assert_eq!(practices.advice(&rests), None);
+    }
+
+    /// While a hand over is done only on a yes, "volee looks after it" set
+    /// apart for it still shows its advice, and "not now" still silences it.
+    #[test]
+    fn a_practice_that_asks_first_is_said_and_silenced_under_look_after_too() {
+        use volee_core::practice::HAND_OVER;
+        assert!(volee_proto::hand::ONLY_ON_A_YES);
+        let dir = tempfile::tempdir().unwrap();
+        let practices = practices(dir.path());
+        let apart = SetParams {
+            scope: Scope::All,
+            practice: Some(HAND_OVER.to_owned()),
+            position: Some(Position::LookAfter),
+        };
+        assert!(practices.set(&apart, By::Interface).ok);
+        let rests = machine(vec![agent("a", AgentState::Idle)]);
+        practices.offer(offer(HAND_OVER, "a", "e1", 0));
+        let said = practices.advice(&rests).expect("the advice shows");
+        let practice = rule::find(HAND_OVER).unwrap();
+        let subject = Subject::Agent("a".to_owned());
+        let stance = |practices: &Practices| {
+            practices.stance(practice, Part::Advice, &Place::EVERYTHING, Some(&subject))
+        };
+        assert_eq!(stance(&practices).verdict, Verdict::Do);
+        // The second "not now" for the same agent silences it.
+        assert!(practices.answer(&said.id, Answer::NotNow, By::Interface).ok);
+        practices.offer(offer(HAND_OVER, "a", "e2", 0));
+        let again = practices.advice(&rests).expect("it is said once more");
+        assert!(
+            practices
+                .answer(&again.id, Answer::NotNow, By::Interface)
+                .ok
+        );
+        assert_eq!(stance(&practices).verdict, Verdict::Nothing);
+        practices.offer(offer(HAND_OVER, "a", "e3", 0));
         assert_eq!(practices.advice(&rests), None);
     }
 

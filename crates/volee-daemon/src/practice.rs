@@ -254,8 +254,10 @@ impl Practices {
         subject: Option<&Subject>,
     ) -> Stance {
         let stance = self.said().stance(practice, part, place);
-        let silenced = stance.verdict == Verdict::Propose
-            && subject.is_some_and(|subject| self.is_silenced(practice.name, subject));
+        let asks = stance.verdict == Verdict::Propose
+            || advice::asks_first(practice.name, &stance.verdict);
+        let silenced =
+            asks && subject.is_some_and(|subject| self.is_silenced(practice.name, subject));
         if silenced {
             return Stance {
                 verdict: Verdict::Nothing,

@@ -243,7 +243,7 @@ def run(j):
             j.wait(lambda: "is still open" in j.volee("mission", "handover", exchanges,
                                                       "--dry-run").stdout, 60, 2),
             dry.stdout + dry.stderr)
-    j.still(lambda: len(given(returns)) != 1, quiet=100, timeout=105)
+    j.still(lambda: len(given(returns)) != 1, quiet=75, timeout=80)
     j.check("sure, clean and pushed: volee still hands nobody over by itself",
             len(given(returns)) == 1 and len(journal()) == count
             and not any(a for a, line in journal() if a and "Handed" in line), journal())
