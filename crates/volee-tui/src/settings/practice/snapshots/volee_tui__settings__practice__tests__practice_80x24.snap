@@ -15,7 +15,7 @@ expression: "screen(&mut app, width, height)"
 ┃║    agents at once               does it                        everything  ║┃
 ┃║    two agents on one file       always                  protects the work  ║┃
 ┃║    instructions too long        proposes                       everything  ║┃
-┃║──────────────────────────────────────────────────────────────── ▾ 8 more ──║┃
+┃║──────────────────────────────────────────────────────────────── ▾ 9 more ──║┃
 ┃║  It does what costs you nothing, and tells you in the Journal with how to  ║┃
 ┃║  undo it.                                                                  ║┃
 ┃║  Example: A report that asks nothing waits for your lead's next turn       ║┃

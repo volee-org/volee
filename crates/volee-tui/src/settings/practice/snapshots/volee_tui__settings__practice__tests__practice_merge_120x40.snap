@@ -25,11 +25,11 @@ expression: "screen(&mut app, width, height)"
 │     ║    a coordinator for one wor…   proposes         everything │ waited for, unless GitHub requires it.     ║min  ┃
 │     ║  ▸ automatic merge            ‹ proposes ›       everything │ Never while a check is red or unknown,     ║min  ┃
 │     ║    old guessed waits            does it          everything │ and never work that a rule marks as        ║n ─╮ ┃
-│     ║    an agent that is stuck       proposes         everything │ risky.                                     ║   │ ┃
-╰─ ? k║                                                             │                                            ║   │ ┃
-╭─ api║  NO LONGER SAID ─────────────────────────────────────────── │                                            ║   │ ┃
-│ ◉ pe║    a heavy session              builder       refused twice │                                            ║   │ ┃
-│ Wait║                                                             │                                            ║───╯ ┃
+│     ║    close a finished mission     proposes         everything │ risky.                                     ║   │ ┃
+╰─ ? k║    an agent that is stuck       proposes         everything │                                            ║   │ ┃
+╭─ api║                                                             │                                            ║   │ ┃
+│ ◉ pe║  NO LONGER SAID ─────────────────────────────────────────── │                                            ║   │ ┃
+│ Wait║    a heavy session              builder       refused twice │                                            ║───╯ ┃
 │ its ║                                                             │                                            ║n ─╮ ┃
 │ repo║                                                             │                                            ║   │ ┃
 │ bran║                                                             │                                            ║2% │ ┃

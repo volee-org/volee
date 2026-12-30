@@ -94,6 +94,7 @@ volee mission show <name> [--json] # what it has to do: each action, its state, 
 volee mission rename <name> <new name> # another name to show; its branch keeps the old one
 volee mission coordinate <name> [--back] # a fresh coordinator above its agents; --back undoes it
 volee mission close <name> [--summary <line>] [--dry-run] [--json]
+volee mission close <name> --finished [--stop-nobody] [--dry-run] # only when it is entirely over
 volee events [--session <id>] [--limit <n>] [--json]
 ```
 
@@ -147,6 +148,13 @@ A coordinator that Claude Code lists as working although it ended its turn
 at work) makes the command refuse and name `--frozen`, which confirms that
 it may be closed past; `--dry-run` says so without the option. An agent
 really at work, or waiting for you, always blocks, with or without it.
+`--finished` closes it only when it is entirely over, and is what volee runs when it
+closes a finished mission by itself ([Closing a mission](interface.md#closing-a-mission)).
+It refuses, with one line per reason, and then stops nobody and removes nothing, as soon
+as a worktree would stay, an agent would be left or cannot be stopped at rest, an action
+is not done, or a consent is needed: `--remove`, `--frozen` and `--undone` cannot be given
+with it. `--stop-nobody` refuses also when an agent of the mission would have to be
+stopped.
 What was asked in the mission and has no result makes it refuse too, with the list:
 `--undone 2,3` closes past those actions, and one you did not name still blocks. What an
 agent only proposed does not. No mission is closed while an agent is being launched in
