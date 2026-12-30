@@ -345,7 +345,7 @@ impl Service {
             Part::Act
         };
         let place = practice::Place {
-            project: None,
+            project: practice::Project::Everything,
             mission: None,
         };
         let stance = (self.shared.practice).stance(known, part, &place, Some(&lead.subject()));

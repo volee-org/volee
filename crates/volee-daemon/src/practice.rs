@@ -619,7 +619,7 @@ pub(crate) async fn stance(
     let practices = Arc::clone(&shared.practice);
     blocking(move || {
         let place = Place {
-            project: params.project.as_deref(),
+            project: volee_core::practice::Project::or_everything(params.project.as_deref()),
             mission: params.mission.as_deref(),
         };
         practices.stance(practice, params.part, &place, params.subject.as_ref())
@@ -673,7 +673,7 @@ mod tests {
     }
 
     const NOWHERE: Place<'static> = Place {
-        project: None,
+        project: volee_core::practice::Project::Everything,
         mission: None,
     };
 
@@ -763,11 +763,11 @@ mod tests {
             assert!(practices.set(&params, By::Command).ok);
         }
         let app = Place {
-            project: Some("app"),
+            project: volee_core::practice::Project::Named("app"),
             mission: None,
         };
         let fix = Place {
-            project: Some("app"),
+            project: volee_core::practice::Project::Named("app"),
             mission: Some("fix"),
         };
         assert_eq!(
@@ -889,7 +889,7 @@ mod tests {
         );
         let practices = bench.practices(&[&root.display().to_string()]);
         let app = Place {
-            project: Some("app"),
+            project: volee_core::practice::Project::Named("app"),
             mission: None,
         };
         let stance = practices.stance(find(AUTO_MERGE).unwrap(), Part::Act, &app, None);

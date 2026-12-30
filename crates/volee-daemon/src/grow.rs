@@ -223,7 +223,7 @@ fn by_setting(shared: &Shared, name: &str, fact: Option<&Fact>) -> Result<(), St
         return Err("this volee knows no such practice".to_owned());
     };
     let place = Where {
-        project: None,
+        project: volee_core::practice::Project::Everything,
         mission: Some(name),
     };
     let subject = Subject::Mission(name.to_owned());

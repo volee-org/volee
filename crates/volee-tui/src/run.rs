@@ -1917,6 +1917,7 @@ fn close_mission(
             // The window said it, and Enter confirmed.
             frozen: true,
             undone: plan.undone.iter().map(|action| action.id).collect(),
+            finished: None,
         };
         let acted = match crate::close::run(&plan, &closing, &reach, &|_| {}) {
             Ok(report) => Acted {
@@ -1978,6 +1979,7 @@ fn close_over(
             // Nothing of that was in what the person agreed to.
             frozen: false,
             undone: Vec::new(),
+            finished: None,
         };
         let mut ok = true;
         let mut said = left;

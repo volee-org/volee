@@ -34,7 +34,7 @@ impl Service {
                 .find(|agent| agent.mission.as_ref() == Some(&card.name))
                 .and_then(|agent| agent.repo.clone());
             let place = Place {
-                project: project.as_deref(),
+                project: volee_core::practice::Project::or_everything(project.as_deref()),
                 mission: Some(&card.name),
             };
             let subject = Subject::Mission(card.name.clone());

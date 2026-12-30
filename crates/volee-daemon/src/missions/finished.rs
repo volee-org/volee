@@ -11,9 +11,10 @@
 //! under way. Each reason has its sentence all the same, for a log and for the
 //! tests.
 
+use volee_core::practice::{Project, Scope};
 use volee_proto::letters::LetterState;
 use volee_proto::mission::{display_name, holds_open, parts};
-use volee_proto::ui::{MissionCard, Snapshot};
+use volee_proto::ui::{MissionCard, Snapshot, UiAgent};
 use volee_proto::work::{self, Action, Step, VersionCard};
 
 /// `close_after`: how long a mission must stay finished, counted from the last
@@ -28,8 +29,13 @@ pub(crate) struct Finished {
     pub(crate) name: String,
     /// What people call it.
     pub(crate) called: String,
-    /// The project of its agents, when they are of one.
-    pub(crate) project: Option<String>,
+    /// Its projects, by name, as far as volee knows them: those of every agent
+    /// that was ever listed in it, and of each repository it has a branch in.
+    pub(crate) projects: Vec<String>,
+    /// Whether that is all of them. Not when a repository of it has no name
+    /// volee can prove, or when nothing says where it worked: its close is then
+    /// proposed at most.
+    pub(crate) sure: bool,
     /// The last change of anything in it.
     pub(crate) since: i64,
     /// The steps an agent proposed in it and nobody started. They hold nothing
@@ -154,21 +160,74 @@ pub(crate) fn judge(
     if now - since < after {
         return Err(NotYet::Recent(after - (now - since)));
     }
-    let mut projects: Vec<&String> = (agents.iter())
-        .filter_map(|agent| agent.repo.as_ref())
-        .collect();
-    projects.sort_unstable();
-    projects.dedup();
+    let (projects, sure) = projects_of(mission, snapshot);
     Ok(Finished {
         name: mission.name.clone(),
         called: (mission.shown.clone()).unwrap_or_else(|| mission.name.clone()),
-        project: match projects[..] {
-            [one] => Some(one.clone()),
-            _ => None,
-        },
+        projects,
+        sure,
         since,
         proposed,
     })
+}
+
+/// The projects of `mission` and whether they are all known. They come from
+/// what the mission holds, not from who is left in it: every agent listed in it,
+/// alive or ended, and each repository it has a branch in, named by an agent
+/// that works under that repository. A repository nobody names is not guessed.
+fn projects_of(mission: &MissionCard, snapshot: &Snapshot) -> (Vec<String>, bool) {
+    let of_it = |agent: &&UiAgent| {
+        let name = Some(&mission.name);
+        agent.mission.as_ref() == name || agent.left_by.as_ref() == name
+    };
+    let mut names: Vec<String> = (snapshot.agents.iter())
+        .filter(of_it)
+        .filter_map(|agent| agent.repo.clone())
+        .collect();
+    let mut sure = true;
+    for tree in &mission.trees {
+        let of_tree = (snapshot.agents.iter())
+            .filter(|agent| {
+                agent.cwd.starts_with(&tree.repo) || agent.cwd.starts_with(&tree.folder)
+            })
+            .find_map(|agent| agent.repo.clone());
+        match of_tree {
+            Some(name) => names.push(name),
+            None => sure = false,
+        }
+    }
+    names.sort_unstable();
+    names.dedup();
+    let sure = sure && !names.is_empty();
+    (names, sure)
+}
+
+impl Finished {
+    /// Where the setting is asked for it.
+    pub(crate) fn project(&self) -> Project<'_> {
+        if self.sure {
+            Project::among(&self.projects)
+        } else {
+            Project::NotSure(&self.projects)
+        }
+    }
+
+    /// What "always" is offered for: its project when it has one and only one,
+    /// and else this mission. Never everything.
+    pub(crate) fn always(&self) -> Scope {
+        match (&self.projects[..], self.sure) {
+            ([one], true) => Scope::Project(one.clone()),
+            _ => Scope::Mission(self.name.clone()),
+        }
+    }
+
+    /// The project a line of the Journal is filed under.
+    pub(crate) fn filed(&self) -> &str {
+        match &self.projects[..] {
+            [one] => one,
+            _ => "",
+        }
+    }
 }
 
 /// The words `volee` is run with to close `mission` when it is entirely over.
@@ -246,14 +305,22 @@ mod tests {
         let found = judged(&mission(), &world(vec![agent("a"), agent("b")])).unwrap();
         assert_eq!(found.name, "refunds");
         assert_eq!(found.called, "refunds");
-        assert_eq!(found.project.as_deref(), Some("shop"));
+        assert_eq!(
+            (found.projects.as_slice(), found.sure),
+            (&["shop".to_owned()][..], true)
+        );
+        assert_eq!(found.project(), Project::Named("shop"));
+        assert_eq!(found.always(), Scope::Project("shop".to_owned()));
         // The last change of anything: the agents came to rest after the last action.
         assert_eq!(found.since, NOW - 15 * MIN);
         assert_eq!(found.key(), format!("refunds@{}", NOW - 15 * MIN));
         // With no agent left, the actions say since when.
         let alone = judged(&mission(), &world(Vec::new())).unwrap();
         assert_eq!(alone.since, NOW - 20 * MIN);
-        assert_eq!(alone.project, None);
+        // Nothing says where it worked: volee does not know its project.
+        assert_eq!((alone.projects.len(), alone.sure), (0, false));
+        assert_eq!(alone.project(), Project::NotSure(&[]));
+        assert_eq!(alone.always(), Scope::Mission("refunds".to_owned()));
     }
 
     #[test]
@@ -412,11 +479,52 @@ mod tests {
     }
 
     #[test]
-    fn agents_of_two_projects_give_no_project() {
+    fn the_projects_of_a_mission_are_all_of_them_and_not_those_of_who_is_left() {
+        use volee_proto::work::TreeCard;
+        // Two projects: both, and "always" is for this mission, never for everything.
         let mut other = agent("b");
         other.repo = Some("site".to_owned());
         let found = judged(&mission(), &world(vec![agent("a"), other])).unwrap();
-        assert_eq!(found.project, None);
+        assert_eq!(found.projects, ["shop", "site"]);
+        assert!(found.sure);
+        assert!(matches!(found.project(), Project::Several(names) if names.len() == 2));
+        assert_eq!(found.always(), Scope::Mission("refunds".to_owned()));
+
+        // An agent that ended or left is still of the mission.
+        let mut ended = agent("a");
+        ended.alive = false;
+        ended.state = None;
+        ended.since = None;
+        let mut moved = agent("b");
+        moved.repo = Some("site".to_owned());
+        moved.mission = Some("orders".to_owned());
+        moved.left_by = Some("refunds".to_owned());
+        let found = judged(&mission(), &world(vec![ended, moved])).unwrap();
+        assert_eq!(found.projects, ["shop", "site"]);
+
+        // A repository of the mission that nobody names: not all are known.
+        let mut branched = mission();
+        branched.trees = vec![TreeCard {
+            repo: "/work/tools".into(),
+            branch: "mission/refunds".to_owned(),
+            folder: "/work/tools/.claude/worktrees/refunds".into(),
+            shown: true,
+        }];
+        let found = judged(&branched, &world(vec![agent("a")])).unwrap();
+        assert_eq!(
+            (found.projects.as_slice(), found.sure),
+            (&["shop".to_owned()][..], false)
+        );
+        assert_eq!(found.project(), Project::NotSure(&["shop".to_owned()]));
+        assert_eq!(found.always(), Scope::Mission("refunds".to_owned()));
+        // An agent of another mission that works under that repository names it.
+        let mut neighbour = agent("z");
+        neighbour.mission = Some("orders".to_owned());
+        neighbour.repo = Some("tools".to_owned());
+        neighbour.cwd = "/work/tools/src".into();
+        let found = judged(&branched, &world(vec![agent("a"), neighbour])).unwrap();
+        assert_eq!(found.projects, ["shop", "tools"]);
+        assert!(found.sure);
     }
 
     #[test]

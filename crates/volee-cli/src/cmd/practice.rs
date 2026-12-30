@@ -74,8 +74,8 @@ fn lines(view: &View, scope: &Scope) -> Vec<String> {
     }
     let place = Place {
         project: match scope {
-            Scope::Project(name) => Some(name),
-            _ => None,
+            Scope::Project(name) => volee_core::practice::Project::Named(name),
+            _ => volee_core::practice::Project::Everything,
         },
         mission: match scope {
             Scope::Mission(name) => Some(name),

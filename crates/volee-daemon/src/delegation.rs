@@ -1472,7 +1472,7 @@ mod tests {
         ));
         // Nothing of it is left once the wait is no longer one.
         let mut tree = tree();
-        tree.agents[0].unanswered_above = Some(volee_proto::ui::UnansweredAbove::default());
+        tree.agents[0].unanswered_above = Some(UnansweredAbove::default());
         hand_over(&mut tree, volee_config::Reports::default(), (1, 1));
         assert_eq!(tree.agents[0].unanswered_above, None);
     }

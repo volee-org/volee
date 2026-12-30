@@ -97,7 +97,7 @@ pub(super) fn decide(practices: Option<&Practices>, target: &Target, view: &Risk
         };
     };
     let place = Place {
-        project: Some(&target.repo_name),
+        project: volee_core::practice::Project::Named(&target.repo_name),
         mission: None,
     };
     let subject = Subject::Project(target.repo_name.clone());

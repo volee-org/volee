@@ -19,7 +19,7 @@ use std::process::{Command, Stdio};
 use std::sync::{Arc, PoisonError};
 use std::time::{Duration, Instant};
 
-use volee_core::practice::{CLOSE_FINISHED, Part, Place, Scope, Subject, Verdict, find};
+use volee_core::practice::{CLOSE_FINISHED, Part, Place, Subject, Verdict, find};
 use volee_proto::ui::Snapshot;
 use volee_store::NewJournalEntry;
 
@@ -150,7 +150,7 @@ impl Service {
     fn note_close(&self, mission: &Finished, ok: bool, message: &str) {
         self.actions.note(&NewJournalEntry {
             at: now_ms(),
-            repo: mission.project.as_deref().unwrap_or_default(),
+            repo: mission.filed(),
             branch: &mission.called,
             tip: "",
             kind: "close",
@@ -179,7 +179,7 @@ impl Service {
                 }
             };
             let place = Place {
-                project: mission.project.as_deref(),
+                project: mission.project(),
                 mission: Some(&mission.name),
             };
             let subject = Subject::Mission(mission.name.clone());
@@ -290,13 +290,15 @@ fn offer_close(mission: &Finished, program: &Path, key: &str, would: Said) -> Of
         event,
         // Its agents rest, or it would not be finished.
         agent: None,
-        project: mission.project.clone(),
+        // With one project that is sure, the advice asks there; else as for a
+        // project volee does not know, which proposes at most.
+        project: Some(mission.filed().to_owned()).filter(|name| !name.is_empty() && mission.sure),
         mission: Some(mission.name.clone()),
         seen,
         why,
         cost: 0,
         yes,
-        always: mission.project.clone().map_or(Scope::All, Scope::Project),
+        always: mission.always(),
     }
 }
 
@@ -311,7 +313,8 @@ mod tests {
         Finished {
             name: "refunds-1".to_owned(),
             called: "refunds".to_owned(),
-            project: Some("shop".to_owned()),
+            projects: vec!["shop".to_owned()],
+            sure: true,
             since: 0,
             proposed: 0,
         }

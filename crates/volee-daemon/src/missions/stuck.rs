@@ -206,7 +206,7 @@ pub(super) async fn follow(shared: &Arc<Shared>, stuck: Stuck) {
         let (shared, stuck, subject) = (Arc::clone(shared), stuck.clone(), subject.clone());
         blocking(move || {
             let place = Place {
-                project: stuck.project.as_deref(),
+                project: volee_core::practice::Project::or_everything(stuck.project.as_deref()),
                 mission: Some(&stuck.mission),
             };
             let stance = (shared.practice).stance(practice, Part::Advice, &place, Some(&subject));

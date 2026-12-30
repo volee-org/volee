@@ -560,6 +560,16 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   that the mission is in History (ADR 0082), and how to stop this. A refusal is written
   once in the Journal, and nothing changes. A general position never closes: under it,
   the close is proposed.
+- A mission may be in several projects, and its agents may all be gone. Its projects are
+  those of every agent that was listed in it, alive or ended, and of each repository it
+  has a branch in. The setting is asked for all of them and the most careful answer
+  holds: never, then propose, then look after. A project set to never is undone neither
+  by what is said for everything nor by its neighbour. When volee cannot name every
+  project of the mission, or knows none, it never closes by itself: it proposes at most.
+  This is a rule of the setting itself (`Project` in `volee-core`), where whoever asks
+  must say whether it is about everything, one project, several, or one it does not
+  know; "always", in the advice, is offered for the project when there is exactly one,
+  and else for that mission, never for everything.
 - **By itself, only agents at rest are stopped, and the person said so** (their yes of
   2026-12-29, given again through the question of the worker that built this; ADR 0020
   is amended). Only where the person set `close_finished` apart to `look_after`, never by

@@ -172,7 +172,7 @@ fn old_guesses(
             continue;
         };
         let place = Place {
-            project: old.project.as_deref(),
+            project: volee_core::practice::Project::or_everything(old.project.as_deref()),
             mission: old.mission.as_deref(),
         };
         let subject = Subject::Agent(old.session.clone());
