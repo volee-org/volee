@@ -182,12 +182,37 @@ fn closing_a_mission_says_once_who_it_left_and_where_they_are() {
     let mut app = app();
     app.take(open());
     assert_eq!(app.overlay, None);
-    app.take(closed());
+    // It left two: the worktree of one stays, the other's went with the close.
+    let both = || {
+        let mut snapshot = closed();
+        let mut tidied = worker(&mut snapshot).clone();
+        tidied.session_id = "api-checkout".to_owned();
+        tidied.name = Some("api-checkout".to_owned());
+        tidied.cwd = "/gone/api-checkout".into();
+        snapshot.agents.push(tidied);
+        snapshot
+    };
+    // Nothing is said before the worktrees are read: volee asks, and waits.
+    let asks = app.take(both());
+    assert_eq!(app.overlay, None);
+    assert!(
+        matches!(
+            asks,
+            Some(crate::app::Effect::Call(crate::act::Call::Worktrees))
+        ),
+        "{asks:?}"
+    );
+    let stays = volee_proto::act::WorktreeList {
+        rows: vec![row(&app)],
+        ..volee_proto::act::WorktreeList::default()
+    };
+    app.reply(crate::act::Reply::Worktrees(stays));
     let Some(Overlay::Told(report)) = app.overlay.clone() else {
         panic!("{:?}", app.overlay);
     };
     assert_eq!(report.title, "checkout is closed");
     let said = report.lines.join(" ");
+    // Only the one that Worktrees has under « left by ».
     assert!(
         said.contains("It left web-checkout. Its work is not proven"),
         "{said}"
@@ -197,9 +222,14 @@ fn closing_a_mission_says_once_who_it_left_and_where_they_are() {
         let shown = screen(&mut app, width, height);
         assert!(shown.contains("Nothing is lost"), "{shown}");
     }
-    // Once: the next snapshot says nothing more.
+    // Once: neither the next snapshot nor the next read says it again.
     app.overlay = None;
-    app.take(closed());
+    app.take(both());
+    let stays = volee_proto::act::WorktreeList {
+        rows: vec![row(&app)],
+        ..volee_proto::act::WorktreeList::default()
+    };
+    app.reply(crate::act::Reply::Worktrees(stays));
     assert_eq!(app.overlay, None);
     // One that left nobody says nothing.
     let mut app = self::app();
@@ -209,6 +239,66 @@ fn closing_a_mission_says_once_who_it_left_and_where_they_are() {
         snapshot.agents.retain(|a| a.session_id != LEFT);
         snapshot
     });
+    assert_eq!(app.overlay, None);
+}
+
+/// The close removed the worktree and deleted the branch as merged: the agent is
+/// still put away with its mission, and nothing of it stays. Nothing is said.
+#[test]
+fn a_close_that_left_nothing_says_nothing() {
+    let open = || {
+        let mut snapshot = closed();
+        let worker = worker(&mut snapshot);
+        (worker.mission, worker.left_by) = (Some("checkout".to_owned()), None);
+        snapshot.missions[0].closed_on = None;
+        snapshot
+    };
+    let mut app = app();
+    app.take(open());
+    // The close still stops and tidies: its worktree is still there, and volee
+    // does not even ask yet.
+    let closing = {
+        let mut snapshot = closed();
+        worker(&mut snapshot).ended = Some(volee_proto::ui::Ended::WithItsMission);
+        snapshot
+    };
+    assert_eq!(app.take(closing.clone()), None);
+    let still = volee_proto::act::WorktreeList {
+        rows: vec![row(&app)],
+        ..volee_proto::act::WorktreeList::default()
+    };
+    app.reply(crate::act::Reply::Worktrees(still));
+    assert_eq!(app.take(closing), None);
+    assert_eq!(app.overlay, None);
+    // It is over: now the worktrees are read.
+    let asks = app.take(closed());
+    assert!(
+        matches!(
+            asks,
+            Some(crate::app::Effect::Call(crate::act::Call::Worktrees))
+        ),
+        "{asks:?}"
+    );
+    assert_eq!(app.overlay, None);
+    // No worktree of it is left: only the main checkout.
+    let main = volee_proto::act::WorktreeRow {
+        main: true,
+        path: "/code/shop-web".into(),
+        ..volee_proto::act::WorktreeRow::default()
+    };
+    let read = |rows, reading| volee_proto::act::WorktreeList {
+        rows,
+        reading,
+        ..volee_proto::act::WorktreeList::default()
+    };
+    // While the daemon still reads, nothing is concluded.
+    app.reply(crate::act::Reply::Worktrees(read(vec![main.clone()], true)));
+    assert_eq!(app.overlay, None);
+    app.reply(crate::act::Reply::Worktrees(read(vec![main], false)));
+    assert_eq!(app.overlay, None);
+    // And a later read that would show one does not bring it back: it was judged.
+    let late = read(vec![row(&app)], false);
+    app.reply(crate::act::Reply::Worktrees(late));
     assert_eq!(app.overlay, None);
 }
 

@@ -151,7 +151,7 @@ def run(j):
     # Its agent ended, its commit did not land: the work is still listed for the person,
     # counted as finished (it asks nothing), and the worker is still in the rail.
     C.show(ui, "Messages")
-    j.check("the ended worker's unmerged work is still to read, and listed",
+    j.check("the ended worker's unmerged work is listed for the person, and counted as finished",
             j.wait(lambda: any(commits in line for line in C.inside(ui)), 20)
             and re.search(r"[1-9]\d* finished", "\n".join(C.inside(ui))), ui.screen()[:1500])
     C.show(ui, "Worktrees")

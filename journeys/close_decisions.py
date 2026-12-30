@@ -19,8 +19,21 @@ import journey as J
 import worktree_fixture as W
 from common import listed, rest_for_good
 from mission_branch import journal
+from worktrees import row_of, unfold
 
 SIZES = ((80, 24), (100, 30), (190, 50))
+
+
+def left_by(ui, mission):
+    """What the Worktrees window shows under the heading `left by <mission>`, up to the next
+    heading."""
+    under, found = [], False
+    for line in C.inside(ui):
+        if "▾" in line:
+            found = "left by " + mission in line
+        elif found:
+            under.append(line.strip())
+    return "\n".join(under)
 
 
 def run(j):
@@ -122,6 +135,17 @@ def run(j):
     said = journal(j, "aside")
     j.check("the Journal says who took the one over, and that the other was set aside",
             len(said) == 2 and sum("taken over (" in line for line in said) == 1, said)
+    # The interface says once who the mission left (ADR 0082): only who Worktrees has under
+    # left by. The one dropped is not: its worktree went and its work was set aside. The one
+    # taken over is: its work is in the worktree of the mission, which stays unproven.
+    if not ui.sees("It left ", timeout=30):
+        ui.keys("Escape")  # The report of the close was still over it.
+    j.require("the interface says once who the closed mission left",
+              ui.sees(mission + " is closed", "It left ", "Nothing is lost", timeout=60), ui.screen())
+    told = next((line for line in ui.screen().split("\n") if "It left " in line), "")
+    j.check("it names the first and the one whose work the mission took over, not the one dropped",
+            stay in told and taken in told and drop not in told, told)
+    ui.show("what the mission left, said once")
     ui.keys("Escape", "Escape")
     C.to_list(ui)
     # A closed mission leaves the list with its agents (ADR 0082): the one that stays is in
@@ -129,7 +153,11 @@ def run(j):
     gone = j.wait(lambda: not any(n in listed(j) for n in names), 60, 1)
     C.show(ui, "Worktrees")
     j.check("the three left the list, and the first is in Worktrees, left by the closed mission",
-            bool(gone) and ui.sees("left by " + mission, timeout=30), (sorted(listed(j)), ui.screen()))
+            bool(gone) and j.wait(lambda: unfold(ui) or mine[stay][:24] in left_by(ui, mission), 30),
+            (sorted(listed(j)), ui.screen()))
+    j.check("the two others are not in Worktrees: the one taken over and the one dropped",
+            row_of(ui, mine[taken]) == "" and row_of(ui, mine[drop]) == "",
+            (row_of(ui, mine[taken]), row_of(ui, mine[drop])))
     C.back(ui)
     j.check("the worker that started from the mission's branch is not said to have taken it over",
             "taken over" not in ui.screen(), ui.screen())
