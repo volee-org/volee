@@ -110,7 +110,17 @@ def to_the_ai(j, ui):
     time.sleep(2)  # Keys are ignored while the machine is looked at.
     ui.keys("Enter")
     j.require("colors", ui.sees("the colors of volee"))
+    # What volee does of good practice by itself is asked once: the first guided start of
+    # this run answers it in settings.json, and the next one goes to the choices at once.
+    answered = '"practice"' in (J.read_text(os.path.join(j.config_dir, "settings.json")) or "")
     ui.keys("Enter")
+    if answered:
+        j.require("good practice was answered: it is not asked again",
+                  ui.sees("your choices") and "good practice · asked once" not in ui.screen(),
+                  ui.screen())
+    else:
+        j.require("good practice, asked once, the cursor on `volee proposes`",
+                  C.keeps_practice(ui))
     j.require("choices", ui.sees("your choices"))
     ui.keys("Enter")
     if ui.sees("Write", "changes?", timeout=5) or ui.sees("Write 1 change?", timeout=1):

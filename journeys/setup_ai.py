@@ -56,9 +56,24 @@ def run(j):
             "--permission-mode manual" in line
             and "--disallowedTools=Edit,Write,NotebookEdit" in line, line[:300])
     j.check("the haiku model", "--model haiku" in line)
-    j.check("the allow rules on the command line, nothing in a settings file",
-            line.count("--allowedTools=Bash(") == 3 and "--allowedTools=Read(~/**)" not in line and "--disallowedTools=Read(~/.ssh/**)" in line
-            and "--settings" not in line, line[:700])
+    j.check("the allow rules on the command line",
+            line.count("--allowedTools=Bash(") == 3 and "--allowedTools=Read(~/**)" not in line and "--disallowedTools=Read(~/.ssh/**)" in line,
+            [word for word in line.split() if "allowedTools=Bash" in word or word.startswith("--allowedTools")])
+    # ADR 0081: the hook that enforces what this session reads is given with `--settings`, in
+    # a file of volee's own state directory, for this session only. Nothing is written in a
+    # settings file of the person.
+    words = line.split()
+    given = [words[at + 1] for at, word in enumerate(words[:-1]) if word == "--settings"]
+    own = os.path.join(os.path.realpath(j.state_dir), "briefs") + os.sep
+    j.check("its one settings file is volee's own, in its state directory, never the person's",
+            len(given) == 1 and os.path.realpath(given[0]).startswith(own)
+            and os.path.basename(given[0]).startswith("setup-")
+            and given[0].endswith(".settings.json")
+            and os.path.realpath(given[0]) != os.path.realpath(settings), given)
+    held = J.read_text(given[0]) if given else ""
+    j.check("that file holds the hook on what the session reads, and blocks when it fails",
+            "PreToolUse" in (held or "") and " hook reads " in (held or "")
+            and '"block"' in (held or ""), (held or "")[:400])
     window = ui  # The session runs in this very terminal.
     j.check("it opened in this terminal: no tab was made",
             not any(name == "volee setup" for name, _ in j.windows()), [n for n, _ in j.windows()])

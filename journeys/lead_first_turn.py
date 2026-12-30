@@ -72,11 +72,13 @@ def _run(j, sandbox, nomux, merged, branch):
     ui = N.interface(j, cwd=sandbox) if nomux else j.interface(cwd=sandbox, cols=200, rows=40)
     j.require("the setup opens", ui.sees("welcome to volee", timeout=30))
     time.sleep(2)
-    for needle in ("the colors of volee", "your choices"):
-        ui.keys("Enter")
-        j.require(needle, ui.sees(needle))
     ui.keys("Enter")
-    ui.sees("Write 3 changes?")
+    j.require("the colors of volee", ui.sees("the colors of volee"))
+    ui.keys("Enter")
+    j.require("good practice, asked once, the cursor on `volee proposes`", C.keeps_practice(ui))
+    j.require("your choices", ui.sees("your choices"))
+    ui.keys("Enter")
+    ui.sees("Write 4 changes?")
     ui.keys("y")
     j.require("the AI step", ui.card("choose your AI", timeout=30))
     ui.keys("m")  # By hand: no AI is asked about the projects.
