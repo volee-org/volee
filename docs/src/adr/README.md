@@ -85,6 +85,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0081](0081-what-the-setup-session-reads-is-enforced.md) | What the session of the guided start reads is enforced by a hook of volee (proposed) |
 | [0082](0082-closed-missions-have-a-page-of-their-own.md) | Closed missions have a page of their own, History (proposed) |
 | [0083](0083-an-act-reads-again-before-it-acts.md) | An act reads again before it acts |
+| [0084](0084-a-fresh-coordinator-when-a-mission-grows.md) | A mission that grows gets a fresh coordinator above its agents (proposed) |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.

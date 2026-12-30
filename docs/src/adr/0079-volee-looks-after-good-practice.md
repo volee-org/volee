@@ -452,6 +452,15 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   decisions taken, checks done) is in no figure, and the line says so.
 - Class: **advised**, and never a refusal: the launch goes on as asked on any answer but
   yes. Six and eight missions are few; the ranges are wide.
+- Its second half ([0084](0084-a-fresh-coordinator-when-a-mission-grows.md)): a mission
+  that started with one worker and no coordinator, as advised here, and then grows.
+  Fact: a file or a folder named in the tasks of two of its agents, or a task that names
+  the action another agent does; with neither, three agents. Two agents with nothing in
+  common are independent, and nothing is said. What volee says names the fact: "2 agents
+  and no coordinator: the tasks of A and B both name `src/cart.rs`", and the yes starts a
+  fresh coordinator above them, which stops nobody. Set to "volee looks after it" by its
+  name, the client that launches the agent which makes the mission grow starts it in the same go;
+  with no client open nothing starts, and it stays a proposal.
 
 **5.12 The automatic merge (`auto_merge`).**
 - Page: none. It is volee's own, and it existed before this decision: `auto_merge` and
@@ -609,7 +618,9 @@ by this record: they are named so that the trial can try them.
   fresh agent: none that was already in the mission takes it. It starts as any proposed
   action, when the person or the lead above starts it, and the client then launches the
   new worker (ADR 0015 is unchanged). The daemon starts nobody, and the agent that was
-  stuck is never stopped: it is free for another action.
+  stuck is never stopped: it is free for another action. Any other new agent of a mission
+  has the one it takes over from released first, so that it works in the worktree of the
+  mission; this one does not, and gets a worktree of its own.
 - The setting decides. `never`: the action is marked, and nothing is proposed. `propose`:
   an advice of section 4, said when that agent rests, whose yes adds the proposed action.
   `look_after`, set apart by its name: the proposed action is added without the advice,

@@ -406,3 +406,101 @@ fn what_claude_code_still_asks_is_on_the_line_of_a_lead_that_answers() {
         assert!(!screen(&mut app, width, height).contains(says));
     }
 }
+
+/// A folder of `config.lua` with these files of the person under `instructions`.
+fn instructions(files: &[(&str, &str)]) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    for (name, text) in files {
+        let path = dir.path().join("instructions").join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    dir
+}
+
+/// Opens the window on the row of the person's instructions: the last one.
+fn on_instructions(app: &mut App, config: &std::path::Path) {
+    app.changing.folder = Some(config.to_path_buf());
+    assert_eq!(key(app, KeyCode::Char(',')), None);
+    key(app, KeyCode::Up);
+}
+
+#[test]
+fn the_row_of_your_instructions_lists_them_and_e_opens_the_one_shown() {
+    let dir = instructions(&[
+        ("lead.md", "one\ntwo\nthree\n"),
+        ("coordinator.md", "  \n"),
+        ("worker.md", "always run the tests\n"),
+        ("projects/shop/worker.md", "a\nb\n"),
+    ]);
+    let mut app = with(rows());
+    app.act.settings.editors = vec![volee_proto::act::EditorInfo {
+        name: "nvim".to_owned(),
+        run_in: volee_proto::act::RunIn::Pane,
+    }];
+    on_instructions(&mut app, dir.path());
+    for (width, height) in [(80, 24), (120, 40), (190, 50)] {
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains("▸ your instructions"), "{width}: {shown}");
+        assert!(shown.contains("lead · 3 lines"), "{width}: {shown}");
+        assert!(shown.contains("1 of 3"), "{width}: {shown}");
+        assert!(shown.contains("e open it"), "{width}: {shown}");
+        // A file that holds nothing is no file, and no word of one is shown.
+        assert!(!shown.contains("coordinator ·"), "{width}: {shown}");
+        assert!(!shown.contains("always run the tests"), "{width}: {shown}");
+    }
+    // Beside the list, every file with its size.
+    let wide = screen(&mut app, 190, 50);
+    assert!(wide.contains("worker  1 line"), "{wide}");
+    assert!(wide.contains("worker in shop  2 lines"), "{wide}");
+    assert_eq!(key(&mut app, KeyCode::Right), None);
+    assert_eq!(key(&mut app, KeyCode::Right), None);
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("worker in shop · 2 lines"), "{shown}");
+    assert!(shown.contains("3 of 3"), "{shown}");
+    assert_eq!(key(&mut app, KeyCode::Left), None);
+    let Some(Effect::Open(crate::act::Open::Editor(params))) = key(&mut app, KeyCode::Char('e'))
+    else {
+        panic!("no editor");
+    };
+    assert_eq!(
+        (params.file.as_deref(), params.line),
+        (Some("worker.md"), 1)
+    );
+    assert_eq!(params.dir, Some(dir.path().join("instructions")));
+    assert_eq!(app.overlay, None);
+}
+
+#[test]
+fn with_no_instructions_the_row_says_where_one_would_go_and_volee_creates_none() {
+    let dir = instructions(&[]);
+    let mut app = with(rows());
+    on_instructions(&mut app, dir.path());
+    let would = dir.path().join("instructions").join("worker.md");
+    for (width, height) in [(80, 24), (190, 50)] {
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains("▸ your instructions"), "{width}: {shown}");
+        assert!(shown.contains("volee creates none"), "{width}: {shown}");
+        assert!(!shown.contains("e open it"), "{width}: {shown}");
+    }
+    assert_eq!(key(&mut app, KeyCode::Char('e')), None);
+    let Some(Overlay::Settings(window)) = &app.overlay else {
+        panic!("the window closed");
+    };
+    let (kept, said) = window.said.clone().unwrap();
+    assert!(!kept && said.contains("volee creates no file"), "{said}");
+    assert!(said.contains(&would.display().to_string()), "{said}");
+    assert!(!dir.path().join("instructions").exists());
+    // The arrows still go round every line.
+    assert_eq!(key(&mut app, KeyCode::Down), None);
+    assert!(screen(&mut app, 120, 40).contains("▸ the lead answers for me"));
+}
+
+#[test]
+fn without_a_known_folder_the_window_has_no_row_for_instructions() {
+    let mut app = with(rows());
+    assert_eq!(key(&mut app, KeyCode::Char(',')), None);
+    key(&mut app, KeyCode::Up);
+    let shown = screen(&mut app, 190, 50);
+    assert!(!shown.contains("your instructions"), "{shown}");
+}

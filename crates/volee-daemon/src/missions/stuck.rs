@@ -258,9 +258,8 @@ pub(super) async fn follow(shared: &Arc<Shared>, stuck: Stuck) {
                 cost: 0,
                 yes: Some((
                     format!(
-                        "proposes an action for a fresh agent in {}, with the lines of {who}: \
-                         you start it there, and {who} is not stopped",
-                        stuck.mission
+                        "proposes an action for a fresh agent, with its lines. You start \
+                         it; {who} is not stopped"
                     ),
                     Arc::new(move || yes(&weak, &asked)),
                 )),

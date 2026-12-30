@@ -245,8 +245,11 @@ it. What you choose goes to `settings.json`, under `practice`. Only you change i
 the interface: no agent does.
 
 Some things are never done under a general position. `short_instructions` and
-`coordinator_worth` are advice only. `close_finished` is done only where it is set apart
-by its name. `stuck_agent` (an agent said
+`coordinator_worth` are advice only. Set to `look_after` by its name, `coordinator_worth`
+lets the interface or the command that launches an agent into [a mission that
+grows](interface.md#a-mission-that-grows) start its coordinator in the same go; with no
+interface open nothing starts, and it stays a proposal. `close_finished` is done only
+where it is set apart by its name. `stuck_agent` (an agent said
 [`volee done --stuck`](cli.md)) adds its proposed action without an advice only where it
 is set apart by its name; it never starts or stops anybody. `auto_merge` is done only where it is set apart by
 its name, or in a repository that `auto_merge_repos` of your

@@ -14,8 +14,9 @@
 //!
 //! Pure: the facts come from the snapshot the form was opened on.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
+use volee_core::named::{paths_in, same};
 use volee_core::practice::{self as rule, Part, Place, Said, Verdict, Why};
 use volee_core::state::AgentState;
 use volee_proto::ui::Snapshot;
@@ -244,60 +245,6 @@ fn in_common(launch: &Launch<'_>, around: &Around) -> Vec<Advice> {
     said
 }
 
-/// Whether two written paths are the same file or folder, or one holds the
-/// other: whole names only, never a part of one.
-fn same(one: &str, other: &str) -> bool {
-    let (one, other) = (Path::new(one), Path::new(other));
-    // A bare file name is the same as the end of a longer path.
-    one == other
-        || one.starts_with(other)
-        || other.starts_with(one)
-        || one.ends_with(other)
-        || other.ends_with(one)
-}
-
-/// The paths `words` write: names joined by `/`, a folder that ends with one,
-/// or a file name with an extension. What is not written is not there.
-pub(crate) fn paths_in(words: &str) -> Vec<String> {
-    let trim: &[char] = &[
-        '`', '"', '\'', '(', ')', '[', ']', '<', '>', ',', ';', ':', '.', '!', '?',
-    ];
-    let mut paths: Vec<String> = Vec::new();
-    for word in words.split_whitespace() {
-        let word = word.trim_matches(trim).trim_start_matches("./");
-        if word.contains("://") || word.starts_with('-') || word.starts_with('~') {
-            continue;
-        }
-        let name = |part: &str| {
-            let mut letters = part.chars();
-            part.len() > 1
-                && letters.all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '.'))
-                && part.chars().any(char::is_alphabetic)
-        };
-        let parts: Vec<&str> = word.trim_matches('/').split('/').collect();
-        let named = parts.iter().all(|part| name(part));
-        let extension = |part: &str| {
-            part.rsplit_once('.').is_some_and(|(stem, extension)| {
-                // `e.g`, `i.e`: a stem of one letter is no file.
-                stem.len() > 1
-                    && (1..=5).contains(&extension.len())
-                    && extension.chars().all(|c| c.is_ascii_lowercase())
-            })
-        };
-        let last = parts.last().copied().unwrap_or_default();
-        // `and/or` is two words: a path has three names, a file at its end,
-        // or the `/` that ends a folder.
-        let path =
-            named && parts.len() > 1 && (parts.len() > 2 || extension(last) || word.ends_with('/'));
-        let folder = named && parts.len() == 1 && word.ends_with('/');
-        let file = named && parts.len() == 1 && extension(last);
-        if (path || folder || file) && !paths.iter().any(|known| known == word) {
-            paths.push(word.trim_matches('/').to_owned());
-        }
-    }
-    paths
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -345,20 +292,6 @@ mod tests {
             action: 4,
             words: words.to_owned(),
         }
-    }
-
-    #[test]
-    fn only_written_paths_are_paths() {
-        let words = "Fix `crates/api/src/cart.rs`, then README.md and (src/lib.rs). See \
-                     https://example.org/a/b.rs, e.g. the cart, version 0.32.0, and/or the docs.";
-        assert_eq!(
-            paths_in(words),
-            ["crates/api/src/cart.rs", "README.md", "src/lib.rs"]
-        );
-        assert_eq!(
-            paths_in("Make the cart faster and tidy the refunds"),
-            [""; 0]
-        );
     }
 
     #[test]

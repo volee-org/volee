@@ -105,6 +105,7 @@
   - [0074. What a command writes is shown, live](adr/0074-what-a-command-writes-is-shown.md)
   - [0078. Each role has instructions of its own](adr/0078-each-role-has-instructions-of-its-own.md)
   - [0083. An act reads again before it acts](adr/0083-an-act-reads-again-before-it-acts.md)
+  - [0084. A mission that grows gets a fresh coordinator above its agents](adr/0084-a-fresh-coordinator-when-a-mission-grows.md)
   - [Template](adr/template.md)
 
 # Project

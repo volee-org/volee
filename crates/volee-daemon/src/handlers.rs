@@ -102,6 +102,16 @@ pub(crate) async fn dispatch(
             let params = parse::<volee_proto::history::MissionPast>(params)?;
             respond(crate::ui::mission_past(shared, params).await)
         }
+        volee_proto::grow::MissionGrow::NAME => {
+            let mut params = parse::<volee_proto::grow::MissionGrow>(params)?;
+            missions::resolve(shared, &mut params.mission);
+            respond(crate::grow::grow(shared, peer, params).await)
+        }
+        volee_proto::grow::MissionGrowBack::NAME => {
+            let mut params = parse::<volee_proto::grow::MissionGrowBack>(params)?;
+            missions::resolve(shared, &mut params.mission);
+            respond(crate::grow::back(shared, peer, params).await)
+        }
         volee_proto::work::MissionRename::NAME => {
             let params = parse::<volee_proto::work::MissionRename>(params)?;
             respond(missions::rename(shared, peer, params).await)

@@ -900,7 +900,11 @@ pub(super) fn new_agent(here: &Here, mission: &LaunchRecord, action: &Action) ->
         from_outside: action.started_by.is_none() && !leads(here.snapshot, &action.by),
         model: action.model.clone(),
         effort: action.effort.clone(),
-        release_first: release_first(here, mission),
+        // An agent that said it is stuck is never ended by volee: the fresh one
+        // gets a worktree of its own.
+        release_first: (!action.fresh)
+            .then(|| release_first(here, mission))
+            .flatten(),
     }
 }
 
