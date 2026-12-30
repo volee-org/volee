@@ -1,6 +1,7 @@
 # 0081. What the session of the guided start reads is enforced by a hook of volee
 
-- Status: Proposed. Replaces one point of [0021](0021-guided-start.md) ("What that
+- Status: Accepted on 2026-12-30: the person accepted its content, and it ships in 0.32.0.
+  Replaces one point of [0021](0021-guided-start.md) ("What that
   session reads is asked of it, not enforced"), and adds one caller to the hidden
   `volee hook` command of [0022](0022-volee-connects-the-agents.md). The fallback is the
   one of [0009](0009-lua-rules-engine.md): when volee cannot tell, the answer is the
@@ -106,7 +107,7 @@ everything else is refused**, whatever the settings of the person allow.
   with success. The session and its hook are started by the same program, so the hook
   is the one that knows the rule.
 
-This record stays Proposed until real sessions prove it. Owed, on the code as written:
+This record is accepted; real sessions have still to prove what follows. Owed, on the code as written:
 
 1. the journey `setup-read-refusal`, extended: started from the home of the trial, an
    ordinary file there, a wide `allow` rule in the settings of the trial; red on 0.30.0,

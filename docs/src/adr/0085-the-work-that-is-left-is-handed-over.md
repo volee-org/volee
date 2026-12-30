@@ -1,6 +1,7 @@
 # 0085. The work that is left goes to another mission with its agent
 
-- Status: Proposed. One practice of [0079](0079-volee-looks-after-good-practice.md)
+- Status: Accepted on 2026-12-30: the person accepted its content, and it ships in 0.32.0. In this
+  version volee always asks first (see "Only on a yes, for now"). One practice of [0079](0079-volee-looks-after-good-practice.md)
   (5.17, `hand_over`). Rests on [0050](0050-a-mission-has-one-branch.md) (one branch per
   mission, moved forward only by a delivery), [0061](0061-missions-are-lists-of-actions.md)
   (a mission is a list of actions) and [0006](0006-evidence-before-destruction.md).
@@ -101,7 +102,8 @@ that nothing refers to in the object store of the repository, for git to prune b
   other branch in conflicts nowhere. Any other case is written once in the Journal with
   the reason and the command, and nothing is done. A general `look_after` proposes.
 
-**Only on a yes, for now.** In the version that brings this, `look_after` proposes too,
+**Only on a yes, for now.** What ships in 0.32.0: volee always asks before it hands
+work over. In the version that brings this, `look_after` proposes too,
 even set apart by its name: one named constant, `volee_proto::hand::ONLY_ON_A_YES`, and
 the settings window says why in one sentence (`WHY_ONLY_ON_A_YES`). The real trial where
 the agent delivers by itself in the mission it joined passed once in three: in the two

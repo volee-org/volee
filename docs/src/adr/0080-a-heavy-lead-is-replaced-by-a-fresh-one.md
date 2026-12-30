@@ -1,6 +1,7 @@
 # 0080. A lead that has grown heavy is replaced by a fresh one
 
-- Status: Proposed. Adds a third case to "the daemon never starts an agent"
+- Status: Accepted on 2026-12-30: the person accepted its content, and it ships in 0.32.0. In this
+  version volee always asks first (section 8). Adds a third case to "the daemon never starts an agent"
   ([0015](0015-launching-and-proposing.md), corrected with this record, as is
   `AGENTS.md`), beside [0030](0030-reports-to-the-parent.md) and
   [0067](0067-the-settings-of-one-agent.md). Uses
@@ -367,8 +368,10 @@ Its limits, all of them:
 ADR 0015 and `AGENTS.md` name this case with these limits, in the same change as this
 record.
 
-**Until a trial of quality has passed, only on a yes.** Nobody has proven yet that a fresh
-lead works as well as the one it replaces. So in 0.32.0 one constant
+**Until a trial of quality has passed, only on a yes.** This is what ships: in 0.32.0
+volee always asks before it replaces a lead. Nobody has proven yet that a fresh lead
+works as well as the one it replaces: no trial of quality was run on a lead of a real
+size. The proof that lifts the limit is that trial, passed. So in 0.32.0 one constant
 (`volee_proto::fresh::ONLY_ON_A_YES`) holds the automatic case back: under `look_after`
 the practice stays an advice, the lead is replaced only on the person's yes, and the
 settings window says why in one sentence (`WHY_ONLY_ON_A_YES`). The day the trial passes,
@@ -451,7 +454,7 @@ there is neither advice nor replacement.
 - Words typed and not sent in a session opened from `claude agents` are not seen, as in
   ADR 0067, and would be lost.
 
-This record stays Proposed. A lead was replaced for real, five times, by the journey
+This record is accepted with the limit of section 8. A lead was replaced for real, five times, by the journey
 `journeys/fresh_lead.py` (2026-12-29: an isolated daemon and account, a background lead on
 the smallest model with one mission, one worker and an agent linked by hand, sizes lowered
 by the two variables of section 9). What it proves is the mechanism, not the quality: a

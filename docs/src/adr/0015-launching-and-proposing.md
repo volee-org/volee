@@ -9,7 +9,7 @@
   The daemon stops and starts an agent again to change its settings, when that was
   asked ([0067](0067-the-settings-of-one-agent.md)). It starts a fresh conversation for
   a lead that has grown heavy, and stops the old one, under the limits written there
-  ([0080](0080-a-heavy-lead-is-replaced-by-a-fresh-one.md), proposed)
+  ([0080](0080-a-heavy-lead-is-replaced-by-a-fresh-one.md))
 - Date: 2026-12-14
 
 ## Context
