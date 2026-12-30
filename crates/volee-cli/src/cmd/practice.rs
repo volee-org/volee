@@ -91,6 +91,14 @@ fn lines(view: &View, scope: &Scope) -> Vec<String> {
             Verdict::Propose => "proposes",
             Verdict::Nothing => "nothing",
         };
+        // What this version does not do at all, whatever is chosen, says so.
+        let off = practice.name == volee_core::practice::HAND_OVER
+            && volee_proto::hand::ONLY_BY_THE_COMMAND;
+        if off {
+            let why = volee_proto::hand::WHY_ONLY_BY_THE_COMMAND;
+            lines.push(format!("  {:<20} {:<9} {why}", practice.name, "nothing"));
+            continue;
+        }
         lines.push(format!(
             "  {:<20} {does:<9} {}",
             practice.name,
@@ -218,6 +226,20 @@ mod tests {
         let all = lines(&view(), &Scope::All).join("\n");
         assert!(line(&all, AUTO_MERGE).contains("proposes"), "{all}");
         assert!(line(&all, QUIET_REPORTS).contains("proposes"), "{all}");
+    }
+
+    /// In this version the hand over is said as nothing, with why, whatever
+    /// is chosen.
+    #[test]
+    fn the_hand_over_is_said_as_nothing_with_why_in_this_version() {
+        let name = volee_core::practice::HAND_OVER;
+        for scope in [Scope::Project("shop".to_owned()), Scope::All] {
+            let all = lines(&view(), &scope);
+            let line = all.iter().find(|line| line.trim_start().starts_with(name));
+            let line = line.unwrap();
+            assert!(line.contains(" nothing "), "{line}");
+            assert!(line.contains("volee mission handover"), "{line}");
+        }
     }
 
     #[test]
