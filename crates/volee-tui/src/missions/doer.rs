@@ -196,7 +196,7 @@ impl App {
         });
         let words = action.words.as_deref().unwrap_or(&action.goal);
         let doer = self.doer(card, words, chosen.or(named.as_ref()), chosen.is_some());
-        if action.fresh && !doer.new {
+        if action.fresh {
             // What an agent was stuck on never goes to one that was there.
             return Doer {
                 new: true,

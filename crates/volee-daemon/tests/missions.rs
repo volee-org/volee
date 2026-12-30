@@ -1005,7 +1005,9 @@ async fn a_fresh_agent_is_proposed_for_what_one_is_stuck_on() {
     let launch = started.launch.expect("the client launches a fresh agent");
     assert_eq!(launch.record.action, Some(2));
     assert!(launch.words.contains("Saw the tax still off by one cent."));
-    // The one that was stuck was never stopped.
+    // The one that was stuck was never stopped: the client is not told to
+    // release it first either.
+    assert_eq!(launch.release_first, None);
     let snapshot = world.snapshot(|_| true).await;
     let old = snapshot.agents.iter().find(|a| a.session_id == "cart");
     let old = old.expect("it is still listed");
