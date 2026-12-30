@@ -507,7 +507,7 @@ async fn a_resting_coordinator_is_woken_on_its_socket_once() {
         .unwrap();
     assert_eq!(report.via.as_deref(), Some("socket"));
     // No second wake for the same end of turn.
-    let second = tokio::time::timeout(NEVER, listener.accept()).await;
+    let second = tokio::time::timeout(Duration::from_secs(15), listener.accept()).await;
     assert!(second.is_err(), "woken twice");
 }
 

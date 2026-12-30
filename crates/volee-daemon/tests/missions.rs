@@ -3879,7 +3879,7 @@ async fn an_action_whose_launch_died_goes_to_nobody_by_itself() {
 /// the daemon, though the first agent is free.
 async fn waits_for_somebody(world: &World) {
     world.mission("cart", |m| of(m, 2).missed.is_some()).await;
-    tokio::time::sleep(ROUNDS).await;
+    tokio::time::sleep(Duration::from_secs(6)).await;
     let card = world.mission("cart", |_| true).await;
     let action = of(&card, 2);
     assert_eq!(action.agent, None, "{card:?}");
