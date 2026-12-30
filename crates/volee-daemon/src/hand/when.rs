@@ -149,7 +149,7 @@ pub(crate) fn names(words: &str, mission: &str, numbered: bool) -> bool {
 }
 
 /// How the key of an action that a hand over added starts.
-pub(crate) const HANDED: &str = "handover:";
+pub(crate) const HANDED: &str = volee_proto::hand::KEY;
 
 /// What the actions of a mission say of `from`. Sure: an action the person
 /// asked, still open, that names it as `<mission>/<number>`. Anything else

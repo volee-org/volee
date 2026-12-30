@@ -1,7 +1,10 @@
 //! The work that is left in a branch, read to hand it over to another mission
 //! (ADR 0085): how many commits a tip has that other branches lack, how many
 //! of those another branch holds already, and whether bringing a branch into
-//! it would conflict. Nothing here writes: no ref, no index and no file moves.
+//! it would conflict. No ref, no index and no file of a worktree moves. One
+//! thing is written: [`conflicts`] asks `git merge-tree --write-tree`, which
+//! leaves loose objects that nothing refers to in the object store, for git
+//! to prune by itself.
 
 use std::path::Path;
 

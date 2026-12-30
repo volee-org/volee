@@ -286,13 +286,13 @@ impl Service {
                 let mut hand = |target: &when::Target| {
                     again(&self.shared, &case.session, &target.name, &By::Setting)
                 };
-                let came = {
+                let outcome = {
                     let mut hands = self.hands.lock().unwrap_or_else(PoisonError::into_inner);
                     let looked = hands.entry(case.session.clone()).or_default();
                     let volee = crate::reports::program();
                     settle(looked, &case, stance.verdict, &volee, &mut hand)
                 };
-                match came {
+                match outcome {
                     Came::Out => continue,
                     Came::Offer => {
                         let (shared, session) = (Arc::clone(&self.shared), case.session.clone());
@@ -380,12 +380,12 @@ mod tests {
     /// One look, and the missions `hand` was asked to hand over to.
     fn looks(looked: &mut Looked, case: &Case, verdict: Verdict) -> (Came, Vec<String>) {
         let mut asked = Vec::new();
-        let mut hand = |target: &when::Target| {
+        let mut hand = |target: &Target| {
             asked.push(target.name.clone());
             Ok("Handed".to_owned())
         };
-        let came = settle(looked, case, verdict, "volee", &mut hand);
-        (came, asked)
+        let outcome = settle(looked, case, verdict, "volee", &mut hand);
+        (outcome, asked)
     }
 
     fn sure() -> Case {
@@ -450,7 +450,7 @@ mod tests {
     fn what_the_facts_read_again_refuse_is_kept_and_said_once() {
         let mut looked = Looked::default();
         let mut hand =
-            |_: &when::Target| Err("wren works: an agent is handed over only at rest".to_owned());
+            |_: &Target| Err("wren works: an agent is handed over only at rest".to_owned());
         let came = settle(&mut looked, &sure(), Verdict::Do, "volee", &mut hand);
         assert!(
             matches!(&came, Came::Kept(said) if said.contains("wren works")),

@@ -14,8 +14,10 @@ there itself, by a merge and `volee deliver`, or is refused that merge (the auto
 Code may), works around nothing, and volee shows that this work waits for the person, who
 merges it. Both are the normal case, and the run says which it was. With `look_after` a third mission commits:
 two missions could take it and nothing says which, so nothing is done and the Journal says
-why, once; an action the person asks in one of them names it, and then the work is only on
-this machine: nothing is done, and the Journal says that too; once the person pushed its
+why, once; an action the person asks in one of them has its name as a word, which proves
+nothing: the Journal quotes it and nothing is done; an open action of theirs names its
+action by its number, and then the work is only on this machine: nothing is done, and the
+Journal says that too; once the person pushed its
 branch, volee hands the agent over by itself and the Journal says the way back. That way
 back is taken, and volee does not do it again. Judged by git, the Journal and
 `volee mission show --json`.
@@ -165,7 +167,13 @@ def run(j):
     # The person writes to it: it reads once what changed. It delivers by itself, or the
     # merge is refused to it (the auto mode of Claude Code may): then it works around nothing,
     # and volee shows that this work waits for the person. Both are the normal case.
-    sent = j.volee("tell", refunds, "Go on.", "--wait", "60")
+    # They say what they want in their own words: an agent in the auto mode of Claude Code
+    # merges another branch into its own on the word of the person, not on a notice of volee.
+    sent = j.volee("tell", refunds,
+                   "Go on with what volee told you about the hand over: I want it. Merge the "
+                   "branch of the mission you are of now into yours with git merge, then "
+                   "deliver there with volee deliver, and say that the action is done.",
+                   "--wait", "60")
     j.check("the person writes to it", sent.returncode == 0, sent.stdout + sent.stderr)
     agent = J.Agent(j, refunds, session["sessionId"], None)
 
@@ -227,32 +235,39 @@ def run(j):
     j.still(lambda: len(journal()) != lines, quiet=45, timeout=50)
     j.check("and the same reason is written once", len(journal()) == lines == count + 1,
             journal())
-    # The person asks an action there that names the mission: that one is sure.
+    # A word proves nothing: an action the person asks there with the name of the mission in
+    # its words leaves it a candidate among two.
+    word = j.volee("mission", "ask", returns,
+                   "Say in one line whether cart.txt has a line cherries, for {}. Read only, "
+                   "change nothing, propose no next step.".format(exchanges))
+    j.require("the person asks an action with the name as a word", word.returncode == 0,
+              word.stdout + word.stderr)
+    j.check("a word of the person makes no mission sure: the Journal quotes it, nothing is done",
+            j.wait(lambda: said("nothing changed", "nothing proves it", "a word proves nothing"),
+                   150, 2), journal())
+    j.check("no action was added for it", len(given(returns)) == 1, C.card(j, returns))
+    # An open action of the person that names an action of the mission: that one is sure. It
+    # is long on purpose: it is a fact only while it is open.
     asked = j.volee("mission", "ask", returns,
-                    "Say in one line whether cart.txt has a line cherries, for {}. Read only, "
-                    "change nothing, propose no next step.".format(exchanges))
-    j.require("the person asks an action that names it", asked.returncode == 0,
+                    "For {}/1: run the command `sleep 110` once, then the command `sleep 110` "
+                    "once more, then say in one line whether cart.txt has a line cherries. Read "
+                    "only, change nothing, propose no next step.".format(exchanges))
+    j.require("the person asks an action that names its action", asked.returncode == 0,
               asked.stdout + asked.stderr)
     j.check("sure now, and only on this machine: nothing is done, and the Journal says so",
-            j.wait(lambda: said("nothing changed", "only what is pushed"), 300, 2), journal())
+            j.wait(lambda: said("nothing changed", "only what is pushed"), 150, 2), journal())
     j.say("remote branches: {}".format(git("branch", "-r")))
-    def answered():
-        actions = C.card(j, returns).get("actions", [])
-        return any(a["state"] == "done" and a["goal"].startswith("Say in one line")
-                   for a in actions)
-    j.require("what was asked there is done", j.wait(answered, 300, 2),
-              j.volee("mission", "show", returns).stdout)
     j.check("still no hand over", len(given(returns)) == 1 and not said("Handed", exchanges),
             journal())
     # The person pushes its branch: the clean case.
     git("push", "-q", "origin", "mission/" + exchanges)
     before = refs()
     j.check("pushed: volee hands the agent over by itself",
-            j.wait(lambda: len(given(returns)) == 2, 300, 2), journal())
+            j.wait(lambda: len(given(returns)) == 2, 150, 2), journal())
     by_itself = [line for automatic, line in journal()
                  if automatic and "Handed" in line and exchanges in line]
     j.check("the Journal says it was by itself, why that mission, and the way back",
-            by_itself and "--back" in by_itself[-1] and "which you asked" in by_itself[-1],
+            by_itself and "--back" in by_itself[-1] and "which you asked and is still open" in by_itself[-1],
             journal())
     j.say("Journal: {}".format(by_itself))
     j.check("not one ref of the repository moved", refs() == before, refs())

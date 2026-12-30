@@ -1295,12 +1295,15 @@ practice](configuration.md) named `hand_over` has the three choices:
   merge, to hand over or to set aside;
 - **ask me** (`propose`): when the mission is finished and that agent rests, an advice
   says it, for example "refunds ends: wren holds 2 commits that refunds did not get.
-  returns can take it (its branch already has 1 commit of that work): hand wren over?".
+  returns can take it (its branch already has 1 commit of what is left): hand wren over?".
   Yes does it;
 - **hand over** (`look_after`, set apart by its name): volee does it by itself, only
   when one mission is sure by a fact, everything is committed and pushed, and the merge
   conflicts nowhere. Anything else is written once in the Journal with the reason and
-  the command, and nothing is done.
+  the command, and nothing is done. A mission is sure only when its branch already has
+  commits of what is left itself, or when an action you asked there, still open, names
+  an action of the mission that ends, as `refunds/3`. A word alone proves nothing: the
+  advice then quotes the action and leaves the choice to you.
 
 Handed over, the agent is a worker of the other mission, with one action there to
 deliver what it holds. It reads that once, at its next turn: it is not woken, so write

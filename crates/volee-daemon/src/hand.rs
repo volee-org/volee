@@ -16,7 +16,10 @@
 //! - [`back`] is the way back: the launch is put back from the mark.
 //!
 //! A daemon that dies in between leaves the mark, and [`finish`] adds what is
-//! missing at the next look. Nothing here touches git but to read it.
+//! missing at the next look. Nothing here changes a ref, an index or a file
+//! of a worktree. Reading whether a merge would conflict makes git write
+//! loose objects that nothing refers to, in the object store of the
+//! repository, which git prunes by itself: that is the one thing written.
 
 pub(crate) mod when;
 
@@ -361,6 +364,16 @@ fn tell(shared: &Shared, session: &str, text: String) {
     }
 }
 
+/// Who the list and the reminder say asked and started the action of a hand
+/// over: the person, the lead by its session, or volee by the setting. Never
+/// the person for what somebody else did.
+fn asker_of(by_session: Option<&str>, by: &str) -> Asker {
+    match by_session {
+        None => Asker::person(),
+        Some(session) => Asker::agent(session, by),
+    }
+}
+
 /// The action of the mission `to` that the mark of `record` asks for, added
 /// once and already in the hands of its agent: no letter takes it there.
 fn give_action(store: &LaunchStore, record: &LaunchRecord, goal: &str) -> Result<u32, String> {
@@ -371,17 +384,14 @@ fn give_action(store: &LaunchStore, record: &LaunchRecord, goal: &str) -> Result
     let key = action_key(&record.id, handed.at);
     let mut id = 0;
     let (launch, at, by) = (record.id.clone(), handed.at, handed.by.clone());
+    let by_session = handed.by_session.clone();
     store.rewrite(&mission.id, |mission| {
         let known = |action: &Action| action.key.as_deref() == Some(&key);
         if let Some(action) = mission.actions.iter().find(|action| known(action)) {
             id = action.id;
             return;
         }
-        // Whoever asked is in the Journal; the list says that it was asked.
-        let asker = Asker {
-            session: None,
-            name: Some(by),
-        };
+        let asker = asker_of(by_session.as_deref(), &by);
         id = crate::missions::add(mission, goal, Origin::Asked, asker.clone(), at);
         if let Some(action) = mission.actions.iter_mut().find(|action| action.id == id) {
             action.key = Some(key.clone());
@@ -482,6 +492,10 @@ pub(crate) fn hand_over(
         to: target.name.clone(),
         at: now,
         by: asked_by.clone(),
+        by_session: match by {
+            By::Asked(asker) => asker.session.clone(),
+            By::Setting => Some(volee_proto::hand::BY_VOLEE.to_owned()),
+        },
         parent: case.record.parent.clone(),
         seat: Some(seat.clone()),
         objective: case.record.objective.clone(),
@@ -778,4 +792,31 @@ pub(crate) async fn asked(
         }
     })
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The list and the reminder name who really handed over: a lead by its
+    /// session, volee by the setting, and the person only for their own.
+    #[test]
+    fn the_action_of_a_hand_over_says_who_really_asked() {
+        assert!(asker_of(None, "the person").is_person());
+        let lead = asker_of(Some("s-lead"), "boss");
+        assert_eq!(lead, Asker::agent("s-lead", "boss"));
+        let volee = asker_of(Some(volee_proto::hand::BY_VOLEE), "volee");
+        assert!(!volee.is_person());
+        assert_eq!(volee.spoken(), "volee");
+        // What volee wrote, whoever it says asked, never makes a mission sure.
+        let written = Action {
+            id: 4,
+            goal: "Deliver what wren left of refunds/2".to_owned(),
+            origin: Origin::Asked,
+            by: asker_of(None, "the person"),
+            key: Some(action_key("l1", 5)),
+            ..Action::default()
+        };
+        assert_eq!(when::asked_in(&[written], &["refunds"]), (None, None));
+    }
 }
