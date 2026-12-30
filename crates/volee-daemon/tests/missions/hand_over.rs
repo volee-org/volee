@@ -253,6 +253,10 @@ async fn a_hand_over_is_taken_back_and_the_launch_is_as_it_was() {
         (&now.mission, &now.seat, &now.parent, &now.handed),
         (&was.mission, &was.seat, &was.parent, &None)
     );
+    assert!(
+        now.taken_back.is_some(),
+        "volee would hand it over again by itself"
+    );
     // Its action there is gone, and no ref moved.
     world.mission("pay", |m| m.actions.len() == 1).await;
     assert_eq!(refs(&world), before);
@@ -293,6 +297,18 @@ async fn each_refusal_says_why_and_changes_nothing() {
         let said = hand(&world, "web", Some(name), false).await;
         assert!(!said.ok && said.message.contains(why), "{said:?}");
     }
+    // A mission whose branch has all of it already is nowhere to hand it over to.
+    world.launched("old", None, common::a_process()).await;
+    let old = world.mission("old", |m| !m.trees.is_empty()).await;
+    git(
+        &old.trees[0].folder,
+        &["merge", "-q", "--no-edit", "worktree-web"],
+    );
+    let said = hand(&world, "web", None, false).await;
+    assert!(
+        !said.ok && said.message.contains("no other open mission"),
+        "{said:?}"
+    );
     world.launched("pay", None, common::a_process()).await;
     world.launched("ship", None, common::a_process()).await;
     // Two can take it, and nothing says which.

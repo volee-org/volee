@@ -209,6 +209,10 @@ impl Service {
                         continue;
                     }
                 };
+                // Taken back once: the person said no, and the command stays theirs.
+                if case.record.taken_back.is_some() {
+                    continue;
+                }
                 if case.targets.is_empty() {
                     // Finished work with nowhere else to go: to merge, as always.
                     continue;

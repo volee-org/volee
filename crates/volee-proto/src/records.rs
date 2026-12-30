@@ -109,6 +109,12 @@ pub struct LaunchRecord {
     /// work it still held (ADR 0085). Only the daemon writes it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub handed: Option<crate::hand::Handed>,
+    /// On the launch of an agent: when its hand over was taken back. Volee does
+    /// not hand that agent over by itself again, nor propose it: the person
+    /// said no by taking it back, and the command stays theirs (ADR 0085). Only
+    /// the daemon writes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken_back: Option<i64>,
     /// On the launch of a mission: what it has to do, in order. The daemon only
     /// writes it, as the next two.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

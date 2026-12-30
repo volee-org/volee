@@ -206,6 +206,10 @@ pub(crate) fn read(
             (0, Some(action)) => Some(Sure::Asked(action)),
             (0, None) => None,
         };
+        // It has all of it already: nothing is left to deliver there.
+        if left::beyond(folder, &tip, &[&branch]).map_err(said)? == 0 {
+            continue;
+        }
         targets.push(Target {
             called: shown(snapshot, &other_name),
             name: other_name,
@@ -636,6 +640,7 @@ pub(crate) fn back(
         record.mission = Some(mark.from);
         (record.parent, record.objective) = (mark.parent, mark.objective);
         (record.seat, record.handed) = (mark.seat, None);
+        record.taken_back = Some(now_ms());
     })?;
     if !written {
         return Err(format!("the launch of {name} was closed meanwhile"));

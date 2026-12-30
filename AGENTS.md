@@ -129,7 +129,9 @@ installs nothing, says what is missing, and runs no test.
   per action that ended without a result (ADR 0061), and, to a lead that has grown heavy, one
   request for its notes before a fresh conversation: once, on the person's yes or late in
   a rest when they chose that volee looks after it, only while its cache is warm, never
-  while they write to it or a question waits (ADR 0080). A held question is answered by the person, or by the
+  while they write to it or a question waits (ADR 0080), and, to an agent handed over to
+  another mission, one notice of what changed and of how its commits get there: once, at
+  its next step, never a wake, never a request of the person (ADR 0085, proposed). A held question is answered by the person, or by the
   lead above the agent that asks when they let it (ADR 0031): the daemon checks
   who calls. The
   terminal interface's live view is the exception (ADR 0017): while it is open,
@@ -179,6 +181,12 @@ installs nothing, says what is missing, and runs no test.
   `mission/<name>` and its worktree, and moves it forward only, when a worker
   of that mission delivers. A worker is ended by its coordinator only through
   `volee release`, once everything it did is proven to be there.
+- An agent that still holds commits its mission did not deliver goes to another mission
+  of the same repository only by `mission.hand_over`: one launch record rewritten in
+  place with a mark of what it was, no commit moved, nobody stopped, started or woken,
+  and `volee mission handover <agent> --back` undoes it. It follows the setting of ADR
+  0079: volee does it alone only where the person chose look after, and proposes it
+  otherwise (ADR 0085, proposed).
 - The daemon runs commands in a new worktree only when the person agreed to
   exactly them (ADR 0053). Anything new that changes what runs goes in what the
   yes binds (`volee-prepare`). Never show, log or store the content of a settings

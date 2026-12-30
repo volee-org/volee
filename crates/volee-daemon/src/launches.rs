@@ -147,6 +147,7 @@ pub(crate) fn not_said(record: &mut LaunchRecord) {
     record.no_session = false;
     record.grew = None;
     record.handed = None;
+    record.taken_back = None;
     record.actions = Vec::new();
     (record.version, record.wrote_at) = (None, None);
     (record.launched_by, record.starts_at) = (None, None);

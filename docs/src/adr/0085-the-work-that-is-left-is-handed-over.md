@@ -50,9 +50,11 @@ is deleted because a mission closed.
 5. **The way back.** `volee mission handover <agent> --back` puts the record back from
    its mark, drops the action it was given unless it is done, and tells the agent once.
    Nothing is undone in git, since nothing was done there. It is refused when the first
-   mission was closed since.
+   mission was closed since. Taken back once, that agent is never handed over by volee
+   itself again, nor proposed: the person said no, and the command stays theirs.
 
-**Which mission.** Only an open mission with a branch in the same repository. It is
+**Which mission.** Only an open mission with a branch in the same repository. One whose
+branch has all of that work already is not one: nothing is left to deliver there. It is
 *sure* by one of two facts: its branch already holds commits of that work that the base
 lacks, or an action there that **the person** asked names the first mission. An action
 a lead or an agent asked that names it is a hint: the mission is a *candidate*, and so
