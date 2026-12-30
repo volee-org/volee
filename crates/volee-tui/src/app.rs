@@ -1031,56 +1031,42 @@ impl App {
     }
 
     /// Whether the worktrees are to be read now for what the missions closed just
-    /// now left: once, when their close is over. While it still stops agents and
-    /// tidies, a worktree it is about to remove is still there, and says nothing.
-    fn asks_what_was_left(&mut self) -> bool {
-        let Some(waiting) = self.act.closed_now.as_deref() else {
+    /// now left: once, when their close is over. A close made here marks the
+    /// mission closed before it removes the worktrees the person decided of, and
+    /// one it is about to remove says nothing: not while it is still at work.
+    pub(crate) fn asks_what_was_left(&mut self) -> bool {
+        let at_work = self.act.busy.is_some();
+        let Some(waiting) = self.act.closed_now.as_deref_mut() else {
             return false;
         };
-        let closing = |agent: &UiAgent| {
-            agent.ended == Some(volee_proto::ui::Ended::WithItsMission)
-                && (self.left_by(agent)).is_some_and(|by| waiting.names.iter().any(|n| n == by))
-        };
-        if waiting.asked || self.snapshot.agents.iter().any(closing) {
+        if waiting.asked || at_work {
             return false;
         }
-        if let Some(waiting) = self.act.closed_now.as_deref_mut() {
-            waiting.asked = true;
-        }
+        waiting.asked = true;
         true
     }
 
-    /// Says once, when a mission is closed, who it left and where they are now:
-    /// they leave the tree with it. Only those Worktrees has under « left by »
-    /// that mission, read after the close: an agent whose worktree the close
-    /// removed left nothing, and nothing is said of it.
+    /// Says once, when a mission is closed, how many worktrees it left and where
+    /// they are: its agents leave the tree with it. It counts the rows Worktrees
+    /// has under « left by » that mission, read after the close, and names
+    /// nobody: the list does. A close that left none says nothing.
     pub(crate) fn say_what_was_left(&mut self) {
         let closed = self.act.closed_now.take();
         for mission in closed.iter().flat_map(|now| now.names.iter()) {
-            let stays = |agent: &&UiAgent| {
-                let group = crate::act::trees::Group::Left(mission.clone());
-                let mut rows = self.act.worktrees.rows.iter();
-                rows.any(|row| agent.cwd.starts_with(&row.path) && self.group_of(row) == group)
+            let group = crate::act::trees::Group::Left(mission.clone());
+            let rows = self.act.worktrees.rows.iter();
+            let left = rows.filter(|row| self.group_of(row) == group).count();
+            let (count, lists) = match left {
+                0 => continue,
+                1 => ("1 worktree".to_owned(), "has it and says why"),
+                many => (format!("{many} worktrees"), "has them and says why"),
             };
-            let left = self.snapshot.agents.iter();
-            let left = left.filter(|a| self.put_away(a) && self.left_by(a) == Some(mission));
-            let left = left.filter(stays);
-            let names: Vec<String> = left.map(Self::name).collect();
-            if names.is_empty() {
-                continue;
-            }
             let called = self.mission_called(mission).to_owned();
-            // Only what is known here: why each stays is said in Worktrees.
-            let stay = if names.len() == 1 {
-                "its worktree stays"
-            } else {
-                "their worktrees stay"
-            };
             self.hear(Report {
                 title: format!("{called} is closed"),
                 lines: vec![
-                    format!("It left {}: {stay}.", names.join(", ")),
-                    format!("Nothing is lost: W, under « left by {called} », says why."),
+                    format!("It left {count}."),
+                    format!("Nothing is lost: W, under « left by {called} », {lists}."),
                     "H has the mission and its result.".to_owned(),
                 ],
             });

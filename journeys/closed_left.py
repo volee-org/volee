@@ -115,8 +115,9 @@ def _run(j, gh):
     j.require("its worktree stays: nothing proves the work", os.path.isdir(tree), done.stdout[:900])
 
     # ---- where the person finds it --------------------------------------------------------
-    j.check("the interface says once what the mission left",
-            ui.sees(mission + " is closed", timeout=60) and ui.sees("Nothing is lost"), ui.screen())
+    j.check("the interface says once what the mission left: one worktree",
+            ui.sees(mission + " is closed", timeout=60) and ui.sees("It left 1 worktree.", "Nothing is lost"),
+            ui.screen())
     ui.keys("Escape")
     C.to_list(ui)
     ui.show("the list, after the close")
