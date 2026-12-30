@@ -1029,7 +1029,8 @@ async fn answer(
         Fate::ToItsEnd(what) => {
             let who = Arrived::read(shared.callers, peer, known);
             let _doing = shared.under_way.begin(what);
-            who.doing(work).await
+            // Boxed: the answer to every request is one future, and it grows with them.
+            Box::pin(who.doing(work)).await
         }
         Fate::WithItsClient => work.await,
     };

@@ -142,6 +142,8 @@ pub(super) fn place<'a>(scope: &'a Scope, project: Option<&'a str>) -> Place<'a>
             project: volee_core::practice::Project::Named(name),
             mission: None,
         },
+        // The settings only show what is chosen in a scope: with no project
+        // beside a mission, what is said for everything is what shows there.
         Scope::Mission(name) => Place {
             project: volee_core::practice::Project::or_everything(project),
             mission: Some(name),

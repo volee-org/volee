@@ -14,6 +14,7 @@
 //! The advice has one place too: [`Practices::offer`], in `advice`.
 
 mod advice;
+pub(crate) mod stands;
 
 pub(crate) use advice::{Act, Offer};
 
@@ -618,6 +619,8 @@ pub(crate) async fn stance(
     };
     let practices = Arc::clone(&shared.practice);
     blocking(move || {
+        // The call says where it asks: with no project given it asks what holds
+        // for everything, which is what a screen that only shows wants.
         let place = Place {
             project: volee_core::practice::Project::or_everything(params.project.as_deref()),
             mission: params.mission.as_deref(),
