@@ -6731,7 +6731,9 @@ async fn a_coordinator_is_proposed_in_the_project_of_the_mission_and_nowhere_it_
             Position::Never,
         )
         .await;
-    assert_eq!(world.advice(false).await, None);
+    // Gone once the daemon looked again: waited for, never read from a picture
+    // that may be older than the setting.
+    world.snapshot(|s| s.practice.advice.is_none()).await;
     let said = world.grow(true).await;
     assert!(
         !said.ok && said.message.contains("nothing is proposed"),

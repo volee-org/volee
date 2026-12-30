@@ -80,12 +80,45 @@ def run(j, nomux=False):
             and said.find("heron") < said.find("WHAT ALWAYS HOLDS"))
     j.check("volee's long way of working for a lead is left out, and it says how to read it",
             "is left out here" in said and "instructions show lead" in said)
-    first = told_in_full(boss)
+    def where(agent):
+        """Which entries of its transcript carry it: their kind, and how many times each."""
+        found = []
+        for entry in agent.transcript():
+            count = json.dumps(entry).count("YOUR ROLE, IN FULL")
+            if count:
+                kind = (entry.get("attachment") or {}).get("type") or entry.get("type")
+                found.append((kind, count))
+        return found
+
+    def handed(agent):
+        """How many times volee handed it over: the entries a hook's answer makes, and no
+        other. Claude Code also writes the request it sends to the model, with its history:
+        such an entry carries the text again at each turn, and proves nothing about volee
+        saying it again."""
+        return sum(count for kind, count in where(agent) if kind == "hook_additional_context")
+
+    def written(agent):
+        """The count once the turn that carries it is written whole: Claude Code writes
+        one turn in several entries, and a count read between two of them is too low."""
+        seen = [handed(agent)]
+        def still():
+            seen.append(handed(agent))
+            return seen[-1] == seen[-2]
+        j.wait(still, 60, 5)
+        return seen[-1]
+
+    # A turn may carry it late (the answer of a hook): counted only once the lead rests.
+    j.check("the lead rests after its first turn", j.wait(boss.resting, 120, 2), boss.listed())
+    first = written(boss)
+    turns = len(boss.prompts())
     boss.pane.type("Reply OK again, no tools.")
     boss.pane.keys("Enter")
-    time.sleep(25)
-    j.check("it is said once: a second turn carries it no more", told_in_full(boss) == first,
-            "{} then {}".format(first, told_in_full(boss)))
+    j.require("the lead takes a second turn", j.wait(
+        lambda: len(boss.prompts()) > turns, 90, 2), len(boss.prompts()))
+    j.check("the lead rests after its second turn", j.wait(boss.resting, 120, 2), boss.listed())
+    after = written(boss)
+    j.check("it is said once: a second turn carries it no more", after == first and first > 0,
+            "{} then {}: {}".format(first, after, where(boss)))
 
     # ---- one: linked, not woken; told at its next turn -------------------------------------------
     before = len(one.prompts())
