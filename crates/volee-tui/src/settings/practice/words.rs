@@ -57,6 +57,13 @@ pub(crate) struct Words {
     pub(crate) limit: Option<&'static str>,
 }
 
+/// Why volee asks first for `name` whatever its position, when it does: the
+/// sentence of the constant that says so, shown as it is.
+pub(crate) fn asks_first(name: &str) -> Option<&'static str> {
+    (name == HAND_OVER && volee_proto::hand::ONLY_ON_A_YES)
+        .then_some(volee_proto::hand::WHY_ONLY_ON_A_YES)
+}
+
 /// The words of `name`; none for a practice this interface is too old to know.
 #[allow(clippy::too_many_lines)] // one arm per practice
 pub(crate) fn of(name: &str) -> Option<Words> {
@@ -184,12 +191,10 @@ pub(crate) fn of(name: &str) -> Option<Words> {
         ),
         HAND_OVER => Words {
             limit: Some(
-                "For now volee asks before it hands an agent over, even when it looks after \
-                 it: the trial where the agent delivers by itself in the mission it joined \
-                 passed once in three, and this comes back when it passes each time. No commit \
-                 is ever moved, rewritten, merged or pushed by volee: the agent delivers them \
-                 itself, with volee deliver. Never to another project, never an agent that \
-                 works or asks. `volee mission handover <agent> --back` takes it back.",
+                "No commit is ever moved, rewritten, merged or pushed by volee: the agent \
+                 delivers them itself, with volee deliver. Never to another project, never an \
+                 agent that works or asks. `volee mission handover <agent> --back` takes it \
+                 back.",
             ),
             ..words(
                 "the work that is left",
@@ -327,17 +332,24 @@ mod tests {
 
     use super::*;
 
-    /// While a hand over needs a yes, its row says so, with the reason.
+    /// While a hand over needs a yes, its row shows the sentence of the
+    /// constant itself, one copy, and no other practice has one.
     #[test]
-    fn the_row_of_the_work_that_is_left_says_that_volee_asks_first_and_why() {
-        let limit = of(HAND_OVER).and_then(|words| words.limit).unwrap();
-        let said = limit.split_whitespace().collect::<Vec<_>>().join(" ");
+    fn the_row_of_the_work_that_is_left_shows_why_volee_asks_first() {
         let why = volee_proto::hand::WHY_ONLY_ON_A_YES;
-        let why = why.split_whitespace().collect::<Vec<_>>().join(" ");
         assert_eq!(
-            said.contains(&why),
-            volee_proto::hand::ONLY_ON_A_YES,
-            "{said}"
+            asks_first(HAND_OVER),
+            volee_proto::hand::ONLY_ON_A_YES.then_some(why)
+        );
+        assert_eq!(asks_first(AUTO_MERGE), None);
+        // Written to be shown as it is: no run of spaces, and no second copy.
+        assert!(!why.contains("  "), "{why}");
+        assert!(
+            !of(HAND_OVER)
+                .unwrap()
+                .limit
+                .unwrap()
+                .contains("once in three")
         );
     }
 

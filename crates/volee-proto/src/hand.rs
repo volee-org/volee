@@ -63,7 +63,11 @@ pub const ONLY_ON_A_YES: bool = true;
 
 /// Why, in the one sentence the settings window says beside the practice
 /// `hand_over` while [`ONLY_ON_A_YES`] holds.
-pub const WHY_ONLY_ON_A_YES: &str = "For now volee asks before it hands an agent over, even when it looks after it: the      trial where the agent delivers by itself in the mission it joined passed once in      three, and this comes back when it passes each time.";
+#[rustfmt::skip]
+pub const WHY_ONLY_ON_A_YES: &str =
+    "For now volee asks before it hands an agent over, even when it looks after it: the trial \
+     where the agent delivers by itself in the mission it joined passed once in three, and this \
+     comes back when it passes each time.";
 
 /// What stands for a session when volee did it by itself, as the setting of
 /// the person says: no session has that id, and it is not the person.
