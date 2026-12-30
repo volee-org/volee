@@ -1673,7 +1673,7 @@ fn opened_unanswered() -> (App, Arc<Fake>) {
 }
 
 #[test]
-fn good_practice_is_asked_once_with_the_first_position_preselected() {
+fn good_practice_is_asked_once_with_propose_preselected() {
     let (mut app, host) = opened_unanswered();
     let shown = screen(&mut app, 100, 30);
     assert!(shown.contains("1 of 5"), "{shown}");
@@ -1686,7 +1686,10 @@ fn good_practice_is_asked_once_with_the_first_position_preselected() {
         );
     }
     let shown = screen(&mut app, 120, 40);
-    assert!(shown.contains("▸ volee looks after it"), "{shown}");
+    // Pressing Enter is not a choice made on purpose: the cursor starts on
+    // "volee proposes", never on "volee looks after it".
+    assert!(shown.contains("▸ volee proposes"), "{shown}");
+    assert!(!shown.contains("▸ volee looks after it"), "{shown}");
     assert!(shown.contains("3 of 5"), "{shown}");
     // `←` goes back to the colors, and the choices come back to it.
     press(&mut app, &[KeyCode::Left]);
@@ -1695,7 +1698,12 @@ fn good_practice_is_asked_once_with_the_first_position_preselected() {
     assert_eq!(step(&app), Some(Step::Choices));
     press(&mut app, &[KeyCode::Left]);
     assert_eq!(step(&app), Some(Step::Practice));
-    // Another line, kept; nothing is written before `y`.
+    // Another line is kept when the person comes back to the question.
+    press(&mut app, &[KeyCode::Up, KeyCode::Enter, KeyCode::Left]);
+    let shown = screen(&mut app, 120, 40);
+    assert!(shown.contains("▸ volee looks after it"), "{shown}");
+    // `↵` alone on the line the question started on keeps "volee proposes";
+    // nothing is written before `y`.
     press(&mut app, &[KeyCode::Down, KeyCode::Enter]);
     assert_eq!(done(&host), Vec::<String>::new());
     press(&mut app, &[KeyCode::Enter]);

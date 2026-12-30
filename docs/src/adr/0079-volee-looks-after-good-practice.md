@@ -51,8 +51,10 @@ feeling here.
 | `never` | nothing | nothing |
 
 - **Asked once.** A new person is asked at the first start, in the guided start, with the
-  three positions in plain words, one example for each, and the first one preselected. It
-  is never asked again; it is changed in the settings window.
+  three positions in plain words, one example for each, and the cursor on `propose`:
+  pressing Enter is not a choice made on purpose, so volee never looks after anything for
+  somebody who did not move to that line. It is never asked again; it is changed in the
+  settings window.
 - **An update changes nobody's behaviour.** Somebody who updates is asked the same
   question once, at a calm moment, with the cursor on `propose`. Until they answer, volee
   behaves as the version before did: nothing new is done, nothing new is said. A practice

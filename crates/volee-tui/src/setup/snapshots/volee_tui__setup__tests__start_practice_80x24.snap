@@ -8,14 +8,14 @@ expression: "screen(&mut app, width, height)"
   ┃                                                                          ┃
   ┃  Good practice with your agents: what does volee do by itself?           ┃
   ┃                                                                          ┃
-  ┃  ▸ volee looks after it                                                  ┃
+  ┃    volee looks after it                                                  ┃
   ┃      It does what costs you nothing, and tells you in the Journal        ┃
   ┃      with how to undo it.                                                ┃
-  ┃      e.g. A report that asks nothing waits for your lead's next turn     ┃
-  ┃      instead of waking it.                                               ┃
-  ┃    volee proposes                                                        ┃
+  ┃  ▸ volee proposes                                                        ┃
   ┃      It does nothing by itself: it advises at a calm moment, and one     ┃
   ┃      key does it.                                                        ┃
+  ┃      e.g. "3 reports woke your lead in 5 minutes: group them? y yes      ┃
+  ┃      n not now  a always"                                                ┃
   ┃    never                                                                 ┃
   ┃      Nothing is done, nothing is said. volee shows your agents and       ┃
   ┃      right numbers.                                                      ┃
