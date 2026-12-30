@@ -296,16 +296,41 @@ pub fn frozen(actions: &[Action]) -> bool {
 
 /// What somebody asked for, or chose, and that nobody said to be done: closing
 /// the mission needs the person's word about it (ADR 0061). The release of a
-/// version that is out is over, whatever its agent said.
+/// version that is out is over, whatever its agent said. An action its agent was
+/// stuck on is one of them until somebody took it over ([`stuck_left`]).
 #[must_use]
 pub fn undone(actions: &[Action], released: bool) -> Vec<&Action> {
     let wanted = |a: &Action| match a.state {
-        Step::Done => false,
+        Step::Done => is_stuck_left(actions, a),
         Step::Doing => true,
         Step::Next => a.started_by.is_some() || a.origin == Origin::Asked && !a.release,
     };
     let of = |a: &&Action| wanted(a) && !(a.release && released);
     actions.iter().filter(of).collect()
+}
+
+/// Whether `action` is one its agent was stuck on (`volee done --stuck`) that
+/// nobody took over: the fresh action proposed for it was not done, or was
+/// stuck too. The person who says that it is done after all, with `volee done`,
+/// takes the mark away.
+fn is_stuck_left(actions: &[Action], action: &Action) -> bool {
+    if !action.stuck || action.state != Step::Done {
+        return false;
+    }
+    let key = format!("stuck-{}", action.id);
+    let took = |other: &Action| {
+        other.key.as_deref() == Some(&key) && other.state == Step::Done && !other.stuck
+    };
+    !actions.iter().any(took)
+}
+
+/// The actions an agent was stuck on that nobody took over: they are not done,
+/// whatever ended after them.
+#[must_use]
+pub fn stuck_left(actions: &[Action]) -> Vec<&Action> {
+    (actions.iter())
+        .filter(|action| is_stuck_left(actions, action))
+        .collect()
 }
 
 /// Those of [`undone`] that did not start. One in progress whose agent rests is
@@ -341,8 +366,9 @@ pub fn undone_line(action: &Action) -> String {
         action.by.spoken()
     };
     let what = match action.state {
+        Step::Done => "its agent was stuck on it and nobody took it over",
         Step::Doing => "no result given",
-        _ => "not started",
+        Step::Next => "not started",
     };
     let goal = &action.goal;
     format!("Action {}, asked by {by}, {what}: {goal}", action.id)
@@ -828,6 +854,54 @@ mod tests {
             state,
             ..Action::default()
         }
+    }
+
+    #[test]
+    fn an_action_its_agent_was_stuck_on_is_not_done_until_it_is_taken_over() {
+        let stuck = |id| Action {
+            stuck: true,
+            ..action(id, Origin::Asked, Step::Done)
+        };
+        let ids = |actions: &[Action]| -> Vec<u32> {
+            undone(actions, false).iter().map(|a| a.id).collect()
+        };
+        // Whatever ended after it: it is still not done.
+        let later = vec![
+            action(1, Origin::Asked, Step::Done),
+            stuck(2),
+            action(3, Origin::Asked, Step::Done),
+        ];
+        assert_eq!(ids(&later), [2]);
+        let line = undone_line(&later[1]);
+        assert!(line.contains("its agent was stuck on it"), "{line}");
+        // The fresh action proposed for it, while nobody did it, changes nothing.
+        let take = |state| Action {
+            key: Some("stuck-2".to_owned()),
+            fresh: true,
+            ..action(4, Origin::Proposed, state)
+        };
+        let mut proposed = later.clone();
+        proposed.push(take(Step::Next));
+        assert_eq!(ids(&proposed), [2]);
+        // Started: both are owed.
+        let mut started = later.clone();
+        started.push(take(Step::Doing));
+        assert_eq!(ids(&started), [2, 4]);
+        // Done by the fresh agent: taken over.
+        let mut taken = later.clone();
+        taken.push(take(Step::Done));
+        assert_eq!(ids(&taken), Vec::<u32>::new());
+        // The fresh agent was stuck too: neither is done.
+        let mut again = later.clone();
+        again.push(Action {
+            stuck: true,
+            ..take(Step::Done)
+        });
+        assert_eq!(ids(&again), [2, 4]);
+        // The person said it is done after all (`volee done` without `--stuck`).
+        let mut said = later;
+        said[1].stuck = false;
+        assert_eq!(ids(&said), Vec::<u32>::new());
     }
 
     /// What holds a version back, why its tests are not known, and whether it is

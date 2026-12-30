@@ -266,6 +266,10 @@ pub(crate) struct Kept {
     /// The `since` of the wait the person brought back: volee does not set that
     /// one aside by itself (ADR 0079, 5.13).
     back: BTreeMap<String, i64>,
+    /// The `since` of the wait volee set aside by itself (ADR 0079, 5.13): it is
+    /// in [`Self::aside`] too, and nobody looked at it. Such a wait still keeps
+    /// volee from closing its mission by itself.
+    forgot: BTreeMap<String, i64>,
 }
 
 impl Kept {
@@ -286,6 +290,7 @@ impl Kept {
         let aside = ways.take(&mut kept.aside);
         let answered = ways.take(&mut kept.answered);
         let back = ways.take(&mut kept.back);
+        let forgot = ways.take(&mut kept.forgot);
         if declared.is_empty() && aside.is_empty() && answered.is_empty() && back.is_empty() {
             return Ok(false);
         }
@@ -307,6 +312,11 @@ impl Kept {
                 .entry(ways.end(&session).to_owned())
                 .or_insert(since);
         }
+        for (session, since) in forgot {
+            kept.forgot
+                .entry(ways.end(&session).to_owned())
+                .or_insert(since);
+        }
         kept.write(store, now_ms())?;
         Ok(true)
     }
@@ -314,12 +324,21 @@ impl Kept {
     /// The person does not want to be told of what waits since `since`, a doubt or
     /// something else.
     fn put_aside(&mut self, session: String, since: i64, doubt: bool) {
+        // They looked at it: it is no longer one volee forgot by itself.
+        self.forgot.remove(&session);
         let kept = if doubt {
             &mut self.doubts
         } else {
             &mut self.aside
         };
         kept.insert(session, since);
+    }
+
+    /// volee sets aside, by itself, what waits since `since` (ADR 0079, 5.13):
+    /// hidden as what the person sets aside is, and remembered as nobody's look.
+    pub(super) fn forget(&mut self, session: String, since: i64) {
+        self.put_aside(session.clone(), since, false);
+        self.forgot.insert(session, since);
     }
 
     /// Forgets what was set aside for the agents that are no longer `shown`, once
@@ -342,6 +361,9 @@ impl Kept {
     }
 
     fn write(mut self, store: &Store, now: i64) -> Result<(), StoreError> {
+        // What volee forgot goes with the wait it was about.
+        let aside = &self.aside;
+        (self.forgot).retain(|session, since| aside.get(session) == Some(since));
         // Only an answer has an age of its own: the marks of a wait stay while
         // their agent is shown ([`Self::forget_gone`]).
         self.answered
@@ -354,7 +376,7 @@ impl Kept {
     /// the agent above it. `asked` is when it last asked for an opinion: in that
     /// turn it said what it would like of the person, and that it goes on without
     /// (ADR 0072), so its words are no guess to make.
-    fn wait(
+    fn seems(
         &self,
         session: &str,
         has_parent: bool,
@@ -389,9 +411,36 @@ impl Kept {
             };
             Some((wait, said.is_for_above(has_parent)))
         };
-        declared
-            .or_else(deduced)
+        declared.or_else(deduced)
+    }
+
+    /// [`Self::seems`], unless that very wait was set aside.
+    fn wait(
+        &self,
+        session: &str,
+        has_parent: bool,
+        above: Option<&str>,
+        digest: &Digest,
+        asked: Option<i64>,
+    ) -> Option<(WaitsForPerson, bool)> {
+        self.seems(session, has_parent, above, digest, asked)
             .filter(|(wait, _)| self.aside.get(session) != Some(&wait.since))
+    }
+
+    /// Since when `session` seems to wait for the person, when that very wait
+    /// was set aside by volee itself and by nobody since.
+    fn forgotten(
+        &self,
+        session: &str,
+        has_parent: bool,
+        above: Option<&str>,
+        digest: &Digest,
+        asked: Option<i64>,
+    ) -> Option<i64> {
+        let since = *self.forgot.get(session)?;
+        let (wait, for_above) = self.seems(session, has_parent, above, digest, asked)?;
+        (!for_above && wait.since == since && self.aside.get(session) == Some(&since))
+            .then_some(since)
     }
 }
 
@@ -465,6 +514,7 @@ pub(crate) fn mark(agents: &mut [UiAgent], scene: &Scene<'_>) -> Vec<Lapsed> {
     for agent in agents {
         agent.waits_for_person = None;
         agent.asks_above = None;
+        agent.forgotten = None;
         let cut = agent.interrupted.take();
         let session = agent.session_id.as_str();
         let held =
@@ -542,6 +592,9 @@ pub(crate) fn mark(agents: &mut [UiAgent], scene: &Scene<'_>) -> Vec<Lapsed> {
                 }
                 Some((wait, false)) => agent.waits_for_person = Some(wait),
                 None => {
+                    let kept = scene.kept;
+                    agent.forgotten =
+                        kept.forgotten(session, above.is_some(), name, &digest, asked);
                     let set_aside = scene.kept.aside.get(session);
                     agent.interrupted = cut
                         .filter(|at| {
