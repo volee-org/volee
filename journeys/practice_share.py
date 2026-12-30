@@ -161,7 +161,10 @@ def played(j, git, sandbox):
     j.check("in the time it takes alone, not delayed", lasted < LASTS + 150, lasted)
     j.require("the third action goes on by itself", j.wait(
         lambda: len(worker.prompts()) == before + 1, 150, 2), (worker.prompts(), ui.screen()))
-    j.check("the Journal says why", journal("a whole test run ended"), journal("goes on"))
+    # The keeper gives the action at once; the line is written by the next look of the
+    # daemon, a minute later at most when the screen does not change: waited for.
+    j.check("the Journal says why", j.wait(lambda: journal("a whole test run ended"), 150, 2),
+            journal("goes on"))
     j.say("Journal: {}".format(journal("goes on")))
     j.check("the top line no longer says anything of it",
             j.wait(lambda: "next action held" not in ui.screen()
