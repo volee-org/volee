@@ -24,6 +24,14 @@ from common import REST, card, listed, state, steps
 TAG = "v1.2.3"
 
 
+def asked(j, mission):
+    """The state of each action somebody asked for or started. A real agent may propose a step
+    of its own when it says done (`--next`, once with the word none): nobody started it, it
+    stays `next`, and it is no part of what is checked here."""
+    return [a["state"] for a in card(j, mission).get("actions", [])
+            if not a.get("release") and not (a["origin"] == "proposed" and a["state"] == "next")]
+
+
 def ours(j, name):
     """The live sessions of the mission `name`, as Claude Code lists them."""
     return [s for s in j.claude_sessions(unfiltered=True)
@@ -162,7 +170,7 @@ def one_agent(j, before):
             git("worktree", "list").stdout)
     j.check("and it is alone there", len(ours(j, name)) == 1, ours(j, name))
     j.require("it is done", j.wait(
-        lambda: steps(j, name) == ["done", "done", "done"], 300, 2), card(j, name))
+        lambda: asked(j, name) == ["done", "done", "done"], 300, 2), card(j, name))
     text = git("show", "mission/{0}:trials/{0}.txt".format(name)).stdout
     j.check("all the lines are on the branch of the mission",
             text.split() == ["one", "two", "three"], text)
@@ -196,7 +204,7 @@ def a_version(j, repository, before):
     j.require("one agent is there", agent, sorted(listed(j)))
     adopt(j, agent)
     j.require("it does one, then the other", j.wait(
-        lambda: steps(j, mission) == ["done", "done"], 420, 2), card(j, mission))
+        lambda: asked(j, mission) == ["done", "done"], 420, 2), card(j, mission))
     j.check("alone", len(ours(j, mission)) == 1, ours(j, mission))
     j.require("it rests", rests(j, agent), listed(j).get(agent))
     time.sleep(20)

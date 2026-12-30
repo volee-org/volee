@@ -76,14 +76,14 @@ def run(j):
         ui.keys("Escape")
         j.require("the mission is selected", C.find(ui, mission), ui.screen())
         ui.keys("Space", "a", "c")
-        return ui.sees("close mission", "stays, under", timeout=60)
+        return ui.sees("close mission", "stays, in Worktrees", timeout=60)
     j.require("the window lists what nothing proves", ask(), ui.screen())
     for cols, rows in SIZES:
         j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows))
         time.sleep(0.8)
         shown = ui.screen()
         j.check("the choice and the keys are there at {}x{}".format(cols, rows),
-                "▸ stays, under" in shown and "tab what becomes of each" in shown
+                "▸ stays, in Worktrees" in shown and "tab what becomes of each" in shown
                 and "enter close" in shown.replace("↵", "enter"), shown)
         ui.show("closing, {}x{}".format(cols, rows))
 
@@ -94,7 +94,7 @@ def run(j):
         for _ in names:
             lines = ui.screen().split("\n")
             at = next((i for i, line in enumerate(lines) if "▸ " in line and (
-                "stays, under" in line or "remove its worktree" in line)), 0)
+                "stays, in Worktrees" in line or "remove its worktree" in line)), 0)
             why = next((line for line in reversed(lines[:at]) if ": no proof" in line), "")
             if name + ": no proof" in why:
                 return True
@@ -124,9 +124,13 @@ def run(j):
             len(said) == 2 and sum("taken over (" in line for line in said) == 1, said)
     ui.keys("Escape", "Escape")
     C.to_list(ui)
-    j.check("the first is under the closed mission, the two others left the list", j.wait(
-        lambda: stay in listed(j) and taken not in listed(j) and drop not in listed(j), 60, 1),
-        sorted(listed(j)))
+    # A closed mission leaves the list with its agents (ADR 0082): the one that stays is in
+    # Worktrees, left by it.
+    gone = j.wait(lambda: not any(n in listed(j) for n in names), 60, 1)
+    C.show(ui, "Worktrees")
+    j.check("the three left the list, and the first is in Worktrees, left by the closed mission",
+            bool(gone) and ui.sees("left by " + mission, timeout=30), (sorted(listed(j)), ui.screen()))
+    C.back(ui)
     j.check("the worker that started from the mission's branch is not said to have taken it over",
             "taken over" not in ui.screen(), ui.screen())
     for cols, rows in SIZES:

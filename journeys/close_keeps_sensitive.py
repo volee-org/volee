@@ -32,6 +32,16 @@ from worktrees import row_of, select, unfold
 FILES = 3
 
 
+def take_up(ui, mission):
+    """In History, `c` on the line of `mission`: the window that takes up what it left."""
+    for _ in range(4):
+        ui.keys("c")
+        if ui.sees("tidy what " + mission + " left?", timeout=10):
+            return True
+        ui.keys("Escape", "j")
+    return False
+
+
 def run(j):
     sandbox = j.sandbox.path
     lead = j.prefix + "-boss"
@@ -190,19 +200,22 @@ def _run(j, sandbox, lead, missions, tree, branch_of, branches, git, sleepers, e
     closed_listed(j, m2)
 
     # ---- both again: what stayed is taken up once its reason is gone -----------------------
-    # Its work is still to read, so its agent stays; the other's landed, so its agent leaves
-    # the list, and its worktree stays in Worktrees with the reason (ADR 0028).
+    # A closed mission leaves the list with its agents (ADR 0082): the one whose work did not
+    # land is in Worktrees, left by its mission, with the reason (ADR 0028).
     w1, w2 = m1 + "-w", m2 + "-w"
-    left = j.wait(lambda: listed(j).get(w2, {}).get("left_by") == m2 and w1 not in listed(j), 30)
-    j.check("the worker whose work did not land stays listed as left by the mission, the one whose "
-            "work landed leaves the list", bool(left), {w: listed(j).get(w) for w in (w1, w2)})
+    left = j.wait(lambda: w2 not in listed(j) and w1 not in listed(j), 30)
     C.show(ui, "Worktrees")
+    j.check("the workers of both closed missions leave the list, and the one whose work did not "
+            "land is in Worktrees, left by its mission",
+            bool(left) and ui.sees("left by " + m2, timeout=30),
+            ({w: listed(j).get(w) for w in (w1, w2)}, ui.screen()[:3000]))
     j.require("Worktrees lists the worktree with the lab, and says why it stays",
               j.wait(lambda: unfold(ui) or "lab/ ({} files".format(FILES) in row_of(
                   ui, branch_of(m1)), 30),
               ui.screen()[:3000])
     j.check("and the one whose work did not land, with its own reason",
-            j.wait(lambda: "no proof that its work landed" in row_of(ui, branch_of(m2)), 30),
+            j.wait(lambda: unfold(ui) or "no proof that its work landed" in row_of(
+                ui, branch_of(m2)), 30),
             row_of(ui, branch_of(m2)))
     ui.show("Worktrees, after the closes")
     j.require("the cursor goes to the worktree with the lab", select(ui, branch_of(m1)))
@@ -211,14 +224,15 @@ def _run(j, sandbox, lead, missions, tree, branch_of, branches, git, sleepers, e
             ui.sees("Not removed: ", "lab/ ({} files".format(FILES), timeout=10)
             and os.path.isdir(labs[m1]), ui.screen()[-900:])
     C.back(ui)
-    ui.keys(".")
-    j.check("`.` brings back the agent whose work landed", C.find(ui, w1), ui.screen())
-    ui.keys("Space", "a", "c")
-    j.check("`space a c` on it offers to tidy what the mission left, and says that the lab stays",
-            ui.sees("tidy what " + m1 + " left?", "lab/ ({} files".format(FILES), timeout=60),
+    # No agent of a closed mission is on the tree to select (ADR 0082): History has it.
+    ui.keys("H")
+    j.check("History has the mission whose work landed, and its agent is not brought back",
+            ui.sees(m1, timeout=30) and w1 not in listed(j), ui.screen())
+    j.check("`c` on its line offers to tidy what the mission left, and says that the lab stays",
+            take_up(ui, m1) and ui.sees("lab/ ({} files".format(FILES), timeout=60),
             ui.screen()[:3000])
     ui.show("the window that takes up what stayed")
-    ui.keys("Escape", "Escape", ".")
+    ui.keys("Escape", "Escape")
     merged = git("merge", "--no-ff", "-m", "chore: merge " + m2, branch_of(m2))
     j.require("the person merges the second branch", merged.returncode == 0, merged.stderr)
     again = j.volee("mission", "close", m2)
