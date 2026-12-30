@@ -6,17 +6,20 @@ one agent does (haiku). The delay after which a mission is finished is lowered t
 daemon's environment, and every other practice is `never` all along, so that nothing but the
 hand over is at play. One mission only reads; a second commits a line and is never merged: its
 agent holds one commit. With `hand_over` set to `never` nothing is said and nothing changes,
-and the command still says what it would do. With `propose` an advice names the agent, the
-commit and the mission that can take it; nothing moves before the yes; the yes makes it a
+and the command still says what it would do. In this version volee makes no hand over
+advice and hands nobody over by itself, whatever is chosen (ADR 0085, "Only by the
+command"): with `propose`, during a wait longer than the delay and the look of volee, no
+advice shows and nothing changes. The person hands the agent over by the command: it is a
 worker of the other mission with one action there, and not one ref of the repository moves.
 The person then writes to it: the agent reads once who asked, and either delivers its commit
 there itself, by a merge and `volee deliver`, or is refused that merge (the auto mode of Claude
 Code may), works around nothing, and volee shows that this work waits for the person, who
-merges it. Both are the normal case, and the run says which it was. With `look_after` a third mission commits:
-in this version a hand over is done only on a yes, so volee proposes there too; even once
-one mission is sure (an open action of the person names its action by its number) and the
-work is pushed, nobody is handed over by itself. The person then does it by the command,
-and takes it back: the commit never moved.
+merges it. Both are the normal case, and the run says which it was. With `look_after` a
+third mission commits: on both paths no advice ever shows, neither about it nor about the
+mission that took the first agent in, even once one mission is sure (an open action of the
+person names its action by its number) and the work is pushed, and nobody is handed over by
+itself. The person then does it by the command, and takes it back: the commit never moved.
+The journey never answers an advice.
 """
 import json
 import os
@@ -135,23 +138,24 @@ def run(j):
     # ---- propose -------------------------------------------------------------------------
     settle("propose")
     ui = j.interface(cwd=shop)
-    j.check("propose: an advice says who holds what",
-            ui.sees("advice:", "ends", timeout=120), ui.screen()[:600])
-    ui.show("hand_over = propose, the row")
-    j.check("propose: nothing changes before the yes",
-            not given(returns) and not journal() and refs() == before)
-    ui.keys("!")
-    j.check("!: the window says what the yes does, and that no commit moves",
-            ui.sees("hands", "commit moves", "stays open", timeout=15), ui.screen())
-    ui.show("the advice")
-    ui.keys("y")
-    j.check("y: the agent has an action in the other mission, in its hands",
+    # Longer than the delay of a finished mission (20 s) and the look of volee (60 s).
+    j.still(lambda: "advice:" in ui.screen() or journal(), quiet=100, timeout=105)
+    j.check("propose: no advice shows, in this version", "advice:" not in ui.screen(),
+            ui.screen()[:600])
+    ui.show("hand_over = propose, no advice")
+    j.check("propose: nothing changes", not given(returns) and not journal()
+            and refs() == before)
+    would = j.volee("mission", "handover", refunds, "--dry-run")
+    j.check("the dry run says what the command would do", would.returncode == 0
+            and "Would hand" in would.stdout, would.stdout + would.stderr)
+    j.check("and it changed nothing", not given(returns) and refs() == before)
+    done = j.volee("mission", "handover", refunds)
+    j.check("the person hands it over, by the command", done.returncode == 0
+            and "Handed" in done.stdout, done.stdout + done.stderr)
+    j.check("the agent has an action in the other mission, in its hands",
             j.wait(lambda: [s for s, _ in given(returns)] == ["doing"], 60, 1),
             C.card(j, returns))
-    j.check("and the Journal says it was on the yes",
-            j.wait(lambda: any("You answered yes" in line and "NOT" not in line
-                               for line in answers()), 15, 1), answers())
-    ui.show("after the yes")
+    ui.show("after the command")
     j.check("not one ref of the repository moved", refs() == before, refs())
     j.check("the Journal says who went where, with what, and the way back",
             j.wait(lambda: said("Handed", "No commit moved", "--back"), 15, 1), journal())
@@ -221,10 +225,34 @@ def run(j):
     mission(ui, exchanges, commits(exchanges, "notes.txt", "swaps"))
     work = git("rev-parse", "mission/" + exchanges)
     count = len(journal())
-    # In this version a hand over is done only on a yes: look after proposes too.
-    j.check("look_after, two missions could take it: an advice says so, and names the command",
-            ui.sees("advice:", "ends", timeout=300), ui.screen()[:600])
-    ui.show("hand_over = look_after, the advice")
+    # In this version no advice is made and nobody is handed over by itself, under look
+    # after too. When the agent of the first mission delivered by itself, the mission it
+    # joined is finished and its branch has that commit: no advice names it either.
+    by_itself = [s for s, _ in given(returns)] == ["done"]
+    j.say("the agent delivered by itself: {}".format(by_itself))
+    j.check("the commit of the first mission is in the branch of the one it joined",
+            holds(tip, "mission/" + returns), git("branch", "-a"))
+
+    def facts(when):
+        """What volee knows, said in the log: what a red check is read with."""
+        dry = j.volee("mission", "handover", exchanges, "--dry-run")
+        j.say("{}: dry run: {}".format(when, (dry.stdout + dry.stderr).strip()[:400]))
+        j.say("{}: practice: {}".format(when, j.volee("practice").stdout[-900:]))
+        logs = os.path.join(j.state_dir, "logs")
+        for name in sorted(os.listdir(logs)) if os.path.isdir(logs) else []:
+            with open(os.path.join(logs, name), errors="replace") as log:
+                lines = [line.strip()[:300] for line in log if "hand over" in line]
+            j.say("{}: {}: {}".format(when, name, lines[-6:]))
+
+    # Two missions could take it, and both are finished: longer than the delay and the look.
+    j.still(lambda: "advice:" in ui.screen() or len(given(returns)) != 1, quiet=150,
+            timeout=155)
+    j.check("look_after: no advice shows, about any mission", "advice:" not in ui.screen(),
+            ui.screen()[:600])
+    j.check("and nobody was handed over", len(given(returns)) == 1 and len(journal()) == count,
+            journal())
+    facts("look after, after the wait")
+    ui.show("hand_over = look_after, no advice")
     j.check("no action was added anywhere",
             len(given(returns)) == 1 and not given(refunds), C.card(j, returns))
     # The very case volee would do alone: one sure mission (an open action of the person
@@ -243,12 +271,13 @@ def run(j):
             j.wait(lambda: "is still open" in j.volee("mission", "handover", exchanges,
                                                       "--dry-run").stdout, 60, 2),
             dry.stdout + dry.stderr)
-    j.still(lambda: len(given(returns)) != 1, quiet=75, timeout=80)
+    j.still(lambda: len(given(returns)) != 1 or "advice:" in ui.screen(), quiet=75, timeout=80)
+    j.check("sure, clean and pushed: still no advice", "advice:" not in ui.screen(),
+            ui.screen()[:600])
     j.check("sure, clean and pushed: volee still hands nobody over by itself",
             len(given(returns)) == 1 and len(journal()) == count
             and not any(a for a, line in journal() if a and "Handed" in line), journal())
-    j.check("and the advice is still there, for the person to answer",
-            ui.sees("advice:", timeout=30), ui.screen()[:600])
+    facts("sure, clean and pushed")
     # The person does it, by the command, and takes it back.
     done = j.volee("mission", "handover", exchanges)
     j.check("the person hands it over: to the sure mission",

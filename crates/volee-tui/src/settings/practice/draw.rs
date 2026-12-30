@@ -382,6 +382,8 @@ fn detail(
                 column.say(said.about, most, fg(theme::TEXT));
             }
             let happens = match (practice.class, stance.verdict) {
+                // What this version does not do at all is said as nothing.
+                _ if words::only_by_the_command(practice.name).is_some() => said.nothing,
                 // What asks first whatever the position is said as proposed.
                 (_, Verdict::Do) if words::asks_first(practice.name).is_some() => said.proposes,
                 (Class::Forced | Class::Fact, _) | (_, Verdict::Do) => said.does,
@@ -399,6 +401,9 @@ fn detail(
             {
                 let text = format!("config.lua says \"{}\": r to go back to it.", line.says());
                 column.say(&text, most, fg(theme::PEACH));
+            }
+            if let Some(why) = words::only_by_the_command(practice.name) {
+                column.say(why, most, fg(theme::PEACH));
             }
             if let Some(why) = words::asks_first(practice.name) {
                 column.say(why, most, fg(theme::PEACH));

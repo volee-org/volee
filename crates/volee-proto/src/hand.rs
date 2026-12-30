@@ -55,6 +55,22 @@ pub struct Handed {
     pub told: bool,
 }
 
+/// **The switch of this version.** volee makes no hand over advice and hands
+/// nobody over by itself, whatever the setting says: only the person's command
+/// (`volee mission handover`, its dry run and `--back`) hands over. A real run
+/// showed an advice that pushed to a wrong act: work handed from a mission to
+/// another was at once proposed on to a third one, with the wrong agent. It
+/// goes when a rule holds on a fact that lasts as long as the commit does.
+pub const ONLY_BY_THE_COMMAND: bool = true;
+
+/// Why, in the one sentence the settings window says beside the practice
+/// `hand_over` while [`ONLY_BY_THE_COMMAND`] holds.
+#[rustfmt::skip]
+pub const WHY_ONLY_BY_THE_COMMAND: &str =
+    "In this version volee neither advises nor does this, whatever is chosen here: a real run \
+     showed an advice for the wrong agent and the wrong mission. `volee mission handover \
+     <agent>` hands over, `--dry-run` says what it would do, and `--back` takes it back.";
+
 /// **The one line a real trial changes.** The trial where the agent delivers by
 /// itself in the mission it joined passed once in three: until it passes each
 /// time, a hand over is done only on the person's yes, and "volee looks after

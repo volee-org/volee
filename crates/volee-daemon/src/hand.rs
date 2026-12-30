@@ -103,6 +103,11 @@ pub(crate) struct Case {
     pub(crate) tip: String,
     /// The missions that may take it.
     pub(crate) targets: Vec<Target>,
+    /// It sits in the folder of its mission, and that mission holds an agent
+    /// that was handed over to it: what the branch has beyond its base is what
+    /// that agent delivers there, not work this one left. volee then neither
+    /// proposes it nor does it alone; the person's own command stays.
+    pub(crate) hosts: bool,
 }
 
 impl Case {
@@ -237,6 +242,12 @@ pub(crate) fn read(
         },
         tip,
         targets,
+        // A stored fact: a launch that keeps the mark of a hand over to this mission.
+        hosts: !seat.own
+            && launches.iter().any(|other| {
+                let mark = other.handed.as_ref();
+                other.done_at.is_none() && mark.is_some_and(|mark| mark.to == from_name)
+            }),
     })
 }
 

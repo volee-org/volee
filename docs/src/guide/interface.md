@@ -1298,7 +1298,13 @@ volee says why. Selected, they are drawn together in the Tree.
 
 A mission may end while one of its agents still holds commits that were not delivered,
 and another open mission of the same project is where they belong. The setting of [good
-practice](configuration.md) named `hand_over` has the three choices:
+practice](configuration.md) named `hand_over` has the three choices.
+
+**In this version volee makes no such advice and hands nobody over by itself, whatever
+is chosen**: only your command does it (`volee mission handover <agent>`, `--dry-run`
+to see what it would do, `--back` to take it back), and the settings window says so
+beside the practice. A real run showed an advice for the wrong agent and the wrong
+mission. What follows is what the three choices do when it comes back:
 
 - **keep the mission open** (`never`): nothing is said, and the work stays yours to
   merge, to hand over or to set aside;

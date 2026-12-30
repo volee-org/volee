@@ -4,7 +4,11 @@
 //! `close_after`), one of its agents still holds commits nothing delivered,
 //! and another open mission of the same repository may take them. Then:
 //!
-//! In this version a hand over is done only on a yes ([`ONLY_ON_A_YES`]):
+//! **In this version none of it runs** ([`ONLY_BY_THE_COMMAND`]): no advice is
+//! made and nobody is handed over by itself, whatever the setting says. Only
+//! the person's command hands over. What follows is what comes back.
+//!
+//! Then a hand over is done only on a yes ([`ONLY_ON_A_YES`]):
 //! "volee looks after it" proposes too, and what follows about doing it alone
 //! is what comes back the day the trial passes.
 //!
@@ -23,7 +27,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, PoisonError};
 
 use volee_core::practice::{HAND_OVER, Part, Place, Scope, Verdict, find};
-use volee_proto::hand::ONLY_ON_A_YES;
+use volee_proto::hand::{ONLY_BY_THE_COMMAND, ONLY_ON_A_YES};
 use volee_proto::mission::parts;
 use volee_proto::ui::{Place as Role, Snapshot};
 use volee_store::NewJournalEntry;
@@ -91,6 +95,10 @@ pub(super) fn settle(
     volee: &str,
     hand: &mut dyn FnMut(&when::Target) -> Result<String, String>,
 ) -> Came {
+    // In this version nothing is advised and nothing is done here.
+    if ONLY_BY_THE_COMMAND {
+        return Came::Out;
+    }
     settle_when(ONLY_ON_A_YES, looked, case, verdict, volee, hand)
 }
 
@@ -106,8 +114,12 @@ fn settle_when(
 ) -> Came {
     // Taken back once: the person said no, and the command stays theirs. And
     // finished work with nowhere else to go is to merge, as always.
-    let out =
-        verdict == Verdict::Nothing || case.record.taken_back.is_some() || case.targets.is_empty();
+    // And what an agent handed over to its mission delivers there is not work
+    // that the one in the folder of that mission left: never proposed on.
+    let out = verdict == Verdict::Nothing
+        || case.record.taken_back.is_some()
+        || case.targets.is_empty()
+        || case.hosts;
     if out {
         return Came::Out;
     }
@@ -252,8 +264,12 @@ impl Service {
         let Ok(store) = crate::ui::launch_store(&self.shared) else {
             return;
         };
-        // What a daemon that died left half done, whatever the setting says now.
+        // What a daemon that died left half done, whatever the setting says now:
+        // a hand over the person asked by the command is still finished.
         hand::finish(&self.shared, &store);
+        if ONLY_BY_THE_COMMAND {
+            return;
+        }
         let practices = &self.shared.practice;
         let now = now_ms();
         let mut seen = HashSet::new();
@@ -373,6 +389,7 @@ mod tests {
             },
             tip: "abc1234".to_owned(),
             targets,
+            hosts: false,
         }
     }
 
@@ -432,9 +449,50 @@ mod tests {
             Ok(String::new())
         };
         let mut looked = Looked::default();
-        let came = settle(&mut looked, &sure(), Verdict::Do, "volee", &mut hand);
+        let came = settle_when(true, &mut looked, &sure(), Verdict::Do, "volee", &mut hand);
         assert_eq!((came, asked), (Came::Offer, 0));
         assert!(looked.told.is_empty());
+    }
+
+    /// A mission that an agent was handed over to: what its branch has beyond
+    /// its base is what that agent delivers there, not work its own agent left.
+    /// It is neither proposed on to a third mission nor handed over alone.
+    #[test]
+    fn the_agent_in_the_folder_of_a_mission_that_took_one_in_is_not_looked_at() {
+        let mut host = sure();
+        host.hosts = true;
+        for verdict in [Verdict::Do, Verdict::Propose] {
+            let came = looks(&mut Looked::default(), &host, verdict);
+            assert_eq!(came, (Came::Out, Vec::new()), "{verdict:?}");
+        }
+    }
+
+    /// In this version volee makes no hand over advice and hands nobody over
+    /// by itself, whatever the setting says: neither for the clean and sure
+    /// case, nor for the one a real run met (a mission that took an agent in,
+    /// proposed on to a third one), nor for a candidate.
+    #[test]
+    fn in_this_version_no_advice_is_made_and_nobody_is_handed_over_whatever_is_set() {
+        let mut host = case(vec![target("exchanges", None)]);
+        host.hosts = false;
+        let cases = [
+            sure(),
+            host,
+            case(vec![target("returns", None), target("refunds", None)]),
+        ];
+        for case in &cases {
+            for verdict in [Verdict::Do, Verdict::Propose] {
+                let mut asked = 0;
+                let mut hand = |_: &Target| {
+                    asked += 1;
+                    Ok(String::new())
+                };
+                let mut looked = Looked::default();
+                let came = settle(&mut looked, case, verdict, "volee", &mut hand);
+                assert_eq!((came, asked), (Came::Out, 0), "{verdict:?}");
+                assert!(looked.told.is_empty());
+            }
+        }
     }
 
     #[test]

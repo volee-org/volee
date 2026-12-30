@@ -57,9 +57,19 @@ pub(crate) struct Words {
     pub(crate) limit: Option<&'static str>,
 }
 
+/// Why volee does nothing of `name` in this version whatever its position,
+/// when that is so: the sentence of the constant that says so, shown as it is.
+pub(crate) fn only_by_the_command(name: &str) -> Option<&'static str> {
+    (name == HAND_OVER && volee_proto::hand::ONLY_BY_THE_COMMAND)
+        .then_some(volee_proto::hand::WHY_ONLY_BY_THE_COMMAND)
+}
+
 /// Why volee asks first for `name` whatever its position, when it does: the
 /// sentence of the constant that says so, shown as it is.
 pub(crate) fn asks_first(name: &str) -> Option<&'static str> {
+    if only_by_the_command(name).is_some() {
+        return None;
+    }
     if name == HAND_OVER && volee_proto::hand::ONLY_ON_A_YES {
         return Some(volee_proto::hand::WHY_ONLY_ON_A_YES);
     }
@@ -340,10 +350,13 @@ mod tests {
     #[test]
     fn the_row_of_the_work_that_is_left_shows_why_volee_asks_first() {
         let why = volee_proto::hand::WHY_ONLY_ON_A_YES;
-        assert_eq!(
-            asks_first(HAND_OVER),
-            volee_proto::hand::ONLY_ON_A_YES.then_some(why)
-        );
+        // In this version it does nothing at all, and the row says that one.
+        let off = volee_proto::hand::WHY_ONLY_BY_THE_COMMAND;
+        assert!(volee_proto::hand::ONLY_ON_A_YES && !why.is_empty());
+        assert_eq!(only_by_the_command(HAND_OVER), Some(off));
+        assert_eq!(only_by_the_command(AUTO_MERGE), None);
+        assert_eq!(asks_first(HAND_OVER), None);
+        assert!(!off.contains("  "), "{off}");
         assert_eq!(asks_first(AUTO_MERGE), None);
         // Written to be shown as it is: no run of spaces, and no second copy.
         assert!(!why.contains("  "), "{why}");
