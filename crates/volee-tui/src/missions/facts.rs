@@ -709,7 +709,7 @@ impl App {
     }
 
     /// Whether the last thing said of its mission is that its agent is stuck,
-    /// read or not: such a mission is not finished (ADR 0079, 5.14). On the line
+    /// read or not: such a mission is not finished (ADR 0079, 5.15). On the line
     /// [`Self::has_result`] would say it on.
     pub(crate) fn is_stuck(&self, agent: &UiAgent) -> bool {
         let last = self.mission_of(agent).and_then(newest_result);

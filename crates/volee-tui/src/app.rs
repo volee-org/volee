@@ -163,7 +163,7 @@ pub enum Status {
     /// It said what came of its action, and the person did not read it.
     Result,
     /// The last thing it said of its action is that it is stuck on it: not done,
-    /// so neither finished nor counted as finished work (ADR 0079, 5.14).
+    /// so neither finished nor counted as finished work (ADR 0079, 5.15).
     Stuck,
     /// Running a turn.
     Working,

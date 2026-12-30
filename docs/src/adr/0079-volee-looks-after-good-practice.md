@@ -591,7 +591,7 @@ by this record: they are named so that the trial can try them.
   stands behind it, and only where the fact is read: the window in force for the first,
   one-hour writes in a subagent's transcript for the second.
 
-**5.14 An agent that is stuck (`stuck_agent`).**
+**5.15 An agent that is stuck (`stuck_agent`).**
 - Page: "If you've corrected Claude more than twice on the same issue in one session, the
   context is cluttered with failed approaches", and a fresh session "almost always
   outperforms a long session with accumulated corrections"
@@ -654,7 +654,7 @@ to a fresh one; the briefs volee itself adds; and every session nobody is lookin
 | 5.13 old guessed waits | yes | the guess is read from hooks of Claude Code (ADR 0065) |
 | 5.14 a finished mission is closed | yes | volee's own, git and the forge |
 | 5.12 two settings (proposed) | no | Claude Code only: its setting names |
-| 5.14 an agent that is stuck | yes | volee's own: the agent says it with a command |
+| 5.15 an agent that is stuck | yes | volee's own: the agent says it with a command |
 
 Each agent module (ADR 0022) says which facts it can give. A program that gives no measure
 gets no advice: volee does not guess a size from a word count, nor a quota from a clock.
