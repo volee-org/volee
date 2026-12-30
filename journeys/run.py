@@ -24,7 +24,7 @@ import lanes
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 # Each is journeys/<name>.py, with `-` written `_`. A new journey is added here.
-JOURNEYS = ["cli", "home-closed", "first-run", "permission", "question", "question-nomux", "connection-update", "stale-window", "older-daemon", "close-by-lead", "close-frozen", "close-keeps-sensitive", "close-programs", "close-programs-bg", "finished-work", "diff", "upgrade-safety", "child-report", "quiet-reports", "lead-report", "lead-answers", "lead-acts", "fresh-lead", "mission-grows",
+JOURNEYS = ["cli", "home-closed", "first-run", "permission", "question", "question-nomux", "connection-update", "stale-window", "older-daemon", "close-by-lead", "close-frozen", "close-keeps-sensitive", "close-programs", "close-programs-bg", "finished-work", "diff", "upgrade-safety", "child-report", "quiet-reports", "lead-report", "lead-answers", "lead-acts", "fresh-lead", "mission-grows", "mission-grows-itself",
             "demo", "auto-review", "end-background", "narrow-and-hooks", "rex-paths", "end-agent", "screens", "live-view", "live-modes", "live-modes-nomux", "live-view-rex", "live-view-resize", "setup-screens",
             "themes-cli", "help-quality", "go-to-pane",
             "end-agent-rex", "themes-rex",
