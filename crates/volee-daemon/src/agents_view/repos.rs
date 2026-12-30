@@ -1482,6 +1482,13 @@ mod tests {
         bench.slow("shop", "1.5");
         bench.read(&shop, 1);
         Bench::until("it rests", || !bench.runs(&shop[0]));
+        // Held open: a slow machine reads inside it too.
+        let rest = bench.rests(&shop[0], None).expect("it is slow: it rests");
+        let open = Rest {
+            until: Instant::now() + Duration::from_secs(3600),
+            ..rest
+        };
+        bench.rests(&shop[0], Some(open));
         bench.read(&shop, 2);
         assert!(!bench.runs(&shop[0]), "nobody did anything");
         let rested = HashMap::from([("shop", 3)]);
@@ -1519,7 +1526,9 @@ mod tests {
     /// What a worker without a card left is asked after them, in a call of its own.
     #[test]
     fn what_a_worker_left_is_asked_where_a_repository_rests() {
-        let bench = Bench::new(Duration::from_secs(60));
+        // A reading waits a millisecond here: forty-five commands take longer on any
+        // machine, a fast one too, where a moment was enough for them all.
+        let bench = Bench::waiting(Duration::from_secs(60), Duration::from_millis(1));
         let shop = bench.repo("shop");
         let mut folders = Vec::new();
         for at in 0..15 {
