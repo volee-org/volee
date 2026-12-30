@@ -135,7 +135,13 @@ def a_mission_leaves(j, ui, others):
     j.check("it is closed under its new name", new + " is closed" in said, ui.screen())
     j.check("its last words are in the bubble", GOODBYE in said, ui.screen())
     # What it left is said once, in a window that names it (ADR 0082): the person closes it.
-    ui.keys("Escape")
+    # It is not said at every close: only when an agent of the mission is still put away with
+    # it at that moment, which depends on when git answered.
+    told = ui.sees(new + " is closed", "Nothing is lost", timeout=15)
+    if told:
+        ui.keys("Escape")
+    j.check("the window that says what the mission left, when it is said, closes with Escape",
+            not told or ui.lacks("Nothing is lost", timeout=10), ui.screen())
     j.check("its birds left, and their names with them", j.wait(
         lambda: new not in tree(ui) and mission not in tree(ui), 40), ui.screen())
     j.check("the others are still there", all(name in tree(ui) for name in others), ui.screen())

@@ -19,8 +19,21 @@ import journey as J
 import worktree_fixture as W
 from common import listed, rest_for_good
 from mission_branch import journal
+from worktrees import row_of, unfold
 
 SIZES = ((80, 24), (100, 30), (190, 50))
+
+
+def left_by(ui, mission):
+    """What the Worktrees window shows under the heading `left by <mission>`, up to the next
+    heading."""
+    under, found = [], False
+    for line in C.inside(ui):
+        if "▾" in line:
+            found = "left by " + mission in line
+        elif found:
+            under.append(line.strip())
+    return "\n".join(under)
 
 
 def run(j):
@@ -129,7 +142,11 @@ def run(j):
     gone = j.wait(lambda: not any(n in listed(j) for n in names), 60, 1)
     C.show(ui, "Worktrees")
     j.check("the three left the list, and the first is in Worktrees, left by the closed mission",
-            bool(gone) and ui.sees("left by " + mission, timeout=30), (sorted(listed(j)), ui.screen()))
+            bool(gone) and j.wait(lambda: unfold(ui) or mine[stay][:24] in left_by(ui, mission), 30),
+            (sorted(listed(j)), ui.screen()))
+    j.check("the two others are not in Worktrees: the one taken over and the one dropped",
+            row_of(ui, mine[taken]) == "" and row_of(ui, mine[drop]) == "",
+            (row_of(ui, mine[taken]), row_of(ui, mine[drop])))
     C.back(ui)
     j.check("the worker that started from the mission's branch is not said to have taken it over",
             "taken over" not in ui.screen(), ui.screen())
