@@ -295,6 +295,10 @@ fn begin(
 ) -> Result<(String, String), String> {
     // One at a time, and never while a place is given in the mission.
     let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
+    // Read again under the lock: who works in it, who was linked and what
+    // names are taken are those of now, not of before the wait for it.
+    let fresh = shared.ui.get().and_then(|ui| ui.with_roles());
+    let snapshot = fresh.as_deref().unwrap_or(snapshot);
     let launches = store.open()?;
     let record = record_of(&launches, &params.mission)
         .ok_or_else(|| format!("no open mission is called {}", params.mission))?;
@@ -349,24 +353,8 @@ fn begin(
     );
     let now = now_ms();
     let who = whose(&by);
-    let grew = Grew {
-        at: now,
-        by: who.clone(),
-        name_before: record.name.clone(),
-        told: false,
-    };
     let written = store.with(|store| {
-        crate::launches::rewrite(store, &record.id, |record| {
-            record.no_session = false;
-            (record.session_id, record.short_id, record.said) = (None, None, None);
-            record.name.clone_from(&params.name);
-            record.options.clone_from(&params.options);
-            record.model.clone_from(&params.model);
-            record.cwd.clone_from(&params.cwd);
-            record.in_worktree = Some(false);
-            record.starts_at = Some(now);
-            record.grew = Some(grew);
-        })
+        crate::launches::rewrite(store, &record.id, |record| turn(record, params, &who, now))
     })?;
     if !written {
         return Err(format!("the mission {name} was closed meanwhile"));
@@ -386,24 +374,63 @@ fn begin(
         way_back(&volee, &name)
     );
     journal(shared, &name, true, params.by_setting, &message);
-    shared
-        .practice
-        .withdraw(COORDINATOR_WORTH, &Subject::Mission(name));
+    // The advice stays until its coordinator is seen: a start that fails gives
+    // it back as it was.
     crate::ui::launches_changed(shared);
     Ok((message, text))
 }
 
+/// Turns the launch of a mission nobody coordinates into the launch of its
+/// coordinator, to be proven as any launch, and keeps what the way back gives
+/// again.
+fn turn(record: &mut LaunchRecord, params: &GrowParams, by: &str, now: i64) {
+    let grew = Grew {
+        at: now,
+        by: by.to_owned(),
+        name_before: record.name.clone(),
+        before: Some(Box::new(volee_proto::grow::Before {
+            cwd: record.cwd.clone(),
+            said: record.said.clone(),
+            options: record.options.clone(),
+            model: record.model.clone(),
+            in_worktree: record.in_worktree,
+            starts_at: record.starts_at,
+        })),
+        told_to: Vec::new(),
+    };
+    record.no_session = false;
+    (record.session_id, record.short_id, record.said) = (None, None, None);
+    record.name.clone_from(&params.name);
+    record.options.clone_from(&params.options);
+    record.model.clone_from(&params.model);
+    record.cwd.clone_from(&params.cwd);
+    record.in_worktree = Some(false);
+    record.starts_at = Some(now);
+    record.grew = Some(grew);
+}
+
 /// The launch of `record` as it was before it was given a coordinator.
 fn put_back(record: &mut LaunchRecord) {
-    let before = record.grew.take();
+    let Some(grew) = record.grew.take() else {
+        return;
+    };
     record.no_session = true;
     record.session_id = Some(record.id.clone());
-    (record.short_id, record.said) = (None, None);
-    if let Some(before) = before.filter(|before| !before.name_before.is_empty()) {
-        record.name = before.name_before;
+    record.short_id = None;
+    if !grew.name_before.is_empty() {
+        record.name = grew.name_before;
     }
-    record.options = Vec::new();
-    (record.model, record.in_worktree, record.starts_at) = (None, None, None);
+    let before = grew.before.map(|before| *before).unwrap_or_default();
+    if before.cwd.as_os_str().is_empty() {
+        // Written by a volee that kept the name only: where it is stays.
+    } else {
+        record.cwd = before.cwd;
+    }
+    record.said = before.said;
+    record.options = before.options;
+    record.model = before.model;
+    record.in_worktree = before.in_worktree;
+    record.starts_at = before.starts_at;
 }
 
 /// `mission.grow_back`: the mission is again under whoever asked for it.
@@ -466,6 +493,10 @@ fn undo(
         return Err(format!("the mission {name} is being closed"));
     }
     let coordinator = record.as_said().session_id;
+    // "It did not start" is the word of a caller: once a session is proven or
+    // seen, it is a way back like any other, and everybody is told.
+    let came = seen(snapshot, record).is_some() || !record.is_unproven();
+    let failed = params.failed.as_ref().filter(|_| !came);
     let was = record.name.clone();
     let id = record.id.clone();
     let written = store.with(|store| crate::launches::rewrite(store, &id, put_back))?;
@@ -477,7 +508,7 @@ fn undo(
         || "the person".to_owned(),
         |lead| format!("the lead \"{lead}\""),
     );
-    let message = if let Some(why) = &params.failed {
+    let message = if let Some(why) = failed {
         format!(
             "the coordinator {was} of the mission {name} did not start ({why}): the mission is \
              as it was, under {to}, and nobody was stopped"
@@ -507,24 +538,53 @@ fn undo(
              it coordinates nothing any more, and stays until the person ends it"
         )
     };
-    journal(
-        shared,
-        &name,
-        params.failed.is_none(),
-        caller.is_none(),
-        &message,
-    );
+    journal(shared, &name, failed.is_none(), caller.is_none(), &message);
     crate::ui::launches_changed(shared);
     Ok(message)
 }
 
+/// The coordinator of the mission `record` makes, once its session is seen.
+fn seen<'a>(snapshot: &'a Snapshot, record: &LaunchRecord) -> Option<&'a UiAgent> {
+    let mut agents = snapshot.agents.iter();
+    agents.find(|agent| {
+        agent.launch.as_deref() == Some(&record.id)
+            && agent.place == Place::Mission
+            && agent.alive
+            && agent.ended.is_none()
+    })
+}
+
+/// The agents of the mission `record` makes that are still to be told whom
+/// they report to: those that live in it, were not told, and were not launched
+/// under `coordinator`, whose brief says it already.
+fn to_tell<'a>(
+    snapshot: &'a Snapshot,
+    launches: &[LaunchRecord],
+    record: &LaunchRecord,
+    grew: &Grew,
+    coordinator: &str,
+) -> Vec<&'a UiAgent> {
+    let name = record.mission.as_deref().unwrap_or(&record.name);
+    let under_it = |agent: &UiAgent| {
+        let launch = agent.launch.as_deref();
+        let launch = launch.and_then(|id| launches.iter().find(|one| one.id == id));
+        launch.is_some_and(|launch| launch.parent.as_deref() == Some(coordinator))
+    };
+    let agents = handover::agents_of(snapshot, name).into_iter();
+    agents
+        .filter(|agent| agent.alive && agent.ended.is_none())
+        .filter(|agent| !grew.told_to.contains(&agent.session_id) && !under_it(agent))
+        .collect()
+}
+
 /// The advice of a coordinator above the agents of the mission `record`
-/// makes, on `fact`.
+/// makes, on `fact`. `yes` is what the daemon does of a yes.
 fn advice_of(
     snapshot: &Snapshot,
     record: &LaunchRecord,
     tasks: &[when::Task],
     fact: &Fact,
+    yes: crate::practice::Act,
 ) -> crate::practice::Offer {
     let name = record
         .mission
@@ -532,17 +592,6 @@ fn advice_of(
         .unwrap_or_else(|| record.name.clone());
     let card = snapshot.missions.iter().find(|card| card.name == name);
     let about = card.map_or_else(|| name.clone(), |card| card.called().to_owned());
-    // The daemon starts no agent (ADR 0015): the interface that reads the yes
-    // starts it right after this answer, and says so when it cannot.
-    let mission = name.clone();
-    let yes: crate::practice::Act = Arc::new(move || {
-        Ok(format!(
-            "the interface that read the yes starts a fresh coordinator above its agents \
-             now, and says so when it cannot. Nobody is stopped. From a terminal: {} mission \
-             coordinate {mission}",
-            crate::reports::program()
-        ))
-    });
     let agents: Vec<&str> = tasks.iter().map(|task| task.name.as_str()).collect();
     let projects = place::projects(record, snapshot);
     let always = projects.always(&name);
@@ -557,6 +606,7 @@ fn advice_of(
         // project volee does not know, which proposes at most.
         project: projects.one().map(str::to_owned),
         mission: Some(name),
+        projects: None,
         seen: format!("{} agents and no coordinator: {}", tasks.len(), fact.says()),
         why: format!(
             "a fresh coordinator above {} says who touches what and reads their reports. \
@@ -630,8 +680,12 @@ impl Service {
         for record in missions {
             let name = record.mission.as_deref().unwrap_or(&record.name);
             if let Some(grew) = &record.grew {
-                self.withdraw(name);
-                self.follow(&store, &snapshot, &all, record, grew);
+                // Awaited, its advice stays: the client that started it answers
+                // it, and a start that fails gives it back as it was.
+                if seen(&snapshot, record).is_some() {
+                    self.withdraw(name);
+                }
+                self.follow(&store, &snapshot, &all, &launches, record, grew);
                 continue;
             }
             let under_way = |launch: &LaunchRecord| matches!(all.why(launch), Ok(Some(_)));
@@ -660,47 +714,53 @@ impl Service {
     }
 
     fn offer(&self, snapshot: &Snapshot, record: &LaunchRecord, tasks: &[when::Task], fact: &Fact) {
-        let offer = advice_of(snapshot, record, tasks, fact);
+        // The daemon starts no agent (ADR 0015): the client that reads the yes
+        // starts it, then answers. This only says whether it did, so that the
+        // Journal never says of a coordinator that it starts when none did.
+        let (shared, mission) = (Arc::clone(&self.shared), record.mission.clone());
+        let mission = mission.unwrap_or_else(|| record.name.clone());
+        let yes: crate::practice::Act = Arc::new(move || {
+            let volee = crate::reports::program();
+            let store = crate::ui::launch_store(&shared).map_err(|error| error.to_string())?;
+            let launches = store.open()?;
+            let grew = record_of(&launches, &mission).and_then(|record| record.grew.as_ref());
+            match grew {
+                Some(_) => Ok(format!(
+                    "a fresh coordinator is started above its agents, and nobody was stopped. \
+                     To go back: {}",
+                    way_back(&volee, &mission)
+                )),
+                None => Err(format!(
+                    "no coordinator was started: volee's daemon starts no agent, the interface \
+                     that reads the yes does. From a terminal: {volee} mission coordinate \
+                     {mission}"
+                )),
+            }
+        });
+        let offer = advice_of(snapshot, record, tasks, fact, yes);
         let name = offer.mission.clone().unwrap_or_default();
         self.shared.practice.offer(offer);
         let mut offered = self.offered.lock().unwrap_or_else(PoisonError::into_inner);
         offered.insert(name);
     }
 
-    /// A mission that was given a coordinator: its agents are told once it is
-    /// seen, and it is put back when nobody came.
+    /// A mission that was given a coordinator: each of its agents is told once
+    /// it is seen, and it is put back when nobody came.
     fn follow(
         &self,
         store: &LaunchStore,
         snapshot: &Snapshot,
         all: &Launches<'_>,
+        launches: &[LaunchRecord],
         record: &LaunchRecord,
         grew: &Grew,
     ) {
         let name = record.mission.as_deref().unwrap_or(&record.name);
-        let mut agents = snapshot.agents.iter();
-        let coordinator = agents.find(|agent| {
-            agent.launch.as_deref() == Some(&record.id)
-                && agent.place == Place::Mission
-                && agent.alive
-        });
-        if let Some(coordinator) = coordinator {
-            if grew.told {
-                return;
-            }
-            let written = store.with(|store| {
-                crate::launches::rewrite(store, &record.id, |record| {
-                    if let Some(grew) = &mut record.grew {
-                        grew.told = true;
-                    }
-                })
-            });
-            if !matches!(written, Ok(true)) {
-                return;
-            }
+        if let Some(coordinator) = seen(snapshot, record) {
             let called = display_name(coordinator);
-            let workers = handover::agents_of(snapshot, name);
-            for agent in &workers {
+            let agents = to_tell(snapshot, launches, record, grew, &coordinator.session_id);
+            let mut told = Vec::new();
+            for agent in agents {
                 let text = format!(
                     "the mission \"{name}\" has a coordinator now, \"{called}\": {} started it \
                      above you. From now on volee reports the end of your turns to it, and a \
@@ -709,19 +769,32 @@ impl Service {
                      for the work in progress, your branch and your action.",
                     grew.by
                 );
+                // The line first, then the mark: a daemon that stops in between
+                // says it again, where the other order would say it to nobody. One
+                // that was not read yet is replaced, not doubled.
                 tell(&self.shared, &agent.session_id, name, text);
-            }
-            let names: Vec<String> = workers.iter().map(|agent| display_name(agent)).collect();
-            let message = format!(
-                "{called} coordinates the mission {name} from now on: {} told once, at their \
-                 next step, that they report to it. Nobody was woken",
-                if names.is_empty() {
-                    "nobody is".to_owned()
-                } else {
-                    format!("{} are", names.join(", "))
+                let session = agent.session_id.clone();
+                let marked = store.with(|store| {
+                    crate::launches::rewrite(store, &record.id, |record| {
+                        if let Some(grew) = &mut record.grew
+                            && !grew.told_to.contains(&session)
+                        {
+                            grew.told_to.push(session.clone());
+                        }
+                    })
+                });
+                if matches!(marked, Ok(true)) {
+                    told.push(display_name(agent));
                 }
-            );
-            journal(&self.shared, name, true, true, &message);
+            }
+            if !told.is_empty() {
+                let message = format!(
+                    "{called} coordinates the mission {name}: {} told once, at the next step, \
+                     to report to it. Nobody was woken",
+                    told.join(", ")
+                );
+                journal(&self.shared, name, true, true, &message);
+            }
             return;
         }
         // Nobody came: a client that died between the two, or a start that
@@ -847,24 +920,39 @@ mod tests {
 
     #[test]
     fn the_way_back_leaves_the_mission_as_it_was_opened() {
-        let opened = mission();
-        let mut record = opened.clone();
-        // What `mission.grow` writes.
-        record.no_session = false;
-        (record.session_id, record.short_id) = (None, Some("0a1b2c3d".to_owned()));
-        record.name = "refunds-coordinator".to_owned();
-        record.options = vec!["--name".to_owned(), "refunds-coordinator".to_owned()];
-        record.model = Some("opus".to_owned());
-        record.in_worktree = Some(false);
-        record.starts_at = Some(7);
-        record.grew = Some(Grew {
-            at: 7,
-            by: "the person".to_owned(),
-            name_before: "refunds".to_owned(),
-            told: true,
+        let mut opened = mission();
+        // What a mission may hold of its own before it grows.
+        opened.said = Some(volee_proto::records::SaidSession {
+            session_id: Some("somebody".to_owned()),
+            short_id: None,
         });
+        opened.options = vec!["--add-dir=/code/site".to_owned()];
+        opened.model = Some("haiku".to_owned());
+        opened.in_worktree = Some(true);
+        opened.starts_at = Some(3);
+        let mut record = opened.clone();
+        let params = GrowParams {
+            mission: "refunds".to_owned(),
+            name: "refunds-coordinator".to_owned(),
+            options: vec!["--name".to_owned(), "refunds-coordinator".to_owned()],
+            model: Some("opus".to_owned()),
+            // Not where the mission was opened.
+            cwd: "/code/elsewhere".into(),
+            ..GrowParams::default()
+        };
+        turn(&mut record, &params, "the person", 7);
+        assert!(!record.no_session && record.is_unproven());
+        assert_eq!(record.name, "refunds-coordinator");
+        assert_eq!(record.cwd, std::path::PathBuf::from("/code/elsewhere"));
+        // Its session came, and the daemon wrote what it does of a launch.
+        record.short_id = Some("0a1b2c3d".to_owned());
+        record.session_id = Some("0a1b2c3d-coordinator".to_owned());
         put_back(&mut record);
         assert_eq!(record, opened);
+    }
+
+    fn nothing() -> crate::practice::Act {
+        Arc::new(|| Ok(String::new()))
     }
 
     fn in_project(id: &str, repo: &str) -> UiAgent {
@@ -885,14 +973,14 @@ mod tests {
             agents: vec![in_project("cart", "shop"), in_project("totals", "shop")],
             ..Snapshot::default()
         };
-        let offer = advice_of(&one, &record, &tasks, &fact);
+        let offer = advice_of(&one, &record, &tasks, &fact, nothing());
         assert_eq!(offer.project.as_deref(), Some("shop"));
         assert_eq!(offer.always, Scope::Project("shop".to_owned()));
         let two = Snapshot {
             agents: vec![in_project("cart", "shop"), in_project("totals", "site")],
             ..Snapshot::default()
         };
-        let offer = advice_of(&two, &record, &tasks, &fact);
+        let offer = advice_of(&two, &record, &tasks, &fact, nothing());
         assert_eq!(offer.project, None);
         assert_eq!(offer.mission.as_deref(), Some("refunds"));
         assert_eq!(offer.always, Scope::Mission("refunds".to_owned()));
@@ -900,7 +988,7 @@ mod tests {
             agents: vec![agent("cart", "refunds")],
             ..Snapshot::default()
         };
-        let offer = advice_of(&unknown, &record, &tasks, &fact);
+        let offer = advice_of(&unknown, &record, &tasks, &fact, nothing());
         assert_eq!(offer.always, Scope::Mission("refunds".to_owned()));
     }
 }

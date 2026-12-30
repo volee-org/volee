@@ -289,6 +289,7 @@ impl Actions {
             agent: Some(agent.session_id.clone()),
             project: Some(project.clone()),
             mission: None,
+            projects: None,
             seen: format!(
                 "{name} is done: {} can merge into {}",
                 target.branch, target.base

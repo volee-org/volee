@@ -119,6 +119,7 @@ fn describe(record: &LaunchRecord, card: &mut MissionCard) {
     card.launch = Some(record.id.clone());
     card.parent.clone_from(&record.parent);
     card.no_session = record.no_session;
+    card.grew_at = record.grew.as_ref().map(|grew| grew.at);
     card.actions.clone_from(&record.actions);
     let version = record.version.clone();
     card.version = version.map(|version| VersionCard::of(version, &record.actions));

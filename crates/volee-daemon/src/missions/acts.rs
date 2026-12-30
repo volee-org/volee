@@ -368,9 +368,12 @@ fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
     }
     match action.state {
         Step::Doing => {}
-        Step::Done if action.stuck => {
+        Step::Done if action.stuck && params.stuck => {
             return Err(format!("action {id} is noted as stuck already"));
         }
+        // Stuck is not done: who may say that it is done says so after all, when
+        // the work was done another way. That takes the mark away.
+        Step::Done if action.stuck => {}
         Step::Done => return Err(format!("action {id} is done already")),
         // It went to its agent, which says so before volee saw it arrive.
         Step::Next if action.agent.is_some() || mine => {}

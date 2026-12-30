@@ -70,6 +70,17 @@ itself (the next action of a mission, started by the daemon's own message to an 
 that exists) starts no coordinator, and the advice stays a proposal. The settings row
 says so. Nothing is hidden behind the word "itself".
 
+The setting is asked **in the project of the mission** (ADR 0079): the projects its
+agents work in, and those of its branches. With several, the most careful position
+holds; when one of them is not known, volee never looks after it; and "always" is for
+that project when there is exactly one, for that mission otherwise, never for
+everything. A project set to "never" gets no advice.
+
+On a yes, the client **starts the coordinator first** and answers the advice only once
+it started. A start that fails spends no advice and sets nothing, "always" included, and
+the Journal says of no coordinator that it started. The advice stays while the
+coordinator is awaited, and goes once it is seen.
+
 ### 3. What the daemon writes
 
 One call, `mission.grow`, under the lock of the places of a mission. It checks who asks
@@ -81,7 +92,10 @@ person's position is not "volee looks after it".
 
 Then it turns the launch of the mission into the launch of its coordinator: the same
 record, which stops saying "no session", takes the name of the session, its options, and
-a mark (`grew`: when, who asked, the name before). A mission that an agent coordinates
+a mark (`grew`: when, who asked, what the launch said before, and which agents were
+told). Who works in the mission, who was linked and which names are taken are read
+again once the daemon serves the call, one at a time, and not before it waited for its
+turn. A mission that an agent coordinates
 **is** such a record (ADR 0061): nothing else moves. The launches of the agents, their
 actions, the branch of the mission and its worktree are not touched (ADR 0050). No
 migration: the mark is one field of the record.
@@ -113,17 +127,40 @@ hook: the name of the coordinator, that reports and technical questions go to it
 now on, and that nothing changes for its work, its branch and its action. Once, with no
 wake, and nothing is typed.
 
+Each agent is noted when it was told, one by one, the line first and the note after: a
+daemon that stops in between says it again at worst, and never to nobody. An agent whose
+session comes later, because its project was being prepared, is told when it is seen.
+One that the coordinator launches is not: its brief says whom it reports to.
+
 ### 6. The way back
 
 `volee mission coordinate <mission> --back`, for the person or the lead above. The record
-is put back as it was opened. The agents are told once, the same way, that they report
+is put back as it was opened: its name, its folder, its options, its model and what was
+said of its session. The agents are told once, the same way, that they report
 to whoever is above again. The coordinator is told that it coordinates nothing any more;
 **volee stops nobody**: the person ends that session. The Journal line of the coordinator
 names this command.
 
-The same call, by the client, undoes a start that failed. A coordinator that never came
-(a client that died in between) is put back by the daemon after the two minutes a launch
-is given, when no program of it can still come.
+The same call, by the client, undoes a start that failed, and then nobody is told: no
+coordinator was there. "It did not start" is the word of the caller: the daemon believes
+it only while no session of the coordinator is proven or seen. Otherwise it is the way
+back above, and everybody is told. A coordinator that never came (a client that died in
+between) is put back by the daemon after the two minutes a launch is given, when no
+program of it can still come. Its advice is then offered again.
+
+### 7. The actions that wait, and closing
+
+An action that was asked and that nobody started or named for an agent is the
+coordinator's to start (ADR 0061). While the coordinator is awaited, two minutes at
+most, the keeper of the mission hands such an action to nobody; one that was started or
+named for an agent goes to that agent as before. The handover lists each of them as
+"asked, not started: yours to start", apart from what was only proposed. Once the
+coordinator is there it is told of each, once. When nobody comes and the mission is put
+back, the keeper hands them out again.
+
+A mission whose coordinator is awaited is not closed: a launch is under way in it, as
+for any agent. Its card says when it grew (`grew_at`), so that what judges a mission
+finished (ADR 0079, 5.14) does not read it as one where nothing moves.
 
 ## Consequences
 

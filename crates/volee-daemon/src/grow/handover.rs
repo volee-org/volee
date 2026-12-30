@@ -77,6 +77,12 @@ pub(crate) fn agents_of<'a>(snapshot: &'a Snapshot, mission: &str) -> Vec<&'a Ui
 /// The handover of the mission `record` makes, as `snapshot`, the `launches`,
 /// the last reports and the `journal` (newest first) say it. `above` is who
 /// asked for the mission, by name; nobody for the person.
+/// Whether somebody asked for `action`, which is then to be started: what was
+/// only proposed waits for somebody to choose it (ADR 0061).
+fn asked(action: &volee_proto::work::Action) -> bool {
+    action.origin == volee_proto::work::Origin::Asked && !action.release
+}
+
 #[allow(clippy::too_many_lines)] // one part of the text after the other
 pub(crate) fn text(
     snapshot: &Snapshot,
@@ -119,7 +125,12 @@ pub(crate) fn text(
     out.push_str("## Actions\n\n");
     for action in &record.actions {
         let step = match action.state {
-            Step::Next => "next",
+            // What the keeper hands to nobody once somebody coordinates (ADR 0061).
+            Step::Next if action.agent.is_some() => "next",
+            Step::Next if action.started_by.is_some() || asked(action) => {
+                "asked, not started: yours to start"
+            }
+            Step::Next => "proposed, nobody chose it",
             Step::Doing => "in progress",
             Step::Done => "done",
         };
@@ -297,6 +308,18 @@ mod tests {
                     result: Some("totals are there, 12 tests pass".to_owned()),
                     ..Action::default()
                 },
+                Action {
+                    id: 3,
+                    goal: "Write the guide".to_owned(),
+                    origin: volee_proto::work::Origin::Asked,
+                    ..Action::default()
+                },
+                Action {
+                    id: 4,
+                    goal: "Tidy the tests".to_owned(),
+                    origin: volee_proto::work::Origin::Proposed,
+                    ..Action::default()
+                },
             ],
             trees: Some(vec![MissionTree {
                 repo: "/code/shop".into(),
@@ -409,6 +432,8 @@ mod tests {
             "- 1 (in progress, refunds): Rewrite the cart",
             "- 2 (done, totals): Add the totals",
             "Its result, as its agent said it: totals are there, 12 tests pass",
+            "- 3 (asked, not started: yours to start): Write the guide",
+            "- 4 (proposed, nobody chose it): Tidy the tests",
             "- refunds (working, on action 1, in /code/shop/.claude/worktrees/refunds)",
             "It was asked: Rewrite the cart in src/cart.rs",
             "Its last report, t9: totals ended its turn",

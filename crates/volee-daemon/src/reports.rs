@@ -2313,6 +2313,7 @@ fn advice_of(
         always: project.clone().map_or(Scope::All, Scope::Project),
         project,
         mission: agent.and_then(|a| a.mission.clone()),
+        projects: None,
         seen: format!("a report woke {about} for nothing{size}"),
         why: format!(
             "{cache}, so its whole conversation was written again. Held, such a report rides \

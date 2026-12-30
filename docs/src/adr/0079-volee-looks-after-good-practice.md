@@ -537,9 +537,11 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   took over, whatever ended after it: it is not done until the fresh action proposed for
   it is done or the person says it is, and the close by hand names it among what is left;
   the version it prepares, when it prepares
-  one, is published; no agent of it works, asks, holds a permission, seems to wait (a
+  one, is published, which means that its tag is on `origin` and says nothing of what
+  the release workflow did after; no agent of it works, asks, holds a permission, seems to wait (a
   guess counts here: closing would answer it for the person), was interrupted, has a
-  message on its way or a report on its agents it did not read; and nothing changed in it for `close_after`, counted from the last
+  message on its way or a report on its agents it did not read; it was not given a
+  coordinator that nobody sees yet (ADR 0084), which also counts as a change of it; and nothing changed in it for `close_after`, counted from the last
   change of anything: an action, the state of an agent, a message of the person. The
   second is the plan of the close itself, with its proofs (ADRs 0006 and 0035), read by
   the close right before it acts (ADR 0083).
