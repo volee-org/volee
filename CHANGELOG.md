@@ -7,6 +7,113 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 It is generated from the commit history with [git-cliff](https://git-cliff.org):
 see [RELEASING.md](RELEASING.md).
 
+## [0.32.0] - 2026-12-30
+
+volee now looks after good practice with your agents: what Claude Code's own documentation recommends, done or proposed at a calm moment, and only where you chose so. Closed missions get a page of their own, each role has instructions you can read and complete, and the guided start is fenced. Some of what this version brings is held back on purpose: it is off, or it asks first, and each says why.
+
+Upgrading:
+
+- **The database is upgraded, and 0.31.0 does not open it afterwards**: the first time the daemon of 0.32.0 opens the database it takes it from version 17 to 19, and volee 0.31.0 then refuses it (`the database schema is version 19, newer than the version 17 this volee supports`). Copy your state and your configuration first, with the old daemon stopped and before the new one starts once: `cp -Rp ~/.local/state/volee/daemon ~/volee-state-before` and `cp -Rp ~/.config/volee ~/volee-config-before`. Going back needs both copies: see "Going back to an older version" in the guide.
+- **Restart the daemon, then quit and run volee again in every window**: `volee daemon stop && volee daemon start`. Your agents keep running. An open window says `STALE` until you do.
+- **You are asked once about good practice**, in the interface, at a calm moment, with the cursor on **volee proposes**. Until you answer, volee does and says nothing new. A new installation is asked in the guided start, after the colors.
+- **Write the new keys of `config.lua` only after the copy**: 0.31.0 does not know `practice`.
+- **volee costs less at rest and more while your agents work**: measured against 0.31.0 with the interface open. At rest, the daemon with 40 agents takes 10.5 ms of processor per second against 28.3. At work, the daemon and the programs it runs (git, ps and the like) take together about 19% of a processor core against 13% with 4 agents all at work, about 6% of a core more; 55% against 35% with 16; and 107% against 52% with 40, a whole core against half of one. The programs alone go up to twice as much (93% of a core against 43% with 40 agents), and the interface executes 16% to 35% more instructions. No delay changes (the wait of a hook, the time from a hook to the screen), and memory and the database are not worse. The cause is being looked for: it is the first thing looked at in the next version.
+
+### What changed in your hands
+
+- **The settings of an agent** are `,` then `tab` twice: the first `tab` is the new page **good practice**. `,` in its conversation (in NORMAL) still opens them at once.
+- **Closed missions leave the list**. They stayed folded under `closed (N)`; they are now in **History** (`H`). What one left is in **Worktrees** (`W`) under **left by MISSION**, and it is taken up from a shell with `volee mission close NAME`. `.` still shows the ended sessions.
+- **`O` is new**: it opens what the selected agent launched and what each command writes, live. `R` is unchanged.
+- **`H`, `!` and `U` are new**, where nothing was before: History, the advice under the top line, and letting go the next action of a mission that is held.
+- **`to read` is now `finished`** on the top line and on the cards: what ended and you did not see yet.
+- **A mission bears `▣`** in the rail, the list and the cards. `◆` stays for a lead.
+
+### Good practice
+
+You choose one position, for everything, for a project or for a mission, and you can set one practice apart by its name. **volee looks after it** (`look_after`): what costs you nothing is done and said in the Journal with how to undo it, and what has a cost is still only proposed. **volee proposes** (`propose`): nothing by itself, one advice at a time at a calm moment, and one key does it. **Never** (`never`): nothing is done and nothing is said. Whatever you choose, volee never deletes work, never merges on red and never publishes without your yes.
+
+The page (`,` then `tab`) and `volee practice` show 12 practices, the ones this version has. Each row says in one word what volee does of it where you are: `does it`, `proposes`, `nothing`, `at a launch`, `always`.
+
+Six follow your setting:
+
+- **Quiet reports** (`quiet_reports`): a report that asks nothing waits for the next turn of the agent above and goes with it. One that needs the agent above still wakes it. A held report is shown, and `volee report now` (or `space a h`) sends it.
+- **The automatic merge** (`auto_merge`): merges finished work of low risk whose checks pass. Only where you set it apart by its name, per project, or in a repository listed in `auto_merge_repos`. Never on checks that fail, still run or cannot be read.
+- **Old guessed waits** (`old_guessed_waits`): a wait volee only guessed from an agent's words is set aside once it is older than 24 hours, and the Journal says it. A question, a permission and what an agent said with `volee waits` never leave this way. `volee waits --back <agent>` shows it again.
+- **A finished mission is closed** (`close_finished`): only where you set it apart by its name. Only its own agents at rest are stopped, never a lead, and their conversations stay.
+- **An agent that is stuck** (`stuck_agent`): adds a proposed action for a fresh agent. Only where you set it apart by its name. It starts nobody and stops nobody: you start the action.
+- **The machine agents share** (`share_machine`): one whole test run goes at a time, and the next action of a mission waits, 15 minutes at most. Only where you set it apart by its name. `U` lets it go. No command of an agent is delayed or stopped.
+
+Two act only on your yes, whatever is chosen:
+
+- **A heavy session** (`heavy_session`): when a lead is heavy and rests with its cache warm, volee asks it once, late in its rest, to write its notes. The fresh conversation itself waits for your yes.
+- **A coordinator when needed** (`coordinator_worth`): volee proposes a fresh coordinator above a mission that grows, and starts it only on your yes.
+
+One is only by your command: **the work that is left** (`hand_over`). Its row says `nothing`.
+
+Three speak when you launch an agent, in the interface:
+
+- **A model by kind of task** (`model_by_task`): the launch fills in the model and the effort from the words of the task and says why. The one you name always wins.
+- **Agents at once** (`agents_at_once`): a launch that puts more than 3 agents at work says it in one line, and starts as you asked. The number is fixed in this version.
+- **Two agents on one file** (`same_file`): a launch whose task names a file that an action in hand also names says it in one line. It stops nothing and tells no agent. It protects the work, so no position turns it off.
+
+Five are not in this version, and are not shown: a check in each brief (`check_in_brief`), instructions too long (`short_instructions`), a stop by the quota (`quota_stop`), the right percentage (`right_window`) and a command that only waits (`long_wait`). Nothing reads their setting yet: `volee practice set ... --only quota_stop` is refused and nothing is written, and a `config.lua` that names one of them still loads and it is ignored. What you already see of them does not depend on a setting: an agent a usage limit stopped says `waits for quota` and wakes nobody, and the percentage of a conversation is of the right window.
+
+An advice is one part of the row under the top line, and `!` opens it: yes, not now, or always. One you answer "not now" twice is not said again, and `g` gives it back. Later, `,` then `tab` opens the page: `←→` changes the position, `s` goes from everything to the project and to the mission, `r` takes your choice away. Or write `practice = { ... }` in `config.lua`, or use `volee practice`.
+
+### What ships off, or asks first, and why
+
+Each has one named switch, and the settings window says the same sentence on its row.
+
+- **The work that is left is handed over** (`hand_over`, ADR 0085) is **off**: volee makes no advice and hands nobody over by itself, whatever is chosen. Only your command does it: `volee mission handover <agent>`, `--dry-run` to see what it would do, `--back` to take it back. Why: a real run at the release gate showed an advice for the wrong agent and the wrong mission, work handed from one mission to another being at once proposed on to a third. It comes back with a rule that rests on a fact lasting as long as the commit does, and it will still ask first.
+- **A heavy lead gets a fresh conversation** (`heavy_session`, ADR 0080) **asks first**, even where volee looks after it: `space a f`, or `volee fresh <lead>`, and `--back` undoes it. Why: nobody has proven yet that a fresh lead works as well as the one it replaces. A trial of quality that passes lifts it.
+- **A coordinator above a mission that grows** (`coordinator_worth`, ADR 0084) **asks first**, even where it is set apart by its name. `volee mission coordinate --back` undoes it. Why: that start was not yet seen whole twice in a row.
+- **The interface says nothing of what a closed mission left** when the mission is closed. Worktrees, under **left by MISSION**, and the line of the mission in History say it. Why: a window read the worktrees before the close was over and counted some that were going, and a window that says what Worktrees does not show is worse than none (ADR 0082).
+
+### Added
+
+- **tui**: Read the closed missions in History (`H`), the newest first: the day, the name, the project, the version or the pull request, who did it and the line left when it was closed. `↵` opens all that was kept of one (ADR 0082)
+- **tui**: Open what an agent launched with `O`: how each command stands in plain words, and its output live. Click its line under a card to open it, and select and copy in it with the keys of Vim. Nothing there stops a command
+- **tui**: Read the last lines of what an agent runs in the zoom and on the page of a mission
+- **tui**: Read how full a conversation is against the window Claude Code compacts at, with one quiet word that says whether the prompt cache is `warm` or `cold`, and `waits for quota` on an agent a usage limit stopped
+- **tui**: Read the instructions of each role (`volee instructions show lead`): the brief of a lead, a coordinator and a worker is one text, shorter than before. Your own instructions, one file per role in the folder `instructions` beside `config.lua`, are put first at each launch and never rewritten. The settings list them and open one. volee writes none and reads none from a repository (ADR 0078)
+- **tui**: Get the advice of a launch, each with its reason and never imposed, and let a launch ask its questions first when you choose so
+- **tui**: Tell the roles apart by a word, a sign and the frame of the card, and see apart what nobody leads
+- **tui**: See an action a new agent was asked for and that nobody has, in For you, with what you can do about it
+- **tui**: See that an agent you stopped with `esc` and that does not go on was interrupted, with one key to tell it to go on
+- **tui**: See that a question an agent asked the agent above it got no answer: its row says so, it is never set aside by itself, and after 24 hours the row says that it has waited too long
+- **tui**: Read the proof of a finished work, in its window, before the merge key, in the detail, in `volee ls` and in the report above: a repository declares its check command, volee sees its runs and ties the proof to the tree that is delivered. The automatic merge asks for it
+- **setup**: Fence the session of the guided start (ADR 0081): it does a closed list of things without you, two commands of volee, a plain `ls` and reading the marks of a project. Everything else is refused, whatever your own settings allow, by a hook given to that session only. Nothing is written in a settings file of yours
+- **daemon**: Hold the next action of a mission while the agent above has a question, and tell the coordinator what waits once an agent is stopped
+- **daemon**: Let an agent say it is stuck
+- **cli**: `volee practice`, `volee note`, `volee fresh`, `volee report now`, `volee mission handover` and `volee mission coordinate`
+
+### Changed
+
+- **daemon**: Read git again right before a merge, the close of a mission and the resuming of an agent, and say what changed since you read it (ADR 0083)
+- **tui**: Say that finished work asks nothing, and let you say that you saw it
+
+### Fixed
+
+- **daemon**: Keep the temporary files of an agent when its settings change
+- **daemon**: Do not start an agent whose action another one has, do not give an action again while its agent may still come, and tell an agent that comes too late that its action is taken
+- **daemon**: Do not say that an action failed when its agent was stopped, nor that a launch failed while its agent may still come: volee says as a doubt that nobody knows whether it started, and that a launch never came, not that it is gone
+- **daemon**: Carry a message stored for a session after its work went on in another one
+- **daemon**: Do not make an act wait for a question that hangs since before it
+- **daemon**: Keep a mission open when its last action is stuck, and say each reason of a mission that stays open once, and plainly
+- **daemon**: Say that the machine did not answer in time when the programs cannot be read
+- **tui**: Open a folded section of the rail again, by keys and by click
+- **tui**: Say stuck, not finished, on a mission whose last action is stuck
+
+### Known defects
+
+- **After you went back to the earlier lead, writing to the lead by its name may be refused for a moment.** The way back of a fresh conversation (`volee fresh <lead> --back`) leaves two sessions that bear the name of the lead for a short while. A message sent to it by name (`volee tell`) is then refused: volee names the two sessions and says which to choose (`names 2 sessions ...: use the name of one, or more of its id`). Do as it says, or wait a moment. Nothing is sent to the wrong one.
+- **A report or a message that could not be handed over is not tried again later.** After three failed tries volee gives up and says so: a red line in the Journal, and `NOT arrived` in Messages. If you see that line, read the agent again or send it once more. Unchanged since 0.31.0, and the first thing fixed next.
+- **An agent that says it is stuck may be shown as failed** (`Ended with an error`), although it is alive and at rest: Claude Code's own listing gives that word for its last words, and volee copies it. Its action is marked stuck all the same. Where volee proposes, the advice of a fresh agent may not come while the agent shows failed: start the fresh agent from the action yourself, or write to the agent.
+- **On a small screen (80x24), in the page good practice**, the last sentence of two rows is cut, with a `…` that says so: the row of the work that is left and the row of the coordinator. Widen the window, or run `volee practice`.
+- **The line of History** still says `not proven to be in its base` for a worktree that was kept for another reason. Worktrees says the true reason.
+- **An advice can come one to two minutes late** when nothing moves on the screen.
+- **The seven journeys that open panes in Rex were not played by the release gate**: they run outside the fence that protects your own Claude Code. Since 0.31.0 no file of the Rex adapter nor of the live view changed, and the two files common to all multiplexers that did are covered by the journeys of tmux, tuios and herdr.
+
 ## [0.31.0] - 2026-12-29
 
 The new tree. A trunk in the middle, your lead on top, a branch for each mission, and every agent on a card that keeps its place whatever it does. Under a card you read what the agent runs. The list is the same tree, put in lines. And 0.31.0 holds what 0.30.1 and 0.30.2 would have been: neither was published.
@@ -1440,6 +1547,7 @@ volee v0.1.0
 - Mark the interface, messaging and views milestones done ([#52](https://github.com/volee-org/volee/pull/52))
 - Start the daemon in the first step of the guide, and say what tidy removes ([#56](https://github.com/volee-org/volee/pull/56))
 
+[0.32.0]: https://github.com/volee-org/volee/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/volee-org/volee/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/volee-org/volee/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/volee-org/volee/compare/v0.28.0...v0.29.0

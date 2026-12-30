@@ -187,7 +187,9 @@ installs nothing, says what is missing, and runs no test.
   place with a mark of what it was, no commit moved, nobody stopped, started or woken,
   and `volee mission handover <agent> --back` undoes it. It follows the setting of ADR
   0079: volee does it alone only where the person chose look after, and proposes it
-  otherwise (ADR 0085).
+  otherwise (ADR 0085). In 0.32.0 it is only by the command: volee makes no hand over
+  advice and hands nobody over by itself, whatever the setting, until
+  `volee_proto::hand::ONLY_BY_THE_COMMAND` is lifted (ADR 0085).
 - The daemon runs commands in a new worktree only when the person agreed to
   exactly them (ADR 0053). Anything new that changes what runs goes in what the
   yes binds (`volee-prepare`). Never show, log or store the content of a settings
