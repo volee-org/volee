@@ -502,8 +502,12 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   that wait aside. `look_after`: volee sets it aside, and the Journal says whose wait,
   its words, since when, and the way back.
 - **Only a guess.** A question volee holds, one whose hold ended, a permission, what an
-  agent said itself with `volee waits`, and the doubt of ADR 0063 are never set aside by
-  this practice, whatever their age. Each has a refusal with its sentence, or is never
+  agent said itself with `volee waits`, a question an agent asked the agent above it and
+  that became the person's with no answer (ADR 0065), and the doubt of ADR 0063 are never
+  set aside by this practice, whatever their age. Such a question to the agent above is a
+  real question, though it was read at the end of a turn: it stays, the row of the agent
+  says that it is one and not a guess, and that it has waited too long once it is older
+  than `guessed_wait_old`. Only `x`, the person's own key, sets it aside. Each has a refusal with its sentence, or is never
   seen by the function that judges.
 - **Nothing is lost.** The words stay in the conversation of the agent. The wait comes
   back by itself when a later turn says it again: that is another wait, and it is old

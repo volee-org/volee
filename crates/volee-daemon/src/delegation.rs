@@ -18,7 +18,9 @@ use volee_mux::process::Line;
 use volee_proto::mission::display_name;
 use volee_proto::notice::NoticeState;
 use volee_proto::records::{EndingParams, LaunchRecord};
-use volee_proto::ui::{DecisionCard, DecisionKind, Place, Snapshot, UiAgent, WaitsForPerson};
+use volee_proto::ui::{
+    DecisionCard, DecisionKind, Place, Snapshot, UiAgent, UnansweredAbove, WaitsForPerson,
+};
 
 /// What turns it on, as the person writes it.
 pub(crate) const LINE: &str = "lead = { answers = true }";
@@ -200,10 +202,11 @@ fn hears(above: &UiAgent, since: i64, reports: volee_config::Reports) -> bool {
 
 /// Gives to the person the questions that ended a turn and that the agent above did
 /// not answer in time, or cannot (ADR 0065). When the next one is theirs, if any.
+/// `long_after` is from when such a question has waited too long.
 pub(crate) fn hand_over(
     snapshot: &mut Snapshot,
     reports: volee_config::Reports,
-    now: i64,
+    (now, long_after): (i64, i64),
 ) -> Option<i64> {
     let theirs_at = |agent: &UiAgent| {
         let asked = agent.asks_above.as_ref()?;
@@ -220,8 +223,16 @@ pub(crate) fn hand_over(
     };
     let due: Vec<Option<i64>> = snapshot.agents.iter().map(theirs_at).collect();
     for (agent, at) in snapshot.agents.iter_mut().zip(&due) {
-        if at.is_some_and(|at| at <= now) {
-            agent.waits_for_person = agent.asks_above.take().map(|asked| WaitsForPerson {
+        agent.unanswered_above = None;
+        if at.is_some_and(|at| at <= now)
+            && let Some(asked) = agent.asks_above.take()
+        {
+            // A question, not a guess from its words: it says where it comes from, so
+            // that nothing forgets it by itself (ADR 0079, 5.13), and when it is old.
+            agent.unanswered_above = Some(UnansweredAbove {
+                long: now - asked.since >= long_after,
+            });
+            agent.waits_for_person = Some(WaitsForPerson {
                 since: asked.since,
                 why: asked.why,
                 declared: false,
@@ -1390,7 +1401,7 @@ mod tests {
             offer: false,
         });
         change(&mut tree);
-        let next = hand_over(&mut tree, volee_config::Reports::default(), now);
+        let next = hand_over(&mut tree, volee_config::Reports::default(), (now, i64::MAX));
         let api = tree.agents.iter().find(|a| a.session_id == "api").unwrap();
         assert_ne!(api.asks_above.is_some(), api.waits_for_person.is_some());
         (api.waits_for_person.is_some(), next)
@@ -1419,6 +1430,51 @@ mod tests {
         ] {
             assert_eq!(asked_above(change, 1), (true, None));
         }
+    }
+
+    #[test]
+    fn a_question_nobody_above_answered_is_no_guess_and_is_never_set_aside_by_itself() {
+        use crate::waits::old::{GUESSED_WAIT_OLD_MS, Left, judge};
+        let handed = |now: i64| {
+            let mut tree = tree();
+            let api = tree.agents.iter_mut().find(|a| a.session_id == "api");
+            api.expect("it asks").asks_above = Some(volee_proto::ui::AsksAbove {
+                since: 0,
+                why: "Shall I go on?".to_owned(),
+                offer: false,
+            });
+            hand_over(
+                &mut tree,
+                volee_config::Reports::default(),
+                (now, GUESSED_WAIT_OLD_MS),
+            );
+            let api = tree.agents.iter().find(|a| a.session_id == "api").unwrap();
+            api.clone()
+        };
+        // It is the person's, and says where it comes from.
+        let api = handed(ABOVE_FIRST_MS);
+        assert!(api.waits_for_person.is_some());
+        assert_eq!(api.unanswered_above.map(|asked| asked.long), Some(false));
+        // Older than a guess may grow: it stays, and the screen is told.
+        let late = 2 * GUESSED_WAIT_OLD_MS;
+        let api = handed(late);
+        assert_eq!(api.unanswered_above.map(|asked| asked.long), Some(true));
+        assert_eq!(
+            judge(&api, None, late, GUESSED_WAIT_OLD_MS),
+            Some(Err(Left::AskedAbove))
+        );
+        // The same words, only read in what an agent last said, are forgotten.
+        let mut guess = api;
+        guess.unanswered_above = None;
+        assert!(matches!(
+            judge(&guess, None, late, GUESSED_WAIT_OLD_MS),
+            Some(Ok(_))
+        ));
+        // Nothing of it is left once the wait is no longer one.
+        let mut tree = tree();
+        tree.agents[0].unanswered_above = Some(volee_proto::ui::UnansweredAbove::default());
+        hand_over(&mut tree, volee_config::Reports::default(), (1, 1));
+        assert_eq!(tree.agents[0].unanswered_above, None);
     }
 
     #[test]

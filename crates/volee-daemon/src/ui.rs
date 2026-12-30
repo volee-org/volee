@@ -550,7 +550,10 @@ async fn feed(
                 let handed = crate::delegation::hand_over(
                     &mut snapshot,
                     settings.reports(),
-                    crate::acts::now_ms(),
+                    (
+                        crate::acts::now_ms(),
+                        crate::by_itself::guessed_wait_old_ms(),
+                    ),
                 );
                 snapshot.lead_first = crate::delegation::lead_first(&snapshot, settings.reports());
                 if revision == 0 || !shown::same(&snapshot, &published) {

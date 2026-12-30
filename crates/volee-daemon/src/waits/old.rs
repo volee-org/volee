@@ -5,8 +5,9 @@
 //! set one aside once it is older than [`GUESSED_WAIT_OLD_MS`]; under "volee
 //! looks after it" volee sets it aside itself; under "never" nothing changes.
 //!
-//! **Only a guess.** A question volee holds or held, a permission, and what an
-//! agent said itself with `volee waits` are never judged here: [`judge`] gives
+//! **Only a guess.** A question volee holds or held, a permission, a question
+//! an agent asked the one above it, and what an agent said itself with
+//! `volee waits` are never judged here: [`judge`] gives
 //! them a refusal with its sentence, or never sees them at all.
 //!
 //! **Nothing is lost.** Setting a wait aside sends nothing and stops nobody: it
@@ -55,6 +56,8 @@ pub(crate) struct Old {
 pub(crate) enum Left {
     /// The agent said it itself.
     Declared,
+    /// It is a question it asked the agent above, which did not answer.
+    AskedAbove,
     /// It is not about its words: nobody knows where its work went on.
     Doubt,
     /// The guess is not old yet.
@@ -69,6 +72,10 @@ impl Left {
         match self {
             Self::Declared => {
                 "it said itself that it waits for you: only your word, or its own, ends that"
+            }
+            Self::AskedAbove => {
+                "it asked the agent above it, which did not answer: that is a question, not a \
+                 guess from its words, and only your word ends it"
             }
             Self::Doubt => {
                 "nobody but you knows where its work went on: that is not a guess from its words"
@@ -92,6 +99,8 @@ pub(crate) fn judge(
     let wait = agent.waits_for_person.as_ref()?;
     let left = if wait.declared {
         Some(Left::Declared)
+    } else if agent.unanswered_above.is_some() {
+        Some(Left::AskedAbove)
     } else if agent.doubt.is_some() {
         Some(Left::Doubt)
     } else if brought_back == Some(wait.since) {
@@ -348,7 +357,13 @@ mod tests {
 
     #[test]
     fn every_refusal_has_its_sentence() {
-        for left in [Left::Declared, Left::Doubt, Left::Recent, Left::BroughtBack] {
+        for left in [
+            Left::Declared,
+            Left::AskedAbove,
+            Left::Doubt,
+            Left::Recent,
+            Left::BroughtBack,
+        ] {
             assert_ne!(left.says(), "");
         }
     }

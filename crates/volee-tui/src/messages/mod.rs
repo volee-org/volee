@@ -45,7 +45,7 @@ use crate::act::Mode;
 use crate::app::{App, Effect};
 use crate::drawer::Drawer;
 pub(crate) use answer::READ_MS;
-pub(crate) use items::opinion_numbered;
+pub(crate) use items::{opinion_numbered, unanswered_above};
 use items::{Chosen, Go, Item, Kind};
 use outbox::Outbox;
 #[cfg(test)]

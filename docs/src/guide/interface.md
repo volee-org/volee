@@ -248,6 +248,10 @@ comes from its last message only: it ends also when another agent speaks to it, 
 later turn ends with other words. What the agent said itself ends also with a later turn of
 the agent above it, or when it says that it is over.
 
+A question an agent asked the agent above it, and that nobody answered, is yours and is
+not a guess: its row says so, volee never sets it aside by itself, and after 24 hours the
+row says that it has waited too long.
+
 A guess that nobody answered grows old. Where you chose that volee
 [looks after good practice](#good-practice), one older than 24 hours is set aside by
 itself, exactly as `x` does: nothing is sent to the agent, and it is not stopped. The

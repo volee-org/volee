@@ -77,6 +77,13 @@ impl Values {
     }
 }
 
+/// `guessed_wait_old` of this daemon, read once: what tells the screen that a
+/// question waits too long is what makes a guess old.
+pub(crate) fn guessed_wait_old_ms() -> i64 {
+    static VALUE: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
+    *VALUE.get_or_init(|| Values::read(|name| std::env::var(name).ok()).guessed_wait_old_ms)
+}
+
 pub(crate) struct Service {
     shared: Arc<Shared>,
     actions: Arc<Actions>,
