@@ -649,6 +649,10 @@ by this record: they are named so that the trial can try them.
   mission; this one does not, and gets a worktree of its own.
 - The setting decides. `never`: the action is marked, and nothing is proposed. `propose`:
   an advice of section 4, said when that agent rests, whose yes adds the proposed action.
+  That advice is read from the mark on the action, at each look: a daemon that starts
+  again offers it again, it goes without a word once a fresh agent was proposed for that
+  action or its mission is closed, and it is shown when the agent that was stuck left the
+  picture (an agent the person ended rests for good).
   `look_after`, set apart by its name: the proposed action is added without the advice,
   and the Journal says it with how to undo it (drop that action). A general `look_after`
   proposes, as for every advised practice.

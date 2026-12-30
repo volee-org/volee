@@ -1,6 +1,9 @@
 //! What volee does by itself where the person chose so (ADR 0079): one look
 //! every [`LOOK`] and at each change of the screen, and one round per practice.
 //!
+//! The advice of a stuck agent (5.15) is looked at here too, and lives with its
+//! mission (`missions::stuck`).
+//!
 //! Each round follows the same three steps, and a new practice is one more
 //! module and one more line in [`Service::round`]:
 //!
@@ -188,6 +191,7 @@ impl Service {
             return;
         };
         self.old_waits(&snapshot);
+        crate::missions::look_at_stuck(&self.shared, &snapshot);
         self.finished_missions(&snapshot);
         self.shared_machine(&snapshot);
     }
