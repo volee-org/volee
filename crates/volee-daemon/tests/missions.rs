@@ -489,8 +489,6 @@ fn pace() -> volee_daemon::Pace {
 /// More than a stop takes to settle and a few rounds of the missions after it, at
 /// that pace: what the daemon did not do by then, it does not do by itself.
 const ROUNDS: Duration = Duration::from_secs(3);
-/// More than two readings of the facts at that pace.
-const FACTS: Duration = Duration::from_secs(3);
 
 async fn start() -> World {
     start_reading(Duration::from_millis(100)).await
@@ -1146,7 +1144,7 @@ async fn an_action_goes_to_the_agent_that_was_named() {
     // The other one is done, and rests, first.
     assert!(world.done("Right", &[], Some(("cart", 2))).await.ok);
     seen([Working, Idle]).await;
-    tokio::time::sleep(ROUNDS).await;
+    tokio::time::sleep(Duration::from_secs(6)).await;
     let card = world.mission("cart", |_| true).await;
     assert_eq!(of(&card, 3).agent, None, "given to another one");
     seen([Idle, Idle]).await;
@@ -1502,7 +1500,7 @@ async fn a_release_never_starts_by_itself() {
     let ready = |m: &MissionCard| work(m) == [(1, Step::Done)];
     world.mission(name, ready).await;
     // The agent is free, nothing else waits, and it still does not start.
-    tokio::time::sleep(ROUNDS).await;
+    tokio::time::sleep(Duration::from_secs(6)).await;
     let card = world.mission(name, ready).await;
     assert_eq!(step(&card, 2), Some(Step::Next));
     assert!(!card.version.as_ref().unwrap().frozen);
@@ -2568,7 +2566,7 @@ async fn what_the_person_ended_is_not_started_again_by_an_agent() {
         assert!(said.ok && said.launch.is_none(), "{said:?}");
         assert!(said.message.contains("waits for an agent"), "{said:?}");
     }
-    tokio::time::sleep(ROUNDS).await;
+    tokio::time::sleep(Duration::from_secs(6)).await;
     let card = world.mission(name, |m| m.actions.len() == 3).await;
     assert_eq!(step(&card, 3), Some(Step::Next));
     assert_eq!(world.store.newest_letters(0).unwrap().len(), 0);
@@ -3411,7 +3409,7 @@ async fn setting_aside_keeps_a_proposed_step_the_person_chose() {
     world.sessions.lock().unwrap().clear();
     world.harness.set(Vec::new());
     world.snapshot(|s| s.agents.iter().all(|a| !a.alive)).await;
-    tokio::time::sleep(ROUNDS).await;
+    tokio::time::sleep(Duration::from_secs(6)).await;
     let card = world.mission("cart", |m| m.actions.len() == 2).await;
     let mut last = Aside::default();
     for _ in 0..TRIES {
@@ -3459,7 +3457,7 @@ async fn an_action_is_in_progress_once_its_agent_has_it() {
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
-    tokio::time::sleep(ROUNDS).await;
+    tokio::time::sleep(Duration::from_secs(6)).await;
     let card = world.mission("cart", |_| true).await;
     assert_eq!(step(&card, 2), Some(Step::Next), "nobody said it has it");
     assert_eq!(world.said.lock().unwrap().len(), 1, "handed over once");
@@ -3521,7 +3519,7 @@ async fn an_action_its_agent_missed_is_to_do_again_and_said() {
     assert_eq!(said.session_id, "boss");
     assert!(said.text.contains("mission start cart 2"), "{}", said.text);
     // Nothing hands it over again by itself; whoever is above does.
-    tokio::time::sleep(ROUNDS).await;
+    tokio::time::sleep(Duration::from_secs(6)).await;
     let still = world.mission("cart", |_| true).await;
     assert!(still.actions[1].missed.is_some());
     let again = world.act("cart", begin(2)).await;
@@ -3688,7 +3686,7 @@ async fn tests_on_the_commit_of_the_mission_count_wherever_they_ran() {
     world.hook("b", "UserPromptSubmit").await;
     world.hook("b", "Stop").await;
     // Not while its commit is only there.
-    tokio::time::sleep(FACTS).await;
+    tokio::time::sleep(Duration::from_secs(12)).await;
     let tests = |m: &MissionCard| m.version.as_ref().unwrap().version.tests.clone();
     assert_eq!(tests(&world.mission(name, |_| true).await), None);
     git(&mission, &["merge", "-q", "--ff-only", "b"]);
@@ -3996,7 +3994,7 @@ async fn said_to_boss_after(world: &World, words: &str, first: usize) -> Vec<Str
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
-    tokio::time::sleep(ROUNDS).await;
+    tokio::time::sleep(Duration::from_secs(6)).await;
     said()
 }
 
@@ -4501,7 +4499,7 @@ async fn who_was_told_that_an_agent_is_lost_is_told_that_it_is_there() {
     assert_eq!(begins(&world, "cart").await, None);
     let has = |m: &MissionCard| step(m, 1) == Some(Step::Doing);
     world.mission("cart", has).await;
-    tokio::time::sleep(ROUNDS).await;
+    tokio::time::sleep(Duration::from_secs(6)).await;
     let letters = world.store.letters(Some("boss"), 50).unwrap();
     let there = letters.iter().filter(|l| l.text.contains("after all"));
     assert_eq!(there.count(), 1, "{letters:#?}");
@@ -4771,7 +4769,7 @@ async fn a_coordinator_is_told_once_after_the_letters_are_erased() {
         }
     }
     assert_eq!(erased, 1);
-    tokio::time::sleep(ROUNDS).await;
+    tokio::time::sleep(Duration::from_secs(6)).await;
     let listed = world
         .client
         .call::<LettersList>(ListLetters::default())
