@@ -32,7 +32,7 @@ expression: "screen(&mut app, width, height)"
 │                           ║    close a finished mission     nothing                not chosen │                                                                ║ ↑1                      │ ┃
 │                           ║    an agent that is stuck       nothing                not chosen │                                                                ║nts the orders endpoints │ ┃
 │                           ║    share the machine            nothing                not chosen │                                                                ║rders                    │ ┃
-│                           ║                                                                   │                                                                ║▰▱▱▱▱▱ 38%               │ ┃
+│                           ║    the work that is left        nothing                not chosen │                                                                ║▰▱▱▱▱▱ 38%               │ ┃
 │                           ║                                                                   │                                                                ║4.5                      │ ┃
 │                           ║                                                                   │                                                                ║─────────────────────────╯ ┃
 │                           ║                                                                   │                                                                ║                           ┃

@@ -32,10 +32,10 @@ expression: "screen(&mut app, width, height)"
 │                           ║    close a finished mission     proposes               everything │                                                                ║ ↑1                      │ ┃
 │                           ║    an agent that is stuck       proposes               everything │                                                                ║nts the orders endpoints │ ┃
 │                           ║    share the machine            proposes               everything │                                                                ║rders                    │ ┃
-│                           ║                                                                   │                                                                ║▰▱▱▱▱▱ 38%               │ ┃
-│                           ║  NO LONGER SAID ───────────────────────────────────────────────── │                                                                ║4.5                      │ ┃
-│                           ║    a heavy session              builder             refused twice │                                                                ║─────────────────────────╯ ┃
-│                           ║                                                                   │                                                                ║                           ┃
+│                           ║    the work that is left        proposes               everything │                                                                ║▰▱▱▱▱▱ 38%               │ ┃
+│                           ║                                                                   │                                                                ║4.5                      │ ┃
+│                           ║  NO LONGER SAID ───────────────────────────────────────────────── │                                                                ║─────────────────────────╯ ┃
+│                           ║    a heavy session              builder             refused twice │                                                                ║                           ┃
 ╰─ ? keys ──────────────────║                                                                   │                                                                ║                           ┃
 ╭─ api-orders ──────────────║                                                                   │                                                                ║                           ┃
 │ ◉ permission · 12 min     ║                                                                   │                                                                ║                           ┃

@@ -120,6 +120,13 @@ def run(j):
         ui, second, "Add the line cherries at the end of cart.txt with your edit tool, then "
         "run `git add cart.txt` and then `git commit -m \"feat: cherries\"`, each alone in one "
         "Bash call. Do nothing else, and propose no next step.")
+    # An agent may propose a next step whatever it was told: volee never closes past one
+    # by itself, so the person takes it out of the list, as they would.
+    for action in C.card(j, second).get("actions", []):
+        if action.get("state") == "next":
+            took = j.volee("mission", "drop", second, str(action["id"]))
+            j.say("its agent proposed action {}: dropped ({})".format(
+                action["id"], (took.stdout or took.stderr).strip()[:160]))
     C.to_tree(ui)
     branch = "mission/" + second
     tree = os.path.join(shop, ".claude", "worktrees", second)

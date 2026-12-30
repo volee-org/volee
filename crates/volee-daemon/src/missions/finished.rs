@@ -14,6 +14,7 @@
 use volee_core::practice::{Project, Scope};
 use volee_proto::letters::LetterState;
 use volee_proto::mission::{display_name, holds_open, parts};
+use volee_proto::notice::NoticeState;
 use volee_proto::ui::{MissionCard, Snapshot, UiAgent};
 use volee_proto::work::{self, Action, Step, VersionCard};
 
@@ -32,6 +33,11 @@ pub(crate) struct Finished {
     /// Its projects, by name, as far as volee knows them: those of every agent
     /// that was ever listed in it, and of each repository it has a branch in.
     pub(crate) projects: Vec<String>,
+    /// Its agents that run and rest: those its close stops.
+    pub(crate) rested: Vec<Rested>,
+    /// Its agents whose guessed wait volee set aside by itself, by name: nobody
+    /// looked at what they seemed to ask.
+    pub(crate) forgot: Vec<String>,
     /// Whether that is all of them. Not when a repository of it has no name
     /// volee can prove, or when nothing says where it worked: its close is then
     /// proposed at most.
@@ -50,6 +56,15 @@ impl Finished {
     }
 }
 
+/// An agent of a finished mission that rests, and what finds its conversation
+/// again once it is stopped.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Rested {
+    pub(crate) name: String,
+    pub(crate) session: String,
+    pub(crate) folder: std::path::PathBuf,
+}
+
 /// Why a mission is not finished yet.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum NotYet {
@@ -61,7 +76,7 @@ pub(crate) enum NotYet {
     Undone(usize),
     /// It prepares a version that is not published.
     NotPublished,
-    /// The last action that ended is one its agent was stuck on: it is not done.
+    /// Its agent was stuck on this action, and nobody took it over: it is not done.
     Stuck(u32),
     /// An agent of it works, asks or cannot be placed: the line the close by
     /// hand gives.
@@ -70,6 +85,8 @@ pub(crate) enum NotYet {
     Waits(String),
     /// A message is on its way to an agent of it.
     Written(String),
+    /// A report on its agents waits for an agent of it.
+    Unread(String),
     /// Something changed in it less than `close_after` ago: this many
     /// milliseconds are left.
     Recent(i64),
@@ -87,6 +104,7 @@ impl NotYet {
             Self::Holds(line) => line.clone(),
             Self::Waits(name) => format!("{name} seems to wait for an answer"),
             Self::Written(name) => format!("a message for {name} is on its way"),
+            Self::Unread(name) => format!("{name} did not read a report on its agents yet"),
             Self::Recent(left) => format!(
                 "something changed in it a moment ago: {} s more of quiet",
                 left / 1000
@@ -109,6 +127,10 @@ pub(crate) fn judge(
         return Err(NotYet::NoAction);
     }
     let released = (mission.version.as_ref()).is_none_or(VersionCard::released);
+    // What an agent gave up on is not done, whatever ended after it.
+    if let Some(stuck) = work::stuck_left(&mission.actions).first() {
+        return Err(NotYet::Stuck(stuck.id));
+    }
     // What was asked or started, as the person's close counts it.
     let undone = work::undone(&mission.actions, released).len();
     if undone > 0 {
@@ -118,13 +140,6 @@ pub(crate) fn judge(
         return Err(NotYet::NotPublished);
     }
     let done = |action: &&Action| action.state == Step::Done;
-    // What its agent gave up on is not done, unless something was done after it.
-    let last = (mission.actions.iter())
-        .filter(|action| done(action) && !action.release)
-        .max_by_key(|action| (action.done_at, action.id));
-    if let Some(last) = last.filter(|last| last.stuck) {
-        return Err(NotYet::Stuck(last.id));
-    }
     let proposed = mission.actions.len() - mission.actions.iter().filter(done).count();
     if proposed == mission.actions.len() {
         return Err(NotYet::NoAction);
@@ -147,6 +162,12 @@ pub(crate) fn judge(
         if (agent.letter.as_ref()).is_some_and(|letter| letter.state != LetterState::Arrived) {
             return Err(NotYet::Written(display_name(agent)));
         }
+        let unread = (agent.report.as_ref()).is_some_and(|report| {
+            report.state == NoticeState::Waiting || report.waiting > 0 || report.held.is_some()
+        });
+        if unread {
+            return Err(NotYet::Unread(display_name(agent)));
+        }
     }
     let actions = mission.actions.iter().flat_map(|action| {
         [Some(action.at), action.started_at, action.done_at]
@@ -166,6 +187,18 @@ pub(crate) fn judge(
         called: (mission.shown.clone()).unwrap_or_else(|| mission.name.clone()),
         projects,
         sure,
+        rested: (agents.iter())
+            .filter(|agent| agent.alive)
+            .map(|agent| Rested {
+                name: display_name(agent),
+                session: agent.session_id.clone(),
+                folder: agent.cwd.clone(),
+            })
+            .collect(),
+        forgot: (agents.iter())
+            .filter(|agent| agent.forgotten.is_some())
+            .map(|agent| display_name(agent))
+            .collect(),
         since,
         proposed,
     })
@@ -219,6 +252,25 @@ impl Finished {
             ([one], true) => Scope::Project(one.clone()),
             _ => Scope::Mission(self.name.clone()),
         }
+    }
+
+    /// Why volee does not close it by itself, when the person would have
+    /// something to look at first. Their own close is not held by it.
+    pub(crate) fn held_by_itself(&self) -> Option<String> {
+        if let Some(name) = self.forgot.first() {
+            // Nobody looked at what it asked: volee only stopped showing it.
+            return Some(format!(
+                "{name} seemed to wait for you, and volee set it aside by itself once it was \
+                 old: nobody looked at it. See it again with `volee waits --back {name}`"
+            ));
+        }
+        (self.proposed > 0).then(|| {
+            // Nobody looked at it yet: closing would bury it.
+            format!(
+                "{} step(s) proposed in it were not started: start one (o on the mission)",
+                self.proposed
+            )
+        })
     }
 
     /// The project a line of the Journal is filed under.
@@ -381,25 +433,26 @@ mod tests {
     }
 
     #[test]
-    fn a_mission_whose_last_action_is_stuck_is_not_finished() {
+    fn a_stuck_action_nobody_took_over_keeps_its_mission_open_whatever_ended_since() {
+        // Its agent said stuck on action 1, and another ended action 2 after it.
         let mut stuck = mission();
-        stuck.actions[1].stuck = true;
-        assert_eq!(judged(&stuck, &world(Vec::new())), Err(NotYet::Stuck(2)));
-        assert_eq!(NotYet::Stuck(2).says(), "action 2 is stuck, not done");
-        // Something done after it: the mission went on past it.
-        stuck
-            .actions
-            .push(action(3, Step::Done, Some(NOW - 12 * MIN)));
+        stuck.actions[0].stuck = true;
+        assert_eq!(judged(&stuck, &world(Vec::new())), Err(NotYet::Stuck(1)));
+        assert_eq!(NotYet::Stuck(1).says(), "action 1 is stuck, not done");
+        // The last one, the same.
+        let mut last = mission();
+        last.actions[1].stuck = true;
+        assert_eq!(judged(&last, &world(Vec::new())), Err(NotYet::Stuck(2)));
+        // A fresh agent did the action proposed for it: taken over.
+        stuck.actions.push(Action {
+            key: Some("stuck-1".to_owned()),
+            fresh: true,
+            ..action(3, Step::Done, Some(NOW - 12 * MIN))
+        });
         assert!(judged(&stuck, &world(Vec::new())).is_ok());
-        // An older one that was stuck does not count either way.
-        let mut older = mission();
-        older.actions[0].stuck = true;
-        assert!(judged(&older, &world(Vec::new())).is_ok());
-        // The same moment: the higher number is the newer one.
-        let mut tie = mission();
-        tie.actions[0].done_at = tie.actions[1].done_at;
-        tie.actions[1].stuck = true;
-        assert_eq!(judged(&tie, &world(Vec::new())), Err(NotYet::Stuck(2)));
+        // The person said that it is done after all.
+        last.actions[1].stuck = false;
+        assert!(judged(&last, &world(Vec::new())).is_ok());
     }
 
     #[test]
@@ -439,6 +492,31 @@ mod tests {
         });
         (asking.decisions).push(serde_json::from_value::<DecisionCard>(card).unwrap());
         assert!(judged(&mission(), &asking).is_err());
+    }
+
+    #[test]
+    fn a_report_its_agent_did_not_read_keeps_the_mission_open() {
+        use volee_proto::report::ReportView;
+        let reported = |state: NoticeState, waiting: usize| {
+            let mut above = agent("a");
+            above.report = Some(ReportView {
+                state,
+                summary: String::new(),
+                created_at: 0,
+                via: None,
+                why: None,
+                waiting,
+                held: None,
+            });
+            judged(&mission(), &world(vec![above]))
+        };
+        let unread = Err(NotYet::Unread("agent-a".to_owned()));
+        assert_eq!(reported(NoticeState::Waiting, 0), unread);
+        assert_eq!(reported(NoticeState::Delivered, 2), unread);
+        // A report it has read holds nothing.
+        assert!(reported(NoticeState::Delivered, 0).is_ok());
+        let says = NotYet::Unread("agent-a".to_owned()).says();
+        assert_eq!(says, "agent-a did not read a report on its agents yet");
     }
 
     #[test]
@@ -528,6 +606,28 @@ mod tests {
     }
 
     #[test]
+    fn a_wait_volee_set_aside_by_itself_still_keeps_it_from_closing_by_itself() {
+        // Nobody looked at what the agent seemed to ask: volee forgot it itself.
+        let mut waits = agent("a");
+        waits.forgotten = Some(NOW - 30 * MIN);
+        let found = judged(&mission(), &world(vec![waits, agent("b")])).unwrap();
+        assert_eq!(found.forgot, ["agent-a"]);
+        let why = found.held_by_itself().unwrap();
+        assert!(why.contains("agent-a seemed to wait for you"), "{why}");
+        assert!(why.contains("volee set it aside by itself"), "{why}");
+        assert!(why.contains("`volee waits --back agent-a`"), "{why}");
+        // A wait the person set aside, or answered, holds nothing.
+        let found = judged(&mission(), &world(vec![agent("a")])).unwrap();
+        assert_eq!((found.forgot.len(), found.held_by_itself()), (0, None));
+        // An agent of another mission is not its business.
+        let mut other = agent("z");
+        other.mission = Some("orders".to_owned());
+        other.forgotten = Some(NOW - 30 * MIN);
+        let found = judged(&mission(), &world(vec![agent("a"), other])).unwrap();
+        assert_eq!(found.held_by_itself(), None);
+    }
+
+    #[test]
     fn every_reason_has_its_sentence() {
         let reasons = [
             NotYet::Closed,
@@ -538,6 +638,7 @@ mod tests {
             NotYet::Holds("agent-a is working.".to_owned()),
             NotYet::Waits("agent-a".to_owned()),
             NotYet::Written("agent-a".to_owned()),
+            NotYet::Unread("agent-a".to_owned()),
             NotYet::Recent(30_000),
         ];
         for reason in reasons {

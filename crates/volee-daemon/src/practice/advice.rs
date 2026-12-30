@@ -16,7 +16,9 @@
 //! never said twice. An answer is written in the Journal with how to undo it.
 //! What "yes" does is the act the practice would do by itself, never one of
 //! section 2: no advice deletes work, merges on red, publishes or stops an
-//! agent.
+//! agent that works. One advice has a yes that stops agents: the close of a
+//! finished mission, which stops those of it that rest, as the person's own
+//! close does (ADR 0079, 5.14).
 
 use std::collections::VecDeque;
 use std::sync::{Arc, PoisonError};

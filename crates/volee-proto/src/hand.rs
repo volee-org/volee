@@ -1,0 +1,87 @@
+//! The work that is left, handed over to another mission (ADR 0085): the mark
+//! the launch of the agent keeps, and what a client asks of the daemon.
+//!
+//! No commit moves. The daemon rewrites the launch of the agent, which is of
+//! the other mission from then on, and the agent delivers its commits there
+//! by its ordinary `volee deliver`.
+
+use serde::{Deserialize, Serialize};
+
+use crate::act::Acted;
+use crate::methods::Method;
+use crate::records::Seat;
+
+/// The mark the launch of an agent keeps of the mission it was handed over
+/// from: what the way back puts back. Only the daemon writes it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Handed {
+    /// The mission it was of, as it was opened.
+    pub from: String,
+    /// The mission it is of now.
+    pub to: String,
+    /// When, in milliseconds since the Unix epoch.
+    pub at: i64,
+    /// Who asked, in words; "volee" when the setting did.
+    #[serde(default)]
+    pub by: String,
+    /// Who it reported to before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+    /// Where it worked before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seat: Option<Seat>,
+    /// What its mission was for, as its launch said it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective: Option<String>,
+    /// The last commit it held then.
+    #[serde(default)]
+    pub tip: String,
+    /// How many commits were left.
+    #[serde(default)]
+    pub commits: u32,
+    /// What the agent reads once, at its next step. [`ACTION`] stands in it for
+    /// the action it is given, until that one has its number.
+    #[serde(default)]
+    pub words: String,
+    /// The action it was given in the mission it is of now, once it is added.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<u32>,
+    /// Whether the agent was told.
+    #[serde(default)]
+    pub told: bool,
+}
+
+/// What stands for the action in [`Handed::words`].
+pub const ACTION: &str = "<mission>/<action>";
+
+/// Hands the work an agent holds over to another mission, or takes that back:
+/// the person, or a lead above both missions.
+#[derive(Debug, Clone, Copy)]
+pub struct MissionHandOver;
+
+impl Method for MissionHandOver {
+    const NAME: &'static str = "mission.hand_over";
+    type Params = HandOverParams;
+    type Output = Acted;
+}
+
+/// Parameters of [`MissionHandOver`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HandOverParams {
+    /// The agent: its name, its session or the start of it.
+    pub agent: String,
+    /// The mission its work goes to. Without one, the only mission that can
+    /// take it; refused when several can.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<String>,
+    /// Take it back: the agent is again of the mission it was handed over from.
+    #[serde(default)]
+    pub back: bool,
+    /// Only say what would be done.
+    #[serde(default)]
+    pub dry_run: bool,
+    /// The session of the agent that asks, as it says; the daemon reads the
+    /// caller's process first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+}

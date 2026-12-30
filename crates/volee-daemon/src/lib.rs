@@ -33,6 +33,7 @@ mod follow;
 mod forge_ready;
 mod fresh;
 mod grow;
+mod hand;
 mod handlers;
 mod history;
 pub mod hook_server;

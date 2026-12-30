@@ -6917,3 +6917,7 @@ async fn a_coordinator_that_never_comes_gives_the_mission_back() {
     // Its advice is there again, as before.
     assert!(world.advice(true).await.is_some());
 }
+
+/// The work that is left, handed over to another mission (ADR 0085).
+#[path = "missions/hand_over.rs"]
+mod hand_over;

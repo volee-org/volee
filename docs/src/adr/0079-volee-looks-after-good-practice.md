@@ -532,12 +532,14 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
 - Fact, in two looks. The first is the screen, by a pure function: every action that was
   asked or started in the mission is done, as the person's close counts them (ADR 0061),
   and at least one is; a step an agent only proposed holds nothing there, but volee never
-  closes past one by itself: the Journal says that it was not started; the last action
-  that ended is not one its agent was stuck on (`volee done --stuck`, the practice `stuck_agent`): that one is
-  not done; the version it prepares, when it prepares
+  closes past one by itself: the Journal says that it was not started; no action is one
+  its agent was stuck on (`volee done --stuck`, the practice `stuck_agent`) that nobody
+  took over, whatever ended after it: it is not done until the fresh action proposed for
+  it is done or the person says it is, and the close by hand names it among what is left;
+  the version it prepares, when it prepares
   one, is published; no agent of it works, asks, holds a permission, seems to wait (a
-  guess counts here: closing would answer it for the person), was interrupted, or has a
-  message on its way; and nothing changed in it for `close_after`, counted from the last
+  guess counts here: closing would answer it for the person), was interrupted, has a
+  message on its way or a report on its agents it did not read; and nothing changed in it for `close_after`, counted from the last
   change of anything: an action, the state of an agent, a message of the person. The
   second is the plan of the close itself, with its proofs (ADRs 0006 and 0035), read by
   the close right before it acts (ADR 0083).
@@ -557,9 +559,22 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   the close by hand does: the yes is the confirmation ADR 0020 asks for. When the close
   would refuse, the advice says why and offers nothing to do. `look_after`, set apart by
   its name: after `close_after` the close is run, and the Journal says what was removed,
-  that the mission is in History (ADR 0082), and how to stop this. A refusal is written
-  once in the Journal, and nothing changes. A general position never closes: under it,
-  the close is proposed.
+  that the mission is in History (ADR 0082), who was stopped and what finds each
+  conversation again (the agent, its session, its folder), and how to stop this. A
+  refusal is written once in the Journal, also across a restart of volee, as something
+  that was not done, and nothing changes. The close is asked again every `close_after`
+  for the first 12 times, then every 36 `close_after` (6 hours by default), and at once
+  when the mission moves. A general position never closes: under it, the close is
+  proposed.
+- A wait that volee set aside by itself (5.13) is not one the person looked at. While an
+  agent of the mission still seems to wait for that, volee does not close it by itself:
+  the Journal says which agent and how to see the wait again (`volee waits --back`). A
+  wait the person set aside, brought back or answered holds nothing, and neither does
+  their own close.
+- A close that only says what it would do is given up after 300 seconds. One that
+  changes things is never cut: it may be between the stop of an agent and the record of
+  the mission. Late, it is left to end, the Journal says so, and volee asks nothing more
+  of that mission while it runs.
 - A mission may be in several projects, and its agents may all be gone. Its projects are
   those of every agent that was listed in it, alive or ended, and of each repository it
   has a branch in. The setting is asked for all of them and the most careful answer
@@ -724,6 +739,27 @@ by this record: they are named so that the trial can try them.
   may try again in a loop. And either would hold what is not volee's own.
 - What is not promised: that anything goes faster. This spares the disk and sets an
   order. The minutes are in the tests themselves and in running fewer whole runs.
+
+**5.17 The work that is left is handed over (`hand_over`).**
+- Page: none of Claude Code's: it is volee's own, as missions are. The practice is that
+  work which is not delivered is never left behind a mission that ends, and never moved
+  without its author.
+- Fact: git, and what volee stores. A mission is finished (5.14) and a worker of it, at
+  rest, holds commits that its mission did not get; another open mission of the same
+  repository can take them. That mission is sure by a fact (its branch already has part
+  of that work, or an action the person asked there names the first mission), or only a
+  candidate (an action an agent asked names it, or it is the only other one).
+- Lever ([ADR 0085](0085-the-work-that-is-left-is-handed-over.md)): the agent becomes a
+  worker of the other mission, with one action there to deliver what it holds, and reads
+  that once at its next step. No commit moves: it merges the other branch into its own
+  and delivers with `volee deliver`. Nobody is woken, stopped or started, nothing is
+  deleted, and `volee mission handover <agent> --back` takes it back.
+- The setting decides, and its three positions are the three choices: `never` keeps the
+  mission open with that work; `propose` asks, with an advice of section 4 that names
+  the agent, the commits, the mission and why that one; `look_after`, set apart by its
+  name, hands over by itself only the clean case (one sure mission, everything committed
+  and pushed, a merge that conflicts nowhere) and writes any other in the Journal with
+  the reason and the command. A general `look_after` proposes.
 - Class: **advised**.
 
 ### 6. What is left to Claude Code, and what only volee sees
@@ -760,6 +796,7 @@ to a fresh one; the briefs volee itself adds; and every session nobody is lookin
 | 5.12 two settings (proposed) | no | Claude Code only: its setting names |
 | 5.15 an agent that is stuck | yes | volee's own: the agent says it with a command |
 | 5.16 the machine agents share | yes | hooks for Claude Code (a `Bash` call with no end yet); the hold is volee's own |
+| 5.17 the work that is left | yes | volee's own and git |
 
 Each agent module (ADR 0022) says which facts it can give. A program that gives no measure
 gets no advice: volee does not guess a size from a word count, nor a quota from a clock.
@@ -860,7 +897,8 @@ asked for it gave for themselves, a constant in the code today, and a default th
 become the person's own.
 
 **`close_after`** (5.14): 10 minutes without a change in the mission. Not measured: a
-constant in the code today, and a default that is to become the person's own.
+constant in the code today, and a default that is to become the person's own. A trial
+may lower it, never under 10 seconds: no mission is closed the moment it ends.
 
 **`heavy_at_once`** (5.16): 2 whole test runs seen at once. Not a threshold found in
 figures: one run alone already fills the processors of the machine it was measured on,

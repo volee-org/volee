@@ -1294,6 +1294,35 @@ closes one of them, and asks you about what it holds. Each is looked at again ri
 it closes: one whose agent runs again, or that changed since you read the window, stays open, and
 volee says why. Selected, they are drawn together in the Tree.
 
+### The work that is left
+
+A mission may end while one of its agents still holds commits that were not delivered,
+and another open mission of the same project is where they belong. The setting of [good
+practice](configuration.md) named `hand_over` has the three choices:
+
+- **keep the mission open** (`never`): nothing is said, and the work stays yours to
+  merge, to hand over or to set aside;
+- **ask me** (`propose`): when the mission is finished and that agent rests, an advice
+  says it, for example "refunds ends: wren holds 2 commits that refunds did not get.
+  returns can take it (its branch already has 1 commit of that work): hand wren over?".
+  Yes does it;
+- **hand over** (`look_after`, set apart by its name): volee does it by itself, only
+  when one mission is sure by a fact, everything is committed and pushed, and the merge
+  conflicts nowhere. Anything else is written once in the Journal with the reason and
+  the command, and nothing is done.
+
+Handed over, the agent is a worker of the other mission, with one action there to
+deliver what it holds. It reads that once, at its next turn: it is not woken, so write
+to it when you want it now. **No commit is moved**, by any position: the agent merges
+the branch of the other mission into its own and delivers with `volee deliver`. The
+Journal says who went where, with what, why that mission, and the way back: `volee
+mission handover <agent> --back`. From a terminal, `volee mission handover <agent>
+[<mission>]` does the same when you ask, and `--dry-run` only says it.
+
+The first agent of a mission works in the folder of the mission itself. Handed over, it
+stays there, so that mission stays open and the advice says so: you close it once its
+branch is delivered.
+
 ## The settings of an agent
 
 Select it, press `,` then `tab` twice, or press `,` in its conversation (in NORMAL): its model, its effort, its permission mode, and whether

@@ -93,6 +93,7 @@ volee mission ls [--all] [--json]  # the open missions; --all adds the closed on
 volee mission show <name> [--json] # what it has to do: each action, its state, its result
 volee mission rename <name> <new name> # another name to show; its branch keeps the old one
 volee mission coordinate <name> [--back] # a fresh coordinator above its agents; --back undoes it
+volee mission handover <agent> [<name>] [--back] [--dry-run] # an agent and the commits it still holds go to another mission
 volee mission close <name> [--summary <line>] [--dry-run] [--json]
 volee mission close <name> --finished [--stop-nobody] [--dry-run] # only when it is entirely over
 volee events [--session <id>] [--limit <n>] [--json]
@@ -125,6 +126,17 @@ its journal stay as they are, and every command takes any name it had. It is
 for you and the lead above the mission, on a closed mission too. `volee mission ls`
 shows the name it was opened with beside, in parentheses; giving it that name again
 takes the other one away.
+
+`volee mission handover` gives an agent that still holds commits its mission did not
+deliver to another open mission of the same repository, for you and a lead above both.
+No commit moves: the agent becomes a worker of that mission, gets one action there
+("Deliver what it left"), and reads once, at its next step, how to do it (`git merge
+mission/<name>` in its worktree, the tests, `volee deliver`). Without a mission, the only
+one that can take it is chosen, and several are named. `--dry-run` says what would be
+done; `--back` makes it a worker of its first mission again. It is refused, with the
+reason, for an agent that works, asks or still does an action, for a lead or a
+coordinator, when nothing is left, and from one project to another. [More in the
+interface guide](interface.md#the-work-that-is-left).
 
 `volee mission coordinate` starts a fresh coordinator above the agents of a mission that
 has none, in Claude Code's background, for you and the lead above the mission. Nobody is

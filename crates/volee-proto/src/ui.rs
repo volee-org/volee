@@ -357,6 +357,12 @@ pub struct UiAgent {
     /// without a sound (ADR 0065).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub interrupted: Option<i64>,
+    /// When what it seems to wait for the person for was set aside by volee itself
+    /// (ADR 0079, 5.13), and by nobody else: since when it seems to. Never sent: the
+    /// daemon alone reads it, so that nothing is closed by itself over a wait
+    /// nobody looked at.
+    #[serde(skip)]
+    pub forgotten: Option<i64>,
     /// Since when it has been in this state, in milliseconds since the Unix
     /// epoch, when known.
     pub since: Option<i64>,
