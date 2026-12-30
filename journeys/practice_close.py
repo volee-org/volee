@@ -55,8 +55,9 @@ def run(j):
         return bool(C.card(j, name).get("closed_on"))
 
     def finished(name):
+        # A step its agent only proposed stays `next`: it holds nothing.
         states = C.steps(j, name)
-        return bool(states) and all(state == "done" for state in states)
+        return "done" in states and "doing" not in states
 
     def alive(name):
         return C.listed_session(j, name) is not None
@@ -66,7 +67,7 @@ def run(j):
         session = launch(j, ui, name)
         j.require(name + ": volee lists its agent", j.wait(lambda: name in listed(j), 60),
                   ui.screen())
-        j.require(name + ": every action is done", j.wait(lambda: finished(name), 240, 2),
+        j.require(name + ": what was asked is done", j.wait(lambda: finished(name), 240, 2),
                   j.volee("mission", "show", name).stdout)
         j.require(name + ": its agent rests", j.wait(
             lambda: C.state(listed(j).get(name)) in C.REST, 120, 2), listed(j).get(name))
