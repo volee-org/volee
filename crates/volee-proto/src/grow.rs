@@ -165,6 +165,11 @@ pub struct Grown {
     /// What volee knows of the mission, whole, for the brief of the coordinator.
     #[serde(default)]
     pub handover: String,
+    /// Asked "by the setting", and the setting does not ask for it here: no fact,
+    /// or a position that is not "volee looks after it". Nothing is to be said
+    /// of that; any other refusal is.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub quiet: bool,
 }
 
 /// Turns an open mission nobody coordinates into one whose coordinator the

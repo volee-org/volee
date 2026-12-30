@@ -91,9 +91,9 @@ def run(j, itself=False):
 
     said = {}
 
-    def launch(name, go, *more):
+    def launch(name, go, *more, env=as_lead):
         done = j.run([j.binary, "launch", "worker", sandbox, name, work(name, go),
-                      "--model", "haiku", "--effort", "low", *more], env=as_lead, cwd=sandbox)
+                      "--model", "haiku", "--effort", "low", *more], env=env, cwd=sandbox)
         j.require("the lead launches the worker " + name, done.returncode == 0,
                   (done.stdout[:300], done.stderr[:300]))
         said[name] = done.stdout
@@ -113,7 +113,9 @@ def run(j, itself=False):
 
     # ---- a second agent whose task names the same file: the advice, with the fact ----------
     before = {s.get("sessionId") for s in j.claude_sessions(unfiltered=True)}
-    two = launch(second, "go2", "--mission", first)
+    # By itself, the daemon wants to know for sure who asks: the person here, since a
+    # journey only names the lead in the environment and is not its process.
+    two = launch(second, "go2", "--mission", first, env=j.env if itself else as_lead)
     if itself:
         before.add(two.session_id)
         j.say("the launch of the second worker said: " + said[second].strip()[-600:])

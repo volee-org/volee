@@ -257,17 +257,32 @@ fn stance_of(
         .stance(practice, Part::Advice, &place, Some(&subject))
 }
 
-fn grown(done: Result<(String, String), String>) -> Grown {
+/// Why a mission gets no coordinator. `quiet`: it was asked by the setting, and
+/// the setting does not ask for it here, which is nothing to tell who launched.
+struct No {
+    why: String,
+    quiet: bool,
+}
+
+impl From<String> for No {
+    fn from(why: String) -> Self {
+        Self { why, quiet: false }
+    }
+}
+
+fn grown(done: Result<(String, String), No>) -> Grown {
     match done {
         Ok((message, handover)) => Grown {
             ok: true,
             message,
             handover,
+            quiet: false,
         },
-        Err(message) => Grown {
+        Err(no) => Grown {
             ok: false,
-            message,
+            message: no.why,
             handover: String::new(),
+            quiet: no.quiet,
         },
     }
 }
@@ -292,7 +307,7 @@ fn begin(
     snapshot: &Snapshot,
     caller: &Caller,
     params: &GrowParams,
-) -> Result<(String, String), String> {
+) -> Result<(String, String), No> {
     // One at a time, and never while a place is given in the mission.
     let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
     // Read again under the lock: who works in it, who was linked and what
@@ -330,7 +345,8 @@ fn begin(
             &place::projects(record, snapshot),
             &name,
             fact.as_ref(),
-        )?;
+        )
+        .map_err(|why| No { why, quiet: true })?;
     }
     let by = asker(snapshot, caller);
     let volee = crate::reports::program();
@@ -357,7 +373,7 @@ fn begin(
         crate::launches::rewrite(store, &record.id, |record| turn(record, params, &who, now))
     })?;
     if !written {
-        return Err(format!("the mission {name} was closed meanwhile"));
+        return Err(format!("the mission {name} was closed meanwhile").into());
     }
     let agents: Vec<&str> = tasks.iter().map(|task| task.name.as_str()).collect();
     let read = fact.map_or_else(String::new, |fact| format!(" ({})", fact.says()));

@@ -152,6 +152,12 @@ pub fn coordinate(asked: &Asked, setup: &Setup, snapshot: &Snapshot) -> Done {
     };
     let grown = match blocking::call::<MissionGrow>(&setup.socket, params, ANSWER) {
         Ok(grown) if grown.ok => grown,
+        // The setting does not ask for one here: nothing to say of it.
+        Ok(grown) if grown.quiet => {
+            let mut done = refused(String::new());
+            done.report.lines.clear();
+            return done;
+        }
         Ok(grown) => return refused(grown.message),
         Err(error) => return refused(format!("no coordinator was started: {error}")),
     };
@@ -235,10 +241,23 @@ pub(super) fn by_setting(setup: &Setup, mission: &str) -> Vec<String> {
     };
     let done = coordinate(&asked, setup, &snapshot);
     if !done.ok {
-        tracing::debug!(why = ?done.report.lines, "no coordinator by setting");
-        return Vec::new();
+        return unstarted(&done.report.lines);
     }
     done.report.lines
+}
+
+/// What the launch that made a mission grow says when the setting asked for a
+/// coordinator and none was started: why, in one line. Nothing when the setting
+/// did not ask for one.
+fn unstarted(why: &[String]) -> Vec<String> {
+    if why.is_empty() {
+        return Vec::new();
+    }
+    let why = why.join(". ");
+    vec![format!(
+        "coordinator none was started by itself: {}",
+        why.trim_end_matches('.')
+    )]
 }
 
 /// The yes to the advice, in the interface: this starts the coordinator, then
@@ -435,5 +454,15 @@ mod tests {
         // Started, and the daemon gone meanwhile: it is said, and it did start.
         let done = in_order(|| said(true, "started"), || said(false, "no daemon"));
         assert!(done.ok && done.message.contains("was not answered (no daemon)"));
+    }
+
+    #[test]
+    fn a_coordinator_that_the_setting_asked_and_that_did_not_start_is_said() {
+        assert_eq!(unstarted(&[]), Vec::<String>::new());
+        let why = ["refused: volee cannot tell who asks.".to_owned()];
+        assert_eq!(
+            unstarted(&why),
+            ["coordinator none was started by itself: refused: volee cannot tell who asks"]
+        );
     }
 }

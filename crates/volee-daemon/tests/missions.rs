@@ -6761,6 +6761,14 @@ async fn only_who_is_above_a_mission_gives_it_a_coordinator_and_takes_it_back() 
         !said.ok && said.message.contains("is proposed to the person"),
         "{said:?}"
     );
+    // The setting does not ask for it: nothing to say of that. Any other refusal
+    // is said by who launched.
+    assert!(said.quiet, "{said:?}");
+    {
+        let _by = common::run_by(cart);
+        let said = world.grow(true).await;
+        assert!(!said.ok && !said.quiet, "{said:?}");
+    }
     // A name an agent has.
     let said = world.grow_as("totals", false).await;
     assert!(
