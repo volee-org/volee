@@ -13,6 +13,9 @@
 //!
 //! Nothing here is one of the acts ADR 0079, section 2, lists: no work is
 //! deleted, nothing is merged or published, and no agent that works is stopped.
+//! One thing here does stop agents: the close of a finished mission stops those
+//! of it that rest, where the person chose that volee closes such missions, or
+//! on their yes to its advice (ADR 0020 as amended, ADR 0079, 5.14).
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -57,6 +60,10 @@ impl Default for Values {
     }
 }
 
+/// The shortest `close_after` a trial may ask for: a mission is never closed
+/// the moment its last action ends.
+const CLOSE_AFTER_FLOOR_MS: i64 = 10_000;
+
 impl Values {
     /// The defaults, but for what a trial lowers through the environment of
     /// the daemon: `VOLEE_GUESSED_WAIT_OLD_SECS` and `VOLEE_CLOSE_AFTER_SECS`.
@@ -71,7 +78,7 @@ impl Values {
             values.guessed_wait_old_ms = old;
         }
         if let Some(after) = seconds("VOLEE_CLOSE_AFTER_SECS") {
-            values.close_after_ms = after;
+            values.close_after_ms = after.max(CLOSE_AFTER_FLOOR_MS);
         }
         values
     }
@@ -246,8 +253,11 @@ mod tests {
         let both = Values::read(|_| Some("5".to_owned()));
         assert_eq!(
             (both.guessed_wait_old_ms, both.close_after_ms),
-            (5_000, 5_000)
+            (5_000, 10_000)
         );
+        // A mission is never closed the moment it ends: the delay has a floor.
+        let none = Values::read(|name| (name == "VOLEE_CLOSE_AFTER_SECS").then(|| "0".to_owned()));
+        assert_eq!(none.close_after_ms, 10_000);
         let wrong = Values::read(|_| Some("soon".to_owned()));
         assert_eq!(wrong, Values::default());
     }

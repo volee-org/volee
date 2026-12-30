@@ -33,6 +33,8 @@ pub(crate) struct Finished {
     /// Its projects, by name, as far as volee knows them: those of every agent
     /// that was ever listed in it, and of each repository it has a branch in.
     pub(crate) projects: Vec<String>,
+    /// Its agents that run and rest: those its close stops.
+    pub(crate) rested: Vec<Rested>,
     /// Its agents whose guessed wait volee set aside by itself, by name: nobody
     /// looked at what they seemed to ask.
     pub(crate) forgot: Vec<String>,
@@ -52,6 +54,15 @@ impl Finished {
     pub(crate) fn key(&self) -> String {
         format!("{}@{}", self.name, self.since)
     }
+}
+
+/// An agent of a finished mission that rests, and what finds its conversation
+/// again once it is stopped.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Rested {
+    pub(crate) name: String,
+    pub(crate) session: String,
+    pub(crate) folder: std::path::PathBuf,
 }
 
 /// Why a mission is not finished yet.
@@ -176,6 +187,14 @@ pub(crate) fn judge(
         called: (mission.shown.clone()).unwrap_or_else(|| mission.name.clone()),
         projects,
         sure,
+        rested: (agents.iter())
+            .filter(|agent| agent.alive)
+            .map(|agent| Rested {
+                name: display_name(agent),
+                session: agent.session_id.clone(),
+                folder: agent.cwd.clone(),
+            })
+            .collect(),
         forgot: (agents.iter())
             .filter(|agent| agent.forgotten.is_some())
             .map(|agent| display_name(agent))

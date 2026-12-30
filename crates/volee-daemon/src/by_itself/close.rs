@@ -13,15 +13,16 @@
 //! close is run, and the Journal says what was stopped and removed; a refusal
 //! is written once, and nothing changes.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, PoisonError};
 use std::time::{Duration, Instant};
 
 use volee_core::practice::{CLOSE_FINISHED, Part, Place, Subject, Verdict, find};
 use volee_proto::ui::Snapshot;
-use volee_store::NewJournalEntry;
+use volee_store::{NewJournalEntry, Store, StoreError};
 
 use super::Service;
 use crate::acts::now_ms;
@@ -39,14 +40,156 @@ pub(crate) const STOPS_AT_REST_BY_ITSELF: bool = true;
 /// forge, and stops programs that take a moment to leave.
 const CLOSE_MAY_TAKE: Duration = Duration::from_secs(300);
 
+/// Whether a close that is late is stopped: one that only says what it would do.
+/// One that changes things may be between the stop of an agent and the record
+/// of the mission, and is left to end.
+pub(super) fn cuts(dry_run: bool) -> bool {
+    dry_run
+}
+
+/// Where the refusals the Journal has are kept, by mission.
+const TOLD: &str = "by_itself.close.told";
+
+fn told(store: &Store) -> BTreeMap<String, BTreeSet<String>> {
+    let text = store.meta(TOLD).unwrap_or_else(|error| {
+        tracing::warn!(%error, "cannot read what was said of the finished missions");
+        None
+    });
+    text.and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+/// The refusals the Journal has for `mission`, kept over a restart of volee.
+pub(super) fn remembered(store: &Store, mission: &str) -> HashSet<String> {
+    let mut all = told(store);
+    all.remove(mission)
+        .unwrap_or_default()
+        .into_iter()
+        .collect()
+}
+
+/// Keeps the refusals the Journal has for `mission`, and forgets those of the
+/// missions that are no longer `open`.
+pub(super) fn remember(
+    store: &Store,
+    open: &HashSet<&str>,
+    mission: &str,
+    told: &HashSet<String>,
+) -> Result<(), StoreError> {
+    let mut all = self::told(store);
+    all.retain(|name, _| open.contains(name.as_str()));
+    all.insert(mission.to_owned(), told.iter().cloned().collect());
+    let text = serde_json::to_string(&all).unwrap_or_default();
+    store.set_meta(TOLD, &text)
+}
+
+/// How many times in a row volee asks the close about a mission that did not
+/// move, every `close_after`, before it asks more rarely.
+const LOOKS_AT_FIRST: u32 = 12;
+
+/// How rarely after that, in `close_after`: 6 h with the 10 min it is by default.
+const THEN_EVERY: i64 = 36;
+
 /// What was last asked about a mission.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Looked {
     key: String,
     at: i64,
+    /// How many times it was asked with this key.
+    tries: u32,
     /// The refusals the Journal already has.
-    told: HashSet<String>,
+    pub(super) told: HashSet<String>,
     offered: bool,
+    /// A close of it that was late and goes on, while it does.
+    runs: Option<Arc<AtomicBool>>,
+}
+
+impl Looked {
+    fn is_running(&self) -> bool {
+        (self.runs.as_ref()).is_some_and(|runs| runs.load(Ordering::Relaxed))
+    }
+
+    /// How long after the last look it is asked again: git and the forge may
+    /// have changed, and a mission that never does is not asked for ever at
+    /// that pace.
+    fn pause(&self, after: i64) -> i64 {
+        if self.tries < LOOKS_AT_FIRST {
+            after
+        } else {
+            after.saturating_mul(THEN_EVERY)
+        }
+    }
+}
+
+/// What a look at a finished mission came to.
+pub(super) enum Came {
+    /// Nothing to do or to say now.
+    Nothing,
+    /// It was closed: the line of the Journal.
+    Closed(String),
+    /// It stays open, and the Journal does not have this line yet.
+    Kept(String),
+    /// Its close began and failed: the line of the Journal.
+    Failed(String),
+    /// Its close is late and goes on.
+    StillRuns(Child),
+    /// What the advice is made of.
+    Offer(Said),
+}
+
+/// One look at `mission`, which is finished, under a stance that is not
+/// "never". `close` runs the close: whether it stops who rests, and whether it
+/// only says what it would do.
+pub(super) fn settle(
+    looked: &mut Looked,
+    mission: &Finished,
+    by_itself: bool,
+    (now, after): (i64, i64),
+    close: &mut dyn FnMut(bool, bool) -> Ran,
+) -> Came {
+    if looked.is_running() {
+        return Came::Nothing;
+    }
+    let key = format!("{}/{by_itself}", mission.key());
+    if looked.key == key {
+        if now - looked.at < looked.pause(after) {
+            return Came::Nothing;
+        }
+        looked.tries = looked.tries.saturating_add(1);
+    } else {
+        // What the Journal already has is not written again.
+        (looked.offered, looked.tries) = (false, 0);
+    }
+    (looked.key, looked.at) = (key, now);
+    // The yes of an advice is the person's: it stops who rests, as their close does.
+    let stops = !by_itself || STOPS_AT_REST_BY_ITSELF;
+    let would = match mission.held_by_itself().filter(|_| by_itself) {
+        Some(why) => Err(vec![why]),
+        None => match close(stops, true) {
+            Ran::Said(said) => said,
+            // A run that changes nothing is cut when it is late.
+            Ran::StillRuns(_) => Err(vec!["the close did not answer".to_owned()]),
+        },
+    };
+    match (by_itself, would) {
+        (true, Ok(_)) => match close(stops, false) {
+            Ran::Said(Ok(report)) => Came::Closed(closed(mission, after, &report)),
+            Ran::Said(Err(why)) => Came::Failed(kept(mission, &why)),
+            Ran::StillRuns(child) => Came::StillRuns(child),
+        },
+        (true, Err(why)) => {
+            let said = kept(mission, &why);
+            if looked.told.insert(said.clone()) {
+                Came::Kept(said)
+            } else {
+                Came::Nothing
+            }
+        }
+        (false, would) => {
+            looked.offered = true;
+            Came::Offer(would)
+        }
+    }
 }
 
 /// What the close said: its report, line by line, or why it refused.
@@ -76,8 +219,17 @@ pub(super) fn read(ok: bool, stdout: &str, stderr: &str) -> Said {
     })
 }
 
+/// What became of a run of the close.
+pub(super) enum Ran {
+    /// It ended, and said this.
+    Said(Said),
+    /// It did not end in time and was left to end: it is never cut once it
+    /// may have begun to stop agents.
+    StillRuns(Child),
+}
+
 /// Runs the close of `mission` as the person's own command would.
-fn run(program: &Path, mission: &str, stops: bool, dry_run: bool) -> Said {
+fn run(program: &Path, mission: &str, stops: bool, dry_run: bool) -> Ran {
     let child = Command::new(program)
         .args(finished::words(mission, stops, dry_run))
         // The daemon may have been started from the session of an agent: this
@@ -87,49 +239,93 @@ fn run(program: &Path, mission: &str, stops: bool, dry_run: bool) -> Said {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn();
-    let mut child = match child {
-        Ok(child) => child,
-        Err(error) => return Err(vec![format!("volee could not run its own close: {error}")]),
-    };
+    match child {
+        Ok(child) => follow(child, CLOSE_MAY_TAKE, cuts(dry_run), mission),
+        Err(error) => Ran::Said(Err(vec![format!(
+            "volee could not run its own close: {error}"
+        )])),
+    }
+}
+
+/// Waits for `child` for `may_take`. Late, it is stopped when `cut`, which is
+/// for a run that changes nothing, and else left to end.
+pub(super) fn follow(mut child: Child, may_take: Duration, cut: bool, mission: &str) -> Ran {
     // Its report is a few lines: the pipes hold them while it runs.
     let started = Instant::now();
     loop {
         match child.try_wait() {
             Ok(Some(_)) => break,
-            Ok(None) if started.elapsed() < CLOSE_MAY_TAKE => {
-                std::thread::sleep(Duration::from_millis(200));
+            Ok(None) if started.elapsed() < may_take => {
+                std::thread::sleep(Duration::from_millis(50));
             }
-            Ok(None) => {
+            Ok(None) if cut => {
                 // volee's own program, and only it.
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err(vec![format!(
+                return Ran::Said(Err(vec![format!(
                     "the close did not end in {} s and was given up: look at what it left with \
                      `volee mission close {mission} --dry-run`",
-                    CLOSE_MAY_TAKE.as_secs()
-                )]);
+                    may_take.as_secs()
+                )]));
             }
-            Err(error) => return Err(vec![format!("the close could not be followed: {error}")]),
+            Ok(None) => return Ran::StillRuns(child),
+            Err(error) => {
+                return Ran::Said(Err(vec![format!(
+                    "the close could not be followed: {error}"
+                )]));
+            }
         }
     }
-    match child.wait_with_output() {
+    Ran::Said(match child.wait_with_output() {
         Ok(done) => read(
             done.status.success(),
             &String::from_utf8_lossy(&done.stdout),
             &String::from_utf8_lossy(&done.stderr),
         ),
         Err(error) => Err(vec![format!("the close could not be read: {error}")]),
-    }
+    })
+}
+
+/// What the Journal says of a close that is not over in time.
+pub(super) fn still_runs(mission: &Finished) -> String {
+    format!(
+        "The close of {} did not end in {} s. It was not cut, so that nothing is left half \
+         done: it goes on, and volee does not ask again while it runs. See what it left with \
+         `volee mission close {} --dry-run`",
+        mission.called,
+        CLOSE_MAY_TAKE.as_secs(),
+        mission.name,
+    )
 }
 
 /// What the Journal says of a mission volee closed by itself.
 pub(super) fn closed(mission: &Finished, quiet_ms: i64, report: &[String]) -> String {
+    // Who rested in it, by name and session: the folder may be gone, the
+    // conversation is not.
+    let rested: Vec<String> = (mission.rested.iter())
+        .map(|agent| {
+            let folder = agent.folder.display();
+            format!(
+                "{} (`claude --resume {}` in {folder})",
+                agent.name, agent.session
+            )
+        })
+        .collect();
+    let stopped = if rested.is_empty() {
+        String::new()
+    } else {
+        format!(
+            " The agents of it that rested were stopped, and each keeps its conversation: {}. \
+             Claude Code finds a conversation from the folder it was held in: when that folder \
+             went with the mission, make it again first.",
+            rested.join(", ")
+        )
+    };
     format!(
         "Closed {} by itself: every action was done and nothing moved in it for {}. {} It is \
          in History (H) with what it was for and what came of each action, and nothing that is \
-         not proven in its base was removed. An agent it stopped was at rest and keeps its \
-         conversation: `claude --resume` in its folder takes it up again. To stop this: the settings (,), good practice, \
-         close a finished mission",
+         not proven in its base was removed.{stopped} To stop this: the settings (,), good \
+         practice, close a finished mission",
         mission.called,
         crate::waits::old::lasted(quiet_ms),
         report.join(" "),
@@ -189,39 +385,23 @@ impl Service {
             }
             seen.insert(mission.name.clone());
             let by_itself = verdict == Verdict::Do;
-            let key = format!("{}/{by_itself}", mission.key());
             let mut looked = self.looked(&mission.name);
-            // Asked again after the same delay: git and the forge may have changed.
-            if looked.key == key && now - looked.at < after {
-                continue;
-            }
-            if looked.key != key {
-                // What the Journal already has is not written again.
-                looked.offered = false;
-            }
-            (looked.key, looked.at) = (key.clone(), now);
-            // The yes of an advice is the person's: it stops who rests, as their close does.
-            let stops = !by_itself || STOPS_AT_REST_BY_ITSELF;
-            let would = match mission.held_by_itself().filter(|_| by_itself) {
-                Some(why) => Err(vec![why]),
-                None => run(program, &mission.name, stops, true),
-            };
-            match (by_itself, would) {
-                (true, Ok(_)) => match run(program, &mission.name, stops, false) {
-                    Ok(report) => {
-                        self.note_close(&mission, true, &closed(&mission, after, &report));
-                    }
-                    Err(why) => self.note_close(&mission, false, &kept(&mission, &why)),
-                },
-                (true, Err(why)) => {
-                    let said = kept(&mission, &why);
-                    if looked.told.insert(said.clone()) {
-                        self.note_close(&mission, true, &said);
-                    }
+            let mut close = |stops, dry_run| run(program, &mission.name, stops, dry_run);
+            match settle(&mut looked, &mission, by_itself, (now, after), &mut close) {
+                Came::Nothing => {}
+                Came::Closed(said) => self.note_close(&mission, true, &said),
+                Came::Kept(said) => {
+                    // Not closed: it is not said as something that was done.
+                    self.note_close(&mission, false, &said);
+                    self.remember(snapshot, &mission.name, &looked.told);
                 }
-                (false, would) => {
-                    looked.offered = true;
-                    practices.offer(offer_close(&mission, program, &key, would));
+                Came::Failed(said) => self.note_close(&mission, false, &said),
+                Came::StillRuns(child) => {
+                    self.note_close(&mission, false, &still_runs(&mission));
+                    looked.runs = Some(left_to_end(child));
+                }
+                Came::Offer(would) => {
+                    practices.offer(offer_close(&mission, program, &looked.key, would));
                 }
             }
             self.keep_looked(&mission.name, looked);
@@ -229,7 +409,7 @@ impl Service {
         // A mission that moved again, or that somebody closed, takes its advice along.
         let mut all = self.closes.lock().unwrap_or_else(PoisonError::into_inner);
         all.retain(|name, looked| {
-            if seen.contains(name) {
+            if seen.contains(name) || looked.is_running() {
                 return true;
             }
             if looked.offered {
@@ -241,7 +421,29 @@ impl Service {
 
     fn looked(&self, mission: &str) -> Looked {
         let all = self.closes.lock().unwrap_or_else(PoisonError::into_inner);
-        all.get(mission).cloned().unwrap_or_default()
+        if let Some(looked) = all.get(mission) {
+            return looked.clone();
+        }
+        // The first look since volee started: what the Journal already has.
+        let store = crate::ui::launch_store(&self.shared).map_err(|error| error.to_string());
+        let told = store.and_then(|store| store.with(|store| Ok(remembered(store, mission))));
+        Looked {
+            told: told.unwrap_or_default(),
+            ..Looked::default()
+        }
+    }
+
+    fn remember(&self, snapshot: &Snapshot, mission: &str, told: &HashSet<String>) {
+        let open: HashSet<&str> = (snapshot.missions.iter())
+            .filter(|mission| mission.closed_on.is_none())
+            .map(|mission| mission.name.as_str())
+            .collect();
+        let kept = crate::ui::launch_store(&self.shared)
+            .map_err(|error| error.to_string())
+            .and_then(|store| store.with(|store| remember(store, &open, mission, told)));
+        if let Err(error) = kept {
+            tracing::warn!(%error, "what was said of a finished mission is not kept");
+        }
     }
 
     fn keep_looked(&self, mission: &str, looked: Looked) {
@@ -262,10 +464,15 @@ fn offer_close(mission: &Finished, program: &Path, key: &str, would: Said) -> Of
                 format!("closes it now. {}", report.join(" ")),
                 Arc::new(move || {
                     // Read again by the close itself, right before it acts.
-                    let report = run(&program, &name, true, false);
-                    report
-                        .map(|lines| lines.join(" "))
-                        .map_err(|why| why.join(" "))
+                    match run(&program, &name, true, false) {
+                        Ran::Said(report) => report
+                            .map(|lines| lines.join(" "))
+                            .map_err(|why| why.join(" ")),
+                        Ran::StillRuns(child) => {
+                            left_to_end(child);
+                            Err("the close is not over yet: it goes on, and was not cut".to_owned())
+                        }
+                    }
                 }) as crate::practice::Act,
             )),
         ),
@@ -296,6 +503,22 @@ fn offer_close(mission: &Finished, program: &Path, key: &str, would: Said) -> Of
     }
 }
 
+/// Lets a late close end by itself, and reads what it says so that it is not
+/// held up. What it gives is true while it runs.
+fn left_to_end(child: Child) -> Arc<AtomicBool> {
+    let runs = Arc::new(AtomicBool::new(true));
+    let over = Arc::clone(&runs);
+    let wait = move || {
+        let _ = child.wait_with_output();
+        over.store(false, Ordering::Relaxed);
+    };
+    if let Err(error) = std::thread::Builder::new().spawn(wait) {
+        tracing::warn!(%error, "a late close is not followed");
+        runs.store(false, Ordering::Relaxed);
+    }
+    runs
+}
+
 /// The closes that were looked at, by mission.
 pub(super) type Closes = HashMap<String, Looked>;
 
@@ -310,6 +533,11 @@ mod tests {
             projects: vec!["shop".to_owned()],
             sure: true,
             forgot: Vec::new(),
+            rested: vec![finished::Rested {
+                name: "wren".to_owned(),
+                session: "s-wren".to_owned(),
+                folder: "/work/shop/.claude/worktrees/wren".into(),
+            }],
             since: 0,
             proposed: 0,
         }
@@ -370,7 +598,16 @@ mod tests {
         assert!(said.contains("for 10 min"), "{said}");
         assert!(said.contains("Removed 1 worktree."), "{said}");
         assert!(said.contains("History (H)"), "{said}");
-        assert!(said.contains("keeps its conversation"), "{said}");
+        // Who was stopped, and what opens its conversation again.
+        assert!(said.contains("each keeps its conversation"), "{said}");
+        let again = "wren (`claude --resume s-wren` in /work/shop/.claude/worktrees/wren)";
+        assert!(said.contains(again), "{said}");
+        assert!(said.contains("make it again first"), "{said}");
+        // Nobody rested in it: nothing is said of a stop.
+        let mut alone = mission();
+        alone.rested.clear();
+        let quiet = closed(&alone, 10 * 60_000, &["Closed refunds.".to_owned()]);
+        assert!(!quiet.contains("stopped"), "{quiet}");
         assert!(said.contains("To stop this"), "{said}");
     }
 
@@ -379,6 +616,183 @@ mod tests {
         let said = kept(&mission(), &["a branch is not proven".to_owned()]);
         assert!(said.contains("stays open, nothing changed"), "{said}");
         assert!(said.contains("a branch is not proven"), "{said}");
+    }
+
+    const AFTER: i64 = 10 * 60_000;
+
+    /// A close that answers `dry` to "what would you do" and `real` when it is
+    /// run, and the runs that were asked of it: whether it stops who rests, and
+    /// whether it only says.
+    fn looks(
+        looked: &mut Looked,
+        mission: &Finished,
+        by_itself: bool,
+        now: i64,
+        (dry, real): (&Said, &Said),
+    ) -> (Came, Vec<(bool, bool)>) {
+        let mut asked = Vec::new();
+        let mut close = |stops: bool, dry_run: bool| {
+            asked.push((stops, dry_run));
+            Ran::Said(if dry_run { dry.clone() } else { real.clone() })
+        };
+        let came = settle(looked, mission, by_itself, (now, AFTER), &mut close);
+        (came, asked)
+    }
+
+    /// What a close that agrees says, and one that refuses.
+    fn said() -> (Said, Said) {
+        (
+            Ok(vec!["Closed refunds.".to_owned()]),
+            Err(vec!["a branch is not proven".to_owned()]),
+        )
+    }
+
+    fn yes() -> Said {
+        said().0
+    }
+
+    fn no() -> Said {
+        said().1
+    }
+
+    #[test]
+    fn by_itself_the_close_says_first_what_it_would_do_and_then_does_it() {
+        let mut looked = Looked::default();
+        let (came, asked) = looks(&mut looked, &mission(), true, 0, (&yes(), &yes()));
+        assert!(
+            matches!(&came, Came::Closed(said) if said.starts_with("Closed refunds by itself"))
+        );
+        assert_eq!(asked, [(true, true), (true, false)]);
+        // What it would refuse is never run.
+        let mut looked = Looked::default();
+        let (came, asked) = looks(&mut looked, &mission(), true, 0, (&no(), &yes()));
+        assert!(matches!(&came, Came::Kept(said) if said.contains("a branch is not proven")));
+        assert_eq!(asked, [(true, true)]);
+        // It said yes, and then could not: said as what failed.
+        let mut looked = Looked::default();
+        let (came, _) = looks(&mut looked, &mission(), true, 0, (&yes(), &no()));
+        assert!(matches!(came, Came::Failed(_)));
+    }
+
+    #[test]
+    fn what_the_person_has_to_look_at_first_is_never_closed_by_itself() {
+        // Steps proposed in it that nobody started.
+        let mut proposed = mission();
+        proposed.proposed = 2;
+        let mut looked = Looked::default();
+        let (came, asked) = looks(&mut looked, &proposed, true, 0, (&yes(), &yes()));
+        assert!(matches!(&came, Came::Kept(said) if said.contains("2 step(s) proposed")));
+        assert_eq!(asked, []);
+        // A wait volee set aside by itself.
+        let mut forgot = mission();
+        forgot.forgot = vec!["wren".to_owned()];
+        let mut looked = Looked::default();
+        let (came, asked) = looks(&mut looked, &forgot, true, 0, (&yes(), &yes()));
+        assert!(matches!(&came, Came::Kept(said) if said.contains("wren seemed to wait for you")));
+        assert_eq!(asked, []);
+        // Proposed to the person, both are theirs to judge: the advice is made.
+        let mut looked = Looked::default();
+        let (came, asked) = looks(&mut looked, &forgot, false, 0, (&yes(), &yes()));
+        assert!(matches!(came, Came::Offer(Ok(_))));
+        assert_eq!(asked, [(true, true)]);
+    }
+
+    #[test]
+    fn a_refusal_is_written_once_and_asked_again_ever_more_rarely() {
+        let mut looked = Looked::default();
+        let (mut written, mut runs) = (0, 0);
+        // Three days, a look every minute, and a close that always refuses.
+        for minute in 0..3 * 24 * 60 {
+            let (came, asked) = looks(
+                &mut looked,
+                &mission(),
+                true,
+                minute * 60_000,
+                (&no(), &yes()),
+            );
+            written += usize::from(matches!(came, Came::Kept(_)));
+            runs += asked.len();
+        }
+        assert_eq!(written, 1);
+        // Every ten minutes at first, then four times a day: not 432 times.
+        assert!((10..=30).contains(&runs), "{runs}");
+        // The mission moved: it is asked at once, and the same refusal is not
+        // written again.
+        let mut moved = mission();
+        moved.since = 1;
+        let (came, asked) = looks(
+            &mut looked,
+            &moved,
+            true,
+            3 * 24 * 60 * 60_000,
+            (&no(), &yes()),
+        );
+        assert!(matches!(came, Came::Nothing));
+        assert_eq!(asked.len(), 1);
+    }
+
+    #[test]
+    fn a_close_that_changes_things_is_never_cut_when_it_is_late() {
+        assert!(cuts(true));
+        assert!(!cuts(false));
+        let sleeps = || {
+            Command::new("sh")
+                .args(["-c", "sleep 1; echo closed"])
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap()
+        };
+        let late = Duration::from_millis(100);
+        // One that only says is given up.
+        let said = follow(sleeps(), late, true, "refunds-1");
+        assert!(matches!(&said, Ran::Said(Err(why)) if why[0].contains("was given up")));
+        // One that changes things goes on, and is not asked again while it does.
+        let Ran::StillRuns(child) = follow(sleeps(), late, false, "refunds-1") else {
+            panic!("it was cut");
+        };
+        let mut looked = Looked {
+            runs: Some(left_to_end(child)),
+            ..Looked::default()
+        };
+        assert!(looked.is_running());
+        let (came, asked) = looks(&mut looked, &mission(), true, 0, (&yes(), &yes()));
+        assert!(matches!(came, Came::Nothing));
+        assert_eq!(asked, []);
+        let started = Instant::now();
+        while looked.is_running() && started.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert!(!looked.is_running());
+        // In time, it is read.
+        let said = follow(sleeps(), Duration::from_secs(10), false, "refunds-1");
+        assert!(matches!(&said, Ran::Said(Ok(lines)) if lines == &["closed"]));
+    }
+
+    #[test]
+    fn what_the_journal_has_is_not_written_again_after_a_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("volee.db")).unwrap();
+        let open: HashSet<&str> = ["refunds-1", "orders-1"].into();
+        let told: HashSet<String> = ["refunds stays open".to_owned()].into();
+        assert_eq!(remembered(&store, "refunds-1"), HashSet::new());
+        remember(&store, &open, "refunds-1", &told).unwrap();
+        // volee starts again: the mission is looked at as one it already wrote about.
+        let mut looked = Looked {
+            told: remembered(&store, "refunds-1"),
+            ..Looked::default()
+        };
+        assert_eq!(looked.told, told);
+        let said = kept(&mission(), &["a branch is not proven".to_owned()]);
+        looked.told.insert(said);
+        let (came, _) = looks(&mut looked, &mission(), true, 0, (&no(), &yes()));
+        assert!(matches!(came, Came::Nothing));
+        // Another mission has its own, and a closed one leaves nothing.
+        assert_eq!(remembered(&store, "orders-1"), HashSet::new());
+        let open: HashSet<&str> = ["orders-1"].into();
+        remember(&store, &open, "orders-1", &told).unwrap();
+        assert_eq!(remembered(&store, "refunds-1"), HashSet::new());
+        assert_eq!(remembered(&store, "orders-1"), told);
     }
 
     #[test]
