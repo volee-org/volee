@@ -318,7 +318,7 @@ fn words(case: &Case, target: &Target, tree: &MissionTree, to: &str, by: &By) ->
 
 /// The key of that action: it is added once, whatever dies in between.
 fn action_key(launch: &str, at: i64) -> String {
-    format!("handover:{launch}:{at}")
+    format!("{}{launch}:{at}", when::HANDED)
 }
 
 /// Who asks, for a hand over.

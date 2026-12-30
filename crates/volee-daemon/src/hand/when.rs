@@ -129,10 +129,15 @@ pub(crate) fn names(words: &str, mission: &str) -> bool {
 /// What the actions of a mission say of `from`: one the person asked makes it
 /// sure, one an agent asked is a hint. What an agent proposed says nothing,
 /// and neither does an action that was dropped out of the list.
+/// How the key of an action that a hand over added starts.
+pub(crate) const HANDED: &str = "handover:";
+
 pub(crate) fn asked_in(actions: &[Action], from: &[&str]) -> (Option<u32>, Option<(u32, String)>) {
     let naming = |action: &&Action| {
         let words = action.words.as_deref().unwrap_or(&action.goal);
-        action.origin == Origin::Asked && from.iter().any(|name| names(words, name))
+        // One volee wrote for an earlier hand over is nobody's word about this one.
+        let written = (action.key.as_deref()).is_some_and(|key| key.starts_with(HANDED));
+        !written && action.origin == Origin::Asked && from.iter().any(|name| names(words, name))
     };
     let mut sure = None;
     let mut hinted = None;
@@ -424,6 +429,15 @@ mod tests {
         // Any of its names counts.
         assert_eq!(asked_in(&all, &["shop-refunds", "refunds"]).0, Some(4));
         assert_eq!(asked_in(&all, &["carts"]), (None, None));
+        // What volee wrote for an earlier hand over proves nothing.
+        let written = Action {
+            id: 9,
+            goal: "Deliver what wren left of refunds: 1 commit".to_owned(),
+            origin: Origin::Asked,
+            key: Some(format!("{HANDED}l1:5")),
+            ..Action::default()
+        };
+        assert_eq!(asked_in(&[written], &["refunds"]), (None, None));
     }
 
     #[test]
