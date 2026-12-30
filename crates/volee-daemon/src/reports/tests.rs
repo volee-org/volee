@@ -17,7 +17,7 @@ fn events(
     program: &str,
     now: i64,
 ) -> Vec<Event> {
-    super::events(snapshot, stops, launched, false, program, now)
+    super::events(snapshot, stops, launched, false, program, now, SETTLE_MS)
 }
 
 fn agent(id: &str, place: Place, parent: Option<&str>, state: AgentState) -> UiAgent {
@@ -364,7 +364,7 @@ fn a_question_goes_to_the_lead_when_the_person_lets_it_answer_for_that_agent() {
         tree.decisions
             .push(card("d1", "api", DecisionKind::Question));
         let none = HashSet::new();
-        let found = super::events(&tree, &no_stops(), &none, general, "volee", NOW);
+        let found = super::events(&tree, &no_stops(), &none, general, "volee", NOW, SETTLE_MS);
         found.iter().any(|event| event.key == "ql:d1")
     };
     assert!(to_answer(false, Some(true)));
@@ -1331,7 +1331,15 @@ fn with_the_lead_answering_a_question_wakes_it_at_any_depth_and_only_tells_the_c
     let mut tree = mission_tree(asking);
     tree.decisions
         .push(card("d1", "api", DecisionKind::Question));
-    let found = super::events(&tree, &no_stops(), &HashSet::new(), true, "volee", NOW);
+    let found = super::events(
+        &tree,
+        &no_stops(),
+        &HashSet::new(),
+        true,
+        "volee",
+        NOW,
+        SETTLE_MS,
+    );
     assert_eq!(found.len(), 2, "{found:?}");
     let to = |parent: &str| found.iter().find(|e| e.parent == parent).expect("told");
     assert!(
@@ -2039,7 +2047,7 @@ const NOBODY: [String; 0] = [];
 
 fn woken(file: &File, quiet: &Quiet, now: i64) -> Vec<String> {
     let parents = HashMap::from([("coord".to_owned(), Parent::Rests)]);
-    let steps = file.plan_quiet(&parents, true, quiet, now);
+    let steps = file.plan_quiet(&parents, true, quiet, now, GROUP_MS);
     steps
         .into_iter()
         .flat_map(|step| match step {
@@ -2138,14 +2146,14 @@ fn a_held_report_is_shown_as_held_and_one_word_of_the_person_sends_it() {
     assert_eq!(still.len(), 1);
     assert!(!day.mark_quiet(&parents, true, &cold, NOW + WAITS_MS + 1).1);
     assert_eq!(
-        day.plan_quiet(&parents, true, &cold, NOW + WAITS_MS),
+        day.plan_quiet(&parents, true, &cold, NOW + WAITS_MS, GROUP_MS),
         Vec::new()
     );
     let seen = day.view("coord", NOW + WAITS_MS).unwrap();
     assert_eq!(seen.state, NoticeState::Waiting);
     // Its parent gone, it follows the rule of any report.
     let gone = HashMap::from([("coord".to_owned(), Parent::Gone)]);
-    let steps = day.plan_quiet(&gone, true, &cold, NOW + WAITS_MS);
+    let steps = day.plan_quiet(&gone, true, &cold, NOW + WAITS_MS, GROUP_MS);
     assert!(matches!(steps[..], [Step::GiveUp { .. }]));
     let view = file.view("coord", later).unwrap();
     assert_eq!(view.held.map(|held| held.why), Some(HeldWhy::Cold));

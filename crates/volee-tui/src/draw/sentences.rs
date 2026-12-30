@@ -266,6 +266,7 @@ fn what_they_do(app: &App, agents: &[&UiAgent], after_others: bool) -> String {
     let words = |agent: &UiAgent| match app.own_status(agent) {
         Status::Working => ("works", "work"),
         Status::Finished | Status::Result => ("finished", "finished"),
+        Status::Stuck => ("is stuck", "are stuck"),
         Status::Gone => ("ended", "ended"),
         _ => ("rests", "rest"),
     };

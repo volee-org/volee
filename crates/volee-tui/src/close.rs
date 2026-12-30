@@ -1254,6 +1254,9 @@ pub struct Closing {
     /// The numbers of what was asked and nobody said to be done, that the person
     /// agreed to close past (`--undone`, or Enter in the window).
     pub undone: Vec<u32>,
+    /// Only when the mission is entirely over (`--finished`), and what the close
+    /// may do then. Each guard is judged again right before each stop.
+    pub finished: Option<finished::Asked>,
 }
 
 /// How long a stopped agent has to leave the daemon's view before its
@@ -1310,6 +1313,15 @@ fn run_within(
         }
         format!("{} {why}", volee_proto::mission::NOT_CLOSED)
     })?;
+    // Entirely over, or nothing at all: what holds an agent is read now, not from
+    // the plan, which can be minutes old.
+    if let Some(asked) = closing.finished {
+        let why = finished::look(plan, reach).map(|now| finished::guards(plan, &now, asked));
+        let why = why.unwrap_or_else(|why| vec![why]);
+        if !why.is_empty() {
+            return Err(finished::refusal(&plan.mission, &why).join("\n"));
+        }
+    }
     // Read again before the agents are stopped: afterwards the link is lost.
     let (before, mut blind) = match tied_now(plan, reach) {
         Ok(now) => (announced(plan, now), None),
@@ -1319,24 +1331,14 @@ fn run_within(
         let names: Vec<&str> = plan.stop.iter().map(|s| s.name.as_str()).collect();
         say(&format!("Stopping {}...", names.join(", ")));
     }
-    // All at once: each has its own process, and may take ten seconds to quit.
-    let ended: Vec<Result<String, String>> = thread::scope(|scope| {
-        let ending: Vec<_> = plan
-            .stop
-            .iter()
-            .map(|stop| {
-                let frozen = plan.frozen.contains(&stop.name);
-                scope.spawn(move || stop_one(stop, frozen, reach, say))
-            })
-            .collect();
-        ending
-            .into_iter()
-            .map(|one| {
-                one.join()
-                    .unwrap_or_else(|_| Err("stopping it did not finish: look at it".to_owned()))
-            })
-            .collect()
-    });
+    let ended: Vec<Result<String, String>> = if let Some(asked) = closing.finished {
+        stop_in_turn(plan, asked, reach, say)
+    } else {
+        stop_at_once(plan, reach, say)
+    };
+    if closing.finished.is_some() && ended.iter().any(Result::is_err) {
+        return Err(finished::late(plan, &ended).join("\n"));
+    }
     for (stop, ended) in plan.stop.iter().zip(ended) {
         match ended {
             Ok(_) => report.stopped.push(stop.name.clone()),
@@ -1640,6 +1642,62 @@ fn stop_programs(
         }
     }
     Ok((ended, running))
+}
+
+/// Stops the agents of `plan` all at once: each has its own process, and may
+/// take ten seconds to quit.
+fn stop_at_once(
+    plan: &Plan,
+    reach: &Reach,
+    say: &(dyn Fn(&str) + Sync),
+) -> Vec<Result<String, String>> {
+    thread::scope(|scope| {
+        let ending: Vec<_> = plan
+            .stop
+            .iter()
+            .map(|stop| {
+                let frozen = plan.frozen.contains(&stop.name);
+                scope.spawn(move || stop_one(stop, frozen, reach, say))
+            })
+            .collect();
+        ending
+            .into_iter()
+            .map(|one| {
+                one.join()
+                    .unwrap_or_else(|_| Err("stopping it did not finish: look at it".to_owned()))
+            })
+            .collect()
+    })
+}
+
+/// Stops the agents of a mission that is entirely over, one after the other:
+/// what holds one is read again right before it is stopped, and the first that
+/// is held or cannot be stopped ends it. Nobody is stopped after that.
+fn stop_in_turn(
+    plan: &Plan,
+    asked: finished::Asked,
+    reach: &Reach,
+    say: &(dyn Fn(&str) + Sync),
+) -> Vec<Result<String, String>> {
+    let mut ended: Vec<Result<String, String>> = Vec::new();
+    for stop in &plan.stop {
+        if ended.iter().any(Result::is_err) {
+            ended.push(Err(finished::NOT_TRIED.to_owned()));
+            continue;
+        }
+        let held = match finished::look(plan, reach) {
+            Ok(now) => finished::holds(plan, stop, &now, asked),
+            Err(why) => Some(why),
+        };
+        ended.push(match held {
+            Some(why) => {
+                say(&format!("Not stopped: {why}"));
+                Err(why)
+            }
+            None => stop_one(stop, false, reach, say),
+        });
+    }
+    ended
 }
 
 /// Ends one agent, looked up again right before. One that is `frozen` says it works,

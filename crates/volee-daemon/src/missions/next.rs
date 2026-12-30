@@ -719,6 +719,25 @@ mod tests {
         assert_eq!(cited(&action), said);
     }
 
+    /// An action that waits while the machine is shared (ADR 0079, 5.16) is a
+    /// next action nobody was started for: however long it waits, nothing says
+    /// that it failed, that nobody came or that a launch is under way.
+    #[test]
+    fn an_action_that_is_held_is_never_said_missed_nor_launching() {
+        let held = Action {
+            id: 2,
+            origin: Origin::Asked,
+            ..Action::default()
+        };
+        assert_eq!(held.state, Step::Next);
+        assert!(is_wanted(&held));
+        for at in [0, STARTS_MS, 1_000 * STARTS_MS] {
+            assert_eq!(nobody_came(&held, at), None);
+            assert!(!is_launching(&held, at));
+        }
+        assert_eq!((held.agent.as_ref(), held.missed.as_ref()), (None, None));
+    }
+
     fn agent(name: &str, state: AgentState, model: &str) -> UiAgent {
         UiAgent {
             session_id: name.to_owned(),

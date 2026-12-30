@@ -490,23 +490,33 @@ fn a_program_that_stops_running_ends_and_is_forgotten_later() {
 /// carries the launch variable is found by it alone. It is a copy of `sleep`:
 /// macOS hides the environment of the system's own programs. The copy keeps the
 /// name: on some Linux systems one program is all of them, and its name says
-/// which. It ends by itself
-/// within seconds, whatever happens to this test.
+/// which. It says its number: it is ended when this test is over, whatever the
+/// test found, and it outlives a machine that takes its time to read its programs.
 #[test]
 fn a_really_detached_program_is_found_by_its_tag() {
+    struct Ended(String);
+    impl Drop for Ended {
+        fn drop(&mut self) {
+            Command::new("kill").arg(&self.0).status().ok();
+        }
+    }
+
     let folder = tempfile::tempdir().unwrap();
     let tag = format!("test-{}", std::process::id());
     let sleeper = folder.path().join("sleep");
     std::fs::copy("/bin/sleep", &sleeper).unwrap();
-    let line = format!("nohup {} 12 >/dev/null 2>&1 &", sleeper.display());
+    let line = format!("nohup {} 600 >/dev/null 2>&1 & echo $!", sleeper.display());
     let started = Command::new("sh")
         .args(["-c", &line])
         .env(LAUNCH_VARIABLE, &tag)
         // The tests may themselves be run by a session of Claude Code.
         .env_remove(SESSION_VARIABLE)
-        .status()
+        .output()
         .unwrap();
-    assert!(started.success());
+    assert!(started.status.success());
+    let pid = String::from_utf8_lossy(&started.stdout).trim().to_owned();
+    assert!(pid.parse::<u32>().is_ok(), "{started:?}");
+    let _ended = Ended(pid.clone());
     std::thread::sleep(Duration::from_secs(MIN_AGE_S + 1));
     let mut table = Table::default();
     let agent = Launcher {
@@ -516,18 +526,32 @@ fn a_really_detached_program_is_found_by_its_tag() {
         told: &[],
         earlier: &[],
     };
-    // Read twice: the second reading uses what the first one kept.
-    let scans: Vec<Vec<Drone>> = (0..2)
-        .map(|_| {
-            table.refresh();
-            Machine::new(&table.procs, []).launched_by(agent, &[], 0)
-        })
-        .collect();
-    for drone in &scans[0] {
-        Command::new("kill").arg(&drone.id).status().ok();
+    // Read twice: the second reading uses what the first one kept. A reading the
+    // machine gave no answer to says nothing of the program: it is made again, and
+    // what was not read then is read by the next one.
+    let mut scans: Vec<Vec<Drone>> = Vec::new();
+    for _ in 0..20 {
+        if !table.refresh() {
+            continue;
+        }
+        let found = Machine::new(&table.procs, []).launched_by(agent, &[], 0);
+        if found.is_empty() && scans.is_empty() {
+            continue;
+        }
+        scans.push(found);
+        if scans.len() == 2 {
+            break;
+        }
     }
+    assert_eq!(
+        scans.len(),
+        2,
+        "it was never found: {:?}",
+        table.procs.len()
+    );
     for found in &scans {
         assert_eq!(kinds(found), ["sleep"], "{found:?}");
+        assert_eq!(found[0].id, pid);
     }
 }
 

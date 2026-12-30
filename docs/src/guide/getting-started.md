@@ -38,8 +38,9 @@ where you are.
    `↵` keeps one, `b` paints the theme's background, `←` goes back.
 
    Then, once, **good practice**: what volee does by itself. Three positions in plain
-   words, each with an example, the first one preselected: volee looks after it, volee
-   proposes, never. `↵` keeps one, and it is written with the choices that follow. It is
+   words, each with an example: volee looks after it, volee proposes, never. The cursor
+   starts on "volee proposes", so that volee does nothing by itself unless you chose it.
+   `↵` keeps one, and it is written with the choices that follow. It is
    one more step (`3 of 5`), asked only while nobody answered; you change it later in
    [the settings](interface.md#good-practice).
 3. **Choices** (`3 of 4`). Two lines, ticked or not with `space`: connect volee

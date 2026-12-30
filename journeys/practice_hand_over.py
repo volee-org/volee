@@ -1,5 +1,5 @@
 """The work that is left goes to another mission with its agent, under each position of good
-practice (ADR 0085; ADR 0079, 5.15).
+practice (ADR 0085; ADR 0079, 5.17).
 
 A repository of the run's own, with a remote of its own. `space a w` launches missions that
 one agent does (haiku). The delay after which a mission is finished is lowered to 20 s by the

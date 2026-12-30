@@ -31,8 +31,8 @@ expression: "screen(&mut app, width, height)"
 │                           ║    old guessed waits            nothing                not chosen │                                                                ║api ──────── ✓ finished ─╮ ┃
 │                           ║    close a finished mission     nothing                not chosen │                                                                ║ ↑1                      │ ┃
 │                           ║    an agent that is stuck       nothing                not chosen │                                                                ║nts the orders endpoints │ ┃
-│                           ║    the work that is left        nothing                not chosen │                                                                ║rders                    │ ┃
-│                           ║                                                                   │                                                                ║▰▱▱▱▱▱ 38%               │ ┃
+│                           ║    share the machine            nothing                not chosen │                                                                ║rders                    │ ┃
+│                           ║    the work that is left        nothing                not chosen │                                                                ║▰▱▱▱▱▱ 38%               │ ┃
 │                           ║                                                                   │                                                                ║4.5                      │ ┃
 │                           ║                                                                   │                                                                ║─────────────────────────╯ ┃
 │                           ║                                                                   │                                                                ║                           ┃

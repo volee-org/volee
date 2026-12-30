@@ -51,8 +51,10 @@ feeling here.
 | `never` | nothing | nothing |
 
 - **Asked once.** A new person is asked at the first start, in the guided start, with the
-  three positions in plain words, one example for each, and the first one preselected. It
-  is never asked again; it is changed in the settings window.
+  three positions in plain words, one example for each, and the cursor on `propose`:
+  pressing Enter is not a choice made on purpose, so volee never looks after anything for
+  somebody who did not move to that line. It is never asked again; it is changed in the
+  settings window.
 - **An update changes nobody's behaviour.** Somebody who updates is asked the same
   question once, at a calm moment, with the cursor on `propose`. Until they answer, volee
   behaves as the version before did: nothing new is done, nothing new is said. A practice
@@ -500,15 +502,24 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   that wait aside. `look_after`: volee sets it aside, and the Journal says whose wait,
   its words, since when, and the way back.
 - **Only a guess.** A question volee holds, one whose hold ended, a permission, what an
-  agent said itself with `volee waits`, and the doubt of ADR 0063 are never set aside by
-  this practice, whatever their age. Each has a refusal with its sentence, or is never
+  agent said itself with `volee waits`, a question an agent asked the agent above it and
+  that became the person's with no answer (ADR 0065), and the doubt of ADR 0063 are never
+  set aside by this practice, whatever their age. Such a question to the agent above is a
+  real question, though it was read at the end of a turn: it stays, the row of the agent
+  says that it is one and not a guess, and that it has waited too long once it is older
+  than `guessed_wait_old`. Only `x`, the person's own key, sets it aside. Each has a refusal with its sentence, or is never
   seen by the function that judges.
 - **Nothing is lost.** The words stay in the conversation of the agent. The wait comes
   back by itself when a later turn says it again: that is another wait, and it is old
   only after `guessed_wait_old` again. `volee waits --back <agent>` (the daemon call
   `waits.bring_back`) shows again what was set aside, by volee or by `x`; the person
   brings back any, an agent only its own. A wait that was brought back is never set
-  aside by volee again. No window lists the waits set aside: the Journal does, under
+  aside by volee again. What volee remembers of a wait (set aside, brought back, said by
+  the agent) names it by when it began, and stays while its agent is shown, however old
+  the wait is: a mark that expired with the age of the wait would bring it back, and volee
+  would set it aside again at every look. What was set aside is forgotten only once its
+  agent has left the picture and the wait began more than 30 days ago; what was brought
+  back and what an agent said are never forgotten that way. No window lists the waits set aside: the Journal does, under
   `waits`.
 - What it changes for the mission of that agent (ADR 0065, point 10): a guess holds the
   next action of its agent, so setting it aside frees that action, as `x` does. This is
@@ -549,6 +560,16 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   that the mission is in History (ADR 0082), and how to stop this. A refusal is written
   once in the Journal, and nothing changes. A general position never closes: under it,
   the close is proposed.
+- A mission may be in several projects, and its agents may all be gone. Its projects are
+  those of every agent that was listed in it, alive or ended, and of each repository it
+  has a branch in. The setting is asked for all of them and the most careful answer
+  holds: never, then propose, then look after. A project set to never is undone neither
+  by what is said for everything nor by its neighbour. When volee cannot name every
+  project of the mission, or knows none, it never closes by itself: it proposes at most.
+  This is a rule of the setting itself (`Project` in `volee-core`), where whoever asks
+  must say whether it is about everything, one project, several, or one it does not
+  know; "always", in the advice, is offered for the project when there is exactly one,
+  and else for that mission, never for everything.
 - **By itself, only agents at rest are stopped, and the person said so** (their yes of
   2026-12-29, given again through the question of the worker that built this; ADR 0020
   is amended). Only where the person set `close_finished` apart to `look_after`, never by
@@ -602,7 +623,7 @@ by this record: they are named so that the trial can try them.
   stands behind it, and only where the fact is read: the window in force for the first,
   one-hour writes in a subagent's transcript for the second.
 
-**5.14 An agent that is stuck (`stuck_agent`).**
+**5.15 An agent that is stuck (`stuck_agent`).**
 - Page: "If you've corrected Claude more than twice on the same issue in one session, the
   context is cluttered with failed approaches", and a fresh session "almost always
   outperforms a long session with accumulated corrections"
@@ -614,7 +635,10 @@ by this record: they are named so that the trial can try them.
   says it of that action; its words are kept with the action, six lines at most, and the
   answer says when they were cut.
 - What it changes: the action is marked stuck, not done, where an action is shown, and
-  the report to the agent above says so and carries the lines.
+  the report to the agent above says so and carries the lines. While it is the last thing
+  that came of a mission, the line of that mission says stuck, in one word and with a
+  colour the states already have: it is neither finished, nor counted as finished work,
+  nor ready to merge, nor closed as a finished mission.
 - Lever: a proposed action (ADR 0061) added to the mission, whose words are the action
   that was not done and the lines of the agent, each with who wrote it. It is marked for a
   fresh agent: none that was already in the mission takes it. It starts as any proposed
@@ -625,12 +649,83 @@ by this record: they are named so that the trial can try them.
   mission; this one does not, and gets a worktree of its own.
 - The setting decides. `never`: the action is marked, and nothing is proposed. `propose`:
   an advice of section 4, said when that agent rests, whose yes adds the proposed action.
+  That advice is read from the mark on the action, at each look: a daemon that starts
+  again offers it again, it goes without a word once a fresh agent was proposed for that
+  action or its mission is closed, and it is shown when the agent that was stuck left the
+  picture (an agent the person ended rests for good).
   `look_after`, set apart by its name: the proposed action is added without the advice,
   and the Journal says it with how to undo it (drop that action). A general `look_after`
   proposes, as for every advised practice.
 - Class: **advised**.
 
-**5.15 The work that is left is handed over (`hand_over`).**
+**5.16 The machine agents share (`share_machine`).**
+- Page: none. It is volee's own, and it was measured before anything was promised, on
+  one machine of ten cores and 64 GB while two whole test runs of this repository ran.
+  The processors were full (2 % idle). Memory was not a limit (13 GB unused, no swap).
+  The load average said 57 to 71 while one plain computation took 1.0 to 2.3 times its
+  time alone, and eight at once 2.9 times: a load average says little there, and volee
+  reads none. A whole run alone kept 9.6 of the 10 cores busy for its 402 seconds, and
+  100 of its 4,013 tests made 56 % of that. So two runs cannot both go at full speed, and
+  queueing them gains nothing on the total: it only changes who ends first. Whether a
+  run among others really takes longer than alone was not settled: no whole run was
+  launched to compare, and an earlier count on the same machine found about the same
+  time alone and among others. The disk is the resource whose end stops everybody:
+  several builds of 30 to 60 GB filled it once.
+- Fact: the whole test runs the hooks of the agents volee knows say are running now, in
+  any repository: a command an agent waits for (`PreToolUse` of `Bash` with no end yet)
+  whose line launches every test, by the fixed table of launchers volee already has, a
+  pipe or a redirection after it included. It is a floor, and is always written "at
+  least N": a wrapper (`just check`), a command in the background, another terminal and
+  a session without volee's hooks are not counted. The free disk is the fact of ADR 0053.
+- What is shown to everybody, in no class: from two runs, the top line says "at least N
+  whole test runs at once" and for how long. One agent alone sees nothing new.
+- Lever: only what is volee's own, the moment the daemon gives the next action of a
+  mission to an agent that rests (ADR 0061). While the runs seen are `heavy_at_once` or
+  more, that action stays where it is. The agent rests with its turn ended, so nothing is
+  lost and a message still reaches it. The top line and the panel of that mission say
+  what waits, why, since when and until when; `U` lets it go (the daemon call
+  `share.let_go`, the person's only); the Journal says the hold and its end.
+- A hold ends by itself: when the runs are fewer than the value, when they cannot be
+  counted, when the daemon starts again (a hold lives in memory, and no store keeps
+  it), when the setting no longer asks for it, and after `hold_max` whatever runs. An
+  action that went on is not held a second time. All of it is judged where a hold is
+  read, by the daemon as it gives the next action and each time it builds what the
+  interfaces show, not by the round that writes the Journal, which may come minutes
+  later: the Journal line can be late, the action and the top line are not.
+- A run whose end volee never saw (a call cut short, a hook lost while the daemon was
+  down) stays counted. No value says how long the tests of a project may take, so none
+  is given to forget a run. What is bounded is its cost: a mission one action of which
+  waited to `hold_max` is not held again until the runs seen go under the value or can
+  no longer be counted. Such a run costs a mission one wait, not one for each action;
+  the top line still counts it, and says since when.
+- Never touched: an action the person started themselves, an agent that waits for the
+  person, a question or a permission (the hold only ever applies to an action that would
+  go to an agent that rests, ADR 0065), and any command. A held action is not said
+  stuck, failed or missed: it is a next action, as before.
+- Who goes first, the person's choice (`share.first` in `config.lua`): `nobody`, the
+  default, lets every held action go on together when a run ends; `by_hand` lets none go
+  by itself before `hold_max`, and the person says who with `U`; `nearest` lets the
+  mission with the fewest actions left go first, then one more a minute. "Nearest to
+  the end" is a rule of thumb, counted in actions, not a measure of what is left.
+  `share.at_once` and `share.first` are read again whenever the file changes, as the
+  position is: no restart of the daemon.
+- The setting decides. `never`: nothing is held or advised. `propose`: when a mission
+  starts its next action among that many runs, an advice whose yes holds the next
+  actions of that mission while the runs are that many: that yes ends with them, when
+  they are fewer or can no longer be counted. `look_after`, set apart by its
+  name: the hold, as above. A general position never holds: under it, it is proposed.
+- The brief of a worker says, at every position: test only what you touch as you work,
+  and run all the tests once, when all is committed. It treats the cause, since the
+  whole runs are where the wait is.
+- **No hook is held and no command is refused.** A `PreToolUse` answer that comes late
+  keeps the turn of the agent open (the harm of 5.10: no message reaches it), and by the
+  hooks page the call goes on at the timeout or when the daemon is gone, so the hold
+  would end in a rush of commands. A refusal decides in the place of the agent, which
+  may try again in a loop. And either would hold what is not volee's own.
+- What is not promised: that anything goes faster. This spares the disk and sets an
+  order. The minutes are in the tests themselves and in running fewer whole runs.
+
+**5.17 The work that is left is handed over (`hand_over`).**
 - Page: none of Claude Code's: it is volee's own, as missions are. The practice is that
   work which is not delivered is never left behind a mission that ends, and never moved
   without its author.
@@ -684,8 +779,9 @@ to a fresh one; the briefs volee itself adds; and every session nobody is lookin
 | 5.13 old guessed waits | yes | the guess is read from hooks of Claude Code (ADR 0065) |
 | 5.14 a finished mission is closed | yes | volee's own, git and the forge |
 | 5.12 two settings (proposed) | no | Claude Code only: its setting names |
-| 5.14 an agent that is stuck | yes | volee's own: the agent says it with a command |
-| 5.15 the work that is left | yes | volee's own and git |
+| 5.15 an agent that is stuck | yes | volee's own: the agent says it with a command |
+| 5.16 the machine agents share | yes | hooks for Claude Code (a `Bash` call with no end yet); the hold is volee's own |
+| 5.17 the work that is left | yes | volee's own and git |
 
 Each agent module (ADR 0022) says which facts it can give. A program that gives no measure
 gets no advice: volee does not guess a size from a word count, nor a quota from a clock.
@@ -787,6 +883,15 @@ become the person's own.
 
 **`close_after`** (5.14): 10 minutes without a change in the mission. Not measured: a
 constant in the code today, and a default that is to become the person's own.
+
+**`heavy_at_once`** (5.16): 2 whole test runs seen at once. Not a threshold found in
+figures: one run alone already fills the processors of the machine it was measured on,
+so 2 is the first number at which something is shared. It is the person's
+(`share.at_once`; 0 holds nothing).
+
+**`hold_max`** (5.16): 15 minutes, a constant. Not measured: about twice a whole run of
+this repository, so that a hold never outlasts the run it waits for by much. A trial
+lowers it through the environment of the daemon, and nothing raises it.
 
 **`wait_too_long`** (5.10): study c did not measure it. The default is the person's
 choice, and the first trial says where a build stops looking like a wait.

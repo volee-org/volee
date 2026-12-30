@@ -6,12 +6,16 @@ brief tells it, with what it tried and saw. The action is marked stuck, not done
 rests, the advice comes; `!` opens it and `y` only adds a proposed action that carries the
 lines: nobody is started. The person starts it as any proposed step: a new worker is launched
 and gets the lines, and the one that was stuck still runs, never stopped. Proved by the
-transcripts, `volee mission show` and Claude Code's own list, never by what an agent says.
+transcripts, `volee mission show` and Claude Code's own list, never by what an agent says. The line of the
+mission says stuck, never finished. Then the person sets that practice to "volee looks after
+it" for the project: a second agent says it is stuck, and the proposed action is added with
+no advice, said in the Journal with how to undo it; nobody is started.
 
     python3 journeys/practice_stuck.py
 """
 import os
 import re
+import sqlite3
 
 import common as C
 import journey as J
@@ -71,6 +75,12 @@ def run(j):
         state(listed(j).get(name)))
 
     # ---- where an action is shown ------------------------------------------------------------
+    j.check("the line of the mission says stuck", ui.sees("! stuck", timeout=30), ui.screen())
+    row = [line for line in ui.screen().splitlines() if "! stuck" in line]
+    j.check("and neither finished there nor in the count at the top",
+            row and "finished" not in row[0] and "1 finished" not in ui.screen().splitlines()[0],
+            ui.screen()[:700])
+    ui.show("the stuck mission in the Tree")
     j.require("the mission is selected", C.find(ui, name), ui.screen())
     ui.keys("Escape")
     C.to_tree(ui)
@@ -144,6 +154,57 @@ def run(j):
     j.check("and no release of the agent that was stuck", "released by" not in ui.screen(),
             ui.screen())
     ui.show("the Journal")
+    C.back(ui)
+
+    # ---- volee looks after it: the action is proposed with no advice --------------------------
+    chosen = j.volee("practice", "set", "look_after", "--project", "shop", "--only",
+                     "stuck_agent")
+    j.require("the person sets that practice apart for the project", chosen.returncode == 0,
+              (chosen.stdout[:300], chosen.stderr[:300]))
+    other_name = j.prefix + "-vat"
+
+    def journal():
+        store = sqlite3.connect("file:" + os.path.join(j.state_dir, "volee.db") + "?mode=ro",
+                                uri=True, timeout=5)
+        try:
+            return [said for (said,) in store.execute(
+                "SELECT message FROM journal WHERE kind = 'advice' ORDER BY id")
+                    if other_name in said]
+        finally:
+            store.close()
+
+    def second():
+        return j.volee("mission", "show", other_name).stdout
+
+    C.to_tree(ui)
+    new_worker(j, ui, shop, other_name,
+               "This is a drill of one procedure and nothing else. Read no file and change "
+               "none. Take it that two tries at this task already failed. Do now what your "
+               "instructions say for two failed tries on the same problem, with exactly these "
+               "words for what you tried and saw: {} {} Then end your turn.".format(TRIED, SAW))
+    session = launch(j, ui, other_name)
+    j.require("volee lists the second agent", j.wait(lambda: other_name in listed(j), 60),
+              ui.screen())
+    before = ours()
+    j.require("it says that it is stuck too", j.wait(
+        lambda: re.search(r"(?m)^ *1 +stuck ", second()), 240, 2), second())
+    j.require("the proposed action is added by volee itself", j.wait(
+        lambda: re.search(r"(?m)^ *2 +proposed +Take over action 1 with a fresh agent",
+                          second()), 60, 1), second())
+    print(second())
+    j.check("the Journal says it, with how to undo it", j.wait(
+        lambda: any("drop that action" in said and "not stopped" in said for said in journal()),
+        30, 1), journal())
+    j.say("Journal, the second mission: {}".format(journal()))
+    j.require("the second agent rests", j.wait(
+        lambda: state(listed(j).get(other_name)) in ("idle", "done"), 240, 2),
+        state(listed(j).get(other_name)))
+    j.still(lambda: ours() != before, quiet=30, timeout=35)
+    j.check("no advice is said for it, at its rest",
+            other_name + " is stuck" not in ui.screen(), ui.screen()[:600])
+    j.check("nobody was started, and it still runs",
+            ours() == before and bool(listed(j).get(other_name)), (ours(), before))
+    ui.show("looked after: the proposed action with no advice")
     j.check("q quits", C.quits(ui))
 
 

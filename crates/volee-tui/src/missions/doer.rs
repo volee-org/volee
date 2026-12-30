@@ -171,7 +171,7 @@ impl App {
         let rests = |agent: &UiAgent| {
             matches!(
                 self.own_status(agent),
-                Status::Idle | Status::Finished | Status::Result | Status::Merged
+                Status::Idle | Status::Finished | Status::Result | Status::Stuck | Status::Merged
             )
         };
         let all = self.snapshot.agents.iter();

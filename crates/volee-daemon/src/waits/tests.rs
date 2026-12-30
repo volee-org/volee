@@ -610,15 +610,49 @@ fn a_question_nothing_holds_is_kept_while_nobody_answered() {
 }
 
 #[test]
-fn what_is_kept_survives_a_restart_and_is_forgotten_in_the_end() {
+fn what_is_kept_survives_a_restart_whatever_the_age_of_the_wait() {
     let store = Store::open_in_memory().unwrap();
     assert_eq!(Kept::read(&store), Kept::default());
     let mut kept = Kept::default();
+    // The age of a wait is not the age of its mark: all of these are of waits
+    // that began long ago, and each still hides or protects what is shown.
     kept.aside.insert("old".to_owned(), 1);
-    kept.aside.insert("s".to_owned(), KEPT_MS);
-    kept.write(&store, KEPT_MS + 10).unwrap();
-    let read = Kept::read(&store);
-    assert_eq!(read.aside.keys().collect::<Vec<_>>(), ["s"]);
+    kept.doubts.insert("lost".to_owned(), 1);
+    kept.back.insert("back".to_owned(), 1);
+    let said = Declared {
+        at: 1,
+        why: "your review".to_owned(),
+    };
+    kept.declared.insert("said".to_owned(), said);
+    kept.clone().write(&store, KEPT_MS + 10).unwrap();
+    assert_eq!(Kept::read(&store), kept);
+}
+
+#[test]
+fn a_mark_is_forgotten_only_once_its_agent_left_long_ago() {
+    let now = 2 * KEPT_MS;
+    let mut kept = Kept::default();
+    for session in ["shown", "gone", "left-lately"] {
+        let since = if session == "left-lately" { now - 1 } else { 1 };
+        kept.aside.insert(session.to_owned(), since);
+        kept.doubts.insert(session.to_owned(), since);
+        kept.back.insert(session.to_owned(), since);
+        let said = Declared {
+            at: since,
+            why: "your review".to_owned(),
+        };
+        kept.declared.insert(session.to_owned(), said);
+    }
+    let shown = HashSet::from(["shown"]);
+    assert!(kept.forget_gone(&shown, now));
+    let left = |kept: &BTreeMap<String, i64>| kept.keys().cloned().collect::<Vec<_>>();
+    assert_eq!(left(&kept.aside), ["left-lately", "shown"]);
+    assert_eq!(left(&kept.doubts), ["left-lately", "shown"]);
+    // What the person brought back and what an agent said never go this way.
+    assert_eq!(kept.back.len(), 3);
+    assert_eq!(kept.declared.len(), 3);
+    // Once is enough.
+    assert!(!kept.forget_gone(&shown, now));
 }
 
 #[test]

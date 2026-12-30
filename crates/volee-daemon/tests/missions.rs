@@ -56,6 +56,10 @@ use volee_proto::work::{
 };
 use volee_store::Store;
 
+/// What the daemon answers when `ps` gave nothing in the time it has. It says to try
+/// again, and a person would: no test here proves that this machine is fast.
+const NO_PROGRAMS: &str = "the running programs could not be read";
+
 const TOKEN: &str = "missions-test-token";
 
 fn now() -> Timestamp {
@@ -242,8 +246,17 @@ impl World {
             undone: vec![1],
             ..CloseMissionParams::default()
         };
-        let said = self.client.call::<RecordsCloseMission>(params).await;
-        said.map(|_| ()).map_err(|error| error.to_string())
+        for _ in 0..TRIES {
+            let said = self
+                .client
+                .call::<RecordsCloseMission>(params.clone())
+                .await;
+            match said.map(|_| ()).map_err(|error| error.to_string()) {
+                Err(why) if why.contains(NO_PROGRAMS) => {}
+                said => return said,
+            }
+        }
+        Err(NO_PROGRAMS.to_owned())
     }
 
     /// What a client asks right before it starts the agent of `id`.
@@ -5102,7 +5115,18 @@ async fn an_agent_is_started_only_while_its_launch_is_wanted() {
         .call::<PrepareUnstarted>(unstarted)
         .await
         .unwrap();
-    // It failed for sure: nothing holds the mission.
+    // It failed for sure, and waits for a choice of the person: a close over it would
+    // drop what was asked without saying so. The refusal says what to do.
+    let failed = |a: &UiAgent| a.preparation.as_ref().is_some_and(|p| p.why.is_some());
+    world.snapshot(|s| s.agents.iter().any(failed)).await;
+    let why = world.close("cart").await.unwrap_err();
+    assert!(why.contains("late did not start"), "{why}");
+    assert!(why.contains("volee prepare give-up late"), "{why}");
+    // Given up, it holds nothing.
+    let launch = "late".to_owned();
+    let said = world.client.call::<PrepareAbandon>(LaunchRef { launch });
+    assert!(said.await.unwrap().ok);
+    world.snapshot(|s| !s.agents.iter().any(failed)).await;
     world.close("cart").await.unwrap();
     let why = world.starts("late").await.unwrap_err();
     assert!(why.contains("given up, or its mission was closed"), "{why}");
@@ -6011,7 +6035,16 @@ impl World {
             source: RoleSource::Linked,
             by: None,
         };
-        self.client.call::<RolesLink>(params).await.unwrap();
+        for _ in 0..TRIES {
+            match self.client.call::<RolesLink>(params.clone()).await {
+                Err(error) if error.to_string().contains(NO_PROGRAMS) => {}
+                said => {
+                    said.unwrap();
+                    return;
+                }
+            }
+        }
+        panic!("{NO_PROGRAMS}");
     }
 }
 

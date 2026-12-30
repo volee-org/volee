@@ -236,8 +236,8 @@ The narrowest wins: a mission, then its project, then everything. A practice set
 its name wins over the position of a scope, even a narrower one; between two that name
 it, the narrowest wins. The names are `heavy_session`, `model_by_task`, `quiet_reports`,
 `check_in_brief`, `agents_at_once`, `short_instructions`, `coordinator_worth`,
-`quota_stop`, `auto_merge`, `old_guessed_waits`, `close_finished`, `stuck_agent` and
-`hand_over`.
+`quota_stop`, `auto_merge`, `old_guessed_waits`, `close_finished`, `stuck_agent`,
+`share_machine` and `hand_over`.
 `same_file` and `long_wait` protect the work and
 `right_window` is a display: no position turns them off.
 
@@ -250,12 +250,15 @@ Some things are never done under a general position. `short_instructions` and
 lets the interface or the command that launches an agent into [a mission that
 grows](interface.md#a-mission-that-grows) start its coordinator in the same go; with no
 interface open nothing starts, and it stays a proposal. `close_finished` is done only
-where it is set apart by its name. `stuck_agent` (an agent said
+where it is set apart by its name. For a mission in several projects the most careful of them holds (a project set to
+`never` always wins), and a mission whose projects volee cannot all name is proposed at
+most. `stuck_agent` (an agent said
 [`volee done --stuck`](cli.md)) adds its proposed action without an advice only where it
-is set apart by its name; it never starts or stops anybody. `hand_over` ([the work that
-is left](interface.md#the-work-that-is-left)) hands an agent over to another mission by
-itself only where it is set apart by its name, and then only the clean case; it never
-moves a commit. `auto_merge` is done only where it is set apart by
+is set apart by its name; it never starts or stops anybody. `share_machine` holds the next
+action of a mission only where it is set apart by its name ([share](#share)). `hand_over`
+([the work that is left](interface.md#the-work-that-is-left)) hands an agent over to
+another mission by itself only where it is set apart by its name, and then only the clean
+case; it never moves a commit. `auto_merge` is done only where it is set apart by
 its name, or in a repository that `auto_merge_repos` of your
 [rules](../reference/rules.md) lists, and with every limit of
 [the automatic merge](decisions.md). Whatever you choose, volee never deletes work,
@@ -338,6 +341,29 @@ or with `volee prepare`, and volee keeps your answer.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `warn_below` | `20` | The top line warns when fewer GB than this are free on a disk your repositories are on. `0` never warns. |
+
+## share
+
+Read only where the practice `share_machine` holds something
+([practice](#practice)). volee counts the whole test runs the hooks of your agents say
+are running: at least that many run, since a wrapper, a command in the background or
+another terminal is not counted. It reads no load average. From two, the top line says
+how many, for everybody.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `at_once` | `2` | From how many whole test runs seen at once the next action of a mission waits. `0` holds nothing. |
+| `first` | `"nobody"` | Who goes first when a run ends. `"nobody"`: every held action goes on together. `"by_hand"`: none goes by itself, you say who with `U`. `"nearest"`: the mission with the fewest actions left, then one more a minute; a rule of thumb, not a measure. |
+
+Both are read again when you save the file: the daemon is not started again. A mission
+whose action waited the whole 15 minutes is not held again while the same runs go on:
+a run volee never saw end costs it one wait, not one for each action.
+
+Only the next action of a mission waits, where an agent rests: no command is delayed,
+refused or stopped. A hold lasts 15 minutes at most, ends by itself when a run ends, when
+the runs cannot be counted and when the daemon starts again, and `U` lets it go. An action
+you started yourself is never held. It spares the disk and sets who starts first; it
+saves no minutes.
 
 ## notifications
 

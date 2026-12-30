@@ -617,6 +617,32 @@ fn a_question_for_the_agent_above_is_a_line_and_no_call() {
     assert!(!shown.contains("to answer"), "{shown}");
 }
 
+/// The one above did not answer: it is the person's, it is said to be a question
+/// and not a guess, and that it waits too long once it does.
+#[test]
+fn a_question_nobody_above_answered_says_so_and_when_it_waits_too_long() {
+    let shown = |long: bool| {
+        let mut snapshot = in_words(false);
+        let agent = snapshot.agents.get_mut(3).unwrap();
+        agent.parent = Some("volee-0-25-0".to_owned());
+        agent.unanswered_above = Some(volee_proto::ui::UnansweredAbove { long });
+        let mut app = inbox(snapshot);
+        let agent = app.agent("review-daemon").unwrap().clone();
+        let item = app.item("review-daemon").unwrap();
+        let above = app.above_it(&agent);
+        assert!(item.waits());
+        assert!(item.why.contains(&format!("It asked {above}")), "{item:?}");
+        assert!(!item.why.contains("volee thinks so"), "{item:?}");
+        select(&mut app, "review-daemon");
+        (item.why, screen(&mut app, SIZES[0]))
+    };
+    let (why, screen) = shown(false);
+    assert!(!why.contains("too long"), "{why}");
+    assert!(screen.contains("never set aside"), "{screen}");
+    let (why, _) = shown(true);
+    assert!(why.starts_with("It has waited too long."), "{why}");
+}
+
 /// It is said, and one answer starts it again. The other takes the line away.
 #[test]
 fn an_agent_whose_turn_was_cut_is_told_to_go_on() {

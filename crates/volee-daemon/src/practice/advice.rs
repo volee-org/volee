@@ -193,6 +193,15 @@ impl Practices {
         board.shown = shown.filter(|id| board.offers.iter().any(|one| one.id() == *id));
     }
 
+    /// Withdraws every advice of `practice` whose subject and event `still` does
+    /// not name: what a look at the facts no longer finds.
+    pub(crate) fn withdraw_unless(&self, practice: &str, still: impl Fn(&Subject, &str) -> bool) {
+        let mut board = self.board();
+        let shown = board.shown.take();
+        (board.offers).retain(|one| one.practice != practice || still(&one.subject, &one.event));
+        board.shown = shown.filter(|id| board.offers.iter().any(|one| one.id() == *id));
+    }
+
     /// The one advice to show with `snapshot`, when there is one. Blocking.
     pub(crate) fn advice(&self, snapshot: &Snapshot) -> Option<Advice> {
         let offers = self.board().offers.clone();
@@ -204,14 +213,23 @@ impl Practices {
             let Some(practice) = rule::find(offer.practice) else {
                 return false;
             };
+            // An advice about a mission whose project was not given is about a
+            // project volee does not know, not about everything.
+            let project = match (offer.project.as_deref(), &offer.mission) {
+                (None, Some(_)) => volee_core::practice::Project::NotSure(&[]),
+                (project, _) => volee_core::practice::Project::or_everything(project),
+            };
             let place = Place {
-                project: offer.project.as_deref(),
+                project,
                 mission: offer.mission.as_deref(),
             };
             let proposed = said.stance(practice, offer.part, &place).verdict == Verdict::Propose;
+            // One that left the picture rests for good: the person ended it. Before
+            // the first listing nobody knows who runs, and it may be at work.
+            let listed = snapshot.updated_at.is_some();
             let at_rest = offer.agent.as_ref().is_none_or(|session| {
                 let agent = snapshot.agents.iter().find(|a| a.session_id == *session);
-                agent.is_some_and(rests)
+                agent.map_or(listed, rests)
             });
             proposed && at_rest && !self.is_silenced(offer.practice, &offer.subject)
         };
@@ -398,6 +416,20 @@ mod tests {
     }
 
     #[test]
+    fn an_advice_about_an_agent_that_left_the_picture_is_shown() {
+        let dir = tempfile::tempdir().unwrap();
+        let practices = practices(dir.path());
+        practices.offer(offer(QUIET_REPORTS, "a", "e1", 10));
+        // Before the first listing nobody knows who runs: it may be at work.
+        assert_eq!(practices.advice(&machine(Vec::new())), None);
+        // Listed, and it is not there: the person ended it, and it rests for good.
+        let mut listed = machine(vec![agent("b", AgentState::Working)]);
+        listed.updated_at = Some(1);
+        let shown = practices.advice(&listed).expect("it is shown");
+        assert_eq!(shown.about, "a");
+    }
+
+    #[test]
     fn an_advice_waits_for_the_rest_of_its_agent_and_for_nothing_in_front_of_the_person() {
         let dir = tempfile::tempdir().unwrap();
         let practices = practices(dir.path());
@@ -520,13 +552,13 @@ mod tests {
         let answered = practices.answer(&said.id, Answer::Always, By::Interface);
         assert!(answered.ok, "{}", answered.message);
         let place = Place {
-            project: Some("shop"),
+            project: volee_core::practice::Project::Named("shop"),
             mission: None,
         };
         let practice = rule::find(QUIET_REPORTS).unwrap();
         let stance = practices.stance(practice, Part::Act, &place, None);
         assert_eq!(stance.verdict, Verdict::Do);
-        let elsewhere = practices.stance(practice, Part::Act, &Place::default(), None);
+        let elsewhere = practices.stance(practice, Part::Act, &Place::EVERYTHING, None);
         assert_eq!(elsewhere.verdict, Verdict::Propose);
         let store = Store::open(&dir.path().join("volee.db")).unwrap();
         let journal = store.journal(10).unwrap();

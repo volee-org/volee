@@ -536,6 +536,7 @@ async fn feed(
             let roots = now.view.agents.iter();
             let roots = roots.filter_map(|card| card.repo.as_ref());
             built.disk_low = crate::disk::low(&settings, roots.map(|repo| repo.root.clone()));
+            built.machine = settings.share.look(&built, settings.now());
             let settled = settings.live.read_now();
             built.unreadable = settled.trouble();
             built.lead_answers = settled.on(crate::settings::ANSWERS);
@@ -549,7 +550,10 @@ async fn feed(
                 let handed = crate::delegation::hand_over(
                     &mut snapshot,
                     settings.reports(),
-                    crate::acts::now_ms(),
+                    (
+                        crate::acts::now_ms(),
+                        crate::by_itself::guessed_wait_old_ms(),
+                    ),
                 );
                 snapshot.lead_first = crate::delegation::lead_first(&snapshot, settings.reports());
                 if revision == 0 || !shown::same(&snapshot, &published) {
@@ -1358,13 +1362,22 @@ pub(crate) async fn close_record(
     let Some(launch) = known else {
         return Ok(Empty {});
     };
-    let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
-    crate::delegation::may_forget(&snapshot, &caller, &launch)
-        .map_err(DaemonError::InvalidParams)?;
+    may_close(shared, peer, &launch).await?;
     write_records(shared, move |store, now| {
         store.close_launch(&params.id, now).map(|_| ())
     })
     .await
+}
+
+/// Refuses when who calls from `peer` may not close `launch`: the rule of
+/// [`close_record`], for what closes a launch together with something else.
+pub(crate) async fn may_close(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    launch: &LaunchRecord,
+) -> Result<(), DaemonError> {
+    let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
+    crate::delegation::may_forget(&snapshot, &caller, launch).map_err(DaemonError::InvalidParams)
 }
 
 /// `records.close_mission`: the person says a mission is over. The same rule
@@ -2354,6 +2367,7 @@ impl Sources {
             again: rows(again),
             rested: rows(rested),
             disk_low: None,
+            machine: None,
             unreadable: None,
         }
     }

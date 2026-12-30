@@ -31,11 +31,11 @@ expression: "screen(&mut app, width, height)"
 │                           ║    old guessed waits            does it                everything │                                                                ║api ──────── ✓ finished ─╮ ┃
 │                           ║    close a finished mission     proposes               everything │                                                                ║ ↑1                      │ ┃
 │                           ║    an agent that is stuck       proposes               everything │                                                                ║nts the orders endpoints │ ┃
-│                           ║    the work that is left        proposes               everything │                                                                ║rders                    │ ┃
-│                           ║                                                                   │                                                                ║▰▱▱▱▱▱ 38%               │ ┃
-│                           ║  NO LONGER SAID ───────────────────────────────────────────────── │                                                                ║4.5                      │ ┃
-│                           ║    a heavy session              builder             refused twice │                                                                ║─────────────────────────╯ ┃
-│                           ║                                                                   │                                                                ║                           ┃
+│                           ║    share the machine            proposes               everything │                                                                ║rders                    │ ┃
+│                           ║    the work that is left        proposes               everything │                                                                ║▰▱▱▱▱▱ 38%               │ ┃
+│                           ║                                                                   │                                                                ║4.5                      │ ┃
+│                           ║  NO LONGER SAID ───────────────────────────────────────────────── │                                                                ║─────────────────────────╯ ┃
+│                           ║    a heavy session              builder             refused twice │                                                                ║                           ┃
 ╰─ ? keys ──────────────────║                                                                   │                                                                ║                           ┃
 ╭─ api-orders ──────────────║                                                                   │                                                                ║                           ┃
 │ ◉ permission · 12 min     ║                                                                   │                                                                ║                           ┃

@@ -42,6 +42,7 @@ fn same_beside_agents(a: &Snapshot, b: &Snapshot) -> bool {
         && a.practice == b.practice
         && a.lead_first == b.lead_first
         && a.disk_low == b.disk_low
+        && a.machine == b.machine
         && a.unreadable == b.unreadable
 }
 

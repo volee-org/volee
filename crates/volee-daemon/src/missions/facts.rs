@@ -20,7 +20,7 @@ use crate::trees::ONE;
 use crate::ui::LaunchStore;
 
 /// How often the missions are looked at.
-const EVERY: Duration = Duration::from_secs(10);
+pub(crate) const EVERY: Duration = Duration::from_secs(10);
 /// How often `origin` is asked for a tag: this repository has it, so that it is
 /// about to be pushed.
 const TAGGED: Duration = Duration::from_secs(60);
@@ -430,6 +430,7 @@ fn note(record: &mut LaunchRecord, fact: &Fact, now: i64) {
 pub(crate) async fn look(
     mut looker: Looker,
     ui: Arc<crate::ui::Ui>,
+    every: Duration,
     mut stop: watch::Receiver<bool>,
 ) {
     loop {
@@ -449,7 +450,7 @@ pub(crate) async fn look(
             Err(error) => tracing::warn!(%error, "cannot look at the missions, will retry"),
         }
         tokio::select! {
-            () = tokio::time::sleep(EVERY) => {}
+            () = tokio::time::sleep(every) => {}
             _ = stop.changed() => return,
         }
     }

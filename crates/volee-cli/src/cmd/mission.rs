@@ -86,7 +86,16 @@ pub(crate) async fn close(name: String, how: How) -> Result<()> {
     };
     // Entirely over, or nothing at all: judged on the plan, before anybody is stopped.
     if let Some(asked) = finished {
-        let why = volee_tui::close::finished::refusals(&plan, &snapshot, asked);
+        // Read now: the plan read git and the forge, and that takes a while.
+        let (plan, reach) = (plan.clone(), reach.clone());
+        let why = tokio::task::spawn_blocking(move || {
+            match volee_tui::close::finished::look(&plan, &reach) {
+                Ok(now) => volee_tui::close::finished::refusals(&plan, &now, asked),
+                Err(why) => vec![why],
+            }
+        })
+        .await
+        .context("judging the mission did not finish")?;
         if !why.is_empty() {
             bail!(
                 "{}",
@@ -102,6 +111,7 @@ pub(crate) async fn close(name: String, how: How) -> Result<()> {
             by,
             frozen,
             undone,
+            finished,
         };
         tokio::task::spawn_blocking(move || volee_tui::close::run(&plan, &closing, &reach, &say))
             .await

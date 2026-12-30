@@ -134,6 +134,7 @@ Everywhere:
 | `o` | Open: the request, in Messages, the finished work, or the agent's card, which starts with a line on what the agent is for |
 | `b` | [The birds](birds.md): the same agents in a great oak |
 | `!` | [The advice](#an-advice) the row under the top line says, with its answers |
+| `U` | Lets go the next action of a mission that waits while whole test runs share the machine |
 | `w` | [Write](#writing-to-an-agent) to the selected agent, without opening it |
 | `x` | It does not wait for me: sets aside a wait volee [only guessed](#an-agent-that-waits-in-its-words), or what an agent asked before its session ended |
 | `L` | [Link](#roles-and-linking) the selected session to a lead or a mission |
@@ -246,6 +247,10 @@ again to take an answer. A wait ends when you speak to the agent, from volee or 
 comes from its last message only: it ends also when another agent speaks to it, or when a
 later turn ends with other words. What the agent said itself ends also with a later turn of
 the agent above it, or when it says that it is over.
+
+A question an agent asked the agent above it, and that nobody answered, is yours and is
+not a guess: its row says so, volee never sets it aside by itself, and after 24 hours the
+row says that it has waited too long.
 
 A guess that nobody answered grows old. Where you chose that volee
 [looks after good practice](#good-practice), one older than 24 hours is set aside by
@@ -1040,7 +1045,8 @@ A mission that one agent does is one card and one line: its name, its goal, the 
 of its agent, `2 done · 1 doing · 1 next` when it has several actions, and `finished, with a result`
 when one ended. `next` counts what was asked and what is proposed, never the release of a
 version; where there is no room, only `1 next` is said. Its branch is shown once something is written, and only then is its agent
-called a worker. Every open mission has one line. While no agent of it is there (the next one starts,
+called a worker. A mission whose agent last said that it is stuck (`volee done --stuck`) says
+`! stuck`, never finished, and is not counted as finished work, until a later action is done. Every open mission has one line. While no agent of it is there (the next one starts,
 the last one left), that line stays and says so.
 
 `+` on it shows its actions, each with its number:
@@ -1602,6 +1608,15 @@ it, one line per practice: what volee does here (`does it`, `proposes`,
 `rules.lua`, `not chosen`). On the right, or under the list on a narrow screen: what
 will happen, with an example, and why. The line of the automatic merge says its limit,
 and the line of the old guessed waits what never leaves by itself.
+
+From two whole test runs that volee sees at once, the top line says `at least 2 whole
+test runs at once` and for how long: a fact, shown whatever you chose, and a floor,
+since volee counts only what the hooks of your agents say. Where you set **share the
+machine** to `look_after` by its name, the next action of a mission waits meanwhile: the
+top line says `cart: next action held 3m (12m more at most) · U lets it go`, the panel
+of an agent of that mission says it in full, and `U` lets go the one of the mission you
+are on, else the oldest. It goes on by itself when a run ends and after 15 minutes at
+most ([share](configuration.md#share)). No command of an agent is delayed or stopped.
 
 | Keys | Effect |
 | --- | --- |

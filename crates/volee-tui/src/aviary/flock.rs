@@ -147,7 +147,8 @@ impl App {
             // The agent above it has its question first: it expects an answer, so it does not
             // sleep, and nothing is asked of the person, so it does not call.
             // The quota holds it: it does not sleep, and nobody can answer for it.
-            Status::AsksAbove | Status::Quota => State::Awake,
+            // Stuck, it stopped and said so: it neither finished nor sleeps.
+            Status::AsksAbove | Status::Quota | Status::Stuck => State::Awake,
             // Nothing was said of it yet: it is not said to sleep.
             Status::Idle | Status::Waits(_) if agent.state.is_none() => State::Awake,
             // Those under it that wait call themselves. One whose session ended rests too,

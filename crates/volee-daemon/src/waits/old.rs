@@ -5,8 +5,9 @@
 //! set one aside once it is older than [`GUESSED_WAIT_OLD_MS`]; under "volee
 //! looks after it" volee sets it aside itself; under "never" nothing changes.
 //!
-//! **Only a guess.** A question volee holds or held, a permission, and what an
-//! agent said itself with `volee waits` are never judged here: [`judge`] gives
+//! **Only a guess.** A question volee holds or held, a permission, a question
+//! an agent asked the one above it, and what an agent said itself with
+//! `volee waits` are never judged here: [`judge`] gives
 //! them a refusal with its sentence, or never sees them at all.
 //!
 //! **Nothing is lost.** Setting a wait aside sends nothing and stops nobody: it
@@ -55,6 +56,8 @@ pub(crate) struct Old {
 pub(crate) enum Left {
     /// The agent said it itself.
     Declared,
+    /// It is a question it asked the agent above, which did not answer.
+    AskedAbove,
     /// It is not about its words: nobody knows where its work went on.
     Doubt,
     /// The guess is not old yet.
@@ -69,6 +72,10 @@ impl Left {
         match self {
             Self::Declared => {
                 "it said itself that it waits for you: only your word, or its own, ends that"
+            }
+            Self::AskedAbove => {
+                "it asked the agent above it, which did not answer: that is a question, not a \
+                 guess from its words, and only your word ends it"
             }
             Self::Doubt => {
                 "nobody but you knows where its work went on: that is not a guess from its words"
@@ -92,6 +99,8 @@ pub(crate) fn judge(
     let wait = agent.waits_for_person.as_ref()?;
     let left = if wait.declared {
         Some(Left::Declared)
+    } else if agent.unanswered_above.is_some() {
+        Some(Left::AskedAbove)
     } else if agent.doubt.is_some() {
         Some(Left::Doubt)
     } else if brought_back == Some(wait.since) {
@@ -160,6 +169,26 @@ pub(crate) fn brought_back(store: &LaunchStore) -> std::collections::BTreeMap<St
     store
         .with(|store| Ok(Kept::read(store).back))
         .unwrap_or_default()
+}
+
+/// Forgets the marks of the agents that left the picture long ago
+/// ([`Kept::forget_gone`]). Nothing is written when nothing goes. Blocking.
+pub(crate) fn forget_gone(store: &LaunchStore, snapshot: &Snapshot, now: i64) {
+    let shown = snapshot
+        .agents
+        .iter()
+        .map(|agent| agent.session_id.as_str());
+    let shown: std::collections::HashSet<&str> = shown.collect();
+    let done = store.with(|store| {
+        let mut kept = Kept::read(store);
+        if kept.forget_gone(&shown, now) {
+            kept.write(store, now)?;
+        }
+        Ok(())
+    });
+    if let Err(why) = done {
+        tracing::debug!(%why, "the marks of agents that left were not forgotten");
+    }
 }
 
 /// Sets `old` aside, when the agent still seems to wait for that very thing:
@@ -348,7 +377,13 @@ mod tests {
 
     #[test]
     fn every_refusal_has_its_sentence() {
-        for left in [Left::Declared, Left::Doubt, Left::Recent, Left::BroughtBack] {
+        for left in [
+            Left::Declared,
+            Left::AskedAbove,
+            Left::Doubt,
+            Left::Recent,
+            Left::BroughtBack,
+        ] {
             assert_ne!(left.says(), "");
         }
     }
@@ -391,6 +426,37 @@ mod tests {
         // What the agent says in a later turn is another wait, old in its turn.
         let later = agent(since + HOUR, false);
         assert!(judged(&later, back).unwrap().is_ok());
+    }
+
+    #[test]
+    fn a_very_old_wait_is_set_aside_once_and_stays_aside() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("volee.db")).unwrap();
+        // Older than anything volee used to keep a mark for.
+        let now = 400 * 24 * HOUR;
+        let since = now - 45 * 24 * HOUR;
+        let waits = agent(since, false);
+        let old = judge(&waits, None, now, GUESSED_WAIT_OLD_MS)
+            .unwrap()
+            .unwrap();
+        assert!(put(&store, &old, now).unwrap());
+        // The mark is there: the wait is hidden, and the next round finds it done.
+        assert_eq!(Kept::read(&store).aside.get("s1"), Some(&since));
+        assert!(!put(&store, &old, now + 60_000).unwrap());
+        // Brought back, it is left alone for good, however old it is.
+        assert_eq!(take_back(&store, "s1", now).unwrap(), Some(since));
+        let another = agent(now - 2 * HOUR, false);
+        let mut other = judge(&another, None, now + 26 * HOUR, GUESSED_WAIT_OLD_MS)
+            .unwrap()
+            .unwrap();
+        other.session = "s2".to_owned();
+        assert!(put(&store, &other, now + 26 * HOUR).unwrap());
+        let back = Kept::read(&store).back.get("s1").copied();
+        assert_eq!(back, Some(since));
+        assert_eq!(
+            judge(&waits, back, now + 26 * HOUR, GUESSED_WAIT_OLD_MS),
+            Some(Err(Left::BroughtBack))
+        );
     }
 
     #[test]

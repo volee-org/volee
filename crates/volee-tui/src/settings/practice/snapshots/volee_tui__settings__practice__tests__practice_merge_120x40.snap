@@ -27,11 +27,11 @@ expression: "screen(&mut app, width, height)"
 │     ║    old guessed waits            does it          everything │ and never work that a rule marks as        ║n ─╮ ┃
 │     ║    close a finished mission     proposes         everything │ risky.                                     ║   │ ┃
 ╰─ ? k║    an agent that is stuck       proposes         everything │                                            ║   │ ┃
-╭─ api║    the work that is left        proposes         everything │                                            ║   │ ┃
-│ ◉ pe║                                                             │                                            ║   │ ┃
-│ Wait║  NO LONGER SAID ─────────────────────────────────────────── │                                            ║───╯ ┃
-│ its ║    a heavy session              builder       refused twice │                                            ║n ─╮ ┃
-│ repo║                                                             │                                            ║   │ ┃
+╭─ api║    share the machine            proposes         everything │                                            ║   │ ┃
+│ ◉ pe║    the work that is left        proposes         everything │                                            ║   │ ┃
+│ Wait║                                                             │                                            ║───╯ ┃
+│ its ║  NO LONGER SAID ─────────────────────────────────────────── │                                            ║n ─╮ ┃
+│ repo║    a heavy session              builder       refused twice │                                            ║   │ ┃
 │ bran║                                                             │                                            ║2% │ ┃
 │ chan║                                                             │                                            ║   │ ┃
 │ miss║                                                             │                                            ║   │ ┃

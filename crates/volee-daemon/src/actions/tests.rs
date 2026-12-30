@@ -205,12 +205,12 @@ async fn one_that_left_the_list_while_its_program_runs_is_not_started_again() {
 /// The terminal an agent left ends like one that was cut (ADR 0063).
 #[test]
 fn a_session_whose_terminal_just_ended_is_not_started_again_at_once() {
-    assert!(just_ended(Some("other"), 1_000).is_some());
-    assert!(just_ended(None, 1_000).is_some());
-    assert_eq!(just_ended(Some("other"), CUT_MS), None);
-    assert_eq!(just_ended(Some("prompt_input_exit"), 1_000), None);
-    assert!(just_ended(Some("clear"), CUT_MS).is_some());
-    assert_eq!(just_ended(Some("clear"), FOLLOWED_MS), None);
+    assert!(just_ended(Some("other"), 1_000, CUT_MS).is_some());
+    assert!(just_ended(None, 1_000, CUT_MS).is_some());
+    assert_eq!(just_ended(Some("other"), CUT_MS, CUT_MS), None);
+    assert_eq!(just_ended(Some("prompt_input_exit"), 1_000, CUT_MS), None);
+    assert!(just_ended(Some("clear"), CUT_MS, CUT_MS).is_some());
+    assert_eq!(just_ended(Some("clear"), FOLLOWED_MS, CUT_MS), None);
 }
 
 /// A claim whose client said nothing for too long.

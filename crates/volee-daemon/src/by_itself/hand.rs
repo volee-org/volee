@@ -1,4 +1,4 @@
-//! The work that is left is handed over (ADR 0079, 5.15; ADR 0085).
+//! The work that is left is handed over (ADR 0079, 5.17; ADR 0085).
 //!
 //! A mission looks finished on the screen ([`finished::judge`], quiet for
 //! `close_after`), one of its agents still holds commits nothing delivered,
@@ -167,7 +167,7 @@ impl Service {
         });
     }
 
-    /// The work that is left in the missions that end (ADR 0079, 5.15).
+    /// The work that is left in the missions that end (ADR 0079, 5.17).
     pub(super) fn left_work(&self, snapshot: &Arc<Snapshot>) {
         let Some(practice) = find(HAND_OVER) else {
             return;
@@ -204,7 +204,7 @@ impl Service {
                     continue;
                 }
                 let place = Place {
-                    project: agent.repo.as_deref(),
+                    project: volee_core::practice::Project::of(agent.repo.as_deref()),
                     mission: Some(&card.name),
                 };
                 let subject = hand::subject(&agent.session_id);
