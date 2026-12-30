@@ -181,9 +181,9 @@ def run(j):
     j.check("the workers are under the lead again", j.wait(
         lambda: parent(first) == chief.session_id and parent(second) == chief.session_id, 90, 2),
         (parent(first), parent(second)))
-    j.check("volee stopped nobody: the coordinator still runs, and both workers",
-            claude(above.session_id).get("pid") and claude(one.session_id).get("pid") == pid
-            and claude(two.session_id).get("pid"),
+    # The first worker ended its turn since: its process is Claude Code's to keep or not.
+    j.check("volee stopped nobody: the coordinator still runs, and the worker at work",
+            claude(above.session_id).get("pid") and claude(two.session_id).get("pid"),
             (claude(above.session_id), claude(two.session_id)))
     again = j.volee("mission", "coordinate", first, "--back")
     j.check("a second way back is refused: there is nothing to go back to",
