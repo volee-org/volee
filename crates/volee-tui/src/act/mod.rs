@@ -395,6 +395,15 @@ impl Act {
     }
 }
 
+/// The missions closed just now, kept behind one pointer, and whether the
+/// worktrees were asked for since their close was over: only that read says
+/// what they left.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct ClosedNow {
+    pub(crate) names: Vec<String>,
+    pub(crate) asked: bool,
+}
+
 /// The state of stage 3.
 #[derive(Clone, Debug, Default)]
 // Independent facts of the screen.
@@ -442,6 +451,10 @@ pub struct Act {
     /// since that read was asked.
     reading: bool,
     again: bool,
+    /// The missions closed just now: what each left is said once the worktrees
+    /// were read after its close, never before. Boxed: the application is at
+    /// the size the lint of large arrays allows.
+    pub(crate) closed_now: Option<Box<ClosedNow>>,
     /// The groups of worktrees the person folded or unfolded.
     pub(crate) folds: BTreeMap<trees::Group, bool>,
     /// The worktrees `C` removes, until the last one is judged.
@@ -1959,8 +1972,14 @@ impl App {
                 if list_reads {
                     return None;
                 }
-                if std::mem::take(&mut self.act.again) && self.drawn(Drawer::Worktrees) {
+                // A read asked before a close says nothing of what that close left.
+                let waited = self.act.closed_now.as_ref().is_some_and(|now| now.asked);
+                if std::mem::take(&mut self.act.again) && (waited || self.drawn(Drawer::Worktrees))
+                {
                     return self.read_worktrees();
+                }
+                if waited {
+                    self.say_what_was_left();
                 }
                 return self.weigh();
             }

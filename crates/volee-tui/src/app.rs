@@ -635,7 +635,12 @@ impl App {
         let (missions, on) = (self.missions_zoomed(), self.mission_selected());
         let closed_now = self.closed_since(&snapshot);
         self.snapshot = crate::missions::facts::with_nodes(snapshot);
-        self.say_what_was_left(&closed_now);
+        // What each left is said once the worktrees are read again: not before.
+        if !closed_now.is_empty() {
+            let waiting = self.act.closed_now.get_or_insert_default();
+            waiting.names.extend(closed_now);
+            waiting.asked = false;
+        }
         // A result that is open closes with its mission.
         self.settle_entry();
         self.opinions.clone_from(&self.snapshot.opinions);
@@ -695,7 +700,8 @@ impl App {
         self.watch_asks();
         let settings = self.follow_agent_settings();
         let reads = settings.or_else(|| {
-            (moved && self.drawn(Drawer::Worktrees))
+            let waits = self.asks_what_was_left();
+            (waits || moved && self.drawn(Drawer::Worktrees))
                 .then(|| self.read_worktrees())
                 .flatten()
         });
@@ -1024,12 +1030,41 @@ impl App {
             .collect()
     }
 
-    /// Says once, when a mission is closed, who it left with work nothing proves
-    /// to be in its base, and where they are now: they leave the tree with it.
-    fn say_what_was_left(&mut self, closed: &[String]) {
-        for mission in closed {
+    /// Whether the worktrees are to be read now for what the missions closed just
+    /// now left: once, when their close is over. While it still stops agents and
+    /// tidies, a worktree it is about to remove is still there, and says nothing.
+    fn asks_what_was_left(&mut self) -> bool {
+        let Some(waiting) = self.act.closed_now.as_deref() else {
+            return false;
+        };
+        let closing = |agent: &UiAgent| {
+            agent.ended == Some(volee_proto::ui::Ended::WithItsMission)
+                && (self.left_by(agent)).is_some_and(|by| waiting.names.iter().any(|n| n == by))
+        };
+        if waiting.asked || self.snapshot.agents.iter().any(closing) {
+            return false;
+        }
+        if let Some(waiting) = self.act.closed_now.as_deref_mut() {
+            waiting.asked = true;
+        }
+        true
+    }
+
+    /// Says once, when a mission is closed, who it left and where they are now:
+    /// they leave the tree with it. Only those Worktrees has under « left by »
+    /// that mission, read after the close: an agent whose worktree the close
+    /// removed left nothing, and nothing is said of it.
+    pub(crate) fn say_what_was_left(&mut self) {
+        let closed = self.act.closed_now.take();
+        for mission in closed.iter().flat_map(|now| now.names.iter()) {
+            let stays = |agent: &&UiAgent| {
+                let group = crate::act::trees::Group::Left(mission.clone());
+                let mut rows = self.act.worktrees.rows.iter();
+                rows.any(|row| agent.cwd.starts_with(&row.path) && self.group_of(row) == group)
+            };
             let left = self.snapshot.agents.iter();
             let left = left.filter(|a| self.put_away(a) && self.left_by(a) == Some(mission));
+            let left = left.filter(stays);
             let names: Vec<String> = left.map(Self::name).collect();
             if names.is_empty() {
                 continue;
