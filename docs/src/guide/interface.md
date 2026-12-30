@@ -1155,10 +1155,10 @@ mission.
 
 `a` (always) sets this practice to "volee looks after it" for the project of the
 mission, or for that mission alone when it spans several projects or one of them is not
-known: from then on the interface, or the `volee launch` that adds the agent, starts the
-coordinator in the same go. With no interface open nothing starts, and the advice stays
-a proposal: volee's daemon starts no agent here. A project where you set this practice
-to "never" gets no advice.
+known. **In this version volee still asks**: the start of a coordinator by volee itself
+was not seen whole twice in a row with real agents, so the advice stays, your yes starts
+the coordinator, and the `volee launch` that made the mission grow says so in one line.
+A project where you set this practice to "never" gets no advice.
 
 The coordinator is started first, and your answer counts only once it started: when the
 start fails, the row says why, the advice stays as it was and nothing is set, `a`

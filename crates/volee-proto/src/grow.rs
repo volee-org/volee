@@ -154,6 +154,17 @@ pub struct GrowParams {
     pub by: Option<String>,
 }
 
+/// **The one line a trial changes.** The whole path of a coordinator started by
+/// volee itself was not seen twice in a row with real agents: until it is, a
+/// coordinator is started only on a yes, and "volee looks after it" stays an
+/// advice for this practice.
+pub const ONLY_ON_A_YES: bool = true;
+
+/// Why, in the one sentence the launch and the settings say while
+/// [`ONLY_ON_A_YES`] holds.
+pub const WHY_ONLY_ON_A_YES: &str = "volee asks before it starts a coordinator above a mission that grows, even where it \
+     looks after this: in this version that start was not yet seen whole twice in a row";
+
 /// What the daemon answers to [`MissionGrow`].
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Grown {

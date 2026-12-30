@@ -112,26 +112,25 @@ def run(j, itself=False):
             ui.screen()[:400])
 
     # ---- a second agent whose task names the same file: the advice, with the fact ----------
-    before = {s.get("sessionId") for s in j.claude_sessions(unfiltered=True)}
     # By itself, the daemon wants to know for sure who asks: the person here, since a
     # journey only names the lead in the environment and is not its process.
     two = launch(second, "go2", "--mission", first, env=j.env if itself else as_lead)
     if itself:
-        before.add(two.session_id)
-        j.say("the launch of the second worker said: " + said[second].strip()[-600:])
-        j.check("the launch that makes the mission grow says that a coordinator starts",
-                coordinator in said[second], said[second][-600:])
-    else:
-        j.check("two tasks name the same file: a coordinator is proposed, and the row says "
-                "which", ui.sees("advice:", "both name trials/notes.txt", timeout=90),
-                ui.screen()[:600])
-        ui.show("the advice in the row")
-        ui.keys("!")
-        j.check("!: the window says what the yes does",
-                ui.sees("start a fresh coordinator above them", timeout=15), ui.screen()[:900])
-        ui.show("the advice")
-        before = {s.get("sessionId") for s in j.claude_sessions(unfiltered=True)}
-        ui.keys("y")
+        j.say("the launch of the second worker said: " + said[second].strip()[-700:])
+        j.check("looked after, this version still asks: the launch says so, in one line",
+                "none was started by itself" in said[second]
+                and "volee asks before it starts a coordinator" in said[second],
+                said[second][-700:])
+    j.check("two tasks name the same file: a coordinator is proposed, and the row says "
+            "which", ui.sees("advice:", "both name trials/notes.txt", timeout=90),
+            ui.screen()[:600])
+    ui.show("the advice in the row")
+    ui.keys("!")
+    j.check("!: the window says what the yes does",
+            ui.sees("start a fresh coordinator above them", timeout=15), ui.screen()[:900])
+    ui.show("the advice")
+    before = {s.get("sessionId") for s in j.claude_sessions(unfiltered=True)}
+    ui.keys("y")
 
     # ---- the yes: the interface starts the coordinator, and nobody is stopped --------------
     def new_session():
@@ -244,9 +243,7 @@ def run(j, itself=False):
     C.show(ui, "Journal")
     j.check("the Journal has the coordinator, with the way back, and the way back",
             ui.sees("gets a fresh coordinator", timeout=30)
-            and ui.sees("is again under", timeout=30)
-            and (not itself or "by itself, as you set it" in said[second]),
-            ui.screen()[:1200])
+            and ui.sees("is again under", timeout=30), ui.screen()[:1200])
     ui.show("the Journal")
     j.check("q quits", C.quits(ui))
 

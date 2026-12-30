@@ -162,9 +162,10 @@ pub(crate) fn of(name: &str) -> Option<Words> {
              third to that of two, by what was measured on few missions. What it brings beyond \
              tokens is in no figure.",
             "A mission of one worker starts its worker under the lead. When such a mission \
-             grows, the interface or the command that launches the agent starts a fresh \
-             coordinator above them, and nobody is stopped. With no interface open nothing \
-             starts: it stays a proposal.",
+             grows, a fresh coordinator above its agents is proposed, and your yes starts it: \
+             volee asks before it starts one, even where it looks after this, since that start \
+             was not yet seen whole twice in a row. The launch that made the mission grow says \
+             so.",
             "At launch: \"one worker: start it under the lead instead? y yes  n as asked\". The \
              launch goes on as asked on any answer but yes. When a second agent joins and both \
              tasks name the same file, or one names the action of the other, or a third agent \

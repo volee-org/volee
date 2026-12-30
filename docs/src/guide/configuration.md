@@ -247,9 +247,9 @@ the interface: no agent does.
 
 Some things are never done under a general position. `short_instructions` and
 `coordinator_worth` are advice only. Set to `look_after` by its name, `coordinator_worth`
-lets the interface or the command that launches an agent into [a mission that
-grows](interface.md#a-mission-that-grows) start its coordinator in the same go; with no
-interface open nothing starts, and it stays a proposal. `close_finished` is done only
+still proposes the coordinator of [a mission that
+grows](interface.md#a-mission-that-grows) in this version, and the command that launches
+the agent says why: that start was not yet seen whole twice in a row. `close_finished` is done only
 where it is set apart by its name. For a mission in several projects the most careful of them holds (a project set to
 `never` always wins), and a mission whose projects volee cannot all name is proposed at
 most. `stuck_agent` (an agent said

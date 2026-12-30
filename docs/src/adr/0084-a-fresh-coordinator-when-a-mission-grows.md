@@ -70,6 +70,15 @@ itself (the next action of a mission, started by the daemon's own message to an 
 that exists) starts no coordinator, and the advice stays a proposal. The settings row
 says so. Nothing is hidden behind the word "itself".
 
+**In this version it is held back**, as the fresh lead of ADR 0080 is: one named value
+(`volee_proto::grow::ONLY_ON_A_YES`) keeps "volee looks after it" an advice for this
+practice. Played with real agents, the start by itself worked, and once out of three it
+did not start and said nothing: it was not seen whole twice in a row. Until it is, the
+daemon refuses the start "by the setting" with one sentence (`WHY_ONLY_ON_A_YES`), the
+launch that made the mission grow says that sentence, the advice stays, and a yes starts
+the coordinator. Any other refusal of such a start is said by the launch too, in one
+line; where the setting does not ask for a coordinator, nothing is said.
+
 The setting is asked **in the project of the mission** (ADR 0079): the projects its
 agents work in, and those of its branches. With several, the most careful position
 holds; when one of them is not known, volee never looks after it; and "always" is for
@@ -131,6 +140,10 @@ Each agent is noted when it was told, one by one, the line first and the note af
 daemon that stops in between says it again at worst, and never to nobody. An agent whose
 session comes later, because its project was being prepared, is told when it is seen.
 One that the coordinator launches is not: its brief says whom it reports to.
+
+The handover names as well an agent that was launched and whose session is not seen yet,
+with what it was asked: a coordinator may start right after the launch that made the
+mission grow.
 
 ### 6. The way back
 

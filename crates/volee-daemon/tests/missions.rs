@@ -6981,6 +6981,29 @@ async fn a_coordinator_that_never_comes_gives_the_mission_back() {
     assert!(world.advice(true).await.is_some());
 }
 
+/// In this version a coordinator is started only on a yes, even where the person
+/// set that volee looks after it: the launch that asked is told why, and the yes
+/// still starts it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn looked_after_a_coordinator_still_waits_for_a_yes_in_this_version() {
+    let world = start().await;
+    world.practice(None, Position::Propose).await;
+    world
+        .scoped(Scope::All, COORDINATOR, Position::LookAfter)
+        .await;
+    world.grown_to_two().await;
+    let said = world.grow(true).await;
+    assert!(!said.ok && !said.quiet, "{said:?}");
+    assert!(
+        said.message.contains(volee_proto::grow::WHY_ONLY_ON_A_YES),
+        "{said:?}"
+    );
+    assert!(world.mission("cart", |_| true).await.no_session);
+    // It is still proposed, and the yes starts it.
+    assert!(world.advice(true).await.is_some());
+    assert!(world.grow(false).await.ok);
+}
+
 /// The work that is left, handed over to another mission (ADR 0085).
 #[path = "missions/hand_over.rs"]
 mod hand_over;

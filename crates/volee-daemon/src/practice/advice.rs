@@ -233,7 +233,13 @@ impl Practices {
                 project,
                 mission: offer.mission.as_deref(),
             };
-            let proposed = said.stance(practice, offer.part, &place).verdict == Verdict::Propose;
+            let verdict = said.stance(practice, offer.part, &place).verdict;
+            // A coordinator above a mission that grows is started only on a yes in
+            // this version (ADR 0084): where volee looks after it, it still asks.
+            let asked = verdict == Verdict::Do
+                && volee_proto::grow::ONLY_ON_A_YES
+                && offer.does().is_some();
+            let proposed = verdict == Verdict::Propose || asked;
             // One that left the picture rests for good: the person ended it. Before
             // the first listing nobody knows who runs, and it may be at work.
             let listed = snapshot.updated_at.is_some();

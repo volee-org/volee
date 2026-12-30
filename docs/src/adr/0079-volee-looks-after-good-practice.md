@@ -461,8 +461,9 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   common are independent, and nothing is said. What volee says names the fact: "2 agents
   and no coordinator: the tasks of A and B both name `src/cart.rs`", and the yes starts a
   fresh coordinator above them, which stops nobody. Set to "volee looks after it" by its
-  name, the client that launches the agent which makes the mission grow starts it in the same go;
-  with no client open nothing starts, and it stays a proposal.
+  name, the client that launches the agent which makes the mission grow is meant to start
+  it in the same go; in this version one named value holds that back (ADR 0084, section
+  2): it stays a proposal, and the launch says why.
 
 **5.12 The automatic merge (`auto_merge`).**
 - Page: none. It is volee's own, and it existed before this decision: `auto_merge` and

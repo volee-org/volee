@@ -218,23 +218,36 @@ fn by_setting(
     projects: &place::Projects,
     name: &str,
     fact: Option<&Fact>,
-) -> Result<(), String> {
+) -> Result<(), No> {
+    // The setting does not ask for it here: nothing to tell who launched.
+    let quiet = |why: String| No { why, quiet: true };
     let Some(fact) = fact else {
-        return Err(format!(
+        return Err(quiet(format!(
             "nothing says that the works of the mission {name} depend on each other: no \
              coordinator is started"
-        ));
+        )));
     };
     let Some(practice) = volee_core::practice::find(COORDINATOR_WORTH) else {
-        return Err("this volee knows no such practice".to_owned());
+        return Err(quiet("this volee knows no such practice".to_owned()));
     };
     match stance_of(shared, practice, projects, name).verdict {
+        // The person asked for it, and this version does not do it: that is said.
+        Verdict::Do if volee_proto::grow::ONLY_ON_A_YES => Err(No {
+            why: format!(
+                "{}: {}. It is proposed, and a yes starts it",
+                fact.says(),
+                volee_proto::grow::WHY_ONLY_ON_A_YES
+            ),
+            quiet: false,
+        }),
         Verdict::Do => Ok(()),
-        Verdict::Propose => Err(format!(
+        Verdict::Propose => Err(quiet(format!(
             "{}: a coordinator above them is proposed to the person, and none is started here",
             fact.says()
+        ))),
+        Verdict::Nothing => Err(quiet(
+            "the person's setting says nothing is proposed here".to_owned(),
         )),
-        Verdict::Nothing => Err("the person's setting says nothing is proposed here".to_owned()),
     }
 }
 
@@ -345,8 +358,7 @@ fn begin(
             &place::projects(record, snapshot),
             &name,
             fact.as_ref(),
-        )
-        .map_err(|why| No { why, quiet: true })?;
+        )?;
     }
     let by = asker(snapshot, caller);
     let volee = crate::reports::program();
