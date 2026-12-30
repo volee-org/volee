@@ -144,6 +144,9 @@ pub struct Config {
     pub prepare: Prepare,
     /// When the interface says that a disk is nearly full.
     pub disk: Disk,
+    /// The machine agents share: from how many whole test runs the next action
+    /// of a mission waits, and who goes first (ADR 0079, 5.16).
+    pub share: Share,
     /// What the person lets their lead do for them (ADR 0031).
     pub lead: Lead,
     /// The person's editors, the first one first. When empty, the editors of
@@ -407,6 +410,40 @@ impl Default for Disk {
     fn default() -> Self {
         Self { warn_below: 20 }
     }
+}
+
+/// The machine agents share (ADR 0079, 5.16). It is read only where the
+/// practice `share_machine` holds something.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Share {
+    /// From how many whole test runs seen at once the next action of a mission
+    /// waits; 0 holds nothing.
+    pub at_once: u32,
+    /// Who goes first when a run ends.
+    pub first: First,
+}
+
+impl Default for Share {
+    fn default() -> Self {
+        Self {
+            at_once: 2,
+            first: First::Nobody,
+        }
+    }
+}
+
+/// Who goes first among the next actions that wait.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum First {
+    /// Nobody: all of them go on together.
+    #[default]
+    Nobody,
+    /// The person says who, with a key.
+    ByHand,
+    /// The mission with the fewest actions left.
+    Nearest,
 }
 
 /// What the person lets a lead do in their place (ADR 0031). Nothing, unless

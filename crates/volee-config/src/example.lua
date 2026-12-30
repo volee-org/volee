@@ -112,6 +112,16 @@ return {
     -- warn_below = 20,
   },
 
+  share = {
+    -- Only where the practice "share the machine" holds something (settings,
+    -- good practice). volee counts the whole test runs its hooks hear: at least
+    -- that many run. It delays no command: only the next action of a mission.
+    -- at_once = 2,         -- from how many runs a next action waits; 0 = never
+    -- first = "nobody",    -- "nobody": all go on together when a run ends;
+                            -- "by_hand": you say who, with H;
+                            -- "nearest": the mission with the fewest actions left
+  },
+
   lead = {
     -- true: the lead above an agent may answer, in your place, a question
     -- that agent asks you with its question tool, at any depth. Its yes then

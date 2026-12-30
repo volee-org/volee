@@ -91,6 +91,9 @@ pub(crate) struct Shared {
     /// What volee does of good practice by itself (ADR 0079): what every
     /// automatism asks before it does or says anything unasked.
     pub(crate) practice: Arc<crate::practice::Practices>,
+    /// The whole test runs seen at once, and the next actions that wait for
+    /// them (ADR 0079, 5.16).
+    pub(crate) share: Arc<crate::share::Share>,
     /// Whether the lead may answer for the person, read live.
     pub(crate) delegation: Arc<crate::delegation::Setting>,
     /// Where fix requests are delivered and confirmed.
@@ -201,8 +204,12 @@ impl Daemon {
             Box::new(move || listed.info(None).auto_merge_repos),
             Some(volee_store::Store::open(&config.paths.database())?),
         ));
+        let share = crate::share::Values::read(&config.evidence.settings.share, |name| {
+            std::env::var(name).ok()
+        });
         let shared = Arc::new(Shared {
             practice,
+            share: Arc::new(crate::share::Share::new(share)),
             started_at: config.clock.now(),
             clock: config.clock,
             questions,
@@ -686,6 +693,7 @@ fn spawn_post(
                     halves: std::sync::Mutex::default(),
                     preparations: shared.preparations.get().cloned(),
                     unseen: std::sync::Mutex::default(),
+                    share: Arc::clone(&shared.share),
                 },
                 stop.clone(),
             ));

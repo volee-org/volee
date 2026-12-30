@@ -51,6 +51,7 @@ pub mod reread;
 pub mod roles;
 pub mod rpc;
 pub mod settings;
+pub mod share;
 pub mod trees;
 pub mod tune;
 pub mod ui;

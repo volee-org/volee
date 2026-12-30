@@ -32,6 +32,7 @@ use crate::support::blocking;
 use crate::waits::old::{self, GUESSED_WAIT_OLD_MS, Old};
 
 mod close;
+mod share;
 
 /// How often the facts are looked at when nothing changes: time alone makes a
 /// wait old.
@@ -87,6 +88,8 @@ pub(crate) struct Service {
     closes: Mutex<close::Closes>,
     /// The agents whose old wait is offered as an advice, by session.
     offered: Mutex<HashSet<String>>,
+    /// The missions whose next action among many runs is offered as an advice.
+    sharing: Mutex<HashSet<String>>,
 }
 
 /// Looks after what the person chose, until `stop`.
@@ -106,6 +109,7 @@ pub(crate) async fn watch(
         program: std::env::current_exe().ok(),
         closes: Mutex::default(),
         offered: Mutex::default(),
+        sharing: Mutex::default(),
     });
     loop {
         let round = Arc::clone(&service);
@@ -148,6 +152,7 @@ impl Service {
         };
         self.old_waits(&snapshot);
         self.finished_missions(&snapshot);
+        self.shared_machine(&snapshot);
     }
 
     /// The guessed waits that grew old (ADR 0079, 5.13).

@@ -350,6 +350,8 @@ pub(crate) struct Keeper {
     pub(crate) halves: std::sync::Mutex<super::Halves>,
     pub(crate) preparations: Option<Arc<crate::prepare::Preparations>>,
     pub(crate) unseen: std::sync::Mutex<Unseen>,
+    /// What holds a next action while the machine is shared (ADR 0079, 5.16).
+    pub(crate) share: Arc<crate::share::Share>,
 }
 
 /// Leaves a message of volee's for `session`, once for its key.
@@ -488,6 +490,16 @@ impl Keeper {
                     let since = *before.get(&key).unwrap_or(&now);
                     if now - since < STARTS_MS {
                         unseen.insert(key, since);
+                        continue;
+                    }
+                }
+                if matches!(&need, Need::Hand(_)) {
+                    // It waits where it is, as it would for an agent that works.
+                    let (held, said) = self.share.holds(mission, id, now);
+                    if let (Some(said), Some(of)) = (said, of) {
+                        self.post.note_action(of, &said);
+                    }
+                    if held {
                         continue;
                     }
                 }

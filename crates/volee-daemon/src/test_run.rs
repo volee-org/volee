@@ -21,6 +21,9 @@ pub(crate) struct TestRun {
     pub(crate) all: Option<String>,
     /// They are all of them.
     pub(crate) whole: bool,
+    /// The line names a launcher of all of them, whatever else it does: a pipe
+    /// or a redirection hides their result, not that they run.
+    pub(crate) every: bool,
     /// Cargo was not told to test every package: where the root of a workspace is
     /// a package, it tests that one alone.
     pub(crate) one_package: bool,
@@ -280,6 +283,7 @@ pub(crate) fn of(line: &str) -> Option<TestRun> {
         // `make` ends the same when it has no such target.
         tells_failure: plain && told && !others && all.as_deref() != Some("make test"),
         whole: plain && told && whole,
+        every: told && whole,
         one_package,
         all,
         folder: plain.then_some(folder),

@@ -127,6 +127,10 @@ pub const CLOSE_FINISHED: &str = "close_finished";
 /// proposed, with what was learnt.
 pub const STUCK_AGENT: &str = "stuck_agent";
 
+/// The machine agents share: whole test runs at once, and the disk. The next
+/// action of a mission waits while they are too many.
+pub const SHARE_MACHINE: &str = "share_machine";
+
 /// Every practice, in the order of ADR 0079, section 5.
 pub const PRACTICES: &[Practice] = &[
     practice(HEAVY_SESSION, Class::OnByDefault, true),
@@ -144,6 +148,7 @@ pub const PRACTICES: &[Practice] = &[
     practice(OLD_GUESSED_WAITS, Class::OnByDefault, false),
     practice(CLOSE_FINISHED, Class::Advised, true),
     practice(STUCK_AGENT, Class::Advised, true),
+    practice(SHARE_MACHINE, Class::Advised, true),
 ];
 
 /// The practice named `name`.
