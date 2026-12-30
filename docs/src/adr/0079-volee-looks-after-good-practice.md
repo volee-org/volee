@@ -663,7 +663,16 @@ by this record: they are named so that the trial can try them.
 - A hold ends by itself: when the runs are fewer than the value, when they cannot be
   counted, when the daemon starts again (a hold lives in memory, and no store keeps
   it), when the setting no longer asks for it, and after `hold_max` whatever runs. An
-  action that went on is not held a second time.
+  action that went on is not held a second time. All of it is judged where a hold is
+  read, by the daemon as it gives the next action and each time it builds what the
+  interfaces show, not by the round that writes the Journal, which may come minutes
+  later: the Journal line can be late, the action and the top line are not.
+- A run whose end volee never saw (a call cut short, a hook lost while the daemon was
+  down) stays counted. No value says how long the tests of a project may take, so none
+  is given to forget a run. What is bounded is its cost: a mission one action of which
+  waited to `hold_max` is not held again until the runs seen go under the value or can
+  no longer be counted. Such a run costs a mission one wait, not one for each action;
+  the top line still counts it, and says since when.
 - Never touched: an action the person started themselves, an agent that waits for the
   person, a question or a permission (the hold only ever applies to an action that would
   go to an agent that rests, ADR 0065), and any command. A held action is not said
@@ -673,9 +682,12 @@ by this record: they are named so that the trial can try them.
   by itself before `hold_max`, and the person says who with `U`; `nearest` lets the
   mission with the fewest actions left go first, then one more a minute. "Nearest to
   the end" is a rule of thumb, counted in actions, not a measure of what is left.
+  `share.at_once` and `share.first` are read again whenever the file changes, as the
+  position is: no restart of the daemon.
 - The setting decides. `never`: nothing is held or advised. `propose`: when a mission
   starts its next action among that many runs, an advice whose yes holds the next
-  actions of that mission while the runs are that many. `look_after`, set apart by its
+  actions of that mission while the runs are that many: that yes ends with them, when
+  they are fewer or can no longer be counted. `look_after`, set apart by its
   name: the hold, as above. A general position never holds: under it, it is proposed.
 - The brief of a worker says, at every position: test only what you touch as you work,
   and run all the tests once, when all is committed. It treats the cause, since the

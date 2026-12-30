@@ -350,6 +350,10 @@ how many, for everybody.
 | `at_once` | `2` | From how many whole test runs seen at once the next action of a mission waits. `0` holds nothing. |
 | `first` | `"nobody"` | Who goes first when a run ends. `"nobody"`: every held action goes on together. `"by_hand"`: none goes by itself, you say who with `U`. `"nearest"`: the mission with the fewest actions left, then one more a minute; a rule of thumb, not a measure. |
 
+Both are read again when you save the file: the daemon is not started again. A mission
+whose action waited the whole 15 minutes is not held again while the same runs go on:
+a run volee never saw end costs it one wait, not one for each action.
+
 Only the next action of a mission waits, where an agent rests: no command is delayed,
 refused or stopped. A hold lasts 15 minutes at most, ends by itself when a run ends, when
 the runs cannot be counted and when the daemon starts again, and `U` lets it go. An action

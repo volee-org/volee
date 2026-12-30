@@ -205,8 +205,8 @@ fn no_hold_outlives_its_bound_while_the_runs_stay() {
     assert_eq!(missions(&gone), [("cart", Why::Bound)]);
     // Still three runs: the same action is not held a second time.
     assert_eq!(state.keep(&all, "cart", 1, late + 1), Keep::Go);
-    // Another action of it is, for its own fifteen minutes.
-    assert_eq!(state.keep(&all, "cart", 2, late + 1), Keep::New(3));
+    // Nor another one of that mission, among the same runs.
+    assert_eq!(state.keep(&all, "cart", 2, late + 1), Keep::Go);
 }
 
 #[test]
@@ -243,12 +243,12 @@ fn a_yes_holds_the_mission_while_the_runs_are_that_many() {
     let share = Share::new(values(First::Nobody));
     assert!(share.say_yes("cart").is_err(), "nothing runs");
     share.state().look(Some(2), NOW);
-    share.state().keep(&share.values, "cart", 1, NOW);
+    share.state().keep(&share.values(), "cart", 1, NOW);
     assert_eq!(share.passing(), [("cart".to_owned(), 2, NOW)]);
     assert!(share.say_yes("cart").unwrap().contains("15 min at most"));
     assert_eq!(share.passing(), []);
     assert_eq!(
-        share.state().keep(&share.values, "cart", 2, NOW),
+        share.state().keep(&share.values(), "cart", 2, NOW),
         Keep::New(2)
     );
     // The runs end: the action goes on, and the yes is over.
@@ -256,7 +256,9 @@ fn a_yes_holds_the_mission_while_the_runs_are_that_many() {
     assert_eq!(share.release(NOW + MIN).len(), 1);
     share.state().look(Some(2), NOW + 2 * MIN);
     assert_eq!(
-        share.state().keep(&share.values, "cart", 3, NOW + 2 * MIN),
+        share
+            .state()
+            .keep(&share.values(), "cart", 3, NOW + 2 * MIN),
         Keep::Go
     );
 }
@@ -316,4 +318,104 @@ fn a_trial_lowers_the_longest_hold_and_never_raises_it() {
 fn a_duration_is_said_in_minutes_or_seconds() {
     assert_eq!(lasted(HOLD_MAX_MS), "15 min");
     assert_eq!(lasted(40_000), "40 s");
+}
+
+const WHOLE: &str = "cargo test --workspace";
+
+/// A daemon that holds for `cart`, with the runs of `commands` in its picture.
+fn holding(commands: &[&str]) -> (Share, LaunchRecord) {
+    let share = Share::new(Values::default());
+    share.choose(["cart".to_owned()].into(), HashMap::new());
+    let runners = commands.iter().map(|command| agent(&[command])).collect();
+    share.look(&picture(runners), NOW);
+    let action = |id: u32| Action {
+        id,
+        goal: "ship the cart".to_owned(),
+        ..Action::default()
+    };
+    let mission = LaunchRecord {
+        mission: Some("cart".to_owned()),
+        actions: vec![action(1), action(2), action(3)],
+        ..LaunchRecord::default()
+    };
+    (share, mission)
+}
+
+/// The round that writes the Journal may come minutes late: the keeper and
+/// the picture read the bound themselves.
+#[test]
+fn the_keeper_and_the_picture_judge_the_bound_with_no_other_round() {
+    let (share, mission) = holding(&[WHOLE, WHOLE]);
+    assert!(share.holds(&mission, 1, NOW).0);
+    assert!(share.holds(&mission, 1, NOW + HOLD_MAX_MS - 1).0);
+    assert_eq!(share.holds(&mission, 1, NOW + HOLD_MAX_MS), (false, None));
+    // The Journal still gets its line, once.
+    let said = share.release(NOW + HOLD_MAX_MS + MIN);
+    assert_eq!(said.len(), 1);
+    assert!(said[0].1.contains("15 min"), "{}", said[0].1);
+    assert_eq!(share.release(NOW + HOLD_MAX_MS + MIN), []);
+
+    let (share, mission) = holding(&[WHOLE, WHOLE]);
+    assert!(share.holds(&mission, 1, NOW).0);
+    let runners = vec![agent(&[WHOLE]), agent(&[WHOLE])];
+    let shown = share.look(&picture(runners), NOW + HOLD_MAX_MS).unwrap();
+    assert_eq!(shown.held, [], "no hold is shown past its bound");
+}
+
+#[test]
+fn the_keeper_lets_it_go_as_soon_as_a_picture_counts_fewer_runs() {
+    let (share, mission) = holding(&[WHOLE, WHOLE]);
+    assert!(share.holds(&mission, 1, NOW).0);
+    assert_eq!(share.look(&picture(vec![agent(&[WHOLE])]), NOW + MIN), None);
+    assert_eq!(share.holds(&mission, 1, NOW + MIN), (false, None));
+    assert_eq!(share.release(NOW + 5 * MIN).len(), 1);
+}
+
+/// A run whose end volee never saw is counted for ever: it costs a mission
+/// one hold, not one for each of its actions.
+#[test]
+fn a_mission_held_to_the_bound_is_not_held_again_by_the_same_runs() {
+    let all = values(First::Nobody);
+    let mut state = state(3, &["cart", "blog"]);
+    state.keep(&all, "cart", 1, NOW);
+    let late = NOW + HOLD_MAX_MS;
+    assert_eq!(missions(&state.release(&all, late)), [("cart", Why::Bound)]);
+    assert_eq!(state.keep(&all, "cart", 2, late + 1), Keep::Go);
+    // Another mission has its own wait.
+    assert_eq!(state.keep(&all, "blog", 1, late + 1), Keep::New(3));
+    // Fewer runs, then as many again: other runs, another wait.
+    state.look(Some(0), late + MIN);
+    state.release(&all, late + MIN);
+    state.look(Some(3), late + 2 * MIN);
+    assert_eq!(state.keep(&all, "cart", 3, late + 2 * MIN), Keep::New(3));
+}
+
+#[test]
+fn a_yes_is_over_when_the_runs_cannot_be_counted() {
+    let all = values(First::Nobody);
+    let share = Share::new(all);
+    share.state().look(Some(2), NOW);
+    share.state().keep(&all, "cart", 1, NOW);
+    share.say_yes("cart").unwrap();
+    assert_eq!(share.state().keep(&all, "cart", 2, NOW), Keep::New(2));
+    share.state().look(None, NOW + MIN);
+    assert_eq!(share.release(NOW + MIN).len(), 1);
+    share.state().look(Some(2), NOW + 2 * MIN);
+    assert_eq!(
+        share.state().keep(&all, "cart", 3, NOW + 2 * MIN),
+        Keep::Go,
+        "the yes was for the runs of then"
+    );
+}
+
+#[test]
+fn the_values_follow_the_setting_with_no_restart() {
+    let (share, mission) = holding(&[WHOLE, WHOLE]);
+    share.set(volee_config::Share {
+        at_once: 3,
+        first: volee_config::First::ByHand,
+    });
+    assert_eq!(share.holds(&mission, 1, NOW), (false, None));
+    share.set(volee_config::Share::default());
+    assert!(share.holds(&mission, 2, NOW).0);
 }

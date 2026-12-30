@@ -22,6 +22,10 @@ impl Service {
         };
         let share = &self.shared.share;
         let practices = &self.shared.practice;
+        // Read at each look, as the position is: no restart for a new value.
+        if let Some(said) = practices.share() {
+            share.set(said);
+        }
         let (mut chosen, mut proposed) = (HashSet::new(), HashMap::new());
         let mut left = HashMap::new();
         for card in snapshot.missions.iter().filter(|c| c.closed_on.is_none()) {
@@ -69,7 +73,7 @@ impl Service {
 
     fn hold_offer(&self, mission: &str, project: Option<&str>, runs: u32, since: i64) -> Offer {
         let (shared, name) = (Arc::clone(&self.shared), mission.to_owned());
-        let most = lasted(shared.share.values.hold_max_ms);
+        let most = lasted(shared.share.values().hold_max_ms);
         Offer {
             practice: SHARE_MACHINE,
             part: Part::Act,
