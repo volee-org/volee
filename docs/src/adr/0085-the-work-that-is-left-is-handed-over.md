@@ -1,0 +1,116 @@
+# 0085. The work that is left goes to another mission with its agent
+
+- Status: Proposed. One practice of [0079](0079-volee-looks-after-good-practice.md)
+  (5.15, `hand_over`). Rests on [0050](0050-a-mission-has-one-branch.md) (one branch per
+  mission, moved forward only by a delivery), [0061](0061-missions-are-lists-of-actions.md)
+  (a mission is a list of actions) and [0006](0006-evidence-before-destruction.md).
+  Adds no proof to what closing a mission may delete ([0035](0035-closing-a-mission-tidies.md)).
+- Date: 2026-12-30
+
+## Context
+
+A mission ends, or is about to be closed, while one of its agents still holds work that
+was not delivered: commits on its work branch that the branch of the mission does not
+have, or a branch of the mission that is not in its base. Often another mission that is
+still open is where that work belongs: the next version, the mission that took over the
+subject.
+
+Until now the person had three ways, all by hand: keep the first mission open for those
+commits, cherry-pick them elsewhere, or close and leave the worktree behind. Linking the
+agent to the other mission (`volee link`) did not do it: its launch stayed of the first
+mission, so closing that one closed the launch of the agent, kept its worktree in the
+plan of the close, and `volee deliver` went on delivering into the branch that ends.
+
+Two things must not happen: commits that move without anybody seeing it, and work that
+is deleted because a mission closed.
+
+## Decision
+
+**The agent goes, with what it holds. No commit moves.**
+
+1. **What is handed over.** A worker (never a lead or a coordinator) of an open mission,
+   at rest, with no question, no wait and no action of its mission still in its hands,
+   that holds at least one commit its mission did not get. Counted with git only
+   (`rev-list`), and never from the words of an agent.
+2. **What volee writes.** One record, in place: the launch of the agent says the other
+   mission, the agent above it there, and that its own worktree delivers there; it keeps
+   a mark of what it was (mission, parent, seat, objective, tip, number of commits, who
+   asked, when). One action is added to the other mission, `Deliver what <agent> left of
+   <mission>`, already in the hands of that agent, so that no letter takes it there.
+3. **What the agent reads.** One text, once, at its next step, as every notice volee
+   keeps aside for an agent: not a wake. It says what changed, that nothing was moved,
+   and how its commits get there: `git merge mission/<other>` in its worktree (never a
+   rebase, which would write again commits that may be those of a whole branch), the
+   tests, then the ordinary `volee deliver`, a fast-forward of ADR 0050. A refusal of a
+   delivery says the same to an agent that was handed over.
+4. **What volee never does here.** It writes no commit, rebases, merges and pushes
+   nothing, moves no branch, stops, starts and wakes nobody, closes no mission, and
+   reaches no other repository. Nothing is deleted, and the hand over is no proof that
+   work is elsewhere: closing the first mission still asks git, as before.
+5. **The way back.** `volee mission handover <agent> --back` puts the record back from
+   its mark, drops the action it was given unless it is done, and tells the agent once.
+   Nothing is undone in git, since nothing was done there. It is refused when the first
+   mission was closed since.
+
+**Which mission.** Only an open mission with a branch in the same repository. It is
+*sure* by one of two facts: its branch already holds commits of that work that the base
+lacks, or an action there that **the person** asked names the first mission. An action
+a lead or an agent asked that names it is a hint: the mission is a *candidate*, and so
+is the only other open mission of the repository. Two sure missions, or several
+candidates, are named and none is chosen.
+
+**Who may.** The person, or a lead above both missions, by `volee mission handover
+<agent> [<mission>]` (`--dry-run` says what would be done). The agent itself may not.
+
+**The setting** (`hand_over`, class advised, read when a mission is finished as
+`close_finished` judges it, before that close):
+
+- `never`: nothing is said. The mission stays open with that work.
+- `propose`: an advice of ADR 0079 (section 4) names the agent, what it holds, the
+  mission and why that one. Its yes hands over as the command does, judged again.
+- `look_after`, set apart by its name: volee hands over by itself only when exactly one
+  mission is sure, everything is committed, the work is on a remote, and bringing the
+  other branch in conflicts nowhere. Any other case is written once in the Journal with
+  the reason and the command, and nothing is done. A general `look_after` proposes.
+
+Under the command and the advice, work that is only on this machine and a merge that
+conflicts are said, not refused: the person decides with them in front of them.
+
+**The agent that sits in the folder of its mission.** The first agent of a mission
+works in the worktree of the mission itself, on its branch. Handed over, it stays
+there, and what it delivers is that whole branch. The first mission then stays open,
+and the advice says so: its folder is where that agent works, and closing it is the
+person's. That folder is given to nobody else while the agent is there.
+
+**The close of a finished mission** (5.14) is unchanged and reads the same facts: the
+mission the agent joined is not finished while its action there is not done, so nobody
+stops it; the mission it left has it no more among the agents a close stops.
+
+## Consequences
+
+- The person gets one line in the Journal for each hand over, with what was left, why
+  that mission and the command that takes it back.
+- The agent is not woken: it starts its action at its next turn. Somebody who wants it
+  now writes to it. volee does not, because a wake is a cost nobody asked for.
+- An agent whose launch names another mission than the folder it sits in is a new
+  state. `volee deliver` already delivered into the mission of the record; the folder of
+  a mission is now also held by the agent that was handed over from it.
+- One agent alone and no mission: nothing applies, nothing is said. Two projects: each
+  is read alone, and nothing crosses.
+- The text the agent reads is one more thing volee writes to an agent. It is bounded as
+  the others: once, at its next step, never a wake, and it says that it is not a request
+  of the person.
+
+## Alternatives considered
+
+- **Cherry-pick or rebase the commits onto the other branch.** It writes commits again,
+  under volee's hand, and loses the link with what was reviewed. Rejected: no silent
+  move of commits.
+- **Merge the first branch into the other by volee.** A merge is the person's, or a
+  lead's they asked (ADR 0036), and a conflict needs somebody who knows the code.
+- **Link the agent to the other mission** (`volee link`). The launch stays of the first
+  mission: its close takes the agent with it.
+- **Start a fresh agent in the other mission with the branch.** It pays a new context
+  to deliver commits somebody else wrote, and leaves the first agent with nothing.
+- **Do it at the close, without a setting.** It would impose one way of working. It is
+  a choice among three, turned off alone.
