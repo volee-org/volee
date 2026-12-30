@@ -175,7 +175,9 @@ impl App {
             )
         };
         let all = self.snapshot.agents.iter();
-        all.filter(|agent| super::facts::works_for(agent, card))
+        // A fresh agent takes it: none that is there could.
+        all.filter(|_| !action.fresh)
+            .filter(|agent| super::facts::works_for(agent, card))
             .filter(|agent| agent.alive && agent.ended.is_none() && rests(agent))
             .filter(|agent| !holds(agent) && fits(agent))
             .collect()
@@ -193,7 +195,16 @@ impl App {
             (or(&action.model), or(&action.effort))
         });
         let words = action.words.as_deref().unwrap_or(&action.goal);
-        self.doer(card, words, chosen.or(named.as_ref()), chosen.is_some())
+        let doer = self.doer(card, words, chosen.or(named.as_ref()), chosen.is_some());
+        if action.fresh && !doer.new {
+            // What an agent was stuck on never goes to one that was there.
+            return Doer {
+                new: true,
+                why: Some("takes over what was stuck"),
+                ..doer
+            };
+        }
+        doer
     }
 
     /// Who does the release of a version: the agent there, whatever the words of

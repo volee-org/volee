@@ -1827,3 +1827,40 @@ fn a_mission_where_somebody_works_is_not_said_finished() {
     assert_eq!(app.status(node), Status::Finished);
     assert_eq!(app.words(node, Status::Finished), "finished");
 }
+
+#[test]
+fn a_stuck_action_is_said_so_and_what_takes_it_over_goes_to_a_fresh_agent() {
+    let mut app = app("login-times");
+    let mut next = app.snapshot.clone();
+    let card = next.missions.iter_mut().find(|m| m.name == "login-times");
+    let card = card.expect("the fixture has it");
+    let newest = (card.actions.iter_mut())
+        .filter(|a| a.state == Step::Done)
+        .max_by_key(|a| a.done_at)
+        .expect("one is done");
+    newest.stuck = true;
+    newest.result = Some("Tried to cache the query twice.\nSaw the same 2 s.".to_owned());
+    let (stuck, mut fresh) = (newest.id, 0);
+    for action in &mut card.actions {
+        if action.state == Step::Next && action.origin == Origin::Proposed {
+            action.fresh = true;
+            fresh += 1;
+        }
+    }
+    assert!(fresh > 0, "the fixture proposes a step");
+    app.take(next);
+    key(&mut app, KeyCode::Char('o'));
+    let shown = screen(&mut app, 190, 50);
+    assert!(shown.contains("takes over what was stuck"), "{shown}");
+    assert!(!shown.contains("same agent"), "{shown}");
+    key(&mut app, KeyCode::Esc);
+    press(&mut app, "+");
+    for (width, height) in SIZES {
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains(&format!("! {stuck}  ")), "{width}: {shown}");
+        assert!(
+            shown.contains("stuck: its agent stopped after two tries"),
+            "{width}: {shown}"
+        );
+    }
+}
