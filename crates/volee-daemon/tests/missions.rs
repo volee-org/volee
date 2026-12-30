@@ -6652,3 +6652,7 @@ async fn a_coordinator_is_proposed_in_the_project_of_the_mission_and_nowhere_it_
     );
     assert!(world.mission("cart", |_| true).await.no_session);
 }
+
+/// The work that is left, handed over to another mission (ADR 0085).
+#[path = "missions/hand_over.rs"]
+mod hand_over;

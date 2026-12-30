@@ -740,6 +740,27 @@ by this record: they are named so that the trial can try them.
   may try again in a loop. And either would hold what is not volee's own.
 - What is not promised: that anything goes faster. This spares the disk and sets an
   order. The minutes are in the tests themselves and in running fewer whole runs.
+
+**5.17 The work that is left is handed over (`hand_over`).**
+- Page: none of Claude Code's: it is volee's own, as missions are. The practice is that
+  work which is not delivered is never left behind a mission that ends, and never moved
+  without its author.
+- Fact: git, and what volee stores. A mission is finished (5.14) and a worker of it, at
+  rest, holds commits that its mission did not get; another open mission of the same
+  repository can take them. That mission is sure by a fact (its branch already has part
+  of that work, or an action the person asked there names the first mission), or only a
+  candidate (an action an agent asked names it, or it is the only other one).
+- Lever ([ADR 0085](0085-the-work-that-is-left-is-handed-over.md)): the agent becomes a
+  worker of the other mission, with one action there to deliver what it holds, and reads
+  that once at its next step. No commit moves: it merges the other branch into its own
+  and delivers with `volee deliver`. Nobody is woken, stopped or started, nothing is
+  deleted, and `volee mission handover <agent> --back` takes it back.
+- The setting decides, and its three positions are the three choices: `never` keeps the
+  mission open with that work; `propose` asks, with an advice of section 4 that names
+  the agent, the commits, the mission and why that one; `look_after`, set apart by its
+  name, hands over by itself only the clean case (one sure mission, everything committed
+  and pushed, a merge that conflicts nowhere) and writes any other in the Journal with
+  the reason and the command. A general `look_after` proposes.
 - Class: **advised**.
 
 ### 6. What is left to Claude Code, and what only volee sees
@@ -776,6 +797,7 @@ to a fresh one; the briefs volee itself adds; and every session nobody is lookin
 | 5.12 two settings (proposed) | no | Claude Code only: its setting names |
 | 5.15 an agent that is stuck | yes | volee's own: the agent says it with a command |
 | 5.16 the machine agents share | yes | hooks for Claude Code (a `Bash` call with no end yet); the hold is volee's own |
+| 5.17 the work that is left | yes | volee's own and git |
 
 Each agent module (ADR 0022) says which facts it can give. A program that gives no measure
 gets no advice: volee does not guess a size from a word count, nor a quota from a clock.

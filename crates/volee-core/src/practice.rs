@@ -130,6 +130,9 @@ pub const STUCK_AGENT: &str = "stuck_agent";
 /// The machine agents share: whole test runs at once, and the disk. The next
 /// action of a mission waits while they are too many.
 pub const SHARE_MACHINE: &str = "share_machine";
+/// The work an agent still holds when its mission ends goes to another mission,
+/// with the agent.
+pub const HAND_OVER: &str = "hand_over";
 
 /// Every practice, in the order of ADR 0079, section 5.
 pub const PRACTICES: &[Practice] = &[
@@ -149,6 +152,7 @@ pub const PRACTICES: &[Practice] = &[
     practice(CLOSE_FINISHED, Class::Advised, true),
     practice(STUCK_AGENT, Class::Advised, true),
     practice(SHARE_MACHINE, Class::Advised, true),
+    practice(HAND_OVER, Class::Advised, true),
 ];
 
 /// The practice named `name`.

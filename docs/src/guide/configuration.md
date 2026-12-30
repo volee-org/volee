@@ -236,8 +236,8 @@ The narrowest wins: a mission, then its project, then everything. A practice set
 its name wins over the position of a scope, even a narrower one; between two that name
 it, the narrowest wins. The names are `heavy_session`, `model_by_task`, `quiet_reports`,
 `check_in_brief`, `agents_at_once`, `short_instructions`, `coordinator_worth`,
-`quota_stop`, `auto_merge`, `old_guessed_waits`, `close_finished`, `stuck_agent` and
-`share_machine`.
+`quota_stop`, `auto_merge`, `old_guessed_waits`, `close_finished`, `stuck_agent`,
+`share_machine` and `hand_over`.
 `same_file` and `long_wait` protect the work and
 `right_window` is a display: no position turns them off.
 
@@ -255,7 +255,10 @@ where it is set apart by its name. For a mission in several projects the most ca
 most. `stuck_agent` (an agent said
 [`volee done --stuck`](cli.md)) adds its proposed action without an advice only where it
 is set apart by its name; it never starts or stops anybody. `share_machine` holds the next
-action of a mission only where it is set apart by its name ([share](#share)). `auto_merge` is done only where it is set apart by
+action of a mission only where it is set apart by its name ([share](#share)). `hand_over`
+([the work that is left](interface.md#the-work-that-is-left)) hands an agent over to
+another mission by itself only where it is set apart by its name, and then only the clean
+case; it never moves a commit. `auto_merge` is done only where it is set apart by
 its name, or in a repository that `auto_merge_repos` of your
 [rules](../reference/rules.md) lists, and with every limit of
 [the automatic merge](decisions.md). Whatever you choose, volee never deletes work,
