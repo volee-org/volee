@@ -245,7 +245,7 @@ def run(j, itself=False):
     j.check("the Journal has the coordinator, with the way back, and the way back",
             ui.sees("gets a fresh coordinator", timeout=30)
             and ui.sees("is again under", timeout=30)
-            and (not itself or ui.sees("by itself, as you set it", timeout=10)),
+            and (not itself or "by itself, as you set it" in said[second]),
             ui.screen()[:1200])
     ui.show("the Journal")
     j.check("q quits", C.quits(ui))

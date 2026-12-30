@@ -177,7 +177,31 @@ pub(crate) fn text(
             );
         }
     }
-    if agents.is_empty() {
+    // One that was just launched: the coordinator may start before volee sees it.
+    let seen = |launch: &&LaunchRecord| {
+        agents
+            .iter()
+            .any(|a| a.launch.as_deref() == Some(&launch.id))
+    };
+    let coming = launches.iter().filter(|launch| {
+        launch.kind == Place::Worker
+            && launch.mission.as_deref() == Some(name)
+            && launch.done_at.is_none()
+            && !seen(launch)
+    });
+    let mut none = agents.is_empty();
+    for launch in coming {
+        none = false;
+        let _ = writeln!(
+            out,
+            "- {} (launched, its session is not seen yet)",
+            launch.name
+        );
+        if let Some(task) = launch.task.as_deref() {
+            let _ = writeln!(out, "  It was asked: {}", quoted(task));
+        }
+    }
+    if none {
         out.push_str("None is seen.\n");
     }
 
@@ -333,6 +357,19 @@ mod tests {
         }
     }
 
+    /// A worker that was launched a moment ago: its session is not seen yet.
+    fn coming(id: &str, name: &str, mission: &str, done_at: Option<i64>) -> LaunchRecord {
+        LaunchRecord {
+            id: id.to_owned(),
+            kind: Place::Worker,
+            name: name.to_owned(),
+            mission: Some(mission.to_owned()),
+            task: Some("Add the taxes".to_owned()),
+            done_at,
+            ..LaunchRecord::default()
+        }
+    }
+
     fn said() -> String {
         let snapshot = Snapshot {
             agents: vec![
@@ -365,6 +402,10 @@ mod tests {
                 task: Some("Rewrite the cart\nin src/cart.rs".to_owned()),
                 ..LaunchRecord::default()
             },
+            coming("l3", "taxes", "refunds", None),
+            // Gone, and of another mission: neither is one of its agents.
+            coming("l4", "gone", "refunds", Some(4)),
+            coming("l5", "stranger", "elsewhere", None),
         ];
         let last = [
             Last {
@@ -438,12 +479,17 @@ mod tests {
             "It was asked: Rewrite the cart in src/cart.rs",
             "Its last report, t9: totals ended its turn",
             "- /code/shop: mission/refunds in /code/shop/.claude/worktrees/refunds, from main",
+            "- taxes (launched, its session is not seen yet)\n  It was asked: Add the taxes",
             "- totals asks (q7): Which currency?",
             "- t8, mission refunds: action 2 is done",
         ] {
             assert!(said.contains(line), "missing {line:?} in:\n{said}");
         }
         assert!(!said.contains("an old one"), "{said}");
+        assert!(
+            !said.contains("- gone") && !said.contains("stranger"),
+            "{said}"
+        );
         assert!(!said.contains("not of this mission"), "{said}");
         assert!(!said.contains('\u{2014}'));
     }
