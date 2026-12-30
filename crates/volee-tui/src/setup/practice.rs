@@ -1,6 +1,7 @@
 //! The question of the guided start (ADR 0079): what volee does of good
 //! practice by itself. Three positions in plain words, one example each, the
-//! first one preselected. It is asked once: it is not part of a setup when
+//! cursor on "volee proposes": `↵` alone is not a choice made on purpose, so it
+//! never gives "volee looks after it". It is asked once: it is not part of a setup when
 //! somebody answered already, or when the daemon does not know the setting.
 //! Nothing is written here: the answer is one of the lines `y` writes.
 
@@ -19,7 +20,7 @@ impl Wizard {
     /// written meanwhile.
     pub(crate) fn ask_practice(&mut self, asks: bool) {
         if matches!(self.step, Step::Looking | Step::Found) {
-            self.practice = asks.then_some(self.practice.unwrap_or(0));
+            self.practice = asks.then_some(self.practice.unwrap_or_else(preselected));
         }
     }
 
@@ -59,6 +60,15 @@ impl Wizard {
             self.cursor = 0;
         }
     }
+}
+
+/// The line the cursor starts on: "volee proposes", wherever it is in the
+/// order the positions are asked in.
+fn preselected() -> usize {
+    Position::ALL
+        .iter()
+        .position(|one| *one == Position::Propose)
+        .unwrap_or(Position::ALL.len() - 1)
 }
 
 /// What `y` says it writes for `position`.

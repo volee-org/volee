@@ -1,6 +1,9 @@
 //! What volee does by itself where the person chose so (ADR 0079): one look
 //! every [`LOOK`] and at each change of the screen, and one round per practice.
 //!
+//! The advice of a stuck agent (5.15) is looked at here too, and lives with its
+//! mission (`missions::stuck`).
+//!
 //! Each round follows the same three steps, and a new practice is one more
 //! module and one more line in [`Service::round`]:
 //!
@@ -84,6 +87,13 @@ impl Values {
     }
 }
 
+/// `guessed_wait_old` of this daemon, read once: what tells the screen that a
+/// question waits too long is what makes a guess old.
+pub(crate) fn guessed_wait_old_ms() -> i64 {
+    static VALUE: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
+    *VALUE.get_or_init(|| Values::read(|name| std::env::var(name).ok()).guessed_wait_old_ms)
+}
+
 pub(crate) struct Service {
     shared: Arc<Shared>,
     actions: Arc<Actions>,
@@ -152,42 +162,62 @@ fn forget(shared: &Shared, old: &Old, value: i64) -> Result<String, String> {
     Ok(done)
 }
 
+/// The old guesses of `snapshot`, each with what the person's setting says of it
+/// where its agent works: set it aside, propose it, or nothing. Nothing is done
+/// here, and nothing is done of a guess whose place says neither: a setting
+/// nobody answered and `never` leave every wait where it is.
+fn old_guesses(
+    practices: &crate::practice::Practices,
+    snapshot: &Snapshot,
+    back: &std::collections::BTreeMap<String, i64>,
+    (now, value): (i64, i64),
+) -> Vec<(Old, Verdict)> {
+    let Some(practice) = find(OLD_GUESSED_WAITS) else {
+        return Vec::new();
+    };
+    let mut found = Vec::new();
+    for agent in &snapshot.agents {
+        let brought = back.get(&agent.session_id).copied();
+        let Some(Ok(old)) = old::judge(agent, brought, now, value) else {
+            continue;
+        };
+        let place = Place {
+            project: volee_core::practice::Project::or_everything(old.project.as_deref()),
+            mission: old.mission.as_deref(),
+        };
+        let subject = Subject::Agent(old.session.clone());
+        let verdict = (practices.stance(practice, Part::Act, &place, Some(&subject))).verdict;
+        found.push((old, verdict));
+    }
+    found
+}
+
 impl Service {
     fn round(&self) {
         let Some(snapshot) = snapshot_of(&self.shared) else {
             return;
         };
         self.old_waits(&snapshot);
+        crate::missions::look_at_stuck(&self.shared, &snapshot);
         self.finished_missions(&snapshot);
         self.shared_machine(&snapshot);
     }
 
     /// The guessed waits that grew old (ADR 0079, 5.13).
     fn old_waits(&self, snapshot: &Snapshot) {
-        let Some(practice) = find(OLD_GUESSED_WAITS) else {
-            return;
-        };
         let Ok(store) = crate::ui::launch_store(&self.shared) else {
             return;
         };
         let practices = &self.shared.practice;
-        let back = old::brought_back(&store);
         let now = now_ms();
+        old::forget_gone(&store, snapshot, now);
+        let back = old::brought_back(&store);
         let mut offered = HashSet::new();
-        for agent in &snapshot.agents {
-            let brought = back.get(&agent.session_id).copied();
-            let Some(Ok(old)) = old::judge(agent, brought, now, self.values.guessed_wait_old_ms)
-            else {
-                continue;
-            };
-            let place = Place {
-                project: volee_core::practice::Project::or_everything(old.project.as_deref()),
-                mission: old.mission.as_deref(),
-            };
-            let subject = Subject::Agent(old.session.clone());
-            match (practices.stance(practice, Part::Act, &place, Some(&subject))).verdict {
+        let value = self.values.guessed_wait_old_ms;
+        for (old, verdict) in old_guesses(practices, snapshot, &back, (now, value)) {
+            match verdict {
                 Verdict::Nothing => {}
-                Verdict::Do => match forget(&self.shared, &old, self.values.guessed_wait_old_ms) {
+                Verdict::Do => match forget(&self.shared, &old, value) {
                     Ok(done) => {
                         let said = format!("{done}. To stop this: the settings (,), good practice");
                         self.actions.note(&old::entry(&old, &said, now));
@@ -241,6 +271,60 @@ impl Service {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What the round would do of one guess of 30 hours and one the agent
+    /// declared, under what `config` says.
+    fn round_under(config: &str) -> Vec<(String, Verdict)> {
+        use volee_proto::ui::{UiAgent, WaitsForPerson};
+        const HOUR: i64 = 60 * 60 * 1000;
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("config.lua");
+        std::fs::write(&file, config).unwrap();
+        let store = volee_store::Store::open(&dir.path().join("volee.db")).unwrap();
+        let practices = crate::practice::Practices::new(file, Box::new(Vec::new), Some(store));
+        let now = 1_000 * HOUR;
+        let waits = |session: &str, declared| UiAgent {
+            session_id: session.to_owned(),
+            name: Some(session.to_owned()),
+            alive: true,
+            waits_for_person: Some(WaitsForPerson {
+                since: now - 30 * HOUR,
+                why: "Shall I go on?".to_owned(),
+                declared,
+            }),
+            ..UiAgent::default()
+        };
+        let snapshot = Snapshot {
+            agents: vec![waits("guess", false), waits("said", true)],
+            ..Snapshot::default()
+        };
+        let back = std::collections::BTreeMap::new();
+        let found = old_guesses(&practices, &snapshot, &back, (now, GUESSED_WAIT_OLD_MS));
+        (found.into_iter())
+            .map(|(old, verdict)| (old.session, verdict))
+            .collect()
+    }
+
+    #[test]
+    fn an_old_guess_is_set_aside_only_where_the_person_chose_that_volee_does() {
+        let guess = |verdict| vec![("guess".to_owned(), verdict)];
+        // Nobody answered, and never: every wait stays where it is.
+        assert_eq!(round_under("return {}"), guess(Verdict::Nothing));
+        assert_eq!(
+            round_under(r#"return { practice = "never" }"#),
+            guess(Verdict::Nothing)
+        );
+        // Proposed: an advice, and nothing done before its yes.
+        assert_eq!(
+            round_under(r#"return { practice = "propose" }"#),
+            guess(Verdict::Propose)
+        );
+        // Only "volee looks after it" does it, and never what an agent said itself.
+        assert_eq!(
+            round_under(r#"return { practice = "look_after" }"#),
+            guess(Verdict::Do)
+        );
+    }
 
     #[test]
     fn a_trial_lowers_a_value_and_nothing_else_changes_it() {

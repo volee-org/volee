@@ -195,6 +195,15 @@ impl Practices {
         board.shown = shown.filter(|id| board.offers.iter().any(|one| one.id() == *id));
     }
 
+    /// Withdraws every advice of `practice` whose subject and event `still` does
+    /// not name: what a look at the facts no longer finds.
+    pub(crate) fn withdraw_unless(&self, practice: &str, still: impl Fn(&Subject, &str) -> bool) {
+        let mut board = self.board();
+        let shown = board.shown.take();
+        (board.offers).retain(|one| one.practice != practice || still(&one.subject, &one.event));
+        board.shown = shown.filter(|id| board.offers.iter().any(|one| one.id() == *id));
+    }
+
     /// The one advice to show with `snapshot`, when there is one. Blocking.
     pub(crate) fn advice(&self, snapshot: &Snapshot) -> Option<Advice> {
         let offers = self.board().offers.clone();
@@ -217,9 +226,12 @@ impl Practices {
                 mission: offer.mission.as_deref(),
             };
             let proposed = said.stance(practice, offer.part, &place).verdict == Verdict::Propose;
+            // One that left the picture rests for good: the person ended it. Before
+            // the first listing nobody knows who runs, and it may be at work.
+            let listed = snapshot.updated_at.is_some();
             let at_rest = offer.agent.as_ref().is_none_or(|session| {
                 let agent = snapshot.agents.iter().find(|a| a.session_id == *session);
-                agent.is_some_and(rests)
+                agent.map_or(listed, rests)
             });
             proposed && at_rest && !self.is_silenced(offer.practice, &offer.subject)
         };
@@ -403,6 +415,20 @@ mod tests {
             agents,
             ..Snapshot::default()
         }
+    }
+
+    #[test]
+    fn an_advice_about_an_agent_that_left_the_picture_is_shown() {
+        let dir = tempfile::tempdir().unwrap();
+        let practices = practices(dir.path());
+        practices.offer(offer(QUIET_REPORTS, "a", "e1", 10));
+        // Before the first listing nobody knows who runs: it may be at work.
+        assert_eq!(practices.advice(&machine(Vec::new())), None);
+        // Listed, and it is not there: the person ended it, and it rests for good.
+        let mut listed = machine(vec![agent("b", AgentState::Working)]);
+        listed.updated_at = Some(1);
+        let shown = practices.advice(&listed).expect("it is shown");
+        assert_eq!(shown.about, "a");
     }
 
     #[test]

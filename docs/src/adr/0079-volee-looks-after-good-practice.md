@@ -51,8 +51,10 @@ feeling here.
 | `never` | nothing | nothing |
 
 - **Asked once.** A new person is asked at the first start, in the guided start, with the
-  three positions in plain words, one example for each, and the first one preselected. It
-  is never asked again; it is changed in the settings window.
+  three positions in plain words, one example for each, and the cursor on `propose`:
+  pressing Enter is not a choice made on purpose, so volee never looks after anything for
+  somebody who did not move to that line. It is never asked again; it is changed in the
+  settings window.
 - **An update changes nobody's behaviour.** Somebody who updates is asked the same
   question once, at a calm moment, with the cursor on `propose`. Until they answer, volee
   behaves as the version before did: nothing new is done, nothing new is said. A practice
@@ -500,15 +502,24 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   that wait aside. `look_after`: volee sets it aside, and the Journal says whose wait,
   its words, since when, and the way back.
 - **Only a guess.** A question volee holds, one whose hold ended, a permission, what an
-  agent said itself with `volee waits`, and the doubt of ADR 0063 are never set aside by
-  this practice, whatever their age. Each has a refusal with its sentence, or is never
+  agent said itself with `volee waits`, a question an agent asked the agent above it and
+  that became the person's with no answer (ADR 0065), and the doubt of ADR 0063 are never
+  set aside by this practice, whatever their age. Such a question to the agent above is a
+  real question, though it was read at the end of a turn: it stays, the row of the agent
+  says that it is one and not a guess, and that it has waited too long once it is older
+  than `guessed_wait_old`. Only `x`, the person's own key, sets it aside. Each has a refusal with its sentence, or is never
   seen by the function that judges.
 - **Nothing is lost.** The words stay in the conversation of the agent. The wait comes
   back by itself when a later turn says it again: that is another wait, and it is old
   only after `guessed_wait_old` again. `volee waits --back <agent>` (the daemon call
   `waits.bring_back`) shows again what was set aside, by volee or by `x`; the person
   brings back any, an agent only its own. A wait that was brought back is never set
-  aside by volee again. No window lists the waits set aside: the Journal does, under
+  aside by volee again. What volee remembers of a wait (set aside, brought back, said by
+  the agent) names it by when it began, and stays while its agent is shown, however old
+  the wait is: a mark that expired with the age of the wait would bring it back, and volee
+  would set it aside again at every look. What was set aside is forgotten only once its
+  agent has left the picture and the wait began more than 30 days ago; what was brought
+  back and what an agent said are never forgotten that way. No window lists the waits set aside: the Journal does, under
   `waits`.
 - What it changes for the mission of that agent (ADR 0065, point 10): a guess holds the
   next action of its agent, so setting it aside frees that action, as `x` does. This is
@@ -653,6 +664,10 @@ by this record: they are named so that the trial can try them.
   mission; this one does not, and gets a worktree of its own.
 - The setting decides. `never`: the action is marked, and nothing is proposed. `propose`:
   an advice of section 4, said when that agent rests, whose yes adds the proposed action.
+  That advice is read from the mark on the action, at each look: a daemon that starts
+  again offers it again, it goes without a word once a fresh agent was proposed for that
+  action or its mission is closed, and it is shown when the agent that was stuck left the
+  picture (an agent the person ended rests for good).
   `look_after`, set apart by its name: the proposed action is added without the advice,
   and the Journal says it with how to undo it (drop that action). A general `look_after`
   proposes, as for every advised practice.

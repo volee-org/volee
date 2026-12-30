@@ -328,6 +328,20 @@ fn split_ask(text: &str) -> (String, String) {
     (first.trim().to_owned(), rest.trim().to_owned())
 }
 
+/// What is said of a question `who`, the agent above, did not answer: it is the
+/// person's, and `long` when it has waited longer than a guess may grow old.
+pub(crate) fn unanswered_above(who: &str, long: bool) -> String {
+    let stays = format!(
+        "It asked {who}, with no answer: it is yours now. A question is never set aside by \
+         itself."
+    );
+    if long {
+        format!("It has waited too long. {stays}")
+    } else {
+        stays
+    }
+}
+
 /// The first sentence of `text`.
 pub(crate) fn sentence(text: &str) -> &str {
     let line = text
@@ -616,6 +630,9 @@ impl App {
                 // One that may go on elsewhere says itself that nothing proves it.
                 if agent.doubt.is_some() {
                     item.ask = commands_alone(&item.ask);
+                } else if let Some(asked) = agent.unanswered_above {
+                    // A question, not a guess: it stays until the person's word.
+                    item.why = unanswered_above(&self.above_it(agent), asked.long);
                 } else if !declared {
                     "volee thinks so from its last message: it did not say it."
                         .clone_into(&mut item.why);

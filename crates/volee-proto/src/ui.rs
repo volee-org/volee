@@ -343,6 +343,11 @@ pub struct UiAgent {
     /// report on it. With no answer it becomes [`Self::waits_for_person`] (ADR 0065).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asks_above: Option<AsksAbove>,
+    /// What it waits for is a question it asked the agent above, which did not answer
+    /// in time or cannot (ADR 0065): a real question, not a guess from its words, and
+    /// volee never sets it aside by itself (ADR 0079, 5.13).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unanswered_above: Option<UnansweredAbove>,
     /// The person told it something, then its turn was cut, and it did not go on: when it
     /// was cut, in milliseconds since the Unix epoch. It is shown, holds nothing and calls
     /// without a sound (ADR 0065).
@@ -619,6 +624,16 @@ pub struct AsksAbove {
     /// and nothing waits for the answer.
     #[serde(default)]
     pub offer: bool,
+}
+
+/// A question to the agent above that became the person's, with no answer
+/// (ADR 0065).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnansweredAbove {
+    /// It has waited for longer than a guessed wait may (ADR 0079,
+    /// `guessed_wait_old`): an interface says that it waits too long.
+    #[serde(default)]
+    pub long: bool,
 }
 
 /// Where an agent may go on, when nothing proves it (ADR 0063).

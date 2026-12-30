@@ -129,11 +129,21 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, Color)> {
         }
         Status::InWords { declared } => {
             let why = agent.waits_for_person.as_ref().map(|w| w.why.as_str());
-            let head = if declared { "Waits" } else { "Seems to wait" };
+            // A question nobody above answered is no guess.
+            let asked = agent.unanswered_above;
+            let head = if declared || asked.is_some() {
+                "Waits"
+            } else {
+                "Seems to wait"
+            };
             lines.push((
                 format!("{head} for you: {}", why.unwrap_or_default()),
                 theme::RED.into(),
             ));
+            if let Some(asked) = asked {
+                let said = crate::messages::unanswered_above(&app.above_it(agent), asked.long);
+                lines.push((said, theme::RED.into()));
+            }
         }
         Status::Interrupted => lines.push((INTERRUPTED.to_owned(), theme::RED.into())),
         Status::AsksAbove => {

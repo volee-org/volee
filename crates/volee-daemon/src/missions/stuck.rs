@@ -13,12 +13,14 @@ use std::fmt::Write as _;
 use std::sync::{Arc, PoisonError, Weak};
 
 use volee_core::practice::{self as rule, Part, Place, STUCK_AGENT, Scope, Subject, Verdict};
-use volee_proto::work::{Action, Asker, Origin};
+use volee_proto::records::LaunchRecord;
+use volee_proto::ui::Snapshot;
+use volee_proto::work::{Action, Asker, Origin, Step};
 use volee_store::NewJournalEntry;
 
 use super::acts::Here;
 use super::{add, closed_list, record_of};
-use crate::practice::Offer;
+use crate::practice::{Act, Offer, Practices};
 use crate::server::Shared;
 use crate::support::blocking;
 use crate::trees::ONE;
@@ -103,6 +105,44 @@ impl Stuck {
     /// The request the proposed action comes from: it is added once.
     fn key(&self) -> String {
         format!("stuck-{}", self.id)
+    }
+
+    /// Who the advice is about, and what names it: the same one is never said
+    /// twice.
+    fn subject(&self) -> Subject {
+        Subject::Agent(self.session.clone())
+    }
+
+    fn event(&self) -> String {
+        format!("{}/{}", self.mission, self.id)
+    }
+
+    /// The advice of a fresh agent, whose yes is `yes`.
+    fn offer(&self, yes: Act) -> Offer {
+        let who = self.by.spoken();
+        Offer {
+            practice: STUCK_AGENT,
+            part: Part::Advice,
+            subject: self.subject(),
+            about: who.clone(),
+            event: self.event(),
+            agent: Some(self.session.clone()),
+            always: self.project.clone().map_or(Scope::All, Scope::Project),
+            project: self.project.clone(),
+            mission: Some(self.mission.clone()),
+            seen: format!("{who} is stuck on action {} after two tries", self.id),
+            why: "a third way in the same conversation carries the two that failed; a fresh \
+                  agent starts from what was learnt, in its own words"
+                .to_owned(),
+            cost: 0,
+            yes: Some((
+                format!(
+                    "proposes an action for a fresh agent, with its lines. You start it; {who} \
+                     is not stopped"
+                ),
+                yes,
+            )),
+        }
     }
 
     /// The words of the proposed action: its first line is its goal.
@@ -241,31 +281,94 @@ pub(super) async fn follow(shared: &Arc<Shared>, stuck: Stuck) {
         }
         Ok(Verdict::Propose) => {
             let (weak, asked) = (Arc::downgrade(shared), stuck.clone());
-            shared.practice.offer(Offer {
-                practice: STUCK_AGENT,
-                part: Part::Advice,
-                subject,
-                about: who.clone(),
-                event: format!("{}/{}", stuck.mission, stuck.id),
-                agent: Some(stuck.session.clone()),
-                always: stuck.project.clone().map_or(Scope::All, Scope::Project),
-                project: stuck.project.clone(),
-                mission: Some(stuck.mission.clone()),
-                seen,
-                why: "a third way in the same conversation carries the two that failed; a fresh \
-                      agent starts from what was learnt, in its own words"
-                    .to_owned(),
-                cost: 0,
-                yes: Some((
-                    format!(
-                        "proposes an action for a fresh agent, with its lines. You start \
-                         it; {who} is not stopped"
-                    ),
-                    Arc::new(move || yes(&weak, &asked)),
-                )),
+            let act: Act = Arc::new(move || yes(&weak, &asked));
+            shared.practice.offer(stuck.offer(act));
+        }
+    }
+}
+
+/// The stuck actions of `launches`, the open missions, that still wait for a
+/// fresh agent: marked stuck, in a mission whose list is open, and for which no
+/// action was proposed. The mark on the action is all that is read, so a daemon
+/// that starts again finds them. `snapshot` only says the project.
+pub(super) fn waiting(launches: &[LaunchRecord], snapshot: &Snapshot) -> Vec<Stuck> {
+    let mut found = Vec::new();
+    let missions = launches.iter().filter(|record| {
+        record.kind == volee_proto::ui::Place::Mission && closed_list(record).is_none()
+    });
+    for mission in missions {
+        let Some(name) = mission.mission.as_deref() else {
+            continue;
+        };
+        for action in &mission.actions {
+            let by = action.done_by.as_ref().filter(|_| action.stuck);
+            let Some((by, session)) = by.and_then(|by| Some((by, by.session.clone()?))) else {
+                continue;
+            };
+            let key = format!("stuck-{}", action.id);
+            let taken_over = mission.actions.iter().any(|a| a.key.as_ref() == Some(&key));
+            if action.state != Step::Done || taken_over {
+                continue;
+            }
+            let of = |agent: &&volee_proto::ui::UiAgent| agent.session_id == session;
+            let near = |agent: &&volee_proto::ui::UiAgent| agent.mission.as_deref() == Some(name);
+            let agents = &snapshot.agents;
+            let agent = agents.iter().find(of).or_else(|| agents.iter().find(near));
+            found.push(Stuck {
+                mission: name.to_owned(),
+                id: action.id,
+                goal: action.goal.clone(),
+                project: agent.and_then(|agent| agent.repo.clone()),
+                session,
+                by: by.clone(),
+                lines: action.result.clone().unwrap_or_default(),
             });
         }
     }
+    found
+}
+
+/// Makes the advice of `practices` say what `stuck` says, and nothing else:
+/// each one is offered where the setting proposes (the same event is never said
+/// twice), and an advice whose action was taken over, or whose mission is
+/// closed, goes without a word. Blocking.
+pub(super) fn settle(practices: &Practices, stuck: &[Stuck], yes: &dyn Fn(&Stuck) -> Act) {
+    let Some(practice) = rule::find(STUCK_AGENT) else {
+        return;
+    };
+    practices.withdraw_unless(STUCK_AGENT, |subject, event| {
+        (stuck.iter()).any(|one| one.subject() == *subject && one.event() == event)
+    });
+    for one in stuck {
+        let place = Place {
+            project: volee_core::practice::Project::or_everything(one.project.as_deref()),
+            mission: Some(&one.mission),
+        };
+        let stance = practices.stance(practice, Part::Advice, &place, Some(&one.subject()));
+        // Where volee looks after it, the action was proposed when the agent said
+        // it: one the person dropped since is not proposed again.
+        if stance.verdict == Verdict::Propose {
+            practices.offer(one.offer(yes(one)));
+        }
+    }
+}
+
+/// One look at the stuck actions of the open missions (ADR 0079, 5.15): the
+/// advice lives in memory, and is built again from what the missions say.
+/// Blocking.
+pub(crate) fn look(shared: &Arc<Shared>, snapshot: &Snapshot) {
+    let Ok(store) = crate::ui::launch_store(shared) else {
+        return;
+    };
+    let Ok(launches) = store.open() else {
+        return;
+    };
+    let weak = Arc::downgrade(shared);
+    let act = |stuck: &Stuck| -> Act {
+        let (weak, asked) = (weak.clone(), stuck.clone());
+        Arc::new(move || yes(&weak, &asked))
+    };
+    settle(&shared.practice, &waiting(&launches, snapshot), &act);
 }
 
 #[cfg(test)]
@@ -284,6 +387,114 @@ mod tests {
         let (line, cut) = kept(&"x".repeat(LINE + 50));
         assert_eq!((line.chars().count(), cut), (LINE, 0));
         assert!(line.ends_with('…'));
+    }
+
+    /// The mission `cart`, whose action 3 its agent `s-1` was stuck on.
+    fn cart() -> LaunchRecord {
+        let action = |id: u32, goal: &str| Action {
+            id,
+            goal: goal.to_owned(),
+            state: Step::Done,
+            done_by: Some(Asker::agent("s-1", "cart-3")),
+            done_at: Some(i64::from(id)),
+            result: Some("done".to_owned()),
+            ..Action::default()
+        };
+        let mut stuck = action(3, "fix the total");
+        (stuck.stuck, stuck.result) = (true, Some("tried a: saw b".to_owned()));
+        LaunchRecord {
+            id: "m-cart".to_owned(),
+            kind: volee_proto::ui::Place::Mission,
+            mission: Some("cart".to_owned()),
+            actions: vec![action(2, "add the tax"), stuck],
+            ..LaunchRecord::default()
+        }
+    }
+
+    /// The picture, listed: `s-1` in the given state when it is there.
+    fn picture(state: Option<volee_core::state::AgentState>) -> Snapshot {
+        let agent = |state| volee_proto::ui::UiAgent {
+            session_id: "s-1".to_owned(),
+            repo: Some("shop".to_owned()),
+            mission: Some("cart".to_owned()),
+            state: Some(state),
+            alive: true,
+            ..volee_proto::ui::UiAgent::default()
+        };
+        Snapshot {
+            agents: state.map(agent).into_iter().collect(),
+            updated_at: Some(1),
+            ..Snapshot::default()
+        }
+    }
+
+    /// A daemon that just started, where the person chose that volee proposes.
+    fn started(dir: &std::path::Path) -> Practices {
+        let file = dir.join("config.lua");
+        std::fs::write(&file, r#"return { practice = "propose" }"#).unwrap();
+        let store = volee_store::Store::open(&dir.join("volee.db")).unwrap();
+        Practices::new(file, Box::new(Vec::new), Some(store))
+    }
+
+    fn nothing(_: &Stuck) -> Act {
+        Arc::new(|| Ok(String::new()))
+    }
+
+    #[test]
+    fn a_stuck_action_is_read_from_its_mark_until_it_is_taken_over() {
+        use volee_core::state::AgentState::Idle;
+        let found = waiting(&[cart()], &picture(Some(Idle)));
+        let [stuck] = found.as_slice() else {
+            panic!("one action is stuck: {found:?}");
+        };
+        assert_eq!((stuck.mission.as_str(), stuck.id), ("cart", 3));
+        assert_eq!(stuck.goal, "fix the total");
+        assert_eq!(stuck.session, "s-1");
+        assert_eq!(stuck.by.spoken(), "cart-3");
+        assert_eq!(stuck.lines, "tried a: saw b");
+        assert_eq!(stuck.project.as_deref(), Some("shop"));
+        // Its agent left the picture: it is still stuck.
+        assert_eq!(waiting(&[cart()], &picture(None)).len(), 1);
+        // A fresh agent was proposed for it: nothing is left to advise.
+        let mut taken = cart();
+        let mut over = taken.actions[0].clone();
+        (over.id, over.key) = (4, Some("stuck-3".to_owned()));
+        taken.actions.push(over);
+        assert_eq!(waiting(&[taken], &picture(Some(Idle))), []);
+        // The release of its version started: its list is closed.
+        let mut frozen = cart();
+        let mut release = frozen.actions[0].clone();
+        (release.id, release.release, release.state) = (5, true, Step::Doing);
+        frozen.actions.push(release);
+        assert!(closed_list(&frozen).is_some());
+        assert_eq!(waiting(&[frozen], &picture(Some(Idle))), []);
+        // A closed mission is not among the open ones.
+        assert_eq!(waiting(&[], &picture(Some(Idle))), []);
+    }
+
+    #[test]
+    fn the_advice_is_built_again_at_start_and_goes_with_its_cause() {
+        use volee_core::state::AgentState::{Idle, Working};
+        let dir = tempfile::tempdir().unwrap();
+        // Nothing was kept of the advice the daemon before had offered.
+        let practices = started(dir.path());
+        let rests = picture(Some(Idle));
+        assert_eq!(practices.advice(&rests), None);
+        settle(&practices, &waiting(&[cart()], &rests), &nothing);
+        let shown = practices.advice(&rests).expect("the advice is back");
+        assert_eq!(shown.seen, "cart-3 is stuck on action 3 after two tries");
+        // It waits for the rest of its agent, and is shown once that one left.
+        let works = picture(Some(Working));
+        assert_eq!(practices.advice(&works), None);
+        let left = picture(None);
+        settle(&practices, &waiting(&[cart()], &left), &nothing);
+        assert!(practices.advice(&left).is_some());
+        // A second look says nothing twice.
+        settle(&practices, &waiting(&[cart()], &rests), &nothing);
+        assert_eq!(practices.advice(&rests).map(|one| one.id), Some(shown.id));
+        // The mission was closed: its advice goes, and no yes is left to say so.
+        settle(&practices, &waiting(&[], &rests), &nothing);
+        assert_eq!(practices.advice(&rests), None);
     }
 
     #[test]
