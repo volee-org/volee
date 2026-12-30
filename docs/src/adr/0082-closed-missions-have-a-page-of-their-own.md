@@ -56,6 +56,16 @@ that it is not lost. That reason stands, and the place it chose is the one that 
 8. **It is said once.** When a mission is closed, by the person, a lead or a shell, an
    interface that is open names who it left, that nothing is lost and where they are.
    History says it again on the line of that mission, in the colour of a warning.
+
+   *In 0.32 the interface says nothing at the close: only History and Worktrees do.* A
+   close made in a window marks the mission closed and then removes the worktrees the
+   person decided of, and the daemon forgets that close the moment the mission is
+   marked closed: no interface, the one that closes or another, knows when it is over,
+   and one that read the worktrees too early counted some that were going. A window
+   that says what Worktrees does not show is worse than none. It comes back when the
+   daemon holds the close until what the person decided is carried out, or carries it
+   out before it marks the mission closed, with one mark for that close that every
+   interface reads.
 9. **The oak keeps its traces** (ADR 0054): they are its memory.
    `volee mission ls --all` does not change.
 

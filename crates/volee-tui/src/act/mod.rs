@@ -1885,7 +1885,10 @@ impl App {
         if self.drawn(Drawer::Worktrees) {
             return self.read_worktrees();
         }
-        None
+        // A close made here is over: what it left can be read now.
+        (self.asks_what_was_left())
+            .then(|| self.read_worktrees())
+            .flatten()
     }
 
     /// What the daemon answered.

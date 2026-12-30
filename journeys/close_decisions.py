@@ -135,20 +135,15 @@ def run(j):
     said = journal(j, "aside")
     j.check("the Journal says who took the one over, and that the other was set aside",
             len(said) == 2 and sum("taken over (" in line for line in said) == 1, said)
-    # The interface says once who the mission left (ADR 0082): only who Worktrees has under
-    # left by. The one dropped is not: its worktree went and its work was set aside. The one
-    # taken over is neither wanted nor refused: the window follows the last directory of an
-    # agent (`cwd`), not its folder, so it is named only if it last stood under the worktree
-    # of the mission, which no rule makes sure.
-    if not ui.sees("It left ", timeout=30):
-        ui.keys("Escape")  # The report of the close was still over it.
-    j.require("the interface says once who the closed mission left",
-              ui.sees(mission + " is closed", "It left ", "Nothing is lost", timeout=60), ui.screen())
-    told = next((line for line in ui.screen().split("\n") if "It left " in line), "")
-    j.check("it names the first, and not the one dropped",
-            stay in told and drop not in told, told)
-    ui.show("what the mission left, said once")
-    ui.keys("Escape", "Escape")
+    # The interface says nothing of what the mission left (ADR 0082, in 0.32): nothing knows
+    # when the close is over, and Worktrees is where it is read, below. Neither over the
+    # report of the close nor once it is closed.
+    j.check("no window says what the closed mission left",
+            not ui.sees("It left ", timeout=20), ui.screen())
+    ui.keys("Escape")
+    j.check("nor once the report of the close is closed",
+            not ui.sees("It left ", timeout=10) and ui.lacks("Nothing is lost"), ui.screen())
+    ui.keys("Escape")
     C.to_list(ui)
     # A closed mission leaves the list with its agents (ADR 0082): the one that stays is in
     # Worktrees, left by it.
