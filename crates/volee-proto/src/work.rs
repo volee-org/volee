@@ -100,6 +100,14 @@ pub struct Action {
     /// started only by the person or the lead above.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub release: bool,
+    /// Its agent said that it is stuck on it, after two failed tries: it is not
+    /// done, and [`Self::result`] is what that agent tried and saw.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stuck: bool,
+    /// A fresh agent takes it: none that was there before does. It takes over
+    /// what another one was stuck on.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fresh: bool,
 }
 
 /// Whether somebody asked for an action or an agent of the mission proposed it.
@@ -570,6 +578,10 @@ pub struct DoneParams {
     /// the caller's process, and believes that first.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by: Option<String>,
+    /// The agent is stuck on it after two failed tries: `result` is what it
+    /// tried and what it saw. The action is then marked stuck, not done.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stuck: bool,
 }
 
 /// One action of one mission.

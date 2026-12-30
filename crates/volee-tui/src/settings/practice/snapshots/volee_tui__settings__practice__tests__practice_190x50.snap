@@ -30,10 +30,10 @@ expression: "screen(&mut app, width, height)"
 │                           ║    automatic merge              proposes               everything │                                                                ║                           ┃
 │                           ║    old guessed waits            does it                everything │                                                                ║api ──────── ✓ finished ─╮ ┃
 │                           ║    close a finished mission     proposes               everything │                                                                ║ ↑1                      │ ┃
-│                           ║                                                                   │                                                                ║nts the orders endpoints │ ┃
-│                           ║  NO LONGER SAID ───────────────────────────────────────────────── │                                                                ║rders                    │ ┃
-│                           ║    a heavy session              builder             refused twice │                                                                ║▰▱▱▱▱▱ 38%               │ ┃
-│                           ║                                                                   │                                                                ║4.5                      │ ┃
+│                           ║    an agent that is stuck       proposes               everything │                                                                ║nts the orders endpoints │ ┃
+│                           ║                                                                   │                                                                ║rders                    │ ┃
+│                           ║  NO LONGER SAID ───────────────────────────────────────────────── │                                                                ║▰▱▱▱▱▱ 38%               │ ┃
+│                           ║    a heavy session              builder             refused twice │                                                                ║4.5                      │ ┃
 │                           ║                                                                   │                                                                ║─────────────────────────╯ ┃
 │                           ║                                                                   │                                                                ║                           ┃
 ╰─ ? keys ──────────────────║                                                                   │                                                                ║                           ┃

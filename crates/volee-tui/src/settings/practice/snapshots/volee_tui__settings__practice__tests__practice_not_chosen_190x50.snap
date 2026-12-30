@@ -30,7 +30,7 @@ expression: "screen(&mut app, width, height)"
 │                           ║    automatic merge              nothing                not chosen │                                                                ║                           ┃
 │                           ║    old guessed waits            nothing                not chosen │                                                                ║api ──────── ✓ finished ─╮ ┃
 │                           ║    close a finished mission     nothing                not chosen │                                                                ║ ↑1                      │ ┃
-│                           ║                                                                   │                                                                ║nts the orders endpoints │ ┃
+│                           ║    an agent that is stuck       nothing                not chosen │                                                                ║nts the orders endpoints │ ┃
 │                           ║                                                                   │                                                                ║rders                    │ ┃
 │                           ║                                                                   │                                                                ║▰▱▱▱▱▱ 38%               │ ┃
 │                           ║                                                                   │                                                                ║4.5                      │ ┃

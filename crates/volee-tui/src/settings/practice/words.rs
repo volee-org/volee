@@ -4,7 +4,7 @@
 use volee_core::practice::{
     AGENTS_AT_ONCE, AUTO_MERGE, CHECK_IN_BRIEF, CLOSE_FINISHED, COORDINATOR_WORTH, Class,
     HEAVY_SESSION, LONG_WAIT, MODEL_BY_TASK, OLD_GUESSED_WAITS, Position, Practice, QUIET_REPORTS,
-    QUOTA_STOP, RIGHT_WINDOW, SAME_FILE, SHORT_INSTRUCTIONS, Verdict,
+    QUOTA_STOP, RIGHT_WINDOW, SAME_FILE, SHORT_INSTRUCTIONS, STUCK_AGENT, Verdict,
 };
 
 /// The question, asked once.
@@ -163,6 +163,16 @@ pub(crate) fn of(name: &str) -> Option<Words> {
             "At launch: \"one worker: start it under the lead instead? y yes  n as asked\". The \
              launch goes on as asked on any answer but yes.",
             "Nothing is said.",
+        ),
+        STUCK_AGENT => words(
+            "an agent that is stuck",
+            "After two failed tries on the same problem an agent stops and says it (volee done \
+             --stuck). A third way in the same conversation carries the two that failed.",
+            "An action for a fresh agent is proposed in the mission, with the lines of the one \
+             that was stuck. It starts only when you start it, and nobody is stopped.",
+            "When that agent rests: \"builder is stuck on action 3 after two tries: propose a \
+             fresh agent with its lines? y yes  n not now  a always\"",
+            "The action is marked stuck with its lines, and nothing is proposed.",
         ),
         AUTO_MERGE => Words {
             limit: Some(

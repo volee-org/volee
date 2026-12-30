@@ -26,10 +26,10 @@ expression: "screen(&mut app, width, height)"
 │     ║  ▸ automatic merge            ‹ proposes ›       everything │ Never while a check is red or unknown,     ║min  ┃
 │     ║    old guessed waits            does it          everything │ and never work that a rule marks as        ║n ─╮ ┃
 │     ║    close a finished mission     proposes         everything │ risky.                                     ║   │ ┃
-╰─ ? k║                                                             │                                            ║   │ ┃
-╭─ api║  NO LONGER SAID ─────────────────────────────────────────── │                                            ║   │ ┃
-│ ◉ pe║    a heavy session              builder       refused twice │                                            ║   │ ┃
-│ Wait║                                                             │                                            ║───╯ ┃
+╰─ ? k║    an agent that is stuck       proposes         everything │                                            ║   │ ┃
+╭─ api║                                                             │                                            ║   │ ┃
+│ ◉ pe║  NO LONGER SAID ─────────────────────────────────────────── │                                            ║   │ ┃
+│ Wait║    a heavy session              builder       refused twice │                                            ║───╯ ┃
 │ its ║                                                             │                                            ║n ─╮ ┃
 │ repo║                                                             │                                            ║   │ ┃
 │ bran║                                                             │                                            ║2% │ ┃

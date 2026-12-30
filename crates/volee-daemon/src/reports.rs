@@ -695,6 +695,19 @@ fn actions_of(
     let turn = facts.and_then(|stop| stop.prompted).unwrap_or_default();
     for action in mission.actions.iter().filter(its) {
         if action.state == ActionStep::Done && action.done_at.is_some_and(|at| at >= turn) {
+            if action.stuck {
+                let lines = action.result.as_deref().unwrap_or_default();
+                let _ = write!(
+                    text,
+                    " STUCK, not done: {}. It stopped after two failed tries, and said what it \
+                     tried and saw: \"{}\". volee starts nobody and stops nobody: a fresh \
+                     agent with these lines is started by the person, or by you if they told \
+                     you to.",
+                    cited(action),
+                    quote(lines)
+                );
+                continue;
+            }
             let _ = write!(text, " Done: {}.", cited(action));
             if let Some(result) = &action.result {
                 let by = action.done_by.as_ref();

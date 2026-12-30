@@ -185,6 +185,11 @@ fn cannot(
     (launch, agent): (&LaunchRecord, &UiAgent),
 ) -> Option<String> {
     let name = &launch.name;
+    // What another agent was stuck on goes to one started for it, and to no
+    // other: the tries that failed do not come along.
+    if action.fresh && launch.action != Some(action.id) {
+        return Some("a fresh agent takes over what another was stuck on".to_owned());
+    }
     if let Some(ended) = &agent.ended {
         return Some(match ended {
             Ended::ByThePerson | Ended::ByAnAgent { .. } if agent.alive => {
@@ -422,7 +427,17 @@ fn account(action: &Action) -> String {
         Origin::Asked => "Asked",
     };
     let mut text = format!("{verb} by {}:\n{}", whose(&action.by), quoted(&action.goal));
-    if let Some(result) = &action.result {
+    if let Some(lines) = action.result.as_ref().filter(|_| action.stuck) {
+        let by = action
+            .done_by
+            .as_ref()
+            .map_or_else(|| "whoever did it".to_owned(), whose);
+        let _ = write!(
+            text,
+            "\nIt is not done: {by} was stuck on it, and said what it tried and saw:\n{}",
+            quoted(lines)
+        );
+    } else if let Some(result) = &action.result {
         let by = action
             .done_by
             .as_ref()

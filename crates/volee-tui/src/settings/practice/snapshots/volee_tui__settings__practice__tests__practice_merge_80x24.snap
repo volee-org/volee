@@ -13,9 +13,9 @@ expression: "screen(&mut app, width, height)"
 ┃║  ▸ automatic merge            ‹ proposes ›                     everything  ║┃
 ┃║    old guessed waits            does it                        everything  ║┃
 ┃║    close a finished mission     proposes                       everything  ║┃
+┃║    an agent that is stuck       proposes                       everything  ║┃
 ┃║  NO LONGER SAID ─────────────────────────────────────────────────────────  ║┃
-┃║    a heavy session              builder                     refused twice  ║┃
-┃║─────────────────────────────────────────────────────────────────────── ▴ ──║┃
+┃║────────────────────────────────────────────────────────────── ▴ ▾ 1 more ──║┃
 ┃║  Here: Finished work waits for you, and m merges it.                       ║┃
 ┃║  Why: chosen for everything, in volee.                                     ║┃
 ┃║  Its limit: a check registered more than a minute after all the others     ║┃

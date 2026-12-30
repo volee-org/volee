@@ -17,6 +17,7 @@ use std::time::Duration;
 use common::{FakeHarness, TRIES, git};
 use tokio::net::{TcpStream, UnixListener};
 use volee_core::harness::SessionKey;
+use volee_core::practice::{Position, Scope};
 use volee_core::reconcile::ListedSession;
 use volee_core::state::AgentState;
 use volee_core::time::Timestamp;
@@ -33,6 +34,7 @@ use volee_proto::again::{self, AgainClaim, AgainDone, ClaimParams};
 use volee_proto::client::Client;
 use volee_proto::methods::{Empty, ViewAgents, ViewParams};
 use volee_proto::paths::Paths;
+use volee_proto::practice::{self, Advice, PracticeAnswer, PracticeSet, SetParams};
 use volee_proto::prepare::{
     ChooseParams, LaunchRef, LookParams, Phase, PrepareAbandon, PrepareChoose, PrepareLook,
     PrepareStart, PrepareUnstarted, StartParams, UnstartedParams,
@@ -287,8 +289,45 @@ impl World {
                 id,
             }),
             by: None,
+            stuck: false,
         };
         self.client.call::<MissionDone>(params).await.unwrap()
+    }
+
+    /// The agent that calls says that it is stuck on its action.
+    async fn stuck(&self, lines: &str, action: Option<(&str, u32)>) -> Answer {
+        let params = DoneParams {
+            result: lines.to_owned(),
+            action: action.map(|(mission, id)| ActionRef {
+                mission: mission.to_owned(),
+                id,
+            }),
+            stuck: true,
+            ..DoneParams::default()
+        };
+        self.client.call::<MissionDone>(params).await.unwrap()
+    }
+
+    /// The person chooses what volee does of good practice.
+    async fn practice(&self, practice: Option<&str>, position: Position) {
+        let params = SetParams {
+            scope: Scope::All,
+            practice: practice.map(str::to_owned),
+            position: Some(position),
+        };
+        let set = self.client.call::<PracticeSet>(params).await.unwrap();
+        assert!(set.ok, "{}", set.message);
+    }
+
+    /// The advice the person reads, once there is one, or none after a while.
+    async fn advice(&self, wanted: bool) -> Option<Advice> {
+        if wanted {
+            let said = self.snapshot(|s| s.practice.advice.is_some()).await;
+            return said.practice.advice.map(|advice| *advice);
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        let said = self.snapshot(|_| true).await;
+        said.practice.advice.map(|advice| *advice)
     }
 
     /// The agent that calls asks what the person thinks.
@@ -821,6 +860,193 @@ async fn what_was_asked_follows_and_what_was_proposed_waits_for_a_yes() {
     assert_eq!(
         card.actions[2].started_by,
         Some(Asker::agent("boss", "boss"))
+    );
+}
+
+/// A worker stuck on its first action, under the lead `boss`.
+async fn stuck_on_the_first(world: &World) -> (u32, u32) {
+    let boss = world.lead("boss").await;
+    let agent = world.process.id();
+    let _by = common::run_by(boss);
+    world.launched("cart", Some("boss"), agent).await;
+    (boss, agent)
+}
+
+const TRIED: &str = "Tried to round the total twice.\n\nSaw the tax still off by one cent.";
+
+/// An agent says that it is stuck: its action is marked so, with its lines, and
+/// by itself volee does nothing more while the person chose nothing or "never".
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_says_that_it_is_stuck_and_only_its_own_words_do() {
+    let world = start().await;
+    let (boss, agent) = stuck_on_the_first(&world).await;
+    {
+        let _by = common::run_by(boss);
+        let said = world.stuck(TRIED, Some(("cart", 1))).await;
+        assert!(!said.ok, "{said:?}");
+        assert!(
+            said.message.contains("only the agent that does action 1"),
+            "{said:?}"
+        );
+    }
+    let many = (1..=9).map(|n| format!("try {n}")).collect::<Vec<_>>();
+    {
+        let _by = common::run_by(agent);
+        let said = world.stuck("  \n ", None).await;
+        assert!(!said.ok && said.message.contains("is empty"), "{said:?}");
+        let said = world.stuck(&many.join("\n"), None).await;
+        assert!(said.ok, "{}", said.message);
+        assert!(
+            said.message
+                .contains("action 1 is noted as stuck, not done")
+                && said.message.contains("first 6 lines and cut 3 more")
+                && said.message.contains("end your turn"),
+            "{said:?}"
+        );
+        let again = world.stuck(TRIED, Some(("cart", 1))).await;
+        assert!(
+            !again.ok && again.message.contains("stuck already"),
+            "{again:?}"
+        );
+    }
+    let card = world.mission("cart", |m| of(m, 1).stuck).await;
+    let first = of(&card, 1);
+    assert_eq!(first.state, Step::Done);
+    assert_eq!(first.result.as_deref(), Some(many[..6].join("\n").as_str()));
+    assert_eq!(
+        card.actions.len(),
+        1,
+        "nothing was chosen: nothing is added"
+    );
+    assert_eq!(world.advice(false).await, None);
+
+    // Under "never" too.
+    world.practice(None, Position::Never).await;
+    {
+        let _by = common::run_by(boss);
+        assert!(world.act("cart", ask("Fix the tax")).await.ok);
+    }
+    world.heard("action 2 of your mission").await;
+    {
+        let _by = common::run_by(agent);
+        let said = world.stuck(TRIED, Some(("cart", 2))).await;
+        assert!(said.ok, "{}", said.message);
+    }
+    let card = world.mission("cart", |m| of(m, 2).stuck).await;
+    assert_eq!(card.actions.len(), 2);
+    assert_eq!(world.advice(false).await, None);
+}
+
+/// Under "volee proposes", the advice comes when the agent rests, and its yes
+/// only adds a proposed action with the lines: a fresh agent takes it when the
+/// lead starts it, and the one that was stuck is not stopped.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_fresh_agent_is_proposed_for_what_one_is_stuck_on() {
+    let world = start().await;
+    let (boss, agent) = stuck_on_the_first(&world).await;
+    world.practice(None, Position::Propose).await;
+    {
+        let _by = common::run_by(agent);
+        let said = world.stuck(TRIED, None).await;
+        assert!(said.ok, "{}", said.message);
+    }
+    let advice = world.advice(true).await.unwrap();
+    assert_eq!(advice.practice, "stuck_agent");
+    assert_eq!(advice.seen, "cart is stuck on action 1 after two tries");
+    let card = world.mission("cart", |_| true).await;
+    assert_eq!(card.actions.len(), 1, "an advice adds nothing");
+    let answer = practice::AnswerParams {
+        id: advice.id,
+        answer: practice::Answer::Yes,
+    };
+    let did = world.client.call::<PracticeAnswer>(answer).await.unwrap();
+    assert!(did.ok, "{}", did.message);
+    assert!(
+        did.message.contains("action 2 is proposed in cart"),
+        "{did:?}"
+    );
+    let card = world.mission("cart", |m| m.actions.len() == 2).await;
+    let proposed = of(&card, 2);
+    assert_eq!(
+        (proposed.origin, proposed.state),
+        (Origin::Proposed, Step::Next)
+    );
+    assert_eq!(proposed.started_by, None, "nobody started it");
+    assert_eq!(proposed.by, Asker::agent("cart", "cart"));
+    assert!(proposed.fresh);
+    assert_eq!(
+        proposed.goal,
+        "Take over action 1 with a fresh agent: cart was stuck on it after two tries"
+    );
+    let words = proposed.words.unwrap();
+    assert!(
+        words.contains("Tried to round the total twice.\nSaw the tax still off by one cent."),
+        "{words}"
+    );
+    // It waits, as any proposed action: the agent that was stuck does not take it.
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let card = world.mission("cart", |_| true).await;
+    assert_eq!(step(&card, 2), Some(Step::Next));
+    {
+        let _by = common::run_by(agent);
+        let own = world.act("cart", begin(2)).await;
+        assert!(!own.ok && own.message.contains("refused"), "{own:?}");
+    }
+    let started = {
+        let _by = common::run_by(boss);
+        world.act("cart", begin(2)).await
+    };
+    assert!(started.ok, "{}", started.message);
+    assert!(
+        started.message.contains("a new agent does it")
+            && started.message.contains("a fresh agent takes over"),
+        "{started:?}"
+    );
+    let launch = started.launch.expect("the client launches a fresh agent");
+    assert_eq!(launch.record.action, Some(2));
+    assert!(launch.words.contains("Saw the tax still off by one cent."));
+    // The one that was stuck was never stopped.
+    let snapshot = world.snapshot(|_| true).await;
+    let old = snapshot.agents.iter().find(|a| a.session_id == "cart");
+    let old = old.expect("it is still listed");
+    assert!(old.alive && old.ended.is_none(), "{old:?}");
+}
+
+/// Where the person set that practice to "volee looks after it", the proposed
+/// action is added without the advice, and the Journal says it. It still
+/// starts nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn looked_after_the_fresh_agent_is_proposed_without_an_advice() {
+    let world = start().await;
+    let (_boss, agent) = stuck_on_the_first(&world).await;
+    world.practice(None, Position::Propose).await;
+    world
+        .practice(Some("stuck_agent"), Position::LookAfter)
+        .await;
+    {
+        let _by = common::run_by(agent);
+        assert!(world.stuck(TRIED, None).await.ok);
+    }
+    let card = world.mission("cart", |m| m.actions.len() == 2).await;
+    let proposed = of(&card, 2);
+    assert_eq!(
+        (proposed.origin, proposed.state),
+        (Origin::Proposed, Step::Next)
+    );
+    assert!(proposed.fresh && proposed.started_by.is_none());
+    assert_eq!(world.advice(false).await, None);
+    let journal = world.store.journal(20).unwrap();
+    let told = journal.iter().find(|entry| entry.kind == "advice");
+    let told = told.expect("the Journal says it");
+    assert!(told.automatic);
+    assert!(
+        told.message
+            .contains("cart is stuck on action 1 after two tries")
+            && told.message.contains("action 2 is proposed in cart")
+            && told.message.contains("Nothing was started")
+            && told.message.contains("To undo it"),
+        "{}",
+        told.message
     );
 }
 

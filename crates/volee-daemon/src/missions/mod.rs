@@ -14,6 +14,7 @@ mod names;
 mod next;
 pub(crate) mod past;
 mod rights;
+mod stuck;
 mod under_way;
 mod version;
 

@@ -123,6 +123,10 @@ pub const OLD_GUESSED_WAITS: &str = "old_guessed_waits";
 /// A mission that is finished is closed.
 pub const CLOSE_FINISHED: &str = "close_finished";
 
+/// An agent that says it is stuck after two failed tries: a fresh one is
+/// proposed, with what was learnt.
+pub const STUCK_AGENT: &str = "stuck_agent";
+
 /// Every practice, in the order of ADR 0079, section 5.
 pub const PRACTICES: &[Practice] = &[
     practice(HEAVY_SESSION, Class::OnByDefault, true),
@@ -139,6 +143,7 @@ pub const PRACTICES: &[Practice] = &[
     practice(AUTO_MERGE, Class::Advised, true),
     practice(OLD_GUESSED_WAITS, Class::OnByDefault, false),
     practice(CLOSE_FINISHED, Class::Advised, true),
+    practice(STUCK_AGENT, Class::Advised, true),
 ];
 
 /// The practice named `name`.
