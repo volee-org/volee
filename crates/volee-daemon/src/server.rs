@@ -98,6 +98,8 @@ pub(crate) struct Shared {
     pub(crate) delegation: Arc<crate::delegation::Setting>,
     /// Where fix requests are delivered and confirmed.
     pub(crate) fix: crate::actions::FixSources,
+    /// The delays of the reports and of the missions.
+    pub(crate) pace: crate::pace::Pace,
     /// The agents view, when configured and Claude Code is available.
     pub(crate) agents: Option<Arc<crate::agents_view::Agents>>,
     /// The snapshot the terminal interface reads, set before the first
@@ -228,6 +230,7 @@ impl Daemon {
             delegation: Arc::new(crate::delegation::Setting::new(Arc::clone(&live))),
             live,
             fix: config.evidence.fix.clone(),
+            pace: config.evidence.pace,
             agents: agents.clone(),
             ui: std::sync::OnceLock::new(),
             preparations: std::sync::OnceLock::new(),
@@ -544,16 +547,7 @@ async fn start_hook_server(
             resumer: Arc::new(crate::actions::fix::ClaudeCli::new(
                 &shared.settings.claude.command,
             )),
-            timing: {
-                let mut timing = crate::actions::fix::Timing::default();
-                if let Some(dir) = &shared.fix.socket_dir {
-                    timing.socket_dir.clone_from(dir);
-                }
-                if let Some(within) = shared.fix.confirm_within {
-                    timing.confirm_within = within;
-                }
-                timing
-            },
+            timing: crate::actions::fix::Timing::of(&shared.fix, shared.pace),
             assessments,
             agents: Arc::clone(&agents),
             projects: shared
@@ -653,6 +647,7 @@ fn spawn_reports(
             actions: Arc::clone(actions),
             agents: Arc::clone(&found.agents),
             snapshots: ui.snapshots(),
+            pace: shared.pace,
         },
         stop.clone(),
     ));
@@ -679,6 +674,7 @@ fn spawn_post(
                     actions.projects().map(Path::to_path_buf),
                 ),
                 Arc::clone(&ui),
+                shared.pace.facts,
                 stop.clone(),
             ));
             tokio::spawn(crate::missions::watch(
@@ -693,6 +689,7 @@ fn spawn_post(
                     halves: std::sync::Mutex::default(),
                     preparations: shared.preparations.get().cloned(),
                     unseen: std::sync::Mutex::default(),
+                    pace: shared.pace,
                     share: Arc::clone(&shared.share),
                 },
                 stop.clone(),

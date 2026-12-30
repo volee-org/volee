@@ -105,6 +105,7 @@ fn since_when_they_are_several_is_kept_until_they_are_not() {
 #[test]
 fn an_action_waits_only_where_the_person_chose_and_from_the_value() {
     let all = values(First::Nobody);
+    let mut calm = state(1, &["cart"]);
     // Not chosen: it goes, and an advice may say it.
     let mut state = state(2, &["cart"]);
     assert_eq!(state.keep(&all, "blog", 1, NOW), Keep::Go);
@@ -116,7 +117,6 @@ fn an_action_waits_only_where_the_person_chose_and_from_the_value() {
     assert_eq!(held.len(), 1);
     assert_eq!((held[0].since, held[0].until), (NOW, NOW + HOLD_MAX_MS));
     // Fewer runs than the value: nothing is held.
-    let mut calm = super::tests::state(1, &["cart"]);
     assert_eq!(calm.keep(&all, "cart", 3, NOW), Keep::Go);
     assert!(calm.passing.is_empty());
 }
