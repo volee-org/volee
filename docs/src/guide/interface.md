@@ -1182,9 +1182,14 @@ wait, no message is on its way to one, and nothing changed in it for ten minutes
 agents of it that rest included. Set apart by its name to `look_after`, volee closes it
 itself after those ten minutes, and only when it is entirely over: as soon as a worktree
 would stay (a change that is not committed, a branch that is not in its base, files git
-ignores, a build among them), an agent would be left, or an agent of it is still there,
-nothing at all is done and the Journal says why, once. By itself volee stops nobody. The
-Journal says what was closed and removed, and History (`H`) keeps the mission. A general
+ignores, a build among them), an agent would be left, or an agent proposed a step that
+nobody started, nothing at all is done, nobody is
+stopped, and the Journal says why, once: the mission is then yours to close. The agents it
+stops are only those of that mission and of no other, never a lead, at rest with nothing
+running, no question, no wait and no message they did not read; they are stopped as your
+own close stops them, and their conversations stay (`claude --resume` in their folder).
+The Journal says what was closed, stopped and removed, and History (`H`) keeps the
+mission. A general
 position never closes a mission: under it, the close is proposed.
 
 It is refused too, and no agent is stopped, when nobody can say what would be lost:
