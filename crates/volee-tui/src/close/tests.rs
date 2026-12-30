@@ -1982,3 +1982,77 @@ fn a_late_refusal_of_one_stops_nobody_more_and_refuses_the_whole() {
     );
     assert!(!asked.iter().any(|m| m == "worktrees.tidy"), "{asked:?}");
 }
+
+/// The person writes to the second agent after the first was stopped: the read
+/// before EACH stop is what sees it. The daemon says "both rest" until the first
+/// is stopped, and "the second has a message" from then on.
+#[cfg(unix)]
+#[test]
+fn a_message_written_between_two_stops_keeps_the_second_agent() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use volee_proto::letters::{Letter, LetterState};
+    let dir = tempfile::tempdir().unwrap();
+    // A Claude Code that lists both at rest, and writes down who it stops.
+    let claude = dir.path().join("claude");
+    let stopped = dir.path().join("stopped");
+    let script = format!(
+        "#!/bin/sh\nif [ \"$1\" = agents ]; then\n  echo '[{{\"sessionId\":\"w1\",\"id\":\"id-w1\",\
+         \"status\":\"idle\"}},{{\"sessionId\":\"w2\",\"id\":\"id-w2\",\"status\":\"idle\"}}]'\n\
+         else\n  echo \"$2\" >> '{}'\nfi\n",
+        stopped.display()
+    );
+    fs::write(&claude, script).unwrap();
+    fs::set_permissions(&claude, fs::Permissions::from_mode(0o755)).unwrap();
+    let letter = Letter {
+        id: 7,
+        session_id: "w2".to_owned(),
+        state: LetterState::Waiting,
+        ..Letter::default()
+    };
+    let reads = std::sync::Arc::new(AtomicUsize::new(0));
+    let (count, asked) = (
+        std::sync::Arc::clone(&reads),
+        std::sync::Arc::new(std::sync::Mutex::new(Vec::new())),
+    );
+    let seen = std::sync::Arc::clone(&asked);
+    let after = stopped.clone();
+    fake_daemon(&dir.path().join("d.sock"), move |method, _| {
+        seen.lock().unwrap().push(method.to_owned());
+        Some(match method {
+            "ui.subscribe" => {
+                let mut second = resting("w2", "web");
+                count.fetch_add(1, Ordering::SeqCst);
+                // Written once the first agent is stopped, and not before.
+                if after.exists() {
+                    second.letter = Some(letter.clone());
+                }
+                Ok(serde_json::to_value(snapshot(vec![resting("w1", "api"), second])).unwrap())
+            }
+            "letters.list" => Ok(json!([])),
+            _ => Ok(json!({})),
+        })
+    });
+    let mut reach = reach_of(dir.path());
+    reach.claude = claude.display().to_string();
+    let said = std::sync::Mutex::new(Vec::new());
+    let say = |line: &str| said.lock().unwrap().push(line.to_owned());
+    let why = run(&two_to_stop(dir.path()), &OVER, &reach, &say).unwrap_err();
+    let said = said.lock().unwrap().join("\n");
+    assert!(reads.load(Ordering::SeqCst) >= 3, "{said}");
+    // The first was stopped; the second, written to meanwhile, was not.
+    assert_eq!(
+        fs::read_to_string(&stopped).unwrap().trim(),
+        "id-w1",
+        "{said}"
+    );
+    assert!(said.contains("Stopped api."), "{said}");
+    assert!(said.contains("Not stopped: web has a message"), "{said}");
+    assert!(why.contains("web has a message"), "{why}");
+    let asked = asked.lock().unwrap();
+    assert!(
+        !asked.iter().any(|m| m == "records.close_mission"),
+        "{asked:?}"
+    );
+    assert!(!asked.iter().any(|m| m == "worktrees.tidy"), "{asked:?}");
+}
