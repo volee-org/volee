@@ -109,7 +109,24 @@ that nothing refers to in the object store of the repository, for git to prune b
   other branch in conflicts nowhere. Any other case is written once in the Journal with
   the reason and the command, and nothing is done. A general `look_after` proposes.
 
-**Only on a yes, for now.** What ships in 0.32.0: volee always asks before it hands
+**Only by the command, in 0.32.0.** What ships: volee makes no hand over advice and
+hands nobody over by itself, whatever the setting says. One named constant,
+`volee_proto::hand::ONLY_BY_THE_COMMAND`, with its sentence beside it
+(`WHY_ONLY_BY_THE_COMMAND`), which the settings window shows on the row of the practice.
+The setting stays, is stored and is read as before; nothing is migrated. The command
+`volee mission handover`, its dry run and `--back` are exactly as they were. Why: at the
+release gate a real run handed an agent from a mission A over to B, the agent delivered
+there, and the advice then proposed to hand the agent in the folder of B, with the whole
+branch of B, over to a third mission C: the wrong agent and the wrong mission. A first
+rule (no advice while B holds an agent handed over to it) was read and judged not sure:
+its mark goes when that agent is released or taken back, while the commit stays, and the
+advice would come again. That rule is kept, as it only removes advice, but it is not the
+proof. What lifts the constant: a rule that hangs on a fact lasting as long as the commit
+does (what a branch has beyond its base only by a delivery of a hand over is not work
+left), with a test on that sequence after a release and after `--back`, and the round no
+longer dropping an advice while a mission is only unread or not published.
+
+**Only on a yes, after that.** When the advice comes back, volee always asks before it hands
 work over. In the version that brings this, `look_after` proposes too,
 even set apart by its name: one named constant, `volee_proto::hand::ONLY_ON_A_YES`, and
 the settings window says why in one sentence (`WHY_ONLY_ON_A_YES`). The real trial where

@@ -256,8 +256,10 @@ most. `stuck_agent` (an agent said
 [`volee done --stuck`](cli.md)) adds its proposed action without an advice only where it
 is set apart by its name; it never starts or stops anybody. `share_machine` holds the next
 action of a mission only where it is set apart by its name ([share](#share)). `hand_over`
-([the work that is left](interface.md#the-work-that-is-left)) hands an agent over to
-another mission only on your yes in this version, even where it is set apart by its name:
+([the work that is left](interface.md#the-work-that-is-left)) does nothing in this
+version, whatever is chosen: no advice, nobody handed over, only your command `volee
+mission handover`. When it comes back it hands an agent over to
+another mission only on your yes, even where it is set apart by its name:
 the trial where the agent delivers by itself in the mission it joined passed once in
 three, and doing the clean case alone comes back when it passes each time; it never moves
 a commit. `auto_merge` is done only where it is set apart by

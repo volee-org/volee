@@ -541,35 +541,14 @@ async fn work_handed_over_to_a_mission_is_not_proposed_on_to_a_third_one() {
     let ship = world.mission("ship", |m| !m.trees.is_empty()).await;
     commit(&ship.trees[0].folder, "ship.rs", "1\n");
     says_done(&world, third, ("ship", 1)).await;
-    world.practice(Some("hand_over"), Position::Propose).await;
-    // Every advice said in the next looks, the person answering "not now" to each.
-    // With no change of the screen, the next look comes within a minute.
-    let mut seen: Vec<String> = Vec::new();
-    let mut after = 0;
-    for _ in 0..150 {
-        if seen.iter().any(|seen| seen.contains("ship ends")) {
-            after += 1;
+    // Every look of more than a minute, under each position that is not never.
+    for position in [Position::Propose, Position::LookAfter] {
+        world.practice(Some("hand_over"), position).await;
+        for _ in 0..70 {
+            let advice = world.advice(false).await;
+            assert_eq!(advice, None, "{position:?}");
         }
-        if after > 12 {
-            break;
-        }
-        if let Some(advice) = world.advice(false).await {
-            if !seen.contains(&advice.seen) {
-                seen.push(advice.seen.clone());
-            }
-            let answer = practice::AnswerParams {
-                id: advice.id,
-                answer: practice::Answer::NotNow,
-            };
-            let _ = world.client.call::<PracticeAnswer>(answer).await.unwrap();
-        }
+        assert_eq!(world.mission("ship", |_| true).await.actions.len(), 1);
+        assert_eq!(world.mission("pay", |_| true).await.actions.len(), 2);
     }
-    assert!(
-        seen.iter().any(|seen| seen.contains("ship ends")),
-        "{seen:?}"
-    );
-    assert!(
-        !seen.iter().any(|seen| seen.contains("pay ends")),
-        "{seen:?}"
-    );
 }
