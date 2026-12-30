@@ -2266,7 +2266,9 @@ fn mode_of(practices: &crate::practice::Practices, snapshot: &Snapshot, parent: 
     };
     let agent = snapshot.agents.iter().find(|a| a.session_id == parent);
     let place = Place {
-        project: agent.and_then(|a| a.repo.as_deref()),
+        project: volee_core::practice::Project::or_everything(
+            agent.and_then(|a| a.repo.as_deref()),
+        ),
         mission: agent.and_then(|a| a.mission.as_deref()),
     };
     let subject = Subject::Agent(parent.to_owned());

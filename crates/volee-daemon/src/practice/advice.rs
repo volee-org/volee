@@ -204,8 +204,14 @@ impl Practices {
             let Some(practice) = rule::find(offer.practice) else {
                 return false;
             };
+            // An advice about a mission whose project was not given is about a
+            // project volee does not know, not about everything.
+            let project = match (offer.project.as_deref(), &offer.mission) {
+                (None, Some(_)) => volee_core::practice::Project::NotSure(&[]),
+                (project, _) => volee_core::practice::Project::or_everything(project),
+            };
             let place = Place {
-                project: offer.project.as_deref(),
+                project,
                 mission: offer.mission.as_deref(),
             };
             let proposed = said.stance(practice, offer.part, &place).verdict == Verdict::Propose;
@@ -520,13 +526,13 @@ mod tests {
         let answered = practices.answer(&said.id, Answer::Always, By::Interface);
         assert!(answered.ok, "{}", answered.message);
         let place = Place {
-            project: Some("shop"),
+            project: volee_core::practice::Project::Named("shop"),
             mission: None,
         };
         let practice = rule::find(QUIET_REPORTS).unwrap();
         let stance = practices.stance(practice, Part::Act, &place, None);
         assert_eq!(stance.verdict, Verdict::Do);
-        let elsewhere = practices.stance(practice, Part::Act, &Place::default(), None);
+        let elsewhere = practices.stance(practice, Part::Act, &Place::EVERYTHING, None);
         assert_eq!(elsewhere.verdict, Verdict::Propose);
         let store = Store::open(&dir.path().join("volee.db")).unwrap();
         let journal = store.journal(10).unwrap();

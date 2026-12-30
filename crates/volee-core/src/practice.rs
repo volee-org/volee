@@ -260,13 +260,62 @@ pub struct Said {
     pub problems: Vec<String>,
 }
 
+/// The project of what volee is about to do. There is no way to say "none" by
+/// leaving something out: whoever asks says which of these it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Project<'a> {
+    /// It is about no project: the machine, the account, everything. Only what
+    /// was said for everything, or for the mission, holds.
+    Everything,
+    /// This project.
+    Named(&'a str),
+    /// All of these, and no other: the most careful of what each one says holds
+    /// (never, then propose, then look after).
+    Several(&'a [String]),
+    /// It belongs to a project, and volee does not know them all: these, and
+    /// maybe others. The most careful of these holds, and volee never looks
+    /// after it by itself: it proposes at most. Empty: none is known.
+    NotSure(&'a [String]),
+}
+
+impl<'a> Project<'a> {
+    /// The project of something that has one: `None` is one volee does not
+    /// know, never "everything".
+    pub fn of(name: Option<&'a str>) -> Self {
+        name.map_or(Self::NotSure(&[]), Self::Named)
+    }
+
+    /// As it was asked before this rule: `None` is "everything". For what is
+    /// truly about no project, and for a caller that was not looked at yet.
+    pub fn or_everything(name: Option<&'a str>) -> Self {
+        name.map_or(Self::Everything, Self::Named)
+    }
+
+    /// The projects of something that may be in several, all known.
+    pub fn among(names: &'a [String]) -> Self {
+        match names {
+            [] => Self::NotSure(&[]),
+            [one] => Self::Named(one),
+            several => Self::Several(several),
+        }
+    }
+}
+
 /// Where volee asks: the project and the mission of what it is about to do.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Place<'a> {
-    /// The name of the project, when there is one.
-    pub project: Option<&'a str>,
+    /// Its project: see [`Project`].
+    pub project: Project<'a>,
     /// The name of the mission, when there is one.
     pub mission: Option<&'a str>,
+}
+
+impl Place<'static> {
+    /// What is about no project and no mission.
+    pub const EVERYTHING: Self = Self {
+        project: Project::Everything,
+        mission: None,
+    };
 }
 
 /// What volee does.
@@ -364,7 +413,10 @@ impl Said {
                 .find(|entry| entry.scope == *scope && entry.practice.as_deref() == practice)
         };
         let mission = place.mission.map(|name| Scope::Mission(name.to_owned()));
-        let project = place.project.map(|name| Scope::Project(name.to_owned()));
+        let project = match place.project {
+            Project::Named(name) => Some(Scope::Project(name.to_owned())),
+            _ => None,
+        };
         (mission.as_ref().and_then(of))
             .or_else(|| project.as_ref().and_then(of))
             .or_else(|| of(&Scope::All))
@@ -381,7 +433,50 @@ impl Said {
     ///
     /// Never a yes for what ADR 0079, section 2, lists: see the head of this
     /// module.
+    ///
+    /// In several projects the most careful of them holds: a project that says
+    /// never is not undone by what is said for everything, nor by its
+    /// neighbour. When volee does not know every project of what it asks about,
+    /// it never looks after it by itself: it proposes at most.
     pub fn stance(&self, practice: &Practice, part: Part, place: &Place<'_>) -> Stance {
+        let one = |project| {
+            let place = Place {
+                project,
+                mission: place.mission,
+            };
+            self.stance_in(practice, part, &place)
+        };
+        let (names, sure): (&[String], bool) = match place.project {
+            Project::Everything | Project::Named(_) => return one(place.project),
+            Project::Several(names) => (names, true),
+            Project::NotSure(names) => (names, false),
+        };
+        // Nothing, then propose, then do: the lowest of them, and the first that
+        // says it gives the why.
+        let care = |stance: &Stance| match stance.verdict {
+            Verdict::Nothing => 0,
+            Verdict::Propose => 1,
+            Verdict::Do => 2,
+        };
+        let mut all = names.iter().map(|name| one(Project::Named(name)));
+        let first = all.next().unwrap_or_else(|| one(Project::Everything));
+        let mut held = all.fold(first, |held, next| {
+            if care(&next) < care(&held) {
+                next
+            } else {
+                held
+            }
+        });
+        // What protects the work, and a fact, ask for no setting.
+        let settled = matches!(held.why, Why::Forced | Why::Fact);
+        if !sure && !settled && held.verdict == Verdict::Do {
+            held.verdict = Verdict::Propose;
+        }
+        held
+    }
+
+    /// [`Self::stance`] in one project, or in none.
+    fn stance_in(&self, practice: &Practice, part: Part, place: &Place<'_>) -> Stance {
         let stance = |verdict, why| Stance { verdict, why };
         match practice.class {
             Class::Forced => return stance(Verdict::Do, Why::Forced),
@@ -443,9 +538,119 @@ mod tests {
     }
 
     const NOWHERE: Place<'static> = Place {
-        project: None,
+        project: Project::Everything,
         mission: None,
     };
+
+    fn in_projects<'a>(project: Project<'a>, mission: Option<&'a str>) -> Place<'a> {
+        Place { project, mission }
+    }
+
+    /// Everything looks after the close of finished missions; `app` says never
+    /// and `site` says propose.
+    fn mixed() -> Said {
+        said(vec![
+            entry(Scope::All, None, Position::LookAfter),
+            entry(Scope::All, Some(CLOSE_FINISHED), Position::LookAfter),
+            entry(
+                Scope::Project("app".to_owned()),
+                Some(CLOSE_FINISHED),
+                Position::Never,
+            ),
+            entry(
+                Scope::Project("site".to_owned()),
+                Some(CLOSE_FINISHED),
+                Position::Propose,
+            ),
+        ])
+    }
+
+    #[test]
+    fn never_on_a_project_wins_over_any_wider_setting_among_several_projects() {
+        let said = mixed();
+        let names = |names: &[&str]| names.iter().map(|n| (*n).to_owned()).collect::<Vec<_>>();
+        let close = |project| {
+            of(
+                &said,
+                CLOSE_FINISHED,
+                Part::Act,
+                &in_projects(project, Some("m")),
+            )
+        };
+        // One project that says never, and the mission is in two: never.
+        let both = names(&["site", "app"]);
+        assert_eq!(close(Project::Several(&both)), Verdict::Nothing);
+        // Propose and look after: propose.
+        let careful = names(&["site", "tools"]);
+        assert_eq!(close(Project::Several(&careful)), Verdict::Propose);
+        // Every one of them looks after it: done.
+        let free = names(&["tools", "docs"]);
+        assert_eq!(close(Project::Several(&free)), Verdict::Do);
+        // One project, as before.
+        assert_eq!(close(Project::Named("app")), Verdict::Nothing);
+        assert_eq!(close(Project::Named("tools")), Verdict::Do);
+        assert_eq!(close(Project::among(&both)), Verdict::Nothing);
+        assert_eq!(close(Project::among(&names(&["app"]))), Verdict::Nothing);
+        // The why is that of the entry that decided.
+        let stance = said.stance(
+            find(CLOSE_FINISHED).unwrap(),
+            Part::Act,
+            &in_projects(Project::Several(&both), None),
+        );
+        assert!(
+            matches!(&stance.why, Why::Says(entry)
+            if entry.scope == Scope::Project("app".to_owned())),
+            "{stance:?}"
+        );
+    }
+
+    #[test]
+    fn a_project_volee_does_not_know_is_never_looked_after_by_itself() {
+        let all = mixed();
+        let close = |project| {
+            of(
+                &all,
+                CLOSE_FINISHED,
+                Part::Act,
+                &in_projects(project, Some("m")),
+            )
+        };
+        // None is known: what everything says, and propose at most.
+        assert_eq!(close(Project::NotSure(&[])), Verdict::Propose);
+        assert_eq!(close(Project::of(None)), Verdict::Propose);
+        assert_eq!(close(Project::among(&[])), Verdict::Propose);
+        // One is known and looks after it, others may exist: propose at most.
+        let known = vec!["tools".to_owned()];
+        assert_eq!(close(Project::NotSure(&known)), Verdict::Propose);
+        // One that is known says never: never.
+        let never = vec!["tools".to_owned(), "app".to_owned()];
+        assert_eq!(close(Project::NotSure(&never)), Verdict::Nothing);
+        // Even a mission set apart by its name does not lift it.
+        let mut by_name = mixed();
+        (by_name.entries).push(entry(
+            Scope::Mission("m".to_owned()),
+            Some(CLOSE_FINISHED),
+            Position::LookAfter,
+        ));
+        let stance = by_name.stance(
+            find(CLOSE_FINISHED).unwrap(),
+            Part::Act,
+            &in_projects(Project::NotSure(&[]), Some("m")),
+        );
+        assert_eq!(stance.verdict, Verdict::Propose);
+        // What is about no project keeps what everything says.
+        assert_eq!(close(Project::Everything), Verdict::Do);
+        assert_eq!(close(Project::or_everything(None)), Verdict::Do);
+        // What protects the work and what is a fact need no project.
+        for name in [SAME_FILE, RIGHT_WINDOW] {
+            let place = in_projects(Project::NotSure(&[]), None);
+            assert_eq!(of(&all, name, Part::Act, &place), Verdict::Do, "{name}");
+        }
+        // Never stays never.
+        let off = said(vec![entry(Scope::All, None, Position::Never)]);
+        let place = in_projects(Project::NotSure(&[]), None);
+        assert_eq!(of(&off, QUIET_REPORTS, Part::Act, &place), Verdict::Nothing);
+    }
 
     #[test]
     fn until_the_question_is_answered_nothing_new_is_done_or_said() {
@@ -518,15 +723,15 @@ mod tests {
             entry(Scope::Mission("fix".into()), None, Position::Never),
         ]);
         let project = Place {
-            project: Some("app"),
+            project: Project::Named("app"),
             mission: None,
         };
         let mission = Place {
-            project: Some("app"),
+            project: Project::Named("app"),
             mission: Some("fix"),
         };
         let elsewhere = Place {
-            project: Some("other"),
+            project: Project::Named("other"),
             mission: Some("other"),
         };
         assert_eq!(of(&said, QUIET_REPORTS, Part::Act, &NOWHERE), Verdict::Do);
@@ -554,7 +759,7 @@ mod tests {
             entry(Scope::Project("app".into()), None, Position::LookAfter),
         ]);
         let project = Place {
-            project: Some("app"),
+            project: Project::Named("app"),
             mission: None,
         };
         assert_eq!(
@@ -576,7 +781,7 @@ mod tests {
             ),
         ]);
         let project = Place {
-            project: Some("app"),
+            project: Project::Named("app"),
             mission: None,
         };
         assert_eq!(of(&said, AUTO_MERGE, Part::Advice, &project), Verdict::Do);

@@ -137,13 +137,13 @@ pub(super) fn always(view: &View, practice: &Practice, place: &Place<'_>) -> boo
 /// The place a scope stands for: what is asked there.
 pub(super) fn place<'a>(scope: &'a Scope, project: Option<&'a str>) -> Place<'a> {
     match scope {
-        Scope::All => Place::default(),
+        Scope::All => Place::EVERYTHING,
         Scope::Project(name) => Place {
-            project: Some(name),
+            project: volee_core::practice::Project::Named(name),
             mission: None,
         },
         Scope::Mission(name) => Place {
-            project,
+            project: volee_core::practice::Project::or_everything(project),
             mission: Some(name),
         },
     }

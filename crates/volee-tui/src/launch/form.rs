@@ -221,7 +221,9 @@ impl Form {
                 .flatten()
         });
         volee_core::practice::Place {
-            project: project.map(|repo| repo.name.as_str()),
+            project: volee_core::practice::Project::or_everything(
+                project.map(|repo| repo.name.as_str()),
+            ),
             mission,
         }
     }
@@ -248,7 +250,10 @@ impl Form {
             &advice::Launch {
                 task: &self.task,
                 repos: &repos,
-                project: place.project,
+                project: match place.project {
+                    volee_core::practice::Project::Named(name) => Some(name),
+                    _ => None,
+                },
                 mission: place.mission,
                 starts,
             },

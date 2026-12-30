@@ -150,7 +150,7 @@ pub struct Launch<'a> {
 /// first.
 pub fn advice(launch: &Launch<'_>, around: &Around) -> Vec<Advice> {
     let place = Place {
-        project: launch.project,
+        project: volee_core::practice::Project::or_everything(launch.project),
         mission: launch.mission,
     };
     let mut said = Vec::new();
@@ -192,7 +192,7 @@ pub fn for_request(request: &Request, setup: &Setup, around: &Around) -> (bool, 
         _ => None,
     };
     let place = Place {
-        project,
+        project: volee_core::practice::Project::or_everything(project),
         mission: request.mission.as_deref(),
     };
     let launch = Launch {
@@ -376,7 +376,7 @@ mod tests {
 
     #[test]
     fn the_model_follows_the_words_unless_somebody_said_never() {
-        let place = Place::default();
+        let place = Place::EVERYTHING;
         // As before the setting existed, while nobody answered.
         assert!(Around::default().follows_the_words(&place));
         for position in [Position::LookAfter, Position::Propose] {
