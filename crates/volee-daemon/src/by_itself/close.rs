@@ -202,7 +202,16 @@ impl Service {
             (looked.key, looked.at) = (key.clone(), now);
             // The yes of an advice is the person's: it stops who rests, as their close does.
             let stops = !by_itself || STOPS_AT_REST_BY_ITSELF;
-            let would = run(program, &mission.name, stops, true);
+            let would = if by_itself && mission.proposed > 0 {
+                // Nobody looked at it yet: closing would bury it.
+                Err(vec![format!(
+                    "{} step(s) proposed in it were not started: start one (o on the mission), \
+                     or close it yourself",
+                    mission.proposed
+                )])
+            } else {
+                run(program, &mission.name, stops, true)
+            };
             match (by_itself, would) {
                 (true, Ok(_)) => match run(program, &mission.name, stops, false) {
                     Ok(report) => {
@@ -304,6 +313,7 @@ mod tests {
             called: "refunds".to_owned(),
             project: Some("shop".to_owned()),
             since: 0,
+            proposed: 0,
         }
     }
 

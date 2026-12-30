@@ -14,7 +14,7 @@
 use volee_proto::letters::LetterState;
 use volee_proto::mission::{display_name, holds_open, parts};
 use volee_proto::ui::{MissionCard, Snapshot};
-use volee_proto::work::{Step, VersionCard};
+use volee_proto::work::{self, Action, Step, VersionCard};
 
 /// `close_after`: how long a mission must stay finished, counted from the last
 /// change of anything in it, before volee closes it by itself. A default, to
@@ -32,6 +32,9 @@ pub(crate) struct Finished {
     pub(crate) project: Option<String>,
     /// The last change of anything in it.
     pub(crate) since: i64,
+    /// The steps an agent proposed in it and nobody started. They hold nothing
+    /// for the person's close; by itself, volee does not close past them.
+    pub(crate) proposed: usize,
 }
 
 impl Finished {
@@ -69,7 +72,7 @@ impl NotYet {
     pub(crate) fn says(&self) -> String {
         match self {
             Self::Closed => "it is closed already".to_owned(),
-            Self::NoAction => "it has no action: nothing says what it had to do".to_owned(),
+            Self::NoAction => "no action of it was done: nothing says what it had to do".to_owned(),
             Self::Undone(count) => format!("{count} of its actions are not done"),
             Self::NotPublished => "the version it prepares is not published".to_owned(),
             Self::Holds(line) => line.clone(),
@@ -96,14 +99,19 @@ pub(crate) fn judge(
     if mission.actions.is_empty() {
         return Err(NotYet::NoAction);
     }
-    let undone = (mission.actions.iter())
-        .filter(|action| action.state != Step::Done)
-        .count();
+    let released = (mission.version.as_ref()).is_none_or(VersionCard::released);
+    // What was asked or started, as the person's close counts it.
+    let undone = work::undone(&mission.actions, released).len();
     if undone > 0 {
         return Err(NotYet::Undone(undone));
     }
-    if (mission.version.as_ref()).is_some_and(|version| !VersionCard::released(version)) {
+    if !released {
         return Err(NotYet::NotPublished);
+    }
+    let done = |action: &&Action| action.state == Step::Done;
+    let proposed = mission.actions.len() - mission.actions.iter().filter(done).count();
+    if proposed == mission.actions.len() {
+        return Err(NotYet::NoAction);
     }
     if let Some(line) = holds_open(snapshot, &mission.name).into_iter().next() {
         return Err(NotYet::Holds(line));
@@ -149,6 +157,7 @@ pub(crate) fn judge(
             _ => None,
         },
         since,
+        proposed,
     })
 }
 
@@ -170,7 +179,7 @@ mod tests {
     use volee_core::state::AgentState;
     use volee_proto::letters::Letter;
     use volee_proto::ui::{AsksAbove, DecisionCard, UiAgent, WaitsForPerson};
-    use volee_proto::work::Action;
+    use volee_proto::work::Origin;
 
     use super::*;
 
@@ -249,8 +258,24 @@ mod tests {
 
         let mut doing = mission();
         doing.actions.push(action(3, Step::Doing, None));
-        doing.actions.push(action(4, Step::Next, None));
+        doing.actions.push(Action {
+            origin: Origin::Asked,
+            ..action(4, Step::Next, None)
+        });
         assert_eq!(judged(&doing, &world(Vec::new())), Err(NotYet::Undone(2)));
+
+        // A step an agent proposed and nobody started holds nothing, as for the
+        // person's close; it is counted, for volee does not close past it alone.
+        let mut proposed = mission();
+        proposed.actions.push(Action {
+            origin: Origin::Proposed,
+            ..action(3, Step::Next, None)
+        });
+        assert_eq!(judged(&proposed, &world(Vec::new())).unwrap().proposed, 1);
+        assert_eq!(judged(&mission(), &world(Vec::new())).unwrap().proposed, 0);
+        // Only proposals: nothing was ever done in it.
+        proposed.actions.retain(|action| action.state != Step::Done);
+        assert_eq!(judged(&proposed, &world(Vec::new())), Err(NotYet::NoAction));
 
         let mut works = agent("a");
         works.state = Some(AgentState::Working);

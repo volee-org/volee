@@ -118,7 +118,7 @@ def run(j):
     session = mission(
         ui, second, "Add the line cherries at the end of cart.txt with your edit tool, then "
         "run `git add cart.txt` and then `git commit -m \"feat: cherries\"`, each alone in one "
-        "Bash call. Do nothing else.")
+        "Bash call. Do nothing else, and propose no next step.")
     C.to_tree(ui)
     branch = "mission/" + second
     tree = os.path.join(shop, ".claude", "worktrees", second)

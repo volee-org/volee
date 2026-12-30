@@ -509,8 +509,10 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
 **5.14 A finished mission is closed (`close_finished`).**
 - Page: none. It is volee's own: a mission that is over stays in every list until the
   person closes it (ADR 0028), and closing is always the same gesture.
-- Fact, in two looks. The first is the screen, by a pure function: every action of the
-  mission is done, and there is at least one; the version it prepares, when it prepares
+- Fact, in two looks. The first is the screen, by a pure function: every action that was
+  asked or started in the mission is done, as the person's close counts them (ADR 0061),
+  and at least one is; a step an agent only proposed holds nothing there, but volee never
+  closes past one by itself: the Journal says that it was not started; the version it prepares, when it prepares
   one, is published; no agent of it works, asks, holds a permission, seems to wait (a
   guess counts here: closing would answer it for the person), was interrupted, or has a
   message on its way; and nothing changed in it for `close_after`, counted from the last
