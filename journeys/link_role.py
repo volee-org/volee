@@ -100,12 +100,15 @@ def run(j, nomux=False):
         j.wait(still, 60, 5)
         return seen[-1]
 
+    # A turn may carry it late (the answer of a hook): counted only once the lead rests.
+    j.check("the lead rests after its first turn", j.wait(boss.resting, 120, 2), boss.listed())
     first = written(boss)
     turns = len(boss.prompts())
     boss.pane.type("Reply OK again, no tools.")
     boss.pane.keys("Enter")
     j.require("the lead takes a second turn", j.wait(
         lambda: len(boss.prompts()) > turns, 90, 2), len(boss.prompts()))
+    j.check("the lead rests after its second turn", j.wait(boss.resting, 120, 2), boss.listed())
     after = written(boss)
     j.check("it is said once: a second turn carries it no more", after == first,
             "{} then {}: {}".format(first, after, where(boss)))
