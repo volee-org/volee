@@ -98,9 +98,34 @@ pub struct Grew {
     /// The name its launch had before: the way back gives it again.
     #[serde(default)]
     pub name_before: String,
-    /// Whether its agents were told whom they report to.
-    #[serde(default)]
-    pub told: bool,
+    /// What else its launch said before, which the way back gives again.
+    /// `None`: written by a volee that kept the name only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before: Option<Box<Before>>,
+    /// The agents that were told whom they report to, by session: each once.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub told_to: Vec<String>,
+}
+
+/// What the launch of a mission said before it was turned into the launch of
+/// its coordinator.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Before {
+    /// Where it was opened.
+    pub cwd: PathBuf,
+    /// What somebody said of its session.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub said: Option<crate::records::SaidSession>,
+    /// The options, the model and the worktree of its launch.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub in_worktree: Option<bool>,
+    /// When its agent was to start.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub starts_at: Option<i64>,
 }
 
 /// Parameters of [`MissionGrow`].

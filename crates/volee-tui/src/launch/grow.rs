@@ -4,6 +4,7 @@
 //! the mission; this starts the session, in Claude Code's background, and
 //! takes the change back when it does not start.
 
+use volee_proto::act::Acted;
 use volee_proto::blocking;
 use volee_proto::grow::{BackParams, GrowParams, MissionGrow, MissionGrowBack, free_name};
 use volee_proto::ui::{MissionCard, Snapshot};
@@ -240,29 +241,53 @@ pub(super) fn by_setting(setup: &Setup, mission: &str) -> Vec<String> {
     done.report.lines
 }
 
-/// The yes to the advice, in the interface: the daemon takes the answer, then
-/// this starts the coordinator. What is said is whether it started.
+/// The yes to the advice, in the interface: this starts the coordinator, then
+/// the daemon takes the answer. What is said is whether it started.
 pub(crate) fn on_yes(
     setup: &Setup,
     snapshot: &Snapshot,
     params: volee_proto::practice::AnswerParams,
     does: &volee_proto::grow::Does,
-) -> volee_proto::act::Acted {
+) -> Acted {
     use crate::settings::practice::{Ask, ask};
-    let answered = ask(&setup.socket, Ask::Answer(params));
-    if !answered.ok {
-        return answered;
-    }
     let volee_proto::grow::Does::Coordinate { mission } = does;
     let asked = Asked {
         mission: mission.clone(),
         ..Asked::default()
     };
-    let done = coordinate(&asked, setup, snapshot);
-    volee_proto::act::Acted {
-        ok: done.ok,
-        message: done.report.lines.join(". "),
+    let start = || {
+        let done = coordinate(&asked, setup, snapshot);
+        Acted {
+            ok: done.ok,
+            message: done.report.lines.join(". "),
+        }
+    };
+    in_order(start, || ask(&setup.socket, Ask::Answer(params)))
+}
+
+/// Starts, and answers the advice only once that worked: a yes whose start
+/// fails spends no advice and sets nothing, "always" included, and the Journal
+/// says of no coordinator that it started.
+fn in_order(start: impl FnOnce() -> Acted, answer: impl FnOnce() -> Acted) -> Acted {
+    let started = start();
+    if !started.ok {
+        let message = format!(
+            "{}. The advice stays as it was, and nothing was set",
+            started.message.trim_end_matches('.')
+        );
+        return Acted { ok: false, message };
     }
+    let answered = answer();
+    if answered.ok {
+        return started;
+    }
+    let message = format!(
+        "{}. Its advice was not answered ({}): answer it again, or leave it, it goes once the \
+         coordinator is seen",
+        started.message.trim_end_matches('.'),
+        answered.message
+    );
+    Acted { ok: true, message }
 }
 
 #[cfg(test)]
@@ -383,5 +408,32 @@ mod tests {
         };
         let why = super::super::plan(&ordinary, &setup, "m2", Where::Background);
         assert!(why.expect_err("refused").contains("already open"));
+    }
+
+    #[test]
+    fn a_yes_whose_start_fails_is_never_answered() {
+        let said = |ok: bool, message: &str| Acted {
+            ok,
+            message: message.to_owned(),
+        };
+        let answered = std::cell::Cell::new(0);
+        let answer = || {
+            answered.set(answered.get() + 1);
+            said(true, "noted")
+        };
+        let done = in_order(|| said(false, "claude said no."), answer);
+        assert!(!done.ok);
+        assert_eq!(answered.get(), 0);
+        assert_eq!(
+            done.message,
+            "claude said no. The advice stays as it was, and nothing was set"
+        );
+        // It started: the advice is answered, once.
+        let done = in_order(|| said(true, "cart-coordinator started"), answer);
+        assert_eq!((done.ok, answered.get()), (true, 1));
+        assert_eq!(done.message, "cart-coordinator started");
+        // Started, and the daemon gone meanwhile: it is said, and it did start.
+        let done = in_order(|| said(true, "started"), || said(false, "no daemon"));
+        assert!(done.ok && done.message.contains("was not answered (no daemon)"));
     }
 }
