@@ -453,13 +453,31 @@ impl Service {
     }
 }
 
+/// Why a finished mission may be closed, and what the person has to judge
+/// first: they are the one who does.
+pub(super) fn ready(mission: &Finished) -> String {
+    let mut said =
+        vec!["nothing moved in it since, and all it holds is proven in its base".to_owned()];
+    said.extend(mission.forgot.iter().map(|name| {
+        format!(
+            "{name} seemed to wait for you, and volee set that aside by itself: nobody looked \
+             at it (`volee waits --back {name}` shows it again)"
+        )
+    }));
+    if mission.proposed > 0 {
+        let steps = mission.proposed;
+        said.push(format!("{steps} step(s) proposed in it were not started"));
+    }
+    said.join(". ")
+}
+
 /// The advice of a finished mission: its yes closes it, or it says why it stays.
 fn offer_close(mission: &Finished, program: &Path, key: &str, would: Said) -> Offer {
     let (judged, program) = (mission.clone(), program.to_path_buf());
     let (seen, why, event, yes) = match would {
         Ok(report) => (
             format!("{} is finished: every action is done", mission.called),
-            "nothing moved in it since, and all it holds is proven in its base".to_owned(),
+            ready(mission),
             format!("{key}/ready"),
             Some((
                 format!("closes it now. {}", report.join(" ")),
@@ -696,6 +714,26 @@ mod tests {
         let (came, asked) = looks(&mut looked, &forgot, false, 0, (&yes(), &yes()));
         assert!(matches!(came, Came::Offer(Ok(_))));
         assert_eq!(asked, [(true, true)]);
+    }
+
+    #[test]
+    fn the_advice_names_what_the_person_has_to_judge_before_their_yes() {
+        let plain = ready(&mission());
+        assert_eq!(
+            plain,
+            "nothing moved in it since, and all it holds is proven in its base"
+        );
+        let mut open = mission();
+        open.forgot = vec!["wren".to_owned()];
+        open.proposed = 2;
+        let said = ready(&open);
+        assert!(said.starts_with(&plain), "{said}");
+        assert!(said.contains("wren seemed to wait for you"), "{said}");
+        assert!(said.contains("`volee waits --back wren`"), "{said}");
+        assert!(
+            said.contains("2 step(s) proposed in it were not started"),
+            "{said}"
+        );
     }
 
     #[test]

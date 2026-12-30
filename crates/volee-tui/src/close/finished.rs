@@ -22,6 +22,7 @@ use volee_proto::methods::Empty;
 use volee_proto::mission::display_name;
 use volee_proto::notice::NoticeState;
 use volee_proto::ui::{Place, Snapshot, UiAgent, UiSubscribe};
+use volee_proto::work::Step;
 
 use super::{Plan, Reach, Stop};
 
@@ -176,13 +177,25 @@ pub fn refusals(plan: &Plan, now: &Now, asked: Asked) -> Vec<String> {
     if plan.resumed {
         why.push("it is closed already: what that close left is yours to decide".to_owned());
     }
-    if !plan.undone.is_empty() {
-        let numbers: Vec<String> = (plan.undone.iter())
+    // What its agent was stuck on has a result, and is still not done: it is
+    // not said as something nobody spoke of.
+    let numbers = |stuck: bool| -> Vec<String> {
+        (plan.undone.iter())
+            .filter(|action| (action.stuck && action.state == Step::Done) == stuck)
             .map(|action| action.id.to_string())
-            .collect();
+            .collect()
+    };
+    let (silent, stuck) = (numbers(false), numbers(true));
+    if !silent.is_empty() {
         why.push(format!(
             "nobody said that action {} is done",
-            numbers.join(", ")
+            silent.join(", ")
+        ));
+    }
+    if !stuck.is_empty() {
+        why.push(format!(
+            "its agent was stuck on action {}, and nobody took it over",
+            stuck.join(", ")
         ));
     }
     if plan.unanswered > 0 {
@@ -536,6 +549,21 @@ mod tests {
             ..Action::default()
         }];
         assert!(one(&undone, Vec::new(), STOPS).contains("action 3 is done"));
+        // One fact, one sentence: what its agent was stuck on is said as that.
+        undone.undone.push(Action {
+            id: 5,
+            state: Step::Done,
+            stuck: true,
+            ..Action::default()
+        });
+        let why = refusals(&undone, &snapshot(Vec::new()), STOPS);
+        assert_eq!(
+            why,
+            [
+                "nobody said that action 3 is done",
+                "its agent was stuck on action 5, and nobody took it over"
+            ]
+        );
 
         let mut several = plan(&[]);
         several.resumed = true;
