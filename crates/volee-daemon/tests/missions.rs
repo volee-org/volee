@@ -6472,3 +6472,7 @@ async fn a_mission_closes_over_a_tab_the_person_took_for_themselves() {
     closed.unwrap();
     assert!(runs, "closing left it alone");
 }
+
+/// The work that is left, handed over to another mission (ADR 0085).
+#[path = "missions/hand_over.rs"]
+mod hand_over;

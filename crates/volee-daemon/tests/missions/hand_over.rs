@@ -1,0 +1,394 @@
+//! The work an agent still holds goes to another mission, with the agent
+//! (ADR 0085): real repositories, the daemon and its socket, no agent.
+
+use volee_proto::hand::{HandOverParams, MissionHandOver};
+
+use super::*;
+
+/// What the hook of `id` is answered, as Claude Code reads it.
+async fn hears(world: &World, id: &str) -> String {
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+    let message = hook_of(world.addr, id, &world.repo, "UserPromptSubmit", "go");
+    let mut stream = TcpStream::connect(world.addr).await.unwrap();
+    stream.write_all(message.as_bytes()).await.unwrap();
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).await.unwrap();
+    answer
+}
+
+async fn hand(world: &World, agent: &str, to: Option<&str>, back: bool) -> Acted {
+    let params = HandOverParams {
+        agent: agent.to_owned(),
+        to: to.map(str::to_owned),
+        back,
+        ..HandOverParams::default()
+    };
+    world.client.call::<MissionHandOver>(params).await.unwrap()
+}
+
+fn commit(folder: &Path, file: &str, text: &str) -> String {
+    std::fs::write(folder.join(file), text).unwrap();
+    git(folder, &["add", "."]);
+    git(folder, &["commit", "-qm", file]);
+    git(folder, &["rev-parse", "HEAD"]).trim().to_owned()
+}
+
+fn refs(world: &World) -> String {
+    git(
+        &world.repo,
+        &["for-each-ref", "--format=%(refname) %(objectname)"],
+    )
+}
+
+/// The mission `cart` with its first agent, and `web`, a second worker in a
+/// worktree of its own, at rest with its action done. The process of `web`
+/// and its folder.
+async fn cart_and_web(world: &World) -> (u32, PathBuf) {
+    let first = common::a_process();
+    world.launched("cart", None, first).await;
+    let pid = common::a_process();
+    let web = LaunchRecord {
+        mission: Some("cart".to_owned()),
+        ..world.worker("web")
+    };
+    let seat = world.seat(web).await.unwrap().seat.unwrap();
+    assert!(seat.own);
+    let path = seat.folder.to_str().unwrap();
+    git(
+        &world.repo,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "worktree-web",
+            path,
+            &seat.branch,
+        ],
+    );
+    world.list("web", &seat.folder, AgentState::Idle, pid);
+    world.came("web", pid).await;
+    let doing = |m: &MissionCard| step(m, 2) == Some(Step::Doing);
+    world.mission("cart", doing).await;
+    (pid, seat.folder)
+}
+
+async fn says_done(world: &World, pid: u32, action: (&str, u32)) {
+    let _by = common::run_by(pid);
+    let said = world.done("Right", &[], Some(action)).await;
+    assert!(said.ok, "{said:?}");
+}
+
+async fn deliver(world: &World, pid: u32) -> volee_proto::trees::Delivered {
+    let _by = common::run_by(pid);
+    let said = world
+        .client
+        .call::<MissionDeliver>(DeliverParams::default());
+    said.await.unwrap()
+}
+
+fn mission_of(snapshot: &Snapshot, id: &str) -> Option<String> {
+    let mut agents = snapshot.agents.iter();
+    agents.find(|a| a.session_id == id)?.mission.clone()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_and_its_commits_go_to_another_mission_and_no_commit_moves() {
+    let world = start().await;
+    let (pid, folder) = cart_and_web(&world).await;
+    let tip = commit(&folder, "web.rs", "1\n");
+    // It still does its action: it is not handed over.
+    world.launched("pay", None, common::a_process()).await;
+    let said = hand(&world, "web", Some("pay"), false).await;
+    assert!(
+        !said.ok && said.message.contains("still does action 2"),
+        "{said:?}"
+    );
+    says_done(&world, pid, ("cart", 2)).await;
+    // The mission it would go to moved on meanwhile.
+    let pay = commit_in(&world, "pay").await;
+    let before = refs(&world);
+    // Said first, and nothing changes.
+    let params = HandOverParams {
+        agent: "web".to_owned(),
+        dry_run: true,
+        ..HandOverParams::default()
+    };
+    let would = world.client.call::<MissionHandOver>(params).await.unwrap();
+    assert!(
+        would.ok && would.message.starts_with("Would hand web over to pay"),
+        "{would:?}"
+    );
+    assert!(
+        would.message.contains("the only other open mission"),
+        "{would:?}"
+    );
+    assert!(would.message.contains("only on this machine"), "{would:?}");
+    let now = world.snapshot(|_| true).await;
+    assert_eq!(mission_of(&now, "web").as_deref(), Some("cart"));
+
+    let said = hand(&world, "web", None, false).await;
+    assert!(said.ok, "{said:?}");
+    for words in [
+        "Handed web over to pay",
+        "web holds 1 commit that cart did not get",
+        "No commit moved",
+        "mission handover web --back",
+    ] {
+        assert!(said.message.contains(words), "{words}: {said:?}");
+    }
+    // Not one ref moved, and its folder is as it was.
+    assert_eq!(refs(&world), before);
+    assert_eq!(git(&folder, &["rev-parse", "HEAD"]).trim(), tip);
+    let now = world
+        .snapshot(|s| mission_of(s, "web").as_deref() == Some("pay"))
+        .await;
+    let web = now.agents.iter().find(|a| a.session_id == "web").unwrap();
+    assert_eq!(web.place, Place::Worker);
+    // Its action there is in its hands already: no letter takes it there.
+    let card = world.mission("pay", |m| m.actions.len() == 2).await;
+    let given = of(&card, 2);
+    assert_eq!(given.state, Step::Doing);
+    assert_eq!(given.agent.as_deref(), Some("web"));
+    assert!(
+        given
+            .goal
+            .starts_with("Deliver what web left of cart: 1 commit"),
+        "{given:?}"
+    );
+    assert_eq!(web.action, Some(2));
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    let read = world.said.lock().unwrap().clone();
+    assert!(
+        !read.iter().any(|line| line.contains("Deliver what web")),
+        "{read:#?}"
+    );
+    // Twice is refused, and says where it went.
+    let again = hand(&world, "web", Some("pay"), false).await;
+    assert!(
+        !again.ok && again.message.contains("handed over to pay already"),
+        "{again:?}"
+    );
+
+    // It reads it once, at its next step.
+    let heard = hears(&world, "web").await;
+    for words in [
+        "worker of the mission",
+        "git merge mission/pay",
+        "--action pay/2",
+    ] {
+        assert!(heard.contains(words), "{words}: {heard}");
+    }
+    assert!(!hears(&world, "web").await.contains("git merge mission/pay"));
+
+    // It delivers by its ordinary way, and is told to merge, never to rebase.
+    let refused = deliver(&world, pid).await;
+    assert!(
+        !refused.ok && refused.message.contains("git merge mission/pay"),
+        "{refused:?}"
+    );
+    assert!(refused.message.contains("never a rebase"), "{refused:?}");
+    git(&folder, &["merge", "-q", "--no-edit", "mission/pay"]);
+    let delivered = deliver(&world, pid).await;
+    assert!(
+        delivered.ok && delivered.message.contains("Delivered into mission/pay"),
+        "{delivered:?}"
+    );
+    let head = git(&folder, &["rev-parse", "HEAD"]);
+    assert_eq!(git(&pay, &["rev-parse", "HEAD"]), head);
+    // The commit it held is the same one, in the branch of the other mission.
+    git(
+        &world.repo,
+        &["merge-base", "--is-ancestor", &tip, "mission/pay"],
+    );
+    says_done(&world, pid, ("pay", 2)).await;
+    world
+        .mission("pay", |m| step(m, 2) == Some(Step::Done))
+        .await;
+
+    // Closing the mission it left leaves it where it is now.
+    world.close("cart").await.unwrap();
+    let now = world
+        .snapshot(|s| {
+            s.missions
+                .iter()
+                .all(|m| m.name != "cart" || m.closed_on.is_some())
+        })
+        .await;
+    assert_eq!(mission_of(&now, "web").as_deref(), Some("pay"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_hand_over_is_taken_back_and_the_launch_is_as_it_was() {
+    let world = start().await;
+    let (pid, folder) = cart_and_web(&world).await;
+    commit(&folder, "web.rs", "1\n");
+    says_done(&world, pid, ("cart", 2)).await;
+    world.launched("pay", None, common::a_process()).await;
+    let seat_of = |world: &World| {
+        let bodies = world.store.open_launches().unwrap().into_iter();
+        let mut all = bodies.map(|body| serde_json::from_str::<LaunchRecord>(&body).unwrap());
+        all.find(|l| l.id == "web").unwrap()
+    };
+    let was = seat_of(&world);
+    // Nothing to go back to yet.
+    let said = hand(&world, "web", None, true).await;
+    assert!(
+        !said.ok && said.message.contains("was not handed over"),
+        "{said:?}"
+    );
+    assert!(hand(&world, "web", Some("pay"), false).await.ok);
+    world.mission("pay", |m| m.actions.len() == 2).await;
+    let before = refs(&world);
+    let said = hand(&world, "web", None, true).await;
+    assert!(
+        said.ok && said.message.contains("web is a worker of cart again"),
+        "{said:?}"
+    );
+    world
+        .snapshot(|s| mission_of(s, "web").as_deref() == Some("cart"))
+        .await;
+    let now = seat_of(&world);
+    assert_eq!(
+        (&now.mission, &now.seat, &now.parent, &now.handed),
+        (&was.mission, &was.seat, &was.parent, &None)
+    );
+    // Its action there is gone, and no ref moved.
+    world.mission("pay", |m| m.actions.len() == 1).await;
+    assert_eq!(refs(&world), before);
+    // The last word only: it is not told that it was handed over.
+    let heard = hears(&world, "web").await;
+    assert!(heard.contains("took your hand over back"), "{heard}");
+    assert!(!heard.contains("git merge mission/pay"), "{heard}");
+    // And it delivers into its own mission again.
+    let delivered = deliver(&world, pid).await;
+    assert!(
+        delivered.ok && delivered.message.contains("mission/cart"),
+        "{delivered:?}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn each_refusal_says_why_and_changes_nothing() {
+    let world = start().await;
+    let (pid, folder) = cart_and_web(&world).await;
+    says_done(&world, pid, ("cart", 2)).await;
+    // Nothing is left.
+    let said = hand(&world, "web", None, false).await;
+    assert!(
+        !said.ok && said.message.contains("holds nothing"),
+        "{said:?}"
+    );
+    commit(&folder, "web.rs", "1\n");
+    // Nowhere to go.
+    let said = hand(&world, "web", None, false).await;
+    assert!(
+        !said.ok && said.message.contains("no other open mission"),
+        "{said:?}"
+    );
+    for (name, why) in [
+        ("cart", "of the mission cart already"),
+        ("nowhere", "no open mission is called nowhere"),
+    ] {
+        let said = hand(&world, "web", Some(name), false).await;
+        assert!(!said.ok && said.message.contains(why), "{said:?}");
+    }
+    world.launched("pay", None, common::a_process()).await;
+    world.launched("ship", None, common::a_process()).await;
+    // Two can take it, and nothing says which.
+    let said = hand(&world, "web", None, false).await;
+    assert!(
+        !said.ok && said.message.contains("pay, ship could each take it"),
+        "{said:?}"
+    );
+    // At work, it is not handed over.
+    world.list("web", &folder, AgentState::Working, pid);
+    world
+        .snapshot(|s| {
+            s.agents
+                .iter()
+                .any(|a| a.session_id == "web" && a.state == Some(AgentState::Working))
+        })
+        .await;
+    let said = hand(&world, "web", Some("pay"), false).await;
+    assert!(
+        !said.ok
+            && said
+                .message
+                .contains("web works: an agent is handed over only at rest"),
+        "{said:?}"
+    );
+    // Nobody but the person, or a lead above both, hands over.
+    world.list("web", &folder, AgentState::Idle, pid);
+    world
+        .snapshot(|s| {
+            s.agents
+                .iter()
+                .any(|a| a.session_id == "web" && a.state == Some(AgentState::Idle))
+        })
+        .await;
+    {
+        let _by = common::run_by(pid);
+        let said = hand(&world, "web", Some("pay"), false).await;
+        assert!(
+            !said.ok && said.message.contains("refused: only"),
+            "{said:?}"
+        );
+    }
+    let now = world.snapshot(|_| true).await;
+    assert_eq!(mission_of(&now, "web").as_deref(), Some("cart"));
+    // An action the person asked there, which names the mission, makes it sure.
+    let asked = world.act("ship", ask("Take over what cart left")).await;
+    assert!(asked.ok, "{asked:?}");
+    let said = hand(&world, "web", None, false).await;
+    assert!(
+        said.ok && said.message.contains("Handed web over to ship"),
+        "{said:?}"
+    );
+    assert!(
+        said.message.contains("which you asked, names cart"),
+        "{said:?}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_agent_in_the_folder_of_its_mission_goes_with_the_whole_branch() {
+    let world = start().await;
+    let pid = common::a_process();
+    let given = world.launched("cart", None, pid).await;
+    let folder = given.seat.unwrap().folder;
+    let tip = commit(&folder, "total.rs", "1\n");
+    says_done(&world, pid, ("cart", 1)).await;
+    world.launched("pay", None, common::a_process()).await;
+    let before = refs(&world);
+    let said = hand(&world, "cart", Some("pay"), false).await;
+    assert!(said.ok, "{said:?}");
+    assert!(
+        said.message
+            .contains("the branch of cart has 1 commit its base lacks"),
+        "{said:?}"
+    );
+    assert!(said.message.contains("cart stays open"), "{said:?}");
+    assert_eq!(refs(&world), before);
+    world
+        .snapshot(|s| mission_of(s, "cart").as_deref() == Some("pay"))
+        .await;
+    // Nobody else is given the folder it works in.
+    let next = LaunchRecord {
+        mission: Some("cart".to_owned()),
+        ..world.worker("more")
+    };
+    let seat = world.seat(next).await.unwrap().seat.unwrap();
+    assert!(seat.own, "{seat:?}");
+    // It delivers the branch into the other mission, by a fast-forward.
+    let delivered = deliver(&world, pid).await;
+    assert!(
+        delivered.ok && delivered.message.contains("Delivered into mission/pay"),
+        "{delivered:?}"
+    );
+    git(
+        &world.repo,
+        &["merge-base", "--is-ancestor", &tip, "mission/pay"],
+    );
+    assert_eq!(git(&world.repo, &["rev-parse", "mission/cart"]).trim(), tip);
+}

@@ -1067,6 +1067,14 @@ fn deliver_from(
     let done = git
         .advance(&seat.mission_folder, branch, &tip)
         .map_err(|why| match why {
+            // Handed over from another mission (ADR 0085): its commits may be those
+            // of a whole branch, which a rebase would write again.
+            AdvanceRefusal::Behind if record.handed.is_some() => format!(
+                "nothing was delivered: {branch} has commits you do not have. In your worktree, \
+                 run `git merge {branch}` (never a rebase: you were handed over with commits \
+                 that are not to be written again), settle the conflicts (with their author by \
+                 message when needed), run the tests, then deliver again"
+            ),
             AdvanceRefusal::Behind => format!(
                 "nothing was delivered: {branch} has commits you do not have. In your worktree, \
                  run `git rebase {branch}`, settle the conflicts (with their author by message \
