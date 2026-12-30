@@ -603,7 +603,10 @@ by this record: they are named so that the trial can try them.
   says it of that action; its words are kept with the action, six lines at most, and the
   answer says when they were cut.
 - What it changes: the action is marked stuck, not done, where an action is shown, and
-  the report to the agent above says so and carries the lines.
+  the report to the agent above says so and carries the lines. While it is the last thing
+  that came of a mission, the line of that mission says stuck, in one word and with a
+  colour the states already have: it is neither finished, nor counted as finished work,
+  nor ready to merge, nor closed as a finished mission.
 - Lever: a proposed action (ADR 0061) added to the mission, whose words are the action
   that was not done and the lines of the agent, each with who wrote it. It is marked for a
   fresh agent: none that was already in the mission takes it. It starts as any proposed

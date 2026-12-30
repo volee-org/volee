@@ -1040,7 +1040,8 @@ A mission that one agent does is one card and one line: its name, its goal, the 
 of its agent, `2 done · 1 doing · 1 next` when it has several actions, and `finished, with a result`
 when one ended. `next` counts what was asked and what is proposed, never the release of a
 version; where there is no room, only `1 next` is said. Its branch is shown once something is written, and only then is its agent
-called a worker. Every open mission has one line. While no agent of it is there (the next one starts,
+called a worker. A mission whose agent last said that it is stuck (`volee done --stuck`) says
+`! stuck`, never finished, and is not counted as finished work, until a later action is done. Every open mission has one line. While no agent of it is there (the next one starts,
 the last one left), that line stays and says so.
 
 `+` on it shows its actions, each with its number:

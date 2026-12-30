@@ -1848,10 +1848,34 @@ fn a_stuck_action_is_said_so_and_what_takes_it_over_goes_to_a_fresh_agent() {
         }
     }
     assert!(fresh > 0, "the fixture proposes a step");
+    let finished = |app: &App| app.counts().1;
+    let before = finished(&app);
     app.take(next);
+    // The mission is not finished: its line says stuck, in the Tree and the
+    // List, and the count of finished work at the top leaves it out.
+    assert_eq!(finished(&app), before - 1, "not counted as finished");
+    let agent = app.selected_agent().expect("it is selected").clone();
+    assert_eq!(app.own_status(&agent), Status::Stuck);
+    for shape in [Shape::Tree, Shape::List] {
+        app.put_shape(shape);
+        for (width, height) in SIZES {
+            let shown = screen(&mut app, width, height);
+            let line = shown
+                .lines()
+                .find(|l| l.contains("login-times") && l.contains("stuck"));
+            let line = line.unwrap_or_else(|| panic!("{shape:?} {width}: {shown}"));
+            assert!(
+                line.contains("! stuck") && !line.contains("finished"),
+                "{line}"
+            );
+        }
+    }
+    app.put_shape(Shape::Tree);
     key(&mut app, KeyCode::Char('o'));
     let shown = screen(&mut app, 190, 50);
     assert!(shown.contains("takes over what was stuck"), "{shown}");
+    // Read, it is still stuck, and not finished.
+    assert_eq!(app.own_status(&agent), Status::Stuck);
     assert!(!shown.contains("same agent"), "{shown}");
     key(&mut app, KeyCode::Esc);
     press(&mut app, "+");

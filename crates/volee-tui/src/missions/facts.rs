@@ -333,7 +333,10 @@ impl App {
         };
         let known = |a: &UiAgent| a.place != Place::Worker || a.changes.is_some();
         let work = self.landings(card);
-        done && !work.is_empty()
+        // An agent that is stuck on the last of them did not do it.
+        let stuck = newest_result(card).is_some_and(|a| a.stuck);
+        done && !stuck
+            && !work.is_empty()
             && work.iter().all(|(_, w)| *w == Some(Landed::Not))
             && !self.holds_work(card)
             && self
@@ -705,6 +708,14 @@ impl App {
         newest_result(card).is_none_or(|a| a.id == id)
     }
 
+    /// Whether the last thing said of its mission is that its agent is stuck,
+    /// read or not: such a mission is not finished (ADR 0079, 5.14). On the line
+    /// [`Self::has_result`] would say it on.
+    pub(crate) fn is_stuck(&self, agent: &UiAgent) -> bool {
+        let last = self.mission_of(agent).and_then(newest_result);
+        last.is_some_and(|action| action.stuck && self.is_said_on(agent, action))
+    }
+
     /// Whether what came of its mission is to read on the line of this agent.
     pub(crate) fn has_result(&self, agent: &UiAgent) -> bool {
         let Some(action) = self
@@ -713,6 +724,11 @@ impl App {
         else {
             return false;
         };
+        self.is_said_on(agent, action)
+    }
+
+    /// Whether what came of `action` is said on the line of this agent.
+    fn is_said_on(&self, agent: &UiAgent, action: &Action) -> bool {
         // One of several answers for what it did itself.
         self.mission_shown(agent).is_some() && !is_node(agent)
             || action.agent.is_some() && action.agent == agent.launch
@@ -739,10 +755,15 @@ impl App {
         }
         // While one of them works the mission is not finished: what is to read is
         // counted beside, see `first_of_all`.
-        [Status::Working, Status::Finished, Status::Result]
-            .into_iter()
-            .find(|s| states.contains(s))
-            .unwrap_or(Status::Idle)
+        [
+            Status::Working,
+            Status::Stuck,
+            Status::Finished,
+            Status::Result,
+        ]
+        .into_iter()
+        .find(|s| states.contains(s))
+        .unwrap_or(Status::Idle)
     }
 
     /// `1 finished`: what comes first in a mission without a coordinator where others
@@ -763,7 +784,7 @@ impl App {
     pub(crate) fn at_work(&self, mission: &UiAgent) -> Option<String> {
         let rests = matches!(
             self.status(mission),
-            Status::Idle | Status::Merged | Status::Finished | Status::Result
+            Status::Idle | Status::Merged | Status::Finished | Status::Result | Status::Stuck
         );
         // The other coordinator of a mission has agents of its own under it too.
         let leads = self.is_mission(mission) || self.second(mission);
@@ -774,6 +795,12 @@ impl App {
         let works = |a: &&&UiAgent| self.own_status(a) == Status::Working;
         let working = under.iter().filter(works).count();
         (working > 0).then(|| format!("{working} at work"))
+    }
+
+    /// What the agent of this line said when it stopped on its action, stuck.
+    pub(crate) fn stuck_on(&self, agent: &UiAgent) -> Option<&Action> {
+        let last = self.mission_of(agent).and_then(newest_result);
+        last.filter(|_| self.is_stuck(agent))
     }
 
     /// The same in words, the most urgent first: `1 waits · 2 working · 1 idle`.

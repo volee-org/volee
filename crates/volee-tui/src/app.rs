@@ -162,6 +162,9 @@ pub enum Status {
     Finished,
     /// It said what came of its action, and the person did not read it.
     Result,
+    /// The last thing it said of its action is that it is stuck on it: not done,
+    /// so neither finished nor counted as finished work (ADR 0079, 5.14).
+    Stuck,
     /// Running a turn.
     Working,
     /// Idle itself, while this many agents under it wait.
@@ -216,6 +219,7 @@ impl Status {
             Self::Interrupted => "interrupted".to_owned(),
             // One word for both: nobody waits for an answer.
             Self::Finished | Self::Result => "finished".to_owned(),
+            Self::Stuck => "stuck".to_owned(),
             Self::Working => "working".to_owned(),
             Self::Waits(1) => "1 waits".to_owned(),
             Self::Waits(n) => format!("{n} wait"),
@@ -237,6 +241,7 @@ impl Status {
             | Self::Interrupted
             | Self::Waits(_) => "◉",
             Self::Finished | Self::Result | Self::Merged => "✓",
+            Self::Stuck => "!",
             Self::Working => "●",
             Self::Idle => "○",
             Self::Failed => "✗",
@@ -253,14 +258,15 @@ impl Status {
             Self::Waiting | Self::InWords { .. } | Self::Interrupted => 2,
             Self::Failed => 3,
             Self::AsksAbove => 4,
-            Self::Finished => 5,
-            Self::Result => 6,
-            Self::Working => 7,
-            Self::Waits(_) => 8,
-            Self::Quota => 9,
-            Self::Merged => 10,
-            Self::Idle => 11,
-            Self::Gone => 12,
+            Self::Stuck => 5,
+            Self::Finished => 6,
+            Self::Result => 7,
+            Self::Working => 8,
+            Self::Waits(_) => 9,
+            Self::Quota => 10,
+            Self::Merged => 11,
+            Self::Idle => 12,
+            Self::Gone => 13,
         }
     }
 }
@@ -821,7 +827,9 @@ impl App {
         }
         if !agent.alive {
             // What it left is still there, whether it runs or not.
-            return if agent.finished && !self.is_seen(agent) {
+            return if self.is_stuck(agent) {
+                Status::Stuck
+            } else if agent.finished && !self.is_seen(agent) {
                 Status::Finished
             } else if self.has_result(agent) {
                 Status::Result
@@ -846,6 +854,8 @@ impl App {
             _ if agent.quota.is_some() => Status::Quota,
             _ if words.is_some() => words.unwrap_or(Status::Idle),
             _ if agent.interrupted.is_some() => Status::Interrupted,
+            // Before what it left to read: stuck is not finished.
+            _ if self.is_stuck(agent) => Status::Stuck,
             _ if agent.finished && !self.is_seen(agent) => Status::Finished,
             _ if self.has_result(agent) => Status::Result,
             // At rest with its work in the base; the commit tells it from a
@@ -903,7 +913,12 @@ impl App {
         let own = self.own_status(agent);
         if matches!(
             own,
-            Status::Idle | Status::Merged | Status::Finished | Status::Result | Status::AsksAbove
+            Status::Idle
+                | Status::Merged
+                | Status::Finished
+                | Status::Result
+                | Status::Stuck
+                | Status::AsksAbove
         ) {
             let waiting = self
                 .under(&agent.session_id)
