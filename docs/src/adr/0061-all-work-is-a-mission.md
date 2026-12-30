@@ -165,7 +165,10 @@ unless `repos.<name>.versions = false`.
   after its process ended or failed), the next action goes to that agent when it can take
   it, else to a new one, and the first stays without a result until somebody says it. An action
   its agent did not receive hides nothing either, since nothing starts it again by itself: the
-  work is there to read, and its merge waits for that action. While something asked did
+  work is there to read, and its merge waits for that action. The next action may also
+  wait, for fifteen minutes at most and where the person chose so, while several whole
+  test runs share the machine ([0079](0079-volee-looks-after-good-practice.md), 5.16):
+  it stays a next action, shown with its reason, and one key lets it go. While something asked did
   not start, the first line of the terminal interface counts it (`1 next`).
   The branch of a version is there to read, and only its release merges it.
 - An agent that only the person's word unblocks asks for it with the question tool, never
