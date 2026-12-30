@@ -323,6 +323,13 @@ fn of_one_done(
         return None;
     }
     let ended = facts.and_then(|facts| facts.at).filter(|at| *at > since);
+    // A hand over gave it at rest, on purpose and without a wake (ADR 0085):
+    // an agent that has rested since before has not started, and no turn was
+    // cut. Once it left that rest, the rules below are its own again.
+    let before = agent.since.is_some_and(|at| at <= since);
+    if action.given_at_rest() && ended.is_none() && !cut && !over && agent.alive && before {
+        return None;
+    }
     match ended {
         Some(ended) if !cut && !failed && agent.alive => {
             if !settled(agent, facts, now, settle) {
@@ -1242,6 +1249,39 @@ mod tests {
         // Moved, its conversation has the turns of the one it left.
         let moved = of("resume", &[went("background")]);
         assert!(moved.took_over && moved.turn.is_some());
+    }
+
+    /// An action a hand over gave to an agent at rest, without waking it on
+    /// purpose (ADR 0085): it has not started, which is no turn that was cut.
+    /// Once it worked on it and rests without a turn that ended, it is one.
+    #[test]
+    fn an_action_given_at_rest_by_a_hand_over_is_not_a_turn_that_was_cut() {
+        let given = NOW - 500_000;
+        let of = |since: i64| {
+            let agent = UiAgent {
+                session_id: "api".to_owned(),
+                alive: true,
+                state: Some(AgentState::Idle),
+                since: Some(since),
+                ..UiAgent::default()
+            };
+            let snapshot = Snapshot {
+                agents: vec![agent],
+                ..Snapshot::default()
+            };
+            let stops = HashMap::from([("api".to_owned(), StopFacts::default())]);
+            let handed = Action {
+                key: Some("handover:l:5".to_owned()),
+                ..doing(None, None)
+            };
+            let m = mission(vec![handed], true);
+            needs(&snapshot, &stops, &m, &[launch()], &HashMap::new(), NOW)
+        };
+        // It rested before it was given the action, and still does.
+        assert_eq!(of(given - 60_000), []);
+        // It left its rest since, and no turn ended: that one was cut.
+        let since = NOW - 400_000;
+        assert_eq!(of(since), vec![(1, Need::Silent(Some(since)))]);
     }
 
     /// Cut in the middle of the turn of its action (a restart of the machine),

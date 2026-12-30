@@ -354,16 +354,33 @@ async fn each_refusal_says_why_and_changes_nothing() {
     }
     let now = world.snapshot(|_| true).await;
     assert_eq!(mission_of(&now, "web").as_deref(), Some("cart"));
-    // An action the person asked there, which names the mission, makes it sure.
+    // A word of the person in an action there proves nothing: it is said, quoted.
     let asked = world.act("ship", ask("Take over what cart left")).await;
+    assert!(asked.ok, "{asked:?}");
+    let params = HandOverParams {
+        agent: "web".to_owned(),
+        dry_run: true,
+        ..HandOverParams::default()
+    };
+    let dry = world.client.call::<MissionHandOver>(params).await.unwrap();
+    assert!(
+        dry.ok
+            && dry
+                .message
+                .contains("has the word cart: a word proves nothing"),
+        "{dry:?}"
+    );
+    // An open action of the person that names an action of the mission makes it sure.
+    let asked = world.act("pay", ask("Take over cart/2")).await;
     assert!(asked.ok, "{asked:?}");
     let said = hand(&world, "web", None, false).await;
     assert!(
-        said.ok && said.message.contains("Handed web over to ship"),
+        said.ok && said.message.contains("Handed web over to pay"),
         "{said:?}"
     );
     assert!(
-        said.message.contains("which you asked, names cart"),
+        said.message
+            .contains("which you asked and is still open, names an action of cart"),
         "{said:?}"
     );
 }
@@ -464,4 +481,30 @@ async fn the_advice_names_the_work_and_its_yes_hands_over() {
         git(&world.repo, &["rev-parse", "mission/cart"])
     );
     assert_eq!(world.advice(false).await, None);
+}
+
+/// A mission that merged what the first one delivered holds none of the work
+/// that is left: it is not sure by git, and is only one candidate among others.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_mission_that_only_has_what_was_delivered_is_not_sure_by_git() {
+    let world = start().await;
+    let (pid, folder) = cart_and_web(&world).await;
+    // What the mission delivered already, which another mission then merged.
+    commit_in(&world, "cart").await;
+    world.launched("pay", None, common::a_process()).await;
+    let pay = world.mission("pay", |m| !m.trees.is_empty()).await;
+    git(
+        &pay.trees[0].folder,
+        &["merge", "-q", "--no-edit", "mission/cart"],
+    );
+    world.launched("ship", None, common::a_process()).await;
+    // The worker has what its mission delivered, and what it still holds is in neither.
+    git(&folder, &["merge", "-q", "--no-edit", "mission/cart"]);
+    commit(&folder, "web.rs", "1\n");
+    says_done(&world, pid, ("cart", 2)).await;
+    let said = hand(&world, "web", None, false).await;
+    assert!(
+        !said.ok && said.message.contains("pay, ship could each take it"),
+        "{said:?}"
+    );
 }

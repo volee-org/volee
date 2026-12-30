@@ -24,6 +24,10 @@ pub struct Handed {
     /// Who asked, in words; "volee" when the setting did.
     #[serde(default)]
     pub by: String,
+    /// The session of the lead that asked, [`BY_VOLEE`] when the setting of
+    /// the person did, and nothing when the person did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by_session: Option<String>,
     /// Who it reported to before.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<String>,
@@ -50,6 +54,13 @@ pub struct Handed {
     #[serde(default)]
     pub told: bool,
 }
+
+/// What stands for a session when volee did it by itself, as the setting of
+/// the person says: no session has that id, and it is not the person.
+pub const BY_VOLEE: &str = "volee";
+
+/// How the key of an action that a hand over added starts.
+pub const KEY: &str = "handover:";
 
 /// What stands for the action in [`Handed::words`].
 pub const ACTION: &str = "<mission>/<action>";

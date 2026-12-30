@@ -60,6 +60,53 @@ pub(super) fn alone(case: &Case) -> Result<when::Target, String> {
     }
 }
 
+/// What a look at the work an agent holds came to.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Came {
+    /// Not volee's to look at: the setting says never, the person took a hand
+    /// over of that agent back, or no other mission can take it.
+    Out,
+    /// It is proposed: the advice.
+    Offer,
+    /// It was handed over by itself: the line of the Journal is written.
+    Handed,
+    /// It stays, and the Journal does not have this line yet.
+    Kept(String),
+    /// It stays, and the Journal already says why.
+    Told,
+}
+
+/// One look at `case` under `verdict`, what the setting says for that agent.
+/// `hand` hands it over to the mission it is given, on the facts read again.
+pub(super) fn settle(
+    looked: &mut Looked,
+    case: &Case,
+    verdict: Verdict,
+    volee: &str,
+    hand: &mut dyn FnMut(&when::Target) -> Result<String, String>,
+) -> Came {
+    // Taken back once: the person said no, and the command stays theirs. And
+    // finished work with nowhere else to go is to merge, as always.
+    let out =
+        verdict == Verdict::Nothing || case.record.taken_back.is_some() || case.targets.is_empty();
+    if out {
+        return Came::Out;
+    }
+    if verdict == Verdict::Propose {
+        return Came::Offer;
+    }
+    match alone(case).and_then(|target| hand(&target)) {
+        Ok(_) => Came::Handed,
+        Err(why) => {
+            if looked.told.insert(format!("{}/{why}", case.key())) {
+                Came::Kept(kept(case, &why, volee))
+            } else {
+                Came::Told
+            }
+        }
+    }
+}
+
 /// What the Journal says of work volee did not hand over by itself.
 pub(super) fn kept(case: &Case, why: &str, volee: &str) -> String {
     format!(
@@ -79,8 +126,21 @@ fn store_and_snapshot(
     Ok((store, snapshot))
 }
 
-/// The advice about the work `case` holds.
-fn offer(shared: &Arc<Shared>, case: &Case) -> Option<Offer> {
+/// Hands the agent of `session` over to `to`, judged again right before on the
+/// facts as they are then. Blocking.
+fn again(shared: &Arc<Shared>, session: &str, to: &str, by: &By) -> Result<String, String> {
+    let (store, snapshot) = store_and_snapshot(shared)?;
+    hand::hand_over(shared, &store, &snapshot, session, Some(to), by, false)
+}
+
+/// The advice about the work `case` holds. `always` is what "always" is
+/// offered for, never everything; `act` makes what the yes does, for the
+/// mission it is given.
+fn offer(
+    case: &Case,
+    always: Scope,
+    act: &dyn Fn(String) -> crate::practice::Act,
+) -> Option<Offer> {
     let left = &case.left;
     let volee = crate::reports::program();
     let (why, event, yes) = match when::choose(&case.targets) {
@@ -97,8 +157,6 @@ fn offer(shared: &Arc<Shared>, case: &Case) -> Option<Offer> {
             None,
         ),
         Ok(Chosen::Sure(target) | Chosen::Candidate(target)) => {
-            let (shared, session) = (Arc::clone(shared), case.session.clone());
-            let to = target.name.clone();
             // Short, and what matters first: the window cuts what a yes does.
             let does = format!(
                 "hands {} over to {}. No commit moves: it delivers them there itself",
@@ -118,12 +176,7 @@ fn offer(shared: &Arc<Shared>, case: &Case) -> Option<Offer> {
                     left.from, left.agent
                 );
             }
-            let act: crate::practice::Act = Arc::new(move || {
-                // Judged again right before, on the facts as they are then.
-                let (store, snapshot) = store_and_snapshot(&shared)?;
-                let by = By::Asked(volee_proto::work::Asker::person());
-                hand::hand_over(&shared, &store, &snapshot, &session, Some(&to), &by, false)
-            });
+            let act = act(target.name.clone());
             (
                 format!(
                     "{} can take it: {}{more}",
@@ -150,7 +203,7 @@ fn offer(shared: &Arc<Shared>, case: &Case) -> Option<Offer> {
         why,
         cost: 0,
         yes,
-        always: case.project.clone().map_or(Scope::All, Scope::Project),
+        always,
     })
 }
 
@@ -188,8 +241,8 @@ impl Service {
         let said = (self.handed.lock().unwrap_or_else(PoisonError::into_inner)).clone();
         for card in snapshot.missions.iter().filter(|m| m.closed_on.is_none()) {
             use finished::NotYet;
-            match finished::judge(card, snapshot, now, self.values.close_after_ms) {
-                Ok(_) => {}
+            let finished = match finished::judge(card, snapshot, now, self.values.close_after_ms) {
+                Ok(finished) => finished,
                 Err(
                     NotYet::Recent(_) | NotYet::Waits(_) | NotYet::Written(_) | NotYet::Holds(_),
                 ) => {
@@ -199,13 +252,13 @@ impl Service {
                     continue;
                 }
                 Err(_) => continue,
-            }
+            };
             for agent in parts(snapshot, &card.name) {
                 if agent.place != Role::Worker {
                     continue;
                 }
                 let place = Place {
-                    project: volee_core::practice::Project::of(agent.repo.as_deref()),
+                    project: finished.project(),
                     mission: Some(&card.name),
                 };
                 let subject = hand::subject(&agent.session_id);
@@ -229,40 +282,34 @@ impl Service {
                         continue;
                     }
                 };
-                // Taken back once: the person said no, and the command stays theirs.
-                if case.record.taken_back.is_some() {
-                    continue;
-                }
-                if case.targets.is_empty() {
-                    // Finished work with nowhere else to go: to merge, as always.
-                    continue;
-                }
-                seen.insert(case.session.clone());
-                if stance.verdict == Verdict::Propose {
-                    if let Some(offer) = offer(&self.shared, &case) {
-                        practices.offer(offer);
-                    }
-                    continue;
-                }
-                let done = alone(&case).and_then(|target| {
-                    hand::hand_over(
-                        &self.shared,
-                        &store,
-                        snapshot,
-                        &case.session,
-                        Some(&target.name),
-                        &By::Setting,
-                        false,
-                    )
-                });
-                if let Err(why) = done {
-                    let said = kept(&case, &why, &crate::reports::program());
+                // Read again right before the write, as the yes of the advice does:
+                // the agent may have left its rest since this round began.
+                let mut hand = |target: &when::Target| {
+                    again(&self.shared, &case.session, &target.name, &By::Setting)
+                };
+                let outcome = {
                     let mut hands = self.hands.lock().unwrap_or_else(PoisonError::into_inner);
                     let looked = hands.entry(case.session.clone()).or_default();
-                    if looked.told.insert(format!("{}/{why}", case.key())) {
-                        self.note_hand(&case, &said);
+                    let volee = crate::reports::program();
+                    settle(looked, &case, stance.verdict, &volee, &mut hand)
+                };
+                match outcome {
+                    Came::Out => continue,
+                    Came::Offer => {
+                        let (shared, session) = (Arc::clone(&self.shared), case.session.clone());
+                        let act = move |to: String| -> crate::practice::Act {
+                            let (shared, session) = (Arc::clone(&shared), session.clone());
+                            let by = By::Asked(volee_proto::work::Asker::person());
+                            Arc::new(move || again(&shared, &session, &to, &by))
+                        };
+                        if let Some(offer) = offer(&case, finished.always(), &act) {
+                            practices.offer(offer);
+                        }
                     }
+                    Came::Kept(said) => self.note_hand(&case, &said),
+                    Came::Handed | Came::Told => {}
                 }
+                seen.insert(case.session.clone());
             }
         }
         // Work that was delivered, handed over or taken up again takes its advice along.
@@ -329,6 +376,101 @@ mod tests {
         let mut local = case(vec![sure]);
         local.left.published = false;
         assert!(alone(&local).unwrap_err().contains("only on this machine"));
+    }
+
+    /// One look, and the missions `hand` was asked to hand over to.
+    fn looks(looked: &mut Looked, case: &Case, verdict: Verdict) -> (Came, Vec<String>) {
+        let mut asked = Vec::new();
+        let mut hand = |target: &Target| {
+            asked.push(target.name.clone());
+            Ok("Handed".to_owned())
+        };
+        let outcome = settle(looked, case, verdict, "volee", &mut hand);
+        (outcome, asked)
+    }
+
+    fn sure() -> Case {
+        case(vec![target("returns", Some(Sure::Holds(1)))])
+    }
+
+    #[test]
+    fn where_the_setting_says_never_nothing_is_looked_at() {
+        let came = looks(&mut Looked::default(), &sure(), Verdict::Nothing);
+        assert_eq!(came, (Came::Out, Vec::new()));
+    }
+
+    #[test]
+    fn under_propose_it_is_offered_and_never_done() {
+        let came = looks(&mut Looked::default(), &sure(), Verdict::Propose);
+        assert_eq!(came, (Came::Offer, Vec::new()));
+        // Even a case volee would not do alone is said: the person decides.
+        let only = case(vec![target("returns", None)]);
+        let came = looks(&mut Looked::default(), &only, Verdict::Propose);
+        assert_eq!(came, (Came::Offer, Vec::new()));
+    }
+
+    #[test]
+    fn by_itself_only_the_sure_and_clean_case_is_handed_over() {
+        let came = looks(&mut Looked::default(), &sure(), Verdict::Do);
+        assert_eq!(came, (Came::Handed, vec!["returns".to_owned()]));
+        // A candidate is never done alone: said once, then nothing more.
+        let mut looked = Looked::default();
+        let only = case(vec![target("returns", None)]);
+        let (came, asked) = looks(&mut looked, &only, Verdict::Do);
+        assert!(
+            matches!(&came, Came::Kept(said) if said.contains("nothing proves it")),
+            "{came:?}"
+        );
+        assert_eq!(asked, Vec::<String>::new());
+        assert_eq!(
+            looks(&mut looked, &only, Verdict::Do),
+            (Came::Told, Vec::new())
+        );
+    }
+
+    #[test]
+    fn a_hand_over_that_was_taken_back_is_neither_done_nor_offered_again() {
+        let mut back = sure();
+        back.record.taken_back = Some(5);
+        for verdict in [Verdict::Do, Verdict::Propose] {
+            let came = looks(&mut Looked::default(), &back, verdict);
+            assert_eq!(came, (Came::Out, Vec::new()), "{verdict:?}");
+        }
+    }
+
+    #[test]
+    fn work_with_nowhere_to_go_is_not_looked_at() {
+        for verdict in [Verdict::Do, Verdict::Propose] {
+            let came = looks(&mut Looked::default(), &case(Vec::new()), verdict);
+            assert_eq!(came, (Came::Out, Vec::new()), "{verdict:?}");
+        }
+    }
+
+    /// A refusal of the hand over itself, on the facts read again, is said once.
+    #[test]
+    fn what_the_facts_read_again_refuse_is_kept_and_said_once() {
+        let mut looked = Looked::default();
+        let mut hand =
+            |_: &Target| Err("wren works: an agent is handed over only at rest".to_owned());
+        let came = settle(&mut looked, &sure(), Verdict::Do, "volee", &mut hand);
+        assert!(
+            matches!(&came, Came::Kept(said) if said.contains("wren works")),
+            "{came:?}"
+        );
+        let came = settle(&mut looked, &sure(), Verdict::Do, "volee", &mut hand);
+        assert_eq!(came, Came::Told);
+    }
+
+    /// "Always" is offered for what the mission says, never for everything.
+    #[test]
+    fn always_is_offered_for_the_scope_it_is_given_and_never_for_everything() {
+        let act = |_: String| -> crate::practice::Act { Arc::new(|| Ok(String::new())) };
+        let mut unknown = sure();
+        unknown.project = None;
+        let always = Scope::Mission("refunds".to_owned());
+        let offer = offer(&unknown, always.clone(), &act).unwrap();
+        assert_eq!(offer.always, always);
+        assert!(offer.yes.is_some());
     }
 
     /// The close of a finished mission (5.14) never takes the mission an agent

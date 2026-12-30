@@ -64,11 +64,28 @@ is deleted because a mission closed.
 
 **Which mission.** Only an open mission with a branch in the same repository. One whose
 branch has all of that work already is not one: nothing is left to deliver there. It is
-*sure* by one of two facts: its branch already holds commits of that work that the base
-lacks, or an action there that **the person** asked names the first mission. An action
-a lead or an agent asked that names it is a hint: the mission is a *candidate*, and so
-is the only other open mission of the repository. Two sure missions, or several
-candidates, are named and none is chosen.
+*sure* by one of two facts, and both are narrow on purpose. Its branch already holds
+commits of **the work that is left itself**: what the agent holds beyond the branch of
+its own mission, never what that mission delivered and another one then merged or
+started from. Or an action there that **the person** asked, that is **still open**,
+names an action of the first mission as `<mission>/<number>`. A word proves nothing: a
+mission called `tests`, and "run the tests" asked elsewhere, is no fact. So an action of
+the person that only has the name as a word, one that is done, and one a lead or an
+agent asked, are each a hint: the mission is a *candidate*, the advice quotes that
+action, and so is the only other open mission of the repository. Two sure missions, or
+several candidates, are named and none is chosen. By itself, volee reads the state of
+the agent again right before it writes, as the yes of an advice does.
+
+**What the action says.** The action added to the other mission names who really handed
+over: the person, the lead by its session, or volee by the setting; never the person for
+what somebody else did. It is given at rest and on purpose without a wake, so it is not
+taken for a turn that was cut while the agent has rested since before it: `volee mission
+show` says "given by a hand over, no result yet". Once the agent left that rest, the
+ordinary rules are its own again (one reminder, then "no result yet").
+
+**What is written to git.** No ref, no index and no file of a worktree. Reading whether
+a merge would conflict asks `git merge-tree --write-tree`, which leaves loose objects
+that nothing refers to in the object store of the repository, for git to prune by itself.
 
 **Who may.** The person, or a lead above both missions, by `volee mission handover
 <agent> [<mission>]` (`--dry-run` says what would be done). The agent itself may not.

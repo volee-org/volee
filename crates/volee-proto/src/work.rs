@@ -170,6 +170,14 @@ impl Action {
         self.state == Step::Next && self.agent.is_some() && self.missed.is_none()
     }
 
+    /// Whether a hand over gave it to its agent, at rest and without waking
+    /// it (ADR 0085), and nothing was heard of it since.
+    #[must_use]
+    pub fn given_at_rest(&self) -> bool {
+        let handed = (self.key.as_deref()).is_some_and(|key| key.starts_with(crate::hand::KEY));
+        handed && self.state == Step::Doing && self.reminded_at.is_none()
+    }
+
     /// The launch of the agent it waits for, while it is not on its way.
     #[must_use]
     pub fn waits_for(&self) -> Option<&str> {

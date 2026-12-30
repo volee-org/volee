@@ -241,6 +241,42 @@ fn an_agent_volee_cannot_place_is_not_touched_and_its_worktree_stays() {
     assert_eq!(found.under_lead, ["w1"]);
 }
 
+/// An agent that was handed over to another mission while it sits in the
+/// folder of this one (ADR 0085): closing this mission stops nobody of the
+/// other one, so its folder and its branch stay, and the plan says who is in it.
+#[test]
+fn the_folder_of_the_mission_stays_while_an_agent_of_another_mission_is_in_it() {
+    let mut coordinator = agent("c1", "boss", Place::Mission, "/r");
+    coordinator.finished = true;
+    let mut handed = agent("w1", "web", Place::Worker, "/r/.wt/m");
+    handed.mission = Some("n".to_owned());
+    let mut folder = row("/r/.wt/m", "mission/m");
+    folder.mission = Some("m".to_owned());
+    folder.agents = vec!["web".to_owned()];
+    folder.kept_because = Some("web is in it".to_owned());
+    let found = plan(
+        &snapshot(vec![coordinator, handed]),
+        "m",
+        None,
+        &[main_row(), folder.clone()],
+        &|a| pane(&a.session_id),
+    )
+    .unwrap();
+    let stopped: Vec<_> = found.stop.iter().map(|s| s.session.as_str()).collect();
+    assert_eq!(stopped, ["c1"]);
+    let why: Vec<_> = found.kept.iter().map(|n| n.why.as_str()).collect();
+    assert_eq!(why, ["web is in it"]);
+    assert!(found.tidy.is_empty());
+    // Once it left the folder, the same plan removes it.
+    folder.agents.clear();
+    folder.kept_because = None;
+    let rows = [main_row(), folder];
+    let gone = snapshot(vec![agent("c1", "boss", Place::Mission, "/r")]);
+    let found = plan(&gone, "m", None, &rows, &|a| pane(&a.session_id)).unwrap();
+    assert!(found.kept.is_empty());
+    assert_eq!(found.tidy.len(), 1);
+}
+
 #[test]
 fn a_session_that_ended_since_the_snapshot_is_simply_gone() {
     let worker = agent("w1", "api", Place::Worker, "/r/.wt/api");

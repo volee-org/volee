@@ -188,6 +188,7 @@ fn row(action: &Action, agents: &[UiAgent]) -> [String; 4] {
         Step::Done if action.stuck => "stuck",
         Step::Done => "done",
         Step::Doing if action.silent_at.is_some() => "doing, no result yet",
+        Step::Doing if action.given_at_rest() => "given by a hand over, no result yet",
         Step::Doing => "doing",
         Step::Next if action.missed.is_some() => "not received",
         Step::Next if action.on_its_way() => "on its way",

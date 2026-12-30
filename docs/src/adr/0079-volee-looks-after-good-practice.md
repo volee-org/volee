@@ -749,8 +749,10 @@ by this record: they are named so that the trial can try them.
 - Fact: git, and what volee stores. A mission is finished (5.14) and a worker of it, at
   rest, holds commits that its mission did not get; another open mission of the same
   repository can take them. That mission is sure by a fact (its branch already has part
-  of that work, or an action the person asked there names the first mission), or only a
-  candidate (an action an agent asked names it, or it is the only other one).
+  of the work that is left itself, or an action the person asked there, still open, names
+  an action of the first mission as `<mission>/<number>`), or only a candidate (a word of
+  the person, an action that is over or that an agent asked names it, or it is the only
+  other one).
 - Lever ([ADR 0085](0085-the-work-that-is-left-is-handed-over.md)): the agent becomes a
   worker of the other mission, with one action there to deliver what it holds, and reads
   that once at its next step. No commit moves: it merges the other branch into its own
