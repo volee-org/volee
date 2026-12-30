@@ -6505,3 +6505,104 @@ async fn a_mission_closes_over_a_tab_the_person_took_for_themselves() {
     closed.unwrap();
     assert!(runs, "closing left it alone");
 }
+
+// ---- a mission that grows gets a coordinator (ADR 0084) ----------------------------
+
+impl World {
+    /// One more worker of `mission`, asked `task`, listed and proven.
+    async fn joins(&self, name: &str, mission: &str, task: &str, pid: u32) -> LaunchRecord {
+        let record = LaunchRecord {
+            mission: Some(mission.to_owned()),
+            parent: Some("boss".to_owned()),
+            task: Some(task.to_owned()),
+            ..self.worker(name)
+        };
+        let given = self.seat(record).await.unwrap();
+        let folder = given.seat.clone().unwrap().folder;
+        self.list(name, &folder, AgentState::Idle, pid);
+        self.came(name, pid).await;
+        given
+    }
+
+    /// A lead, and a mission of two workers nobody coordinates, where the task of
+    /// the second names the action of the first. Returns their processes.
+    async fn grown_to_two(&self) -> (u32, u32, u32) {
+        let boss = self.lead("boss").await;
+        let (cart, totals) = (common::a_process(), common::a_process());
+        let _by = common::run_by(boss);
+        self.launched("cart", Some("boss"), cart).await;
+        self.joins("totals", "cart", "Go on from action 1", totals)
+            .await;
+        (boss, cart, totals)
+    }
+
+    async fn grow(&self, by_setting: bool) -> volee_proto::grow::Grown {
+        let params = volee_proto::grow::GrowParams {
+            mission: "cart".to_owned(),
+            name: "cart-coordinator".to_owned(),
+            options: vec!["--name".to_owned(), "cart-coordinator".to_owned()],
+            model: None,
+            cwd: self.repo.clone(),
+            by_setting,
+            by: None,
+        };
+        let said = self.client.call::<volee_proto::grow::MissionGrow>(params);
+        said.await.unwrap()
+    }
+
+    /// The person sets `practice` for `scope`.
+    async fn scoped(&self, scope: Scope, practice: &str, position: Position) {
+        let params = SetParams {
+            scope,
+            practice: Some(practice.to_owned()),
+            position: Some(position),
+        };
+        let set = self.client.call::<PracticeSet>(params).await.unwrap();
+        assert!(set.ok, "{}", set.message);
+    }
+}
+
+const COORDINATOR: &str = "coordinator_worth";
+
+/// ADR 0079: the advice of a coordinator is asked in the project of the mission.
+/// "Always" is for that project, a project that says never is left alone, and
+/// nothing set for everything starts a coordinator there.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_coordinator_is_proposed_in_the_project_of_the_mission_and_nowhere_it_says_never() {
+    let world = start().await;
+    world.practice(None, Position::Propose).await;
+    world.grown_to_two().await;
+    let advice = world.advice(true).await.expect("an advice");
+    assert_eq!(advice.practice, COORDINATOR);
+    assert!(
+        advice.seen.contains("2 agents and no coordinator")
+            && advice
+                .seen
+                .contains("the task of totals names action 1, which cart does"),
+        "{}",
+        advice.seen
+    );
+    assert_eq!(advice.always, Scope::Project("shop".to_owned()));
+    let does = volee_proto::grow::Does::Coordinate {
+        mission: "cart".to_owned(),
+    };
+    assert_eq!(advice.does, Some(does));
+    // Set apart for everything, and this project says never: nothing here.
+    world
+        .scoped(Scope::All, COORDINATOR, Position::LookAfter)
+        .await;
+    world
+        .scoped(
+            Scope::Project("shop".to_owned()),
+            COORDINATOR,
+            Position::Never,
+        )
+        .await;
+    assert_eq!(world.advice(false).await, None);
+    let said = world.grow(true).await;
+    assert!(
+        !said.ok && said.message.contains("nothing is proposed"),
+        "{said:?}"
+    );
+    assert!(world.mission("cart", |_| true).await.no_session);
+}
