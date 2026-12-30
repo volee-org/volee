@@ -130,6 +130,7 @@ impl Stuck {
             always: self.project.clone().map_or(Scope::All, Scope::Project),
             project: self.project.clone(),
             mission: Some(self.mission.clone()),
+            projects: None,
             seen: format!("{who} is stuck on action {} after two tries", self.id),
             why: "a third way in the same conversation carries the two that failed; a fresh \
                   agent starts from what was learnt, in its own words"

@@ -83,6 +83,7 @@ impl Service {
             agent: None,
             project: project.map(str::to_owned),
             mission: Some(mission.to_owned()),
+            projects: None,
             seen: format!("{mission} started its next action among {}", runs_say(runs)),
             why: "they share the processors and the disk; holding it changes who ends first \
                   and spares the disk, not the minutes"

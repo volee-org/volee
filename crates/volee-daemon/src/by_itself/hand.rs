@@ -145,6 +145,7 @@ fn offer(shared: &Arc<Shared>, case: &Case) -> Option<Offer> {
         agent: Some(case.session.clone()),
         project: case.project.clone(),
         mission: Some(case.from.clone()),
+        projects: None,
         seen: format!("{} ends: {}", left.from, left.says()),
         why,
         cost: 0,

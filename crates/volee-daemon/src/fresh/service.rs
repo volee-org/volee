@@ -825,6 +825,7 @@ impl Service {
             agent: Some(lead.agent.session_id.clone()),
             project: None,
             mission: None,
+            projects: None,
             seen: when::heavy_words(tokens, moment),
             why: format!(
                 "a fresh conversation starts from a handover volee writes and from its own \
@@ -889,6 +890,7 @@ impl Service {
                 agent: Some(lead.agent.session_id.clone()),
                 project: None,
                 mission: None,
+                projects: None,
                 seen: when::heavy_words(tokens, Moment::Warm),
                 why: "its handover is ready, type `/clear` in its terminal: volee cannot start \
                       a conversation there, and what follows is told where its handover is"

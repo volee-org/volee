@@ -514,6 +514,8 @@ fn offer_close(mission: &Finished, program: &Path, key: &str, would: Said) -> Of
         // project volee does not know, which proposes at most.
         project: Some(mission.filed().to_owned()).filter(|name| !name.is_empty() && mission.sure),
         mission: Some(mission.name.clone()),
+        // The setting is asked for the advice as it was for the mission.
+        projects: Some((mission.projects.clone(), mission.sure)),
         seen,
         why,
         cost: 0,
