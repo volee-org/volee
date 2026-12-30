@@ -950,6 +950,52 @@ async fn an_agent_says_that_it_is_stuck_and_only_its_own_words_do() {
     assert_eq!(world.advice(false).await, None);
 }
 
+/// What an agent was stuck on can be said done after all, by who may say that an
+/// action is done: the take over was dropped, or the work was done by hand. Only a
+/// second "stuck" is refused.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_stuck_action_is_said_done_after_all_by_who_may() {
+    let world = start().await;
+    let (boss, agent) = stuck_on_the_first(&world).await;
+    {
+        let _by = common::run_by(agent);
+        assert!(world.stuck(TRIED, None).await.ok);
+        let again = world.stuck(TRIED, Some(("cart", 1))).await;
+        assert!(
+            !again.ok && again.message.contains("stuck already"),
+            "{again:?}"
+        );
+    }
+    let card = world.mission("cart", |m| of(m, 1).stuck).await;
+    assert_eq!(volee_proto::work::undone(&card.actions, false).len(), 1);
+    {
+        // The lead above it did the work by hand.
+        let _by = common::run_by(boss);
+        let said = world
+            .done("Rounded the total by hand.", &[], Some(("cart", 1)))
+            .await;
+        assert!(said.ok, "{said:?}");
+        assert!(said.message.contains("action 1 is done"), "{said:?}");
+    }
+    let card = world.mission("cart", |m| !of(m, 1).stuck).await;
+    let first = of(&card, 1);
+    assert_eq!(first.state, Step::Done);
+    assert_eq!(first.result.as_deref(), Some("Rounded the total by hand."));
+    assert_eq!(
+        volee_proto::work::undone(&card.actions, false),
+        Vec::<&Action>::new()
+    );
+    {
+        // Done is done: it is not said twice.
+        let _by = common::run_by(boss);
+        let again = world.done("again", &[], Some(("cart", 1))).await;
+        assert!(
+            !again.ok && again.message.contains("done already"),
+            "{again:?}"
+        );
+    }
+}
+
 /// Under "volee proposes", the advice comes when the agent rests, and its yes
 /// only adds a proposed action with the lines: a fresh agent takes it when the
 /// lead starts it, and the one that was stuck is not stopped.

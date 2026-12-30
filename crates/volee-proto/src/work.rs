@@ -311,8 +311,9 @@ pub fn undone(actions: &[Action], released: bool) -> Vec<&Action> {
 
 /// Whether `action` is one its agent was stuck on (`volee done --stuck`) that
 /// nobody took over: the fresh action proposed for it was not done, or was
-/// stuck too. The person who says that it is done after all, with `volee done`,
-/// takes the mark away.
+/// stuck too. Who may say that an action is done (its agent, the one above it,
+/// the person) takes the mark away by saying so after all, with `volee done`:
+/// only a second `--stuck` is refused.
 fn is_stuck_left(actions: &[Action], action: &Action) -> bool {
     if !action.stuck || action.state != Step::Done {
         return false;
