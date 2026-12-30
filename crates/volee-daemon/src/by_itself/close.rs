@@ -63,7 +63,12 @@ pub(super) fn read(ok: bool, stdout: &str, stderr: &str) -> Said {
     if ok {
         return Ok(lines(stdout));
     }
-    let why = lines(stderr);
+    // Its reasons, one per line; without them, whatever it said.
+    let said = lines(stderr);
+    let reasons: Vec<String> = (said.iter())
+        .filter_map(|line| line.strip_prefix("- ").map(str::to_owned))
+        .collect();
+    let why = if reasons.is_empty() { said } else { reasons };
     Err(if why.is_empty() {
         vec!["the close ended without saying why".to_owned()]
     } else {
@@ -120,12 +125,12 @@ fn run(program: &Path, mission: &str, stops: bool, dry_run: bool) -> Said {
 /// What the Journal says of a mission volee closed by itself.
 pub(super) fn closed(mission: &Finished, quiet_ms: i64, report: &[String]) -> String {
     format!(
-        "Closed {} by itself: every action was done and nothing moved in it for {} min. {} It is \
+        "Closed {} by itself: every action was done and nothing moved in it for {}. {} It is \
          in History (H) with what it was for and what came of each action, and nothing that is \
          not proven in its base was removed. To stop this: the settings (,), good practice, \
          close a finished mission",
         mission.called,
-        quiet_ms / 60_000,
+        crate::waits::old::lasted(quiet_ms),
         report.join(" "),
     )
 }
@@ -136,7 +141,7 @@ pub(super) fn kept(mission: &Finished, why: &[String]) -> String {
         "{} is finished and stays open, nothing changed: {}. Close it yourself when you want \
          (space a c), which asks you what to keep",
         mission.called,
-        why.join(" "),
+        why.join("; "),
     )
 }
 
@@ -190,7 +195,8 @@ impl Service {
                 continue;
             }
             if looked.key != key {
-                looked = Looked::default();
+                // What the Journal already has is not written again.
+                looked.offered = false;
             }
             (looked.key, looked.at) = (key.clone(), now);
             // The yes of an advice is the person's: it stops who rests, as their close does.
@@ -325,10 +331,15 @@ mod tests {
              not entirely over.\n- the worktree of wren (worktree-wren) would stay: 2 commits \
              are not in main\n",
         );
-        let why = said.unwrap_err();
-        assert_eq!(why.len(), 2, "{why:?}");
-        assert!(why[0].starts_with("Not closed, nothing changed"));
-        assert!(why[1].contains("would stay: 2 commits are not in main"));
+        assert_eq!(
+            said.unwrap_err(),
+            ["the worktree of wren (worktree-wren) would stay: 2 commits are not in main"]
+        );
+        // A refusal of another kind is given as it was said.
+        assert_eq!(
+            read(false, "", "Error: the daemon does not answer\n").unwrap_err(),
+            ["the daemon does not answer"]
+        );
         // A close that dies without a word still says something.
         assert_eq!(
             read(false, "", "").unwrap_err(),

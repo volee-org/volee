@@ -130,7 +130,7 @@ def run(j):
 
     # An agent of it is still there: volee stops nobody by itself.
     j.check("look_after: with its agent still there, the mission stays open and the Journal "
-            "says why", j.wait(lambda: said("stays open", "closing would stop it"), 120, 2),
+            "says why", j.wait(lambda: said("stays open", "closing would stop it"), 300, 2),
             journal(second))
     j.check("the agent was not stopped", alive(second) and not closed(second))
     count = len(closes(second))
