@@ -193,7 +193,7 @@ fn put(store: &Store, old: &Old, now: i64) -> Result<bool, StoreError> {
     if kept.aside.get(&old.session) == Some(&old.since) {
         return Ok(false);
     }
-    kept.put_aside(old.session.clone(), old.since, false);
+    kept.forget(old.session.clone(), old.since);
     kept.write(store, now).map(|()| true)
 }
 
@@ -202,6 +202,7 @@ fn put(store: &Store, old: &Old, now: i64) -> Result<bool, StoreError> {
 fn take_back(store: &Store, session: &str, now: i64) -> Result<Option<i64>, StoreError> {
     let mut kept = Kept::read(store);
     let since = kept.aside.remove(session);
+    kept.forgot.remove(session);
     if let Some(since) = since {
         kept.back.insert(session.to_owned(), since);
         kept.write(store, now)?;
@@ -378,6 +379,8 @@ mod tests {
         let old = judged(&waits, None).unwrap().unwrap();
         assert!(put(&store, &old, NOW).unwrap());
         assert_eq!(Kept::read(&store).aside.get("s1"), Some(&since));
+        // It is volee that set it aside, and that is remembered.
+        assert_eq!(Kept::read(&store).forgot.get("s1"), Some(&since));
         // A screen that is a moment late does not write it twice.
         assert!(!put(&store, &old, NOW).unwrap());
         // Nothing of another agent is there to take back.
@@ -385,12 +388,30 @@ mod tests {
         // The person takes it back: it is shown again, and stays.
         assert_eq!(take_back(&store, "s1", NOW).unwrap(), Some(since));
         let kept = Kept::read(&store);
-        assert_eq!(kept.aside.get("s1"), None);
+        assert_eq!((kept.aside.get("s1"), kept.forgot.get("s1")), (None, None));
         let back = kept.back.get("s1").copied();
         assert_eq!(judged(&waits, back), Some(Err(Left::BroughtBack)));
         // What the agent says in a later turn is another wait, old in its turn.
         let later = agent(since + HOUR, false);
         assert!(judged(&later, back).unwrap().is_ok());
+    }
+
+    #[test]
+    fn a_wait_the_person_set_aside_themselves_is_not_one_volee_forgot() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("volee.db")).unwrap();
+        let since = NOW - 30 * HOUR;
+        let old = judged(&agent(since, false), None).unwrap().unwrap();
+        assert!(put(&store, &old, NOW).unwrap());
+        // The person sets the same wait aside: they looked at it.
+        let mut kept = Kept::read(&store);
+        kept.put_aside("s1".to_owned(), since, false);
+        assert_eq!(kept.forgot.get("s1"), None);
+        // What volee forgot goes with the wait it was about.
+        let mut kept = Kept::read(&store);
+        kept.aside.insert("s1".to_owned(), since + HOUR);
+        kept.write(&store, NOW).unwrap();
+        assert_eq!(Kept::read(&store).forgot.get("s1"), None);
     }
 
     #[test]

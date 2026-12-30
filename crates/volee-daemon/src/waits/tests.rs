@@ -69,9 +69,20 @@ impl Session {
         kept: &Kept,
         letter: &dyn Fn(&str) -> Option<Letter>,
     ) -> (Option<WaitsForPerson>, Vec<Lapsed>) {
+        let lapsed = self.marks(&mut agents, kept, letter);
+        (agents.swap_remove(0).waits_for_person, lapsed)
+    }
+
+    /// Marks `agents` as the daemon does, and gives the questions whose hold ended.
+    fn marks(
+        &self,
+        agents: &mut [UiAgent],
+        kept: &Kept,
+        letter: &dyn Fn(&str) -> Option<Letter>,
+    ) -> Vec<Lapsed> {
         let digest = Arc::new(self.digest.clone());
-        let lapsed = mark(
-            &mut agents,
+        mark(
+            agents,
             &Scene {
                 decisions: &[],
                 settled: &[],
@@ -87,8 +98,7 @@ impl Session {
                 asked: &|_| self.asked,
                 now: 1_000_000,
             },
-        );
-        (agents.swap_remove(0).waits_for_person, lapsed)
+        )
     }
 
     fn why(&self) -> Option<String> {
@@ -1192,4 +1202,33 @@ fn a_refused_close_said_again_is_no_wait_of_who_says_it() {
             assert!(found.is_none(), "{text}\n{:?}", found.map(|f| f.sentence));
         }
     }
+}
+
+/// A guessed wait volee set aside by itself is hidden like any other, and the
+/// agent keeps the mark of it while it still seems to wait for that (ADR 0079,
+/// 5.13): what the person set aside themselves leaves none.
+#[test]
+fn a_wait_volee_forgot_by_itself_is_hidden_and_marked() {
+    let mut session = Session::default();
+    session.prompt(PERSON).says(WAITS);
+    let since = session.digest.waits.as_ref().unwrap().at;
+    let marked = |session: &Session, kept: &Kept| {
+        let mut agents = vec![Session::agent(AgentState::Idle)];
+        session.marks(&mut agents, kept, &|_| None);
+        (agents[0].waits_for_person.is_some(), agents[0].forgotten)
+    };
+    let mut kept = Kept::default();
+    kept.aside.insert("s".to_owned(), since);
+    kept.forgot.insert("s".to_owned(), since);
+    assert_eq!(marked(&session, &kept), (false, Some(since)));
+    // The person set it aside themselves.
+    kept.forgot.clear();
+    assert_eq!(marked(&session, &kept), (false, None));
+    // It says something else: another wait, shown, and the old mark is gone.
+    kept.forgot.insert("s".to_owned(), since);
+    session.prompt("and the docs?").says(WAITS);
+    assert_eq!(marked(&session, &kept), (true, None));
+    // It went on and waits for nothing.
+    session.prompt("go on").says("Done, the docs are written.");
+    assert_eq!(marked(&session, &kept), (false, None));
 }
