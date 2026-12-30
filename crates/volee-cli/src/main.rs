@@ -997,7 +997,7 @@ enum MissionCommand {
     /// Hand an agent over to another mission, with the commits it still holds
     /// and that its own mission did not deliver. No commit moves: the agent
     /// becomes a worker of the other mission and delivers them there itself,
-    /// with `volee deliver`. For you, or a lead above both missions.
+    /// by its own delivery. For you, or a lead above both missions.
     Handover {
         /// The agent: its name, its session or the start of it.
         agent: String,
