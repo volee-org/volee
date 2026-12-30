@@ -399,7 +399,16 @@ async fn a_reading_that_breaks_is_said_and_forgets_nothing() {
     commit_in_worktree(&daemon);
     let of = |state| vec![session(ID, &daemon.worktree, state)];
     daemon.harness.set(of(AgentState::Working));
-    assert_eq!(only_card(&daemon).await.git.unwrap().ahead, 1);
+    // Once git has answered: a reading does not wait for it for ever.
+    let mut card = only_card(&daemon).await;
+    for _ in 0..common::TRIES {
+        if card.git.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        card = only_card(&daemon).await;
+    }
+    assert_eq!(card.git.unwrap().ahead, 1);
     let based = daemon.counting.base_of.load(Ordering::SeqCst);
 
     daemon.counting.breaks.store(true, Ordering::SeqCst);

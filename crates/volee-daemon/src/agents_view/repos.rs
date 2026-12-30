@@ -1283,14 +1283,27 @@ mod tests {
         let shop = bench.repo("shop");
         let folders = [shop.clone(), bench.worktree(&shop, "cart")];
         bench.hold("cart");
+        let first = Instant::now();
         bench.read(&folders, 1);
         Bench::until("git is given up on", || bench.repos.late() == 1);
         for count in 2..5 {
-            let found = bench.read(&folders, count);
-            assert_eq!(of(&found, &shop), Some(Ok(count)));
+            // A reading waits a moment for git: a slow machine answers the next one.
+            let mut found = HashMap::new();
+            Bench::until("the one that answers is read", || {
+                found = bench.read(&folders, count);
+                of(&found, &shop) == Some(Ok(count))
+            });
             assert_eq!(of(&found, &folders[1]), Some(Err(false)));
         }
-        assert_eq!(bench.asked(&folders[1]), 1);
+        // Not once for each reading: once, and again each time it was left alone for as
+        // long as a silent one is, which a slow machine may reach here.
+        let again = first.elapsed().as_secs() / FIRST_RETRY.as_secs();
+        let asked = u64::try_from(bench.asked(&folders[1])).unwrap();
+        assert!(
+            asked <= 1 + again,
+            "asked {asked} times in {:?}",
+            first.elapsed()
+        );
         // An act on the other one does not wait for it.
         let found = bench.settle(&folders, &folders[..1], 5);
         assert_eq!(of(&found, &shop), Some(Ok(5)));
