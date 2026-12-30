@@ -61,7 +61,7 @@ pub(crate) enum NotYet {
     Undone(usize),
     /// It prepares a version that is not published.
     NotPublished,
-    /// The last action that ended is one its agent was stuck on: it is not done.
+    /// Its agent was stuck on this action, and nobody took it over: it is not done.
     Stuck(u32),
     /// An agent of it works, asks or cannot be placed: the line the close by
     /// hand gives.
@@ -109,6 +109,10 @@ pub(crate) fn judge(
         return Err(NotYet::NoAction);
     }
     let released = (mission.version.as_ref()).is_none_or(VersionCard::released);
+    // What an agent gave up on is not done, whatever ended after it.
+    if let Some(stuck) = work::stuck_left(&mission.actions).first() {
+        return Err(NotYet::Stuck(stuck.id));
+    }
     // What was asked or started, as the person's close counts it.
     let undone = work::undone(&mission.actions, released).len();
     if undone > 0 {
@@ -118,13 +122,6 @@ pub(crate) fn judge(
         return Err(NotYet::NotPublished);
     }
     let done = |action: &&Action| action.state == Step::Done;
-    // What its agent gave up on is not done, unless something was done after it.
-    let last = (mission.actions.iter())
-        .filter(|action| done(action) && !action.release)
-        .max_by_key(|action| (action.done_at, action.id));
-    if let Some(last) = last.filter(|last| last.stuck) {
-        return Err(NotYet::Stuck(last.id));
-    }
     let proposed = mission.actions.len() - mission.actions.iter().filter(done).count();
     if proposed == mission.actions.len() {
         return Err(NotYet::NoAction);
@@ -381,25 +378,26 @@ mod tests {
     }
 
     #[test]
-    fn a_mission_whose_last_action_is_stuck_is_not_finished() {
+    fn a_stuck_action_nobody_took_over_keeps_its_mission_open_whatever_ended_since() {
+        // Its agent said stuck on action 1, and another ended action 2 after it.
         let mut stuck = mission();
-        stuck.actions[1].stuck = true;
-        assert_eq!(judged(&stuck, &world(Vec::new())), Err(NotYet::Stuck(2)));
-        assert_eq!(NotYet::Stuck(2).says(), "action 2 is stuck, not done");
-        // Something done after it: the mission went on past it.
-        stuck
-            .actions
-            .push(action(3, Step::Done, Some(NOW - 12 * MIN)));
+        stuck.actions[0].stuck = true;
+        assert_eq!(judged(&stuck, &world(Vec::new())), Err(NotYet::Stuck(1)));
+        assert_eq!(NotYet::Stuck(1).says(), "action 1 is stuck, not done");
+        // The last one, the same.
+        let mut last = mission();
+        last.actions[1].stuck = true;
+        assert_eq!(judged(&last, &world(Vec::new())), Err(NotYet::Stuck(2)));
+        // A fresh agent did the action proposed for it: taken over.
+        stuck.actions.push(Action {
+            key: Some("stuck-1".to_owned()),
+            fresh: true,
+            ..action(3, Step::Done, Some(NOW - 12 * MIN))
+        });
         assert!(judged(&stuck, &world(Vec::new())).is_ok());
-        // An older one that was stuck does not count either way.
-        let mut older = mission();
-        older.actions[0].stuck = true;
-        assert!(judged(&older, &world(Vec::new())).is_ok());
-        // The same moment: the higher number is the newer one.
-        let mut tie = mission();
-        tie.actions[0].done_at = tie.actions[1].done_at;
-        tie.actions[1].stuck = true;
-        assert_eq!(judged(&tie, &world(Vec::new())), Err(NotYet::Stuck(2)));
+        // The person said that it is done after all.
+        last.actions[1].stuck = false;
+        assert!(judged(&last, &world(Vec::new())).is_ok());
     }
 
     #[test]
