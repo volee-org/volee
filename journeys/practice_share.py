@@ -34,8 +34,16 @@ def task(name, line):
 
 def run(j):
     git, sandbox = j.sandbox.git, j.sandbox.path
-    J.write_text(os.path.join(sandbox, "Makefile"),
-                 "test:\n\t@sleep {}\n\t@echo all the tests passed\n".format(LASTS))
+    makefile = os.path.join(sandbox, "Makefile")
+    J.write_text(makefile, "test:\n\t@sleep {}\n\t@echo all the tests passed\n".format(LASTS))
+    try:
+        played(j, git, sandbox)
+    finally:
+        # The sandbox is given back as it was found.
+        os.remove(makefile)
+
+
+def played(j, git, sandbox):
     j.config('  agents = { poll_interval = 2 },\n'
              '  practice = { position = "propose", apart = { share_machine = "look_after" } },\n')
     j.require("the journey's daemon starts", j.start_daemon())
@@ -113,7 +121,8 @@ def run(j):
     ui.keys("Escape")
     C.to_tree(ui)
     j.check("its panel says it in full",
-            ui.sees("Its next action (#2) waits", "U lets it go now", timeout=20), ui.screen())
+            ui.sees("Its next action (#2)", "whole test", "It goes on when one ends",
+                    timeout=20), ui.screen())
     ui.show("the panel of the held mission")
     j.check("the runs still go on", all(map(running, runners)))
     ui.keys("U")
