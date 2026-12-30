@@ -77,6 +77,8 @@ struct State {
     stamps: Vec<Stamp>,
     /// What `config.lua` says; `None` when it does not load.
     lua: Option<files::Lines>,
+    /// Its values for the machine agents share; `None` when it does not load.
+    share: Option<volee_config::Share>,
     /// The projects volee knows, by name, with their main checkout.
     repos: Vec<(String, PathBuf)>,
     /// What the two files say, put together.
@@ -170,13 +172,14 @@ impl Practices {
             Ok(config) => {
                 let repos = config.current_repos();
                 let repos = repos.into_iter().map(|(name, repo)| (name, repo.path));
-                (Some(config.practice), repos.collect())
+                (Some((config.practice, config.share)), repos.collect())
             }
             Err(error) => {
                 tracing::warn!(%error, "config.lua does not load: nothing new is done");
                 (None, Vec::new())
             }
         };
+        let (lua, share) = lua.unzip();
         let chosen = volee_config::chosen::read(&self.settings_file())
             .ok()
             .map(serde_json::Value::Object);
@@ -185,6 +188,7 @@ impl Practices {
         State {
             stamps,
             lua,
+            share,
             repos,
             said,
             merging,
@@ -201,6 +205,12 @@ impl Practices {
             .filter(|(_, root)| listed.auto_merges(root))
             .map(|(name, _)| name.clone())
             .collect()
+    }
+
+    /// What `config.lua` says now of the machine agents share (ADR 0079, 5.16);
+    /// `None` when it does not load: the values of before hold. Blocking.
+    pub(crate) fn share(&self) -> Option<volee_config::Share> {
+        self.state().as_ref().and_then(|state| state.share)
     }
 
     /// Everything that is said of the setting. A project that `rules.lua` lets
@@ -677,6 +687,27 @@ mod tests {
 
     fn verdict(practices: &Practices, name: &str, part: Part, place: &Place<'_>) -> Verdict {
         (practices.stance(find(name).unwrap(), part, place, None)).verdict
+    }
+
+    /// The values of the machine agents share are those of the file as it is
+    /// now, with no restart; a file that does not load says nothing new.
+    #[test]
+    fn the_values_of_the_shared_machine_are_read_again_when_the_file_changes() {
+        let bench = Bench::new();
+        bench.write("config.lua", "return { share = { at_once = 3 } }");
+        let practices = bench.practices(&[]);
+        assert_eq!(practices.share().map(|share| share.at_once), Some(3));
+        bench.write(
+            "config.lua",
+            "return { share = { at_once = 4, first = \"nearest\" } }",
+        );
+        let share = practices.share().unwrap();
+        assert_eq!(
+            (share.at_once, share.first),
+            (4, volee_config::First::Nearest)
+        );
+        bench.write("config.lua", "return { share = ");
+        assert_eq!(practices.share(), None);
     }
 
     #[test]

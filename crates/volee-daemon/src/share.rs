@@ -198,6 +198,14 @@ pub(crate) struct State {
     passing: BTreeMap<String, i64>,
     /// When the last one went on in its turn.
     turn_at: Option<i64>,
+    /// The missions an action of which waited to the bound among the runs of
+    /// now. A run whose end volee never saw (a call cut short, a hook lost
+    /// while the daemon was down) is counted for ever, and no value says how
+    /// long the tests of a project may take: such runs cost a mission one
+    /// wait, not one for each of its actions.
+    bound: HashSet<String>,
+    /// What went on and was not written in the Journal yet.
+    gone: Vec<(Held, Why)>,
 }
 
 impl State {
@@ -225,7 +233,7 @@ impl State {
         let (true, Some(runs)) = (self.over(values), self.runs) else {
             return Keep::Go;
         };
-        if self.passed.contains(&(mission.to_owned(), action)) {
+        if self.passed.contains(&(mission.to_owned(), action)) || self.bound.contains(mission) {
             return Keep::Go;
         }
         if !self.chosen.contains(mission) && !self.yes.contains(mission) {
@@ -242,7 +250,15 @@ impl State {
         Keep::New(runs)
     }
 
-    /// What goes on now, and why. Called at each look.
+    /// Judges what goes on now and keeps it for the Journal. Whoever reads a
+    /// hold calls it first, the keeper and the picture alike: the round that
+    /// writes the Journal may come minutes later.
+    fn settle(&mut self, values: &Values, now: i64) {
+        let gone = self.release(values, now);
+        self.gone.extend(gone);
+    }
+
+    /// What goes on now, and why.
     pub(crate) fn release(&mut self, values: &Values, now: i64) -> Vec<(Held, Why)> {
         let mut gone = Vec::new();
         let mut take = |held: &mut Vec<Held>, why: Why, which: &dyn Fn(&Held) -> bool| {
@@ -252,13 +268,18 @@ impl State {
         };
         if self.runs.is_none() {
             take(&mut self.held, Why::Unknown, &|_| true);
+            // A yes was for the runs of then, and nobody knows them any more.
             self.passed.clear();
+            self.passing.clear();
+            self.bound.clear();
+            self.yes.clear();
             return gone;
         }
         let over = self.over(values);
         if !over {
             self.passed.clear();
             self.passing.clear();
+            self.bound.clear();
         }
         take(&mut self.held, Why::Bound, &|held| now >= held.until);
         let (chosen, yes) = (&self.chosen, &self.yes);
@@ -285,8 +306,11 @@ impl State {
             self.yes
                 .retain(|mission| held.iter().any(|held| held.mission == *mission));
         }
-        for (held, _) in &gone {
+        for (held, why) in &gone {
             self.passed.insert((held.mission.clone(), held.action));
+            if *why == Why::Bound {
+                self.bound.insert(held.mission.clone());
+            }
         }
         gone
     }
@@ -329,16 +353,21 @@ fn held_says(values: &Values, goal: &str, action: u32, runs: u32) -> String {
 /// The state of the daemon, and its lock.
 #[derive(Debug, Default)]
 pub(crate) struct Share {
-    pub(crate) values: Values,
+    values: Mutex<Values>,
     state: Mutex<State>,
 }
 
 impl Share {
     pub(crate) fn new(values: Values) -> Self {
         Self {
-            values,
+            values: Mutex::new(values),
             state: Mutex::default(),
         }
+    }
+
+    /// The named values, as `config.lua` said them last.
+    pub(crate) fn values(&self) -> Values {
+        *(self.values.lock()).unwrap_or_else(PoisonError::into_inner)
     }
 
     fn state(&self) -> std::sync::MutexGuard<'_, State> {
@@ -348,8 +377,10 @@ impl Share {
 
     /// Counts the runs of a picture that was just built, and says what it shows.
     pub(crate) fn look(&self, snapshot: &Snapshot, now: i64) -> Option<Box<Machine>> {
+        let values = self.values();
         let mut state = self.state();
         state.look(runs(snapshot), now);
+        state.settle(&values, now);
         state.view().map(Box::new)
     }
 
@@ -371,14 +402,28 @@ impl Share {
         if action.started_by.as_ref().is_some_and(Asker::is_person) {
             return (false, None);
         }
-        match self.state().keep(&self.values, name, id, now) {
+        let values = self.values();
+        let mut state = self.state();
+        state.settle(&values, now);
+        match state.keep(&values, name, id, now) {
             Keep::Go => (false, None),
             Keep::Held => (true, None),
             Keep::New(runs) => {
                 let goal = volee_proto::work::one_line(&action.goal);
-                (true, Some(held_says(&self.values, &goal, id, runs)))
+                (true, Some(held_says(&values, &goal, id, runs)))
             }
         }
+    }
+
+    /// What `config.lua` says now.
+    /// The longest hold is not of that file: it stays as it was read at the
+    /// start.
+    pub(crate) fn set(&self, config: volee_config::Share) {
+        let mut values = (self.values.lock()).unwrap_or_else(PoisonError::into_inner);
+        *values = Values {
+            hold_max_ms: values.hold_max_ms,
+            ..Values::read(config, |_| None)
+        };
     }
 
     /// Where the person chose a hold, and what is left of each mission.
@@ -387,11 +432,14 @@ impl Share {
         (state.chosen, state.left) = (chosen, left);
     }
 
-    /// What goes on now.
+    /// What went on since the last call, for the Journal.
     pub(crate) fn release(&self, now: i64) -> Vec<(Held, String)> {
-        let gone = self.state().release(&self.values, now);
+        let values = self.values();
+        let mut state = self.state();
+        state.settle(&values, now);
+        let gone = std::mem::take(&mut state.gone);
         gone.into_iter()
-            .map(|(held, why)| (held, why.says(&self.values)))
+            .map(|(held, why)| (held, why.says(&values)))
             .collect()
     }
 
@@ -408,7 +456,8 @@ impl Share {
     /// while the runs are that many.
     pub(crate) fn say_yes(&self, mission: &str) -> Result<String, String> {
         let mut state = self.state();
-        if !state.over(&self.values) {
+        let values = self.values();
+        if !state.over(&values) {
             return Err("the runs are fewer now: nothing is held".to_owned());
         }
         state.yes.insert(mission.to_owned());
@@ -416,7 +465,7 @@ impl Share {
         Ok(format!(
             "the next actions of {mission} wait while the whole runs are that many, {} at most \
              each; U lets one go",
-            lasted(self.values.hold_max_ms)
+            lasted(values.hold_max_ms)
         ))
     }
 }
@@ -438,7 +487,7 @@ pub(crate) async fn let_go(
     let actions = shared.services.get().and_then(|all| all.actions.as_ref());
     if let Some(actions) = actions {
         for held in &gone {
-            let why = Why::Person.says(&shared.share.values);
+            let why = Why::Person.says(&shared.share.values());
             let said = format!("its action #{} goes on: {why}", held.action);
             actions.note(&note(&held.mission, &said, shared.now()));
         }
