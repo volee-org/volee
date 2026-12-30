@@ -632,6 +632,12 @@ fn a_question_nobody_above_answered_says_so_and_when_it_waits_too_long() {
         let above = app.above_it(&agent);
         assert!(item.waits());
         assert!(item.why.contains(&format!("It asked {above}")), "{item:?}");
+        // Its card and its line say that it waits, not that it seems to: nothing
+        // was guessed. `x` is still the person's.
+        let status = app.own_status(&agent);
+        assert_eq!(status, crate::app::Status::InWords { declared: true });
+        assert_eq!(app.words(&agent, status), "waits for you");
+        assert!(app.may_set_aside(&agent).is_some());
         assert!(!item.why.contains("volee thinks so"), "{item:?}");
         select(&mut app, "review-daemon");
         (item.why, screen(&mut app, SIZES[0]))

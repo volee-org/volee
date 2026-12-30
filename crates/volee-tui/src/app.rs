@@ -780,14 +780,16 @@ impl App {
         if let Some(late) = late.find(|late| late.card.session_id == *session) {
             return (!agent.alive).then_some(late.card.created_at);
         }
-        let declared = match self.own_status(agent) {
-            Status::InWords { declared } => declared,
+        match self.own_status(agent) {
+            Status::InWords { .. } => {}
             Status::AsksAbove => return agent.asks_above.as_ref().map(|asked| asked.since),
             Status::Interrupted => return agent.interrupted,
             _ => return None,
-        };
+        }
+        // What the agent said itself with `volee waits` ends with its own word; a
+        // question nobody above answered was not said that way, and `x` is theirs.
         let wait = agent.waits_for_person.as_ref()?;
-        (!declared || !agent.alive).then_some(wait.since)
+        (!wait.declared || !agent.alive).then_some(wait.since)
     }
 
     /// Every request that can be answered here: those volee holds, then the
@@ -818,8 +820,9 @@ impl App {
         }
         // Before what it left to read, and also once its session ended: Claude Code
         // stops one that waited for hours.
+        // A question nobody above answered is no guess: it waits, as what it said.
         let words = agent.waits_for_person.as_ref().map(|w| Status::InWords {
-            declared: w.declared,
+            declared: w.declared || agent.unanswered_above.is_some(),
         });
         let words = words.or(agent.asks_above.as_ref().map(|_| Status::AsksAbove));
         if let Some(waits) = words.filter(|_| !agent.alive) {

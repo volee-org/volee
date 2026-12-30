@@ -131,11 +131,7 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, Color)> {
             let why = agent.waits_for_person.as_ref().map(|w| w.why.as_str());
             // A question nobody above answered is no guess.
             let asked = agent.unanswered_above;
-            let head = if declared || asked.is_some() {
-                "Waits"
-            } else {
-                "Seems to wait"
-            };
+            let head = if declared { "Waits" } else { "Seems to wait" };
             lines.push((
                 format!("{head} for you: {}", why.unwrap_or_default()),
                 theme::RED.into(),

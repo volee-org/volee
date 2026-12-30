@@ -1,6 +1,7 @@
 """First run: an empty home, and the guided start in a few choices.
 
-The setup opens by itself, says what it found on the machine, asks for the colors and two
+The setup opens by itself, says what it found on the machine, asks for the colors, once what
+volee does of good practice by itself (the cursor on "volee proposes"), and two
 choices (connect the AIs, the automatic review), writes them only after Enter then y, then
 offers the AIs; by hand, it lists the project a session runs in. Nothing is written in a
 repository, and the connection goes in the account settings of the journey's own home.
@@ -77,7 +78,31 @@ def run(j):
     ui.keys("Enter")
     j.require("Enter offers the colors, with a preview", ui.sees("the colors of volee"))
     ui.keys("Enter")
-    j.require("Enter keeps them and shows the choices", ui.sees("your choices", j.config_file.replace(j.home, "~")))
+    # Good practice, asked once. Enter alone is not a choice made on purpose: the cursor is
+    # on "volee proposes", never on "volee looks after it".
+    j.require("Enter keeps them and asks what volee does by itself, once",
+              ui.sees("good practice · asked once", "3 of 5"), ui.screen())
+    asked = ui.screen()
+    j.check("the cursor is on `volee proposes`", "▸ volee proposes" in asked
+            and "▸ volee looks after it" not in asked and "▸ never" not in asked, asked)
+    j.check("each position says in one line what volee will do",
+            all(words in asked for words in (
+                "It does what costs you nothing, and tells you in the Journal",
+                "It does nothing by itself: it advises at a calm moment",
+                "Nothing is done, nothing is said.")), asked)
+    ui.show("good practice, 200x50")
+    j.tmux("resize-window", "-t", ui.window, "-x", "80", "-y", "24")
+    time.sleep(0.8)
+    small = ui.screen()
+    j.check("at 80x24 the three positions and the cursor are there",
+            "▸ volee proposes" in small and "volee looks after it" in small
+            and "never" in small and "keep" in small, small)
+    ui.show("good practice, 80x24")
+    j.tmux("resize-window", "-t", ui.window, "-x", "200", "-y", "50")
+    time.sleep(0.8)
+    nothing_written("while that question waits")
+    ui.keys("Enter")
+    j.require("Enter keeps it and shows the choices", ui.sees("your choices", j.config_file.replace(j.home, "~")))
     j.check("connecting the AIs is ticked",
             any("[x]" in line and "connect volee to" in line for line in ui.screen().splitlines()))
     j.check("the automatic review is not",
@@ -86,14 +111,16 @@ def run(j):
     nothing_written("with the choices on screen")
 
     ui.keys("Enter")
-    j.require("Enter asks before writing", ui.sees("Write 2 changes?"))
+    j.require("Enter asks before writing", ui.sees("Write 3 changes?"))
+    j.check("what is to be written says what Enter kept: volee proposes",
+            "good practice, volee proposes" in ui.screen(), ui.screen())
     nothing_written("while the question waits")
     ui.keys("n")
-    j.check("another key than y takes the question away", ui.lacks("Write 2 changes?"))
+    j.check("another key than y takes the question away", ui.lacks("Write 3 changes?"))
     nothing_written("after that key")
 
     ui.keys("Enter")
-    j.require("the question comes back", ui.sees("Write 2 changes?"))
+    j.require("the question comes back", ui.sees("Write 3 changes?"))
     ui.keys("y")
     j.require("y writes and says so",
               ui.sees("choose your AI", "config.lua written", "volee is connected", timeout=30))
@@ -102,6 +129,10 @@ def run(j):
     j.check("config.lua holds no project", box.path not in written
             and "repos = {" not in written, written[-200:])
     settings = json.loads(J.read_text(os.path.join(j.config_dir, "settings.json")) or "{}")
+    j.say("settings.json: {}".format(settings))
+    j.check("Enter alone wrote `propose`, not `look_after`",
+            "propose" in json.dumps(settings.get("practice")) and "look_after" not in
+            json.dumps(settings), settings)
     j.check("the automatic review is off, with nothing written: nobody chose it",
             "review" not in settings and "review =" not in written and any(
                 line.split()[:3] == ["review.auto", "off", "default"]
@@ -155,6 +186,24 @@ def run(j):
     j.require("volee opens again", C.joined(again) and again.sees(agent.name, timeout=30))
     j.check("the setup does not open by itself a second time",
             "welcome to volee" not in (again.still(quiet=2) or again.screen()))
+    # A second start: the question is not asked again, and what was chosen is not changed.
+    chosen = J.read_text(os.path.join(j.config_dir, "settings.json"))
+    again.keys("Space", "u", "s")
+    j.require("the setup opened by hand is the page of the projects",
+              again.sees("setup · projects", timeout=20), again.screen())
+    j.check("good practice is not asked again", "good practice" not in again.screen(),
+            again.screen())
+    again.keys("Escape")
+    j.require("q quits", C.quits(again))
+    j.stop_daemon()
+    j.require("the daemon starts a second time", j.start_daemon())
+    third = j.interface(cwd=box.path)
+    j.require("volee opens a third time", C.joined(third) and third.sees(agent.name, timeout=30))
+    shown = third.still(quiet=2) or third.screen()
+    j.check("nothing is asked, and the setting is as it was chosen",
+            "welcome to volee" not in shown and "good practice" not in shown
+            and J.read_text(os.path.join(j.config_dir, "settings.json")) == chosen,
+            J.read_text(os.path.join(j.config_dir, "settings.json")))
 
 
 if __name__ == "__main__":
