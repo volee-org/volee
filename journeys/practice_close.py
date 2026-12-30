@@ -5,10 +5,10 @@ delay `close_after` is lowered to 20 s by the daemon's environment. With `close_
 to `never` a finished mission stays and nothing is said; with `propose` an advice offers to
 close it, nothing moves before the yes, and the yes closes it as `space a c` does; with
 `look_after` volee closes by itself only what is entirely over, and the Journal says each
-reason a person will meet, once: an agent of it is still there (volee stops nobody by itself),
-its branch is not in the base, its worktree holds a change. Once the person ended the agent,
-merged the branch and took the change back, the mission is closed by itself, its worktree is
-removed, and the Journal says what was done and where to find it. Judged by git, the Journal,
+reason a person will meet, once: its branch is not in the base, its worktree holds a change.
+Nobody is stopped meanwhile. Once the person merged the branch and took the change back, the
+mission is closed by itself: its agent, at rest, is stopped and keeps its conversation, its
+worktree is removed, and the Journal says what was done and where to find it. Judged by git, the Journal,
 `volee mission show --json` and Claude Code's own list.
 
     python3 journeys/practice_close.py
@@ -55,8 +55,9 @@ def run(j):
         return bool(C.card(j, name).get("closed_on"))
 
     def finished(name):
+        # A step its agent only proposed stays `next`: it holds nothing.
         states = C.steps(j, name)
-        return bool(states) and all(state == "done" for state in states)
+        return "done" in states and "doing" not in states
 
     def alive(name):
         return C.listed_session(j, name) is not None
@@ -66,7 +67,7 @@ def run(j):
         session = launch(j, ui, name)
         j.require(name + ": volee lists its agent", j.wait(lambda: name in listed(j), 60),
                   ui.screen())
-        j.require(name + ": every action is done", j.wait(lambda: finished(name), 240, 2),
+        j.require(name + ": what was asked is done", j.wait(lambda: finished(name), 240, 2),
                   j.volee("mission", "show", name).stdout)
         j.require(name + ": its agent rests", j.wait(
             lambda: C.state(listed(j).get(name)) in C.REST, 120, 2), listed(j).get(name))
@@ -118,7 +119,7 @@ def run(j):
     session = mission(
         ui, second, "Add the line cherries at the end of cart.txt with your edit tool, then "
         "run `git add cart.txt` and then `git commit -m \"feat: cherries\"`, each alone in one "
-        "Bash call. Do nothing else.")
+        "Bash call. Do nothing else, and propose no next step.")
     C.to_tree(ui)
     branch = "mission/" + second
     tree = os.path.join(shop, ".claude", "worktrees", second)
@@ -128,23 +129,15 @@ def run(j):
     def said(*words):
         return [line for line in closes(second) if all(word in line for word in words)]
 
-    # An agent of it is still there: volee stops nobody by itself.
-    j.check("look_after: with its agent still there, the mission stays open and the Journal "
-            "says why", j.wait(lambda: said("stays open", "closing would stop it"), 300, 2),
-            journal(second))
-    j.check("the agent was not stopped", alive(second) and not closed(second))
+    # Its branch is not in the base: nothing at all is done, and its agent is not stopped.
+    j.check("look_after, a branch that is not merged: it stays open and the Journal says so",
+            j.wait(lambda: said("stays open", "would stay"), 300, 2), journal(second))
+    j.check("nothing was removed and its agent was not stopped",
+            os.path.isdir(tree) and branch in git("branch") and not closed(second)
+            and alive(second), git("branch"))
     count = len(closes(second))
     j.still(lambda: len(closes(second)) != count, quiet=45, timeout=50)
     j.check("and the same reason is written once", len(closes(second)) == count, closes(second))
-
-    # The person ends the agent: the branch is not in the base.
-    j.run([j.claude_program, "stop", session["sessionId"][:8]], env=j.env)
-    j.require("the person ends its agent", j.wait(lambda: not alive(second), 60, 1))
-    j.check("a branch that is not merged: it stays open and the Journal says so",
-            j.wait(lambda: [line for line in said("stays open", "would stay")
-                            if "closing would stop it" not in line], 120, 2), journal(second))
-    j.check("nothing was removed", os.path.isdir(tree) and branch in git("branch") and
-            not closed(second), git("branch"))
 
     # The person merges it, and a change is left in its worktree.
     git("merge", "-q", "--no-edit", branch)
@@ -156,6 +149,7 @@ def run(j):
     j.say("the change: {}".format(sorted(set(closes(second)) - before)))
     j.check("the change is still there", "figs" in (J.read_text(
         os.path.join(tree, "cart.txt")) or "") and not closed(second))
+    j.check("and its agent is still not stopped", alive(second))
 
     # The person takes the change back: it is entirely over.
     git("checkout", "--", "cart.txt", cwd=tree)
@@ -166,6 +160,12 @@ def run(j):
                             if kind == "close" and automatic and "by itself" in line
                             and "History" in line and "To stop this" in line], 15, 1),
             journal(second))
+    j.check("its agent, at rest, was stopped by the close",
+            j.wait(lambda: not alive(second), 30, 1))
+    agent = J.Agent(j, second, session["sessionId"], None)
+    j.check("its conversation stays", bool(agent.prompts()), agent.prompts()[:1])
+    j.check("and the Journal says how to take it up again",
+            any("keeps its conversation" in line for line in closes(second)), closes(second))
     j.check("its worktree is removed and its work is in main",
             not os.path.isdir(tree) and "cherries" in git("show", "main:cart.txt"),
             git("worktree", "list"))

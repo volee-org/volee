@@ -220,8 +220,9 @@ pub(crate) fn of(name: &str) -> Option<Words> {
                 "Its limit: only what your own close removes with proof. A worktree with a \
                  change, a branch that is not proven in its base, a build or any file git \
                  ignores, an agent that cannot be placed: the mission stays open and volee \
-                 says why. By itself it stops nobody: a mission one of whose agents is still \
-                 there is proposed, and your yes stops those that rest.",
+                 says why. It stops only the agents of that mission that rest, with \
+                 nothing running, asked or unread, never a lead, and their conversations \
+                 stay.",
             ),
             ..words(
                 "close a finished mission",

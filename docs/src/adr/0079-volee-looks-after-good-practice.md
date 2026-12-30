@@ -518,8 +518,12 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
 **5.14 A finished mission is closed (`close_finished`).**
 - Page: none. It is volee's own: a mission that is over stays in every list until the
   person closes it (ADR 0028), and closing is always the same gesture.
-- Fact, in two looks. The first is the screen, by a pure function: every action of the
-  mission is done, and there is at least one; the version it prepares, when it prepares
+- Fact, in two looks. The first is the screen, by a pure function: every action that was
+  asked or started in the mission is done, as the person's close counts them (ADR 0061),
+  and at least one is; a step an agent only proposed holds nothing there, but volee never
+  closes past one by itself: the Journal says that it was not started; the last action
+  that ended is not one its agent was stuck on (`volee done --stuck`, the practice `stuck_agent`): that one is
+  not done; the version it prepares, when it prepares
   one, is published; no agent of it works, asks, holds a permission, seems to wait (a
   guess counts here: closing would answer it for the person), was interrupted, or has a
   message on its way; and nothing changed in it for `close_after`, counted from the last
@@ -545,24 +549,31 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   that the mission is in History (ADR 0082), and how to stop this. A refusal is written
   once in the Journal, and nothing changes. A general position never closes: under it,
   the close is proposed.
-- **By itself, nobody is stopped.** Under `look_after` the close is run with
-  `--stop-nobody`: a mission one of whose agents would have to be stopped is not closed,
-  and the Journal says so. Letting volee stop an agent at rest on the strength of the
-  setting alone changes a written rule (ADR 0020: an agent is ended only when the person
-  confirms it), and is therefore not decided here. It is one constant of the daemon,
-  off. The bounds it would have are already those of `--finished`: only an agent of that
-  mission and of no other, never a lead, at rest, with nothing running, no prompt
-  scheduled, no question, wait or unread message; never `claude rm`, never a force
-  option; its conversation stays.
+- **By itself, only agents at rest are stopped, and the person said so** (their yes of
+  2026-12-29, given again through the question of the worker that built this; ADR 0020
+  is amended). Only where the person set `close_finished` apart to `look_after`, never by
+  default. The close stops an agent only when it is of that mission and of no other, is
+  not a lead, rests, runs nothing, has no prompt scheduled, no question, no wait (a guess
+  counts), no interruption and no message it did not read. One agent that does not fit,
+  and the whole close is refused: nobody is stopped. The means are those of the person's
+  close: `claude stop` or `SIGTERM`, never `claude rm`, never a force option; its
+  conversation stays, and the Journal says how to take it up again. The proofs are read
+  again by the close right before it stops anybody. `--remove` is never given. One
+  constant of the daemon turns this off; the close is then run with `--stop-nobody`, and
+  a mission one of whose agents is still there stays open.
+- In any doubt nothing is stopped or removed: the Journal says why, once, and the
+  mission stays in the lists as finished, the person's to close (`space a c`). An advice
+  cannot be shown there today: advice is said only under `propose`.
 - What the daemon cannot know: whether the person has that mission open in an interface,
   or reads one of its agents. `close_after` is the only guard, and a message to one of
   its agents starts it again.
 - A late refusal is possible: between the plan and the act, a worktree may be judged
   again and kept. The close then says what it kept, as it does for the person, and the
   Journal has it.
-- A neighbouring case stays a proposal, never done alone: a mission whose work is
-  delivered and pushed but waits for another version to be merged. Closing it keeps its
-  branch and its folder, and is not built yet.
+- A neighbouring case is only ever proposed, never done alone (decided, not built yet): a
+  mission whose work is delivered and pushed but waits for another version to be merged.
+  volee proposes to close it as soon as it ends, and that close keeps its branch and its
+  folder.
 - Class: **advised**.
 
 **5.12 Two settings for the agents volee starts (proposed, not decided).**
@@ -591,7 +602,7 @@ by this record: they are named so that the trial can try them.
   stands behind it, and only where the fact is read: the window in force for the first,
   one-hour writes in a subagent's transcript for the second.
 
-**5.14 An agent that is stuck (`stuck_agent`).**
+**5.15 An agent that is stuck (`stuck_agent`).**
 - Page: "If you've corrected Claude more than twice on the same issue in one session, the
   context is cluttered with failed approaches", and a fresh session "almost always
   outperforms a long session with accumulated corrections"
@@ -603,13 +614,18 @@ by this record: they are named so that the trial can try them.
   says it of that action; its words are kept with the action, six lines at most, and the
   answer says when they were cut.
 - What it changes: the action is marked stuck, not done, where an action is shown, and
-  the report to the agent above says so and carries the lines.
+  the report to the agent above says so and carries the lines. While it is the last thing
+  that came of a mission, the line of that mission says stuck, in one word and with a
+  colour the states already have: it is neither finished, nor counted as finished work,
+  nor ready to merge, nor closed as a finished mission.
 - Lever: a proposed action (ADR 0061) added to the mission, whose words are the action
   that was not done and the lines of the agent, each with who wrote it. It is marked for a
   fresh agent: none that was already in the mission takes it. It starts as any proposed
   action, when the person or the lead above starts it, and the client then launches the
   new worker (ADR 0015 is unchanged). The daemon starts nobody, and the agent that was
-  stuck is never stopped: it is free for another action.
+  stuck is never stopped: it is free for another action. Any other new agent of a mission
+  has the one it takes over from released first, so that it works in the worktree of the
+  mission; this one does not, and gets a worktree of its own.
 - The setting decides. `never`: the action is marked, and nothing is proposed. `propose`:
   an advice of section 4, said when that agent rests, whose yes adds the proposed action.
   `look_after`, set apart by its name: the proposed action is added without the advice,
@@ -649,7 +665,7 @@ to a fresh one; the briefs volee itself adds; and every session nobody is lookin
 | 5.13 old guessed waits | yes | the guess is read from hooks of Claude Code (ADR 0065) |
 | 5.14 a finished mission is closed | yes | volee's own, git and the forge |
 | 5.12 two settings (proposed) | no | Claude Code only: its setting names |
-| 5.14 an agent that is stuck | yes | volee's own: the agent says it with a command |
+| 5.15 an agent that is stuck | yes | volee's own: the agent says it with a command |
 
 Each agent module (ADR 0022) says which facts it can give. A program that gives no measure
 gets no advice: volee does not guess a size from a word count, nor a quota from a clock.

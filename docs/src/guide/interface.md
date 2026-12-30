@@ -1040,7 +1040,8 @@ A mission that one agent does is one card and one line: its name, its goal, the 
 of its agent, `2 done · 1 doing · 1 next` when it has several actions, and `finished, with a result`
 when one ended. `next` counts what was asked and what is proposed, never the release of a
 version; where there is no room, only `1 next` is said. Its branch is shown once something is written, and only then is its agent
-called a worker. Every open mission has one line. While no agent of it is there (the next one starts,
+called a worker. A mission whose agent last said that it is stuck (`volee done --stuck`) says
+`! stuck`, never finished, and is not counted as finished work, until a later action is done. Every open mission has one line. While no agent of it is there (the next one starts,
 the last one left), that line stays and says so.
 
 `+` on it shows its actions, each with its number:
@@ -1181,9 +1182,14 @@ wait, no message is on its way to one, and nothing changed in it for ten minutes
 agents of it that rest included. Set apart by its name to `look_after`, volee closes it
 itself after those ten minutes, and only when it is entirely over: as soon as a worktree
 would stay (a change that is not committed, a branch that is not in its base, files git
-ignores, a build among them), an agent would be left, or an agent of it is still there,
-nothing at all is done and the Journal says why, once. By itself volee stops nobody. The
-Journal says what was closed and removed, and History (`H`) keeps the mission. A general
+ignores, a build among them), an agent would be left, or an agent proposed a step that
+nobody started, nothing at all is done, nobody is
+stopped, and the Journal says why, once: the mission is then yours to close. The agents it
+stops are only those of that mission and of no other, never a lead, at rest with nothing
+running, no question, no wait and no message they did not read; they are stopped as your
+own close stops them, and their conversations stay (`claude --resume` in their folder).
+The Journal says what was closed, stopped and removed, and History (`H`) keeps the
+mission. A general
 position never closes a mission: under it, the close is proposed.
 
 It is refused too, and no agent is stopped, when nobody can say what would be lost:
@@ -1547,6 +1553,13 @@ The window then says both, and `r` goes back to what the file says. Letting the 
 what the lead can never do. While you have a lead and it may answer, the line, and `volee doctor`,
 remind you that Claude Code may still ask you before a merge: its permissions are its own. Everything else is in
 [Settings chosen in volee](configuration.md#settings-chosen-in-volee).
+
+The last line, **your instructions**, lists the files you wrote for a role
+(see `volee instructions` in [the commands](cli.md)): the general ones (`lead`, `coordinator`,
+`worker`), then those of each project, each with its number of lines and never its
+words. `←→` goes from one file to the next, and `e` opens the one shown in your editor.
+volee creates none: with no file, the line says where one would go. A change reaches an
+agent at its next launch only.
 
 `volee demo` opens the window too, and keeps nothing.
 

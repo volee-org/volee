@@ -207,6 +207,16 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, Color)> {
             };
             lines.push((rests.to_owned(), theme::DIM.into()));
         }
+        Status::Stuck => {
+            if let Some(action) = app.stuck_on(agent) {
+                lines.push((format!("! {}", action.goal), theme::YELLOW.into()));
+                let said = "Stuck, not done: it stopped after two tries, and said:";
+                lines.push((said.to_owned(), theme::DIM.into()));
+                let said = action.result.as_deref().unwrap_or_default().lines();
+                let said = said.filter(|line| !line.trim().is_empty()).take(3);
+                lines.extend(said.map(|line| (line.to_owned(), theme::TEXT.into())));
+            }
+        }
         Status::Failed => lines.push(("Ended with an error.".to_owned(), theme::RED.into())),
         Status::Quota => {
             let why = agent.quota.map_or("the quota", |quota| quota.words());
@@ -415,6 +425,7 @@ fn asks(app: &App, agent: &UiAgent, status: Status) -> Vec<Said> {
     let mut lines = Vec::new();
     if status.waits_for_you()
         || status.is_to_read()
+        || status == Status::Stuck
         || status == Status::AsksAbove
         || app.decision(&agent.session_id).is_some()
         || app.may_set_aside(agent).is_some()

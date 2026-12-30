@@ -1,4 +1,4 @@
-//! An agent that is stuck (ADR 0079, 5.14). After two failed tries on the same
+//! An agent that is stuck (ADR 0079, 5.15). After two failed tries on the same
 //! problem its brief tells it to stop and to say so: `volee done --stuck
 //! "<what I tried, what I saw>"`. The action is then marked stuck, not done,
 //! and its lines are kept with it.
@@ -258,9 +258,8 @@ pub(super) async fn follow(shared: &Arc<Shared>, stuck: Stuck) {
                 cost: 0,
                 yes: Some((
                     format!(
-                        "proposes an action for a fresh agent in {}, with the lines of {who}: \
-                         you start it there, and {who} is not stopped",
-                        stuck.mission
+                        "proposes an action for a fresh agent, with its lines. You start \
+                         it; {who} is not stopped"
                     ),
                     Arc::new(move || yes(&weak, &asked)),
                 )),
