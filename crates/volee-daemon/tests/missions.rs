@@ -6550,18 +6550,6 @@ impl World {
         said.await.unwrap()
     }
 
-    async fn grow_back(&self, failed: Option<&str>) -> Acted {
-        let params = volee_proto::grow::BackParams {
-            mission: "cart".to_owned(),
-            failed: failed.map(str::to_owned),
-            by: None,
-        };
-        let said = self
-            .client
-            .call::<volee_proto::grow::MissionGrowBack>(params);
-        said.await.unwrap()
-    }
-
     /// The person sets `practice` for `scope`.
     async fn scoped(&self, scope: Scope, practice: &str, position: Position) {
         let params = SetParams {

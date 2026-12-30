@@ -27,7 +27,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use tokio::sync::watch;
-use volee_core::practice::{COORDINATOR_WORTH, Part, Place as Where, Scope, Subject, Verdict};
+use volee_core::practice::{COORDINATOR_WORTH, Part, Place as Where, Subject, Verdict};
 use volee_proto::act::Acted;
 use volee_proto::grow::{BackParams, Fact, Grew, GrowParams, Grown};
 use volee_proto::mission::display_name;
@@ -374,17 +374,12 @@ fn begin(
     let agents: Vec<&str> = tasks.iter().map(|task| task.name.as_str()).collect();
     let read = fact.map_or_else(String::new, |fact| format!(" ({})", fact.says()));
     let how = if params.by_setting {
-        "by itself, as you set it"
+        "by itself, as you set it".to_owned()
     } else {
-        "asked by"
-    };
-    let asked = if params.by_setting {
-        String::new()
-    } else {
-        format!(" {who}")
+        format!("asked by {who}")
     };
     let message = format!(
-        "the mission {name} gets a fresh coordinator, {}, above {}{read}: {how}{asked}. Nobody \
+        "the mission {name} gets a fresh coordinator, {}, above {}{read}: {how}. Nobody \
          was stopped, and its branch did not move. To go back: {}",
         params.name,
         agents.join(", "),
@@ -750,6 +745,7 @@ impl Service {
 
 #[cfg(test)]
 mod tests {
+    use volee_core::practice::Scope;
     use volee_core::state::AgentState;
 
     use super::*;
