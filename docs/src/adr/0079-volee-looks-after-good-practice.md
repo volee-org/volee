@@ -271,6 +271,11 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
 - Class: **on by default**. Off, reports leave as they do in 0.31.
 
 **5.4 A check that passes or fails, in each brief (`check_in_brief`).**
+- **Not in this version, and not shown.** In volee 0.32.0 nothing reads this practice
+  yet: it is in no window, not in `volee practice`, counted nowhere, and volee refuses
+  to set it by its name. A position stored or written in `config.lua` for it is kept
+  and ignored (`volee_core::practice::NOT_IN_THIS_VERSION`). It leaves that list in the
+  change that gives it a reader.
 - Page: "Give Claude something it can run that comes back pass or fail. Once it has that,
   it can keep going on its own and you don't have to watch."
   (<https://code.claude.com/docs/en/best-practices>)
@@ -351,6 +356,11 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   list that protects the work.
 
 **5.7 Instructions too long, volee's own included (`short_instructions`).**
+- **Not in this version, and not shown.** In volee 0.32.0 nothing reads this practice
+  yet: it is in no window, not in `volee practice`, counted nowhere, and volee refuses
+  to set it by its name. A position stored or written in `config.lua` for it is kept
+  and ignored (`volee_core::practice::NOT_IN_THIS_VERSION`). It leaves that list in the
+  change that gives it a reader.
 - Page: "target under 200 lines per CLAUDE.md file. Longer files consume more context and
   reduce adherence." (<https://code.claude.com/docs/en/memory>) and "a skill's body loads
   only when it's used" (<https://code.claude.com/docs/en/skills>).
@@ -364,6 +374,11 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   itself, before it advises anybody.
 
 **5.8 The right window for the percentage (`right_window`).**
+- **Not in this version, and not shown.** In volee 0.32.0 nothing reads this practice
+  yet: it is in no window, not in `volee practice`, counted nowhere, and volee refuses
+  to set it by its name. A position stored or written in `config.lua` for it is kept
+  and ignored (`volee_core::practice::NOT_IN_THIS_VERSION`). It leaves that list in the
+  change that gives it a reader.
 - Page: "On `auto` at 400K, compaction runs at about 367K tokens."
   (<https://code.claude.com/docs/en/model-config>)
 - Fact: `context_window.context_window_size` in the hook input, and the auto-compact
@@ -391,6 +406,11 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
 - Class: none. It is a fact, shown to everybody.
 
 **5.9 Quota stops (`quota_stop`).**
+- **Not in this version, and not shown.** In volee 0.32.0 nothing reads this practice
+  yet: it is in no window, not in `volee practice`, counted nowhere, and volee refuses
+  to set it by its name. A position stored or written in `config.lua` for it is kept
+  and ignored (`volee_core::practice::NOT_IN_THIS_VERSION`). It leaves that list in the
+  change that gives it a reader.
 - Page: "After a claude.ai usage limit stops your session, wait in the open session and
   continue the task automatically after the reset"
   (<https://code.claude.com/docs/en/settings-reference>, `autoContinueAtUsageLimit`).
@@ -410,6 +430,11 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   where the percentage is known.
 
 **5.10 A command that only waits (`long_wait`).**
+- **Not in this version, and not shown.** In volee 0.32.0 nothing reads this practice
+  yet: it is in no window, not in `volee practice`, counted nowhere, and volee refuses
+  to set it by its name. A position stored or written in `config.lua` for it is kept
+  and ignored (`volee_core::practice::NOT_IN_THIS_VERSION`). It leaves that list in the
+  change that gives it a reader.
 - Page: none states it as a practice. It was seen in the mission that wrote this record:
   one agent stayed ten hours in a loop that slept and looked again, its turn never ended,
   and nothing could reach it.
@@ -765,6 +790,10 @@ by this record: they are named so that the trial can try them.
   that once at its next step. No commit moves: it merges the other branch into its own
   and delivers with `volee deliver`. Nobody is woken, stopped or started, nothing is
   deleted, and `volee mission handover <agent> --back` takes it back.
+  In 0.32.0 it is only by the command: volee neither advises nor does a hand over by
+  itself, whatever is chosen, and `volee mission handover`, its `--dry-run` and
+  `--back` work as written ([ADR 0085](0085-the-work-that-is-left-is-handed-over.md),
+  "Only by the command, in 0.32.0").
 - The setting decides, and its three positions are the three choices: `never` keeps the
   mission open with that work; `propose` asks, with an advice of section 4 that names
   the agent, the commits, the mission and why that one; `look_after`, set apart by its
@@ -803,7 +832,7 @@ to a fresh one; the briefs volee itself adds; and every session nobody is lookin
 | 5.8 right window | no | Claude Code only |
 | 5.9 quota stops | no | Claude Code and its plans only |
 | 5.10 a command that only waits | yes | hooks for Claude Code; nothing elsewhere yet |
-| 5.11 a coordinator for one worker | yes | volee's own |
+| 5.11 a coordinator when needed | yes | volee's own |
 | 5.13 old guessed waits | yes | the guess is read from hooks of Claude Code (ADR 0065) |
 | 5.14 a finished mission is closed | yes | volee's own, git and the forge |
 | 5.12 two settings (proposed) | no | Claude Code only: its setting names |

@@ -235,18 +235,19 @@ practice = {
 The narrowest wins: a mission, then its project, then everything. A practice set apart by
 its name wins over the position of a scope, even a narrower one; between two that name
 it, the narrowest wins. The names are `heavy_session`, `model_by_task`, `quiet_reports`,
-`check_in_brief`, `agents_at_once`, `short_instructions`, `coordinator_worth`,
-`quota_stop`, `auto_merge`, `old_guessed_waits`, `close_finished`, `stuck_agent`,
-`share_machine` and `hand_over`.
-`same_file` and `long_wait` protect the work and
-`right_window` is a display: no position turns them off.
+`agents_at_once`, `coordinator_worth`, `auto_merge`, `old_guessed_waits`,
+`close_finished`, `stuck_agent`, `share_machine` and `hand_over`.
+`same_file` protects the work: no position turns it off.
+`check_in_brief`, `short_instructions`, `quota_stop`, `right_window` and `long_wait` are
+not in this version: nothing reads them yet, so they are shown nowhere and volee refuses
+to set one. A line that names one still loads, is kept, and changes nothing.
 
 As for every setting, what you choose in volee wins over the line, and `r` goes back to
 it. What you choose goes to `settings.json`, under `practice`. Only you change it, from
 the interface: no agent does.
 
-Some things are never done under a general position. `short_instructions` and
-`coordinator_worth` are advice only. Set to `look_after` by its name, `coordinator_worth`
+Some things are never done under a general position. `coordinator_worth` is advice
+only. Set to `look_after` by its name, `coordinator_worth`
 still proposes the coordinator of [a mission that
 grows](interface.md#a-mission-that-grows) in this version, and the command that launches
 the agent says why: that start was not yet seen whole twice in a row. `close_finished` is done only
@@ -284,9 +285,15 @@ apart for the project, merges by itself. A repository listed in `auto_merge_repo
 as before until you choose something for `auto_merge` in that project. Under every
 position, nothing is merged on checks that fail, still run or cannot be read.
 
-In volee 0.32.0 the quiet reports and the automatic merge follow the setting, and the
-other practices come to follow it one after the other: until one does, its line says what
-it will do.
+In volee 0.32.0 eight practices follow the setting: `quiet_reports`, `auto_merge`,
+`old_guessed_waits`, `close_finished`, `stuck_agent`, `share_machine`, and, only on
+your yes whatever is chosen, a fresh conversation for a heavy lead (`heavy_session`)
+and a coordinator for a mission that grows (`coordinator_worth`). `hand_over` does
+nothing in this version but by your command. At a launch the interface also reads
+`model_by_task`, `agents_at_once` and `same_file`: it fills in or says one line, the
+same under "volee looks after it" and "volee proposes". `check_in_brief`,
+`short_instructions`, `quota_stop`, `right_window` and `long_wait` are not in this
+version and are not shown.
 
 ## reports
 
