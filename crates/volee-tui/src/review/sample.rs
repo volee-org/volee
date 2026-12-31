@@ -366,3 +366,16 @@ pub(crate) fn diff(path: &str, offset: u32) -> Option<FileDiff> {
         ..FileDiff::default()
     })
 }
+
+/// Says in `tree` which files are read, as the daemon does: `read` answers
+/// for a path.
+pub(crate) fn mark(tree: &mut ChangeTree, read: impl Fn(&str) -> bool) {
+    let mut count = 0;
+    for file in &mut tree.files {
+        file.read = read(&file.path);
+        if file.read && !file.group.folded() {
+            count += 1;
+        }
+    }
+    tree.counts.read = count;
+}

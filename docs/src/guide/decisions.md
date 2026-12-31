@@ -202,6 +202,7 @@ and comes back. The decision is
 | `t` | The tree: `j` `k` choose a file, `↵` opens it, `←` `→` fold and unfold a folder, `t` comes back |
 | `T` | Every file by its path, or the reading order |
 | `u` | The old and the new side by side, the words that changed marked; `u` again for one column |
+| `space` | Mark the file read, or take the mark away: the file under the cursor in the tree, else the one whose diff is shown |
 | `↵` | Show a folded file, load the rest of a long diff, ask again for what was not read |
 | `D` | Your own [diff tool](interface.md#the-diff), in its popup; the review is there again when you quit it. Not shown when none is installed |
 | `?` | The keys |
@@ -209,6 +210,16 @@ and comes back. The decision is
 
 The wheel moves the column it is over. A click on a file shows it, a click on a line
 puts the cursor there, and a click on `esc close` closes.
+
+A file you marked read has a `✓` in the tree, the others a `○`, and the first line
+counts them: "3 of 12 files read". The mark is about the two contents you read, so it
+stays when you close the window, when volee restarts and when the agent goes on in
+another conversation, and it falls by itself when the agent commits something else in
+that file, or edits it without committing. Folded files can be marked too and are not in
+the count. The marks are yours: an agent cannot set one. They are kept on this machine,
+one small file per branch in `reviews` of volee's [state directory](installation.md).
+volee removes that file thirty days after it last wrote it, once git proves that the
+branch is gone or merged, and never while a remark in it was not sent.
 
 The window follows the width of the screen. From 120 columns the tree stays beside the
 diff; under it the diff is alone, and `t` shows the tree in its place. Side by side

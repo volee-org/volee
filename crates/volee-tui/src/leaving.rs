@@ -581,6 +581,10 @@ impl App {
                 Deed::asked(format!("your fix request to {}", self.whose(session))).with_text(text)
             }
             Call::Risk(session, _) => Deed::asked(format!("the risk of {}", self.whose(session))),
+            Call::ChangeMark(asked) => Deed::asked(format!(
+                "a file of {} marked read",
+                self.whose(&asked.session_id)
+            )),
             Call::Tidy(_, path, _) => {
                 Deed::asked_long(format!("the removal of the worktree {}", folder(path)))
             }

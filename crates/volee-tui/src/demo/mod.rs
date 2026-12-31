@@ -35,6 +35,8 @@ pub(crate) struct Demo {
     journal: Vec<JournalLine>,
     works: BTreeMap<String, WorkView>,
     worktrees: Vec<WorktreeRow>,
+    /// The files of the invented change that were marked read, by their path.
+    read: std::collections::BTreeSet<String>,
 }
 
 #[cfg(test)]
@@ -52,6 +54,7 @@ pub(crate) fn app(command: &str, now: i64) -> App {
         journal: scene::journal(now),
         works: scene::works(),
         worktrees: scene::worktrees(),
+        read: std::collections::BTreeSet::new(),
     }));
     app.take(scene::snapshot(now));
     app
@@ -498,8 +501,32 @@ impl App {
             }
             // Every finished work of the demo is read as the same invented change.
             Call::ChangeTree(asked) => {
-                let tree = Box::new(crate::review::sample::tree());
+                let mut tree = Box::new(crate::review::sample::tree());
+                let read = self.demo.as_ref().map(|demo| &demo.read);
+                crate::review::sample::mark(&mut tree, |path| {
+                    read.is_some_and(|read| read.contains(path))
+                });
                 self.reply(Reply::ChangeTree(asked.session_id, Ok(tree)))
+            }
+            // The demo keeps the marks as the daemon would, for as long as it runs.
+            Call::ChangeMark(asked) => {
+                let mut read = 0;
+                if let Some(demo) = &mut self.demo {
+                    if asked.read {
+                        demo.read.insert(asked.path.clone());
+                    } else {
+                        demo.read.remove(&asked.path);
+                    }
+                    let mut tree = crate::review::sample::tree();
+                    crate::review::sample::mark(&mut tree, |path| demo.read.contains(path));
+                    read = tree.counts.read;
+                }
+                let marked = volee_proto::change::Marked {
+                    ok: true,
+                    read,
+                    note: None,
+                };
+                self.reply(Reply::ChangeMark(asked, Ok(marked)))
             }
             Call::ChangeFile(asked) => {
                 let read = crate::review::sample::diff(&asked.path, asked.offset)

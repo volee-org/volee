@@ -14,6 +14,7 @@ use volee_proto::change::{FileChange, Line, LineKind, Status};
 
 use super::diff::{self, At, Row};
 use super::tree;
+use super::tree::Stop;
 use super::{Got, Read, TWO_COLUMNS, WIDE, Window};
 use crate::app::App;
 use crate::draw::put;
@@ -378,10 +379,14 @@ fn file_row(buffer: &mut Buffer, at: Rect, window: &Window, place: usize, whole:
     }
     let counts = tree::counts(file.added, file.removed, file.binary);
     let from = counts_at(buffer, end, at.y, &counts, folded);
-    let mut x = at.x + 4;
-    if folded {
-        x = put(buffer, x, at.y, 2, "▸ ", fg(theme::FAINT));
-    }
+    // Read or not: a sign, and a colour with it. A folded file keeps its
+    // own sign until it is read.
+    let (mark, tone) = match (file.read, folded) {
+        (true, _) => ("✓ ", fg(theme::GREEN)),
+        (false, true) => ("▸ ", fg(theme::FAINT)),
+        (false, false) => ("○ ", fg(theme::FAINT)),
+    };
+    let mut x = put(buffer, at.x + 4, at.y, 2, mark, tone);
     let status = if folded {
         fg(theme::FAINT)
     } else {
@@ -395,7 +400,7 @@ fn file_row(buffer: &mut Buffer, at: Rect, window: &Window, place: usize, whole:
         &file.status.letter().to_string(),
         status,
     ) + 1;
-    let name = match (shown, folded) {
+    let name = match (shown, folded || file.read) {
         (true, _) => bold(theme::TEXT),
         (false, true) => fg(theme::DIM),
         (false, false) => fg(theme::TEXT),
@@ -796,7 +801,25 @@ fn status(window: &Window, short: bool) -> (String, Style) {
     let counts = &tree.counts;
     let read = counts.files.saturating_sub(counts.folded);
     let files = if read == 1 { "file" } else { "files" };
-    let mut parts = vec![format!("{read} {files} to read")];
+    let mut parts = vec![if counts.read == 0 {
+        format!("{read} {files} to read")
+    } else {
+        let done = counts.read.min(read);
+        let cells: u32 = if short { 6 } else { 12 };
+        // A file read always shows one cell, and the last one waits for all.
+        let full = match done {
+            done if done >= read => cells,
+            done => (done * cells / read.max(1)).clamp(1, cells - 1),
+        };
+        let bar: String = (0..cells)
+            .map(|cell| if cell < full { '▰' } else { '▱' })
+            .collect();
+        if short {
+            format!("{done} of {read} read {bar}")
+        } else {
+            format!("{done} of {read} {files} read {bar}")
+        }
+    }];
     if counts.folded > 0 {
         parts.push(format!("{} folded", counts.folded));
     }
@@ -805,8 +828,12 @@ fn status(window: &Window, short: bool) -> (String, Style) {
         .unwrap_or(0)
         .max(tree.uncommitted.len());
     if short {
-        // The frame has the lines; what is not in the change is said here too.
-        if edited > 0 {
+        // What the daemon has to say comes before the rest, which it would cut.
+        if !tree.notes.is_empty() {
+            parts.truncate(1);
+            parts.extend(tree.notes.iter().cloned());
+        } else if edited > 0 {
+            // The frame has the lines; what is not in the change is said here.
             parts.push(format!("{edited} edited, not committed, not in it"));
         }
         return (parts.join(" · "), fg(theme::TEXT));
@@ -860,7 +887,7 @@ fn frame_words(app: &App, window: &Window, short: bool) -> String {
 
 /// The keys of the window, over it.
 fn help(buffer: &mut Buffer, area: Rect) {
-    const LINES: [&str; 13] = [
+    const LINES: [&str; 14] = [
         "tab  ⇧tab     the next file that is read, the one before",
         "] [           the next change, the one before; goes on in the next file",
         "↑ ↓  j k      one line; in the tree, one file",
@@ -869,6 +896,7 @@ fn help(buffer: &mut Buffer, area: Rect) {
         "← →           in the tree: fold a folder, unfold it",
         "T             every file by its path, or the reading order",
         "u             old and new side by side, or one column",
+        "space         mark the file read, until it changes; again takes the mark away",
         "↵             show a folded file; load the rest of a long diff",
         "D             your own diff tool, when one is installed",
         "wheel         moves the column it is over",
@@ -878,7 +906,7 @@ fn help(buffer: &mut Buffer, area: Rect) {
     let inside = small_window(
         buffer,
         area,
-        76,
+        82,
         size(LINES.len()) + 2,
         "keys of the review",
     );
@@ -1056,40 +1084,67 @@ pub(crate) fn keys(app: &App) -> String {
     } else {
         "T plain tree"
     };
-    if window.on_the_tree(app.width) {
-        let keys = [
-            "j k file",
-            "↵ open",
-            "← → fold",
-            tree_order,
-            "t diff",
-            "? keys",
-            "esc close",
-        ];
+    // What `space` does to the file it would act on.
+    let on_the_tree = window.on_the_tree(app.width);
+    let file = if on_the_tree {
+        match window.at {
+            Some(Stop::File(place)) => window.files().get(place),
+            _ => None,
+        }
+    } else {
+        window.shown()
+    };
+    // Written only where there is a file to mark.
+    let space = file.map(|file| {
+        if file.read {
+            "space not read"
+        } else {
+            "space read"
+        }
+    });
+    if on_the_tree {
+        let mut keys = vec!["j k file", "↵ open"];
+        keys.extend(space);
+        keys.push("← → fold");
+        // `T` works on a narrow screen too, and is in the keys of `?`.
+        if wide {
+            keys.push(tree_order);
+        }
+        keys.extend(["t diff", "? keys", "esc close"]);
         return keys.join("   ");
     }
-    let mut keys = if wide {
-        vec!["tab next file", "] [ next, previous change", "t tree"]
-    } else {
-        vec!["tab file", "] [ change", "t tree"]
+    // The long words where they fit beside the name of the window.
+    let line = |long: bool| {
+        let mut keys = if long {
+            vec!["tab next file", "] [ next, previous change"]
+        } else {
+            vec!["tab file", "] [ change"]
+        };
+        keys.extend(space);
+        keys.push("t tree");
+        if app.width >= TWO_COLUMNS {
+            keys.push(if window.side {
+                "u one column"
+            } else {
+                "u side by side"
+            });
+        }
+        if wide {
+            keys.push(tree_order);
+        }
+        if window.tool {
+            keys.push(if long {
+                "D your diff tool"
+            } else {
+                "D diff tool"
+            });
+        }
+        keys.extend(["? keys", "esc close"]);
+        keys.join("   ")
     };
-    if app.width >= TWO_COLUMNS {
-        keys.push(if window.side {
-            "u one column"
-        } else {
-            "u side by side"
-        });
+    let long = line(wide);
+    if wide && long.chars().count() + 10 > usize::from(app.width) {
+        return line(false);
     }
-    if wide {
-        keys.push(tree_order);
-    }
-    if window.tool {
-        keys.push(if wide {
-            "D your diff tool"
-        } else {
-            "D diff tool"
-        });
-    }
-    keys.extend(["? keys", "esc close"]);
-    keys.join("   ")
+    long
 }

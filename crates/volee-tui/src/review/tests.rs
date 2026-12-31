@@ -8,7 +8,7 @@ use ratatui::crossterm::event::{
 };
 use ratatui::layout::Rect;
 use ratatui::style::Modifier;
-use volee_proto::change::{Group, LineKind};
+use volee_proto::change::{Group, LineKind, MarkParams, Marked};
 
 use super::diff::{self, Row};
 use super::tree::{self, Folds, Stop};
@@ -35,6 +35,15 @@ fn serve(app: &mut App, mut effect: Option<Effect>) -> Option<Effect> {
                     .map(Box::new)
                     .ok_or_else(|| "no such file".to_owned());
                 app.reply(Reply::ChangeFile(asked, read))
+            }
+            // The daemon keeps the mark.
+            Call::ChangeMark(asked) => {
+                let marked = Marked {
+                    ok: true,
+                    read: 0,
+                    note: None,
+                };
+                app.reply(Reply::ChangeMark(asked, Ok(marked)))
             }
             // The closing words of the agent: the fixture has none.
             Call::Work(_) => None,
@@ -404,6 +413,7 @@ fn every_key_the_bottom_line_writes_acts() {
                 let name = one.split(' ').next().unwrap_or_default();
                 let code = match name {
                     "tab" => KeyCode::Tab,
+                    "space" => KeyCode::Char(' '),
                     "esc" => KeyCode::Esc,
                     "↵" => KeyCode::Enter,
                     "←" => KeyCode::Left,
@@ -655,4 +665,198 @@ fn the_tree_in_reading_order_and_by_path() {
         "client.ts → stripe_client.ts"
     );
     assert_eq!(WIDE, 120);
+}
+
+/// The mark `space` asked the daemon to keep.
+fn asked_mark(effect: Option<Effect>) -> MarkParams {
+    match effect {
+        Some(Effect::Call(Call::ChangeMark(asked))) => *asked,
+        other => panic!("space asked {other:?}"),
+    }
+}
+
+#[test]
+fn space_marks_the_file_read_at_once_and_the_daemon_keeps_it() {
+    let mut app = on_the_gateway(LARGE);
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(text.contains("12 files to read"), "{text}");
+    assert!(text.contains("○ M gateway.ts"), "{text}");
+    assert!(super::keys(&app).contains("space read"));
+
+    let asked = asked_mark(press(&mut app, KeyCode::Char(' ')));
+    let file = app.review.shown().unwrap().clone();
+    assert_eq!(asked.session_id, DONE);
+    assert_eq!(asked.path, sample::GATEWAY);
+    assert_eq!(asked.contents, file.contents());
+    assert!(asked.read);
+    // Shown before the daemon answers.
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(text.contains("1 of 12 files read ▰▱▱▱▱▱▱▱▱▱▱▱"), "{text}");
+    assert!(text.contains("✓ M gateway.ts"), "{text}");
+    assert!(super::keys(&app).contains("space not read"));
+    let kept = Marked {
+        ok: true,
+        read: 1,
+        note: None,
+    };
+    assert_eq!(
+        app.reply(Reply::ChangeMark(Box::new(asked), Ok(kept))),
+        None
+    );
+    assert_eq!(app.note, None);
+
+    // Again takes the mark away.
+    let asked = asked_mark(press(&mut app, KeyCode::Char(' ')));
+    assert!(!asked.read);
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(text.contains("12 files to read"), "{text}");
+    assert!(text.contains("○ M gateway.ts"), "{text}");
+}
+
+#[test]
+fn the_count_of_files_read_at_the_two_sizes() {
+    for (size, words) in [
+        (LARGE, "3 of 12 files read ▰▰▰▱▱▱▱▱▱▱▱▱"),
+        (SMALL, "3 of 12 read ▰▱▱▱▱▱"),
+    ] {
+        let mut app = opened(size);
+        for _ in 0..3 {
+            key(&mut app, KeyCode::Char(' '));
+            key(&mut app, KeyCode::Tab);
+        }
+        let text = screen(&mut app, size.0, size.1);
+        assert!(text.contains(words), "{text}");
+        insta::assert_snapshot!(format!("review_read_{}x{}", size.0, size.1), text);
+    }
+    // Every file read: the bar is full, and only then.
+    let mut app = opened(LARGE);
+    for _ in 0..12 {
+        key(&mut app, KeyCode::Char(' '));
+        key(&mut app, KeyCode::Tab);
+    }
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(text.contains("12 of 12 files read ▰▰▰▰▰▰▰▰▰▰▰▰"), "{text}");
+}
+
+#[test]
+fn a_window_opened_again_shows_what_the_daemon_kept() {
+    let (mut app, asked) = waiting(LARGE);
+    let Some(Effect::Call(Call::ChangeTree(asked))) = asked else {
+        panic!("the tree is asked first")
+    };
+    let mut tree = Box::new(sample::tree());
+    sample::mark(&mut tree, |path| {
+        path == sample::GATEWAY || path == sample::LONG
+    });
+    let next = app.reply(Reply::ChangeTree(asked.session_id, Ok(tree)));
+    serve(&mut app, next);
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(text.contains("2 of 12 files read"), "{text}");
+    assert!(text.contains("✓ M gateway.ts"), "{text}");
+    assert!(text.contains("✓ M openapi.yaml"), "{text}");
+}
+
+#[test]
+fn a_mark_the_daemon_did_not_keep_is_undone_and_said() {
+    let refusals: [(Result<Marked, String>, &str); 3] = [
+        (
+            Err("the daemon does not know change.mark: restart it".to_owned()),
+            "Not marked read: the daemon does not know change.mark: restart it",
+        ),
+        (
+            Ok(Marked {
+                ok: false,
+                read: 0,
+                note: Some("refused: only the person marks a file read".to_owned()),
+            }),
+            "Not marked read: refused: only the person marks a file read",
+        ),
+        (Ok(Marked::default()), "Not marked read: the daemon refused"),
+    ];
+    for (answer, said) in refusals {
+        let mut app = on_the_gateway(LARGE);
+        let asked = asked_mark(press(&mut app, KeyCode::Char(' ')));
+        assert!(app.review.shown().unwrap().read);
+        assert_eq!(app.reply(Reply::ChangeMark(Box::new(asked), answer)), None);
+        assert!(!app.review.shown().unwrap().read, "{said}");
+        assert_eq!(app.note.as_deref(), Some(said));
+        let text = screen(&mut app, LARGE.0, LARGE.1);
+        assert!(text.contains("12 files to read"), "{text}");
+    }
+    // What the daemon says of a mark it kept is said too.
+    let mut app = on_the_gateway(LARGE);
+    let asked = asked_mark(press(&mut app, KeyCode::Char(' ')));
+    let moved = Marked {
+        ok: true,
+        read: 1,
+        note: Some("what you marked read before could not be read".to_owned()),
+    };
+    // The tree said the marks were not read: once one is kept, that is over.
+    let unread = format!(
+        "{}/state/reviews/a.json",
+        volee_proto::change::MARKS_NOT_READ
+    );
+    app.review.tree.as_mut().unwrap().notes = vec![unread, "another note".to_owned()];
+    app.reply(Reply::ChangeMark(Box::new(asked), Ok(moved)));
+    assert!(app.review.shown().unwrap().read);
+    assert!(app.note.as_deref().unwrap().contains("could not be read"));
+    assert_eq!(
+        app.review.tree.as_ref().unwrap().notes,
+        vec!["another note"]
+    );
+}
+
+#[test]
+fn one_mark_of_a_file_at_a_time_and_none_for_a_closed_window() {
+    let mut app = on_the_gateway(LARGE);
+    let asked = asked_mark(press(&mut app, KeyCode::Char(' ')));
+    // The daemon did not answer yet: the same file is not asked twice.
+    assert_eq!(press(&mut app, KeyCode::Char(' ')), None);
+    assert!(app.note.as_deref().unwrap().contains("being written"));
+    assert!(app.review.shown().unwrap().read);
+    // Another file is.
+    key(&mut app, KeyCode::Tab);
+    let other = asked_mark(press(&mut app, KeyCode::Char(' ')));
+    assert_ne!(other.path, asked.path);
+
+    // The window is closed: a late answer changes nothing, whatever it says.
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(app.overlay, None);
+    let late = Err("too late".to_owned());
+    assert_eq!(app.reply(Reply::ChangeMark(Box::new(asked), late)), None);
+    assert_eq!(app.note, None);
+}
+
+#[test]
+fn a_file_edited_and_not_committed_is_not_marked() {
+    let mut app = on_the_gateway(LARGE);
+    let place = app.review.file.unwrap();
+    app.review.tree.as_mut().unwrap().files[place].edited = true;
+    assert_eq!(press(&mut app, KeyCode::Char(' ')), None);
+    let said = app.note.clone().unwrap();
+    assert!(
+        said.contains("gateway.ts is edited and not committed: a mark would not hold"),
+        "{said}"
+    );
+    assert!(!app.review.shown().unwrap().read);
+}
+
+#[test]
+fn space_in_the_tree_marks_the_file_under_the_cursor() {
+    for size in [LARGE, SMALL] {
+        let mut app = on_the_gateway(size);
+        key(&mut app, KeyCode::Char('t'));
+        let asked = asked_mark(press(&mut app, KeyCode::Char(' ')));
+        assert_eq!(asked.path, sample::GATEWAY, "{size:?}");
+        let text = screen(&mut app, size.0, size.1);
+        assert!(text.contains("✓ M gateway.ts"), "{text}");
+        // On a folded folder there is nothing to mark, and the window says so.
+        key(&mut app, KeyCode::Left);
+        assert!(matches!(app.review.at, Some(Stop::Folder(_))), "{size:?}");
+        assert_eq!(press(&mut app, KeyCode::Char(' ')), None);
+        assert_eq!(
+            app.note.as_deref(),
+            Some("Choose a file: a folder is not marked read.")
+        );
+    }
 }

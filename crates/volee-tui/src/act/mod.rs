@@ -101,6 +101,8 @@ pub enum Call {
     ChangeTree(volee_proto::change::TreeParams),
     /// The diff of one file of that change.
     ChangeFile(Box<volee_proto::change::FileParams>),
+    /// Mark a file of a change read, or take that mark away (`change.mark`).
+    ChangeMark(Box<volee_proto::change::MarkParams>),
     /// One message between agents, by its id.
     Message(String),
     /// What happened since a moment, for the film of the birds.
@@ -218,6 +220,11 @@ pub enum Reply {
     ChangeFile(
         Box<volee_proto::change::FileParams>,
         Result<Box<volee_proto::change::FileDiff>, String>,
+    ),
+    /// What came of the mark that was asked, or why the daemon did not answer.
+    ChangeMark(
+        Box<volee_proto::change::MarkParams>,
+        Result<volee_proto::change::Marked, String>,
     ),
     /// The message of this id, alone on its page, or why it is not read.
     Message(String, Result<crate::talk::Page, String>),
@@ -1974,6 +1981,7 @@ impl App {
             Reply::Output(session, id, read) => self.output_read(&session, &id, read),
             Reply::ChangeTree(session, read) => return self.change_tree_read(&session, read),
             Reply::ChangeFile(asked, read) => return self.change_file_read(&asked, read),
+            Reply::ChangeMark(asked, marked) => return self.change_marked(&asked, marked),
             Reply::Message(id, read) => self.message_read(&id, read),
             Reply::Film(read) => self.filmed(read),
             Reply::Journal(entries) => {

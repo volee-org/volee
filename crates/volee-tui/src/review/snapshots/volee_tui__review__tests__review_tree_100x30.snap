@@ -8,27 +8,27 @@ expression: text
 ║──────────────────────────────────────────────────────────────────────────────────────────────────║
 ║ TESTS · 2                                      │                                                 ║
 ║  ▾ packages/api/tests/orders/                  │ CONFIGURATION · 1                               ║
-║    M order_page.test.ts                 +12 −2 │  ▾ packages/payments/                           ║
-║  ▾ packages/api/tests/refunds/                 │    M package.json                         +2 −1 ║
-║    A create_refund.test.ts                 +84 │                                                 ║
+║    ○ M order_page.test.ts               +12 −2 │  ▾ packages/payments/                           ║
+║  ▾ packages/api/tests/refunds/                 │    ○ M package.json                       +2 −1 ║
+║    ○ A create_refund.test.ts               +84 │                                                 ║
 ║                                                │ FOLDED · 2 · lock, generated                    ║
 ║ INTERFACES AND DATA · 2                        │    ▸ M bun.lock                         +38 −12 ║
 ║  ▾ packages/api/                               │    ▸ M packages/api/src/generated/cli… +212 −40 ║
-║    M openapi.yaml                          +46 │                                                 ║
+║    ○ M openapi.yaml                        +46 │                                                 ║
 ║  ▾ packages/db/migrations/                     │                                                 ║
-║    A 0042_refunds.sql                      +31 │                                                 ║
+║    ○ A 0042_refunds.sql                    +31 │                                                 ║
 ║                                                │                                                 ║
 ║ CODE · 7                                       │                                                 ║
 ║  ▾ packages/api/src/orders/                    │                                                 ║
-║    D legacy_refund.ts                      −57 │                                                 ║
-║    M order.ts                           +18 −6 │                                                 ║
+║    ○ D legacy_refund.ts                    −57 │                                                 ║
+║    ○ M order.ts                         +18 −6 │                                                 ║
 ║  ▾ packages/api/src/refunds/                   │                                                 ║
-║    A policy.ts                             +41 │                                                 ║
-║    A service.ts                            +96 │                                                 ║
+║    ○ A policy.ts                           +41 │                                                 ║
+║    ○ A service.ts                          +96 │                                                 ║
 ║  ▾ packages/api/src/                           │                                                 ║
-║    M routes.ts                          +14 −1 │                                                 ║
+║    ○ M routes.ts                        +14 −1 │                                                 ║
 ║  ▾ packages/payments/src/                      │                                                 ║
-║▌   M gateway.ts                         +16 −4 │                                                 ║
-║    R client.ts → stripe_client.ts        +3 −3 │                                                 ║
+║▌   ○ M gateway.ts                       +16 −4 │                                                 ║
+║    ○ R client.ts → stripe_client.ts      +3 −3 │                                                 ║
 ╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
- REVIEW   j k file   ↵ open   ← → fold   T plain tree   t diff   ? keys   esc close
+ REVIEW   j k file   ↵ open   space read   ← → fold   t diff   ? keys   esc close

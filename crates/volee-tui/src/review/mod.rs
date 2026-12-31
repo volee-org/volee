@@ -6,7 +6,9 @@
 //! The window opens at once and says what it waits for: the tree is asked of
 //! the daemon when it opens (`change.tree`), and the diff of a file when that
 //! file is shown (`change.file`), one request at a time. Nothing here reads
-//! git, and nothing is written anywhere: closing the window forgets it.
+//! git. The one thing that outlives the window is what the person marked
+//! read: `space` asks the daemon to keep it (`change.mark`), and the tree
+//! comes back with it when the window is opened again.
 
 mod diff;
 mod draw;
@@ -21,7 +23,9 @@ use std::path::PathBuf;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
 use volee_proto::act::WorkView;
-use volee_proto::change::{ChangeTree, FileChange, FileDiff, FileParams, TreeParams};
+use volee_proto::change::{
+    ChangeTree, FileChange, FileDiff, FileParams, MarkParams, Marked, TreeParams,
+};
 
 use crate::act::{Call, Open};
 use crate::app::{App, Effect, Overlay};
@@ -164,6 +168,8 @@ pub(crate) struct Window {
     tree_follows: bool,
     /// The keys of the window are shown over it.
     help: bool,
+    /// The files whose mark is being written by the daemon, by their path.
+    marking: BTreeSet<String>,
     /// What the window answers to the last key: the bottom line takes it.
     said: Option<String>,
     view: View,
@@ -215,6 +221,65 @@ impl Window {
         let order = self.order();
         let at = order.iter().position(|at| Some(*at) == self.file)?;
         Some((at + 1, order.len()))
+    }
+
+    /// Sets whether the file at `path` is read, and keeps the count of the
+    /// tree: the files read among those that are not folded.
+    fn set_read(&mut self, path: &str, read: bool) {
+        let Some(tree) = &mut self.tree else {
+            return;
+        };
+        let Some(file) = tree.files.iter_mut().find(|file| file.path == path) else {
+            return;
+        };
+        if file.read == read {
+            return;
+        }
+        file.read = read;
+        if !file.group.folded() {
+            let count = &mut tree.counts.read;
+            *count = if read {
+                count.saturating_add(1)
+            } else {
+                count.saturating_sub(1)
+            };
+        }
+    }
+
+    /// `space`: marks read the file under the cursor of the tree, or the one
+    /// whose diff is shown, or takes its mark away. It is shown at once; the
+    /// daemon keeps it, and what it answers undoes it when it could not.
+    fn mark(&mut self, on_the_tree: bool) -> Option<MarkParams> {
+        let place = if on_the_tree {
+            let Some(Stop::File(place)) = self.at else {
+                self.said = Some("Choose a file: a folder is not marked read.".to_owned());
+                return None;
+            };
+            Some(place)
+        } else {
+            self.file
+        };
+        let file = self.files().get(place?)?;
+        let params = MarkParams {
+            session_id: self.session.clone(),
+            path: file.path.clone(),
+            contents: file.contents(),
+            read: !file.read,
+        };
+        if file.edited && params.read {
+            self.said = Some(format!(
+                "{} is edited and not committed: a mark would not hold. Mark it once it is \
+                 committed.",
+                file.name()
+            ));
+            return None;
+        }
+        if !self.marking.insert(params.path.clone()) {
+            self.said = Some("The mark of this file is being written: one moment.".to_owned());
+            return None;
+        }
+        self.set_read(&params.path, params.read);
+        Some(params)
     }
 
     /// Whether the tree is what the keys move in, and what is in sight.
@@ -668,6 +733,11 @@ impl App {
                 }
             }
             KeyCode::Char('D') => return self.their_diff(),
+            KeyCode::Char(' ') => {
+                if let Some(mark) = window.mark(tree) {
+                    return Some(Effect::Call(Call::ChangeMark(Box::new(mark))));
+                }
+            }
             KeyCode::Enter if window.tree.is_none() => window.enter(),
             KeyCode::Up | KeyCode::Char('k') if tree => window.move_stop(-1),
             KeyCode::Down | KeyCode::Char('j') if tree => window.move_stop(1),
@@ -815,6 +885,53 @@ impl App {
         window.landed();
         self.review_says();
         self.next_review()
+    }
+
+    /// The daemon answered about a file marked read. What was shown at once
+    /// is undone when the mark was not kept, and the person is told why.
+    pub(crate) fn change_marked(
+        &mut self,
+        asked: &MarkParams,
+        marked: Result<Marked, String>,
+    ) -> Option<Effect> {
+        let window = &mut *self.review;
+        // The window was closed meanwhile, or shows another agent: the mark
+        // is with the daemon, and the next tree says it.
+        if asked.session_id != window.session || !window.marking.remove(&asked.path) {
+            return None;
+        }
+        let said = match marked {
+            // Kept: the daemon may still have something to say, such as where
+            // marks it could not read were moved.
+            Ok(Marked { ok: true, note, .. }) => {
+                // Marks that could not be read were moved out of the way by
+                // this one: what the tree said of them is over.
+                if let Some(tree) = &mut window.tree {
+                    tree.notes
+                        .retain(|note| !note.starts_with(volee_proto::change::MARKS_NOT_READ));
+                }
+                note
+            }
+            refused => {
+                window.set_read(&asked.path, !asked.read);
+                let why = match refused {
+                    Ok(Marked { note, .. }) => {
+                        note.unwrap_or_else(|| "the daemon refused".to_owned())
+                    }
+                    Err(why) => why,
+                };
+                let what = if asked.read {
+                    "Not marked read"
+                } else {
+                    "Still marked read"
+                };
+                Some(format!("{what}: {why}"))
+            }
+        };
+        if said.is_some() {
+            self.note = said;
+        }
+        None
     }
 
     /// The daemon read the work of an agent: the window keeps it when it is

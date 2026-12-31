@@ -1377,6 +1377,17 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
                 let _ = sender.send(Message::Reply(Box::new(reply)));
                 return;
             }
+            Call::ChangeMark(params) => {
+                let marked = blocking::call::<volee_proto::change::MarkRead>(
+                    &socket,
+                    (*params).clone(),
+                    slow,
+                )
+                .map_err(|error| error.to_string());
+                let reply = Reply::ChangeMark(params, marked);
+                let _ = sender.send(Message::Reply(Box::new(reply)));
+                return;
+            }
             Call::Message(id) => {
                 let read = between(&socket, None, Some(id.clone()), slow);
                 let _ = sender.send(Message::Reply(Box::new(Reply::Message(id, read))));
