@@ -136,6 +136,116 @@ impl Method for MarkRead {
     type Output = Marked;
 }
 
+/// Parameters of [`RemarksRead`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RemarksParams {
+    /// The session id of the agent whose work is read.
+    pub session_id: String,
+}
+
+/// The remarks of the person on a change, as they stand.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Remarks {
+    /// What was asked was done. Always true for a reading that is allowed.
+    pub ok: bool,
+    /// Every remark of the branch, by its number: drafts and those sent.
+    #[serde(default)]
+    pub remarks: Vec<Remark>,
+    /// What the person should know: why it was refused, or where a file
+    /// that could not be read was moved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+
+/// The remarks of the person on the change of an agent's branch (ADR 0086,
+/// point 5). Only the person reads them: a draft is theirs until they send
+/// it.
+#[derive(Debug, Clone, Copy)]
+pub struct RemarksRead;
+
+impl Method for RemarksRead {
+    const NAME: &'static str = "change.remarks";
+    type Params = RemarksParams;
+    type Output = Remarks;
+}
+
+/// Parameters of [`RemarkWrite`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RemarkParams {
+    /// The session id of the agent whose work is read.
+    pub session_id: String,
+    /// The draft to change, by its number; absent, a new one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number: Option<u32>,
+    /// Where it applies: a line, a file or the whole change.
+    #[serde(default)]
+    pub anchor: Anchor,
+    /// What the person wrote. Empty, the draft is removed.
+    pub text: String,
+    /// The commit the change was at when it was written, as the tree gave it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commit: Option<String>,
+}
+
+/// Writes a remark as a draft, changes one, or removes it. Nothing leaves:
+/// a draft is sent only by [`RemarksSend`]. Only the person.
+#[derive(Debug, Clone, Copy)]
+pub struct RemarkWrite;
+
+impl Method for RemarkWrite {
+    const NAME: &'static str = "change.remark";
+    type Params = RemarkParams;
+    type Output = Remarks;
+}
+
+/// Parameters of [`RemarksSend`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SendParams {
+    /// The session id of the agent whose work is read.
+    pub session_id: String,
+    /// The text the person read and said yes to, exactly as [`Sending::text`]
+    /// gave it: it leaves only if the drafts still give that text. Absent,
+    /// nothing leaves and the answer only says what would.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+}
+
+/// What came of [`RemarksSend`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sending {
+    /// What was asked was done: the text was made, or the fix request left.
+    pub ok: bool,
+    /// The fix request left, and the drafts in it are now sent.
+    #[serde(default)]
+    pub sent: bool,
+    /// The one fix request the drafts make, word for word.
+    #[serde(default)]
+    pub text: String,
+    /// How many remarks it holds.
+    #[serde(default)]
+    pub count: u32,
+    /// Every remark of the branch, as they stand after it.
+    #[serde(default)]
+    pub remarks: Vec<Remark>,
+    /// What to tell the person: how it was delivered, or why it was not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+}
+
+/// Sends every draft as one numbered fix request, by the way a fix request
+/// already leaves (ADR 0013). Asked without a text it sends nothing and says
+/// what would leave: an interface shows that, asks, and only then calls
+/// again with the text. Drafts become sent only once the request is
+/// delivered. Only the person.
+#[derive(Debug, Clone, Copy)]
+pub struct RemarksSend;
+
+impl Method for RemarksSend {
+    const NAME: &'static str = "change.send";
+    type Params = SendParams;
+    type Output = Sending;
+}
+
 /// Parameters of [`TouchedParts`].
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PartsParams {
@@ -184,6 +294,9 @@ mod tests {
     fn the_methods_have_names_of_their_own() {
         assert_eq!(Tree::NAME, "change.tree");
         assert_eq!(MarkRead::NAME, "change.mark");
+        assert_eq!(RemarksRead::NAME, "change.remarks");
+        assert_eq!(RemarkWrite::NAME, "change.remark");
+        assert_eq!(RemarksSend::NAME, "change.send");
         assert_eq!(File::NAME, "change.file");
         assert_eq!(TouchedParts::NAME, "change.parts");
     }

@@ -22,9 +22,12 @@ use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use volee_core::change::{Mark, Remark, RemarkState};
+use volee_core::change::{Anchor, Mark, Remark, RemarkState};
+use volee_core::time::Timestamp;
 
 /// The folder of these files, in volee's state.
 pub(crate) const FOLDER: &str = "reviews";
@@ -32,6 +35,23 @@ pub(crate) const FOLDER: &str = "reviews";
 /// How many files of one branch may be marked read: a mark is about 200
 /// bytes, so the marks of a branch stay under a megabyte.
 pub(crate) const MOST_MARKS: usize = 4096;
+
+/// How many remarks one branch may hold, and how long one may be, in
+/// characters: with the marks, the file stays far under [`MOST_BYTES`].
+pub(crate) const MOST_REMARKS: usize = 500;
+/// See [`MOST_REMARKS`].
+pub(crate) const MOST_TEXT: usize = 4000;
+
+/// One file is read, changed and written at a time: two interfaces that
+/// write at once both keep what they wrote.
+static WRITING: Mutex<()> = Mutex::new(());
+
+/// Holds the files of every branch for one change. A change that panicked
+/// left nothing half written (a file is written beside itself first), so
+/// the next one goes on.
+pub(crate) fn writing() -> MutexGuard<'static, ()> {
+    WRITING.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// A larger file is not one volee wrote: it is not read, and it is said.
 pub(crate) const MOST_BYTES: u64 = 4 * 1024 * 1024;
@@ -98,6 +118,131 @@ impl Kept {
         self.marks.retain(|entry| {
             serde_json::from_value::<Mark>(entry.clone()).map_or(true, |mark| mark.path != path)
         });
+    }
+
+    /// The remarks this version understands, by their number.
+    pub(crate) fn remarks(&self) -> Vec<Remark> {
+        let mut remarks: Vec<Remark> = self
+            .remarks
+            .iter()
+            .filter_map(|entry| serde_json::from_value(entry.clone()).ok())
+            .collect();
+        remarks.sort_by_key(|remark| remark.number);
+        remarks
+    }
+
+    /// The drafts: what the next fix request holds, by their number.
+    pub(crate) fn drafts(&self) -> Vec<Remark> {
+        let mut drafts = self.remarks();
+        drafts.retain(|remark| remark.state == RemarkState::Draft);
+        drafts
+    }
+
+    /// Where the entry of the remark `number` is.
+    fn remark_at(&self, number: u32) -> Option<usize> {
+        self.remarks.iter().position(|entry| {
+            entry.get("number").and_then(Value::as_u64) == Some(u64::from(number))
+        })
+    }
+
+    /// Writes `remark` at `at`, over what this version understands of the
+    /// entry: what a newer volee wrote beside it stays.
+    fn put_remark(&mut self, at: Option<usize>, remark: &Remark) -> Result<(), String> {
+        let new = serde_json::to_value(remark).map_err(|error| error.to_string())?;
+        match at.and_then(|at| self.remarks.get_mut(at)) {
+            Some(Value::Object(old)) => {
+                if let Value::Object(new) = new {
+                    old.extend(new);
+                }
+            }
+            Some(old) => *old = new,
+            None => self.remarks.push(new),
+        }
+        Ok(())
+    }
+
+    /// Writes a draft. Without a `number` it is a new one, numbered after
+    /// every remark the branch ever had; with one, the text of that draft
+    /// is replaced, and an empty text removes it. A remark that was sent is
+    /// not changed. Gives the number, or why nothing was written.
+    pub(crate) fn remark(
+        &mut self,
+        number: Option<u32>,
+        anchor: &Anchor,
+        text: &str,
+        commit: Option<&str>,
+        now: i64,
+    ) -> Result<u32, String> {
+        let text = text.trim();
+        if text.chars().count() > MOST_TEXT {
+            return Err(format!(
+                "a remark holds {MOST_TEXT} characters at most: say the rest in another one"
+            ));
+        }
+        if let Some(number) = number {
+            let (Some(at), Some(mut remark)) = (
+                self.remark_at(number),
+                self.remarks().into_iter().find(|r| r.number == number),
+            ) else {
+                return Err(format!("there is no remark {number} on this branch"));
+            };
+            if remark.state != RemarkState::Draft {
+                return Err(format!(
+                    "remark {number} was sent: it is not changed any more"
+                ));
+            }
+            if text.is_empty() {
+                self.remarks.remove(at);
+                return Ok(number);
+            }
+            text.clone_into(&mut remark.text);
+            self.put_remark(Some(at), &remark)?;
+            return Ok(number);
+        }
+        if text.is_empty() {
+            return Err("a remark with no word is not kept".to_owned());
+        }
+        if matches!(anchor, Anchor::Unknown) {
+            return Err("a remark is on a line, a file or the whole change".to_owned());
+        }
+        if self.remarks.len() >= MOST_REMARKS {
+            return Err(format!(
+                "this branch already has {MOST_REMARKS} remarks, the most volee keeps"
+            ));
+        }
+        // After every number that was ever given, understood or not: an agent
+        // names a remark by its number.
+        let last = self
+            .remarks
+            .iter()
+            .filter_map(|entry| entry.get("number").and_then(Value::as_u64))
+            .max()
+            .unwrap_or(0);
+        let number = u32::try_from(last).unwrap_or(u32::MAX).saturating_add(1);
+        let remark = Remark {
+            number,
+            anchor: anchor.clone(),
+            text: text.to_owned(),
+            commit: commit.map(str::to_owned),
+            written_at: Timestamp::from_millis(now),
+            ..Remark::default()
+        };
+        self.put_remark(None, &remark)?;
+        Ok(number)
+    }
+
+    /// Notes that the drafts `numbers` left in a fix request, at `now`.
+    pub(crate) fn sent(&mut self, numbers: &[u32], now: i64) -> Result<(), String> {
+        for mut remark in self.drafts() {
+            if !numbers.contains(&remark.number) {
+                continue;
+            }
+            remark.state = RemarkState::Sent;
+            remark.sent_at.push(Timestamp::from_millis(now));
+            let at = self.remark_at(remark.number);
+            self.put_remark(at, &remark)?;
+        }
+        Ok(())
     }
 
     /// A remark that was not sent is in it. One that is not understood
@@ -181,6 +326,43 @@ impl Place {
         }
     }
 
+    /// What is kept of this branch, to change it: nothing yet is an empty
+    /// one. A file that cannot be read is moved beside itself first, never
+    /// written over, and [`Open::note`] says where it went; when it cannot
+    /// be moved either, nothing is opened and the reason is given. Call it
+    /// under [`writing`].
+    pub(crate) fn open(&self, now: i64) -> Result<Open, String> {
+        let (file, found) = self.find();
+        let mut note = None;
+        let kept = match found {
+            Found::Nothing => self.new_kept(),
+            Found::Read(kept) => *kept,
+            Found::Unreadable(why) => {
+                if !file.exists() {
+                    return Err(format!("volee cannot keep your reading here: {why}"));
+                }
+                match set_aside(&file, now) {
+                    Ok(aside) => {
+                        tracing::warn!(file = %aside.display(), %why, "a reading set aside: not readable");
+                        note = Some(format!(
+                            "Moved the marks that could not be read to {}: {why}",
+                            aside.display()
+                        ));
+                        self.new_kept()
+                    }
+                    Err(error) => {
+                        return Err(format!(
+                            "what you kept of this branch cannot be read ({why}) and {} could \
+                             not be moved out of the way ({error}): nothing was written over it",
+                            file.display()
+                        ));
+                    }
+                }
+            }
+        };
+        Ok(Open { file, kept, note })
+    }
+
     /// Writes `kept` at `file`, whole: beside it first, then over it. The
     /// folder and the file are for the person alone.
     pub(crate) fn write(&self, file: &Path, kept: &mut Kept, now: i64) -> io::Result<()> {
@@ -203,6 +385,17 @@ impl Place {
         new.sync_all()?;
         fs::rename(&beside, file)
     }
+}
+
+/// What is kept of a branch, opened to be changed ([`Place::open`]).
+#[derive(Debug)]
+pub(crate) struct Open {
+    /// Where it is written.
+    pub(crate) file: PathBuf,
+    /// What is kept.
+    pub(crate) kept: Kept,
+    /// Where a file that could not be read was moved.
+    pub(crate) note: Option<String>,
 }
 
 /// The file name of a branch: sixteen hexadecimal digits of its repository
@@ -385,6 +578,111 @@ mod tests {
         assert_eq!(kept.marks(), vec![mark("b", "1"), mark("a", "2")]);
         kept.unmark("b");
         assert_eq!(kept.marks(), vec![mark("a", "2")]);
+    }
+
+    fn on_line(path: &str, line: u32) -> Anchor {
+        Anchor::Line {
+            path: path.to_owned(),
+            side: volee_core::change::Side::New,
+            line,
+            last: None,
+            quoted: "the line".to_owned(),
+        }
+    }
+
+    #[test]
+    fn a_remark_is_a_draft_until_it_is_sent_and_keeps_its_number() {
+        let mut kept = Kept::default();
+        let one = kept
+            .remark(None, &on_line("a.rs", 3), " first ", Some("c0ffee"), 10)
+            .unwrap();
+        let two = kept
+            .remark(None, &Anchor::Change, "second", None, 11)
+            .unwrap();
+        assert_eq!((one, two), (1, 2));
+        let drafts = kept.drafts();
+        assert_eq!(drafts.len(), 2);
+        assert_eq!(drafts[0].text, "first");
+        assert_eq!(drafts[0].commit.as_deref(), Some("c0ffee"));
+        assert_eq!(drafts[0].written_at, Timestamp::from_millis(10));
+        assert!(kept.holds_a_draft());
+
+        // Its text is replaced, and an empty text removes it.
+        assert_eq!(
+            kept.remark(Some(1), &Anchor::Change, "first, said better", None, 12),
+            Ok(1)
+        );
+        assert_eq!(kept.drafts()[0].text, "first, said better");
+        assert_eq!(
+            kept.drafts()[0].anchor,
+            on_line("a.rs", 3),
+            "its place stays"
+        );
+        assert_eq!(kept.remark(Some(2), &Anchor::Change, "  ", None, 13), Ok(2));
+        assert_eq!(kept.remarks().len(), 1);
+
+        // Sent: it is no draft, it is not changed, and its number is not given again.
+        kept.sent(&[1], 20).unwrap();
+        assert!(!kept.holds_a_draft());
+        let sent = &kept.remarks()[0];
+        assert_eq!(sent.state, RemarkState::Sent);
+        assert_eq!(sent.sent_at, vec![Timestamp::from_millis(20)]);
+        let why = kept
+            .remark(Some(1), &Anchor::Change, "again", None, 21)
+            .unwrap_err();
+        assert!(why.contains("was sent"), "{why}");
+        assert_eq!(kept.remark(None, &Anchor::Change, "third", None, 22), Ok(2));
+    }
+
+    #[test]
+    fn what_is_not_a_remark_is_refused_with_the_reason() {
+        let mut kept = Kept::default();
+        for (number, anchor, text, why) in [
+            (None, Anchor::Change, "   ", "no word"),
+            (
+                None,
+                Anchor::Unknown,
+                "x",
+                "a line, a file or the whole change",
+            ),
+            (Some(7), Anchor::Change, "x", "no remark 7"),
+        ] {
+            let said = kept.remark(number, &anchor, text, None, 1).unwrap_err();
+            assert!(said.contains(why), "{said}");
+        }
+        let long = "x".repeat(MOST_TEXT + 1);
+        let said = kept
+            .remark(None, &Anchor::Change, &long, None, 1)
+            .unwrap_err();
+        assert!(said.contains("4000 characters"), "{said}");
+        assert!(kept.remarks.is_empty());
+        for _ in 0..MOST_REMARKS {
+            kept.remark(None, &Anchor::Change, "x", None, 1).unwrap();
+        }
+        let said = kept
+            .remark(None, &Anchor::Change, "x", None, 1)
+            .unwrap_err();
+        assert!(said.contains("500 remarks"), "{said}");
+    }
+
+    #[test]
+    fn a_remark_a_newer_volee_wrote_keeps_what_this_one_does_not_know() {
+        let mut kept = Kept {
+            remarks: vec![
+                serde_json::json!({"number": 1, "text": "x", "state": "draft", "mood": "kind"}),
+                serde_json::json!({"number": 9, "what": "not a remark this version knows"}),
+            ],
+            ..Kept::default()
+        };
+        kept.remark(Some(1), &Anchor::Change, "y", None, 1).unwrap();
+        assert_eq!(kept.remarks[0]["text"], "y");
+        assert_eq!(kept.remarks[0]["mood"], "kind");
+        // The number of the one it does not understand is not given again.
+        assert_eq!(kept.remark(None, &Anchor::Change, "z", None, 1), Ok(10));
+        kept.sent(&[1, 10], 5).unwrap();
+        assert_eq!(kept.remarks[0]["mood"], "kind");
+        assert_eq!(kept.remarks[0]["state"], "sent");
+        assert_eq!(kept.remarks[1]["what"], "not a remark this version knows");
     }
 
     #[test]

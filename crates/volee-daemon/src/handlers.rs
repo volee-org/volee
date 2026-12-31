@@ -196,6 +196,30 @@ pub(crate) async fn dispatch(
             )
             .await,
         ),
+        volee_proto::change::RemarksRead::NAME => respond(
+            crate::work::remarks::read(
+                shared,
+                peer,
+                parse::<volee_proto::change::RemarksRead>(params)?,
+            )
+            .await,
+        ),
+        volee_proto::change::RemarkWrite::NAME => respond(
+            crate::work::remarks::write(
+                shared,
+                peer,
+                parse::<volee_proto::change::RemarkWrite>(params)?,
+            )
+            .await,
+        ),
+        volee_proto::change::RemarksSend::NAME => respond(
+            crate::work::remarks::send(
+                shared,
+                peer,
+                parse::<volee_proto::change::RemarksSend>(params)?,
+            )
+            .await,
+        ),
         act::SetRisk::NAME => {
             respond(acts::set_risk(shared, peer, parse::<act::SetRisk>(params)?).await)
         }

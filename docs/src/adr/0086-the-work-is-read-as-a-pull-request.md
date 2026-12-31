@@ -134,6 +134,20 @@ What others do well, read in their pages on 2026-12-29:
   state, and has no setting.
 - Only the person marks a file read, as only they send a fix request: the daemon refuses
   an agent, and a caller it cannot tell from one.
+- Remarks live in the same file. Only the person reads them, writes one and sends them:
+  a draft is theirs until it leaves, so the calls that read a diff, which any caller may
+  make, never carry one. A remark keeps its number for good, also once sent, and one that
+  was sent is not changed. One branch keeps at most 500 remarks of 4000 characters, and
+  400 characters of the line a remark is on.
+- Sending is asked twice of the daemon, so that no single key and no single call sends:
+  asked without a text it sends nothing and gives the one fix request the drafts make;
+  it sends only when given that same text back, which is the person's yes to what they
+  read, and refuses when the drafts changed meanwhile. The request leaves by the way of
+  [0013](0013-merge-and-fix-requests.md), under its rules. Drafts become sent only once
+  it is delivered; one that is not delivered leaves them drafts and says why. When the
+  daemon does not answer, the window says that it does not know whether they left.
+- Until `volee remark` exists, the request does not name it: it asks the agent to answer
+  each remark by its number, in its own words, and volee shows no answer beside a remark.
 
 ## What volee leaves to others
 

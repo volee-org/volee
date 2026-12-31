@@ -10,25 +10,21 @@
 //! database.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
 
 use volee_core::change::{ChangeTree, Contents, Mark};
 use volee_core::time::Timestamp;
 use volee_git::GitCli;
 use volee_proto::change::{MARKS_NOT_READ, MarkParams, Marked, TreeParams};
 
-use super::kept::{self, Found, Place};
+use super::kept::{self, Found, Open, Place};
 use crate::acts::{caller_of, one_shown, services};
 use crate::delegation::{Caller, person_only};
 use crate::error::DaemonError;
 use crate::review::Target;
 use crate::server::Shared;
 use crate::support::blocking;
-
-/// One file is read, changed and written at a time: two interfaces that
-/// mark at once both keep their mark.
-static WRITING: Mutex<()> = Mutex::new(());
 
 /// When the files of branches that are over are looked for next, in
 /// milliseconds: once when the first mark is written, then once a day.
@@ -147,34 +143,14 @@ fn mark_in(place: &Place, target: &Target, params: &MarkParams, now: i64) -> Mar
     if !object(old.as_deref()) || !object(new.as_deref()) || (old.is_none() && new.is_none()) {
         return refused("`contents` are the two contents of the file, as the tree gives them");
     }
-    let writing = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
-    let (file, found) = place.find();
-    let mut note = None;
-    let mut kept = match found {
-        Found::Nothing => place.new_kept(),
-        Found::Read(kept) => *kept,
-        Found::Unreadable(why) => {
-            if !file.exists() {
-                return refused(format!("volee cannot keep what you read here: {why}"));
-            }
-            match kept::set_aside(&file, now) {
-                Ok(aside) => {
-                    tracing::warn!(file = %aside.display(), %why, "marks set aside: not readable");
-                    note = Some(format!(
-                        "Moved the marks that could not be read to {}: {why}",
-                        aside.display()
-                    ));
-                    place.new_kept()
-                }
-                Err(error) => {
-                    return refused(format!(
-                        "what you marked read cannot be read ({why}) and {} could not be moved \
-                         out of the way ({error}): nothing was written over it",
-                        file.display()
-                    ));
-                }
-            }
-        }
+    let writing = kept::writing();
+    let Open {
+        file,
+        mut kept,
+        note,
+    } = match place.open(now) {
+        Ok(open) => open,
+        Err(why) => return refused(why),
     };
     if params.read {
         let mark = Mark {
@@ -234,7 +210,7 @@ fn sweep_when_due(place: &Place, now: i64) {
     {
         return;
     }
-    let writing = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
+    let writing = kept::writing();
     for file in kept::sweep(place.folder(), now, kept::proven_over) {
         tracing::info!(file = %file.display(), "the reading of a branch that is over was removed");
     }

@@ -6,6 +6,7 @@ use std::sync::{Mutex, PoisonError};
 
 use volee_mux::process::{Line, ReadLine};
 use volee_proto::again::{AgainClaim, AgainDone};
+use volee_proto::change::{RemarkWrite, RemarksSend};
 use volee_proto::methods::{Method, Shutdown, Status, ViewAgents};
 use volee_proto::records::{
     LaunchCame, LaunchStarts, RecordsClose, RecordsCloseMission, RecordsEnding, RecordsPut,
@@ -47,6 +48,7 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         act::Fix::NAME => ToItsEnd("a fix request"),
         act::SetRisk::NAME => ToItsEnd("the risk of a work"),
         volee_proto::change::MarkRead::NAME => ToItsEnd("a file marked read"),
+        RemarkWrite::NAME | RemarksSend::NAME => ToItsEnd("remarks on a change"),
         act::ReviewRequest::NAME => ToItsEnd("a review"),
         letters::LettersSend::NAME => ToItsEnd("a message"),
         letters::LettersTakeBack::NAME => ToItsEnd("taking a message back"),
@@ -122,6 +124,7 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         | act::WorkGet::NAME
         | volee_proto::change::Tree::NAME
         | volee_proto::change::File::NAME
+        | volee_proto::change::RemarksRead::NAME
         | volee_proto::change::TouchedParts::NAME
         | act::ReviewGet::NAME
         | act::EditorCommand::NAME
