@@ -173,8 +173,10 @@ def _run(j, program, pids, shells):
     j.check("the worker leaves the list", j.wait(lambda: worker not in listed(j), 30), listed(j).get(worker))
     named = "sh (pid {}) runs in it".format(shell.pid)
     C.show(ui, "Worktrees")
+    # What runs in a worktree is asked of the system for each of them: with other journeys beside,
+    # the row was there after the 30 s this had (gate of 0.32.0), late and not missing.
     j.require("Worktrees lists its worktree, and names the shell that keeps it",
-              j.wait(lambda: unfold(ui) or named in row_of(ui, branch), 30), ui.screen()[:3000])
+              j.wait(lambda: unfold(ui) or named in row_of(ui, branch), 120), ui.screen()[:3000])
     ui.show("Worktrees, with the shell inside")
     j.require("the cursor goes to its row", select(ui, branch))
     ui.keys("c")
