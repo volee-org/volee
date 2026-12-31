@@ -16,6 +16,12 @@ pub(crate) fn open(store: &Store) -> Result<Vec<LaunchRecord>, StoreError> {
         .collect())
 }
 
+/// When each open launch was first written, by its id: the order the agents were
+/// launched in. Nothing written on a launch after moves it.
+pub(crate) fn opened(store: &Store) -> Result<BTreeMap<String, i64>, StoreError> {
+    Ok(store.open_launch_times()?.into_iter().collect())
+}
+
 fn body(record: &LaunchRecord) -> Result<String, StoreError> {
     serde_json::to_string(record).map_err(StoreError::Serialize)
 }
@@ -334,6 +340,54 @@ mod tests {
             id: id.to_owned(),
             ..LaunchRecord::default()
         }
+    }
+
+    #[test]
+    fn the_time_of_a_launch_never_moves_once_it_is_written() {
+        let (dir, store) = store();
+        let lead = LaunchRecord {
+            kind: volee_proto::ui::Place::Lead,
+            name: "billing".to_owned(),
+            session_id: Some("a".to_owned()),
+            ..launch("lead")
+        };
+        assert!(told(&store, lead.clone(), None, 100).unwrap());
+        assert!(join(&store, &launch("w"), Some("lead"), |_| {}, None, 200).unwrap());
+        let times = |store: &Store| opened(store).unwrap().into_iter().collect::<Vec<_>>();
+        let first = vec![("lead".to_owned(), 100), ("w".to_owned(), 200)];
+        assert_eq!(times(&store), first);
+        // Another name.
+        assert!(rewrite(&store, "lead", |r| r.name = "payments".to_owned()).unwrap());
+        assert_eq!(times(&store), first);
+        // It goes on in a fresh conversation: another session on the same launch.
+        let fresh = crate::follow::Via::Fresh;
+        let moved = crate::follow::go_on(&store, dir.path(), "a", "b", fresh, 500).unwrap();
+        assert!(moved.is_some());
+        assert_eq!(open(&store).unwrap()[0].session_id.as_deref(), Some("b"));
+        assert_eq!(times(&store), first);
+        // A hand over: the launch of the worker is rewritten in place for another
+        // mission, with the mark of what it was.
+        let handed = volee_proto::hand::Handed {
+            to: "refunds".to_owned(),
+            at: 700,
+            ..volee_proto::hand::Handed::default()
+        };
+        assert!(
+            rewrite(&store, "w", |r| {
+                r.mission = Some("refunds".to_owned());
+                r.handed = Some(handed);
+            })
+            .unwrap()
+        );
+        assert_eq!(times(&store), first);
+        // Its client says it again, and an agent that comes back is written with
+        // its mission: both much later.
+        assert!(told(&store, lead, None, 800).unwrap());
+        assert!(came_back(&store, &launch("w"), "lead", |_| {}, 900).unwrap());
+        assert_eq!(times(&store), first);
+        // Closed, it has no time any more; opened again, it has its first one.
+        store.close_launch("w", 950).unwrap();
+        assert_eq!(times(&store), first[..1]);
     }
 
     #[test]

@@ -307,6 +307,15 @@ fn on_mission(
     })
 }
 
+/// Says when the launch of each agent was first written: the order they were
+/// launched in. One that volee did not launch has none.
+pub(super) fn since(opened: &BTreeMap<String, i64>, agents: &mut [UiAgent]) {
+    for agent in agents {
+        let launch = agent.launch.as_ref();
+        agent.launched_at = launch.and_then(|id| opened.get(id).copied());
+    }
+}
+
 /// The number of the action the agent of `record` does now.
 fn doing(records: &[LaunchRecord], record: &LaunchRecord) -> Option<u32> {
     let mission = crate::missions::record_of(records, record.mission.as_deref()?)?;
@@ -417,6 +426,19 @@ mod tests {
             cwd: cwd.into(),
             ..UiAgent::default()
         }
+    }
+
+    #[test]
+    fn an_agent_says_when_its_launch_was_first_written() {
+        let mut agents = [agent("a", "billing", "/w"), agent("b", "alone", "/w")];
+        agents[0].launch = Some("lead".to_owned());
+        let opened = BTreeMap::from([("lead".to_owned(), 100), ("other".to_owned(), 200)]);
+        since(&opened, &mut agents);
+        assert_eq!(agents[0].launched_at, Some(100));
+        assert_eq!(agents[1].launched_at, None, "volee did not launch it");
+        // A launch that is closed has no time: the agent has none either.
+        since(&BTreeMap::new(), &mut agents);
+        assert_eq!(agents[0].launched_at, None);
     }
 
     fn record(kind: Place, name: &str, session: Option<&str>) -> LaunchRecord {

@@ -2200,6 +2200,11 @@ impl Sources {
                 agent.role_source = Some(RoleSource::Launched);
             }
         }
+        let opened = self.store().map(|store| crate::launches::opened(&store));
+        records::since(
+            &opened.and_then(Result::ok).unwrap_or_default(),
+            &mut agents,
+        );
         records::doubt(&launches, &mut agents, &said, crate::acts::now_ms());
         records::may_go_on(&mut agents, &said, &|session| {
             self.followed().doubt(session)?.session

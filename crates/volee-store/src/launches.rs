@@ -184,6 +184,16 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    /// When each open launch was first written, by its id, in milliseconds since
+    /// the Unix epoch. Writing one again never moves it.
+    pub fn open_launch_times(&self) -> Result<Vec<(String, i64)>, StoreError> {
+        let mut statement = self
+            .connection
+            .prepare("SELECT id, opened_at FROM launch_records WHERE closed_at IS NULL")?;
+        let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
     /// Every launch, taken back or not, the oldest first: who the sessions
     /// that are gone were.
     pub fn all_launches(&self) -> Result<Vec<String>, StoreError> {

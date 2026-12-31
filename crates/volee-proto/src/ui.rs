@@ -330,6 +330,12 @@ pub struct UiAgent {
     /// `VOLEE_LAUNCH` in what it runs.
     #[serde(default)]
     pub launch: Option<String>,
+    /// When that launch was first written, in milliseconds since the Unix epoch:
+    /// the order the leads were launched in. It never moves once written, whatever
+    /// is written on the launch after (another name, a fresh conversation, a hand
+    /// over). `None` for a session volee did not launch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub launched_at: Option<i64>,
     /// A launch whose session volee does not know, when this one has its name
     /// and its folder. That proves nothing, so it has no role from it: the
     /// person says whether it is that agent.
