@@ -1,8 +1,10 @@
 """What `perf.py` concludes from invented measures. Starts nothing: `python3 journeys/perf_selftest.py`."""
 import ast
 import inspect
+import os
 import random
 import sys
+import tempfile
 from unittest import mock
 
 import fakeclaude
@@ -44,6 +46,23 @@ HALF = "\n".join(
 def rounded(sampled):
     total, within = sampled
     return round(total), {name: round(ms) for name, ms in within.items()}
+
+
+def compared_by_path():
+    """Whether `sample_table` puts on one line a function that two builds name differently."""
+    names = ("_RNvMs1_NtCsdMnQgqpl0SX_12volee_daemon6digestNtB5_7Digests7advance",
+             "_RNvMs1_NtCsbPyegvgnl3N_12volee_daemon6digestNtB5_7Digests7advance")
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "s")
+        for side, name in zip(("before", "this-one"), names):
+            for who in perf.PROGRAMS:
+                with open("{}-{}-{}.txt".format(path, side, who), "w") as file:
+                    file.write(SAMPLE.replace("snapshot", name))
+        lines = perf.sample_table(path)
+    rows = [line.split() for line in lines if "Digests::advance" in line]
+    return (len(rows) == len(perf.PROGRAMS)
+            and all(row == ["volee_daemon::digest::Digests::advance", "600.0", "600.0", "+0.0"]
+                    for row in rows))
 
 
 def set_aside(screens):
@@ -180,6 +199,15 @@ def main():
         ("a sample taken on a busy machine, which has half the samples, says the same times",
          rounded(perf.on_processor(SAMPLE.replace("every 1 millisecond", "slowly")))
          == rounded(perf.on_processor(HALF))),
+        ("the same function has the same name in two builds, whatever hash each gives its "
+         "crate, and a name that is not of Rust stays as it is",
+         [perf.plain(name) for name in (
+             "_RNvMs1_NtCsdMnQgqpl0SX_12volee_daemon6digestNtB5_7Digests7advance",
+             "_RNvMs1_NtCsbPyegvgnl3N_12volee_daemon6digestNtB5_7Digests7advance",
+             "sqlite3Reprepare", "???")]
+         == ["volee_daemon::digest::Digests::advance"] * 2 + ["sqlite3Reprepare", "???"]),
+        ("two samples are compared by the path of a function, not by its name in each binary",
+         compared_by_path()),
         ("a window volee opened by itself over the tree is set aside before anything is "
          "measured, and nothing is typed when there is none",
          (set_aside(["agent-1 " + perf.ASIDE] * 2 + ["agent-1"] * 9),

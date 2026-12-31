@@ -506,10 +506,39 @@ def on_processor(text):
         name: samples * 1000 / second / SAMPLED for name, samples in within.items()}
 
 
+# In a name as Rust writes it in a binary (`_R...`): a reference to an earlier part of the
+# name, the hash of a crate, or a word with its length before it.
+_PART = re.compile(r"B[0-9a-zA-Z]*_|s[0-9a-zA-Z]{0,13}_|(\d+)")
+
+
+def plain(name):
+    """The path of a function of Rust, read from its name in a binary:
+    `volee_daemon::digest::Digests::advance`. That name holds the hash of each crate, which
+    changes with every build: two versions never give the same one to the same function. Any
+    other name is given back as it is."""
+    if not name.startswith("_R"):
+        return name
+    words, at = [], 2
+    while at < len(name):
+        part = _PART.match(name, at)
+        if not part:
+            at += 1
+        elif part[1] is None:
+            at = part.end()
+        else:
+            start = part.end() + (name[part.end():part.end() + 1] == "_")
+            if int(part[1]):
+                words.append(name[start:start + int(part[1])])
+            at = start + int(part[1])
+    return "::".join(words) or name
+
+
 def sample_table(path, most=40, wide=96):
     """For the daemon then the interface, the functions of volee in which this one spends the
     most more than the one before, in ms a second, from the files `sampling` wrote under
-    `path`."""
+    `path`. Functions are compared by their path (`plain`): the closures and the copies of one
+    function share it, and the longest of them is kept, since each already counts what it
+    calls."""
     lines = []
     for who in PROGRAMS:
         sides = []
@@ -520,9 +549,11 @@ def sample_table(path, most=40, wide=96):
         lines += ["", "{}, 40 agents at work: where it is on the processor, ms a second".format(
             who), "{:<{}}{:>9}{:>9}{:>9}".format("", wide, "before", "this one", "more")]
         # Each binary has its own name: a function of volee is in the library named as it.
-        ours = {name for name, library in set(was) | set(now) if library.startswith("volee")}
-        both = {name: (sum(v for (n, _), v in was.items() if n == name),
-                       sum(v for (n, _), v in now.items() if n == name))
+        ours = {plain(name) for name, library in set(was) | set(now)
+                if library.startswith("volee")}
+        both = {name: tuple(max((v for (n, library), v in side.items()
+                                 if library.startswith("volee") and plain(n) == name),
+                                default=0.0) for side in (was, now))
                 for name in ours}
         rows = sorted(both.items(), key=lambda row: (row[1][0] - row[1][1], row[0]))
         for name, (before, after) in rows[:most]:
