@@ -4306,12 +4306,15 @@ async fn a_launch_that_fails_at_once_keeps_its_request() {
 /// A mission under "boss" with two agents at work: "cart" on the action 1, and "b", which
 /// was launched for the action 2. The folder of each.
 async fn two_at_work(world: &World) -> [PathBuf; 2] {
+    two_at_work_as(world, common::a_process()).await
+}
+
+/// The same, "cart" being the process `pid`.
+async fn two_at_work_as(world: &World, pid: u32) -> [PathBuf; 2] {
     let boss = world.lead("boss").await;
     let first = {
         let _by = common::run_by(boss);
-        world
-            .launched("cart", Some("boss"), common::a_process())
-            .await
+        world.launched("cart", Some("boss"), pid).await
     };
     assert!(world.act("cart", ask("More")).await.ok);
     let agent = world.act("cart", at_once(2)).await.launch.unwrap();
@@ -4397,7 +4400,12 @@ async fn who_stopped_an_agent_is_not_told_what_waits() {
 
 /// "cart" is stopped, by its lead or by the person, before it reads the action 3.
 async fn stopped_before_it_reads(world: &World, by_boss: bool) {
-    let [folder, _] = two_at_work(world).await;
+    // "cart" is the process whose socket is written on, and gives no sign of what it
+    // reads: the action 3 is handed over to it and stays unread for as long as this takes.
+    // With no socket, the daemon resumes the session itself after a few seconds, fails,
+    // and tells the lead so before anybody stopped anything: true, and not this story.
+    world.deaf.store(true, SeqCst);
+    let [folder, _] = two_at_work_as(world, world.process.id()).await;
     assert!(world.done("Done", &[], Some(("cart", 1))).await.ok);
     assert!(world.act("cart", ask("Then the tax")).await.ok);
     let card = world.mission("cart", |m| of(m, 3).on_its_way()).await;
