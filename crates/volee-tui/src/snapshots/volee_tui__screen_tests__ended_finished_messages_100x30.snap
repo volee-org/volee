@@ -30,5 +30,5 @@ expression: "screen(&mut app, 100, 30)"
 ║                                     │                                                            ║
 ║                                     │                                                            ║
 ║                                     │ This just came: read it first.                             ║
-╚═ 1-5 choose   ↑↓ next work   ↵ read the change   i write   d changes   o its conversation ═══════╝
+╚═ 1-5 choose   ↑↓ next work   ↵ changes   i write   d changes   o its conversation ═══════════════╝
  TO REVIEW   esc back to the tree  │ M Messages 1  J Journal  W Worktrees  H History  │ ? keys

@@ -76,7 +76,7 @@ def run(j):
         ui.lacks("This just came", timeout=10)
         for _ in range(3):
             ui.keys(digit)
-            if ui.lacks("↵ read the change", timeout=2):
+            if ui.lacks("↵ changes", timeout=2):
                 return True
         return False
 
@@ -146,7 +146,7 @@ def run(j):
 
     # ---- ↵ with nothing chosen: the change, in the review window ----------------------------
     ui.lacks("This just came", timeout=10)
-    j.check("the bottom of the window says what ↵ does", ui.sees("↵ read the change"),
+    j.check("the bottom of the window says what ↵ does", ui.sees("↵ changes"),
             ui.screen()[-600:])
     ui.keys("Enter")
     j.require("↵ opens the review window on the change of that work",

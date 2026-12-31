@@ -25,7 +25,7 @@ expression: "text(&cells(&mut app, 100, 30))"
 │ Run the order tests ║  config.lua sets theme = "nord": the one you keep    ║heckout ─ ● 3 min ─╮ ┃
 │ repo     shop-api   ║  here wins over it.                                  ║s CartPage.tsx     │ ┃
 │ branch   feat/orders║                                                      ║ ↑1            22% │ ┃
-│ changes  +212 −18 ↑3║  ↑↓ look   ↵ keep   esc back                         ║───────────────────╯ ┃
+│ changes  +212 −18 ↑3║  ↑↓ look   b background   ↵ keep   esc back          ║───────────────────╯ ┃
 │ mission  checkout   ║                                                      ║                     ┃
 │ role     worker     ╚══════════════════════════════════════════════════════╝                     ┃
 │ model    Opus 5.5        │┃                                                                      ┃

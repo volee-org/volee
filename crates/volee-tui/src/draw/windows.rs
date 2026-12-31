@@ -372,7 +372,10 @@ fn birds_help(app: &App, buffer: &mut Buffer, area: Rect) {
     let lines: Vec<(String, Style)> = [
         ("KEYS", head),
         ("  ↑↓←→ hjkl   choose a bird", text),
-        ("  ↵            open the agent here", text),
+        (
+            "  ↵  i         open the agent here; i: to write to it",
+            text,
+        ),
         ("  p  ⇧↵        go to it in your multiplexer", text),
         ("  m            the whole message of the bubble", text),
         (asks.as_str(), text),
@@ -451,6 +454,10 @@ fn conversation_help(app: &App, buffer: &mut Buffer, area: Rect) {
         key("esc", "no way out: the agent's, it interrupts its turn"),
         key("ctrl+c", "the agent's too, as in its own terminal"),
         title("IN BOTH"),
+        key(
+            &app.requests_key().to_string(),
+            "what waits for you, over the conversation",
+        ),
         key("wheel", "move in what it wrote before"),
         key("mouse", "drag: copy a text   ctrl+click: open an address"),
     ];
@@ -458,9 +465,15 @@ fn conversation_help(app: &App, buffer: &mut Buffer, area: Rect) {
     listed(buffer, area, "conversation", app.help_scroll, note, lines);
 }
 
-#[allow(clippy::too_many_lines)] // One list of lines.
 fn help(app: &App, buffer: &mut Buffer, area: Rect) {
-    let scroll = app.help_scroll;
+    let note = "What just came takes no key for a moment.";
+    listed(buffer, area, "keys", app.help_scroll, note, help_lines());
+}
+
+/// The lines of the help: a heading, or keys in the first columns and what
+/// they do after them.
+#[allow(clippy::too_many_lines)] // One list of lines.
+pub(crate) fn help_lines() -> Vec<(String, Style)> {
     let line = |act, what: &str| format!("  {:<12} {what}", crate::leader::sequence(act));
     let new = line(
         crate::leader::Act::NewWorker,
@@ -477,7 +490,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
     let theme_line = line(crate::leader::Act::Theme, "theme; u s: setup");
     let head = bold(theme::MAUVE);
     let text = fg(theme::TEXT);
-    let lines: Vec<(String, Style)> = [
+    [
         ("EVERYWHERE", head),
         (
             "  ↑↓←→ hjkl   move (along the links)   g G  first, last",
@@ -528,7 +541,11 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  Z  P  z      ignore a project, list projects, take back",
+            "  Z P          ignore a project; list them (z there takes back)",
+            text,
+        ),
+        (
+            "  ! U          answer an advice; U: let a held action go",
             text,
         ),
         (
@@ -563,31 +580,34 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
         ),
         ("FINISHED WORK", head),
         (
-            "  R  ↑↓  ↵     To review: the next work; ↵ reads its change",
+            "  R ↑↓ o r     To review: next work; o reads it; r: a review",
             text,
         ),
         (
-            "  o d r        read it, open the diff, ask for a review",
-            text,
-        ),
-        ("  f m K        ask for a fix, merge, set the risk", text),
-        ("WHAT AN AGENT LAUNCHED", head),
-        (
-            "  O            what it launched, and what the one chosen writes",
+            "  d ↵          review window (inside: ? keys, D your diff tool)",
             text,
         ),
         (
-            "  tab ↑↓ G     the next one; read back; the end again",
+            "  f m K        fix; merge; risk: again a level up, then rules'",
             text,
         ),
         ("  e E          editor: the file, the worktree", text),
+        ("WHAT AN AGENT LAUNCHED", head),
         (
-            "  c C          Worktrees: remove it, all that can go (← → fold)",
+            "  O tab ↑↓ G   what it launched, writes; next one; back; the end",
             text,
         ),
-        ("  s            Worktrees: set aside work nobody took", text),
+        ("WORKTREES, HISTORY", head),
+        (
+            "  c C s        Worktrees: remove, all; set aside what none took",
+            text,
+        ),
         (
             "  z Z  p       Worktrees: free its builds, all; its setup",
+            text,
+        ),
+        (
+            "  y  c         History: copy the link; take up what it left",
             text,
         ),
         ("ACTIONS (+ on a mission)", head),
@@ -596,15 +616,13 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  a  V         one more, or the first; its version, its release",
+            "  a V y        one more; its version, release; y: close once out",
             text,
         ),
     ]
     .into_iter()
     .map(|(line, style)| (line.to_owned(), style))
-    .collect();
-    let note = "What just came takes no key for a moment.";
-    listed(buffer, area, "keys", scroll, note, lines);
+    .collect()
 }
 
 /// A window of keys, as tall as they need, `note` before its last line.

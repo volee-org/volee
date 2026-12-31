@@ -23,6 +23,6 @@ expression: "screen(&mut app, size)"
 ║     i write to it                                                            ║
 ║                                                                              ║
 ║                                                                              ║
-║  ↵ opens its change. A digit chooses what to do with it.                     ║
-╚═ 1-5 choose   ↑↓ next work   ↵ read the change   i write   d changes ════════╝
+║  ↵ opens its changes, as d does. A digit chooses what to do with it.         ║
+╚═ 1-5 choose   ↑↓ next work   ↵ changes   i write   d changes ════════════════╝
  TO REVIEW   M Messages 3  J Journal  W Worktrees  │ ? keys

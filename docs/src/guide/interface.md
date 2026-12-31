@@ -97,7 +97,7 @@ read (no daemon, a program that does not answer) is never taken for a
 difference. A lost daemon is said first (`daemon unreachable since ...`).
 See [the decision](../adr/0029-stale-window-warning.md).
 
-## The three windows
+## The windows
 
 | Key | Window | Holds |
 | --- | --- | --- |
@@ -125,9 +125,9 @@ Everywhere:
 | `v` | The tree as a list, and back |
 | `s` | In the list, [another order](#all-as-a-list): most urgent first, latest first, by name |
 | `]`, `[` | In the tree, [the tab of the next lead](#one-tab-per-lead), of the one before |
-| `1` to `9` | In the tree, the tab of that number. In Messages and the lists, the line of that number |
+| `1` to `9` | In the tree, the tab of that number. In Messages and To review, the answer or the choice of that number. In Journal, Worktrees and History, nothing |
 | `n`, `N` | The next, the previous agent that waits for you, then those that would like your opinion: from the tree, the list or a window. They do not walk the finished work, which holds nobody up: `R` has it. In a conversation read only, `n` opens what waits elsewhere |
-| `M`, `R`, `J`, `W`, `H` | [The windows](#the-three-windows) |
+| `M`, `R`, `J`, `W`, `H` | [The windows](#the-windows) |
 | `tab`, `shift+tab` | The rail, then the tree; under 100 columns, open or close the rail panel |
 | `esc` | Close the window; on the tree, remove the filter |
 | `/` | [Filter](#the-filter) |
@@ -423,7 +423,7 @@ is not shown among its lines: its code is said beside the state. A command the
 agent waited for that failed is listed however short it was.
 
 `v` or `V` selects in the text from the keyboard, as in Vim: `h j k l`, `w b e`,
-`0 $`, `g G` and `ctrl+u` `ctrl+d` move, `o` goes to the other end, `y` copies and
+`0 $` and `g G` move, `o` goes to the other end, `y` copies and
 `esc` leaves the selection. What arrives meanwhile is counted and moves nothing.
 Zoomed on an agent, a click on a line of its card that is about something it
 launched opens the window on that one.
@@ -558,12 +558,12 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space k` | All the keys of the screen (also `?`) |
 | `space ,` | [The settings](#settings) of volee (also `,`) |
 | `space S` | [The settings of the selected agent](#the-settings-of-an-agent) (also `S`) |
-| `space M`, `space J`, `space W`, `space H` | Messages, Journal, Worktrees, History |
+| `space M`, `space R`, `space J`, `space W`, `space H` | Messages, To review, Journal, Worktrees, History |
 | `space v`, `space /` | Tree or list, filter |
 | `space q` | Quit |
 
-`a` alone is *allow always* on a permission, and nothing else: a key never has
-two meanings. The table is one list in the code (`crates/volee-tui/src/leader.rs`),
+In one place a key means one thing: `a` after `space` is the group of the agents,
+and elsewhere what the window it is pressed in says. The table is one list in the code (`crates/volee-tui/src/leader.rs`),
 and the screens that name a sequence read it there.
 See [ADR 0025](../adr/0025-roles-and-the-space-menu.md).
 
@@ -865,8 +865,8 @@ when it says that `ctrl` was held; when it does not, volee says to use
 An agent's conversation opens in a window over volee: its screen as it is now, and
 two modes, as in Vim. `↵` opens it in **NORMAL**, where the keys are volee's and
 none reaches the agent. `i` opens it in **INSERT**, where every key is the
-agent's. Among the requests that wait, `a` allows a permission always, and only `i`
-opens in INSERT.
+agent's. Among the requests that wait, `a` chooses *allow always* on a permission,
+which `↵` then sends, and only `i` opens in INSERT.
 
 | In NORMAL | What it does |
 | --- | --- |
@@ -1335,7 +1335,7 @@ that mission left is looked at, by the same rules.
 
 A closed mission leaves the screen of the work in progress: nothing of it is on
 the rail, in the tree, in the list, in the counts or in what is to read. It has one
-line in [**History**](#the-three-windows) (`H`), with its result.
+line in [**History**](#the-windows) (`H`), with its result.
 
 Nothing is lost. A stopped worker whose work is not proven to have landed, and the
 stopped coordinator with it, are in **Worktrees** (`W`) under **left by** and the

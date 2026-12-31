@@ -417,7 +417,7 @@ const IN_THE_WAY: &str = "Not opened: your text is not sent. esc closes it first
 pub(crate) const NOT_SENT: &str = "What you typed was not sent.";
 
 /// The letters that act in the tree and that a conversation does not have.
-const OF_THE_TREE: &str = " .+-=0/AEGJLPRWZbeghlmoprvw";
+const OF_THE_TREE: &str = " .+-=0/AEGHJKLPRWZbeghlmoprsvw";
 
 impl App {
     /// The key that leaves the view.

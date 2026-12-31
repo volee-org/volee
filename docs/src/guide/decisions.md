@@ -66,9 +66,9 @@ without asking one, is in [the interface](interface.md#a-question-volee-no-longe
 
 ## For you
 
-`M` opens Messages on what is for you, in three groups: what **waits for you** (`◉`),
-those that ask **your opinion** (`◐`), and what is **finished** (`✓`), where nobody
-waits for an answer. A fourth one,
+`M` opens Messages on what is for you, in two groups: what **waits for you** (`◉`) and
+those that ask **your opinion** (`◐`). What is **finished** (`✓`), where nobody waits
+for an answer, is in [To review](#finished-work) (`R`). A third group,
 **another agent answers**, shows the questions an agent wrote to the one above it:
 nothing is asked of you, and one of them joins what waits for you when nobody answers
 it in five minutes, or as soon as the one above has stopped. The chosen one is
@@ -92,7 +92,8 @@ here with the reason, ready to send again. An opinion is never a permission, wha
 
 ## Finished work
 
-Finished work has a window of its own, **To review** (`R`, from every screen): a question
+Finished work has a window of its own, **To review** (`R`, from the tree, the list, a
+window and an open work): a question
 holds an agent up, finished work holds nobody. So there are two windows and two counts. The
 top line says who waits for you, in red, and how much is to review, quietly; the bottom line
 names `M Messages` and `R To review` with their counts, and the frame of each window names
@@ -154,7 +155,7 @@ it cannot be read, the screen shows what git and the hooks know.
 | `d` | [Read the change](#reading-the-change), as a pull request is read |
 | `r` | Ask for the AI review |
 | `f` | Write a fix request |
-| `m`, then `y` | Merge: on the open work `m` asks at once; from a Messages line the first `m` opens the work (and says so), the next one asks |
+| `m`, then `y` | Merge: on the open work `m` asks at once; from a line of To review the first `m` opens the work (and says so), the next one asks |
 | `K` | Raise the risk by hand one level (low, medium, high), then back to the rules' own; kept until the next commit |
 | `e`, `E` | Open the selected file, or the whole worktree, in your editor |
 | `↵` | View the agent |
@@ -207,8 +208,8 @@ and comes back. The decision is
 | --- | --- |
 | `tab`, `shift+tab` | The next file that is read, the one before |
 | `]` `[` | The next change, the one before; at the end of a file it goes on in the next |
-| `j` `k`, the arrows, page up and down, `g` `G` | Move in the diff |
-| `t` | The tree: `j` `k` choose a file, `↵` opens it, `←` `→` fold and unfold a folder, `t` comes back |
+| `j` `k`, the arrows, page up and down, `g` `G`, `home` `end` | Move in the diff |
+| `t` | The tree: `j` `k` choose a file, `↵` opens it, `←` `→` (or `h` `l`) fold and unfold a folder, `t` comes back |
 | `T` | Every file by its path, or the reading order |
 | `u` | The old and the new side by side, the words that changed marked; `u` again for one column |
 | `space` | Mark the file read, or take the mark away: the file under the cursor in the tree, else the one whose diff is shown |

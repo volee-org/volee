@@ -6,7 +6,7 @@ use volee_proto::letters::{Letter, LetterState};
 use super::night::night;
 use super::night_talk::{big_night, talked};
 use super::steps::{Filter, Node};
-use super::tests::{SIZES, USUAL, inbox, key, screen, slowly};
+use super::tests::{SIZES, USUAL, answer, inbox, key, screen, select, slowly};
 use super::*;
 use crate::act::{GUARD_MS, Reply};
 use crate::drawer::Shape;
@@ -406,4 +406,28 @@ fn a_picture_of_a_big_night() {
         "first {first:?}, then {:?} each, {worst:?} at worst",
         all / 200
     );
+}
+
+/// `u` takes an answer back from the story, not from a conversation open over
+/// it: a conversation does not offer it.
+#[test]
+fn a_conversation_does_not_offer_to_take_an_answer_back() {
+    let mut app = inbox(night());
+    select(&mut app, "actions-daemon");
+    assert_eq!(answer(&mut app, '1'), None);
+    key(&mut app, KeyCode::Tab);
+    app.reply(Reply::Between(Ok(talked())));
+    key(&mut app, KeyCode::Enter);
+    key(&mut app, KeyCode::Down);
+    key(&mut app, KeyCode::Enter);
+    assert!(app.conversing());
+    let shown = screen(&mut app, USUAL);
+    assert!(!shown.contains("u undo"), "{shown}");
+    key(&mut app, KeyCode::Char('u'));
+    assert!(app.can_undo(), "u acted in the conversation");
+    key(&mut app, KeyCode::Esc);
+    let shown = screen(&mut app, USUAL);
+    assert!(shown.contains("u undo"), "{shown}");
+    key(&mut app, KeyCode::Char('u'));
+    assert!(!app.can_undo(), "{:?}", app.note);
 }

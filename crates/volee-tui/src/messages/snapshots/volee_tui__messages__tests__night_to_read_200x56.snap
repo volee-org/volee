@@ -48,8 +48,8 @@ expression: "screen(&mut app, size)"
 │ there.              ║                                               │                                                                                                          ║                     ┃
 │ repo     volee      ║                                               │                                                                                                          ║                     ┃
 │ branch   actions-dae║                                               │                                                                                                          ║                     ┃
-│ mission  volee-0-25-║                                               │ ↵ opens its change. A digit chooses what to do with it.                                                  ║                     ┃
-│ role     worker     ╚═ 1-5 choose   ↑↓ next work   ↵ read the change   i write   u undo   d changes   o its conversation   tab between agents ═════════════════════════════════╝                     ┃
+│ mission  volee-0-25-║                                               │ ↵ opens its changes, as d does. A digit chooses what to do with it.                                      ║                     ┃
+│ role     worker     ╚═ 1-5 choose   ↑↓ next work   ↵ changes   i write   u undo   d changes   o its conversation ══════════════════════════════════════════════════════════════╝                     ┃
 │ model    Opus 5.5              │┃                                                                                                                                                                    ┃
 │ ctx      38%                   │┃                                                                                                                                                                    ┃
 │ where    a terminal            │┃                                                                                                                                                                    ┃

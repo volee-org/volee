@@ -38,7 +38,7 @@ expression: "screen(&mut app, size)"
 │ mi║                                     │                                                                        ║   ┃
 │ ro║                                     │                                                                        ║   ┃
 │ mo║                                     │                                                                        ║   ┃
-│ ct║                                     │ ↵ opens its change. A digit chooses what to do with it.                ║   ┃
-│ wh╚═ 1-5 choose   ↑↓ next work   ↵ read the change   i write   d changes   o its conversation ═══════════════════╝   ┃
+│ ct║                                     │ ↵ opens its changes, as d does. A digit chooses what to do with it.    ║   ┃
+│ wh╚═ 1-5 choose   ↑↓ next work   ↵ changes   i write   d changes   o its conversation ═══════════════════════════╝   ┃
 ╰ M answer  ↵ open ────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TO REVIEW   esc back to the tree  │ M Messages 3  J Journal  W Worktrees  H History  │ ? keys

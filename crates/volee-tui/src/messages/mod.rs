@@ -376,7 +376,8 @@ impl App {
             return Some(fitted(self.story_keys(), width));
         }
         let mut keys = self.box_keys();
-        if self.act.mode == Mode::None {
+        // To review has one part: `tab` does nothing there.
+        if self.act.mode == Mode::None && !self.drawn(Drawer::ToReview) {
             keys.push((9, "tab between agents".to_owned()));
         }
         Some(fitted(keys, width))
@@ -441,7 +442,7 @@ impl App {
             if item.chosen() != Chosen::Nothing {
                 key(0, &format!("↵ {}", self.verb(&item)));
             } else if review && item.kind == Kind::ToRead {
-                key(0, "↵ read the change");
+                key(0, "↵ changes");
             }
             if item.tabs.len() > 1 {
                 key(4, "h l questions");

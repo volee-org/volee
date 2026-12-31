@@ -23,12 +23,12 @@ expression: "screen(&mut app, width, height)"
 │ ║line 17 ────║    esc          no way out: the agent's, it interrupts its turn    ║──────────›║│ ┃
 │ ║line 18 ────║    ctrl+c       the agent's too, as in its own terminal            ║──────────›║╯ ┃
 │ ║line 19 ────║  IN BOTH                                                           ║──────────›║╮ ┃
-│ ║line 20 ────║    wheel        move in what it wrote before                       ║──────────›║│ ┃
-│ ║line 21 ────║    mouse        drag: copy a text   ctrl+click: open an address    ║──────────›║│ ┃
-│ ║line 22 ────║  In NORMAL, a text typed in one go acts on nothing.                ║──────────›║╯ ┃
-│ ║line 23 ────║                                                                    ║──────────›║  ┃
-│ ║line 24 ────║  esc close                                                         ║──────────›║  ┃
-│ ║line 25 ────║                                                                    ║──────────›║  ┃
-│ ╚════════════╚════════════════════════════════════════════════════════════════════╝═══════════╝  ┃
-╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+│ ║line 20 ────║    f2           what waits for you, over the conversation          ║──────────›║│ ┃
+│ ║line 21 ────║    wheel        move in what it wrote before                       ║──────────›║│ ┃
+│ ║line 22 ────║    mouse        drag: copy a text   ctrl+click: open an address    ║──────────›║╯ ┃
+│ ║line 23 ────║  In NORMAL, a text typed in one go acts on nothing.                ║──────────›║  ┃
+│ ║line 24 ────║                                                                    ║──────────›║  ┃
+│ ║line 25 ────║  esc close                                                         ║──────────›║  ┃
+│ ╚════════════║                                                                    ║═══════════╝  ┃
+╰ M answer  ↵ o╚════════════════════════════════════════════════════════════════════╝den · . show ━┛
   NORMAL   a window over api-orders: it has your keys

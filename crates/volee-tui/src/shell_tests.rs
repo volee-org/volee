@@ -1061,10 +1061,7 @@ fn no_line_of_the_keys_is_cut() {
     let mut app = app();
     app.overlay = Some(Overlay::Help);
     let text = screen(&mut app, 80, 84);
-    for said in [
-        "its version, its release",
-        "free its builds, all; its setup",
-    ] {
+    for said in ["y: close once out", "free its builds, all; its setup"] {
         assert!(text.contains(said), "{said}\n{text}");
     }
     let at = |words: &str| text.find(words).unwrap();

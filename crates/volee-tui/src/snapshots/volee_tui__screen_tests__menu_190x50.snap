@@ -51,4 +51,4 @@ expression: "screen(&mut app, width, height)"
 │ where    a terminal            │┃                                                                                          ║  esc close                                                   ║┃
 │ ◇ cart totals                  │┃                                                                                          ║                                                              ║┃
 ╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╚══════════════════════════════════════════════════════════════╝┛
- MENU   esc close   ⌫ back
+ MENU   esc close

@@ -599,6 +599,8 @@ fn in_worktrees(snapshot: &Snapshot) -> Vec<InWorktree<'_>> {
 
 /// What a digit says on the tree and on the list: short, it has the bottom line
 /// of the smallest screen.
+/// What a digit says in a list, which has no line of that number.
+const IN_A_LIST: &str = "A digit chooses nothing in this list: ↑↓ move, ↵ opens.";
 const DIGIT: &str = "No list here. M Messages, R To review, J Journal, W Worktrees, H History.";
 
 /// How long an ended subagent stays on screen.
@@ -2398,7 +2400,13 @@ impl App {
             KeyCode::Char(digit @ '1'..='9') if self.uncovered(Shape::Tree) && self.has_tabs() => {
                 self.number_tab(digit.to_digit(10).map_or(0, |n| n as usize));
             }
-            KeyCode::Char('0'..='9') => self.say(DIGIT.to_owned()),
+            KeyCode::Char('0'..='9') => {
+                let in_a_list = matches!(
+                    self.drawer(),
+                    Some(Drawer::Journal | Drawer::Worktrees | Drawer::History)
+                );
+                self.say(if in_a_list { IN_A_LIST } else { DIGIT }.to_owned());
+            }
             code if crate::gestures::NEXT_TAB.is(code) || crate::gestures::TAB_BEFORE.is(code) => {
                 match self.can_press(Do::Tab) {
                     Ok(()) => self.step_tab(crate::gestures::NEXT_TAB.is(code)),

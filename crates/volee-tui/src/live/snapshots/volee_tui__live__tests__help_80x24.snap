@@ -22,7 +22,7 @@ expression: "screen(&mut app, width, height)"
 │line║    esc          no way out: the agent's, it interrupts its turn    ║────│
 │line║    ctrl+c       the agent's too, as in its own terminal            ║────│
 │line║  IN BOTH                                                           ║────│
-│line║    wheel        move in what it wrote before                       ║────│
+│line║    f2           what waits for you, over the conversation          ║────│
 │line║  ↑↓ jk more keys   esc close                                       ║────│
 ╰────╚════════════════════════════════════════════════════════════════════╝────╯
   NORMAL   a window over api-orders: it has your keys

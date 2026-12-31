@@ -31,4 +31,4 @@ expression: "screen(&mut app, width, height)"
 │ model    Opus 5.5        │┃      ║  esc close                                                   ║┃
 │ ctx      38%             │┃      ║                                                              ║┃
 ╰ M answer  ↵ open  d diff ╯┗━ - ov╚══════════════════════════════════════════════════════════════╝┛
- MENU   esc close   ⌫ back
+ MENU   esc close

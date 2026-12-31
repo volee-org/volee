@@ -181,7 +181,7 @@ fn the_arrows_walk_the_finished_work_and_n_goes_back_to_what_waits() {
 fn enter_with_nothing_chosen_opens_the_change_of_the_work_to_read() {
     let mut app = on(night());
     let shown = screen(&mut app, USUAL);
-    assert!(shown.contains("↵ read the change"), "{shown}");
+    assert!(shown.contains("↵ changes"), "{shown}");
     let effect = key(&mut app, KeyCode::Enter);
     assert_eq!(app.overlay, Some(Overlay::Review));
     assert!(

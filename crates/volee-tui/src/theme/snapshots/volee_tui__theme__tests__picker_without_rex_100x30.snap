@@ -26,7 +26,7 @@ expression: "text(&cells(&mut app, 100, 30))"
 │ repo     shop-api   ║  config.lua sets theme = "rex": the one you keep     ║s CartPage.tsx     │ ┃
 │ branch   feat/orders║  here wins over it.                                  ║ ↑1            22% │ ┃
 │ changes  +212 −18 ↑3║                                                      ║───────────────────╯ ┃
-│ mission  checkout   ║  ↑↓ look   ↵ keep   esc back                         ║                     ┃
+│ mission  checkout   ║  ↑↓ look   b background   ↵ keep   esc back          ║                     ┃
 │ role     worker     ║                                                      ║                     ┃
 │ model    Opus 5.5   ╚══════════════════════════════════════════════════════╝                     ┃
 │ ctx      38%             │┃                                                                      ┃

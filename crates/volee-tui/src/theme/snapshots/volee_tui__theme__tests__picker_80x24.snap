@@ -21,7 +21,7 @@ expression: "text(&cells(&mut app, 80, 24))"
 ┃     ╭╌ nig║  b  background: the terminal's · b if the text is    ║working ─╮ ┃
 ┃     ╎ deps║  hard to read                                        ║         │ ┃
 ┃     ╰╌╌╌╌╌║                                                      ║─────────╯ ┃
-┃           ║  ↑↓ look   ↵ keep   esc back                         ║           ┃
+┃           ║  ↑↓ look   b background   ↵ keep   esc back          ║           ┃
 ┃           ║                                                      ║           ┃
 ┃           ╚══════════════════════════════════════════════════════╝           ┃
 ┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛

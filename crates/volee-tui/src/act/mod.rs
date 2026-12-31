@@ -1197,7 +1197,7 @@ impl App {
         None
     }
 
-    /// `X`: end the selected agent. Where it runs is looked up first; the
+    /// `space a k`: end the selected agent. Where it runs is looked up first; the
     /// confirmation comes with the answer.
     pub(crate) fn end_key(&mut self) -> Option<Effect> {
         let session = self.selected_agent()?.session_id.clone();
@@ -1280,7 +1280,7 @@ impl App {
         Some((file.path.clone(), line))
     }
 
-    /// `d`, `r`, `f`, `m`, `e`, `E`, `R` on an agent, once [`App::can`] said
+    /// `d`, `r`, `f`, `m`, `e`, `E`, `K` on an agent, once [`App::can`] said
     /// that it can be done.
     pub(crate) fn work_key(&mut self, c: char) -> Option<Effect> {
         let agent = self.acted_on()?.clone();
@@ -1376,7 +1376,7 @@ impl App {
             }
             return Some(None);
         }
-        // What the agent launched, as in output: `R` is kept for the risk and a review.
+        // What the agent launched, as in output: `R` is To review.
         if c == 'O' {
             return Some(self.open_output(None));
         }

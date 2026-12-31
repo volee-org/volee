@@ -43,7 +43,7 @@ pub(crate) enum Do {
     Merge,
     /// `e` and `E` on an agent.
     Edit,
-    /// `R` on the open work.
+    /// `K` on the open work.
     Risk,
     /// `d` on a line of Worktrees.
     RowDiff,
@@ -105,13 +105,13 @@ pub(crate) enum Do {
     /// `+` and `-` in the Tree.
     ZoomIn,
     ZoomOut,
-    /// `n` in the zoom on a mission: one more action.
+    /// `a` in the zoom on a mission: one more action.
     NewAction,
     /// `s` there: the action under the cursor.
     StartAction,
     /// `o` there: all that came of it.
     ReadResult,
-    /// `v` there: the number of the version.
+    /// `V` there: the number of the version.
     Number,
     /// `1` there: the release of the version.
     Release,
@@ -120,6 +120,69 @@ pub(crate) enum Do {
 }
 
 impl Do {
+    /// The keys a label of this action starts with, wherever a screen writes
+    /// one: the one table the labels, the help and the tests are held to. An
+    /// action the menu alone does starts with `space`, which the menu writes `␣`.
+    pub(crate) const fn keys(self) -> &'static [&'static str] {
+        match self {
+            Self::View => &["↵"],
+            Self::There | Self::RowPrepare => &["p"],
+            // A request opens in Messages: its card says that key, not `o`.
+            Self::Open => &["o", "M"],
+            Self::ReadResult => &["o"],
+            Self::Answer => &["y", "a", "t"],
+            Self::Diff | Self::RowDiff => &["d"],
+            Self::Review => &["r"],
+            Self::Fix => &["f"],
+            Self::Merge => &["m"],
+            Self::Edit => &["e/E", "e", "E"],
+            Self::RowEdit => &["e", "E"],
+            Self::Risk => &["K"],
+            Self::RowRemove => &["c"],
+            Self::RowsRemove => &["C"],
+            Self::RowClean | Self::RowRestore => &["z"],
+            Self::RowsClean | Self::RowIgnore | Self::Ignore => &["Z"],
+            Self::RowAside | Self::Sort | Self::StartAction => &["s"],
+            Self::Link => &["L"],
+            Self::Write => &["w"],
+            Self::NotWaiting => &["x"],
+            Self::Again => &["A"],
+            Self::Tune => &["S"],
+            Self::Tab => &["]", "["],
+            Self::Projects => &["P"],
+            Self::Hidden => &["."],
+            Self::Filter => &["/"],
+            Self::ZoomIn => &["+"],
+            // `esc` leaves the zoom too, while nothing is filtered.
+            Self::ZoomOut => &["-", "esc"],
+            Self::NewAction => &["a"],
+            Self::Number => &["V"],
+            Self::Release => &["1"],
+            Self::CloseReleased => &["y"],
+            Self::SetAside
+            | Self::Prepare
+            | Self::New
+            | Self::Unlink
+            | Self::Fresh
+            | Self::TellRole
+            | Self::SendReports
+            | Self::Rename
+            | Self::CloseMission
+            | Self::EndAgent
+            | Self::Setup
+            | Self::Demo => &["space", "␣"],
+        }
+    }
+
+    /// Whether `label` starts with one of its keys, then a space.
+    pub(crate) fn names(self, label: &str) -> bool {
+        self.keys().iter().any(|key| {
+            label
+                .strip_prefix(key)
+                .is_some_and(|rest| rest.starts_with(' '))
+        })
+    }
+
     /// Whether its key is a letter of the agent on screen, which the lists of
     /// Journal and Worktrees do not take.
     fn needs_the_agent_in_front(self) -> bool {
@@ -255,7 +318,12 @@ impl App {
             }
             Do::Risk => {
                 if !self.reading_work() {
-                    return no("The risk is set on the open work: o opens it.");
+                    // In To review `o` is the conversation of the agent.
+                    return no(if self.drawn(Drawer::ToReview) {
+                        "The risk is set on the open work: choose to read it, then ↵."
+                    } else {
+                        "The risk is set on the open work: o opens it."
+                    });
                 }
                 match self.act.work.as_ref().and_then(|w| w.risk.as_ref()) {
                     Some(_) => Ok(()),
@@ -459,7 +527,11 @@ impl App {
             }
             Do::Tab => {
                 if self.shape != Shape::Tree {
-                    return no("The tabs are those of the tree: v goes there.");
+                    return no(if self.drawer().is_some() {
+                        "The tabs are those of the tree: esc, then v goes there."
+                    } else {
+                        "The tabs are those of the tree: v goes there."
+                    });
                 }
                 if self.drawer().is_some() || crate::act::draw::takes_view(self) {
                     return no("esc goes back to the tree first.");
@@ -472,7 +544,10 @@ impl App {
                 )
             }
             Do::Sort => match (self.shape, self.drawer()) {
-                (Shape::Tree, _) => no("Only the list sorts: v turns the tree into it."),
+                (Shape::Tree, Some(_)) => {
+                    no("Only the list sorts: esc, then v turns the tree into it.")
+                }
+                (Shape::Tree, None) => no("Only the list sorts: v turns the tree into it."),
                 // Behind a window, the rows would move unseen.
                 (Shape::List, None) if self.act.mode == Mode::None => Ok(()),
                 (Shape::List, _) => no("The list sorts, not this window: esc goes back."),
@@ -506,6 +581,13 @@ impl App {
     pub(crate) fn offered<'a>(&self, keys: &[(&'a str, Do)]) -> Vec<&'a str> {
         keys.iter()
             .filter(|(_, what)| self.can_press(*what).is_ok())
+            // A key that moves fails every screen that still writes the old one.
+            .inspect(|(label, what)| {
+                debug_assert!(
+                    what.names(label),
+                    "the label {label:?} does not start with a key of {what:?}"
+                );
+            })
             .map(|(key, _)| *key)
             .collect()
     }
@@ -1039,12 +1121,91 @@ mod tests {
         });
     }
 
+    /// The words the help has for an action: they stand on one line, whose
+    /// first columns name a key of that action.
+    const HELPED: &[(&str, Do)] = &[
+        ("read the agent here", Do::View),
+        ("in your multiplexer", Do::There),
+        ("its request, work or card", Do::Open),
+        ("review window (inside", Do::Diff),
+        ("r: a review", Do::Review),
+        ("fix; merge", Do::Fix),
+        ("; merge;", Do::Merge),
+        ("risk: again", Do::Risk),
+        ("editor: the file", Do::Edit),
+        ("write; link", Do::Write),
+        ("link; resume", Do::Link),
+        ("resume the cut", Do::Again),
+        ("not waiting for me", Do::NotWaiting),
+        ("ignore a project", Do::Ignore),
+        ("list them", Do::Projects),
+        ("S: of the agent", Do::Tune),
+        ("sort the list", Do::Sort),
+        ("next lead", Do::Tab),
+        ("closer", Do::ZoomIn),
+        ("closer, whole", Do::ZoomOut),
+        ("show ended sessions", Do::Hidden),
+        ("sessions; filter", Do::Filter),
+        ("Worktrees: remove", Do::RowRemove),
+        ("remove, all;", Do::RowsRemove),
+        ("set aside what none took", Do::RowAside),
+        ("free its builds", Do::RowClean),
+        ("free its builds, all", Do::RowsClean),
+        ("its setup", Do::RowPrepare),
+        ("its whole result", Do::ReadResult),
+        ("start it", Do::StartAction),
+        ("one more;", Do::NewAction),
+        ("its version", Do::Number),
+        ("close once out", Do::CloseReleased),
+    ];
+
+    #[test]
+    fn a_label_on_screen_starts_with_a_key_of_its_action() {
+        for (key, labels, what) in SHOWN {
+            assert!(
+                what.keys().iter().any(|written| written.starts_with(*key)),
+                "{key} is pressed for {what:?}, whose labels may only name {:?}",
+                what.keys()
+            );
+            for label in *labels {
+                assert!(what.names(label.trim_start()), "{label:?} for {what:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_help_names_each_action_beside_its_key() {
+        let lines = crate::draw::windows::help_lines();
+        // Wider, a line is cut in a terminal of 80 columns.
+        for (line, _) in &lines {
+            assert!(line.chars().count() <= 64, "{line}");
+        }
+        for (words, what) in HELPED {
+            let on: Vec<&str> = lines
+                .iter()
+                .map(|(line, _)| line.as_str())
+                .filter(|line| line.contains(words))
+                .collect();
+            assert_eq!(on.len(), 1, "{words:?} stands on {on:?}");
+            let column: String = on[0].chars().take(15).collect();
+            let named = column
+                .split_whitespace()
+                .any(|key| what.keys().contains(&key));
+            assert!(
+                named,
+                "{:?} are not beside {words:?}: {}",
+                what.keys(),
+                on[0]
+            );
+        }
+    }
+
     #[test]
     fn the_help_keeps_every_key() {
         let mut app = app("try-ratatui");
         press(&mut app, "?");
         screen(&mut app);
-        press(&mut app, "jjjjj");
+        press(&mut app, "jjjjjjj");
         let shown = screen(&mut app);
         assert!(shown.contains("diff") && shown.contains("merge"), "{shown}");
     }

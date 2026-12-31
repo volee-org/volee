@@ -831,8 +831,9 @@ pub(crate) fn drawer(app: &mut App, buffer: &mut Buffer, area: Rect, drawer: Dra
 fn work_keys(mut keys: Vec<&str>, width: usize) -> String {
     let end = "esc close";
     while !keys.is_empty() && keys.join("  ").chars().count() + 2 + end.len() > width {
-        // Edit and risk go first, then the review.
-        let drop = ["K risk", "e/E edit", "r review"]
+        // What the card names only when it has room goes first, then edit
+        // and risk, then the review.
+        let drop = ["x not waiting", "w write", "K risk", "e/E edit", "r review"]
             .into_iter()
             .find_map(|k| keys.iter().position(|x| *x == k));
         match drop {
@@ -1008,6 +1009,8 @@ fn work(app: &mut App, buffer: &mut Buffer, area: Rect, session: &str) {
                 ("e/E edit", Do::Edit),
                 ("K risk", Do::Risk),
                 ("↵ view", Do::View),
+                ("w write", Do::Write),
+                ("x not waiting", Do::NotWaiting),
             ]);
             work_keys(keys, width)
         },

@@ -150,5 +150,5 @@ pub(crate) fn draw(app: &App, picker: &Picker, buffer: &mut Buffer, area: Rect) 
             fg(theme::DIM),
         );
     }
-    windows::foot(buffer, inside, "↑↓ look   ↵ keep   esc back");
+    windows::foot(buffer, inside, "↑↓ look   b background   ↵ keep   esc back");
 }

@@ -588,6 +588,7 @@ fn mode(app: &App) -> (String, Color) {
 fn over(app: &App) -> Option<&'static str> {
     if let Some(overlay) = &app.overlay {
         return Some(match overlay {
+            Overlay::Leader(path) if path.is_empty() => "esc close",
             Overlay::Leader(_) => "esc close   ⌫ back",
             Overlay::Output => "esc back",
             Overlay::Themes(_) | Overlay::Sound(_) | Overlay::Wait(_) => "↵ keep   esc back",

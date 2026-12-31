@@ -124,9 +124,6 @@ impl App {
             let words = format!("h l to {} instead", cut(&flat(&other.name), 24));
             keys.push((2, words));
         }
-        if self.can_undo() {
-            keys.push((1, "u undo".to_owned()));
-        }
         keys.push((0, "esc back to the story".to_owned()));
         keys
     }
