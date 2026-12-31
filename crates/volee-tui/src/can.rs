@@ -406,10 +406,12 @@ impl App {
                 Ok(())
             }
             Do::Rename => match self.selected_mission().map(|name| self.card(name)) {
+                _ if self.lead_to_name().is_some() => Ok(()),
                 Some(Some(_)) => Ok(()),
                 Some(None) => no("This mission is closed: `volee mission rename` names it."),
                 None => no(format!(
-                    "{} names a mission: select its coordinator or one of its workers.",
+                    "{} names a lead or a mission: select a lead, a coordinator or one of its \
+                     workers.",
                     crate::leader::sequence(crate::leader::Act::Rename)
                 )),
             },

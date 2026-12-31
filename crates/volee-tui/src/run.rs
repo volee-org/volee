@@ -1398,6 +1398,20 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
                 let _ = sender.send(Message::Reply(Box::new(reply)));
                 return;
             }
+            Call::RenameLead(asked) => {
+                let said = blocking::call::<volee_proto::work::LeadRename>(
+                    &socket,
+                    (*asked).clone(),
+                    slow,
+                );
+                let answer = said.unwrap_or_else(|error| volee_proto::work::Answer {
+                    message: error.to_string(),
+                    ..volee_proto::work::Answer::default()
+                });
+                let reply = Reply::LeadRenamed(asked, Box::new(answer));
+                let _ = sender.send(Message::Reply(Box::new(reply)));
+                return;
+            }
             Call::MergeRead(id) => blocking::call::<WorkGet>(&socket, session(id), slow)
                 .map(|work| Reply::MergeWork(Box::new(work))),
             Call::Worktrees => {

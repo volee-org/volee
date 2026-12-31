@@ -72,7 +72,8 @@ pub(crate) fn as_launched(agent: &UiAgent) -> (bool, i64, String, String) {
     (
         agent.launched_at.is_none(),
         agent.launched_at.unwrap_or_default(),
-        App::name(agent),
+        // The name of its launch: another name moves no tab.
+        agent.name.clone().unwrap_or_default(),
         agent.session_id.clone(),
     )
 }

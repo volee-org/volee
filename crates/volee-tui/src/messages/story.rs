@@ -248,7 +248,8 @@ impl App {
             }
             Some(Filter::Agent(name)) => {
                 let mut agents = self.snapshot.agents.iter();
-                let agent = agents.find(|agent| Self::name(agent) == *name);
+                let agent =
+                    agents.find(|agent| Self::name(agent) == *name || agent.is_called(name));
                 let color = agent.map_or_else(|| theme::DIM.into(), |agent| self.color_of(agent));
                 (flat(name), color)
             }

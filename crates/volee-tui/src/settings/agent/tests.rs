@@ -656,3 +656,35 @@ fn how_the_name_of_a_mission_looks() {
     insta::assert_snapshot!("agent_name_80x24", screen(&mut app, 80, 24));
     insta::assert_snapshot!("agent_name_190x50", screen(&mut app, 190, 50));
 }
+
+#[test]
+fn a_lead_has_a_line_for_its_own_name() {
+    let mut app = app();
+    app.selected = Some("lead-shop".to_owned());
+    assert_eq!(
+        app.open_agent_settings(),
+        Some(Effect::Call(Call::Tuning("lead-shop".to_owned())))
+    );
+    app.tuning_read("lead-shop", Ok(tuning("lead-shop")));
+    assert_eq!(at(&app), (false, 0));
+    key(&mut app, KeyCode::Up);
+    assert_eq!(at(&app), (true, 0));
+    let text = screen(&mut app, 120, 40);
+    assert!(text.contains("▸ name"), "{text}");
+    assert!(text.contains("↵ another name"), "{text}");
+    assert!(
+        text.contains("what you and the commands call it. The old one still finds it."),
+        "{text}"
+    );
+    insta::assert_snapshot!("agent_lead_name_80x24", screen(&mut app, 80, 24));
+    // The field is the one of `space a n` on a lead.
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    assert!(app.overlay.is_none());
+    match &app.act.mode {
+        crate::act::Mode::Ask(ask) => assert_eq!(ask.mission, "lead-shop"),
+        other => panic!("no field: {other:?}"),
+    }
+    let text = screen(&mut app, 120, 40);
+    assert!(text.contains("another name for lead-shop"), "{text}");
+    assert!(text.contains("The old name still finds it."), "{text}");
+}

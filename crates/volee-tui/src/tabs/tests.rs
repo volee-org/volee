@@ -383,3 +383,28 @@ fn the_tree_with_its_tabs_at_two_sizes() {
     key(&mut app, KeyCode::Char('3'));
     insta::assert_snapshot!("tabs_on_their_own_100x30", screen(&mut app, 100, 30));
 }
+
+#[test]
+fn a_tab_says_the_name_the_person_gave_its_lead_and_stays_where_it_was() {
+    let mut machine = machine();
+    let lead = machine.agents.iter_mut().find(|a| a.session_id == "lead");
+    lead.unwrap().shown = Some("shop".to_owned());
+    let app = on(machine, "lead");
+    assert_eq!(names(&app), ["shop", "billing", "on their own"]);
+    // With no time of launch, the name of the launch keeps the order.
+    let mut machine = self::machine();
+    for agent in &mut machine.agents {
+        agent.launched_at = None;
+    }
+    let before = names(&on(machine.clone(), "lead"));
+    assert_eq!(before, ["billing", "lead", "on their own"]);
+    let billing = machine
+        .agents
+        .iter_mut()
+        .find(|a| a.session_id == "billing");
+    billing.unwrap().shown = Some("zebra".to_owned());
+    assert_eq!(
+        names(&on(machine, "lead")),
+        ["zebra", "lead", "on their own"]
+    );
+}

@@ -299,9 +299,9 @@ fn why_not(message: &Message) -> Option<String> {
                 Some(why.clone())
             }
             Reply::Letter(_, _, Ok(sent)) => sent.refused.clone(),
-            Reply::Changed(_, answer) | Reply::Renamed(_, answer) => {
-                (!answer.ok).then(|| answer.message.clone())
-            }
+            Reply::Changed(_, answer)
+            | Reply::Renamed(_, answer)
+            | Reply::LeadRenamed(_, answer) => (!answer.ok).then(|| answer.message.clone()),
             _ => None,
         },
         Message::Setup(reply) => match reply.as_ref() {
@@ -527,6 +527,13 @@ impl App {
         }
     }
 
+    /// What is asked when a lead is given another name.
+    fn naming_of(&self, session: &str) -> Deed {
+        let lead = self.agent(session);
+        let called = lead.map_or_else(|| session.to_owned(), Self::name);
+        Deed::asked(format!("the new name of {called}"))
+    }
+
     /// What the person did when they asked for this; `None` for a read. Every
     /// request is named, so that a new one has to say which it is.
     pub(crate) fn deed(&self, call: &Call) -> Option<Deed> {
@@ -630,6 +637,7 @@ impl App {
                 "the new name of {}",
                 self.mission_called(&asked.mission)
             )),
+            Call::RenameLead(asked) => self.naming_of(&asked.session_id),
         })
     }
 }

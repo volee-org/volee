@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/settings/agent/tests.rs
+expression: "screen(&mut app, 80, 24)"
+---
+ VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
+ ╔═ lead-shop · settings ═════════════════════════════════════════════════════╗
+┏║  ◉ 1 waits                                                    context 38%  ║┓
+┃║                                                                            ║┃
+┃║                          today                to apply                     ║┃
+┃║  ▸ name                  lead-shop            ↵ another name               ║┃
+┃║    model                 Opus 5.5             opus                         ║┃
+┃║    effort                high                 high                         ║┃
+┃║    permissions           auto (at launch)     auto                         ║┃
+┃║    the lead answers      yes (for all)        as for all                   ║┃
+┃║                                                                            ║┃
+┃║  name: what you and the commands call it. The old one still finds it.      ║┃
+┃║                                                                            ║┃
+┃║  Nothing to apply: choose with ← and →. Nothing changes before ↵.          ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║  ↑↓ line   ↵ another name   esc close                                      ║┃
+┗╚════════════════════════════════════════════════════════════════════════════╝┛
+ SETTINGS   esc close

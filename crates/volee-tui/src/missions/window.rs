@@ -5,7 +5,9 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 use volee_proto::ui::MissionCard;
-use volee_proto::work::{ActParams, Action, Answer, Asker, Change, RenameParams, Step, check_name};
+use volee_proto::work::{
+    ActParams, Action, Answer, Asker, Change, LeadRenameParams, RenameParams, Step, check_name,
+};
 
 use super::choice::{NAMED_EFFORTS, named_models};
 use super::doer::{Doer, Named, is_offered};
@@ -48,6 +50,8 @@ enum Typed {
     Number,
     /// The name of the mission.
     Name,
+    /// The name of a lead: `mission` is its session.
+    Lead,
 }
 
 /// The words of an action being asked, the number of a version, or the name of a
@@ -355,6 +359,37 @@ impl App {
         });
     }
 
+    /// `space a n` on a lead, or `↵` on the line `name` of its settings: another
+    /// name for it.
+    pub(crate) fn ask_lead_name(&mut self, session: &str) {
+        let called = self.agent(session).map(Self::name);
+        self.act.mode = Mode::Ask(Ask {
+            mission: session.to_owned(),
+            typed: Typed::Lead,
+            text: called.unwrap_or_default(),
+            back: Box::new(std::mem::take(&mut self.act.mode)),
+            ..Ask::default()
+        });
+    }
+
+    /// What came of another name for a lead: said in a line, or given back with
+    /// why, and what was typed is kept.
+    pub(crate) fn lead_name_answered(&mut self, asked: &LeadRenameParams, answer: Answer) {
+        self.act.busy = None;
+        self.act.asking = false;
+        if answer.ok {
+            self.mention(answer.message);
+            return;
+        }
+        let lead = self.agent(&asked.session_id);
+        let called = lead.map_or_else(|| asked.session_id.clone(), Self::name);
+        self.give_back(
+            format!("name {called}"),
+            vec![answer.message],
+            asked.name.clone(),
+        );
+    }
+
     /// What came of another name.
     pub(crate) fn name_answered(&mut self, asked: &RenameParams, answer: Answer) {
         self.act.busy = None;
@@ -419,7 +454,7 @@ impl App {
         let lines = match ask.typed {
             Typed::Words => 3,
             Typed::Number if versioned => 2,
-            Typed::Number | Typed::Name => 1,
+            Typed::Number | Typed::Name | Typed::Lead => 1,
         };
         // The number of a version whose list is closed does not change.
         let locked = ask.typed == Typed::Number && card.is_some_and(|c| closed_list(c).is_some());
@@ -479,7 +514,7 @@ impl App {
             self.say(crate::can::UNREACHABLE.to_owned());
             return None;
         }
-        if ask.typed == Typed::Name {
+        if matches!(ask.typed, Typed::Name | Typed::Lead) {
             // The window says what is wrong with it.
             if check_name(&text).is_err() {
                 return None;
@@ -491,11 +526,7 @@ impl App {
             self.act.asking = true;
             self.act.busy = Some("naming it…");
             self.act.mode = Mode::None;
-            return Some(Effect::Call(Call::Rename(Box::new(RenameParams {
-                mission: ask.mission.clone(),
-                name: text,
-                by: None,
-            }))));
+            return Some(Effect::Call(name_call(ask, text)));
         }
         let what = if ask.typed == Typed::Number {
             Change::Version {
@@ -986,8 +1017,41 @@ fn number_lines(
 
 /// The mode and the keys of the last line while `ask` is open: in the window of a
 /// version, nothing is typed on its release, nor on a number that is closed.
+/// The call that gives another name: to a lead, or to a mission.
+fn name_call(ask: &Ask, name: String) -> Call {
+    if ask.typed == Typed::Lead {
+        return Call::RenameLead(Box::new(LeadRenameParams {
+            session_id: ask.mission.clone(),
+            name,
+            by: None,
+        }));
+    }
+    Call::Rename(Box::new(RenameParams {
+        mission: ask.mission.clone(),
+        name,
+        by: None,
+    }))
+}
+
+/// What the field of another name for a lead says under what is typed.
+fn lead_lines(ask: &Ask, lines: &mut Vec<Line>, width: usize) {
+    typed_box(lines, &ask.text, width);
+    if let Err(why) = check_name(ask.text.trim())
+        && !ask.text.is_empty()
+    {
+        wrapped(lines, &why, width, fg(theme::YELLOW));
+    }
+    blank(lines);
+    let said = "Its session, its role, its missions and its messages stay. The old name still \
+                finds it.";
+    wrapped(lines, said, width, fg(theme::DIM));
+}
+
 pub(crate) fn ask_status(app: &App, ask: &Ask) -> (&'static str, &'static str) {
     let typing = ("INSERT", "↵ send   esc back");
+    if ask.typed == Typed::Lead {
+        return ("INSERT", "↵ rename   esc cancel");
+    }
     let Some(card) = app.card(&ask.mission) else {
         return typing;
     };
@@ -1008,6 +1072,15 @@ pub(crate) fn draw_ask(app: &App, buffer: &mut Buffer, area: Rect, ask: &Ask) {
     let title = app
         .card(&ask.mission)
         .map_or_else(|| ask.mission.clone(), title_of);
+    if ask.typed == Typed::Lead {
+        lead_lines(ask, &mut lines, width);
+        let lead = app.agent(&ask.mission);
+        let called = lead.map_or_else(|| ask.mission.clone(), App::name);
+        let title = format!("another name for {called}");
+        let keys = "↵ rename   ^u clear   esc cancel";
+        small(buffer, area, &title, &lines, keys);
+        return;
+    }
     if ask.typed == Typed::Name {
         let card = app.card(&ask.mission);
         name_lines(card, ask, &mut lines, width);

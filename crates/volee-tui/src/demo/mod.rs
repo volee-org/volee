@@ -550,6 +550,14 @@ impl App {
                 self.reply(Reply::Renamed(asked, Box::new(answer)))
                     .or(moved)
             }
+            Call::RenameLead(asked) => {
+                let mut answer = volee_proto::work::Answer::default();
+                let moved = self.changed(|snapshot, _| {
+                    answer = work::rename_lead(snapshot, &asked);
+                });
+                self.reply(Reply::LeadRenamed(asked, Box::new(answer)))
+                    .or(moved)
+            }
             Call::Ignore(_) | Call::Restore(_) => {
                 self.done("ignore", "Projects are not ignored in the demo.".to_owned())
             }

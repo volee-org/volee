@@ -144,6 +144,8 @@ pub enum Call {
     Act(Box<volee_proto::work::ActParams>),
     /// Give a mission another name.
     Rename(Box<volee_proto::work::RenameParams>),
+    /// Give a lead another name.
+    RenameLead(Box<volee_proto::work::LeadRenameParams>),
 }
 
 /// A text on its way, given back if it is refused.
@@ -228,6 +230,11 @@ pub enum Reply {
     /// What came of another name for a mission, with that name.
     Renamed(
         Box<volee_proto::work::RenameParams>,
+        Box<volee_proto::work::Answer>,
+    ),
+    /// What came of another name for a lead, with that name.
+    LeadRenamed(
+        Box<volee_proto::work::LeadRenameParams>,
         Box<volee_proto::work::Answer>,
     ),
     /// A call failed.
@@ -2000,6 +2007,7 @@ impl App {
             Reply::Settings(settings) => self.act.settings = settings,
             Reply::Changed(asked, answer) => return self.change_answered(&asked, *answer),
             Reply::Renamed(asked, answer) => self.name_answered(&asked, *answer),
+            Reply::LeadRenamed(asked, answer) => self.lead_name_answered(&asked, *answer),
             Reply::Failed(why) => {
                 self.act.busy = None;
                 self.acted_on_nothing();

@@ -1001,11 +1001,17 @@ impl App {
                 .any(|a| self.own_status(a).waits_for_you())
     }
 
+    /// What an agent is called on every screen: the name the person gave it
+    /// since, else the one it was launched with, else the start of its id.
     pub(crate) fn name(agent: &UiAgent) -> String {
-        agent
-            .name
-            .clone()
-            .unwrap_or_else(|| agent.session_id.chars().take(8).collect())
+        let called = agent.called().map(str::to_owned);
+        called.unwrap_or_else(|| agent.session_id.chars().take(8).collect())
+    }
+
+    /// The selected lead, which `space a n` gives another name.
+    pub(crate) fn lead_to_name(&self) -> Option<&UiAgent> {
+        let agent = self.selected_agent()?;
+        (agent.place == Place::Lead).then_some(agent)
     }
 
     /// Keeps a listed agent selected as the filter is typed: the one that has
@@ -1019,7 +1025,12 @@ impl App {
         let mut listed = self.urgent();
         let tabs = crate::tabs::Tabs::of(self);
         listed.retain(|a| tabs.has(self, a));
-        let named = |a: &&&UiAgent| Self::name(a).to_lowercase() == wanted;
+        // By the name it has now, or by one it had: each still means it.
+        let named = |a: &&&UiAgent| {
+            let names = [Self::name(a)].into_iter().chain(a.name.clone());
+            let mut names = names.chain(a.before.iter().cloned());
+            names.any(|name| name.to_lowercase() == wanted)
+        };
         let kept = self.selected_agent().is_some_and(|a| self.shown(a));
         let next = listed
             .iter()
@@ -1789,6 +1800,11 @@ impl App {
             Act::Again => self.open_again(),
             Act::CloseMission => return self.close_key(),
             Act::Rename => {
+                if let Some(lead) = self.lead_to_name() {
+                    let session = lead.session_id.clone();
+                    self.ask_lead_name(&session);
+                    return None;
+                }
                 let mission = self.selected_mission()?.to_owned();
                 self.ask_name(&mission);
             }

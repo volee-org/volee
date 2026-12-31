@@ -224,8 +224,8 @@ const AGENTS: &[Entry] = &[
     ),
     go(
         'n',
-        "name mission",
-        "another name; its branch keeps the old one",
+        "another name",
+        "for its mission, or for a lead",
         Act::Rename,
     ),
     go(

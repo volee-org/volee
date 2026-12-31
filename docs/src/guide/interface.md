@@ -546,7 +546,7 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space a u` | Unlink it: back to *on its own* |
 | `space a h` | Send now the [reports volee holds](#reports-that-ask-nothing) for the selected agent |
 | `space a t` | Tell it the role that waits, now |
-| `space a n` | [Give the mission another name](#another-name-for-a-mission) |
+| `space a n` | [Give the mission another name](#another-name-for-a-mission), or [the selected lead](#another-name-for-a-lead) |
 | `space a c` | [Close the mission](#closing-a-mission) of the selected agent |
 | `space a z` | Put away what is over: [every mission that is to close](#the-missions-that-are-over), or [work nobody took](#work-nobody-took) |
 | `space a k` | [End the selected agent](#ending-an-agent) |
@@ -1178,6 +1178,22 @@ missions under it; its coordinator and its workers may not. A closed mission is 
 command. The Journal says who did it
 ([ADR 0068](../adr/0068-a-mission-has-another-name.md)).
 
+## Another name for a lead
+
+A lead is named when it is launched, often `lead`, and a second one makes that name say
+little. Select it and press `space a n`, or press `↵` on the line `name` of [its
+settings](#the-settings-of-an-agent) (`S`): type the new name (the same letters as for a
+mission, up to 40), then `↵`. Its tab, the rail, its card and Messages say it at once.
+
+Nothing else moves: its session, its role, its missions and its messages stay, and its
+tab keeps its place. The name it was launched with, and any it had in between, still
+find it, in a command and in the filter (`/`). A name another lead has or had is refused,
+with the reason: "a lead is called billing already: choose another name". What you typed
+is kept in a window until you close it.
+
+Only you give a lead another name: an agent that asks is refused. From a terminal, it is
+`volee rename <lead> <new name>`.
+
 ## A mission that grows
 
 A mission often starts as one agent, with no coordinator: one worker under a lead, or
@@ -1396,10 +1412,11 @@ then, and that no turn ran with it yet; `(for all)` that it follows the settings
 `unknown` that nothing says it. `←` and `→` choose, and nothing changes before `↵`. If they
 could not be read, the window says why and `r` reads them again.
 
-On the coordinator of a mission, the window has one more line above the settings: `name`,
-the name of its mission. `↑` from the model reaches it, and `↵` there opens the field of
-[another name for a mission](#another-name-for-a-mission), the same as `space a n`. A
-name is no setting: it stops nobody and starts nobody.
+On a lead and on the coordinator of a mission, the window has one more line above the
+settings: `name`, the name of the lead, or of the mission of the coordinator. `↑` from the
+model reaches it, and `↵` there opens the field of [another name for a lead](#another-name-for-a-lead)
+or [for a mission](#another-name-for-a-mission), the same as `space a n`. A name is no
+setting: it stops nobody and starts nobody.
 
 Claude Code takes these settings when a session starts, so volee stops the agent and
 starts it again on its conversation, a few seconds later. The window says beforehand:

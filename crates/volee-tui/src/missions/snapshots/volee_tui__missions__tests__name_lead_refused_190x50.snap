@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/missions/tests.rs
+expression: shown
+---
+ VOLEE   ✓ 1 finished                                                                                                                                                 3 at work · 4 missions
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead ═══════════════════════════════ ○ idle · 5 min ═╗                                             ┃
+│▸  ◆ lead                     ○ │┃                                             ║ missions 4  workers 2                                        ║                                             ┃
+│                                │┃                                             ║ shop                                                         ║                                             ┃
+│ ▾ MISSIONS ─────────────────── │┃                                             ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                             ┃
+│   ▣ checkout-slow     2 next ● │┃                                             ║ Opus 5.5                                                     ║                                             ┃
+│   ▣ volee 0.25.1      1 next ● │┃                                             ╚═ + zoom · S settings · o detail · ↵ open ════════════════════╝                                             ┃
+│   ▣ login-times       3 next ○ │┃                                                                             ┃                                                                            ┃
+│   ▣ search-cart              ● │┃                                                                             ┃                                                                            ┃
+│                                │┃                                                                             ┃                                                                            ┃
+│                                │┃                                                                             ┃                                                                            ┃
+│                                │┃                                                                             ┃                                                                            ┃
+│                                │┃                                       ┌─ ▣ checkout-slow ──── ● working ─┐  ┃  ┌─ ▣ search-cart ────── ● working ─┐   ╭─ box ───────── ○ idle · 3 min ─╮ ┃
+│                                │┃                                       │ Why is the checkout slow?        │┈┈┃┈┈│ Search inside the cart           │┈•┈│ shop-web                       │ ┃
+│                                │┃                                       │ +36 −8 ↑1                        │  ┃  │ 2 doing                          │ ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
+│                                │┃                                       │ Edit: src/cart/query.rs          │  ┃  │ shop-api, shop-web               │ ┊ │ Opus 5.5                       │ ┃
+│                                │┃                                       │ 1 done · 1 doing · 2 next        │  ┃  └──────────────────────────────────┘ ┊ ╰────────────────────────────────╯ ┃
+│                                │┃                                       │ shop-api                         │  ┃                                       ┊                                    ┃
+│                                │┃                                       │ ctx ▰▰▰▱▱▱▱▱ 38%                 │  ┃                                       ┊                                    ┃
+│                                │┃            ╔═ name lead ══════════════════════════════════════════════════════════════════════════════════╗         ┊                                    ┃
+│                                │┃            ║                                                                                              ║         ┊                                    ┃
+│                                │┃            ║  a lead is called billing already: choose another name                                       ║         ┊                                    ┃
+│                                │┃            ║  What you wrote is kept here until you close it.                                             ║         ┊ ╭─ index ─── ● working · 20 min ─╮ ┃
+│                                │┃            ║  │ billing▏                                                                                  ║         •┈│ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
+│                                │┃            ║                                                                                              ║           │ Opus 5.5                       │ ┃
+│                                │┃            ║  esc close                                                                                   ║           ╰────────────────────────────────╯ ┃
+│                                │┃            ║                                                                                              ║                                              ┃
+│                                │┃            ╚══════════════════════════════════════════════════════════════════════════════════════════════╝                                              ┃
+│                                │┃                                       │ ctx ▰▰▰▱▱▱▱▱ 38%                 │  ┃                                                                            ┃
+│                                │┃                                       │ Opus 5.5                         │  ┃                                                                            ┃
+╰─ ? keys ───────────────────────╯┃                                       └──────────────────────────────────┘  ┃                                                                            ┃
+╭─ lead ─────────────────────────╮┃                                                                             ┃                                                                            ┃
+│ ○ idle · 5 min                 │┃                                                                             ┃                                                                            ┃
+│ repo     shop                  │┃                                                                             ┃                                                                            ┃
+│ branch   main                  │┃                                       ┌─ ▣ login-times ───── ✓ finished ─┐  ┃                                                                            ┃
+│ role     lead                  │┃                                       │ How long does a login last?      │┈┈┃                                                                            ┃
+│ model    Opus 5.5              │┃                                       │ 1 done · 3 next                  │                                                                               ┃
+│ ctx      38%                   │┃                                       │ shop-web                         │                                                                               ┃
+│ where    a terminal            │┃                                       │ ctx ▰▰▰▱▱▱▱▱ 38%                 │                                                                               ┃
+│                                │┃                                       │ Opus 5.5                         │                                                                               ┃
+│                                │┃                                       └──────────────────────────────────┘                                                                               ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+╰ ↵ open  S settings  o detail ──╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ KEPT   esc close

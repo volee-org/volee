@@ -393,3 +393,42 @@ fn a_word_typed_after_i_neither_acts_nor_leaves_the_demo() {
     }
     assert_eq!(demo.act.mode, Mode::None);
 }
+
+#[test]
+fn the_lead_of_the_demo_is_given_another_name_and_keeps_the_first() {
+    use volee_proto::ui::Place;
+    let mut machine = demo().snapshot.clone();
+    let lead = machine.agents.iter().find(|a| a.place == Place::Lead);
+    let lead = lead.expect("the demo has a lead");
+    let (session, first) = (lead.session_id.clone(), lead.name.clone().unwrap());
+    let ask = |name: &str| volee_proto::work::LeadRenameParams {
+        session_id: session.clone(),
+        name: name.to_owned(),
+        by: None,
+    };
+    let said = super::work::rename_lead(&mut machine, &ask("tower"));
+    assert!(said.ok, "{}", said.message);
+    assert_eq!(said.message, format!("renamed from {first} to tower"));
+    let lead = |machine: &volee_proto::ui::Snapshot| {
+        let mut agents = machine.agents.iter();
+        agents.find(|a| a.session_id == session).cloned().unwrap()
+    };
+    assert_eq!(lead(&machine).called(), Some("tower"));
+    assert_eq!(lead(&machine).name.as_deref(), Some(first.as_str()));
+    assert!(lead(&machine).is_called(&first));
+    // What cannot be a name is refused, and nothing moves.
+    assert!(!super::work::rename_lead(&mut machine, &ask("two words")).ok);
+    assert_eq!(lead(&machine).called(), Some("tower"));
+    // Its first name, typed again, takes the other one away: it still means it.
+    assert!(super::work::rename_lead(&mut machine, &ask(&first)).ok);
+    assert_eq!(lead(&machine).shown, None);
+    assert_eq!(lead(&machine).before, ["tower"]);
+    // Somebody that is no lead is not named this way.
+    let other = machine.agents.iter().find(|a| a.place != Place::Lead);
+    let other = volee_proto::work::LeadRenameParams {
+        session_id: other.unwrap().session_id.clone(),
+        name: "tower-2".to_owned(),
+        by: None,
+    };
+    assert!(!super::work::rename_lead(&mut machine, &other).ok);
+}

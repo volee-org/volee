@@ -36,6 +36,15 @@ const ANSWERS: [Answers; 3] = [Answers::General, Answers::Yes, Answers::No];
 const TODAY: u16 = 24;
 const THEN: u16 = 45;
 
+/// What the line `name` of the window names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Names {
+    /// The mission the agent coordinates.
+    Mission(String),
+    /// The agent itself, a lead.
+    Lead,
+}
+
 /// The settings of one agent on screen.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Window {
@@ -214,13 +223,19 @@ impl App {
         ))
     }
 
-    /// The mission whose name the window of `session` can change: the one it
-    /// coordinates, while it is open.
-    fn named_from(&self, session: &str) -> Option<&str> {
+    /// What the line `name` of the window of `session` names, and what it is
+    /// called now: a lead itself, or the mission a coordinator has, while it is
+    /// open. Nobody else has that line.
+    fn named_from(&self, session: &str) -> Option<(Names, String)> {
+        use volee_proto::ui::Place;
         let agent = self.agent(session)?;
+        if agent.place == Place::Lead {
+            return Some((Names::Lead, Self::name(agent)));
+        }
         let mission = agent.mission.as_deref()?;
-        let coordinates = agent.place == volee_proto::ui::Place::Mission;
-        (coordinates && self.card(mission).is_some()).then_some(mission)
+        let open = agent.place == Place::Mission && self.card(mission).is_some();
+        let called = || self.mission_called(mission).to_owned();
+        open.then(|| (Names::Mission(mission.to_owned()), called()))
     }
 
     /// The settings of the agent in front in its conversation, else of the one
@@ -252,7 +267,7 @@ impl App {
         code: KeyCode,
     ) -> Option<Effect> {
         window.said = None;
-        let named = self.named_from(&window.session).map(str::to_owned);
+        let named = self.named_from(&window.session).map(|(names, _)| names);
         // The mission was closed, or the agent is no coordinator any more.
         window.on_name &= named.is_some();
         let change = self.agent(&window.session).and_then(|a| a.change.clone());
@@ -284,9 +299,12 @@ impl App {
             KeyCode::Down | KeyCode::Char('j') => window.walk(true, named.is_some()),
             // The field of `space a n`, which says what a name may be.
             KeyCode::Enter if window.on_name => {
-                if let Some(mission) = named {
+                if let Some(names) = named {
                     self.overlay = None;
-                    self.ask_name(&mission);
+                    match names {
+                        Names::Mission(mission) => self.ask_name(&mission),
+                        Names::Lead => self.ask_lead_name(&window.session),
+                    }
                     return None;
                 }
             }
@@ -438,7 +456,8 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
     let foot = Rect::new(whole.x + 1, whole.y + 1, whole.width - 2, whole.height - 2);
     let close = "esc close";
     let named = app.named_from(&window.session);
-    let named = named.map(|mission| app.mission_called(mission));
+    let lead = matches!(named, Some((Names::Lead, _)));
+    let named = named.map(|(_, called)| called);
     let settled = window.off_a_name_that_is_gone(named.is_some());
     let window = settled.as_ref().unwrap_or(window);
     let tuning = match &window.read {
@@ -467,13 +486,16 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
     }
     let change = agent.and_then(|agent| agent.change.as_ref());
     let open = change.filter(|change| change.progress.open());
-    lines(&mut text, window, (tuning, agent), (open.is_none(), named));
+    let chooses = (open.is_none(), named.as_deref());
+    lines(&mut text, window, (tuning, agent), chooses);
     if open.is_none() {
         let field = window.field();
         let at = window.chosen[window.at];
         let at = at.or_else(|| tuning.setting(field).and_then(today));
         let word = at.map_or("", |at| choices(field)[at]);
-        let hint = if window.on_name {
+        let hint = if window.on_name && lead {
+            "name: what you and the commands call it. The old one still finds it.".to_owned()
+        } else if window.on_name {
             "name: what you and the commands call its mission. Its branch keeps the old one."
                 .to_owned()
         } else {

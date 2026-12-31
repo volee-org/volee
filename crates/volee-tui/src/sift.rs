@@ -132,6 +132,9 @@ impl App {
                 let wanted = word.to_lowercase();
                 [
                     Some(Self::name(agent)),
+                    // The names it had still find it.
+                    agent.name.clone(),
+                    Some(agent.before.join("\n")),
                     agent.repo.clone(),
                     agent.branch.clone(),
                     agent.former_lead.clone(),
