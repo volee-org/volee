@@ -245,10 +245,11 @@ def shown(bench, wanted=2):
     raise RuntimeError("no agent shows what it does:\n" + bench.screen())
 
 
-def load(binary, count, scene, work, calls=None, rest_for=REST, who=None):
+def load(binary, count, scene, work, calls=None, rest_for=REST, had_it=None):
     """Everything measured on `binary` with `count` agents, by the names of `MEASURES`. With
     `calls`, a dictionary, the programs its daemon started are counted too and left there:
-    `{"rest": {kind: times a second}, "work": ...}`.
+    `{"rest": {kind: times a second}, "work": ...}`. With `had_it`, a list, who had the machine in
+    each window is left there, for `who_had_it`.
 
     The work is the same for any binary: every agent does it, on the scene as it was opened, and
     nothing in it depends on what a binary shows. The time from a hook to the screen is taken
@@ -338,8 +339,8 @@ def load(binary, count, scene, work, calls=None, rest_for=REST, who=None):
         looks = [value for _, value in window.memory[place]]
         found[who + " memory end"] = statistics.median(looks[len(looks) // 2:])
         found[who + " memory slope"] = slope(window.memory[place])
-    if who is not None:
-        who.extend((name, one["others"]) + one["heaviest"]
+    if had_it is not None:
+        had_it.extend((name, one["others"]) + one["heaviest"]
                    for name, one in (("at rest", rest), ("at work", worked)))
     return found, max(rest["others"], worked["others"])
 
@@ -493,7 +494,7 @@ def quiet_load(binary, count, scene, work, say):
     who had the machine."""
     for again in (False, True):
         who = []
-        found, others = load(binary, count, scene, work, who=who)
+        found, others = load(binary, count, scene, work, had_it=who)
         if others <= OTHERS:
             return found
         say("  others used {:.0%} of the machine: {}".format(

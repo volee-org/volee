@@ -1,4 +1,6 @@
 """What `perf.py` concludes from invented measures. Starts nothing: `python3 journeys/perf_selftest.py`."""
+import ast
+import inspect
 import random
 import sys
 from unittest import mock
@@ -10,6 +12,20 @@ import perfkit
 
 # What every load was given: `compare` refuses turns that were not given the same.
 GIVEN = {"load hooks": 100, "load pictures": 4, "load bytes": 9000.0, "stored events": 120}
+
+
+def written_over(module):
+    """`(function, argument)` for each argument a function of `module` gives to a loop as its
+    variable: what the caller passed is lost from there on."""
+    found = []
+    for node in ast.walk(ast.parse(inspect.getsource(module))):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        given = {one.arg for one in node.args.args + node.args.kwonlyargs}
+        for loop in (one for one in ast.walk(node) if isinstance(one, ast.For)):
+            names = {one.id for one in ast.walk(loop.target) if isinstance(one, ast.Name)}
+            found.extend((node.name, name) for name in sorted(names & given))
+    return found
 
 
 def compared(loads, budget=perf.BUDGET, given=None):
@@ -71,6 +87,10 @@ def main():
              "pid, command):", "310.0 7 builder", "and as it ended:", "12.0 8 other"]),
         ("the heaviest programs of the machine are read, ten at most",
          0 < len(perfkit.heaviest()) <= 10),
+        # `load` is replaced in these checks: a loop that wrote over its argument `who` ended a
+        # real measure on an error that none of them saw.
+        ("no function of the measure writes over one of its arguments in a loop",
+         written_over(perf) + written_over(perfkit) == []),
     ]
     with mock.patch.object(perf, "load", lambda *_, **__: ({}, 0.9)):
         try:
