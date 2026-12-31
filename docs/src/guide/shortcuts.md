@@ -44,6 +44,8 @@ are what you type: `s` and `S` are two keys. `ctrl+d` is control and `d` togethe
 | `d` | On finished work, your diff tool | On finished work, the review window |
 | `D` | | In the review window, your own diff tool |
 | `space` | | In the review window, marks a file read |
+| `c` `C` | | In the review window, a remark on the line or the file, on the whole change |
+| `s` | | In the review window, sends the remarks as one fix request, and asks first |
 
 ## Everywhere
 
@@ -234,10 +236,20 @@ The change of a finished work, file by file. `?` there shows these keys.
 | `T` | Every file by its path, or the reading order |
 | `u` | Old and new side by side, or one column |
 | `space` | Mark the file read, until it changes; again takes the mark away |
+| `c` | A remark on this line; from the tree, on the file |
+| `C` | A remark on the whole change |
+| `s` | Send every remark as one fix request: it shows it and asks first |
 | `↵` | Show a folded file; load the rest of a long diff |
 | `D` | Your own diff tool, when one is installed. The review is there again when you quit it |
-| `?` | The keys of the review; any key closes them |
+| `?` | The keys of the review; any key closes them, and does nothing else |
 | `esc`, `q` | Close |
+
+A remark being written: every key is a letter, `⌫` erases, `↵` keeps the draft, `esc`
+goes back and the draft stays. `↵` on an empty text removes a remark that was there.
+
+Before the remarks are sent: `↑` `↓` or `1` to `3` choose (send them, add a word for the
+whole change first, not yet), `↵` does what is chosen, page down shows the rest of the
+request, `esc` not yet. Only `↵` on the first choice sends.
 
 Where no diff tool is named in `config.lua` and lazygit is installed, a small window
 asks which one: `↑` `↓` choose between volee and lazygit, `↵` opens, `esc` closes.
