@@ -104,8 +104,9 @@ In the tree, when several leads have a tab.
 
 ## The selected agent
 
-On the tree, on the list and on an open work. The same letters act on the selected agent
-from the Journal and History.
+On the tree, on the list and on an open work. Over the Journal these letters do nothing
+and say so: `esc` goes back to the agents. `O` alone opens there what the agent selected
+behind the list launched.
 
 | Key | What it does |
 | --- | --- |
@@ -208,7 +209,7 @@ The finished work, one line each.
 | Key | What it does |
 | --- | --- |
 | `↑` `↓`, `j` `k` | The next work, the one before |
-| `↵`, with nothing chosen | Read the change: [the review window](#the-review-window-on-d) |
+| `↵`, with nothing chosen | The changes: [the review window](#the-review-window-on-d) |
 | `d` | The same |
 | `1` to `9` | Choose what to do with it: merge it, read the change, ask for a correction, keep it for later, seen (put it away) |
 | `↵`, once chosen | Do it. The last line says what it does now. "Read the change" opens [the work](#an-open-work): its summary, files and commits |
@@ -330,7 +331,7 @@ While selecting:
 | `c` | History: take up what the mission left |
 | `esc`, `q` | Back to the tree |
 
-A line that is open: `↑` `↓` scroll, `g` `G` the ends, `ctrl+d` `ctrl+u` half a page,
+A digit chooses nothing in these lists. A line that is open: `↑` `↓` scroll, `g` `G` the ends, `ctrl+d` `ctrl+u` half a page,
 `y` copies the link (History), `esc`, `↵` or `q` back to the list. In Worktrees its
 letters act from there too.
 

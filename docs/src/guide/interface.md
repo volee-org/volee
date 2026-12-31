@@ -116,6 +116,8 @@ With no agent yet, the tree shows how volee fits together, and `space u d` opens
 
 ## Keys
 
+Every key of every window, by the place where it works: [every shortcut](shortcuts.md).
+
 Everywhere:
 
 | Key | Effect |
