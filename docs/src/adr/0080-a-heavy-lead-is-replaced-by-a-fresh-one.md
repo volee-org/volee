@@ -318,6 +318,12 @@ the handover and limited to what happened since. The fresh conversation stays, s
 readable. The key works as long as Claude Code keeps the old conversation; when it is
 gone, the line says so and the key leaves.
 
+Both conversations are listed with the name of the lead from then on. Since 0.33.0 that
+name means the one that has the role, the earlier conversation after the way back and the
+fresh one before it: a message to the lead by its name reaches it, and is no longer
+refused as a name of two sessions
+([0063](0063-an-agent-keeps-its-role-in-a-new-session.md), point 8).
+
 ### 6. A coordinator, a worker, and what is the lead's alone
 
 For every agent: the conditions are facts, the summary is built from what volee stores,

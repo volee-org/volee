@@ -125,9 +125,26 @@ pub fn display_name(agent: &UiAgent) -> String {
 /// The agents `who` means: of that id or that name (the one it has now, the one it
 /// was launched with, one the person gave it in between), else the ones whose
 /// session Claude Code calls so now, else the ones whose id starts so.
+///
+/// An agent that went on in another session keeps its name there, and the session
+/// it left is still listed under that name (ADR 0063): of several that `who`
+/// means, the ones another of them has the work of are left out, so the name means
+/// the session the role is in now. Two sessions of one name that are not proven to
+/// be one agent are both given, and the caller refuses to choose.
 #[must_use]
 pub fn agents_named<'a>(agents: &'a [UiAgent], who: &str) -> Vec<&'a UiAgent> {
-    let all = |is: &dyn Fn(&UiAgent) -> bool| agents.iter().filter(|a| is(a)).collect::<Vec<_>>();
+    let all = |is: &dyn Fn(&UiAgent) -> bool| {
+        let found: Vec<&UiAgent> = agents.iter().filter(|a| is(a)).collect();
+        let left = |a: &UiAgent| {
+            let had_by = |b: &&UiAgent| b.earlier.iter().any(|e| e.session == a.session_id);
+            found.iter().any(had_by)
+        };
+        found
+            .iter()
+            .copied()
+            .filter(|a| !left(a))
+            .collect::<Vec<_>>()
+    };
     let tries: [&dyn Fn(&UiAgent) -> bool; 3] = [
         &|a| a.session_id == who || a.is_called(who),
         &|a| a.session_name.as_deref() == Some(who),
@@ -391,6 +408,51 @@ mod tests {
         assert_eq!(
             each_named(&agents_named(&agents, "both")),
             "till (bbbbbbbb), docs (cccccccc)"
+        );
+    }
+
+    #[test]
+    fn a_name_two_sessions_have_means_the_one_the_agent_went_on_in() {
+        let earlier = |session: &str| crate::ui::Earlier {
+            session: session.to_owned(),
+            pid: None,
+        };
+        // The person went back from a fresh lead: the role is in the earlier
+        // conversation again, and the fresh one is stopped and still listed.
+        let back = UiAgent {
+            place: Place::Lead,
+            earlier: vec![earlier("ffffffff-1")],
+            ..agent("aaaaaaaa-1", "boss")
+        };
+        let fresh = UiAgent {
+            alive: false,
+            ..agent("ffffffff-1", "boss")
+        };
+        let agents = [
+            back,
+            fresh,
+            agent("cccccccc-1", "twin"),
+            agent("dddddddd-1", "twin"),
+        ];
+        let found = |who: &str| -> Vec<&str> {
+            let found = agents_named(&agents, who).into_iter();
+            found.map(|a| a.session_id.as_str()).collect()
+        };
+        assert_eq!(
+            found("boss"),
+            ["aaaaaaaa-1"],
+            "the one that has the role now"
+        );
+        assert_eq!(
+            found("ffffffff-1"),
+            ["ffffffff-1"],
+            "an id means its session"
+        );
+        assert_eq!(found("ffff"), ["ffffffff-1"]);
+        assert_eq!(
+            found("twin"),
+            ["cccccccc-1", "dddddddd-1"],
+            "nothing proves that two sessions are one agent: both, and nobody chooses"
         );
     }
 

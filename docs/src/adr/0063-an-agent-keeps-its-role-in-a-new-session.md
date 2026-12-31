@@ -1,7 +1,8 @@
 # 0063. An agent keeps its role when its conversation has a new session
 
 - Status: Accepted. Lifts a known limit of
-  [0019](0019-closing-a-mission.md) and [0030](0030-reports-to-the-parent.md).
+  [0019](0019-closing-a-mission.md) and [0030](0030-reports-to-the-parent.md). Amended in
+  0.33.0 (point 8): the name of an agent means the session it went on in.
 - Date: 2026-12-27
 
 ## Context
@@ -150,6 +151,14 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
    each agent, those of proven steps only, and ask for the same proofs before any signal.
    The terminal left by the left arrow is not ended: the refusal names its process, and the
    person quits it.
+8. **Its name means the session it went on in** (0.33.0). The session an agent left is
+   still listed, with the same name: `volee tell <name>` and every command that takes a name
+   found two sessions and refused to choose, though point 1 says where its messages go. Of
+   several listed sessions a name means, those another of them has the work of, by a proven
+   step, are left out (`volee_proto::mission::agents_named`, on `UiAgent.earlier`). An id, or
+   the start of one, still means its own session. Two sessions of one name that no step ties
+   stay a doubt: both are named and nobody chooses, as point 4 says, and so does a copy that
+   still runs, which is an agent of its own meanwhile.
 
 ## Consequences
 
