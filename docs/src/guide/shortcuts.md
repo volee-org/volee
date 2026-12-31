@@ -104,9 +104,9 @@ In the tree, when several leads have a tab.
 
 ## The selected agent
 
-On the tree, on the list and on an open work. Over the Journal these letters do nothing
-and say so: `esc` goes back to the agents. `O` alone opens there what the agent selected
-behind the list launched.
+On the tree, on the list and on an open work. Over the Journal and History these letters
+do nothing and say so: `esc` goes back to the agents. `O` alone opens there what the
+agent selected behind the list launched.
 
 | Key | What it does |
 | --- | --- |

@@ -184,7 +184,7 @@ impl Do {
     }
 
     /// Whether its key is a letter of the agent on screen, which the lists of
-    /// Journal and Worktrees do not take.
+    /// Journal, Worktrees and History do not take.
     fn needs_the_agent_in_front(self) -> bool {
         matches!(
             self,
@@ -617,11 +617,15 @@ impl App {
         }
     }
 
-    /// Whether the arrows and letters are those of Journal or Worktrees.
+    /// Whether the arrows and letters are those of Journal, Worktrees or
+    /// History: the list covers the agents, and a letter of an agent would act
+    /// on one the person does not see.
     pub(crate) fn on_a_list(&self) -> bool {
         self.zone == Zone::View
-            && (matches!(self.drawer(), Some(Drawer::Journal | Drawer::Worktrees))
-                || self.talking())
+            && (matches!(
+                self.drawer(),
+                Some(Drawer::Journal | Drawer::Worktrees | Drawer::History)
+            ) || self.talking())
             && self.open_work_of().is_none()
     }
 
@@ -1158,6 +1162,64 @@ mod tests {
         ("its version", Do::Number),
         ("close once out", Do::CloseReleased),
     ];
+
+    /// Over the Journal and over History the list covers the agents: a letter
+    /// of an agent merges, sets aside, opens or sends nothing there, on work
+    /// that is finished as on a wait volee guessed. It says how to get there.
+    #[test]
+    fn a_letter_of_an_agent_does_nothing_over_the_journal_nor_over_history() {
+        let guessed = "api-orders";
+        let waiting = || {
+            let mut next = snapshot();
+            let agent = next.agents.iter_mut().find(|a| a.session_id == guessed);
+            let agent = agent.unwrap();
+            agent.state = Some(volee_core::AgentState::Idle);
+            agent.waits_for_person = Some(volee_proto::ui::WaitsForPerson {
+                since: NOW - 60_000,
+                why: "your go to publish".to_owned(),
+                declared: false,
+            });
+            next.decisions.retain(|d| d.session_id != guessed);
+            next
+        };
+        let on = |session: &str, view: &str| {
+            let mut app = app(session);
+            app.take(waiting());
+            press(&mut app, view);
+            app.selected = Some(session.to_owned());
+            app.now += 2 * crate::act::GUARD_MS;
+            screen(&mut app);
+            app.now += 2 * crate::act::GUARD_MS;
+            app.note = None;
+            app
+        };
+        // In front of the agents, the same letters do act.
+        assert!(
+            press(&mut on(guessed, ""), "x").is_some(),
+            "x sets it aside"
+        );
+        assert!(press(&mut on("docs-api", ""), "d").is_some(), "d reads it");
+        assert!(press(&mut on("docs-api", ""), "m").is_some(), "m opens it");
+        for (view, name) in [("J", "Journal"), ("H", "History")] {
+            for session in [guessed, "docs-api"] {
+                for letter in "mxdrfweE".chars() {
+                    let mut app = on(session, view);
+                    let effect = press(&mut app, &letter.to_string());
+                    let place = format!("{letter} on {session} over {name}");
+                    assert!(effect.is_none(), "{place}: {effect:?}");
+                    assert!(matches!(app.act.mode, Mode::None), "{place}");
+                    let said = refusal(&app).unwrap_or_default();
+                    let sentence = format!("Not from the list of {name}");
+                    assert!(said.contains(&sentence), "{place}: {said}");
+                    assert_eq!(app.drawer().map(Drawer::name), Some(name), "{place}");
+                }
+                // `o` opens nothing either.
+                let mut app = on(session, view);
+                assert!(press(&mut app, "o").is_none(), "o over {name}");
+                assert!(matches!(app.act.mode, Mode::None), "o over {name}");
+            }
+        }
+    }
 
     #[test]
     fn a_label_on_screen_starts_with_a_key_of_its_action() {
