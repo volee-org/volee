@@ -89,6 +89,53 @@ impl Method for File {
     type Output = FileDiff;
 }
 
+/// How the note of a tree starts when the marks of its branch could not be
+/// read: an interface drops that note once a mark was kept, since the file
+/// was then moved out of the way.
+pub const MARKS_NOT_READ: &str = "marks not read: ";
+
+/// Parameters of [`MarkRead`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MarkParams {
+    /// The session id of the agent whose work is read.
+    pub session_id: String,
+    /// The path of the file, as the tree gives it.
+    pub path: String,
+    /// The two contents that were read, as the tree gives them: the mark
+    /// holds while the file still has both.
+    #[serde(default)]
+    pub contents: Contents,
+    /// Mark it read; `false` takes the mark away.
+    pub read: bool,
+}
+
+/// What came of [`MarkRead`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Marked {
+    /// The mark was kept, or taken away, as asked.
+    pub ok: bool,
+    /// How many files of the change are read now, among those that are not
+    /// folded: what [`Counts::read`] of its tree says.
+    #[serde(default)]
+    pub read: u32,
+    /// What the person should know: why it was refused, or where a file of
+    /// marks that could not be read was moved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+
+/// Marks a file of the change read, or takes that mark away (ADR 0086,
+/// point 4). Only the person: it is their reading. The marks are kept by
+/// repository and branch, on this machine, outside the database.
+#[derive(Debug, Clone, Copy)]
+pub struct MarkRead;
+
+impl Method for MarkRead {
+    const NAME: &'static str = "change.mark";
+    type Params = MarkParams;
+    type Output = Marked;
+}
+
 /// Parameters of [`TouchedParts`].
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PartsParams {
@@ -136,6 +183,7 @@ mod tests {
     #[test]
     fn the_methods_have_names_of_their_own() {
         assert_eq!(Tree::NAME, "change.tree");
+        assert_eq!(MarkRead::NAME, "change.mark");
         assert_eq!(File::NAME, "change.file");
         assert_eq!(TouchedParts::NAME, "change.parts");
     }

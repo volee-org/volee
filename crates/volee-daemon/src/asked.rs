@@ -46,6 +46,7 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         act::Merge::NAME => ToItsEnd("a merge"),
         act::Fix::NAME => ToItsEnd("a fix request"),
         act::SetRisk::NAME => ToItsEnd("the risk of a work"),
+        volee_proto::change::MarkRead::NAME => ToItsEnd("a file marked read"),
         act::ReviewRequest::NAME => ToItsEnd("a review"),
         letters::LettersSend::NAME => ToItsEnd("a message"),
         letters::LettersTakeBack::NAME => ToItsEnd("taking a message back"),

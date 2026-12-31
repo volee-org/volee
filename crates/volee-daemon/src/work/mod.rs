@@ -18,6 +18,8 @@
 
 pub(crate) mod change;
 pub(crate) mod diff;
+pub(crate) mod kept;
+pub(crate) mod marks;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;

@@ -112,6 +112,28 @@ What others do well, read in their pages on 2026-12-29:
   that the remark is answered.
 - A checked drawing has links that exist. It can still leave out the one that matters.
 - Marks and remarks live on one machine, for one person.
+- They are kept outside the database, one file per branch:
+  `reviews/<sixteen hexadecimal digits>.json` in volee's state directory, named by the
+  main checkout of the repository and the branch (never by a session: an agent that goes
+  on in another conversation finds the same reading). The daemon alone writes it, whole,
+  beside itself and then over the old one; the folder and its files are for the person
+  alone (modes 700 and 600). The database and its schema do not change with 0.33.0, so
+  going back to 0.32.0 needs nothing: an older volee never opens that folder. What a
+  newer volee wrote there and this one does not understand is kept and written back.
+- One branch keeps at most 4096 marks, a megabyte at the very most; a file above four
+  megabytes is not one volee wrote and is not read.
+- A file that cannot be read is never written over. The window opens without marks and
+  says where the file is; the first mark after that moves it beside itself, under a name
+  that ends with `.unreadable-<time>`, and says where it went. volee never removes it.
+- The file of a branch that is gone, or whose commits are all in its base, is removed
+  thirty days after it was last written (`KEPT_FOR` in
+  `crates/volee-daemon/src/work/kept.rs`), never while a remark in it was not sent, and
+  only on that proof, read from git right before. When the proof cannot be read (the
+  repository is not there, git does not answer) nothing is removed. volee looks for such
+  files once a day at most, when a mark is written. This is the upkeep of volee's own
+  state, and has no setting.
+- Only the person marks a file read, as only they send a fix request: the daemon refuses
+  an agent, and a caller it cannot tell from one.
 
 ## What volee leaves to others
 
@@ -126,7 +148,8 @@ remarks back to that agent.
 - volee draws a diff: a new part to keep, and the point of ADR 0012 that refused it is
   replaced. What is gained cannot be had from outside a tool.
 - One new command for agents (`volee remark`), one line in the fix request that names it.
-- The store keeps marks, remarks and the commit last read.
+- volee keeps marks, remarks and the commit last read, in a file per branch beside the
+  database (see Limits).
 - The person chose the screen with three columns on 2026-12-29, with side by side on a
   key, the diagram, and a file opened in their editor. This record stays Proposed until a change of a
   thousand files was read without a wait.

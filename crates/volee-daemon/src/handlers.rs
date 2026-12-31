@@ -188,6 +188,14 @@ pub(crate) async fn dispatch(
         volee_proto::change::File::NAME => respond(
             crate::work::change::file(shared, parse::<volee_proto::change::File>(params)?).await,
         ),
+        volee_proto::change::MarkRead::NAME => respond(
+            crate::work::marks::mark(
+                shared,
+                peer,
+                parse::<volee_proto::change::MarkRead>(params)?,
+            )
+            .await,
+        ),
         act::SetRisk::NAME => {
             respond(acts::set_risk(shared, peer, parse::<act::SetRisk>(params)?).await)
         }

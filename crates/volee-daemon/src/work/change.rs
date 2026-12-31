@@ -33,7 +33,16 @@ pub(crate) async fn tree(
     params: TreeParams,
 ) -> Result<ChangeTree, DaemonError> {
     let target = target(shared, &params.session_id).await?;
-    blocking(move || read_tree(&GitCli::new(), &target, &params)).await?
+    let marks = super::marks::place(shared, &target);
+    blocking(move || {
+        let mut tree = read_tree(&GitCli::new(), &target, &params)?;
+        // What the person marked read is kept beside the database (ADR 0086).
+        if let Some(marks) = &marks {
+            super::marks::read_into(marks, &mut tree);
+        }
+        Ok(tree)
+    })
+    .await?
 }
 
 /// `change.file`.
@@ -88,7 +97,7 @@ fn unread(error: &GitError) -> DaemonError {
     }
 }
 
-fn read_tree(
+pub(super) fn read_tree(
     git: &GitCli,
     target: &Target,
     params: &TreeParams,
