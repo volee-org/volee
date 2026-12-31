@@ -379,6 +379,8 @@ impl App {
         if self.drawer().is_some() {
             return;
         }
+        // Before the zoom: the tab of the selection is the one shown.
+        self.settle_tab();
         while let Some(on) = self.zoom.on.last() {
             let there = self.agent(on).is_some_and(|a| self.stands(a));
             if there

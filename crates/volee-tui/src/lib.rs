@@ -70,6 +70,7 @@ mod settings;
 pub mod setup;
 mod sift;
 pub mod stale;
+mod tabs;
 mod talk;
 mod teach;
 pub mod terminal;

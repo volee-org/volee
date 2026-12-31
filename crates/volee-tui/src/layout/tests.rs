@@ -143,7 +143,7 @@ fn sessions_on_their_own_are_side_by_side() {
 }
 
 #[test]
-fn every_lead_is_there_with_its_missions_one_under_the_other() {
+fn every_lead_has_its_tab_with_its_missions_and_nobody_of_another() {
     let mut machine = big();
     let mut others = big().agents;
     for agent in &mut others {
@@ -152,21 +152,21 @@ fn every_lead_is_there_with_its_missions_one_under_the_other() {
         agent.parent = agent.parent.as_ref().map(|id| format!("blog-{id}"));
     }
     machine.agents.extend(others);
-    for selected in ["lead-shop", "blog-lead-shop", "index"] {
+    // Who is selected, the lead whose tab that shows, and the other one.
+    let cases = [
+        ("lead-shop", "lead-shop", "blog-lead-shop"),
+        ("blog-lead-shop", "blog-lead-shop", "lead-shop"),
+        ("index", "lead-shop", "blog-lead-shop"),
+    ];
+    for (selected, shown, hidden) in cases {
         let app = on(selected, machine.clone());
         for width in [36, 70, 250] {
             let plan = lines(&app, width);
-            sound(&plan, width, everybody(&app));
-            let rows = |lead: &str| {
-                let lead = app.agent(lead).unwrap();
-                let team = tree::subtree(&app, lead).into_iter();
-                let rows = team.map(|a| plan.find(&a.session_id).unwrap().y);
-                rows.collect::<Vec<_>>()
-            };
-            let (first, second) = (rows("blog-lead-shop"), rows("lead-shop"));
-            // A blank line between the two, and nobody of the one in the other.
-            assert_eq!(first.iter().max().unwrap() + 2, second[0], "{width}");
-            assert!(second.iter().all(|y| *y >= second[0]));
+            let team = |lead: &str| tree::subtree(&app, app.agent(lead).unwrap());
+            let on_a_line = |agent: &&UiAgent| plan.find(&agent.session_id).is_some();
+            sound(&plan, width, team(shown).len());
+            assert!(team(shown).iter().all(on_a_line), "{selected} {width}");
+            assert!(!team(hidden).iter().any(on_a_line), "{selected} {width}");
         }
     }
 }

@@ -119,7 +119,7 @@ impl App {
         self.passes_by(agent, &self.filter)
     }
 
-    fn passes_by(&self, agent: &UiAgent, filter: &Filter) -> bool {
+    pub(crate) fn passes_by(&self, agent: &UiAgent, filter: &Filter) -> bool {
         match filter {
             Filter::All => true,
             Filter::Waits => self.own_status(agent).waits_for_you(),
@@ -432,7 +432,8 @@ pub(crate) fn border(app: &mut App, buffer: &mut Buffer, area: Rect) {
     chips.push(key_chip('v'));
     let shapes = chips.len();
     for filter in Filter::FIXED {
-        let count = app.count_of(&filter);
+        // Of the tab shown, when the tree has tabs.
+        let count = app.count_under_the_tab(&filter);
         let on = app.filter == filter;
         if filter == Filter::Opinion && count == 0 && !on {
             continue;

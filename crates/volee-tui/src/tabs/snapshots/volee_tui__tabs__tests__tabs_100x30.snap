@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/tabs/tests.rs
+expression: "screen(&mut app, 100, 30)"
+---
+ VOLEE   ◉ 1 waits for you  invoice-pdf
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 3  waits for you 0  at work 2  finished 0  / ━━━━┓
+│ ▾ LEADS ──────────────── │┃ 1  lead  ●2   2  billing  ◉1   3  on their own  ●1                   ┃
+│   ◆ lead               ○ │┃   ╔═ ◆ LEAD lead ══════════════════════════════ ○ idle · 30 min ═╗   ┃
+│   ◆ billing            ◉ │┃   ║ missions 0  workers 2                                        ║   ┃
+│                          │┃   ║ shop                                                         ║   ┃
+│ ▾ ON THEIR OWN ───────── │┃   ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║   ┃
+│   ○ notes              ○ │┃   ║ Opus 5.5                                                     ║   ┃
+│   ● search-spike       ● │┃   ╚══════════════════════════════════════════════════════════════╝   ┃
+│                          │┃                                   ┃                                  ┃
+│                          │┃                                   ┃                                  ┃
+│                          │┃                                   ┃  ┏━ refunds-api ━━━ ● working ━┓ ┃
+│                          │┃                                   ┃┈┈┃ refunds-api                 ┃ ┃
+│                          │┃                                   ┃  ┃ ctx ▰▰▰▱▱▱▱▱ 38%            ┃ ┃
+╰─ ? keys ─────────────────╯┃                                   ┃  ┃ Opus 5.5                    ┃ ┃
+╭─ refunds-api ────────────╮┃                                   ┃  ┗━ + zoom · S settings ━━━━━━━┛ ┃
+│ ● working · 4 min        │┃                                   ┃                                  ┃
+│ repo     shop            │┃                                   ┃                                  ┃
+│ branch   refunds-api     │┃                                   ┃  ╭─ refunds-web ─── ● working ─╮ ┃
+│ role     worker          │┃                                   ┃┈┈│ refunds-web                 │ ┃
+│ model    Opus 5.5        │┃                                      │ ctx ▰▰▰▱▱▱▱▱ 38%            │ ┃
+│ ctx      38%             │┃                                      │ Opus 5.5                    │ ┃
+│ where    a terminal      │┃                                      ╰─────────────────────────────╯ ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+╰ ↵ open  S settings ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   ↵ open  ] lead  v list  │ M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

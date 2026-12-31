@@ -84,6 +84,8 @@ pub(crate) enum Do {
     Again,
     /// `S`: the settings of the selected agent.
     Tune,
+    /// `]` and `[`: the tab of the next lead, of the one before.
+    Tab,
     /// Give a mission another name.
     Rename,
     CloseMission,
@@ -452,6 +454,20 @@ impl App {
                     return no("There is no agent to filter yet.");
                 }
                 Ok(())
+            }
+            Do::Tab => {
+                if !self.uncovered(Shape::Tree) {
+                    return no("The tabs are those of the tree: v goes there.");
+                }
+                if crate::act::draw::takes_view(self) {
+                    return no("esc goes back to the tree first.");
+                }
+                if self.has_tabs() {
+                    return Ok(());
+                }
+                no(
+                    "] and [ go from a lead to the next: the tree has a tab per lead from two leads on.",
+                )
             }
             Do::Sort => match (self.shape, self.drawer()) {
                 (Shape::Tree, _) => no("Only the list sorts: v turns the tree into it."),
@@ -883,6 +899,7 @@ mod tests {
         ('w', &["w Write", "w write"], Do::Write),
         ('x', &["x not waiting"], Do::NotWaiting),
         ('S', &["S settings"], Do::Tune),
+        (']', &["] lead"], Do::Tab),
         (
             'o',
             &[

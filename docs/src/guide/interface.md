@@ -122,6 +122,8 @@ Everywhere:
 | `g`, `G` | First, last |
 | `v` | The tree as a list, and back |
 | `s` | In the list, [another order](#all-as-a-list): most urgent first, latest first, by name |
+| `]`, `[` | In the tree, [the tab of the next lead](#one-tab-per-lead), of the one before |
+| `1` to `9` | In the tree, the tab of that number. In Messages and the lists, the line of that number |
 | `n`, `N` | The next, the previous agent that waits for you, then those that would like your opinion, then what is to read: from the tree, the list or a window. In a conversation read only, `n` opens what waits elsewhere |
 | `M`, `J`, `W`, `H` | [The windows](#the-three-windows) |
 | `tab`, `shift+tab` | The rail, then the tree; under 100 columns, open or close the rail panel |
@@ -312,6 +314,49 @@ on. With [`NO_COLOR`](https://no-color.org) set, the title is reversed, the keys
 are bold and the screen behind is faint.
 
 The decision is [ADR 0060](../adr/0060-one-frame-for-every-window.md).
+
+## One tab per lead
+
+With two leads or more, the tree shows one lead at a time. The first line inside its frame is a row
+of tabs: one per lead, in the order you launched them, then `on their own` for the missions and the
+sessions that have no lead. With one lead, or none, there is no row and the tree shows everybody.
+
+```text
+ 1  lead · ⠧ 3 at work   2  billing · ◉ 1 waits · invoice-pdf   3  on their own · ○ at rest
+```
+
+A tab says its number, the name of the lead, and the one thing that matters most under it: who
+waits for you (in red, with the first that asks), else finished work to read, else how many are at
+work, else that they rest. The tab shown is a block of the colour of the frame.
+
+| Key | Effect |
+| --- | --- |
+| `]`, `[` | The next tab, the one before. It turns around at the ends |
+| `1` to `9` | Straight to the tab of that number |
+| A click on a tab | Shows it |
+
+The tab shown is always the one of the selected agent. So a click in the rail, an arrow of the
+rail, or closing the request `n` took you to, shows the tab of that agent. Coming back to a tab
+finds who was selected there.
+
+What a tab changes, and what it does not:
+
+- It hides agents, nothing else. The view you chose stays: the cards or the overview. A zoom is on
+  one agent and has no row: from a zoom, `]` goes back to the cards, on the next tab. The list (`v`)
+  has no tabs and lists everybody.
+- The top line, the rail, Messages and the bottom line still speak of everybody. The counts on the
+  frame of the tree (`all 3  waits for you 0`) are those of the tab shown.
+- A tab never moves: its number stays the same. The rail lists its leads in the same order.
+- A filter never changes the tab. When it shows nobody under the tab shown, the tree says how many
+  it shows under the others: "The filter shows nobody under lead: 2 under billing." When it shows
+  some here and more elsewhere, the frame says so: `3 more outside this tab · v lists all`.
+- When the lead of the tab shown ends, or its tab closes, the next one is shown and the selection
+  goes there.
+
+When the row has no room, it says less, the whole row at once: first not who asks, then a sign and a
+number (`◉1`, `⠧3`), then the other names cut (`mobi…`), then `own`. After that the tabs farthest
+from the one shown go behind a count at the end of the row (`+3 ›`, which a click or `]` reaches).
+The tab shown and a tab where somebody waits are never cut and never left out.
 
 ## Closer, or the whole tree
 

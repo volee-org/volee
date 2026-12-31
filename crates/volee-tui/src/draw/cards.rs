@@ -41,6 +41,20 @@ fn title(app: &App) -> String {
     }
 }
 
+/// Draws one tab per lead on the first line of `inside`, when the tree has
+/// tabs, and returns the room the tree has under them. A zoom is on one agent,
+/// and says which in its title: it has no row.
+fn under_the_tabs(app: &mut App, buffer: &mut Buffer, inside: Rect, level: Level) -> Rect {
+    let tabs = level != Level::Zoom && crate::tabs::draw(app, buffer, inside);
+    let rows = u16::from(tabs);
+    app.zoom.area.height -= rows;
+    Rect {
+        y: inside.y + rows,
+        height: inside.height - rows,
+        ..inside
+    }
+}
+
 pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let frame = if app.zone == Zone::View {
         Frame::Focused
@@ -60,6 +74,7 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     if inside.width < 10 || inside.height < 2 {
         return;
     }
+    let inside = under_the_tabs(app, buffer, inside, level);
     let out = match level {
         Level::Cards => cards(app, buffer, inside),
         Level::Zoom if app.sheet().is_some() => match app.draw_sheet(buffer, inside) {
@@ -79,6 +94,19 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
             ..inside
         };
         nobody(app, buffer, under);
+    } else if let Some(said) = app.nobody_under_the_tab() {
+        let width = usize::from(inside.width.saturating_sub(6));
+        let lines = super::windows::wrap(&said, width);
+        for (y, line) in (inside.y + 1..inside.bottom()).zip(&lines) {
+            put(
+                buffer,
+                inside.x + 3,
+                y,
+                inside.width - 4,
+                line,
+                fg(theme::DIM),
+            );
+        }
     }
     // Who the filter shows and is not here comes first, else the ended sessions `.`
     // would show, in full then in fewer words. What an agent launched and is over
@@ -95,6 +123,8 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
         (_, more, _) => {
             let here = match tree::group(app) {
                 Some(_) => "this group",
+                // Under the tab of another lead, or left by a closed mission.
+                None if app.has_tabs() => "this tab",
                 None => "the tree",
             };
             Some((

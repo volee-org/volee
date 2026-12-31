@@ -1551,12 +1551,31 @@ fn led_by_two(missions: usize) -> Snapshot {
     machine
 }
 
+/// Two leads at the top have a tab each. One lead under the other shares its
+/// trunk: there the lineage of the selected agent says whose mission is whose.
+fn one_lead_under_the_other(missions: usize) -> Snapshot {
+    let mut machine = led_by_two(missions);
+    let other = machine.agents.iter_mut().find(|a| a.session_id == "other");
+    other.unwrap().parent = Some("lead".to_owned());
+    machine
+}
+
+#[test]
+fn two_leads_at_the_top_never_share_the_trunk() {
+    for (selected, away) in [("lead", "other"), ("other", "lead"), ("hand-01-0", "lead")] {
+        let mut app = on(selected, led_by_two(3));
+        draws(&mut app, (200, 56));
+        assert!(card(&app, selected).is_some(), "{selected}");
+        assert_eq!(card(&app, away), None, "{away}, {selected} is selected");
+    }
+}
+
 #[test]
 fn under_two_leads_the_lineage_of_the_selected_one_is_lit_and_nobody_moves() {
     use super::coat::bright;
     let size = (200, 56);
     let drawn = |selected: &str| {
-        let mut app = on(selected, led_by_two(3));
+        let mut app = on(selected, one_lead_under_the_other(3));
         let buffer = draws(&mut app, size);
         let places: Vec<_> = ids(&app).iter().map(|id| card(&app, id)).collect();
         (app, buffer, places)

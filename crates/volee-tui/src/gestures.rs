@@ -43,6 +43,9 @@ pub(crate) const LINK: Key = Key::Char('L');
 pub(crate) const SETTINGS: Key = Key::Char(',');
 /// Opens the settings of the selected agent, in a window of its own.
 pub(crate) const TUNE: Key = Key::Char('S');
+/// Shows the tab of the next lead in the tree, and of the one before.
+pub(crate) const NEXT_TAB: Key = Key::Char(']');
+pub(crate) const TAB_BEFORE: Key = Key::Char('[');
 /// Shows every key.
 pub(crate) const HELP: Key = Key::Char('?');
 

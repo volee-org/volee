@@ -566,6 +566,8 @@ pub struct App {
     pub sound: crate::chime::Setup,
     /// The settings asked of the daemon.
     pub(crate) changing: crate::settings::Changing,
+    /// The tab of the tree that is shown, when there are several leads.
+    pub(crate) tabs: Box<crate::tabs::Kept>,
 }
 
 /// Who runs where, on which branch, and what git says of it.
@@ -726,6 +728,13 @@ impl App {
     /// one takes it, of those `around` it first.
     fn keep_a_selection(&mut self, around: &[String]) {
         if self.selected_agent().is_some_and(|a| self.stands(a)) {
+            return;
+        }
+        // A filter that shows nobody under the tab shown leaves that tab shown:
+        // the tree says which ones have somebody.
+        if self.selected_agent().is_some_and(|a| self.listed(a))
+            && self.nobody_under_the_tab().is_some()
+        {
             return;
         }
         // The heading of a section, while the keys are in the rail.
@@ -1006,7 +1015,10 @@ impl App {
             crate::sift::Filter::Word(word) => word.to_lowercase(),
             _ => String::new(),
         };
-        let listed = self.urgent();
+        // Under the tab shown: a filter never changes the tab.
+        let mut listed = self.urgent();
+        let tabs = crate::tabs::Tabs::of(self);
+        listed.retain(|a| tabs.has(self, a));
         let named = |a: &&&UiAgent| Self::name(a).to_lowercase() == wanted;
         let kept = self.selected_agent().is_some_and(|a| self.shown(a));
         let next = listed
@@ -1388,7 +1400,12 @@ impl App {
             .iter()
             .filter(|a| self.section_of(a) == Some(section) && self.stands(a))
             .collect();
-        agents.sort_by_key(|a| (Self::name(a), a.session_id.clone()));
+        if section == Section::Leads {
+            // As they were launched: the order of their tabs.
+            agents.sort_by_cached_key(|a| crate::tabs::as_launched(a));
+        } else {
+            agents.sort_by_key(|a| (Self::name(a), a.session_id.clone()));
+        }
         agents
     }
 
@@ -2355,7 +2372,17 @@ impl App {
                 Ok(()) => self.overlay = Some(Overlay::Card),
                 Err(why) => self.say(why),
             },
+            // The tab of that number, in the tree that has tabs.
+            KeyCode::Char(digit @ '1'..='9') if self.uncovered(Shape::Tree) && self.has_tabs() => {
+                self.number_tab(digit.to_digit(10).map_or(0, |n| n as usize));
+            }
             KeyCode::Char('0'..='9') => self.say(DIGIT.to_owned()),
+            code if crate::gestures::NEXT_TAB.is(code) || crate::gestures::TAB_BEFORE.is(code) => {
+                match self.can_press(Do::Tab) {
+                    Ok(()) => self.step_tab(crate::gestures::NEXT_TAB.is(code)),
+                    Err(why) => self.say(why),
+                }
+            }
             KeyCode::Char('v') if self.drawer().is_none() => self.turn_over(),
             KeyCode::Up | KeyCode::Char('k') => self.arrow(KeyCode::Up),
             KeyCode::Down | KeyCode::Char('j') => self.arrow(KeyCode::Down),

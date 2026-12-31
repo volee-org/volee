@@ -129,6 +129,8 @@ pub(crate) enum Press {
     Row(usize),
     /// The sign of a row of the list that folds.
     Fold(String),
+    /// A tab of the tree, by the session of its lead.
+    Tab(String),
     /// Closes the drawer.
     Close,
     /// Nothing: what is there takes the click from what is under it.
@@ -349,6 +351,10 @@ impl App {
             Press::Drawer(drawer) => self.toggle_drawer(drawer),
             Press::Sift(filter) => {
                 self.toggle_sift(filter);
+                None
+            }
+            Press::Tab(id) => {
+                self.show_tab(&id);
                 None
             }
             Press::Names(named) => {

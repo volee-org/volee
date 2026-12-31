@@ -388,6 +388,11 @@ fn hints(app: &App) -> [Vec<Hint>; 3] {
         if app.can_press(Do::View).is_ok() {
             here.push(Hint::new("↵", "open", Press::Key(KeyCode::Enter)));
         }
+        // Only where the tree has a tab per lead.
+        if app.can(Do::Tab).is_ok() {
+            let next = crate::gestures::NEXT_TAB.label();
+            here.push(Hint::new(&next, "lead", key(']')));
+        }
         let other = match app.shape {
             Shape::Tree => "list",
             Shape::List => "tree",

@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/tabs/tests.rs
+expression: "screen(&mut app, 100, 30)"
+---
+ VOLEE   ◉ 1 waits for you  invoice-pdf
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 2  waits for you 0  at work 1  finished 0  / ━━━━┓
+│ ▾ LEADS ──────────────── │┃ 1  lead  ●2   2  billing  ◉1   3  on their own  ●1                   ┃
+│   ◆ lead               ○ │┃  ┏╍ notes ╍╍╍╍ ○ idle · 2 min ╍┓     ╭╌ search-spike ╌╌ ● working ╌╮ ┃
+│   ◆ billing            ◉ │┃  ╏ notes                       ╏     ╎ search-spike                ╎ ┃
+│                          │┃  ╏ ctx ▰▰▰▱▱▱▱▱ 38%            ╏     ╎ ctx ▰▰▰▱▱▱▱▱ 38%            ╎ ┃
+│ ▾ ON THEIR OWN ───────── │┃  ╏ Opus 5.5                    ╏     ╎ Opus 5.5                    ╎ ┃
+│▸  ○ notes              ○ │┃  ┗╍ + zoom · S settings ╍╍╍╍╍╍╍┛     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯ ┃
+│   ● search-spike       ● │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+╰─ ? keys ─────────────────╯┃                                                                      ┃
+╭─ notes ──────────────────╮┃                                                                      ┃
+│ ○ idle · 2 min           │┃                                                                      ┃
+│ repo     lab             │┃                                                                      ┃
+│ branch   notes           │┃                                                                      ┃
+│ role     on its own · n… │┃                                                                      ┃
+│ started  outside volee   │┃                                                                      ┃
+│ lead     none · L gives… │┃                                                                      ┃
+│ model    Opus 5.5        │┃                                                                      ┃
+│ ctx      38%             │┃                                                                      ┃
+│ where    a terminal      │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+╰ ↵ open  S settings ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   ↵ open  ] lead  v list  │ M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

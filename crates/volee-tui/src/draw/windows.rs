@@ -507,7 +507,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  s            the list: most urgent, latest, by name",
+            "  s  ] [ 1-9   sort the list; tree: next lead, one before, tab N",
             text,
         ),
         (
