@@ -142,7 +142,7 @@ it cannot be read, the screen shows what git and the hooks know.
 
 | Key | Effect |
 | --- | --- |
-| `d` | The diff, in a [popup](interface.md#the-diff) |
+| `d` | [Read the change](#reading-the-change), as a pull request is read |
 | `r` | Ask for the AI review |
 | `f` | Write a fix request |
 | `m`, then `y` | Merge: on the open work `m` asks at once; from a Messages line the first `m` opens the work (and says so), the next one asks |
@@ -150,6 +150,78 @@ it cannot be read, the screen shows what git and the hooks know.
 | `e`, `E` | Open the selected file, or the whole worktree, in your editor |
 | `↵` | View the agent |
 | `j` `k`, `esc` | Move, scroll; close |
+
+### Reading the change
+
+`d` on finished work opens the **review**: the files of the change on the left, the
+diff of one file beside them, drawn by volee. It opens at once and says what it waits
+for; the daemon reads the commits of the branch against its base, and nothing else.
+Files that are edited and not committed are not in the change, and the first line
+says how many there are.
+
+```text
+╔═ Review ══ refunds · shop · feat/refunds → main · 1 commit · +2673 −62 ══════════════════════════════════ esc close ═╗
+║ 10 files to read · 1 folded · 1 file edited and not committed: not in this change                                    ║
+║───────────────────────────────────────┬──────────────────────────────────────────────────────────────────────────────║
+║ FILES  in reading order · T plain tree│ M packages/payments/src/gateway.ts   +14 −4     file 8 of 10 · change 1 of 4 ║
+║                                       │                                                                              ║
+║    A create_refund.test.ts        +84 │ @@ -3,7 +3,17 @@ export class PaymentGateway {                               ║
+║                                       │   3   3                                                                      ║
+║ INTERFACES AND DATA · 2               │   4   4     async capture(orderId: string, amount: Money): Promise<Capture> {║
+║  ▾ packages/api/                      │   5   5       const order = await this.orders.find(orderId);                 ║
+║    M openapi.yaml            +2401 −1 │▌  6     −     return this.client.capture(order.paymentId, amount);           ║
+║  ▾ packages/db/migrations/            │       6 +     const capture = await this.client.capture(order.paymentId, amo…║
+║    A 0042_refunds.sql             +31 │       7 +     await this.ledger.record("capture", order.id, amount);         ║
+║                                       │       8 +     return capture;                                                ║
+║ CODE · 6                              │       9 +   }                                                                ║
+║  ▾ packages/api/src/orders/           │      10 +                                                                    ║
+║    D legacy_refund.ts             −57 │      11 +   async refund(orderId: string, amount: Money): Promise<Refund> {  ║
+║  ▾ packages/api/src/refunds/          │      12 +     const order = await this.orders.find(orderId);                 ║
+║    A policy.ts                    +41 │      13 +     if (amount.cents > order.captured.cents) {                     ║
+║    A service.ts                   +96 │      14 +       throw new RefundTooLarge(order.id, amount);                  ║
+║  ▾ packages/api/src/                  │      15 +     }                                                              ║
+║    M routes.ts                     +1 │      16 +     return this.client.refund(order.paymentId, amount);            ║
+║  ▾ packages/payments/src/             │   7  17     }                                                                ║
+║▌   M gateway.ts                +14 −4 │   8  18                                                                      ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW   tab next file   ] [ next, previous change   t tree   T plain tree   ? keys   esc close
+```
+
+The files come in the order a change is best read in: the tests first, then the
+interfaces and the data, the code, the documentation and the configuration. Lock files
+and generated files are folded at the end, one line each, and are not on the way of
+`tab`; `↵` on one shows its diff all the same. `T` gives every file by its path instead,
+and comes back. The decision is
+[ADR 0086](../adr/0086-the-work-is-read-as-a-pull-request.md).
+
+| Key | Effect |
+| --- | --- |
+| `tab`, `shift+tab` | The next file that is read, the one before |
+| `]` `[` | The next change, the one before; at the end of a file it goes on in the next |
+| `j` `k`, the arrows, page up and down, `g` `G` | Move in the diff |
+| `t` | The tree: `j` `k` choose a file, `↵` opens it, `←` `→` fold and unfold a folder, `t` comes back |
+| `T` | Every file by its path, or the reading order |
+| `u` | The old and the new side by side, the words that changed marked; `u` again for one column |
+| `↵` | Show a folded file, load the rest of a long diff, ask again for what was not read |
+| `D` | Your own [diff tool](interface.md#the-diff), in its popup; the review is there again when you quit it. Not shown when none is installed |
+| `?` | The keys |
+| `esc`, `q` | Close |
+
+The wheel moves the column it is over. A click on a file shows it, a click on a line
+puts the cursor there, and a click on `esc close` closes.
+
+The window follows the width of the screen. From 120 columns the tree stays beside the
+diff; under it the diff is alone, and `t` shows the tree in its place. Side by side
+needs 160 columns: under that `u` changes nothing and says `too narrow for two columns`,
+with both numbers. From 160 columns the closing words of the agent, what it left open
+and its commits are written at the right, and they give their place to the second
+column.
+
+Added and removed lines have their sign, `+` and `−`, as well as their color, and the
+words that changed are bold: the diff reads the same on a screen with no color.
+
+On an agent still at work, `d` opens your diff tool as before: what it did is not
+committed yet, so there is no change to read.
 
 ### The proof
 

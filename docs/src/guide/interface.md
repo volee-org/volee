@@ -1010,7 +1010,12 @@ The decision is [ADR 0040](../adr/0040-requests-over-the-live-view.md).
 
 ## The diff
 
-`d` opens the diff in a popup over volee, with or without a multiplexer: about
+On finished work, `d` opens the [review](decisions.md#reading-the-change): the
+change read as a pull request, drawn by volee. Your own diff tool is on `D`
+there. Everywhere else (an agent still at work, a worktree) `d` opens that tool
+directly, as described here.
+
+It opens in a popup over volee, with or without a multiplexer: about
 nine tenths of the screen, all of it on a small one. When
 [lazygit](https://github.com/jesseduffield/lazygit) is installed, volee asks
 which one to open, and the one opened last comes first:
