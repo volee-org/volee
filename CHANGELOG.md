@@ -17,7 +17,7 @@ Upgrading:
 - **Restart the daemon, then quit and run volee again in every window**: `volee daemon stop && volee daemon start`. Your agents keep running. An open window says `STALE` until you do.
 - **`config.lua` has no new key.**
 - **The marks and the remarks of a review are kept beside the database**: one small file per branch in `reviews` of volee's state directory, for you alone to read (the folder and its files are closed to other accounts). A file is removed thirty days after it was last written, once its branch is gone or merged, and never while it holds a remark you did not send.
-- **volee costs less while your agents work**: measured against 0.31.0 with the interface open, all agents at work. The daemon and the programs it runs (git, ps and the like) take together 49 ms of processor per second against 103 with 4 agents, 146 against 336 with 16, and 317 against 525 with 40: 40% to 57% less than 0.31.0, where 0.32.0 took up to twice what 0.31.0 did. The interface costs what it did in 0.31.0. No delay on the screen is worse. What it asks in return: a file edited by hand in the folder of an agent at rest, and not added to git, shows up to ten seconds later. A commit, a checkout, a file added and a merge are seen at once, as before.
+- **volee costs less while your agents work**: measured against 0.31.0 with the interface open, all agents at work. The daemon and the programs it runs (git, ps and the like) take together 49 ms of processor per second against 103 with 4 agents, 146 against 336 with 16, and 317 against 525 with 40: 40% to 57% less than 0.31.0, where 0.32.0 took up to twice what 0.31.0 did. The interface costs what it did in 0.31.0. No delay on the screen was measured worse: the median from a hook to the screen is 105 ms against 106 with 4 agents, 107 against 90 with 16, inside what two runs of one binary differ by, and 58 against 69 with 40. What it asks in return: a file edited by hand in the folder of an agent at rest, and not added to git, shows up to ten seconds later. A commit, a checkout, a file added and a merge are seen at once, as before.
 
 ### What changed in your hands
 
@@ -57,6 +57,7 @@ Upgrading:
 - **daemon**: Tell no lead that an agent is gone when its launch was given up: it could start again what had just been given up
 - **tui**: Make every label of a key say what the key does there. No key changes; labels, sentences and the help do, and the help gains keys that acted and were missing. Right after a sudden change of the screen, `R` and `H` open their window as `M`, `J` and `W` do
 - **tui**: In History, as in the Journal, a letter of an agent no longer acts on an agent you do not see: it says to go back to the agents first
+- **daemon**: Say the real reason when your yes to resume an agent does not start it: it runs already, or git is still being read for it and you try again in a moment. volee no longer says `it has nothing left to do` of an agent it still proposes to resume. Nothing was lost before either: the agent stayed in the list and `A` resumed it; the sentence was wrong
 
 ### Known defects
 
@@ -68,6 +69,20 @@ Upgrading:
 - **A daemon that stops while a launch is being given up leaves its worktree listed in Worktrees**, with no word that it was left. Nothing in it is removed.
 - **The memory of the daemon still rises a little**: about 10 bytes an event (0.0107 MB for a thousand events, measured over 200000 events), under the bound this version was held to (0.02).
 - **The seven journeys that open panes in Rex were not played by the release gate**: they run outside the fence that protects your own Claude Code. Since 0.32.0 no file of the adapters of the multiplexers nor of the live view changed.
+- **`volee answer <name>` and `volee tell <name>` are refused when two different agents bear that name** and nothing ties them, for example a worker of today and one of a closed mission that ended long ago. The refusal lists both with their short ids: the same command with the start of the id goes through. What this version repairs is the name of one agent that went on in another conversation.
+- **A lead whose question you closed with `esc`, then moved to the background, may not keep its role.** When you close the question of a lead with `esc` and then send its conversation to the background (the left arrow), Claude Code may hand the conversation to a program that was ready. volee then cannot prove that the new session is the same agent, since a turn you cut has no end to compare, and in doubt it moves no role: the session in the background is shown as nobody's, the old one is still shown as the lead, and what is under it stays under the old one. Nothing is started and nothing is lost, and volee does not say it on the screen yet. It does not happen when you answer the question, or let the lead end its turn before the left arrow. To give the role back by hand, take the ids of the two sessions from `volee ls` (their first 8 characters are enough; both bear the same name, so give the ids, not the name) and run, in this order, with the last line once per mission that was under the old session:
+
+  ```sh
+  volee link <new session> lead
+  volee link <old session> alone
+  volee link <coordinator> mission <name of the mission> --lead <new session>
+  ```
+
+  The new session is then the lead, the old one is on its own, and the coordinator and its workers are under the new one; a report that waited for the lead is delivered to the new one at its next turn, where it is also told its role. Nothing is typed in any session and nobody is stopped or started. The order matters: between the second and the third command the mission has no lead, and is shown under `Without a lead`.
+- **Still as in 0.32.0**, and not looked at again in this version: the code that makes each of them did not change.
+  - On a small screen (80x24), in the page good practice, the last sentence of two rows is cut, with a `…` that says so: the row of the work that is left and the row of the coordinator. Widen the window, or run `volee practice`.
+  - The line of History still says `not proven to be in its base` for a worktree that was kept for another reason. Worktrees says the true reason.
+  - An advice can come one to two minutes late when nothing moves on the screen.
 
 ## [0.32.0] - 2026-12-30
 
