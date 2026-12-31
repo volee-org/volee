@@ -103,9 +103,14 @@ the next, a digit chooses what to do with it, and `↵` with nothing chosen open
 [its change](#reading-the-change). `o` on a finished agent, in the tree or the list, opens
 its work over To review: `esc` comes back to its line there.
 
-Its heading is **Finished · nobody waits for an answer**. Each line says why it is there (`2 commits are not in main`, or that the agent said
-what came of an action), and the request beside it says what you can do: merge it, read the
-change, ask for a correction, keep it for later, or say that you saw it.
+Its heading is **Finished · nobody waits for an answer**. Each line says, under the name of
+the agent, the size of its change and the proof of its check (`+32 −5 · 2 files · tested on
+this result`); where the list is narrow the files leave first, then the long words (`+32 −5
+· tested`), and the proof is said only when volee knows it. Work that only said what came of
+an action says that instead. The request beside it says how many commits are not in its
+base, and what you can do: merge it, read the change, ask for a correction, keep it for
+later, or say that you saw it. `m` on a line opens the work first; the next `m` asks, then
+merges.
 
 **Seen** puts it away: it leaves this list and every count (the top line, the tree, the list,
 the birds), and nothing is sent to anybody. Its worktree stays in

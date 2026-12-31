@@ -8,6 +8,7 @@ names the key of the other. In To review the arrows go from one work to the next
 nothing chosen opens the review window on the change, a digit then `↵` keeps a work for later
 or puts it away, and `n` goes back to who waits. `o` on a finished agent opens its work over
 To review, `K` is the key of the risk there, and `R` leaves an open work for To review.
+Each line of the list says the size of its change, and `m` opens the work before it asks.
 Nothing is merged: main is read in git at the end.
 
     python3 journeys/to_review.py
@@ -155,6 +156,24 @@ def run(j):
     time.sleep(1)
     ui.keys("Escape")
     j.require("esc comes back to the same line of To review",
+              j.wait(lambda: C.window(ui) == "To review" and here() == first, 15), ui.screen())
+
+    # ---- the line of a work says its size; m opens the work first, and merges nothing -------
+    def sized():
+        """The size a line of the list gives: what stands before the bar that parts the window."""
+        found = [re.search(r"(\+\d+ −\d+[^│║]*)│", line) for line in ui.screen().split("\n")]
+        return [f.group(1).strip() for f in found if f and "commit" not in f.group(1)]
+
+    j.check("each line of the list says the size of its change, and no count of commits",
+            j.wait(lambda: len(sized()) == 2, 10), ui.screen())
+    ui.show("To review: the size of each work on its line")
+    j.check("the bottom of the window names m", ui.sees("m merge"), ui.screen()[-600:])
+    ui.keys("m")
+    j.require("m opens the work first, and says that the next one asks",
+              ui.sees("press m again", timeout=15), ui.screen())
+    time.sleep(1)
+    ui.keys("Escape")
+    j.require("esc comes back to its line of To review, nothing asked and nothing merged",
               j.wait(lambda: C.window(ui) == "To review" and here() == first, 15), ui.screen())
 
     # ---- n: back to who waits ---------------------------------------------------------------

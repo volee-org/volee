@@ -10,10 +10,10 @@ expression: "screen(&mut app, 100, 30)"
 ║   FINISHED · 2                      │    ^>     docs-api · worker of checkout                    ║
 ║   nobody waits for an answer        │    DA     ✓ has finished · 26 min                          ║
 ║  ▌  ^>   ✓ docs-api         26 min  │           +40 −0 · 2 files · 1 commit                      ║
-║  ▌  DA   1 commit is not in main    │                                                            ║
+║  ▌  DA   +40 −0 · 2 files           │                                                            ║
 ║                                     │ Finished, nobody waits for an answer: 1 commit is not in   ║
 ║     ^>   ✓ pay-worker       26 min  │ main. Merge it, ask for a correction, keep it for later,   ║
-║     PW   1 commit is not in main    │ or say you saw it.                                         ║
+║     PW   +40 −0 · 2 files           │ or say you saw it.                                         ║
 ║                                     │                                                            ║
 ║                                     │    1 Merge it                                              ║
 ║                                     │    2 Read the change                                       ║
@@ -30,5 +30,5 @@ expression: "screen(&mut app, 100, 30)"
 ║                                     │                                                            ║
 ║                                     │                                                            ║
 ║                                     │ This just came: read it first.                             ║
-╚═ 1-5 choose   ↑↓ next work   ↵ changes   i write   d changes   o its conversation ═══════════════╝
+╚═ 1-5 choose   ↑↓ next work   ↵ changes   m merge   i write   d changes   o its conversation ═════╝
  TO REVIEW   esc back to the tree  │ M Messages 1  J Journal  W Worktrees  H History  │ ? keys

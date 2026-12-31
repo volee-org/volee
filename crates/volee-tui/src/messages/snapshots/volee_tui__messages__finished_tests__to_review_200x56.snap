@@ -15,10 +15,10 @@ expression: "screen(&mut app, size)"
 │                     ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                     ┃
 │                     ║   FINISHED · 2 · nobody waits for an answer   │    ^>     absent-birds · worker of birds-nests                                                           ║                     ┃
 │                     ║  ▌  ^>   ✓ absent-birds                  6 h  │    AB     ✓ has finished · 6 h                                                                           ║                     ┃
-│                     ║  ▌  AB   1 commit is not in main              │           +32 −5 · 2 files · 1 commit                                                                    ║                     ┃
+│                     ║  ▌  AB   +32 −5 · 2 files                     │           +32 −5 · 2 files · 1 commit                                                                    ║                     ┃
 │                     ║                                               │                                                                                                          ║                     ┃
 │                     ║     ^>   ✓ take-over                     9 d  │ Finished, nobody waits for an answer: 1 commit is not in main. Merge it, ask for a correction, keep it   ║                     ┃
-│                     ║     TO   1 commit is not in main              │ for later, or say you saw it.                                                                            ║ ━━━ ◉ permission ━┓ ┃
+│                     ║     TO   +128 −0 · 1 file                     │ for later, or say you saw it.                                                                            ║ ━━━ ◉ permission ━┓ ┃
 │                     ║                                               │                                                                                                          ║                   ┃ ┃
 │                     ║                                               │    1 Merge it                                                                                            ║-25-0              ┃ ┃
 │                     ║                                               │      Its work opens first: there, m asks, then merges into main.                                         ║                   ┃ ┃
@@ -49,7 +49,7 @@ expression: "screen(&mut app, size)"
 │ repo     volee      ║                                               │                                                                                                          ║                     ┃
 │ branch   actions-dae║                                               │                                                                                                          ║                     ┃
 │ mission  volee-0-25-║                                               │ ↵ opens its changes, as d does. A digit chooses what to do with it.                                      ║                     ┃
-│ role     worker     ╚═ 1-5 choose   ↑↓ next work   ↵ changes   i write   d changes   o its conversation ═══════════════════════════════════════════════════════════════════════╝                     ┃
+│ role     worker     ╚═ 1-5 choose   ↑↓ next work   ↵ changes   m merge   i write   d changes   o its conversation ═════════════════════════════════════════════════════════════╝                     ┃
 │ model    Opus 5.5              │┃                                                                                                                                                                    ┃
 │ ctx      38%                   │┃                                                                                                                                                                    ┃
 │ where    a terminal            │┃                                                                                                                                                                    ┃

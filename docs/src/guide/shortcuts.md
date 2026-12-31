@@ -204,7 +204,8 @@ A conversation (after `↵` there):
 
 ## To review, on R
 
-The finished work, one line each.
+The finished work, one line each: its name, how long it has been there, and under it the
+size of its change and the proof of its check.
 
 | Key | What it does |
 | --- | --- |
@@ -213,7 +214,8 @@ The finished work, one line each.
 | `d` | The same |
 | `1` to `9` | Choose what to do with it: merge it, read the change, ask for a correction, keep it for later, seen (put it away) |
 | `↵`, once chosen | Do it. The last line says what it does now. "Read the change" opens [the work](#an-open-work): its summary, files and commits |
-| `m` `f` `r` | Merge, ask for a fix, ask for the AI review |
+| `m` | Merge: the first `m` opens the work, the next one asks |
+| `f` `r` | Ask for a fix, ask for the AI review |
 | `o` | Its conversation |
 | `c` | The context |
 | `x` | It does not wait for me |

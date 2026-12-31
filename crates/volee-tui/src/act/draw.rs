@@ -69,7 +69,7 @@ pub(crate) fn blank(lines: &mut Vec<Line>) {
 
 /// The colour of what volee says of a proof: green only for what the check
 /// passed on, red for a check that failed, and a doubt is never green.
-fn proof_color(key: &str) -> theme::Role {
+pub(crate) fn proof_color(key: &str) -> theme::Role {
     match key {
         "tested" => theme::GREEN,
         "failed" => theme::RED,

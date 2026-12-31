@@ -284,3 +284,131 @@ fn a_held_report_is_one_quiet_line_that_counts_for_nothing() {
         insta::assert_snapshot!(format!("held_report_{}x{}", size.0, size.1), shown);
     }
 }
+
+/// The night, with what the daemon says of the check of each finished work.
+fn proven() -> Snapshot {
+    let mut snapshot = night();
+    let says = [
+        (
+            DONE,
+            "tested",
+            "tested on this result: cargo test, 12 min ago",
+        ),
+        (OTHER, "changed", "changed since the test: 2 files"),
+    ];
+    for (session, key, words) in says {
+        let agent = snapshot.agents.iter_mut().find(|a| a.session_id == session);
+        agent.unwrap().proof = Some(volee_proto::act::ProofView {
+            key: key.to_owned(),
+            says: words.to_owned(),
+        });
+    }
+    snapshot
+}
+
+#[test]
+fn the_line_of_a_work_says_its_size_and_the_proof_of_its_check() {
+    for size in SIZES {
+        let mut app = on(proven());
+        let shown = screen(&mut app, size);
+        let (width, height) = size;
+        insta::assert_snapshot!(format!("to_review_proof_{width}x{height}"), shown);
+        // The work on screen says both whole, beside its name.
+        let whole = "+32 −5 · 2 files · 1 commit · tested on this result";
+        assert!(shown.contains(whole), "{size:?}: {shown}");
+        if size.0 < 90 {
+            continue;
+        }
+        // In the list each line has its size, and its proof in the words
+        // that fit: never the count of commits, which the request says.
+        let lines: Vec<&str> = shown.lines().collect();
+        let under = |name: &str| {
+            let at = lines
+                .iter()
+                .position(|line| line.contains(&format!("✓ {name}")));
+            // Inside the window, left of the line that parts it in two.
+            let inside = lines[at.unwrap() + 1].split('║').nth(1).unwrap();
+            inside.split('│').next().unwrap().to_owned()
+        };
+        let (done, other) = (under(DONE), under(OTHER));
+        assert!(done.contains("+32 −5"), "{size:?}: {done}");
+        assert!(done.contains("tested"), "{size:?}: {done}");
+        assert!(other.contains("changed"), "{size:?}: {other}");
+        // Its branch moved since the check: it does not read as tested.
+        assert!(!other.contains("tested"), "{size:?}: {other}");
+        assert!(!done.contains("commit"), "{size:?}: {done}");
+        if size.0 >= 200 {
+            // The files left first: the proof keeps its agreed words.
+            assert!(done.contains("+32 −5 · tested on this result"), "{done}");
+            assert!(other.contains("changed since the test"), "{other}");
+        }
+    }
+    // A daemon that says nothing of the check: the size alone, and no word.
+    let mut app = on(night());
+    let shown = screen(&mut app, USUAL);
+    assert!(shown.contains("+32 −5 · 2 files · 1 commit  "), "{shown}");
+    assert!(
+        !shown.contains("tested") && !shown.contains("unknown"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn m_on_a_line_of_to_review_opens_the_work_and_asks_before_it_merges() {
+    let mut app = on(night());
+    let shown = screen(&mut app, USUAL);
+    assert!(shown.contains("m merge"), "{shown}");
+    // The first `m` only opens the work, and says what the next one does.
+    let effect = key(&mut app, KeyCode::Char('m'));
+    assert_eq!(effect, Some(Effect::Call(Call::Work(DONE.to_owned()))));
+    assert!(matches!(&app.act.mode, crate::act::Mode::Work(on) if on == DONE));
+    let said = app.note.clone().unwrap_or_default();
+    assert!(said.contains("press m again"), "{said}");
+    // The next one reads the work again, for the confirmation: nothing merges.
+    later(&mut app, 1_000);
+    let effect = key(&mut app, KeyCode::Char('m'));
+    assert_eq!(effect, Some(Effect::Call(Call::MergeRead(DONE.to_owned()))));
+}
+
+/// The line reads the proof the daemon gives (`UiAgent.proof`) and adds
+/// nothing to it: work whose branch moved since the check, whose check failed
+/// or was never seen is never said tested.
+#[test]
+fn only_what_the_daemon_says_tested_reads_as_tested() {
+    let says = [
+        ("changed", "changed since the test: 1 file differs"),
+        ("failed", "the test failed: it ended with 1"),
+        ("never", "never tested"),
+        ("unknown", "not known: the check was not seen whole"),
+    ];
+    for (key, words) in says {
+        let proof = volee_proto::act::ProofView {
+            key: key.to_owned(),
+            says: words.to_owned(),
+        };
+        let mut snapshot = night();
+        let agent = snapshot.agents.iter_mut().find(|a| a.session_id == DONE);
+        agent.unwrap().proof = Some(proof.clone());
+        for size in SIZES {
+            let mut app = on(snapshot.clone());
+            let shown = screen(&mut app, size);
+            assert!(!shown.contains("tested on this result"), "{key} {size:?}");
+            // Its own words, whole beside the work on screen.
+            let whole = format!("1 commit · {}", proof.word());
+            assert!(shown.contains(&whole), "{key} {size:?}: {shown}");
+            if size.0 < 90 {
+                continue;
+            }
+            let short = format!("+32 −5 · {}", proof.short());
+            let long = format!("+32 −5 · {}", proof.word());
+            let files = format!("+32 −5 · 2 files · {}", proof.word());
+            let on_the_line = [short, long, files];
+            assert!(
+                on_the_line
+                    .iter()
+                    .any(|way| shown.contains(&format!("{way} "))),
+                "{key} {size:?}: {shown}"
+            );
+        }
+    }
+}

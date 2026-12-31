@@ -444,6 +444,10 @@ impl App {
             } else if review && item.kind == Kind::ToRead {
                 key(0, "↵ changes");
             }
+            // The first `m` opens the work, the next one asks: as from choice 1.
+            if review && item.delta.is_some() && self.can_press(crate::can::Do::Merge).is_ok() {
+                key(3, "m merge");
+            }
             if item.tabs.len() > 1 {
                 key(4, "h l questions");
             }

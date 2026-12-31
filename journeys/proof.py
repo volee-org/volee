@@ -3,12 +3,15 @@
 The repository declares its check. Three real haiku workers, each in a worktree of its own:
 one runs the check and commits what it ran on, one changes a file after the check, one never
 runs it. volee, which runs nothing, says `tested on this result`, `changed since the test`
-and `never tested`: in the window of finished work, above the merge key and in `volee ls`.
+and `never tested`: in the window of finished work, above the merge key, in `volee ls`, and
+on the line of each work in To review, at three sizes.
 Proved by the stored hook events and by git, never by what an agent says.
 
     python3 journeys/proof.py
 """
 import json
+import re
+import time
 
 import common as C
 import journey as J
@@ -114,6 +117,33 @@ def run(j):
     j.check("To review counts the three finished works", ui.sees("3 to review", timeout=30),
             ui.screen())
     ui.show("To review, three finished works")
+
+    # The line of each work says its size and its proof; narrower, the words get shorter and
+    # the proof stays. At 80 columns the list is one line: the work on screen says both whole.
+    def lines():
+        found = [re.search(r"(\+\d+ −\d+[^│║]*)│", line) for line in ui.screen().split("\n")]
+        return [f.group(1).strip() for f in found if f and "commit" not in f.group(1)]
+
+    def kinds():
+        def kind(line):
+            if "never tested" in line or "untested" in line:
+                return "never"
+            return "changed" if "changed" in line else "tested" if "tested" in line else "none"
+        return sorted(kind(line) for line in lines())
+
+    for cols, rows in ((200, 56), (100, 30)):
+        j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows))
+        j.check("{}x{}: each of the three lines says its size and its own proof".format(cols, rows),
+                j.wait(lambda: kinds() == ["changed", "never", "tested"], 15),
+                "\n".join(lines()) + "\n" + ui.screen())
+        ui.show("To review at {}x{}: size and proof on each line".format(cols, rows))
+    j.tmux("resize-window", "-t", ui.window, "-x", "80", "-y", "24")
+    whole = r"\+\d+ −\d+ · 1 file · 1 commit · (tested on this result|changed since|never tested)"
+    j.check("80x24: the work on screen says its size and its proof whole",
+            j.wait(lambda: re.search(whole, ui.screen()), 15), ui.screen())
+    ui.show("To review at 80x24")
+    j.tmux("resize-window", "-t", ui.window, "-x", "200", "-y", "56")
+    time.sleep(1)
     C.back(ui)
     j.check("q quits", C.quits(ui))
 
