@@ -1044,6 +1044,25 @@ sys.exit(status)
 """
 
 
+def check_logs(root):
+    """A failed journey says the end of the daemon's log only when a log was asked for."""
+    logs = os.path.join(tempfile.mkdtemp(dir=root), "logs")
+    os.makedirs(logs)
+    J.write_text(os.path.join(logs, "interface.log"), "drawn\n")
+    J.write_text(os.path.join(logs, "daemon.log"), "".join("line {}\n".format(n) for n in range(300)))
+    plain, asked = [], []
+    J.show_logs(plain.append, os.path.dirname(logs), "at the first failure", False)
+    J.show_logs(asked.append, os.path.dirname(logs), "at the first failure", True)
+    check("with no log asked for, a failure says the interface's log and not the daemon's",
+          len(plain) == 1 and "the end of the interface log\ndrawn" in plain[0], plain)
+    check("with a log asked for, it says the end of the daemon's too, its last lines only",
+          len(asked) == 2 and asked[0] == plain[0] and "the end of the daemon log" in asked[1]
+          and "line 299" in asked[1] and "line 100\n" in asked[1] and "line 99\n" not in asked[1], asked)
+    silent = []
+    J.show_logs(silent.append, root, "at the first failure", True)
+    check("and nothing where no log was written", silent == [], silent)
+
+
 def check_interruptions():
     """A run that is stopped cleans up all the same, and fails."""
     here = os.path.dirname(os.path.abspath(__file__))
@@ -1323,6 +1342,7 @@ def main():
     check_reports()
     check_home_closed(os.path.realpath(root))
     check_interruptions()
+    check_logs(os.path.realpath(root))
     check_parts(tempfile.mkdtemp(dir=root))
     check_fence_of_lanes(root)
     check_fence(os.path.realpath(root))

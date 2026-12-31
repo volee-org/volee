@@ -368,6 +368,19 @@ def check_sources(sources):
         raise ValueError("the person's own settings are never read (sources " + repr(sources) + ")")
 
 
+def show_logs(say, state_dir, when, daemon_too):
+    """Says the end of the interface's log, and of the daemon's when a log was asked for with
+    VOLEE_JOURNEY_LOG: the folder of a run goes with its journey, and what the daemon wrote there
+    of a refusal would go with it."""
+    for name, whose, last in [("interface.log", "interface", 60)] + (
+            [("daemon.log", "daemon", 200)] if daemon_too else []):
+        log = os.path.join(state_dir, "logs", name)
+        if os.path.exists(log):
+            with open(log, errors="replace") as handle:
+                say("----- {}: the end of the {} log\n{}".format(
+                    when, whose, "".join(handle.readlines()[-last:])))
+
+
 def clean_environment():
     """The environment of a shell that belongs to no agent, pane or volee."""
     env = {key: value for key, value in os.environ.items() if key in KEPT or key.startswith("LC_")}
@@ -1312,11 +1325,7 @@ class Journey:
                     pane.show("{}: {}".format(when, title))
             except Exception as error:  # a screen that cannot be read must not hide the failure
                 self.say("{}: {}: unreadable ({})".format(when, title, error))
-        log = os.path.join(self.state_dir, "logs", "interface.log")
-        if os.path.exists(log):
-            with open(log, errors="replace") as handle:
-                self.say("----- {}: the end of the interface log\n{}".format(
-                    when, "".join(handle.readlines()[-60:])))
+        show_logs(self.say, self.state_dir, when, bool(os.environ.get("VOLEE_JOURNEY_LOG")))
         self.show_daemon_state(when)
 
     def show_daemon_state(self, when):
