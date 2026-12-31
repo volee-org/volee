@@ -1,4 +1,4 @@
-//! A change read as a pull request is read (ADR 0084): the tree of the files
+//! A change read as a pull request is read (ADR 0086): the tree of the files
 //! an agent's branch changes and the diff of one of them. The types are those
 //! of [`volee_core::change`], which git fills and an interface draws.
 //!
@@ -106,7 +106,7 @@ pub struct PartsParams {
 
 /// The parts of the repository a change touches, the links they declare and
 /// the links the change adds or removes: facts from git and the manifests,
-/// for a drawing (ADR 0084, point 9).
+/// for a drawing (ADR 0086, point 9).
 #[derive(Debug, Clone, Copy)]
 pub struct TouchedParts;
 

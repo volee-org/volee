@@ -1,4 +1,4 @@
-//! A change read as a pull request is read (ADR 0084): the tree of the files
+//! A change read as a pull request is read (ADR 0086): the tree of the files
 //! between two commits, and the diff of one of them.
 //!
 //! The tree is one `git diff` (`--raw` and `--numstat` together): every file
@@ -1146,7 +1146,7 @@ mod tests {
         assert!(matches!(error, GitError::UnknownRevision { .. }), "{error}");
     }
 
-    /// The measure the limits of ADR 0084 are set from. Not a test: it
+    /// The measure the limits of ADR 0086 are set from. Not a test: it
     /// prints times, and is run by hand.
     ///
     /// `cargo test -p volee-git --release -- --ignored --nocapture measure`

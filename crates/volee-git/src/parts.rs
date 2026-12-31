@@ -1,4 +1,4 @@
-//! The parts a change touches (ADR 0084, point 9), read from git: what the
+//! The parts a change touches (ADR 0086, point 9), read from git: what the
 //! manifests of the repository declare at the two commits of the change.
 //!
 //! A part is a package: a `Cargo.toml` with a `[package]`, or a

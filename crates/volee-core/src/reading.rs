@@ -1,4 +1,4 @@
-//! The order a change is read in (ADR 0084, point 2): tests, then interfaces
+//! The order a change is read in (ADR 0086, point 2): tests, then interfaces
 //! and data, then code, documentation and configuration; lock files and
 //! generated files last, folded. A file is put in its group by fixed tables
 //! of names, which the person can change, and each rule says its reason.

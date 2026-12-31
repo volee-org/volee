@@ -1,5 +1,5 @@
 //! `volee review <agent>`: the change of an agent's branch as a pull request
-//! shows it (ADR 0084), from a shell. The tree of its files in reading order,
+//! shows it (ADR 0086), from a shell. The tree of its files in reading order,
 //! with its groups and its counts; with `--file`, the diff of one of them.
 //! It only reads: nothing is marked, sent or merged.
 

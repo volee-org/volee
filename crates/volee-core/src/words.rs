@@ -1,5 +1,5 @@
 //! The words that changed between a line and the line that replaces it
-//! (ADR 0084): what a diff shows brighter inside a removed and an added line.
+//! (ADR 0086): what a diff shows brighter inside a removed and an added line.
 //!
 //! A line is cut in words (letters, digits and `_` together), runs of blanks,
 //! and every other character alone. The longest run of words the two lines

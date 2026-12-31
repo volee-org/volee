@@ -1,4 +1,4 @@
-//! A change read as a pull request is read (ADR 0084): the tree of the files a
+//! A change read as a pull request is read (ADR 0086): the tree of the files a
 //! branch changes, the diff of one of them line by line, what was read, and
 //! what the person remarks on it.
 //!
@@ -204,7 +204,7 @@ pub struct FileChange {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
     /// It differs in the worktree from what was committed: edited, not
-    /// committed (ADR 0084, point 13).
+    /// committed (ADR 0086, point 13).
     #[serde(default)]
     pub edited: bool,
     /// The person marked these two contents read.
@@ -523,7 +523,7 @@ pub struct FileDiff {
     /// mode that changed, a diff larger than what volee reads.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
-    /// The findings of the AI review placed on this file (ADR 0084,
+    /// The findings of the AI review placed on this file (ADR 0086,
     /// point 7).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub findings: Vec<Placed>,
@@ -592,7 +592,7 @@ impl Anchor {
 }
 
 /// The two contents of a file a read mark is about: the mark holds while
-/// both are the same (ADR 0084, point 4).
+/// both are the same (ADR 0086, point 4).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Contents {
     /// The git object of the content before; `None` when it was not there.

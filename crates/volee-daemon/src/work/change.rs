@@ -1,5 +1,5 @@
 //! `change.tree` and `change.file`: the change of an agent's branch as a pull
-//! request shows it (ADR 0084). The tree of its files in reading order, and
+//! request shows it (ADR 0086). The tree of its files in reading order, and
 //! the diff of one of them, read from git when asked. Nothing is kept: two
 //! commits name a change, and the same two give the same answer.
 

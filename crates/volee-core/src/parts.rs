@@ -1,4 +1,4 @@
-//! The parts a change touches (ADR 0084, point 9): the packages a repository
+//! The parts a change touches (ADR 0086, point 9): the packages a repository
 //! declares in its manifests, how much of the change is in each, the links
 //! they declare between them, and the links this change adds or removes.
 //!
