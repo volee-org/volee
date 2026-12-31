@@ -2,7 +2,7 @@
 
 A real haiku worker, started in its own worktree (`claude -w`) of a throwaway repository,
 commits one file. The journey then commits on that branch a test and code in two files.
-`d` opens the review window. `c` on a line opens the box of a remark: every key typed there
+`d` opens the review window. `c` on a line that was removed opens the box of a remark: every key typed there
 is a letter of it (`q` and `s` too), and enter keeps it as a draft, in the file of the
 branch in volee's state, for the person alone. `C` writes one on the whole change, kept by
 `esc`. Nothing has reached the agent: its transcript has neither. `s` shows the one fix
@@ -118,25 +118,30 @@ def run(j):
               ui.sees("Review", "4 files to read", "A tests/test_app.py", "c remark", timeout=20),
               ui.screen())
     j.check("no remark yet: nothing to send is written", ui.lacks("to send"), ui.screen())
+    # The first file is all new: `]` goes on to the first change of the next one, a line
+    # that was removed, counted in the old file.
     ui.keys("]")
+    j.require("] goes to the next change, in the next file",
+              ui.sees("M src/app.py", "file 2 of 4"), ui.screen())
     ui.keys("c")
     j.require("c opens the box of a remark on the line under the cursor",
-              ui.sees("New remark · tests/test_app.py:", "Nothing reaches the agent",
+              ui.sees("New remark · src/app.py:6, as it was", "Nothing reaches the agent",
                       "↵ keep the draft"), ui.screen())
     ui.type(first)
     j.require("every key typed is a letter of it: q and s close and send nothing",
-              ui.sees(first, "New remark · tests/test_app.py:"), ui.screen())
+              ui.sees(first, "New remark · src/app.py:6, as it was"), ui.screen())
     ui.show("a remark being written at 200x60")
     ui.keys("Enter")
     j.require("enter keeps it as a draft, and says that nothing left",
-              ui.sees("Remark 1 kept as a draft", "1 remark to send", "✎", "s send 1 remark"),
+              ui.sees("Remark 1 kept as a draft", "1 remark to send", "✎", "REMARKS · 1"),
               ui.screen())
     remarks, file = j.wait(lambda: len(kept()[0]) == 1 and kept(), 10) or kept()
     line = remarks[0].get("anchor", {}) if remarks else {}
     j.check("the daemon keeps it in the file of the branch: a draft, on that line, quoted",
             len(remarks) == 1 and remarks[0].get("state") == "draft"
             and remarks[0].get("text") == first and line.get("on") == "line"
-            and line.get("path") == "tests/test_app.py" and line.get("quoted"), remarks)
+            and line.get("path") == "src/app.py" and line.get("side") == "old"
+            and line.get("line") == 6 and "return 2" in line.get("quoted", ""), remarks)
     j.check("that file is for the person alone",
             file and stat.S_IMODE(os.stat(file).st_mode) == 0o600
             and stat.S_IMODE(os.stat(reviews).st_mode) == 0o700, file)
@@ -157,7 +162,7 @@ def run(j):
     ui.keys("s")
     j.require("s shows the one fix request, numbered, word for word, and asks",
               ui.sees("Send 2 remarks to " + agent.name, "word for word", "2 remarks on your work",
-                      "1. tests/test_app.py:", first, "2. The whole change", second,
+                      "1. src/app.py:6 (as it was before your change)", first, "2. The whole change", second,
                       "▸ 1 Send both", "3 Not yet", "Nothing leaves before your yes",
                       timeout=20), ui.screen())
     ui.show("what would leave, at 200x60")
@@ -179,11 +184,11 @@ def run(j):
     j.require("the interface, at 100x30, shows the agent", ui.sees(agent.name, timeout=30))
     review(ui)
     j.require("opened again, the drafts are there: the daemon keeps them",
-              ui.sees("Review", "2 remarks to send", "s send 2", timeout=20), ui.screen())
+              ui.sees("Review", "2 remarks to send", timeout=20), ui.screen())
     j.check("still nothing reached the agent", not heard(token + "a") and not heard(token + "b"))
     ui.keys("s")
     j.require("s shows the same request there, and asks",
-              ui.sees("Send 2 remarks to " + agent.name, "1. tests/test_app.py:", first,
+              ui.sees("Send 2 remarks to " + agent.name, "1. src/app.py:6 (as it was before your change)", first,
                       "2. The whole change", second, "▸ 1 Send both", timeout=20), ui.screen())
     ui.show("what would leave, at 100x30")
     ui.keys("3")
@@ -202,7 +207,7 @@ def run(j):
     ui.show("after the send")
     j.check("the agent received one request with both, numbered: its transcript has them",
             j.wait(lambda: heard(token + "a", token + "b", "2 remarks on your work at",
-                                 "1. tests/test_app.py:", "2. The whole change"), 90, 1))
+                                 "1. src/app.py:6 (as it was before your change)", "2. The whole change"), 90, 1))
     j.check("the file says both are sent, with when",
             j.wait(lambda: states() == [(1, "sent"), (2, "sent")], 10)
             and all(remark.get("sent_at") for remark in kept()[0]), kept()[0])
