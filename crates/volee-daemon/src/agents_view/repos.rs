@@ -27,6 +27,10 @@
 //!   somebody acts there. So only a file that is edited and not added shows later.
 //!   Counted in 0.32.0 with 40 agents at work: one `git status` for each folder at each
 //!   listing was 58 commands a second, twice what 0.31.0 ran.
+//! - Where every agent rests, the answer holds longer ([`FRESH_AT_REST`]): the daemon's own
+//!   round asks such a folder every ten seconds, not five. Counted in 0.33.0 with 40 agents
+//!   at rest: one `git status` for each folder at each round was 7.7 commands a second,
+//!   where 0.31.0, whose rounds were late, ran 5.9.
 
 use std::collections::{HashMap, HashSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -53,6 +57,13 @@ const GIVES_UP: Duration = Duration::from_secs(2);
 /// nothing new of it: what an agent at work edits, and does not commit, shows that much
 /// later at most.
 const FRESH: Duration = Duration::from_secs(2);
+
+/// How long it holds where every agent it is asked for rests, on the same conditions. The
+/// daemon's own round comes every five seconds: an answer that is one round old holds, one
+/// that is two rounds old does not, so such a folder is asked every ten seconds. What the
+/// person edits by hand there, and does not add, shows that much later at most; an act and
+/// a view asked now read again (ADR 0083).
+const FRESH_AT_REST: Duration = Duration::from_secs(9);
 
 /// How long a silent repository is left alone, the first time and at most.
 const FIRST_RETRY: Duration = Duration::from_secs(5);
@@ -86,6 +97,8 @@ struct For {
     /// The listing the last of them moved in, 0 when none is known to have. `None` when
     /// the reading does not say: the question is asked at each listing.
     moved: Option<u64>,
+    /// Every one of them rests, as far as the reading says: `false` when it does not.
+    still: bool,
 }
 
 type Asks = Vec<(Question, For)>;
@@ -124,6 +137,15 @@ impl Wanted {
             let its = whom.sessions.iter();
             let its = its.filter_map(|session| sessions.get(session));
             whom.moved = Some(its.copied().max().unwrap_or_default());
+        }
+    }
+
+    /// Notes the folders that are asked only for sessions that are `resting`: their answer
+    /// holds longer ([`FRESH_AT_REST`]).
+    pub(super) fn at_rest(&mut self, resting: &HashSet<&str>) {
+        for (_, whom) in self.0.values_mut().flatten() {
+            let mut its = whom.sessions.iter();
+            whom.still = its.all(|session| resting.contains(session.as_str()));
         }
     }
 
@@ -385,14 +407,16 @@ impl Repo {
     }
 
     /// Whether `question` is to be asked after the listing `count`, for `whom`. `fresh`
-    /// is how long an answer holds while none of them moved.
+    /// is how long an answer holds while none of them moved, and `at_rest` while all of
+    /// them rest.
     fn is_due(
         &self,
         (question, whom): &(Question, For),
         count: u64,
         now: Instant,
-        fresh: Duration,
+        (fresh, at_rest): (Duration, Duration),
     ) -> bool {
+        let fresh = if whom.still { at_rest } else { fresh };
         let Some(answer) = self.answers.get(question) else {
             return true;
         };
@@ -473,6 +497,8 @@ pub(super) struct Repos {
     gives_up: Duration,
     /// How long an answer holds while nobody it is asked for moved ([`FRESH`]).
     fresh: Duration,
+    /// And where all of them rest ([`FRESH_AT_REST`]).
+    fresh_at_rest: Duration,
     /// What ends the commands that run when volee stops: these threads are nobody's.
     leash: Arc<Leash>,
     /// How many acts wait for a reading now.
@@ -496,6 +522,7 @@ impl Default for Repos {
             late: watch::channel(0).0,
             gives_up: GIVES_UP,
             fresh: FRESH,
+            fresh_at_rest: FRESH_AT_REST,
             leash: Arc::default(),
             acts: AtomicUsize::new(0),
         }
@@ -818,7 +845,7 @@ impl Reading {
             }
             return None;
         }
-        let fresh = self.repos.fresh;
+        let fresh = (self.repos.fresh, self.repos.fresh_at_rest);
         asks.retain(|ask| repo.is_due(ask, self.count, now, fresh));
         asks.sort_by_key(|(question, _)| !repo.urged.contains(question));
         if let Some(run) = &mut repo.run {
@@ -1251,6 +1278,29 @@ mod tests {
             self.read_as(folders, count, &HashMap::new(), Some(&moved.collect()))
         }
 
+        /// The same, each of `resting` being at rest.
+        fn read_resting(
+            &self,
+            folders: &[PathBuf],
+            count: u64,
+            moved: &[(&str, u64)],
+            resting: &[&str],
+        ) -> HashMap<Question, Answer> {
+            let moved = moved.iter().map(|(name, at)| ((*name).to_owned(), *at));
+            let moved: HashMap<String, u64> = moved.collect();
+            let mut wanted = Wanted::default();
+            for folder in folders {
+                let whose = folder.file_name().unwrap().to_str().unwrap();
+                wanted.add(Question::Work(folder.clone()), whose, false);
+            }
+            wanted.moved(&moved);
+            wanted.at_rest(&resting.iter().copied().collect());
+            let bases = Arc::default();
+            let found = self.repos.read(&self.sources, &bases, &wanted, count);
+            self.repos.keep(&wanted);
+            found.unwrap()
+        }
+
         fn read_as(
             &self,
             folders: &[PathBuf],
@@ -1483,6 +1533,61 @@ mod tests {
         let answer = &said[&Question::Work(shop[0].clone())];
         assert!(answer.asked >= call.at, "asked after the act came");
         assert!(bench.asked(&shop[0]) > once, "git was asked again");
+    }
+
+    /// Counted in 0.33.0 with 40 agents at rest: each folder had its `git status` at each
+    /// round of the daemon. Where everybody rests, a round in two asks nothing.
+    #[test]
+    fn where_everyone_rests_what_git_said_holds_longer_and_an_act_still_reads_again() {
+        // Nothing holds for who works, and an hour for who rests.
+        let mut bench = Bench::holding(Duration::ZERO);
+        bench.repos = Arc::new(Repos {
+            gives_up: Duration::from_secs(60),
+            fresh: Duration::ZERO,
+            fresh_at_rest: Duration::from_secs(3600),
+            ..Repos::default()
+        });
+        let shop = bench.repo("shop");
+        let folders = [shop.clone(), bench.worktree(&shop, "cart")];
+        let still = [("shop", 1), ("cart", 1)];
+        let read = |count, resting: &[&str]| {
+            let once = || bench.read_resting(&folders, count, &still, resting);
+            Bench::until("git answered", || {
+                once();
+                !bench.runs(&shop)
+            });
+            let found = once();
+            (of(&found, &shop), of(&found, &folders[1]))
+        };
+        assert_eq!(read(1, &[]), (Some(Ok(1)), Some(Ok(1))));
+        // The next round: the one that rests is not asked, the one that works is.
+        let asked = bench.asked(&folders[1]);
+        assert_eq!(read(2, &["cart"]), (Some(Ok(2)), Some(Ok(1))));
+        assert_eq!(bench.asked(&folders[1]), asked);
+        // It works again: asked at the next round, as ever.
+        assert_eq!(read(3, &[]), (Some(Ok(3)), Some(Ok(3))));
+        // Both rest, and a commit is made by hand in one: git keeps something new of that
+        // folder, which is asked. The other still holds.
+        assert_eq!(read(4, &["shop", "cart"]), (Some(Ok(3)), Some(Ok(3))));
+        let commit = ["commit", "-q", "--allow-empty", "-m", "by hand"];
+        super::super::tests::git(&folders[1], &commit);
+        assert_eq!(read(5, &["shop", "cart"]), (Some(Ok(3)), Some(Ok(5))));
+        // ADR 0083: an act there rests on an answer asked after it, whoever rests.
+        let once = bench.asked(&shop);
+        let call = Call {
+            at: Instant::now(),
+            listed: 5,
+        };
+        let _acting = bench.repos.acting();
+        let mut said = HashMap::new();
+        Bench::until("the act has its answer", || {
+            if bench.repos.urge(&folders[..1], call, &said) {
+                said = bench.read_resting(&folders, 5, &still, &["shop", "cart"]);
+            }
+            bench.repos.is_settled(&folders[..1], call, &said)
+        });
+        assert!(said[&Question::Work(shop.clone())].asked >= call.at);
+        assert!(bench.asked(&shop) > once, "git was asked again");
     }
 
     #[test]

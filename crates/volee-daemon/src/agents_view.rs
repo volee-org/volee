@@ -1064,6 +1064,8 @@ fn read_cards(
     wanted.rested(&rested(&sessions, &memory.answers.moved));
     if holds {
         wanted.moved(&memory.answers.moved);
+        let resting = sessions.iter().filter(|session| !busy(&session.state));
+        wanted.at_rest(&resting.map(|session| session.key.id.as_str()).collect());
     }
     memory.answers.all = repos.read(sources, &bases, &wanted, count)?;
     let mut cards: Vec<AgentCard> = sessions

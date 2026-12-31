@@ -43,7 +43,9 @@ each reading runs one cheap `git status`; the full facts are read again when
 the branch, the commit, the index or the base moved, or after a minute. A
 reading the daemon makes by itself after a listing skips the folder that
 answered less than two seconds ago, while no listing shows its agent moving and
-git keeps nothing new of it; a reading somebody asks for, and an act, skip none
+git keeps nothing new of it, and for nine seconds where every agent of the
+folder rests, which is asked every ten seconds; a reading somebody asks for, and
+an act, skip none
 ([ADR 0083](../adr/0083-an-act-reads-again-before-it-acts.md)).
 
 A listing that fails or changes shape keeps the previous agents and says why.

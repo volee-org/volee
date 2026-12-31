@@ -186,6 +186,22 @@ This holds nothing for an act, nor for whoever asks for the agents now: both hav
 asked, and an act still rests on an answer asked after it (11). Only the readings the daemon
 makes by itself hold an answer. The folders of the others every five seconds is still not done.
 
+#### A second step, in 0.33.0: where every agent rests
+
+Counted the same way over one minute of rest with 40 agents (`--count --rest 60 --agents 40`), on
+a loaded machine and on a calm one: 0.31.0 started 25.9 programs a second and this version 29.7,
+`git status` being 5.9 then 7.7. Both ask each folder once at each round of the daemon, five
+seconds apart; the rounds of 0.31.0 asked the folders one after the other and were late with 40
+of them, and those that came after keep their pace.
+
+So where every agent a folder is asked for rests, the answer of git holds for nine seconds on the
+same conditions as above: the daemon's own round asks such a folder every ten seconds, not five.
+An agent that comes to rest still has its folder read at once, a commit, a checkout, a file added
+and a merge into the base are seen at once, and an act and whoever asks for the agents now have
+every folder asked, as in the first step: the review of an agent, which runs git itself, too. The
+price: a file the person edits by hand in the folder of an agent at rest, and does not add,
+shows ten seconds later at most where it was five.
+
 ## Consequences
 
 - A merge that is held says why, and goes by itself once the reason is gone.
