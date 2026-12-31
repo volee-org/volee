@@ -12,7 +12,7 @@ expression: shown
 ┃  ┌─ ▣ search-cart ───── ● working ─┐     ┏━ ▣ login-times ━━━━ ✓ finished ━┓ ┃
 ┃  │ Search inside the cart          │     ┃ How long does a login last?     ┃ ┃
 ┃  │ 2 doing                         │     ┃ 1 done · 3 next             38% ┃ ┃
-┃  └─────────────────────────────────┘     ┗━ + zoom · o result · ↵ open ━━━━┛ ┃
+┃  └─────────────────────────────────┘     ┗━ + zoom · S settings ━━━━━━━━━━━┛ ┃
 ┃  ╭─ box ─────── ○ idle · 3 min ─╮ ┊                                          ┃
 ┃  │ shop-web                     │┈•                                          ┃
 ┃  │ ctx ▰▰▰▱▱▱▱▱ 38%             │ ┊                                          ┃

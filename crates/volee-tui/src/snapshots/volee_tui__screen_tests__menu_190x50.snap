@@ -31,14 +31,14 @@ expression: "screen(&mut app, width, height)"
 │                                │┃                                                                                                                     ┊ ╭─ docs-api ──────── ✓ finished ─╮ ┃
 │                                │┃                                                                                                                     •┈│ +40 −0 ↑1                      │ ┃
 │                                │┃    On their own ──────────────────────────────────────────────────────────                                          ┊ │ Documents the orders endpoints │ ┃
-│                                │┃    ╭╌ nightly-deps ╌╌╌╌╌ ● working ╌╮   ╭╌ try-ratatui ╌╌╌╌╌╌╌╌╌ ○ idle ╌╮                                          ┊ │ docs/orders                    │ ┃
-│                                │┃    ╎ deps                           ╎   ╎ Try ratatui widgets on a       ╎               ╔═ ␣ leader ═══════════════════════════════════════════════════╗┃
-│                                │┃    ╎ ctx ▰▰▰▱▱▱▱▱ 38%               ╎   ╎ scratch project                ╎               ║                                                              ║┃
-│                                │┃    ╎ Opus 5.5                       ╎   ╎ main                           ╎               ║  a agents…        lead, mission, link, end                   ║┃
-│                                │┃    ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯   ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯               ║  g git…           changes, review, fix, merge                ║┃
-╰─ ? keys ───────────────────────╯┃                                                                                          ║  o open           everything volee knows of it               ║┃
-╭─ api-orders ───────────────────╮┃                                                                                          ║  u interface…     theme, sound, setup, demo                  ║┃
-│ ◉ permission · 12 min          │┃                                                                                          ║  , settings       who decides, sound, theme (also ,)         ║┃
+│                                │┃    ╭╌ nightly-deps ╌╌╌╌╌ ● working ╌╮   ╭╌ try-ratatui ╌╌╌╌╌╌╌╌╌ ○ idle ╌╮               ╔═ ␣ leader ═══════════════════════════════════════════════════╗┃
+│                                │┃    ╎ deps                           ╎   ╎ Try ratatui widgets on a       ╎               ║                                                              ║┃
+│                                │┃    ╎ ctx ▰▰▰▱▱▱▱▱ 38%               ╎   ╎ scratch project                ╎               ║  a agents…        lead, mission, link, end                   ║┃
+│                                │┃    ╎ Opus 5.5                       ╎   ╎ main                           ╎               ║  g git…           changes, review, fix, merge                ║┃
+│                                │┃    ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯   ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯               ║  o open           everything volee knows of it               ║┃
+╰─ ? keys ───────────────────────╯┃                                                                                          ║  u interface…     theme, sound, setup, demo                  ║┃
+╭─ api-orders ───────────────────╮┃                                                                                          ║  , settings       of volee: who decides, sound (also ,)      ║┃
+│ ◉ permission · 12 min          │┃                                                                                          ║  S its settings   of the selected agent (also S)             ║┃
 │ Bash  pytest tests/orders -q   │┃                                                                                          ║  k keys           every key of this screen (also ?)          ║┃
 │ Run the order tests            │┃                                                                                          ║  M Messages       who waits for you, and answering           ║┃
 │ repo     shop-api              │┃                                                                                          ║  J Journal        what happened, the newest first            ║┃

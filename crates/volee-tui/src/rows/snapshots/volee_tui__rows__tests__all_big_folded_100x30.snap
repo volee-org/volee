@@ -30,5 +30,5 @@ expression: "screen(&mut app, width, height)"
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
-╰ ↵ open  o detail ────────╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ ↵ open  S settings ──────╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  LIST   ↵ open  │ M Messages 3  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

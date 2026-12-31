@@ -10,7 +10,7 @@ expression: "screen(app, width, height)"
 │                                │┃                                             ║ shop                                                         ║                                             ┃
 │ ▾ MISSIONS ─────────────────── │┃                                             ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                             ┃
 │   ▣ auth-refactor            ⠋ │┃                                             ║ Opus 5.5                                                     ║                                             ┃
-│   ▣ checkout              ╔═ settings of volee ═ settings of api-orders ═══════════════════════════════════════════════════════════════════════════════════════╗                           ┃
+│   ▣ checkout              ╔═ settings of volee ════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗                           ┃
 │                           ║                                                                   │                                                                ║                           ┃
 │ ▾ ON THEIR OWN ───────────║  WHO DECIDES ──────────────────────────────────────────────────── │ the lead answers for me                                        ║                           ┃
 │   ⠋ nightly-deps          ║  ▸ the lead answers for me    ‹ off ›                 chosen here │                                                                ║                           ┃
@@ -42,7 +42,7 @@ expression: "screen(app, width, height)"
 │ Bash  pytest tests/orders ║                                                                   │                                                                ║heckout ───── ⠋ working ─╮ ┃
 │ Run the order tests       ║                                                                   │                                                                ║s CartPage.tsx           │ ┃
 │ repo     shop-api         ║  ✓ the lead answers for me: off                                                                                                    ║ ↑1                      │ ┃
-│ branch   feat/orders      ║  ↑↓ line   ←→ change   r config.lua   e open it   tab next   esc close                                                             ║ds the checkout page     │ ┃
+│ branch   feat/orders      ║  ↑↓ line   ←→ change   r config.lua   e open it   esc close                                                                        ║ds the checkout page     │ ┃
 │ changes  +212 −18 ↑3      ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝heckout                  │ ┃
 │ mission  checkout              │┃                                                                                                                       │ ctx ▰▰▱▱▱▱▱▱ 22%               │ ┃
 │ role     worker                │┃                                                                                                                       │ Opus 5.5                       │ ┃

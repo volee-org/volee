@@ -39,8 +39,10 @@ pub(crate) const OPEN: Key = Key::Enter;
 const MESSAGES: Key = Key::Char('M');
 /// Links the selected session: puts it under a lead or a mission.
 pub(crate) const LINK: Key = Key::Char('L');
-/// Opens the settings of volee.
+/// Opens the settings of volee, and good practice.
 pub(crate) const SETTINGS: Key = Key::Char(',');
+/// Opens the settings of the selected agent, in a window of its own.
+pub(crate) const TUNE: Key = Key::Char('S');
 /// Shows every key.
 pub(crate) const HELP: Key = Key::Char('?');
 

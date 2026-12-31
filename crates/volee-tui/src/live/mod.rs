@@ -609,9 +609,14 @@ impl App {
             KeyCode::Char('u') if plain && self.can_undo() => self.undo(),
             KeyCode::Char('d') if plain => return self.diff_of_the_view(),
             KeyCode::Char('x') if plain => return self.aside_in_the_view(key),
-            KeyCode::Char(',') if plain => {
+            // The settings of the agent in front; the comma is volee's, as everywhere.
+            KeyCode::Char('S') if plain => {
                 self.hold_the_rest();
                 return self.open_agent_settings();
+            }
+            KeyCode::Char(',') if plain => {
+                self.hold_the_rest();
+                self.open_settings();
             }
             KeyCode::Char('O') if plain => {
                 self.hold_the_rest();

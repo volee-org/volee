@@ -459,8 +459,8 @@ fn under_a_window(app: &App) -> bool {
 }
 
 /// The keys that do something now, each with its rank: the first ones are the last to
-/// go. In a narrow window the diff goes first, then the history, then the list of
-/// keys: the way to write and the way out stay. Where every key is the agent's, the
+/// go. In a narrow window the diff goes first, then the history, then the settings of
+/// the agent, then the list of keys: the way to write and the way out stay. Where every key is the agent's, the
 /// way out comes first, then that `esc` is none: it cuts the turn of an agent at work.
 fn offered(app: &App, view: &LiveView, room: u16) -> Vec<(u8, String)> {
     if under_a_window(app) {
@@ -500,11 +500,15 @@ fn offered(app: &App, view: &LiveView, room: u16) -> Vec<(u8, String)> {
     let mut keys = vec![(0, "i write".to_owned())];
     let history = view.frame.as_ref().map(|frame| &frame.history);
     if history.is_some_and(|history| !matches!(history, History::None(_))) {
-        keys.push((2, "j k scroll back".to_owned()));
+        keys.push((3, "j k scroll back".to_owned()));
     }
     let agent = app.agent(view.agent_session());
     if agent.is_some_and(|agent| app.has_a_diff(agent).is_ok()) {
-        keys.push((3, "d diff".to_owned()));
+        keys.push((4, "d diff".to_owned()));
+    }
+    if agent.is_some() {
+        let settings = crate::gestures::TUNE.label();
+        keys.push((2, format!("{settings} settings")));
     }
     keys.push(out);
     keys.push((1, "? all keys".to_owned()));

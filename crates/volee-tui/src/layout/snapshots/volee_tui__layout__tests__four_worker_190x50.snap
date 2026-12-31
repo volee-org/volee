@@ -17,7 +17,7 @@ expression: "screen(&mut app, size)"
 │                                │┃                                         ┃ ✓ subagent: reads part 1 of typo-tolerance         2 min · 1 min ago ┃                                         ┃
 │                                │┃                                         ┃ ✓ subagent: reads part 3 of typo-tolerance         2 min · 3 min ago ┃                                         ┃
 │                                │┃                                         ┃ ✓ subagent: reads part 5 of typo-tolerance         2 min · 5 min ago ┃                                         ┃
-│                                │┃                                         ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                         ┃
+│                                │┃                                         ┗━ S settings · o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                         ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
@@ -50,5 +50,5 @@ expression: "screen(&mut app, size)"
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
-╰ ↵ open  d diff  o detail ──────╯┗━ esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ ↵ open  S settings  d diff ────╯┗━ esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

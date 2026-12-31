@@ -24,7 +24,7 @@ expression: "screen(&mut app, width, height)"
 │                                │┃               ┏╍ try-ratatui ╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍ ○ idle · 52 min ╍┓     │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                             │                      ┃
 │                                │┃               ╏ Try ratatui widgets on a scratch project                 ╏     │ Opus 5.5                                         │                      ┃
 │                                │┃               ╏ main                                                     ╏     └──────────────────────────────────────────────────┘                      ┃
-│                                │┃               ┗╍ + zoom · o detail · ↵ open ╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍┛                                                                               ┃
+│                                │┃               ┗╍ + zoom · S settings · o detail · ↵ open ╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍┛                                                                               ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
@@ -50,5 +50,5 @@ expression: "screen(&mut app, width, height)"
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
-╰ ↵ open  o detail ──────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+╰ ↵ open  S settings  o detail ──╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  TREE   ↵ open  v list  / filter  │ M Messages  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

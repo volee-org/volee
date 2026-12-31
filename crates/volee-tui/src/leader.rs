@@ -39,6 +39,8 @@ pub(crate) enum Act {
     Card,
     Setup,
     Settings,
+    /// The settings of the selected agent.
+    Tune,
     Theme,
     Sound,
     Demo,
@@ -75,6 +77,7 @@ impl Act {
             Self::Again => Do::Again,
             Self::Prepare => Do::Prepare,
             Self::Rename => Do::Rename,
+            Self::Tune => Do::Tune,
             Self::CloseMission => Do::CloseMission,
             Self::SetAside => Do::SetAside,
             Self::EndAgent => Do::EndAgent,
@@ -278,8 +281,14 @@ pub(crate) const ROOT: &[Entry] = &[
     go(
         ',',
         "settings",
-        "who decides, sound, theme (also ,)",
+        "of volee: who decides, sound (also ,)",
         Act::Settings,
+    ),
+    go(
+        'S',
+        "its settings",
+        "of the selected agent (also S)",
+        Act::Tune,
     ),
     go('k', "keys", "every key of this screen (also ?)", Act::Keys),
     go(
@@ -455,6 +464,7 @@ mod tests {
         assert_eq!(sequence(Act::Theme), "␣ u t");
         assert_eq!(sequence(Act::Setup), "␣ u s");
         assert_eq!(sequence(Act::Settings), "␣ ,");
+        assert_eq!(sequence(Act::Tune), "␣ S");
         assert_eq!(sequence(Act::CloseMission), "␣ a c");
         assert_eq!(sequence(Act::EndAgent), "␣ a k");
     }

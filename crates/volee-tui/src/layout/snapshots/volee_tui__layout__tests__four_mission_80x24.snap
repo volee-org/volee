@@ -8,7 +8,7 @@ expression: "screen(&mut app, size)"
 ┃ ┃ ● 2 at work                                                              ┃ ┃
 ┃ ┃ Coordinates search                                                       ┃ ┃
 ┃ ┃ index works, results-page finished, typo-tolerance works.                ┃ ┃
-┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
+┃ ┗━ S settings · o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
 ┃ ┌─────────────────────────────────────┤                                      ┃
 ┃ │ ╭─ index ────────────────────────────────────────────────────────────────╮ ┃
 ┃ │ │ ● working · 2 min                                                      │ ┃

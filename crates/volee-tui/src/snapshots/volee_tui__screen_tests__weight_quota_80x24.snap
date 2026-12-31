@@ -17,7 +17,7 @@ expression: quota
 ┃     On their own ───────────────────      ┊ ╰──────────────────────────────╯ ┃
 ┃     ┏╍ try-ratatui ╍╍╍╍╍╍ ◔ quota ╍┓      ┊ ╭─ docs-api ────── ✓ finished ─╮ ┃
 ┃     ╏ Try ratatui widgets on a sc… ╏      •┈│ +40 −0 ↑1           61k warm │ ┃
-┃     ┗╍ + zoom · o detail · ↵ open ╍┛      ┊ ╰──────────────────────────────╯ ┃
+┃     ┗╍ + zoom · S settings ╍╍╍╍╍╍╍╍┛      ┊ ╰──────────────────────────────╯ ┃
 ┃     ╭╌ nightly-deps ╌╌╌ ● working ╌╮      ┊ ╭─ web-checkout ─── ● working ─╮ ┃
 ┃     ╎ deps                         ╎      •┈│ changes CartPage.tsx         │ ┃
 ┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯        ╰──────────────────────────────╯ ┃

@@ -1784,6 +1784,7 @@ impl App {
             Act::Card => self.overlay = Some(Overlay::Card),
             Act::Setup => return self.open_setup(),
             Act::Settings => self.open_settings(),
+            Act::Tune => return self.open_agent_settings(),
             Act::Theme => self.choose_theme(),
             Act::Sound => self.choose_sound(),
             Act::Birds => self.choose_wait(),
@@ -2345,6 +2346,7 @@ impl App {
             },
             KeyCode::Char(' ') => self.overlay = Some(Overlay::Leader(Vec::new())),
             code if crate::gestures::SETTINGS.is(code) => self.open_settings(),
+            code if crate::gestures::TUNE.is(code) => return self.tune_key(),
             code if crate::gestures::LINK.is(code) => match self.can_press(Do::Link) {
                 Ok(()) => self.open_link(),
                 Err(why) => self.say(why),

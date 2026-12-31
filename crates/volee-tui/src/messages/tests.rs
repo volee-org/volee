@@ -2241,8 +2241,8 @@ fn a_held_request_says_that_its_terminal_asks_too() {
     }
 }
 
-/// `tab` goes to the settings of the agent that asked, from the line of its
-/// opinion, which is not a session.
+/// `S` opens the settings of the agent that asked, from the line of its opinion,
+/// which is not a session; the comma opens those of volee, and no tab leads back.
 #[test]
 fn from_an_opinion_the_settings_go_to_those_of_its_agent() {
     let mut app = inbox(night());
@@ -2253,8 +2253,20 @@ fn from_an_opinion_the_settings_go_to_those_of_its_agent() {
     assert!(app.agent(&whose).is_some(), "{whose}");
     assert_eq!(key(&mut app, KeyCode::Char(',')), None);
     let text = screen(&mut app, USUAL);
-    assert!(text.contains("settings of volee-0-25-0"), "{text}");
-    let read = key(&mut app, KeyCode::Tab);
+    assert!(!text.contains("settings of volee-0-25-0"), "{text}");
+    // Where 0.32 had them: said, and the window of volee stays.
+    assert_eq!(key(&mut app, KeyCode::Tab), None);
+    let text = screen(&mut app, USUAL);
+    assert!(
+        text.contains("esc, then S opens those of volee-0-25-0."),
+        "{text}"
+    );
+    assert!(matches!(
+        app.overlay,
+        Some(crate::app::Overlay::Settings(_))
+    ));
+    key(&mut app, KeyCode::Esc);
+    let read = key(&mut app, KeyCode::Char('S'));
     assert_eq!(read, Some(Effect::Call(Call::Tuning(whose))));
     assert!(matches!(
         app.overlay,
@@ -2264,8 +2276,12 @@ fn from_an_opinion_the_settings_go_to_those_of_its_agent() {
     key(&mut app, KeyCode::Esc);
     app.by_itself(|app| app.opinions = vec![opinion(8, None)]);
     select(&mut app, &opinion_numbered(8));
+    assert_eq!(key(&mut app, KeyCode::Char('S')), None);
+    assert!(app.overlay.is_none(), "{:?}", app.overlay);
     key(&mut app, KeyCode::Char(','));
     assert_eq!(key(&mut app, KeyCode::Tab), None);
+    let text = screen(&mut app, USUAL);
+    assert!(!text.contains("The settings of an agent moved"), "{text}");
     assert!(matches!(
         app.overlay,
         Some(crate::app::Overlay::Settings(_))

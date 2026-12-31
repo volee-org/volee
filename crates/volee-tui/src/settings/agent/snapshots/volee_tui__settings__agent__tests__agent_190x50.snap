@@ -14,7 +14,7 @@ expression: "screen(&mut app, 190, 50)"
 │                                │┃                                                                             ┃                                                                            ┃
 │ ▾ ON THEIR OWN ─────────────── │┃                                                                             ┃                                                                            ┃
 │   ● nightly-deps             ● │┃                                                                             ┃                                                                            ┃
-│   ○ try-ratatui              ○ │┃        ╔═ settings of volee ═ settings of api-orders ═════════════════════════════════════════════════════════╗                                          ┃
+│   ○ try-ratatui              ○ │┃        ╔═ api-orders · settings ══════════════════════════════════════════════════════════════════════════════╗                                          ┃
 │                                │┃        ║                                                                                                      ║                                          ┃
 │                                │┃        ║  ○ idle  ·  mission checkout                                                            context 38%  ║                                          ┃
 │                                │┃        ║                                                                                                      ║k ─┐   ┏━ api-orders ━ ○ idle · 12 min ━┓ ┃
@@ -24,7 +24,7 @@ expression: "screen(&mut app, 190, 50)"
 │                                │┃        ║    permissions           auto (at launch)     auto                                                   ║   │ ┊ ┃ feat/orders                    ┃ ┃
 │                                │┃        ║    the lead answers      yes (for all)        as for all                                             ║   │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
 │                                │┃        ║                                                                                                      ║   │ ┊ ┃ Opus 5.5                       ┃ ┃
-│                                │┃        ║  model: everyday work, well described                                                                ║───┘ ┊ ┗━ + zoom · o detail · ↵ open ━━━┛ ┃
+│                                │┃        ║  model: everyday work, well described                                                                ║───┘ ┊ ┗━ + zoom · S settings ━━━━━━━━━━┛ ┃
 │                                │┃        ║                                                                                                      ║     ┊                                    ┃
 │                                │┃        ║  WHAT ↵ DOES                                                                                         ║     ┊                                    ┃
 │                                │┃        ║  › It stops, and starts again at once.                                                               ║     ┊                                    ┃
@@ -38,7 +38,7 @@ expression: "screen(&mut app, 190, 50)"
 │                                │┃    ╰╌╌╌║                                                                                                      ║     ┊                                    ┃
 ╰─ ? keys ───────────────────────╯┃        ║                                                                                                      ║     ┊                                    ┃
 ╭─ api-orders ───────────────────╮┃        ║                                                                                                      ║     ┊                                    ┃
-│ ○ idle · 12 min                │┃        ║  ↑↓ line   ←→ choose   ↵ apply   r put back   tab volee   esc close                                  ║     ┊                                    ┃
+│ ○ idle · 12 min                │┃        ║  ↑↓ line   ←→ choose   ↵ apply   r put back   esc close                                              ║     ┊                                    ┃
 │ repo     shop-api              │┃        ╚══════════════════════════════════════════════════════════════════════════════════════════════════════╝     ┊ ╭─ web-checkout ───── ● working ─╮ ┃
 │ branch   feat/orders           │┃                                                                                                                     •┈│ changes CartPage.tsx           │ ┃
 │ changes  +212 −18 ↑3           │┃                                                                                                                       │ +96 −4 ↑1                      │ ┃
@@ -50,5 +50,5 @@ expression: "screen(&mut app, 190, 50)"
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
-╰ ↵ open  d diff  o detail ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+╰ ↵ open  S settings  d diff ────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  SETTINGS   esc close

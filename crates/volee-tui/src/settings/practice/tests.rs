@@ -205,16 +205,18 @@ fn a_refusal_of_the_daemon_is_said_in_the_tab() {
 fn tab_goes_round_the_settings() {
     let mut app = with(invented());
     open(&mut app);
+    // Two windows, and never the settings of an agent: `S` opens those.
+    assert_eq!(key(&mut app, KeyCode::Tab), None);
+    assert!(matches!(app.overlay, Some(Overlay::Settings(_))));
+    let shown = screen(&mut app, 120, 40);
+    // Where 0.32 had them, one line says where they went.
+    let moved = shown.contains("The settings of an agent moved: esc, then S opens those of");
+    assert_eq!(moved, app.acted_on().is_some(), "{shown}");
+    assert!(!shown.contains("tab volee"), "{shown}");
     key(&mut app, KeyCode::Tab);
-    let agent = app.acted_on().is_some();
-    assert_eq!(
-        matches!(app.overlay, Some(Overlay::AgentSettings(_))),
-        agent
-    );
-    key(&mut app, KeyCode::Tab);
-    if agent {
-        assert!(matches!(app.overlay, Some(Overlay::Settings(_))));
-    }
+    assert!(matches!(app.overlay, Some(Overlay::Practice(_))));
+    let shown = screen(&mut app, 120, 40);
+    assert!(!shown.contains("The settings of an agent moved"), "{shown}");
 }
 
 #[test]

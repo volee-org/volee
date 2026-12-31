@@ -21,7 +21,7 @@ expression: drawn
 ┃   ┃ ✗ command: npm run lint                  failed, exit 2 · 19 min ago ┃   ┃
 ┃   ┃ ✓ command: make migrate                           2 min · 38 min ago ┃   ┃
 ┃   ┃ ✓ subagent: old search                              30 min · 1 h ago ┃   ┃
-┃   ┗━ M answer · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   ┃
+┃   ┗━ M answer · ↵ open · S settings ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┗━ esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛

@@ -13,7 +13,7 @@ expression: shown
 ┃ ┃ cart-tests waits for you: Which currency do the refunds use? cart-api    ┃ ┃
 ┃ ┃ works, cart-web works.                                                   ┃ ┃
 ┃ ┃ Not published yet.                                                       ┃ ┃
-┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
+┃ ┗━ S settings · o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
 ┃ ┌─────────────────────────────────────┤                                      ┃
 ┃ │ ╭─ cart-api ─────────────────────────────────────────────────────────────╮ ┃
 ┃ │ │ ● working · 12 min                                                     │ ┃

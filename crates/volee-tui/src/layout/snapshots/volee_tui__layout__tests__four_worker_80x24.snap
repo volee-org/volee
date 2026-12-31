@@ -17,7 +17,7 @@ expression: "screen(&mut app, size)"
 ┃   ┃ ✓ subagent: reads part 1 of typo-tolerance         2 min · 1 min ago ┃   ┃
 ┃   ┃ ✓ subagent: reads part 3 of typo-tolerance         2 min · 3 min ago ┃   ┃
 ┃   ┃ ✓ subagent: reads part 5 of typo-tolerance         2 min · 5 min ago ┃   ┃
-┃   ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   ┃
+┃   ┗━ S settings · o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃

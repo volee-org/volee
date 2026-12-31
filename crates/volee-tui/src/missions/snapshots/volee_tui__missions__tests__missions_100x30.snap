@@ -16,7 +16,7 @@ expression: shown
 │                          │┃  │ 2 doing                     │     ┃ 1 done · 3 next             ┃ ┃
 │                          │┃  │ shop-api, shop-web          │     ┃ shop-web                    ┃ ┃
 │                          │┃  └─────────────────────────────┘     ┃ ctx ▰▰▰▱▱▱▱▱ 38%            ┃ ┃
-╰─ ? keys ─────────────────╯┃                               ┊      ┗━ + zoom · o result ━━━━━━━━━┛ ┃
+╰─ ? keys ─────────────────╯┃                               ┊      ┗━ + zoom · S settings ━━━━━━━┛ ┃
 ╭─ login-times ────────────╮┃  ╭─ box ─── ○ idle · 3 min ─╮ ┊                                      ┃
 │ ✓ finished, with a resu… │┃  │ shop-web                 │┈•                                      ┃
 │ ✓ How long does a login  │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%         │ ┊                                      ┃

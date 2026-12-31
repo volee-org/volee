@@ -24,5 +24,5 @@ expression: shown
 ┃  volee 0.25.1: its release was not received: its session ended               ┃
 ┃  V    Release it again...     then ↓: it asks you first                      ┃
 ┃  ↵ view the agent   w write to it   esc back                                 ┃
-┗━ o result · ↵ open · esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+┗━ S settings · o result · ↵ open · esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  VERSION   ↓ release   esc back

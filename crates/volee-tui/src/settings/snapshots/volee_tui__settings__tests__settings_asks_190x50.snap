@@ -10,7 +10,7 @@ expression: "screen(app, width, height)"
 │                                │┃                                             ║ shop                                                         ║                                             ┃
 │ ▾ MISSIONS ─────────────────── │┃                                             ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                             ┃
 │   ▣ auth-refactor            ⠋ │┃                                             ║ Opus 5.5                                                     ║                                             ┃
-│   ▣ checkout              ╔═ settings of volee ═ settings of api-orders ═══════════════════════════════════════════════════════════════════════════════════════╗                           ┃
+│   ▣ checkout              ╔═ settings of volee ════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗                           ┃
 │                           ║                                                                   │                                                                ║                           ┃
 │ ▾ ON THEIR OWN ───────────║  WHO DECIDES ──────────────────────────────────────────────────── │ the lead answers for me                                        ║                           ┃
 │   ⠋ nightly-deps          ║  ▸ the lead answers for me    ‹ off ›                     default │                                                                ║                           ┃

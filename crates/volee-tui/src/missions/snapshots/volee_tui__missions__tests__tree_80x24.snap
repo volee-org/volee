@@ -11,7 +11,7 @@ expression: shown
 ┃                                       ┃                                      ┃
 ┃  ┏━ ▣ checkout-slow ━━━ ● working ━┓  ┃  ┌─ ▣ search-cart ───── ● working ─┐ ┃
 ┃  ┃ Why is the checkout slow?       ┃┈┈┃┈┈│ Search inside the cart          │ ┃
-┃  ┗━ + zoom · o result · ↵ open ━━━━┛  ┃  │ 2 doing                         │ ┃
+┃  ┗━ + zoom · S settings ━━━━━━━━━━━┛  ┃  │ 2 doing                         │ ┃
 ┃    ◇ product reads            1 min   ┃  └─────────────────────────────────┘ ┃
 ┃                                       ┃   ┊ ╭─ box ─────── ○ idle · 3 min ─╮ ┃
 ┃  ┌─ ▣ volee 0.25.1 ──── ● working ─┐  ┃   •┈│ shop-web                     │ ┃

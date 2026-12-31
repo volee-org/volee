@@ -82,6 +82,8 @@ pub(crate) enum Do {
     NotWaiting,
     /// `A`: start again those that were cut.
     Again,
+    /// `S`: the settings of the selected agent.
+    Tune,
     /// Give a mission another name.
     Rename,
     CloseMission,
@@ -131,6 +133,7 @@ impl Do {
                 | Self::Ignore
                 | Self::Write
                 | Self::NotWaiting
+                | Self::Tune
         )
     }
 
@@ -354,7 +357,8 @@ impl App {
                 Connection::Online => Ok(()),
                 _ => no("Not connected to the daemon yet: try again in a moment."),
             },
-            Do::Link | Do::Ignore => self.agent_here().map(drop),
+            // The settings: the daemon says what may change, and when.
+            Do::Link | Do::Ignore | Do::Tune => self.agent_here().map(drop),
             Do::Unlink => {
                 let agent = self.agent_here()?;
                 if agent.place == Place::Own && agent.role_source.is_none() {
@@ -878,6 +882,7 @@ mod tests {
         ('L', &["L Link"], Do::Link),
         ('w', &["w Write", "w write"], Do::Write),
         ('x', &["x not waiting"], Do::NotWaiting),
+        ('S', &["S settings"], Do::Tune),
         (
             'o',
             &[

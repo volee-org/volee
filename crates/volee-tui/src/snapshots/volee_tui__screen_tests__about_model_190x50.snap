@@ -46,9 +46,9 @@ expression: by_model
 │ role     worker                │┃                                                                                                                       ┃ feat/checkout                  ┃ ┃
 │ model    Opus 5.5              │┃                                                                                                                       ┃ ctx ▰▰▱▱▱▱▱▱ 22%               ┃ ┃
 │ ctx      22%                   │┃                                                                                                                       ┃ Opus 5.5                       ┃ ┃
-│ where    a terminal            │┃                                                                                                                       ┗━ + zoom · o detail · ↵ open ━━━┛ ┃
+│ where    a terminal            │┃                                                                                                                       ┗━ + zoom · S settings ━━━━━━━━━━┛ ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
-╰ ↵ open  d diff  o detail ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+╰ ↵ open  S settings  d diff ────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  DETAIL   esc close

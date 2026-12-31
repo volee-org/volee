@@ -139,7 +139,8 @@ Everywhere:
 | `x` | It does not wait for me: sets aside a wait volee [only guessed](#an-agent-that-waits-in-its-words), or what an agent asked before its session ended |
 | `L` | [Link](#roles-and-linking) the selected session to a lead or a mission |
 | `space` | [The menu](#the-menu): everything that creates, ranks, closes or ends |
-| `,` | [The settings](#settings) |
+| `,` | [The settings](#settings) of volee, and good practice |
+| `S` | [The settings of the selected agent](#the-settings-of-an-agent), in a window of its own |
 | `Z` | [Ignore the project](getting-started.md#ignoring-a-project) of the selected agent |
 | `P` | The projects screen: `Z` ignore, `z` take back |
 | `?` | Help |
@@ -421,7 +422,7 @@ and their agents light up. Select an agent, and its way up to its lead does.
 
 On a lead, the zoom shows all its missions, each on a card with what it is for, how far it
 is and who works there, those that wait for you first; `+` on one of them goes into it. The
-selected card says its own keys on its lower edge (`+ zoom · o detail · ↵ open`), and the frame
+selected card says its own keys on its lower edge (`+ zoom · S settings · o detail`), and the frame
 says them where there is no card; one that would do nothing is not there. For every agent on
 one line, see [the list](#all-as-a-list).
 
@@ -508,7 +509,8 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space o` | Open: everything volee knows of the agent |
 | `space u s`, `u t`, `u n`, `u b`, `u d` | [Setup](getting-started.md#the-first-run), [themes](#themes), [sound](#sound), [when the birds come](birds.md#by-themselves), demo |
 | `space k` | All the keys of the screen (also `?`) |
-| `space ,` | [The settings](#settings) (also `,`) |
+| `space ,` | [The settings](#settings) of volee (also `,`) |
+| `space S` | [The settings of the selected agent](#the-settings-of-an-agent) (also `S`) |
 | `space M`, `space J`, `space W`, `space H` | Messages, Journal, Worktrees, History |
 | `space v`, `space /` | Tree or list, filter |
 | `space q` | Quit |
@@ -827,7 +829,8 @@ opens in INSERT.
 | `n` | [What waits for you](#what-waits-for-you-while-you-are-in-an-agent) |
 | `d` | The [diff](#the-diff) |
 | `x` | It does not wait for me: sets aside what volee [only guessed](#an-agent-that-waits-in-its-words), as in the tree |
-| `,` | [Its settings](#the-settings-of-an-agent), over its conversation |
+| `S` | [Its settings](#the-settings-of-an-agent), over its conversation |
+| `,` | [The settings](#settings) of volee, as everywhere |
 | `]` `[` | The next and the previous agent that has a screen, those a filter hides too |
 | `f` | The whole screen, or the window again; volee remembers which |
 | `q`, `esc` | Close |
@@ -843,7 +846,7 @@ The bottom border gives the keys that do something now, and the last line of the
 says in words whose they are:
 
 ```text
-╚═ i write   j k scroll back   d diff   esc back to volee   ? all keys ═══════════════════════╝
+╚═ i write   j k scroll back   d diff   S settings   esc back to volee   ? all keys ══════════╝
   NORMAL   reading api-orders: your keys are volee's
 
 ╚═ ctrl+q stop writing   esc interrupts the agent   ctrl+q again closes ══════════════════════╝
@@ -1336,8 +1339,12 @@ branch is delivered.
 
 ## The settings of an agent
 
-Select it, press `,` then `tab` twice, or press `,` in its conversation (in NORMAL): its model, its effort, its permission mode, and whether
-its lead answers its questions for you. The first column says what it runs with today, as
+Select it and press `S`, or press `S` in its conversation (in NORMAL): a window of its
+own, with its name as its title, for a lead and a coordinator as for a worker. It shows its
+model, its effort, its permission mode, and whether its lead answers its questions for you.
+The selected card, its panel and the foot of its conversation say `S settings`; `S` or `esc`
+closes the window. Before 0.33 these settings were behind `,` then `tab` twice: `,` is now
+only [the settings of volee](#settings), and in 0.33 one line there says where they went. The first column says what it runs with today, as
 Claude Code said it at its last turn. `(at launch)` and `(just set)` mean that it was asked
 then, and that no turn ran with it yet; `(for all)` that it follows the settings of volee;
 `unknown` that nothing says it. `←` and `→` choose, and nothing changes before `↵`. If they
@@ -1586,8 +1593,10 @@ to what you would have typed. The whole list of what the yes covers is in
 
 ## Settings
 
-`,` opens the settings of volee from any screen, when no text is being typed, and so do
-`space ,` and a click on `, settings` in the bottom line. One
+`,` opens the settings of volee from any screen, a conversation in NORMAL too, when no
+text is being typed, and so do `space ,` and a click on `, settings` in the bottom line.
+They hold what is true of volee as a whole; what one agent runs with is
+[a window of its own](#the-settings-of-an-agent), on `S`. One
 line each: its value, and where it comes from (`default`, `chosen here` or
 `config.lua`). What the line does is on its right, or under the list on a narrow
 screen.
@@ -1599,7 +1608,7 @@ screen.
 | `r` | Take your choice away: back to what `config.lua` says, or to the default |
 | `p` | Hear the sound of the line |
 | `e` | Open `config.lua` at the line that sets it |
-| `tab` | [Good practice](#good-practice); `tab` again, the [settings of the selected agent](#the-settings-of-an-agent), or of the one whose conversation is open |
+| `tab` | [Good practice](#good-practice); `tab` again, back here |
 | `esc`, `,` | Close |
 
 A line that `config.lua` sets changes here like any other: what you choose wins over it.

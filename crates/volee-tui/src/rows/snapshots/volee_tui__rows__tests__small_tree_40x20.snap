@@ -7,7 +7,7 @@ expression: "screen(&mut app, width, height)"
 ┏ Tree  List  v ━ all 15  / ━━━━━━━━━━━┓
 ┃ ╔═ ◆ LEAD lead-shop ═══ ● working ═╗ ┃
 ┃ ║ missions 3  workers 9        38% ║ ┃
-┃ ╚═ + zoom · o detail · ↵ open ═════╝ ┃
+┃ ╚═ + zoom · S settings · o detail ═╝ ┃
 ┃  ┌─ ▣ mi… ─ ● ─┐  ┃  ┌─ ▣ mi… ─ ● ─┐ ┃
 ┃  │ Coordinate… │┈┈┃┈┈│ Coordinate… │ ┃
 ┃  └─────────────┘  ┃  └─────────────┘ ┃

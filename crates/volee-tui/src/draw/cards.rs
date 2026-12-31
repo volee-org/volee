@@ -280,6 +280,8 @@ fn levels(
 
 /// The one key said to answer, on a card.
 const ANSWER: &str = "M answer";
+/// The settings of the selected agent, on its card and in its panel.
+pub(super) const SETTINGS: &str = "S settings";
 
 /// What `o` opens of `agent`. A request opens in Messages, where `M` answers it:
 /// one key is said for that, and it is not this one.
@@ -309,8 +311,13 @@ fn gestures<'a>(app: &App, closer: &'a str) -> Vec<(&'a str, Do)> {
     }
     keys.push((closer, Do::ZoomIn));
     keys.extend(waits.then_some((ANSWER, Do::Open)));
+    // Before what the bottom line and the panel say too: it is said nowhere else.
+    // After everything on one that waits: what it asks comes first.
+    let settings = agent.map(|_| (SETTINGS, Do::Tune));
+    keys.extend(settings.filter(|_| !waits));
     keys.extend(agent.map_or(Some(("o detail", Do::Open)), |agent| opens(app, agent)));
     keys.push(("↵ open", Do::View));
+    keys.extend(settings.filter(|_| waits));
     keys
 }
 

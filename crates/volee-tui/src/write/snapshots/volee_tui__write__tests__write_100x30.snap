@@ -25,10 +25,10 @@ expression: shown
 │ b╚════════════════════════════════════════════════════════════════════════════════════════════╝┓ ┃
 │ changes  +96 −4 ↑1       │┃     ╎ ctx ▰▰▰▱▱▱▱▱ 38%         ╎      •┈┃ changes CartPage.tsx     ┃ ┃
 │ mission  checkout        │┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯        ┃ +96 −4 ↑1            22% ┃ ┃
-│ role     worker          │┃                                         ┗━ + zoom · o detail ━━━━━━┛ ┃
+│ role     worker          │┃                                         ┗━ + zoom · S settings ━━━━┛ ┃
 │ model    Opus 5.5        │┃                                                                      ┃
 │ ctx      22%             │┃                                                                      ┃
 │ where    a terminal      │┃                                                                      ┃
 │ message  NOT arrived: i… │┃                                                                      ┃
-╰ ↵ open  d diff ──────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+╰ ↵ open  S settings ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  INSERT   web-checkout  ↵ send   esc keep it

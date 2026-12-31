@@ -29,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
 │ ║line 25 ────────────────────────────────────────────────────────────────────────────────────›║  ┃
 │ ║line 26 ────────────────────────────────────────────────────────────────────────────────────›║  ┃
 │ ║line 27 ────────────────────────────────────────────────────────────────────────────────────›║  ┃
-│ ╚═ i write   d diff   esc back to volee   ? all keys ═════════════════════════════════════════╝  ┃
+│ ╚═ i write   d diff   S settings   esc back to volee   ? all keys ════════════════════════════╝  ┃
 ╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
   NORMAL   reading api-orders: your keys are volee's

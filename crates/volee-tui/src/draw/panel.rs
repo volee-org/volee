@@ -520,12 +520,14 @@ pub(super) fn under(app: &mut App, buffer: &mut Buffer, area: Rect) {
     } else {
         ""
     };
-    let mut keys = vec![
-        ("x not waiting", Do::NotWaiting),
-        ("↵ open", Do::View),
-        ("d diff", Do::Diff),
-    ];
+    let mut keys = vec![("x not waiting", Do::NotWaiting), ("↵ open", Do::View)];
+    // The settings before the diff, which the bottom line of its work says too;
+    // after everything when it asks: what it asks comes first.
+    let settings = (super::cards::SETTINGS, Do::Tune);
+    keys.extend((!waits).then_some(settings));
+    keys.push(("d diff", Do::Diff));
     keys.extend(super::cards::opens(app, agent));
+    keys.extend(waits.then_some(settings));
     let keys = app.key_line(
         &keys,
         "  ",

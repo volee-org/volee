@@ -325,6 +325,7 @@ impl App {
                 return Some(Effect::KeepBirds(self.aviary.taste));
             }
             code if crate::gestures::SETTINGS.is(code) => self.open_settings(),
+            code if crate::gestures::TUNE.is(code) => return self.tune_key(),
             KeyCode::Char('?') => {
                 self.help_scroll = 0;
                 self.overlay = Some(Overlay::Help);

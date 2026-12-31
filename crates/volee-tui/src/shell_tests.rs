@@ -315,9 +315,17 @@ fn the_settings_are_named_at_the_bottom_and_in_the_menu() {
             // In the menu at every size, with its key alone too.
             letter(&mut app, ' ');
             let menu = screen(&mut app, width, height);
-            let line = menu.lines().find(|line| line.contains(" settings "));
+            let line = menu
+                .lines()
+                .find(|line| line.contains("of volee: who decides"));
             let line = line.unwrap_or_else(|| panic!("{width}x{height}\n{menu}"));
             assert!(line.contains(", settings"), "{line}");
+            // Those of the selected agent are the line under it.
+            let line = menu
+                .lines()
+                .find(|line| line.contains("of the selected agent"));
+            let line = line.unwrap_or_else(|| panic!("{width}x{height}\n{menu}"));
+            assert!(line.contains("S its settings"), "{line}");
             for end in ["␣ leader", "agents…", "quit", "esc close"] {
                 assert!(menu.contains(end), "{width}x{height} {end}\n{menu}");
             }

@@ -622,14 +622,16 @@ def window(j, repo, n):
     ui = j.interface()
     j.require(what + ": volee opens", C.joined(ui))
     j.require(what + ": it is found", C.find(ui, agent.name), ui.screen())
-    # The settings of volee, then good practice, then those of the agent (ADR 0079).
-    ui.keys(",", "Tab", "Tab")
+    # Its settings are a window of its own, on S, with its name as its title (0.33).
+    ui.keys("S")
     said = "called {} in Claude Code".format(other)
     for cols, rows_ in ((190, 50), (120, 40), (80, 24)):
         j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows_))
         j.check("{}: at {}x{} the window says its settings and its other name".format(
-            what, cols, rows_), ui.sees("settings of " + agent.name[:12], said, "the lead answers",
-                                        "esc"), ui.screen())
+            what, cols, rows_), ui.sees(agent.name[:12], "· settings", said, "the lead answers",
+                                        "esc close"), ui.screen())
+        j.check("{}: at {}x{} it is a window of its own, with no tab of volee".format(
+            what, cols, rows_), "settings of volee" not in ui.screen(), ui.screen())
         ui.show("the window, {}x{}".format(cols, rows_))
     ui.keys("Down", "Right")
     chosen = [line for line in ui.screen().splitlines() if "▸ effort" in line]
@@ -655,17 +657,47 @@ def window(j, repo, n):
     for name in (agent.name, other):
         done = j.volee("tune", name)
         j.check("{}: it answers to {}".format(what, name), done.returncode == 0, done.stderr)
+    on_a_lead(j, what, repo, n, ui)
+
+
+def on_a_lead(j, what, repo, n, ui):
+    """`S` on a lead: the same window, with the name of the lead as its title."""
+    name = "{}-wlead{}".format(j.prefix, n)
+    launch(j, "lead", name, READY, "--repo", repo)
+    Tuned(j, name, repo)
+    j.require(what + ": the lead is found", C.find(ui, name), ui.screen())
+    ui.keys("S")
+    j.check(what + ": `S` on a lead opens its settings, in a window of its own",
+            ui.sees(name[:12], "· settings", "permissions", "the lead answers", "esc close")
+            and "settings of volee" not in ui.screen(), ui.screen())
+    ui.show("the settings of a lead")
+    ui.keys("S")
+    j.check(what + ": `S` again closes them", ui.lacks("· settings"), ui.screen())
 
 
 def from_its_conversation(j, what, agent, ui):
-    """`,` in the conversation, at 80x24, and the conversation that opens again by itself."""
+    """`S` in the conversation, at 80x24, the comma that is volee's there too, and the
+    conversation that opens again by itself."""
     first = agent.progress().get("session_id")
     ui.keys("Enter")
     j.require(what + ": its conversation opens in NORMAL", ui.sees("NORMAL", "i write", timeout=30),
               ui.screen())
     time.sleep(3)
+    # The comma is what it is everywhere: the settings of volee. Behind tab, where 0.32 had
+    # those of the agent, one line says where they went.
     ui.keys(",")
-    j.check(what + ": `,` there opens its settings", ui.sees("settings of", "permissions"), ui.screen())
+    j.check(what + ": `,` there opens the settings of volee, not those of the agent",
+            ui.sees("settings of volee") and "· settings" not in ui.screen(), ui.screen())
+    ui.keys("Tab", "Tab")
+    j.check(what + ": the old place says where the settings of the agent went",
+            ui.sees("The settings of an agent moved: esc, then S opens those of"), ui.screen())
+    ui.show("the old place says where they went, 80x24")
+    ui.keys("Escape")
+    j.check(what + ": esc goes back to its conversation",
+            ui.sees("NORMAL", "i write") and ui.lacks("settings of volee"), ui.screen())
+    time.sleep(1)
+    ui.keys("S")
+    j.check(what + ": `S` there opens its settings", ui.sees("· settings", "permissions"), ui.screen())
     ui.keys("Down", "Down", "Right")
     j.check(what + ": a mode that asks the person is said before the yes",
             ui.sees("it may ask you before a command, `volee done` included."), ui.screen())

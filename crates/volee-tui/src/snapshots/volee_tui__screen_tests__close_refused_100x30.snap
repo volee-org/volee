@@ -21,7 +21,7 @@ expression: "screen(&mut app, 100, 30)"
 ╭─ do║  esc close                                                                             ║ ━┓ ┃
 │ ✓ f║                                                                                        ║% ┃ ┃
 │ 2 f╚════════════════════════════════════════════════════════════════════════════════════════╝… ┃ ┃
-│ repo     shop-docs       │┃     ╭╌ nightly-deps ╌╌╌ ● 1 h ╌╮      ┊ ┗━ + zoom · o read ━━━━━━━━┛ ┃
+│ repo     shop-docs       │┃     ╭╌ nightly-deps ╌╌╌ ● 1 h ╌╮      ┊ ┗━ + zoom · S settings ━━━━┛ ┃
 │ branch   docs/orders     │┃     ╎ deps                     ╎      ┊ ╭─ web-checkout ─ ◌ ended ─╮ ┃
 │ changes  +40 −0 ↑1       │┃     ╎ ctx ▰▰▰▱▱▱▱▱ 38%         ╎      •┈│ Last did: changes CartP… │ ┃
 │ mission  checkout        │┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯        │ +96 −4 ↑1            22% │ ┃

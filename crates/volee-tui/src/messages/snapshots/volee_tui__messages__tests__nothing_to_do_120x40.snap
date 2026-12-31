@@ -40,5 +40,5 @@ expression: "screen(&mut app, size)"
 │   ║                                                                                                              ║   ┃
 │   ║                                                                                                              ║   ┃
 │   ╚═ tab between agents ═════════════════════════════════════════════════════════════════════════════════════════╝   ┃
-╰ ↵ open  o detail ────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ ↵ open  S settings ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  MESSAGES   esc back to the tree  │ J Journal  W Worktrees  H History  │ ? keys

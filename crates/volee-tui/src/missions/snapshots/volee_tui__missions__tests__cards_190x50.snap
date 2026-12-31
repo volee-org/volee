@@ -38,7 +38,7 @@ expression: shown
 │ ✓ finished, with a result · 6… │┃                                                                                ┃ shop-web                                         ┃                      ┃
 │ ✓ How long does a login last?  │┃                                                                                ┃ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                             ┃                      ┃
 │ Thirty days, renewed at each   │┃                                                                                ┃ Opus 5.5                                         ┃                      ┃
-│ visit.                         │┃                                                                                ┗━ + zoom · o result · ↵ open ━━━━━━━━━━━━━━━━━━━━━┛                      ┃
+│ visit.                         │┃                                                                                ┗━ + zoom · S settings · o result · ↵ open ━━━━━━━━┛                      ┃
 │ The cookie is set in           │┃                                                                                                                                                          ┃
 │ `session.ts` with `maxAge` of  │┃                                                                                                                                                          ┃
 │ thirty days. Nothing shortens  │┃                                                                                                                                                          ┃

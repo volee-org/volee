@@ -507,3 +507,59 @@ fn the_window_says_what_becomes_of_its_temporary_files() {
     assert!(unknown.contains("if it wrote some"), "{unknown}");
     assert!(!shown(Temporary::Empty).contains("temporary files"));
 }
+
+/// `S` on the tree: the window of the selected agent, with its name as its title,
+/// for a lead as for a worker, and where it cannot open it says why.
+#[test]
+fn the_key_opens_the_window_of_the_selected_agent_and_says_why_not() {
+    for (width, height) in [(200, 60), (100, 30), (80, 24)] {
+        for session in ["api-orders", "lead-shop"] {
+            let mut app = app();
+            app.selected = Some(session.to_owned());
+            let read = Effect::Call(Call::Tuning(session.to_owned()));
+            assert_eq!(key(&mut app, KeyCode::Char('S')), Some(read));
+            app.tuning_read(session, Ok(tuning(session)));
+            let shown = screen(&mut app, width, height);
+            let title = format!("╔═ {session} · settings ═");
+            assert!(shown.contains(&title), "{width}x{height}\n{shown}");
+            // A window of its own: no tab of volee, and no key that leads there.
+            assert!(!shown.contains("settings of volee"), "{shown}");
+            assert!(!shown.contains("good practice"), "{shown}");
+            assert!(shown.contains("esc close"), "{shown}");
+            assert!(!shown.contains("tab "), "{shown}");
+            assert_eq!(key(&mut app, KeyCode::Tab), None);
+            assert!(matches!(app.overlay, Some(Overlay::AgentSettings(_))));
+            // The key that opened it closes it.
+            assert_eq!(key(&mut app, KeyCode::Char('S')), None);
+            assert!(app.overlay.is_none());
+        }
+    }
+    // A line that is no agent: nothing opens, and the reason is said.
+    let mut app = app();
+    app.selected = Some(crate::app::CLOSED.to_owned());
+    screen(&mut app, 200, 60);
+    assert_eq!(key(&mut app, KeyCode::Char('S')), None);
+    assert!(!matches!(app.overlay, Some(Overlay::AgentSettings(_))));
+    let said = match &app.overlay {
+        Some(Overlay::Told(report)) => report.lines.join(" "),
+        _ => app.note.clone().unwrap_or_default(),
+    };
+    assert_eq!(said, "These missions are closed: select an agent.");
+}
+
+/// The hint is where the person looks: the card of the selected agent and its
+/// panel, at 100x30 too, and after what it asks on one that waits.
+#[test]
+fn the_selected_agent_says_the_key_of_its_settings() {
+    for (width, height) in [(200, 60), (100, 30)] {
+        let mut app = app();
+        app.selected = Some("lead-shop".to_owned());
+        let shown = screen(&mut app, width, height);
+        let card = shown.lines().find(|line| line.contains("+ zoom"));
+        let card = card.unwrap_or_else(|| panic!("{width}x{height}\n{shown}"));
+        assert!(card.contains("+ zoom · S settings"), "{card}");
+        let panel = shown.lines().find(|line| line.starts_with("╰ "));
+        let panel = panel.unwrap_or_else(|| panic!("{width}x{height}\n{shown}"));
+        assert!(panel.contains("↵ open  S settings"), "{panel}");
+    }
+}

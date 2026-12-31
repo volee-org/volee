@@ -10,7 +10,7 @@ expression: "screen(&mut app, width, height)"
 │                                │┃                                             ║ shop                                                         ║                                             ┃
 │ ▾ MISSIONS ─────────────────── │┃                                             ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                             ┃
 │   ▣ auth-refactor            ⠋ │┃                                             ║ Opus 5.5                                                     ║                                             ┃
-│   ▣ checkout              ╔═ settings of volee ═ good practice ═ settings of api-orders ═══════════════════════════════════════════════════════════════════════╗                           ┃
+│   ▣ checkout              ╔═ settings of volee ═ good practice ════════════════════════════════════════════════════════════════════════════════════════════════╗                           ┃
 │                           ║                                                                   │                                                                ║                           ┃
 │ ▾ ON THEIR OWN ───────────║  FOR EVERYTHING ───────────────────────────────────────────────── │ what volee does by itself, for everything                      ║                           ┃
 │   ⠋ nightly-deps          ║  ▸ what volee does            ‹ not chosen ›           asked once │                                                                ║                           ┃

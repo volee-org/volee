@@ -6,7 +6,7 @@ expression: "screen(app, width, height)"
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━┓
 │ ▾ LEADS ──────────────── │┃             ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗             ┃
-│   ◆ ╔═ settings of volee ═ settings of api-orders ═════════════════════════════════════════════════════════════╗     ┃
+│   ◆ ╔═ settings of volee ══════════════════════════════════════════════════════════════════════════════════════╗     ┃
 │     ║                                                             │                                            ║     ┃
 │ ▾ MI║  WHO DECIDES ────────────────────────────────────────────── │ the lead answers for me                    ║     ┃
 │   ▣ ║  ▸ the lead answers for me    ‹ off ›           chosen here │                                            ║     ┃
@@ -36,7 +36,7 @@ expression: "screen(app, width, height)"
 │ bran║                                                             │                                            ║   │ ┃
 │ chan║                                                             │                                            ║   │ ┃
 │ miss║  ✓ the lead answers for me: off                                                                          ║───╯ ┃
-│ role║  ↑↓ line   ←→ change   r config.lua   e open it   tab next   esc close                                   ║     ┃
+│ role║  ↑↓ line   ←→ change   r config.lua   e open it   esc close                                              ║     ┃
 │ mode╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝     ┃
 │ ctx      38%             │┃                                                                                          ┃
 │ where    a terminal      │┃                                                                                          ┃

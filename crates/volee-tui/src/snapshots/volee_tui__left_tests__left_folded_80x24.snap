@@ -17,7 +17,7 @@ expression: "screen(&mut app, width, height)"
 ┃  ╏ Try ratatui widgets on a        ╏     │ Opus 5.5                        │ ┃
 ┃  ╏ scratch project                 ╏     └─────────────────────────────────┘ ┃
 ┃  ╏ main                            ╏                                         ┃
-┃  ┗╍ + zoom · o detail · ↵ open ╍╍╍╍┛                                         ┃
+┃  ┗╍ + zoom · S settings ╍╍╍╍╍╍╍╍╍╍╍┛                                         ┃
 ┃  ╭╌ nightly-deps ╌╌╌╌╌╌ ● working ╌╮                                         ┃
 ┃  ╎ deps                            ╎                                         ┃
 ┃  ╎ ctx ▰▰▰▱▱▱▱▱ 38%                ╎                                         ┃

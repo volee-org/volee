@@ -1303,22 +1303,24 @@ fn a_long_name_is_cut_and_never_a_key() {
 #[test]
 fn in_a_narrow_window_the_way_out_and_the_way_to_write_stay() {
     let shown = |width| foot(&mut scrolls(), width, 24).0;
-    let order = ["d diff", "j k scroll back", "? all keys"];
+    let order = ["d diff", "j k scroll back", "S settings", "? all keys"];
     let there = |line: &str| order.map(|key| line.contains(key));
-    let mut before = [true; 3];
-    for width in (42..=80).rev() {
+    let mut before = [true; 4];
+    for width in (42..=100).rev() {
         let line = shown(width);
         assert!(line.contains("i write"), "{width}: {line}");
         assert!(line.contains("esc back to volee"), "{width}: {line}");
         let now = there(&line);
         // One that left does not come back, and each leaves before the next one.
-        assert!((0..3).all(|at| before[at] || !now[at]), "{width}: {line}");
-        assert!(!now[0] || now[1] && now[2], "{width}: {line}");
-        assert!(!now[1] || now[2], "{width}: {line}");
+        assert!((0..4).all(|at| before[at] || !now[at]), "{width}: {line}");
+        assert!((0..3).all(|at| !now[at] || now[at + 1]), "{width}: {line}");
         before = now;
     }
-    assert_eq!(there(&shown(80)), [true; 3]);
-    assert_eq!(before, [false; 3]);
+    // Everything at 100 columns, and the settings stay after the diff and the history.
+    assert_eq!(there(&shown(100)), [true; 4]);
+    let stays = |width| there(&shown(width)) == [false, false, true, true];
+    assert!((42..=100).any(stays));
+    assert_eq!(before, [false; 4]);
     // While the person writes: the way out, then that esc is none.
     let (out, esc, again) = ("ctrl+q stop writing", "esc interrupts", "again closes");
     for width in 34..=80 {
@@ -1379,7 +1381,7 @@ fn only_the_keys_that_do_something_are_on_the_border() {
     }
     let keys = foot(&mut app, 190, 50).0;
     assert!(!keys.contains("diff") && !keys.contains("j k"), "{keys}");
-    assert!(keys.contains("i write   esc back to volee   ? all keys"));
+    assert!(keys.contains("i write   S settings   esc back to volee   ? all keys"));
     // A window over the conversation has the keys.
     pause(&mut app);
     press(&mut app, KeyCode::Char('?'), KeyModifiers::NONE);
@@ -2104,7 +2106,7 @@ fn what_is_typed_waits_until_the_program_shown_reads_its_terminal() {
     assert_eq!(early.ready(app.live.as_ref()).len(), 1);
 }
 
-/// `,` in NORMAL: the settings of the agent in front, whoever is selected under it.
+/// `S` in NORMAL: the settings of the agent in front, whoever is selected under it.
 #[test]
 fn the_settings_of_an_agent_open_over_its_conversation() {
     use crate::act::Call;
@@ -2112,11 +2114,14 @@ fn the_settings_of_an_agent_open_over_its_conversation() {
         let mut app = reading(width, height);
         app.selected = Some("lead-shop".to_owned());
         pause(&mut app);
-        let opened = press(&mut app, KeyCode::Char(','), KeyModifiers::NONE);
+        let opened = press(&mut app, KeyCode::Char('S'), KeyModifiers::NONE);
         let read = Effect::Call(Call::Tuning("api-orders".to_owned()));
         assert_eq!(opened, Some(read.clone()));
         let shown = screen(&mut app, width, height);
-        assert!(shown.contains("settings of api-orders"), "{shown}");
+        // A window of its own: its title is the agent, and no tab leads elsewhere.
+        assert!(shown.contains("═ api-orders · settings ═"), "{shown}");
+        assert!(!shown.contains("settings of volee"), "{shown}");
+        assert!(!shown.contains("tab volee"), "{shown}");
         // What follows at once was written for something else.
         assert_eq!(burst(&mut app, "quit", 20), "");
         pause(&mut app);
@@ -2133,11 +2138,46 @@ fn the_settings_of_an_agent_open_over_its_conversation() {
         );
         assert!(app.overlay.is_none());
         assert_eq!(mode(&app), Some(ViewMode::Normal));
+        // The key that opened it closes it too.
+        pause(&mut app);
+        press(&mut app, KeyCode::Char('S'), KeyModifiers::NONE);
+        pause(&mut app);
+        assert!(matches!(app.overlay, Some(Overlay::AgentSettings(_))));
+        press(&mut app, KeyCode::Char('S'), KeyModifiers::NONE);
+        assert!(app.overlay.is_none());
+        assert_eq!(mode(&app), Some(ViewMode::Normal));
     }
-    // In INSERT it is a letter of the text.
+    // In INSERT both are letters of the text.
     let mut app = viewing(80, 24);
-    assert_eq!(burst(&mut app, ",", 1_000), ",");
+    assert_eq!(burst(&mut app, ",S", 1_000), ",S");
     assert!(app.overlay.is_none());
+}
+
+/// `,` in NORMAL is what it is everywhere: the settings of volee, never those of the
+/// agent, and where they went is said behind `tab`, where 0.32 had them.
+#[test]
+fn the_comma_opens_the_settings_of_volee_over_a_conversation() {
+    let mut app = reading(100, 30);
+    app.snapshot.settings = crate::settings::invented();
+    pause(&mut app);
+    assert_eq!(
+        press(&mut app, KeyCode::Char(','), KeyModifiers::NONE),
+        None
+    );
+    assert!(matches!(app.overlay, Some(Overlay::Settings(_))));
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("═ settings of volee ═"), "{shown}");
+    assert!(!shown.contains("settings of api-orders"), "{shown}");
+    pause(&mut app);
+    press(&mut app, KeyCode::Tab, KeyModifiers::NONE);
+    let shown = screen(&mut app, 100, 30);
+    let moved = "The settings of an agent moved: esc, then S opens those of api-orders.";
+    assert!(shown.contains(moved), "{shown}");
+    assert!(matches!(app.overlay, Some(Overlay::Settings(_))));
+    pause(&mut app);
+    press(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+    assert!(app.overlay.is_none());
+    assert_eq!(mode(&app), Some(ViewMode::Normal));
 }
 
 /// The next snapshot, with `api-orders` in `session` at that point of a change.
@@ -2220,7 +2260,7 @@ fn a_conversation_opens_again_when_its_agent_is_back_from_a_change() {
             // With the window of its settings over it, that is read again as well.
             let mut app = launched(reading(80, 24));
             pause(&mut app);
-            press(&mut app, KeyCode::Char(','), KeyModifiers::NONE);
+            press(&mut app, KeyCode::Char('S'), KeyModifiers::NONE);
             let mut app = stopped(app, ended);
             app.then = None;
             let next = changing(&app, to, over);

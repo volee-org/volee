@@ -50,5 +50,5 @@ expression: shown
 │                                │┃                                                                                                                                                          ┃
 │                                │┃  not ready: 1 in progress, 1 asked and not started                                                                                                       ┃
 │                                │┃  ↵ view the agent   w write to it   esc back                                                                                                             ┃
-╰ ↵ open  d diff  o result ──────╯┗━ o result · ↵ open · esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ ↵ open  S settings  d diff ────╯┗━ S settings · o result · ↵ open · esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  INSERT   ↵ send   esc back

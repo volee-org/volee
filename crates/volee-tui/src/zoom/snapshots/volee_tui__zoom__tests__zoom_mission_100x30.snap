@@ -9,7 +9,7 @@ expression: "screen(&mut app, size)"
 │   ◆ lead-shop          ● │┃ ┃ ● 2 at work                                                      ┃ ┃
 │                          │┃ ┃ Coordinates search                                               ┃ ┃
 │ ▾ MISSIONS ───────────── │┃ ┃ index works, results-page finished, typo-tolerance works.        ┃ ┃
-│   ▣ mission-billing    ● │┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
+│   ▣ mission-billing    ● │┃ ┗━ S settings · o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
 │   ▣ mission-mobile     ● │┃ ┌─────────────────────────────────┤                                  ┃
 │▸  ▣ mission-search     ● │┃ │ ╭─ index ────────────────────────────────────────────────────────╮ ┃
 │                          │┃ │ │ ● working · 2 min                                              │ ┃
@@ -30,5 +30,5 @@ expression: "screen(&mut app, size)"
 │                          │┃   │ ● working · 10 min                                             │ ┃
 │                          │┃   │ Builds the typo-tolerance of search                            │ ┃
 │                          │┃   │ 2 commits, not in main yet.                                    │ ┃
-╰ ↵ open  o detail ────────╯┗━ esc back ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ ↵ open  S settings ──────╯┗━ esc back ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   ↵ open  │ M Messages 3  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

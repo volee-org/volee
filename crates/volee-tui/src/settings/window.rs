@@ -104,12 +104,18 @@ pub(super) fn is_heard(key: &str) -> bool {
 impl App {
     /// `,`: opens the window, on its first line.
     pub(crate) fn open_settings(&mut self) {
+        self.open_settings_saying(None);
+    }
+
+    /// The same, with a line said in it.
+    pub(super) fn open_settings_saying(&mut self, said: Option<String>) {
         if self.snapshot.settings.is_empty() {
             self.say("the settings come from the daemon, which has not said them".to_owned());
             return;
         }
         self.overlay = Some(Overlay::Settings(Window {
             own: Box::new(super::own::read(self.changing.folder.as_deref())),
+            said: said.map(|said| (false, said)),
             ..Window::default()
         }));
     }
@@ -184,9 +190,8 @@ impl App {
                 self.open_practice();
                 return None;
             }
-            KeyCode::Tab if self.live.is_some() || self.acted_on().is_some() => {
-                return self.open_agent_settings();
-            }
+            // Where 0.32 had the settings of the agent.
+            KeyCode::Tab => window.said = self.settings_moved().map(|said| (false, said)),
             KeyCode::Up | KeyCode::Char('k') => window.at = (window.at + count - 1) % count,
             KeyCode::Down | KeyCode::Char('j') => window.at = (window.at + 1) % count,
             _ if on_own => return self.own_key(window, code),

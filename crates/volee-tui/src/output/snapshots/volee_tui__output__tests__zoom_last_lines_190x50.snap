@@ -26,7 +26,7 @@ expression: drawn
 │                                │┃                                         ┃   test orders::case_007 ... ok                                       ┃                                         ┃
 │                                │┃                                         ┃   test orders::case_008 ... ok                                       ┃                                         ┃
 │                                │┃                                         ┃   test orders::case_009 ... ok                                       ┃                                         ┃
-│                                │┃                                         ┗━ M answer · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                         ┃
+│                                │┃                                         ┗━ M answer · ↵ open · S settings ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                         ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃

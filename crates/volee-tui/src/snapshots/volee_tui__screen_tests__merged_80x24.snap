@@ -17,7 +17,7 @@ expression: shown
 ┃     On their own ───────────────────      ┊ ╰──────────────────────────────╯ ┃
 ┃     ╭╌ try-ratatui ╌╌╌╌╌╌╌ ○ idle ╌╮      ┊ ┏━ docs-api ━━━━━━━━ ✓ merged ━┓ ┃
 ┃     ╎ Try ratatui widgets on a sc… ╎      •┈┃ merged → main 7f1939b    38% ┃ ┃
-┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯      ┊ ┗━ + zoom · o detail · ↵ open ━┛ ┃
+┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯      ┊ ┗━ + zoom · S settings ━━━━━━━━┛ ┃
 ┃     ╭╌ nightly-deps ╌╌╌ ● working ╌╮      ┊ ╭─ web-checkout ─── ● working ─╮ ┃
 ┃     ╎ deps                         ╎      •┈│ changes CartPage.tsx         │ ┃
 ┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯        ╰──────────────────────────────╯ ┃

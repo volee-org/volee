@@ -23,6 +23,6 @@ expression: shown
 ┃                                          ┃ 1 done · 3 next                 ┃ ┃
 ┃                                          ┃ shop-web                        ┃ ┃
 ┃                                          ┃ ctx ▰▰▰▱▱▱▱▱ 38%                ┃ ┃
-┃                                          ┗━ + zoom · o result · ↵ open ━━━━┛ ┃
+┃                                          ┗━ + zoom · S settings ━━━━━━━━━━━┛ ┃
 ┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

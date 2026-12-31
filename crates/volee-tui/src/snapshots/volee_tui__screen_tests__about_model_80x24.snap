@@ -20,7 +20,7 @@ expression: by_model
 ┃    ║  session    web-checkout                                           ║──╯ ┃
 ┃    ║                                                                    ║ ━┓ ┃
 ┃    ║  changes CartPage.tsx                                              ║  ┃ ┃
-┃    ║                                                                    ║ ━┛ ┃
+┃    ║                                                                    ║━━┛ ┃
 ┃    ║  esc close                                                         ║    ┃
 ┃    ║                                                                    ║    ┃
 ┃    ╚════════════════════════════════════════════════════════════════════╝    ┃

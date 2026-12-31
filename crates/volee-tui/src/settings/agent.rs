@@ -21,6 +21,7 @@ use volee_proto::ui::UiAgent;
 use super::draw::{frame, paragraph};
 use crate::act::Call;
 use crate::app::{App, Effect, Overlay};
+use crate::can::Do;
 use crate::draw::{color, put, windows};
 use crate::live::LiveView;
 use crate::theme::{self, bold, fg};
@@ -165,6 +166,30 @@ impl Window {
 }
 
 impl App {
+    /// `S`: the settings of the selected agent, or why not.
+    pub(crate) fn tune_key(&mut self) -> Option<Effect> {
+        match self.can_press(Do::Tune) {
+            Ok(()) => self.open_agent_settings(),
+            Err(why) => {
+                self.say(why);
+                None
+            }
+        }
+    }
+
+    /// Where the settings of an agent went, for who looks for them behind `tab`
+    /// as in 0.32: said in 0.33 only.
+    pub(crate) fn settings_moved(&self) -> Option<String> {
+        let front = self.live.as_ref().map(LiveView::agent_session);
+        let agent = front.map_or_else(|| self.acted_on(), |id| self.agent(id))?;
+        let key = crate::gestures::TUNE.label();
+        // The name last: a narrow window cuts it, never the key.
+        Some(format!(
+            "The settings of an agent moved: esc, then {key} opens those of {}.",
+            display_name(agent)
+        ))
+    }
+
     /// The settings of the agent in front in its conversation, else of the one
     /// selected.
     pub(crate) fn open_agent_settings(&mut self) -> Option<Effect> {
@@ -199,13 +224,9 @@ impl App {
         let open = change.as_ref().filter(|change| change.progress.open());
         let mut effect = None;
         match code {
-            KeyCode::Esc | KeyCode::Char(',' | 'q') => {
+            // The key that opened it closes it.
+            KeyCode::Esc | KeyCode::Char('S' | 'q') => {
                 self.overlay = None;
-                return None;
-            }
-            KeyCode::Tab => {
-                self.overlay = None;
-                self.open_settings();
                 return None;
             }
             _ if window.asking => {}
@@ -351,13 +372,10 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
     };
     let wide = area.width >= 110;
     let size = if wide { (104, 26) } else { (78, 22) };
+    // A window of its own: its title is the agent.
+    let title = format!("{called} · settings");
     let called = format!("settings of {called}");
-    let practice = (app.snapshot.practice.known).then_some(super::practice::TAB);
-    let tabs: Vec<&str> = (["settings of volee"].into_iter())
-        .chain(practice)
-        .chain([called.as_str()])
-        .collect();
-    let whole = frame(buffer, area, size, &tabs, tabs.len() - 1);
+    let whole = frame(buffer, area, size, &[title.as_str()], 0);
     if whole.width < 24 || whole.height < 8 {
         return;
     }
@@ -372,7 +390,7 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
         buffer,
     };
     let foot = Rect::new(whole.x + 1, whole.y + 1, whole.width - 2, whole.height - 2);
-    let close = "tab volee   esc close";
+    let close = "esc close";
     let tuning = match &window.read {
         Some(Ok(tuning)) => tuning,
         Some(Err(why)) => {

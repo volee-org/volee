@@ -11,14 +11,14 @@ expression: "screen(&mut app, width, height)"
 │ ▾ MISSIONS ───────────── │┃   ╚══════════════════════════════════════════════════════════════╝   ┃
 │   ▣ auth-refactor      ● │┃                                   ┃                                  ┃
 │   ▣ checkout           ◉ │┃  ┌─ ▣ auth-refactor ─ ● 7 min ─┐  ┃  ┌─ ▣ checkout ──── ◉ 1 waits ─┐ ┃
-│                          │┃  │ shop-api                    │┈┈┃┈┈│ Sell more than one thing p… │ ┃
-│ ▾ ON THEIR OWN ───────── │┃  │ ct╔═ ␣ leader ═══════════════════════════════════════════════════╗┃
-│   ● nightly-deps       ● │┃  └───║                                                              ║┃
-│   ○ try-ratatui        ○ │┃      ║  a agents…        lead, mission, link, end                   ║┃
-│                          │┃      ║  g git…           changes, review, fix, merge                ║┃
-│                          │┃     O║  o open           everything volee knows of it               ║┃
-╰─ ? keys ─────────────────╯┃     ╭║  u interface…     theme, sound, setup, demo                  ║┃
-╭─ api-orders ─────────────╮┃     ╎║  , settings       who decides, sound, theme (also ,)         ║┃
+│                          │┃  │ sh╔═ ␣ leader ═══════════════════════════════════════════════════╗┃
+│ ▾ ON THEIR OWN ───────── │┃  │ ct║                                                              ║┃
+│   ● nightly-deps       ● │┃  └───║  a agents…        lead, mission, link, end                   ║┃
+│   ○ try-ratatui        ○ │┃      ║  g git…           changes, review, fix, merge                ║┃
+│                          │┃      ║  o open           everything volee knows of it               ║┃
+│                          │┃     O║  u interface…     theme, sound, setup, demo                  ║┃
+╰─ ? keys ─────────────────╯┃     ╭║  , settings       of volee: who decides, sound (also ,)      ║┃
+╭─ api-orders ─────────────╮┃     ╎║  S its settings   of the selected agent (also S)             ║┃
 │ ◉ permission · 12 min    │┃     ╎║  k keys           every key of this screen (also ?)          ║┃
 │ Bash  pytest             │┃     ╰║  M Messages       who waits for you, and answering           ║┃
 │ tests/orders -q          │┃     ╭║  J Journal        what happened, the newest first            ║┃

@@ -26,7 +26,7 @@ expression: drawn
 │                          │┃         ┃   test orders::case_007 ... ok                                       ┃         ┃
 │                          │┃         ┃   test orders::case_008 ... ok                                       ┃         ┃
 │                          │┃         ┃   test orders::case_009 ... ok                                       ┃         ┃
-╰─ ? keys ─────────────────╯┃         ┗━ M answer · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛         ┃
+╰─ ? keys ─────────────────╯┃         ┗━ M answer · ↵ open · S settings ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛         ┃
 ╭─ api-orders ─────────────╮┃                                                                                          ┃
 │ ◉ permission · 12 min    │┃                                                                                          ┃
 │ Bash  pytest             │┃                                                                                          ┃

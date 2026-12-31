@@ -46,9 +46,9 @@ expression: shown
 │ mission  checkout              │┃                                                                                                                       ┃ feat/checkout                  ┃ ┃
 │ role     worker                │┃                                                                                                                       ┃ ctx ▰▰▱▱▱▱▱▱ 22%               ┃ ┃
 │ model    Opus 5.5              │┃                                                                                                                       ┃ Opus 5.5                       ┃ ┃
-│ ctx      22%                   │┃                                                                                                                       ┗━ + zoom · o detail · ↵ open ━━━┛ ┃
+│ ctx      22%                   │┃                                                                                                                       ┗━ + zoom · S settings ━━━━━━━━━━┛ ┃
 │ where    a terminal            │┃                                                                                                                                                          ┃
 │ message  NOT arrived: its ses… │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
-╰ ↵ open  d diff  o detail ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+╰ ↵ open  S settings  d diff ────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  INSERT   web-checkout  ↵ send   esc keep it

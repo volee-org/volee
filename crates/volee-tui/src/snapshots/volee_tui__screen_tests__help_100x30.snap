@@ -17,7 +17,7 @@ expression: "screen(&mut app, 100, 30)"
 │   ○ try-ratat║    mouse        drag: copy a text   ctrl+click: open an address    ║permission ━┓ ┃
 │              ║    w  L  A  x   write; link; resume the cut; not waiting for me    ║            ┃ ┃
 │              ║    Z  P  z      ignore a project, list projects, take back         ║-q          ┃ ┃
-╰─ ? keys ─────║    space  ,     the menu: agents, git, interface; the settings     ║nswer ━━━━━━┛ ┃
+╰─ ? keys ─────║    space  ,  S  the menu; the settings of volee; S: of the agent   ║nswer ━━━━━━┛ ┃
 ╭─ api-orders ─║    ␣ a w        new mission (a m: with a coordinator, a l: lead)   ║✓ finished ─╮ ┃
 │ ◉ permission ║    ␣ a c        close the mission of the agent selected            ║        38% │ ┃
 │ Bash  pytest ║    ␣ a k        end the agent selected (asks first)                ║ orders en… │ ┃

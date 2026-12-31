@@ -22,7 +22,7 @@ expression: shown
 │                                │┃                                       ┃ 1 done · 1 doing · 2 next        ┃  ┃  └──────────────────────────────────┘ ┊ ╰────────────────────────────────╯ ┃
 │                                │┃                                       ┃ shop-api                         ┃  ┃                                       ┊                                    ┃
 │                                │┃                                       ┃ ctx ▰▰▰▱▱▱▱▱ 38%                 ┃  ┃                                       ┊                                    ┃
-│                                │┃                                       ┗━ + zoom · o result · ↵ open ━━━━━┛  ┃                                       ┊                                    ┃
+│                                │┃                                       ┗━ + zoom · S settings · o result ━┛  ┃                                       ┊                                    ┃
 │                                │┃                                         ◇ product reads             1 min   ┃                                       ┊                                    ┃
 │                                │┃                                                                             ┃                                       ┊                                    ┃
 │                                │┃                                                                             ┃                                       ┊ ╭─ index ─── ● working · 20 min ─╮ ┃
@@ -50,5 +50,5 @@ expression: shown
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
-╰ ↵ open  d diff  o result ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ ↵ open  S settings  d diff ────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

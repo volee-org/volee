@@ -3,7 +3,7 @@ source: crates/volee-tui/src/settings/tests.rs
 expression: "screen(app, width, height)"
 ---
  VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
- ╔═ settings of volee ═ settings of api-orders ═══════════════════════════════╗
+ ╔═ settings of volee ════════════════════════════════════════════════════════╗
 ┏║                                                                            ║┓
 ┃║  WHO DECIDES ────────────────────────────────────────────────────────────  ║┃
 ┃║  ▸ the lead answers for me    ‹ off ›                             default  ║┃

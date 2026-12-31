@@ -12,7 +12,7 @@ expression: shown
 │   ▣ auth-refactor            ● │┃               ╏ feat/checkout                                            ╏                                                                               ┃
 │   ▾ former leads (1)           │┃               ╏ ctx ▰▰▰▱▱▱▱▱▱▱▱▱ 22%                                     ╏                                                                               ┃
 │     lead-developer (gone)      │┃               ╏ Opus 5.5                                                 ╏                                                                               ┃
-│▸    ◌ web-checkout           ○ │┃               ┗╍ + zoom · o detail ╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍┛                                                                               ┃
+│▸    ◌ web-checkout           ○ │┃               ┗╍ + zoom · S settings · o detail ╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍┛                                                                               ┃
 │                                │┃                                                                                                                                                          ┃
 │ ▾ ON THEIR OWN ─────────────── │┃                                                                                                                                                          ┃
 │   ● nightly-deps             ● │┃                                                                                                                                                          ┃
@@ -50,5 +50,5 @@ expression: shown
 │ ctx      22%                   │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
-╰ d diff  o detail ──────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+╰ S settings  d diff  o detail ──╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  CONFIRM   y yes   esc no

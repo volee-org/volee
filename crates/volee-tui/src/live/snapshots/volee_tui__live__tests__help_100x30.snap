@@ -3,18 +3,18 @@ source: crates/volee-tui/src/live/tests.rs
 expression: "screen(&mut app, width, height)"
 ---
  VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
- ◇╔═ ◉ permission  api-orders  ·  worker  ·  repo shop-api ═══════════════ part of its screen ══╗
-╭─║line 1 ─────╔═ conversation ═════════════════════════════════════════════════════╗──────────›║━━┓
-│ ║line 2 ─────║                                                                    ║──────────›║  ┃
-│ ║line 3 ─────║  NORMAL: THE KEYS ARE VOLEE'S                                      ║──────────›║  ┃
-│ ║line 4 ─────║    i            write to the agent (INSERT)                        ║──────────›║  ┃
-│ ║line 5 ─────║    j k  ↓ ↑     scroll back in what it wrote, line by line         ║──────────›║  ┃
-│ ║line 6 ─────║    ctrl+u/d     the same, half a screen                            ║──────────›║  ┃
-│ ║line 7 ─────║    n            what waits for you elsewhere                       ║──────────›║┐ ┃
-│ ║line 8 ─────║    d            the diff of its work                               ║──────────›║│ ┃
-│ ║line 9 ─────║    O            what it launched, and what it writes               ║──────────›║│ ┃
-│ ║line 10 ────║    x            it does not wait for you: sets a guess aside       ║──────────›║┘ ┃
-│ ║line 11 ────║    ,            its settings: model, effort, permissions           ║──────────›║┓ ┃
+ ◇╔═ ◉ permissi╔═ conversation ═════════════════════════════════════════════════════╗s screen ══╗
+╭─║line 1 ─────║                                                                    ║──────────›║━━┓
+│ ║line 2 ─────║  NORMAL: THE KEYS ARE VOLEE'S                                      ║──────────›║  ┃
+│ ║line 3 ─────║    i            write to the agent (INSERT)                        ║──────────›║  ┃
+│ ║line 4 ─────║    j k  ↓ ↑     scroll back in what it wrote, line by line         ║──────────›║  ┃
+│ ║line 5 ─────║    ctrl+u/d     the same, half a screen                            ║──────────›║  ┃
+│ ║line 6 ─────║    n            what waits for you elsewhere                       ║──────────›║  ┃
+│ ║line 7 ─────║    d            the diff of its work                               ║──────────›║┐ ┃
+│ ║line 8 ─────║    O            what it launched, and what it writes               ║──────────›║│ ┃
+│ ║line 9 ─────║    x            it does not wait for you: sets a guess aside       ║──────────›║│ ┃
+│ ║line 10 ────║    S            its settings: model, effort, permissions           ║──────────›║┘ ┃
+│ ║line 11 ────║    ,            the settings of volee                              ║──────────›║┓ ┃
 │ ║line 12 ────║    ] [          the next agent, the one before                     ║──────────›║┃ ┃
 │ ║line 13 ────║    f            the whole screen, or a window: it is remembered    ║──────────›║┃ ┃
 ╰─║line 14 ────║    q  esc       close: the agent goes on                           ║──────────›║┛ ┃

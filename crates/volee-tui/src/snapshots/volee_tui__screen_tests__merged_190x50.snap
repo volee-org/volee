@@ -34,7 +34,7 @@ expression: shown
 │                                │┃    ╭╌ nightly-deps ╌╌╌╌╌ ● working ╌╮   ╭╌ try-ratatui ╌╌╌╌╌╌╌╌╌ ○ idle ╌╮                                          ┊ ┃ docs/orders                    ┃ ┃
 │                                │┃    ╎ deps                           ╎   ╎ Try ratatui widgets on a       ╎                                          ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
 │                                │┃    ╎ ctx ▰▰▰▱▱▱▱▱ 38%               ╎   ╎ scratch project                ╎                                          ┊ ┃ Haiku 4.5                      ┃ ┃
-│                                │┃    ╎ Opus 5.5                       ╎   ╎ main                           ╎                                          ┊ ┗━ + zoom · o detail · ↵ open ━━━┛ ┃
+│                                │┃    ╎ Opus 5.5                       ╎   ╎ main                           ╎                                          ┊ ┗━ + zoom · S settings ━━━━━━━━━━┛ ┃
 │                                │┃    ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯   ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯                                          ┊                                    ┃
 ╰─ ? keys ───────────────────────╯┃                                                                                                                     ┊                                    ┃
 ╭─ docs-api ─────────────────────╮┃                                                                                                                     ┊                                    ┃
@@ -50,5 +50,5 @@ expression: shown
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
-╰ ↵ open  o detail ──────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+╰ ↵ open  S settings  o detail ──╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  TREE   ↵ open  v list  / filter  │ M Messages  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

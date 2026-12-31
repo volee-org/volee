@@ -169,17 +169,17 @@ fn the_selected_agent_says_its_gestures_at_every_level_and_size() {
         let mut app = on("mission-search", big(), size);
         press(&mut app, "-");
         let shown = screen(&mut app, size);
-        assert!(shown.contains("+ cards · o "), "{size:?}\n{shown}");
+        assert!(shown.contains("+ cards · S settings"), "{size:?}\n{shown}");
         press(&mut app, "+");
         let shown = screen(&mut app, size);
-        assert!(shown.contains("+ zoom · o "), "{size:?}\n{shown}");
+        assert!(shown.contains("+ zoom · S settings"), "{size:?}\n{shown}");
         press(&mut app, "+");
         // Zoomed on already: `+` does nothing more, and is not there.
         let shown = screen(&mut app, size);
         assert!(!shown.contains("+ zoom"), "{size:?}\n{shown}");
         app.selected = Some("typo-tolerance".to_owned());
         let shown = screen(&mut app, size);
-        assert!(shown.contains("+ zoom · o "), "{size:?}\n{shown}");
+        assert!(shown.contains("+ zoom · S settings"), "{size:?}\n{shown}");
     }
 }
 
