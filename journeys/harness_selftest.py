@@ -529,7 +529,7 @@ def check_lanes(root):
     check("red both times is a failure of the run", "FAIL red" in text and "failed again alone" in text and not passed)
     check("a run where only the lanes made one red passes", play("fine", ["a", "shaky"])[3])
     def slow():
-        time.sleep(1.5)  # Longer than a stand-in plays.
+        time.sleep(3)  # Longer than a stand-in plays, by enough to tell the two apart.
         return "/x/older"
     built = lanes.Older(slow, say=lambda *_, **__: None)
     notes, _, text, passed, _ = play("older", ["older-daemon", "a", "b"], older=built)
@@ -538,6 +538,9 @@ def check_lanes(root):
           and notes_of(notes, "older-daemon", "start")[0].split()[0] in ("1", "2") and built.seconds >= 1.5
           and float(notes_of(notes, "a", "end")[0]) < float(notes_of(notes, "older-daemon", "start")[0].split()[1]),
           (text, built.seconds))
+    waited = re.search(r"PASS older-daemon \(run 1, (\d+) s", text)
+    check("the seconds of such a journey are its own, not what it waited for the build",
+          waited and int(waited.group(1)) <= 2 and built.seconds >= 3, (text, built.seconds))
 
     def broken():
         raise SystemExit("cargo build of the older copy failed")

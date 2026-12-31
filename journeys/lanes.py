@@ -176,6 +176,8 @@ class Lanes:
                     env.update(VOLEE_JOURNEY_LANE=str(lane), VOLEE_JOURNEY_SANDBOXES=folder)
                 if self.older:
                     env.update(self.older.of(job.name))
+                    # The seconds of a journey are its own: not what it waited for that build.
+                    started = time.time()
                 with self.lock:
                     if self.stopping:
                         return None

@@ -73,6 +73,17 @@ in three lanes with the same number of checks as one by one, and each took about
 of journeys took 24, `lead-report` alone being 22 of them, while other agents built volee beside, one
 at a time with three jobs. Two builds at once, and four lanes, were not tried.
 
+Five lanes were tried on 2026-12-31, on the same Mac, with twenty journeys that three lanes had
+played the day before: the lanes ended after 13.4 minutes in place of 19.2, each journey a little
+slower (57.7 minutes of journeys in place of 53.7, for the same checks), and the load of the machine
+went up to 312. But `practice-close`, green in three lanes, was red in its lane and green alone, and
+one journey met a taken address: played again alone, the two cost 12.8 minutes, and the run took 26
+minutes in place of 22.8. The test account answered no limit. So three stays the number: more lanes
+win only while no journey comes back red with them, and the machine was not calm that day (other
+agents built and measured beside). The programs of a journey that last take little of the processor
+(5 % of one core on average, one journey alone): a journey mostly waits for the model. What a lane
+adds is the short programs the daemon of each run starts (git, ps, lsof), which that figure misses.
+
 A new journey that looks at the processes of the machine must know its own: `common.of_another_run`
 sets aside those proven to be of another run, and only those.
 
