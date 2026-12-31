@@ -351,8 +351,13 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
     };
     let wide = area.width >= 110;
     let size = if wide { (104, 26) } else { (78, 22) };
-    let tabs = ["settings of volee", &format!("settings of {called}")];
-    let whole = frame(buffer, area, size, &tabs, 1);
+    let called = format!("settings of {called}");
+    let practice = (app.snapshot.practice.known).then_some(super::practice::TAB);
+    let tabs: Vec<&str> = (["settings of volee"].into_iter())
+        .chain(practice)
+        .chain([called.as_str()])
+        .collect();
+    let whole = frame(buffer, area, size, &tabs, tabs.len() - 1);
     if whole.width < 24 || whole.height < 8 {
         return;
     }
@@ -712,6 +717,13 @@ fn what_happens(
     // Said whatever is open: volee does not see every terminal that shows it.
     let lost = "Lost: what is typed in its prompt and not sent.";
     text.say(("!", bold(theme::PEACH)), lost, fg(theme::PEACH));
+    if let Some(files) = tuning.temporary.said(tuning.way) {
+        text.say(
+            ("!", bold(theme::PEACH)),
+            &format!("{files}."),
+            fg(theme::PEACH),
+        );
+    }
     if wanted.model.is_some() {
         let long = tuning.context_tokens.map_or_else(
             || "its whole conversation".to_owned(),

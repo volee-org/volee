@@ -230,10 +230,17 @@ impl Bases {
             .collect()
     }
 
-    /// Where they work: one may go on there under another id.
-    pub(crate) fn crew_folders(&self, session: &str) -> Vec<PathBuf> {
-        let crew = self.crew_of(session);
-        crew.map(|(_, seat)| seat.folder.clone()).collect()
+    /// The sessions that worked on the branch of `tree`, the released ones too, and the
+    /// folders they work in: one may go on there under another id.
+    pub(crate) fn who_worked_on(&self, tree: &MissionTree) -> (Vec<String>, Vec<PathBuf>) {
+        let its = self.workers.iter();
+        let its = its.filter(|(_, seat)| seat.mission_folder == tree.folder);
+        let its: Vec<_> = its.collect();
+        let sessions = its
+            .iter()
+            .filter_map(|(record, _)| record.session_id.clone());
+        let folders = its.iter().map(|(_, seat)| seat.folder.clone());
+        (sessions.collect(), folders.collect())
     }
 
     fn crew_of(&self, session: &str) -> impl Iterator<Item = &(LaunchRecord, Seat)> {
@@ -373,7 +380,12 @@ fn is_free(
     launches: &[LaunchRecord],
     around: &Around<'_>,
 ) -> bool {
-    let held = occupant(launches, &tree.folder).is_some_and(|by| by.id != record.id);
+    // One that was handed over to another mission still works there (ADR 0085).
+    let handed = launches.iter().any(|by| {
+        let there = |seat: &Seat| seat.folder == tree.folder;
+        by.id != record.id && by.handed.is_some() && by.seat.as_ref().is_some_and(there)
+    });
+    let held = handed || occupant(launches, &tree.folder).is_some_and(|by| by.id != record.id);
     let at_rest = || {
         on_branch(around.git, &tree.folder, &tree.branch).is_ok_and(|on| on)
             && around
@@ -685,16 +697,18 @@ pub(crate) async fn give_seat(
                 },
             )?;
             let (mut given, made) = given;
-            let by = missions::asker(&snapshot, &caller);
+            let (by, at) = (missions::asker(&snapshot, &caller), now());
             if let Some(of) = of {
                 // Its number is known before it is written: nobody else adds one.
                 let mut as_noted = of.clone();
-                given.action = Some(missions::started(&mut as_noted, &given, by.clone(), now()));
+                let id = missions::started(&mut as_noted, &given, by.clone(), at);
+                given.action = Some(id);
+                given.launched_for = missions::launched_for(&as_noted, id);
             }
             let begin = |record: &mut LaunchRecord| {
                 let mut begun = given.clone();
                 begun.action = asked;
-                missions::started(record, &begun, by, now());
+                missions::started(record, &begun, by, at);
             };
             if !store.join(&given, of.map(|record| record.id.as_str()), begin, peer)? {
                 if let Some(tree) = made {
@@ -1053,6 +1067,14 @@ fn deliver_from(
     let done = git
         .advance(&seat.mission_folder, branch, &tip)
         .map_err(|why| match why {
+            // Handed over from another mission (ADR 0085): its commits may be those
+            // of a whole branch, which a rebase would write again.
+            AdvanceRefusal::Behind if record.handed.is_some() => format!(
+                "nothing was delivered: {branch} has commits you do not have. In your worktree, \
+                 run `git merge {branch}` (never a rebase: you were handed over with commits \
+                 that are not to be written again), settle the conflicts (with their author by \
+                 message when needed), run the tests, then deliver again"
+            ),
             AdvanceRefusal::Behind => format!(
                 "nothing was delivered: {branch} has commits you do not have. In your worktree, \
                  run `git rebase {branch}`, settle the conflicts (with their author by message \
@@ -1164,6 +1186,12 @@ pub(crate) async fn deliver(
         Ok(done) => done,
         Err(why) => return refused(why),
     };
+    // What the mission has now is not left to the next reading of a slow repository.
+    if let (Some(agents), Some(seat)) = (&shared.agents, &record.seat)
+        && !moved.tip.is_empty()
+    {
+        agents.hasten(&seat.mission_folder);
+    }
     if let (Some(path), Some((session, text))) = (asides_file(shared), moved.tell) {
         let at = now();
         blocking(move || {

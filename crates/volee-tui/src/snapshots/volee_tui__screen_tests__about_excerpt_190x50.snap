@@ -2,50 +2,50 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: excerpt
 ---
- VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                           ✓ 1 to read   3 at work · 2 missions
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                          ✓ 1 finished   3 at work · 2 missions
  ◇ 2 without a role · L links them
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮                                             ┃
-│   ◆ lead-shop                ◉ │┃                                             │ missions 2  workers 3                                        │                                             ┃
-│                                │┃                                             │ shop                                                         │                                             ┃
-│ ▾ MISSIONS ─────────────────── │┃                                             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                             ┃
-│   ◆ auth-refactor            ● │┃                                             │ Opus 5.5                                                     │                                             ┃
-│   ◆ checkout                 ◉ │┃                                             ╰──────────────────────────────────────────────────────────────╯                                             ┃
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗                                             ┃
+│   ◆ lead-shop                ◉ │┃                                             ║ missions 2  workers 3                                        ║                                             ┃
+│                                │┃                                             ║ shop                                                         ║                                             ┃
+│ ▾ MISSIONS ─────────────────── │┃                                             ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                             ┃
+│   ▣ auth-refactor            ● │┃                                             ║ Opus 5.5                                                     ║                                             ┃
+│   ▣ checkout                 ◉ │┃                                             ╚══════════════════════════════════════════════════════════════╝                                             ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │ ▾ ON THEIR OWN ─────────────── │┃                                                                             ┃                                                                            ┃
 │   ● nightly-deps             ● │┃                                                                             ┃                                                                            ┃
 │▸  ○ try-ratatui              ○ │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
-│                                │┃     ╔═ try-ratatui ══════════════════════════════════════════════════════════════════════════════════════════════╗╮   ╭─ api-orders ─ ▷1 ◉ permission ─╮ ┃
+│                                │┃     ╔═ try-ratatui ══════════════════════════════════════════════════════════════════════════════════════════════╗┐   ╭─ api-orders ─ ▷1 ◉ permission ─╮ ┃
 │                                │┃     ║                                                                                                            ║│┈•┈│ Bash: pytest tests/orders -q   │ ┃
 │                                │┃     ║  about      Try ratatui widgets on a scratch project                                                       ║│ ┊ │ +212 −18 ↑3                    │ ┃
 │                                │┃     ║             first sentence of its task, no model                                                           ║│ ┊ │ Builds the orders API behind … │ ┃
 │                                │┃     ║  role       on its own · no lead or mission is tied to it                                                  ║│ ┊ │ feat/orders                    │ ┃
 │                                │┃     ║  state      ○ idle 52 min                                                                                  ║│ ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
 │                                │┃     ║  repo       sandbox                                                                                        ║│ ┊ ╰────────────────────────────────╯ ┃
-│                                │┃     ║  branch     main                                                                                           ║╯ ┊   ◇ cart totals             2 min  ┃
+│                                │┃     ║  branch     main                                                                                           ║┘ ┊   ◇ cart totals             2 min  ┃
 │                                │┃     ║  base       main                                                                                           ║  ┊   ◎ watch the build         4 min  ┃
 │                                │┃     ║  model      ?                                                                                              ║  ┊   ▷ cargo test --workspace  5 min  ┃
 │                                │┃     ║  ctx        ?                                                                                              ║  ┊                                    ┃
 │                                │┃     ║  directory  /work/sandbox                                                                                  ║  ┊ ╭─ docs-api ──────── ✓ finished ─╮ ┃
-│                                │┃    ╭║  process    48000                                                                                          ║  •┈│ +40 −0 ↑1                      │ ┃
-│                                │┃    │║  session    try-ratatui                                                                                    ║  ┊ │ Documents the orders endpoints │ ┃
-│                                │┃    │║                                                                                                            ║  ┊ │ docs/orders                    │ ┃
-│                                │┃    │║  Waits for its next instruction.                                                                           ║  ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
-│                                │┃    ╰║                                                                                                            ║  ┊ │ Haiku 4.5                      │ ┃
-│                                │┃     ║  esc close                                                                                                 ║  ┊ ╰────────────────────────────────╯ ┃
-│                                │┃     ║                                                                                                            ║  ┊                                    ┃
+│                                │┃     ║  process    48000                                                                                          ║  •┈│ +40 −0 ↑1                      │ ┃
+│                                │┃    O║  session    try-ratatui                                                                                    ║  ┊ │ Documents the orders endpoints │ ┃
+│                                │┃    ╭║                                                                                                            ║  ┊ │ docs/orders                    │ ┃
+│                                │┃    ╎║  Waits for its next instruction.                                                                           ║  ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
+│                                │┃    ╎║                                                                                                            ║  ┊ │ Haiku 4.5                      │ ┃
+│                                │┃    ╎║  esc close                                                                                                 ║  ┊ ╰────────────────────────────────╯ ┃
+│                                │┃    ╰║                                                                                                            ║  ┊                                    ┃
 ╰─ ? keys ───────────────────────╯┃     ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════╝  ┊                                    ┃
 ╭─ try-ratatui ──────────────────╮┃                                                                                                                     ┊                                    ┃
 │ ○ idle · 52 min                │┃                                                                                                                     ┊                                    ┃
 │ repo     sandbox               │┃                                                                                                                     ┊ ╭─ web-checkout ───── ● working ─╮ ┃
 │ branch   main                  │┃                                                                                                                     •┈│ changes CartPage.tsx           │ ┃
 │ role     on its own · no lead… │┃                                                                                                                       │ +96 −4 ↑1                      │ ┃
-│ ctx      ?                     │┃                                                                                                                       │ Rebuilds the checkout page     │ ┃
-│ where    a terminal            │┃                                                                                                                       │ feat/checkout                  │ ┃
-│                                │┃                                                                                                                       │ ctx ▰▰▱▱▱▱▱▱ 22%               │ ┃
-│                                │┃                                                                                                                       │ Opus 5.5                       │ ┃
+│ started  outside volee         │┃                                                                                                                       │ Rebuilds the checkout page     │ ┃
+│ lead     none · L gives it one │┃                                                                                                                       │ feat/checkout                  │ ┃
+│ ctx      ?                     │┃                                                                                                                       │ ctx ▰▰▱▱▱▱▱▱ 22%               │ ┃
+│ where    a terminal            │┃                                                                                                                       │ Opus 5.5                       │ ┃
 │                                │┃                                                                                                                       ╰────────────────────────────────╯ ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃

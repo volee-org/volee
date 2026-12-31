@@ -3,12 +3,12 @@ source: crates/volee-tui/src/zoom/tests.rs
 expression: "screen(&mut app, size)"
 ---
  VOLEE   ◉ 1 waits for you  cart-tests
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 5  waits for you 1  at work 2  to read 0  / ━━━━━┓
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 5  waits for you 1  at work 2  finished 0  / ━━━━┓
 │ ▾ LEADS ──────────────── │┃  cart                                          asked by lead, 07:10  ┃
 │   ◆ lead               ◉ │┃  Make the cart of 0.27.0 fast on a slow network. At most three       ┃
 │                          │┃  workers.                                                            ┃
 │ ▾ MISSIONS ───────────── │┃  mission/cart  Not published yet.                   shop-api → main  ┃
-│▸  ◆ cart               ◉ │┃  cart-tests waits for you: Which currency do the refunds use?        ┃
+│▸  ▣ cart               ◉ │┃  cart-tests waits for you: Which currency do the refunds use?        ┃
 │                          │┃  cart-api works, cart-web works.                                     ┃
 │                          │┃                                                                      ┃
 │                          │┃  ▸ ✓ 1  Read the products in one query         opus medium   30 min  ┃
@@ -17,7 +17,7 @@ expression: "screen(&mut app, size)"
 │                          │┃    ○ 2  Do the same for the page of the orders                       ┃
 │                          │┃         asked by lead, 07:40                                         ┃
 ╰─ ? keys ─────────────────╯┃  ↵ view the agent   o whole result   a add an action   esc back      ┃
-╭─ cart ───────────────────╮┃                            ▸◆ cart  ◉                                ┃
+╭─ cart ───────────────────╮┃                            ▸▣ cart  ◉                                ┃
 │ ◉ 1 waits · 4 min        │┃ ┌────────────────────────────────┴─┐                                 ┃
 │ repo     shop-api        │┃ │ ╭─ cart-api ─────────────────────────────────────────────────────╮ ┃
 │ branch   main            │┃ │ │ ● working · 12 min                                             │ ┃

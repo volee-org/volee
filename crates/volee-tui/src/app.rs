@@ -14,6 +14,7 @@ use volee_core::state::{AgentState, InputRequest};
 use volee_proto::prepare::Phase;
 use volee_proto::tune::Change;
 use volee_proto::ui::{Changes, DecisionCard, DecisionKind, MissionCard, Place, Snapshot, UiAgent};
+use volee_proto::weight::QuotaState;
 
 use crate::act::{Act, Call, Open};
 use crate::can::Do;
@@ -48,6 +49,22 @@ pub enum Section {
 
 impl Section {
     pub(crate) const ALL: [Self; 4] = [Self::Leads, Self::Missions, Self::Before, Self::Own];
+
+    /// What is selected on the heading of the section in the rail: no session id
+    /// looks like this.
+    pub(crate) fn id(self) -> &'static str {
+        match self {
+            Self::Leads => "\u{1}section-leads",
+            Self::Missions => "\u{1}section-missions",
+            Self::Before => "\u{1}section-before",
+            Self::Own => "\u{1}section-own",
+        }
+    }
+
+    /// The section whose heading `id` is.
+    pub(crate) fn headed(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|section| section.id() == id)
+    }
 
     pub(crate) fn title(self) -> &'static str {
         match self {
@@ -138,10 +155,16 @@ pub enum Status {
     /// It ended its turn with a question that the agent above it reads first
     /// (ADR 0065).
     AsksAbove,
+    /// Its turn was cut after the person told it something, and it did not go on
+    /// (ADR 0065).
+    Interrupted,
     /// It stopped and left commits to read.
     Finished,
     /// It said what came of its action, and the person did not read it.
     Result,
+    /// The last thing it said of its action is that it is stuck on it: not done,
+    /// so neither finished nor counted as finished work (ADR 0079, 5.15).
+    Stuck,
     /// Running a turn.
     Working,
     /// Idle itself, while this many agents under it wait.
@@ -150,6 +173,9 @@ pub enum Status {
     Idle,
     /// Ended with an error.
     Failed,
+    /// A usage limit stopped its turn: it waits for the quota, it did not fail
+    /// (ADR 0079, 5.9).
+    Quota,
     /// At rest, its work merged.
     Merged,
     /// Its process ended.
@@ -161,14 +187,19 @@ impl Status {
     pub(crate) fn waits_for_you(self) -> bool {
         matches!(
             self,
-            Self::Permission | Self::Question | Self::Waiting | Self::InWords { .. } | Self::Failed
+            Self::Permission
+                | Self::Question
+                | Self::Waiting
+                | Self::InWords { .. }
+                | Self::Interrupted
+                | Self::Failed
         )
     }
 
     /// The same, where there is room to say what is to read.
     pub(crate) fn said(self) -> String {
         match self {
-            Self::Result => "result to read".to_owned(),
+            Self::Result => "finished, with a result".to_owned(),
             _ => self.words(),
         }
     }
@@ -185,14 +216,17 @@ impl Status {
             Self::Waiting | Self::InWords { declared: true } => "waits for you".to_owned(),
             Self::InWords { declared: false } => "seems to wait".to_owned(),
             Self::AsksAbove => "asked above".to_owned(),
-            Self::Finished => "finished".to_owned(),
-            Self::Result => "to read".to_owned(),
+            Self::Interrupted => "interrupted".to_owned(),
+            // One word for both: nobody waits for an answer.
+            Self::Finished | Self::Result => "finished".to_owned(),
+            Self::Stuck => "stuck".to_owned(),
             Self::Working => "working".to_owned(),
             Self::Waits(1) => "1 waits".to_owned(),
             Self::Waits(n) => format!("{n} wait"),
             Self::Merged => "merged".to_owned(),
             Self::Idle => "idle".to_owned(),
             Self::Failed => "failed".to_owned(),
+            Self::Quota => "waits for quota".to_owned(),
             Self::Gone => "ended".to_owned(),
         }
     }
@@ -204,11 +238,14 @@ impl Status {
             | Self::Waiting
             | Self::InWords { .. }
             | Self::AsksAbove
+            | Self::Interrupted
             | Self::Waits(_) => "◉",
             Self::Finished | Self::Result | Self::Merged => "✓",
+            Self::Stuck => "!",
             Self::Working => "●",
             Self::Idle => "○",
             Self::Failed => "✗",
+            Self::Quota => "◔",
             Self::Gone => "◌",
         }
     }
@@ -218,16 +255,18 @@ impl Status {
         match self {
             Self::Permission => 0,
             Self::Question => 1,
-            Self::Waiting | Self::InWords { .. } => 2,
+            Self::Waiting | Self::InWords { .. } | Self::Interrupted => 2,
             Self::Failed => 3,
             Self::AsksAbove => 4,
-            Self::Finished => 5,
-            Self::Result => 6,
-            Self::Working => 7,
-            Self::Waits(_) => 8,
-            Self::Merged => 9,
-            Self::Idle => 10,
-            Self::Gone => 11,
+            Self::Stuck => 5,
+            Self::Finished => 6,
+            Self::Result => 7,
+            Self::Working => 8,
+            Self::Waits(_) => 9,
+            Self::Quota => 10,
+            Self::Merged => 11,
+            Self::Idle => 12,
+            Self::Gone => 13,
         }
     }
 }
@@ -265,6 +304,12 @@ pub enum Overlay {
     Settings(crate::settings::Window),
     /// The settings of one agent.
     AgentSettings(Box<crate::settings::agent::Window>),
+    /// What volee does of good practice by itself (ADR 0079).
+    Practice(crate::settings::practice::Window),
+    /// The same, asked once of somebody who updated.
+    PracticeQuestion(crate::settings::practice::Question),
+    /// The advice that is said, with its three answers.
+    Advice(Box<volee_proto::practice::Advice>),
     /// After how long the birds come by themselves.
     Wait(crate::saver::Window),
     /// Where a session goes: lead, mission, or on its own.
@@ -276,6 +321,8 @@ pub enum Overlay {
     Update(PathBuf),
     /// Which diff to open.
     Diff(Box<crate::act::diff::Choice>),
+    /// What the agent launched, and what the one chosen writes (ADR 0074).
+    Output,
 }
 
 /// What `see` found, to tell the person.
@@ -340,6 +387,8 @@ pub enum Effect {
     CloseOver(Vec<crate::close::Plan>, Vec<String>),
     /// Ask the daemon.
     Call(Call),
+    /// Put this text in the clipboard.
+    Copy(String),
     /// Prepare a worktree, or read what prepares it.
     Prepare(crate::prepare::Ask),
     /// Write the theme chosen.
@@ -350,6 +399,8 @@ pub enum Effect {
     KeepWait(crate::idle::After),
     /// Ask the daemon to change a setting.
     Setting(volee_proto::settings::SetParams),
+    /// Ask the daemon to change what volee does of good practice.
+    Practice(crate::settings::practice::Ask),
     /// Write the sound chosen.
     KeepSound(Box<crate::chime::Kept>),
     /// Play a sound once, to hear it.
@@ -458,6 +509,10 @@ pub struct App {
     pub(crate) panes: BTreeMap<String, &'static str>,
     /// The second tab of Messages.
     pub(crate) talk: crate::talk::Talk,
+    /// The last lines of what runs, for the zoom.
+    pub(crate) last: Box<crate::output::Last>,
+    /// The window of what an agent launched.
+    pub(crate) output: Box<crate::output::Shown>,
     /// The first tab of Messages.
     pub(crate) inbox: crate::messages::Inbox,
     /// What was under the button when it went down: the click is for that,
@@ -538,10 +593,20 @@ fn in_worktrees(snapshot: &Snapshot) -> Vec<InWorktree<'_>> {
 
 /// What a digit says on the tree and on the list: short, it has the bottom line
 /// of the smallest screen.
-const DIGIT: &str = "No numbered list here. M Messages, J Journal, W Worktrees.";
+const DIGIT: &str = "No list here. M Messages, J Journal, W Worktrees, H History.";
 
 /// How long an ended subagent stays on screen.
 pub(crate) const SUBAGENT_LINGER_MS: i64 = 5 * 60_000;
+
+/// Whether the interface says, when a mission is closed, how many worktrees it
+/// left: no, in 0.32 (ADR 0082). Nothing here knows when a close is over: the
+/// daemon forgets it the moment the mission is marked closed, and a close made
+/// in a window, this one or another, removes after that the worktrees the
+/// person decided of. A read made too early counts worktrees that are going,
+/// and a window that says a number Worktrees does not show is worse than none.
+/// Worktrees, under « left by », and History say it. It comes back when the
+/// daemon holds the close until what was decided is carried out.
+const SAYS_WHAT_WAS_LEFT: bool = false;
 
 impl App {
     /// A new interface, called `command` by the person.
@@ -578,13 +643,23 @@ impl App {
         self.take_settings(&mut snapshot.settings);
         self.launching.busy = launch::Busy::of(&snapshot);
         let (missions, on) = (self.missions_zoomed(), self.mission_selected());
+        let closed_now = self.closed_since(&snapshot);
         self.snapshot = crate::missions::facts::with_nodes(snapshot);
+        // What each left is said once the worktrees are read again: not before.
+        if SAYS_WHAT_WAS_LEFT && !closed_now.is_empty() {
+            let waiting = self.act.closed_now.get_or_insert_default();
+            waiting.names.extend(closed_now);
+            waiting.asked = false;
+        }
+        // A result that is open closes with its mission.
+        self.settle_entry();
         self.opinions.clone_from(&self.snapshot.opinions);
         self.hide_what_is_set_aside();
         self.follow_sessions();
         self.follow_missions(missions);
         self.follow_selected(on);
         self.connection = Connection::Online;
+        self.ask_practice_once();
         self.talk_is_old();
         self.follow_answers();
         // Before the selection of an agent that is gone moves elsewhere.
@@ -635,7 +710,8 @@ impl App {
         self.watch_asks();
         let settings = self.follow_agent_settings();
         let reads = settings.or_else(|| {
-            (moved && self.drawn(Drawer::Worktrees))
+            let waits = self.asks_what_was_left();
+            (waits || moved && self.drawn(Drawer::Worktrees))
                 .then(|| self.read_worktrees())
                 .flatten()
         });
@@ -650,6 +726,11 @@ impl App {
     /// one takes it, of those `around` it first.
     fn keep_a_selection(&mut self, around: &[String]) {
         if self.selected_agent().is_some_and(|a| self.stands(a)) {
+            return;
+        }
+        // The heading of a section, while the keys are in the rail.
+        let on_rail = self.zone == Zone::Rail || self.overlay == Some(Overlay::Rail);
+        if on_rail && self.on_a_section() {
             return;
         }
         let listed = self.urgent();
@@ -715,13 +796,16 @@ impl App {
         if let Some(late) = late.find(|late| late.card.session_id == *session) {
             return (!agent.alive).then_some(late.card.created_at);
         }
-        let declared = match self.own_status(agent) {
-            Status::InWords { declared } => declared,
+        match self.own_status(agent) {
+            Status::InWords { .. } => {}
             Status::AsksAbove => return agent.asks_above.as_ref().map(|asked| asked.since),
+            Status::Interrupted => return agent.interrupted,
             _ => return None,
-        };
+        }
+        // What the agent said itself with `volee waits` ends with its own word; a
+        // question nobody above answered was not said that way, and `x` is theirs.
         let wait = agent.waits_for_person.as_ref()?;
-        (!declared || !agent.alive).then_some(wait.since)
+        (!wait.declared || !agent.alive).then_some(wait.since)
     }
 
     /// Every request that can be answered here: those volee holds, then the
@@ -752,16 +836,19 @@ impl App {
         }
         // Before what it left to read, and also once its session ended: Claude Code
         // stops one that waited for hours.
+        // A question nobody above answered is no guess: it waits, as what it said.
         let words = agent.waits_for_person.as_ref().map(|w| Status::InWords {
-            declared: w.declared,
+            declared: w.declared || agent.unanswered_above.is_some(),
         });
         let words = words.or(agent.asks_above.as_ref().map(|_| Status::AsksAbove));
         if let Some(waits) = words.filter(|_| !agent.alive) {
             return waits;
         }
         if !agent.alive {
-            // What it left is still to read, whether it runs or not.
-            return if agent.finished {
+            // What it left is still there, whether it runs or not.
+            return if self.is_stuck(agent) {
+                Status::Stuck
+            } else if agent.finished && !self.is_seen(agent) {
                 Status::Finished
             } else if self.has_result(agent) {
                 Status::Result
@@ -780,8 +867,15 @@ impl App {
             Some(AgentState::Working | AgentState::Launching) => Status::Working,
             Some(AgentState::Failed) => Status::Failed,
             Some(AgentState::Stopped | AgentState::Lost) => Status::Gone,
+            // The limit was reset and Claude Code waits for a key in its terminal:
+            // that is the person's. Before, nobody can do anything.
+            _ if agent.quota.is_some_and(|q| q.state == QuotaState::Back) => Status::Waiting,
+            _ if agent.quota.is_some() => Status::Quota,
             _ if words.is_some() => words.unwrap_or(Status::Idle),
-            _ if agent.finished => Status::Finished,
+            _ if agent.interrupted.is_some() => Status::Interrupted,
+            // Before what it left to read: stuck is not finished.
+            _ if self.is_stuck(agent) => Status::Stuck,
+            _ if agent.finished && !self.is_seen(agent) => Status::Finished,
             _ if self.has_result(agent) => Status::Result,
             // At rest with its work in the base; the commit tells it from a
             // branch with nothing on it yet.
@@ -838,7 +932,12 @@ impl App {
         let own = self.own_status(agent);
         if matches!(
             own,
-            Status::Idle | Status::Merged | Status::Finished | Status::Result | Status::AsksAbove
+            Status::Idle
+                | Status::Merged
+                | Status::Finished
+                | Status::Result
+                | Status::Stuck
+                | Status::AsksAbove
         ) {
             let waiting = self
                 .under(&agent.session_id)
@@ -865,7 +964,9 @@ impl App {
         let waiting = agents
             .iter()
             .filter(|a| there(a) && self.status(a).waits_for_you());
-        let to_read = agents.iter().filter(|a| self.own_status(a).is_to_read());
+        let to_read = agents
+            .iter()
+            .filter(|a| self.own_status(a).is_to_read() && !self.put_away(a));
         (waiting.count(), to_read.count())
     }
 
@@ -921,7 +1022,129 @@ impl App {
 
     /// Whether the agent would be listed without the filter.
     pub(crate) fn listed(&self, agent: &UiAgent) -> bool {
-        self.show_hidden || agent.kept || self.own_status(agent) != Status::Gone
+        (self.show_hidden || agent.kept || self.own_status(agent) != Status::Gone)
+            && !self.put_away(agent)
+    }
+
+    /// The missions that are open here and closed in `next`: closed just now,
+    /// by the person, a lead or a shell.
+    fn closed_since(&self, next: &Snapshot) -> Vec<String> {
+        let open = |card: &&MissionCard| card.closed_on.is_none();
+        let was_open = self.snapshot.missions.iter().filter(open);
+        was_open
+            .filter(|card| {
+                let mut named = next.missions.iter().filter(|m| m.name == card.name);
+                named.clone().any(|m| m.closed_on.is_some()) && named.all(|m| m.closed_on.is_some())
+            })
+            .map(|card| card.name.clone())
+            .collect()
+    }
+
+    /// Whether the worktrees are to be read now for what the missions closed just
+    /// now left: once, when their close is over. A close made here marks the
+    /// mission closed before it removes the worktrees the person decided of, and
+    /// one it is about to remove says nothing: not while it is still at work.
+    pub(crate) fn asks_what_was_left(&mut self) -> bool {
+        let at_work = self.act.busy.is_some();
+        let Some(waiting) = self.act.closed_now.as_deref_mut() else {
+            return false;
+        };
+        if waiting.asked || at_work {
+            return false;
+        }
+        waiting.asked = true;
+        true
+    }
+
+    /// Says once, when a mission is closed, how many worktrees it left and where
+    /// they are: its agents leave the tree with it. It counts the rows Worktrees
+    /// has under « left by » that mission, read after the close, and names
+    /// nobody: the list does. A close that left none says nothing.
+    pub(crate) fn say_what_was_left(&mut self) {
+        let closed = self.act.closed_now.take();
+        for mission in closed.iter().flat_map(|now| now.names.iter()) {
+            let group = crate::act::trees::Group::Left(mission.clone());
+            let rows = self.act.worktrees.rows.iter();
+            let left = rows.filter(|row| self.group_of(row) == group).count();
+            let (count, lists) = match left {
+                0 => continue,
+                1 => ("1 worktree".to_owned(), "has it and says why"),
+                many => (format!("{many} worktrees"), "has them and says why"),
+            };
+            let called = self.mission_called(mission).to_owned();
+            self.hear(Report {
+                title: format!("{called} is closed"),
+                lines: vec![
+                    format!("It left {count}."),
+                    format!("Nothing is lost: W, under « left by {called} », {lists}."),
+                    "H has the mission and its result.".to_owned(),
+                ],
+            });
+        }
+    }
+
+    /// What the finished work of `agent` is now: its commits and its lines. The
+    /// same work has the same mark, and work that changed has another.
+    fn work_mark(agent: &UiAgent) -> String {
+        let changes = agent.changes.unwrap_or_default();
+        let (ahead, files) = (changes.ahead, changes.files);
+        let (plus, minus) = (changes.insertions, changes.deletions);
+        let branch = agent.branch.as_deref().unwrap_or_default();
+        format!("{branch} {ahead} {files} +{plus} -{minus}")
+    }
+
+    /// Whether the person said they saw the finished work of `agent`, as it is
+    /// now. Work that changed since is new.
+    pub(crate) fn is_seen(&self, agent: &UiAgent) -> bool {
+        let seen = self.kept.seen.get(&agent.session_id);
+        seen.is_some_and(|mark| *mark == Self::work_mark(agent))
+    }
+
+    /// The person saw the finished work of `session`: it leaves what is listed
+    /// as finished and the counts, until its work changes. Its worktree is in
+    /// Worktrees as long as nothing proves that its work is in its base.
+    pub(crate) fn see(&mut self, session: &str) -> bool {
+        let Some(agent) = self.agent(session) else {
+            return false;
+        };
+        let (mission, result) = (agent.mission.clone(), self.has_result(agent));
+        let finished = agent.finished;
+        let mark = Self::work_mark(agent);
+        if finished {
+            // Marks of sessions that are gone are of no use to anybody.
+            let there = |id: &String| self.snapshot.agents.iter().any(|a| a.session_id == *id);
+            let gone: Vec<String> = self
+                .kept
+                .seen
+                .keys()
+                .filter(|id| !there(id))
+                .cloned()
+                .collect();
+            for id in gone {
+                self.kept.seen.remove(&id);
+            }
+            self.kept.seen.insert(session.to_owned(), mark);
+        }
+        // What came of an action is read as it is when it is opened.
+        if let Some(mission) = mission.filter(|_| result) {
+            let cards = &self.snapshot.missions;
+            let card = cards.iter().find(|card| card.name == mission);
+            let newest = card
+                .and_then(|card| self.result_to_read(card))
+                .map(|a| a.id);
+            if let Some(id) = newest {
+                self.result_is_read(&mission, id);
+            }
+        }
+        finished || result
+    }
+
+    /// Whether a closed mission left it, and it neither runs nor waits for the
+    /// person: it is nowhere on the screen of the work in progress. History has
+    /// its mission, and Worktrees its work while nothing proves that it is in
+    /// its base.
+    pub(crate) fn put_away(&self, agent: &UiAgent) -> bool {
+        !agent.alive && self.left_by(agent).is_some() && !self.own_status(agent).waits_for_you()
     }
 
     /// Whether the agent keeps its place, running or not: a lead, or somebody of
@@ -935,42 +1158,26 @@ impl App {
             && (matches!(agent.place, Place::Lead | Place::Mission) || agent.mission.is_some())
     }
 
-    /// The closed missions that match the filter, the newest first, then those
-    /// only an agent they left names, which the daemon no longer sends.
+    /// What the leads that are gone left, by lead. Nothing of a closed mission
+    /// is here: its line is in History, and what it left in Worktrees.
     pub(crate) fn closed_missions(&self) -> Vec<ClosedMission<'_>> {
         let mut left: BTreeMap<Left<'_>, Vec<&UiAgent>> = BTreeMap::new();
         for agent in self.snapshot.agents.iter().filter(|a| self.shown(a)) {
-            if let Some(from) = self.left_under(agent) {
+            if let Some(from @ Left::Lead(_)) = self.left_under(agent) {
                 left.entry(from).or_default().push(agent);
             }
         }
         for agents in left.values_mut() {
             agents.sort_by_key(|a| (Self::name(a), a.session_id.clone()));
         }
-        let mut closed = Vec::new();
-        for card in &self.snapshot.missions {
-            if card.closed_on.is_none() {
-                continue;
-            }
-            // Two missions of one name: the last one has them.
-            let from = Left::Mission(&card.name);
-            let agents = left.remove(&from).unwrap_or_default();
-            let named = [card.name.as_str(), card.called()];
-            let named = named.iter().any(|name| self.filter.names(name));
-            if !agents.is_empty() || named {
-                closed.push(ClosedMission {
-                    from,
-                    card: Some(card),
-                    agents,
-                });
-            }
-        }
-        closed.extend(left.into_iter().map(|(from, agents)| ClosedMission {
-            from,
-            card: None,
-            agents,
-        }));
-        closed
+        let groups = left.into_iter();
+        groups
+            .map(|(from, agents)| ClosedMission {
+                from,
+                card: None,
+                agents,
+            })
+            .collect()
     }
 
     /// How many of them are missions, and leads that are gone, in words:
@@ -1206,11 +1413,17 @@ impl App {
     fn rail_ids(&self) -> Vec<String> {
         let mut ids = Vec::new();
         for section in Section::ALL {
+            let closed = self.closed_missions();
+            let agents = self.section(section);
+            if agents.is_empty() && (section != Section::Missions || closed.is_empty()) {
+                continue;
+            }
+            // Its heading is a line like another: a folded section is reached again.
+            ids.push(section.id().to_owned());
             if self.folded.contains(&section) {
                 continue;
             }
-            ids.extend(self.section(section).iter().map(|a| a.session_id.clone()));
-            let closed = self.closed_missions();
+            ids.extend(agents.iter().map(|a| a.session_id.clone()));
             if section == Section::Missions && !closed.is_empty() {
                 ids.push(CLOSED.to_owned());
                 if self.closed_unfolded() {
@@ -1303,17 +1516,48 @@ impl App {
                 self.open_closed(key == KeyCode::Right);
             }
             KeyCode::Left | KeyCode::Right if on_rail => {
-                let section = self.selected_agent().and_then(|a| self.section_of(a));
-                if key == KeyCode::Left {
-                    self.folded.extend(section);
-                } else if let Some(section) = section {
-                    self.folded.remove(&section);
-                }
+                let Some(section) = self.rail_section() else {
+                    return;
+                };
+                self.fold_section(section, key == KeyCode::Left);
             }
             KeyCode::Left if all => self.fold(),
             KeyCode::Right if all => self.unfold(),
             _ => {}
         }
+    }
+
+    /// The section of the rail the selection is in, or on the heading of.
+    fn rail_section(&self) -> Option<Section> {
+        let headed = self.selected.as_deref().and_then(Section::headed);
+        headed.or_else(|| self.selected_agent().and_then(|a| self.section_of(a)))
+    }
+
+    /// Whether the heading of a section of the rail is selected.
+    pub(crate) fn on_a_section(&self) -> bool {
+        let headed = self.selected.as_deref().and_then(Section::headed);
+        headed.is_some_and(|section| self.rail_ids().iter().any(|id| id == section.id()))
+    }
+
+    /// Folds a section of the rail or opens it. Folded, the selection goes to its
+    /// heading when it was inside: it is never on a line out of sight.
+    pub(crate) fn fold_section(&mut self, section: Section, fold: bool) {
+        if fold {
+            let inside = self.selected_agent().and_then(|a| self.section_of(a)) == Some(section);
+            self.folded.insert(section);
+            if inside {
+                self.selected = Some(section.id().to_owned());
+            }
+        } else {
+            self.folded.remove(&section);
+        }
+    }
+
+    /// The same from Enter or a click on the heading: the other way.
+    pub(crate) fn turn_section(&mut self, section: Section) {
+        let folded = self.folded.contains(&section);
+        self.selected = Some(section.id().to_owned());
+        self.fold_section(section, !folded);
     }
 
     /// Whether the rail is on screen, for the keys to go to.
@@ -1404,14 +1648,16 @@ impl App {
                 .map(|r| r.name.clone())
         });
         let home = self.launching.env.get("HOME").cloned().unwrap_or_default();
-        Form::new(
+        let mut form = Form::new(
             repos,
             parents,
             repo.as_deref(),
             Path::new(&home),
             &self.launching.here,
             self.launching.models.clone(),
-        )
+        );
+        form.set_around(launch::advice::Around::of(&self.snapshot));
+        form
     }
 
     /// Opens the window that links the selected session.
@@ -1505,11 +1751,17 @@ impl App {
                 return Some(Effect::Call(Call::Link(
                     session,
                     volee_proto::roles::Role::Alone,
+                    None,
                 )));
             }
             Act::TellRole => {
                 let session = self.selected_agent()?.session_id.clone();
                 return Some(Effect::Call(Call::TellRole(session)));
+            }
+            Act::Fresh => return self.fresh_key(),
+            Act::SendReports => {
+                let session = self.selected_agent()?.session_id.clone();
+                return Some(Effect::Call(Call::SendReports(session)));
             }
             Act::SetAside => return self.ask_aside(),
             Act::Write => self.open_write(),
@@ -1600,6 +1852,10 @@ impl App {
         }
         wizard.review =
             volee_proto::settings::find(&self.snapshot.settings, "review.auto").cloned();
+        let practice = &self.snapshot.practice;
+        wizard.ask_practice(
+            practice.known && !practice.said.answered() && practice.said.unreadable.is_none(),
+        );
         let next = wizard.take(reply);
         wizard.follow_theme(&mut self.look);
         match attach {
@@ -1963,8 +2219,21 @@ impl App {
         if let Some(Overlay::AgentSettings(window)) = self.overlay.clone() {
             return self.agent_settings_key(*window, key.code);
         }
+        if let Some(Overlay::Practice(window)) = self.overlay.clone() {
+            return self.practice_key(window, key.code);
+        }
+        if let Some(Overlay::PracticeQuestion(question)) = self.overlay {
+            return self.practice_question_key(question, key.code);
+        }
+        if let Some(Overlay::Advice(advice)) = self.overlay.clone() {
+            return self.advice_key(advice, key.code);
+        }
         if let Some(Overlay::Wait(window)) = self.overlay {
             return self.wait_key(window, key.code);
+        }
+        if self.overlay == Some(Overlay::Output) {
+            let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+            return self.output_key(key.code, ctrl);
         }
         if matches!(self.overlay, Some(Overlay::New(_))) {
             return self.form_key(key.code);
@@ -1987,9 +2256,15 @@ impl App {
                 crate::link::LinkKey::Link(role) => {
                     let session = form.session.clone();
                     self.overlay = None;
-                    Some(Effect::Call(Call::Link(session, role)))
+                    // A session the person names has no brief: the text of its
+                    // role goes once with its notice (ADR 0078).
+                    let told = launch::role_text(&role, &self.launching);
+                    Some(Effect::Call(Call::Link(session, role, told)))
                 }
             };
+        }
+        if let Some(yes) = self.fresh_yes(key) {
+            return Some(yes);
         }
         // A window that only reports a result gives way to the next key, and
         // that key does what it always does, but `esc` and `q`, which close it.
@@ -2024,6 +2299,11 @@ impl App {
                 KeyCode::Enter if rail && self.selected.as_deref() == Some(CLOSED) => {
                     self.open_closed(!self.closed_open);
                 }
+                KeyCode::Enter if rail && self.on_a_section() => {
+                    if let Some(section) = self.rail_section() {
+                        self.turn_section(section);
+                    }
+                }
                 KeyCode::Tab | KeyCode::Enter if rail => self.overlay = None,
                 // Any other key closes a window that only says something.
                 _ if !rail => self.overlay = None,
@@ -2053,6 +2333,8 @@ impl App {
                 self.overlay = Some(Overlay::Help);
             }
             KeyCode::Char('b') => return self.open_birds(),
+            KeyCode::Char(crate::settings::practice::advice::KEY) => self.open_advice(),
+            KeyCode::Char(crate::held::KEY) => return self.let_held_go(),
             KeyCode::Char('A') => match self.can_press(Do::Again) {
                 Ok(()) => self.open_again(),
                 Err(why) => self.say(why),
@@ -2125,6 +2407,11 @@ impl App {
             }
             KeyCode::Enter if self.selected.as_deref() == Some(CLOSED) => {
                 self.open_closed(!self.closed_open);
+            }
+            KeyCode::Enter if self.zone == Zone::Rail && self.on_a_section() => {
+                if let Some(section) = self.rail_section() {
+                    self.turn_section(section);
+                }
             }
             KeyCode::Enter => match self.can_press(Do::View) {
                 Ok(()) => {
@@ -2216,7 +2503,19 @@ impl App {
                     return self.played(effect);
                 }
                 // Gone since, it is not chosen, nor what took its place.
-                if let Some(id) = row.filter(|id| self.hits.iter().any(|(_, on)| on == id)) {
+                if let Some(section) = row.as_deref().and_then(Section::headed) {
+                    // The heading of a section of the rail: its triangle and its name.
+                    if self.has_rail() {
+                        self.zone = Zone::Rail;
+                    }
+                    self.turn_section(section);
+                } else if let Some((session, id)) = row.as_deref().and_then(crate::output::line_of)
+                {
+                    // A line about something an agent launched: what it writes.
+                    self.selected = Some(session.to_owned());
+                    let effect = self.open_output(Some(id));
+                    return self.played(effect);
+                } else if let Some(id) = row.filter(|id| self.hits.iter().any(|(_, on)| on == id)) {
                     self.selected = Some(id);
                     self.zoom.turned = None;
                 }

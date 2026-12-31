@@ -2,16 +2,16 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 to read                                                                                                                                                  3 at work · 4 missions
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+ VOLEE   ✓ 1 finished                                                                                                                                                 3 at work · 4 missions
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃  volee 0.25.1 · Fixes after 0.25.0                                                                                                opened by lead, 03:00  ┃
 │   ◆ lead                     ○ │┃  mission/volee-0.25.1  Not published yet.                                                                                                  volee → main  ┃
 │                                │┃                                                                                                                                                          ┃
 │ ▾ MISSIONS ─────────────────── │┃    ✓ 1  A triple click copies the word                                                                                             asked by lead, 03:00  ┃
-│   ◆ checkout-slow     2 next ● │┃         The word under the pointer is copied, not the line.                                                                                              ┃
-│▸  ◆ volee 0.25.1      1 next ● │┃  ▸ ● 2  The tree jumps when a mission closes                                                                                       asked by lead, 03:53  ┃
-│   ◆ login-times       3 next ○ │┃    ○ 3  Two birds on one branch                                                                                             asked by druid-binds, 04:19  ┃
-│   ◆ search-cart              ● │┃                                                                                                                                                          ┃
+│   ▣ checkout-slow     2 next ● │┃         The word under the pointer is copied, not the line.                                                                                              ┃
+│▸  ▣ volee 0.25.1      1 next ● │┃  ▸ ● 2  The tree jumps when a mission closes                                                                                       asked by lead, 03:53  ┃
+│   ▣ login-times       3 next ○ │┃    ○ 3  Two birds on one branch                                                                                             asked by druid-binds, 04:19  ┃
+│   ▣ search-cart              ● │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
@@ -51,4 +51,4 @@ expression: shown
 │                                │┃  not ready: 1 in progress, 1 asked and not started                                                                                                       ┃
 │                                │┃  ↵ view the agent   a add an action   V change the number   w write to it   esc back                                                                     ┃
 ╰ ↵ open  d diff  o result ──────╯┗━ o result · ↵ open · esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+ TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

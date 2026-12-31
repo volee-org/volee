@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/guard/tests.rs
 expression: "sized(&mut app, width, height)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ◇╔═ ◉ 1 waits  lead-shop  ·  lead  ·  repo shop ═══════════════════════════════════════════════╗
 ╭─║     ╭────────────────────────────────────────────────────────────────────────────────╮      ║━━┓
 │ ║     │                                                                                │      ║  ┃
@@ -10,10 +10,10 @@ expression: "sized(&mut app, width, height)"
 │ ║     │                                                                                │      ║  ┃
 │ ║     │                                                                                │      ║  ┃
 │ ║     │                                                                                │      ║  ┃
-│ ║     │                                                                                │      ║╮ ┃
+│ ║     │                                                                                │      ║┐ ┃
 │ ║   ╔═ gone ══════════════════════════════════════════════════════════════════════════════╗   ║│ ┃
 │ ║   ║                                                                                     ║   ║│ ┃
-│ ║   ║  That request is gone: it was answered elsewhere, or volee holds it no more.        ║   ║╯ ┃
+│ ║   ║  That request is gone: it was answered elsewhere, or volee holds it no more.        ║   ║┘ ┃
 │ ║   ║  Nothing was sent.                                                                  ║   ║╮ ┃
 │ ║   ║  What you wrote is kept here until you close it.                                    ║   ║│ ┃
 │ ║   ║  │ first no, ask me before you quit or remove any of my files▏                      ║   ║╯ ┃

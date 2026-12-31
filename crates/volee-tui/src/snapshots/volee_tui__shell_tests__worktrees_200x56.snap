@@ -2,15 +2,15 @@
 source: crates/volee-tui/src/shell_tests.rs
 expression: shown
 ---
- VOLEE   ◉ 3 wait for you  try-ratatui 52 min   api-orders 12 min   web-checkout 3 min                                                                            ✓ 1 to read   2 at work · 2 missions
+ VOLEE   ◉ 3 wait for you  try-ratatui 52 min   api-orders 12 min   web-checkout 3 min                                                                           ✓ 1 finished   2 at work · 2 missions
  ◇ 2 without a role · L links them
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 2  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                                  ╭─ ◆ lead-shop ───────────────────────────── ◉ 2 workers wait ─╮                                                  ┃
-│   ◆ lead-shop                ◉ │┃                                                  │ missions 2  workers 3                                        │                                                  ┃
-│                                │┃                                                  │ shop                                                         │                                                  ┃
-│ ▾ MISSIONS ─────────────────── │┃                                                  │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                                  ┃
-│   ◆ auth-refactor            ● │┃                                                  │ Opus 5.5                                                     │                                                  ┃
-│   ◆ checkout        ╔═ Worktrees ═ M Messages ═ J Journal ═════════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 2  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                                  ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 2 workers wait ═╗                                                  ┃
+│   ◆ lead-shop                ◉ │┃                                                  ║ missions 2  workers 3                                        ║                                                  ┃
+│                                │┃                                                  ║ shop                                                         ║                                                  ┃
+│ ▾ MISSIONS ─────────────────── │┃                                                  ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                                  ┃
+│   ▣ auth-refactor            ● │┃                                                  ║ Opus 5.5                                                     ║                                                  ┃
+│   ▣ checkout        ╔═ Worktrees ═ M Messages ═ J Journal ═ H History ═════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
 │                     ║                                                                                                                                                          ║                     ┃
 │ ▾ ON THEIR OWN ─────║    reading the worktrees…                                                                                                                                ║                     ┃
 │   ● nightly-deps    ║                                                                                                                                                          ║                     ┃
@@ -57,4 +57,4 @@ expression: shown
 │ ◎ watch the build              │┃                                                                                                                                                                    ┃
 │ ▫ gate.sh                      │┃                                                                                                                                                                    ┃
 ╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
- WORKTREES   esc back to the tree  │ M Messages 4  J Journal  │ ? keys
+ WORKTREES   esc back to the tree  │ M Messages 4  J Journal  H History  │ ? keys

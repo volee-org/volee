@@ -2,27 +2,27 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 to read
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 4  waits for you 0  at work 2  to read 1  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead ──────────────────────────────────── ○ idle · 5 min ─╮   ┃
-│   ◆ lead               ○ │┃   │ missions 3  workers 0                                        │   ┃
-│                          │┃   │ shop                                                         │   ┃
-│ ▾ MISSIONS ───────────── │┃   │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │   ┃
-│   ◆ checkout-slow      ● │┃   │ Opus 5.5                                                     │   ┃
-│   ◆ volee 0.25.1       ● │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
-│▸  ◆ login-times 3 next ○ │┃                                   ┃                                  ┃
+ VOLEE   ✓ 1 finished
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 4  waits for you 0  at work 2  finished 1  / ━━━━┓
+│ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead ═══════════════════════════════ ○ idle · 5 min ═╗   ┃
+│   ◆ lead               ○ │┃   ║ missions 3  workers 0                                        ║   ┃
+│                          │┃   ║ shop                                                         ║   ┃
+│ ▾ MISSIONS ───────────── │┃   ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║   ┃
+│   ▣ checkout-slow      ● │┃   ║ Opus 5.5                                                     ║   ┃
+│   ▣ volee 0.25.1       ● │┃   ╚══════════════════════════════════════════════════════════════╝   ┃
+│▸  ▣ login-times 3 next ○ │┃                                   ┃                                  ┃
 │                          │┃                                   ┃                                  ┃
 │                          │┃                                   ┃                                  ┃
-│                          │┃  ╭─ ◆ volee 0.25.1 ─ ● 12 min ─╮  ┃  ╭─ ◆ checkout-slow ─ ● 4 min ─╮ ┃
+│                          │┃  ┌─ ▣ volee 0.25.1 ─ ● 12 min ─┐  ┃  ┌─ ▣ checkout-slow ─ ● 4 min ─┐ ┃
 │                          │┃  │ Fixes after 0.25.0          │┈┈┃┈┈│ Why is the checkout slow?   │ ┃
 │                          │┃  │ +84 −12 ↑2                  │  ┃  │ +36 −8 ↑1               38% │ ┃
 ╰─ ? keys ─────────────────╯┃  │ 1 done · 1 doing · 1 next   │  ┃  │ Edit: src/cart/query.rs     │ ┃
 ╭─ login-times ────────────╮┃  │ volee                       │  ┃  │ 1 done · 1 doing · 2 next   │ ┃
-│ ✓ result to read · 6 min │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │  ┃  ╰─────────────────────────────╯ ┃
+│ ✓ finished, with a resu… │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │  ┃  └─────────────────────────────┘ ┃
 │ ✓ How long does a login  │┃  │ Opus 5.5                    │  ┃    ◇ product reads        1 min  ┃
-│ last?                    │┃  ╰─────────────────────────────╯  ┃                                  ┃
+│ last?                    │┃  └─────────────────────────────┘  ┃                                  ┃
 │ Thirty days, renewed at  │┃                                   ┃                                  ┃
-│ each visit.              │┃                                   ┃  ┏━ ◆ login-times ━ ✓ to read ━┓ ┃
+│ each visit.              │┃                                   ┃  ┏━ ▣ login-times ━━━ ✓ 6 min ━┓ ┃
 │ The cookie is set in     │┃                                   ┃┈┈┃ How long does a login last? ┃ ┃
 │ `session.ts` with        │┃                                      ┃ 1 done · 3 next             ┃ ┃
 │ `maxAge` of thirty days. │┃                                      ┃ shop-web                    ┃ ┃

@@ -2,16 +2,16 @@
 source: crates/volee-tui/src/layout/tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ✓ 1 to read                                                                                                                                                  7 at work · 4 missions
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 12  waits for you 0  at work 7  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+ VOLEE   ✓ 1 finished                                                                                                                                                 7 at work · 4 missions
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 12  waits for you 0  at work 7  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                                                     ◆ lead-shop  ●                                                                       ┃
 │   ◆ lead-shop                ● │┃                               ┌──────────────────────┬──────────────────────┼──────────────────────────┬────────────────────────┐                        ┃
-│                                │┃                    ◆ mission-billing  ●     ◆ mission-docs  ○     ◆ mission-mobile  ●       ▸◆ mission-search  ●          ● fix-typo                     ┃
+│                                │┃                    ▣ mission-billing  ●     ▣ mission-docs  ○     ▣ mission-mobile  ●       ▸▣ mission-search  ●          ● fix-typo                     ┃
 │ ▾ MISSIONS ─────────────────── │┃                      └─ ● invoices ▷1                               ├─ ● offline-cart ▷3       ├─ ● index ▷1                                             ┃
-│   ◆ mission-billing          ● │┃                                                                     └─ ● onboarding ▷1         ├─ ✓ results-page ▷2                                      ┃
-│   ◆ mission-docs             ○ │┃                                                                                                └─ ● typo-tolerance ▷3                                    ┃
-│   ◆ mission-mobile           ● │┃                                                                                                                                                          ┃
-│▸  ◆ mission-search           ● │┃                                                                                                                                                          ┃
+│   ▣ mission-billing          ● │┃                                                                     └─ ● onboarding ▷1         ├─ ✓ results-page ▷2                                      ┃
+│   ▣ mission-docs             ○ │┃                                                                                                └─ ● typo-tolerance ▷3                                    ┃
+│   ▣ mission-mobile           ● │┃                                                                                                                                                          ┃
+│▸  ▣ mission-search           ● │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
@@ -51,4 +51,4 @@ expression: "screen(&mut app, size)"
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 ╰ ↵ open  o detail ──────────────╯┗━ + cards · o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+ TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

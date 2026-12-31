@@ -49,7 +49,7 @@ pub(crate) fn draw(form: &Form, setup: &Setup, buffer: &mut Buffer, area: Rect) 
         _ if form.adds_path() => "tab next field   ↵ add the typed path   esc cancel",
         Field::Repositories => "tab next field   ←→ move   space tick   ↵ launch   esc cancel",
         Field::Path => "tab complete, then next field   ↑↓ suggestion   ↵ launch   esc cancel",
-        Field::Remember => "tab next field   space tick   ↵ launch   esc cancel",
+        Field::Remember | Field::Questions => "tab next field   space tick   ↵ launch   esc cancel",
         Field::Task | Field::Name => "tab next field   ↵ launch   esc cancel",
         _ => "tab next field   ←→ change   ↵ launch   esc cancel",
     };
@@ -286,11 +286,21 @@ fn body(
                 } else {
                     "model"
                 };
-                let proposed = form.choice_of_words().filter(|_| !form.modelled);
+                let follows = form.follows_the_words() && !form.modelled;
+                let proposed = form.choice_of_words().filter(|_| follows);
                 let asked = !form.task.trim().is_empty() || form.kind == Kind::Mission;
                 let why = proposed.filter(|_| asked).map(|c| choice::why(&c));
                 let model = pick(form.models.get(form.model).map_or("default", |m| m));
-                let value = with_words(&model, &[why.unwrap_or_default()], room);
+                // The reason, and the one key that keeps the person's own.
+                let said = match (&why, form.own) {
+                    (Some(why), _) => vec![format!("{why} · d keeps your own"), why.clone()],
+                    (None, true) => vec![
+                        "your own, as you asked · d follows the task again".to_owned(),
+                        "your own · d follows the task".to_owned(),
+                    ],
+                    (None, false) => Vec::new(),
+                };
+                let value = with_words(&model, &said, room);
                 lines.push(line(field, label, value));
             }
             Field::Effort => {
@@ -305,6 +315,19 @@ fn body(
                     pick(form.worker_models()[form.worker_model]),
                 ));
             }
+            Field::Questions => {
+                let tick = if form.questions { "x" } else { " " };
+                let said = [
+                    "for a vague task: it asks you its questions, each with an advised answer, \
+                     then works"
+                        .to_owned(),
+                    "it asks its questions first, each with an advised answer".to_owned(),
+                    "it asks you first, with advised answers".to_owned(),
+                    "it asks before it works".to_owned(),
+                ];
+                let value = with_words(&format!("[{tick}] first"), &said, room);
+                lines.push(line(field, "questions", value));
+            }
             Field::WorkerEffort => {
                 lines.push(line(
                     field,
@@ -313,6 +336,11 @@ fn body(
                 ));
             }
         }
+    }
+    // What volee says of this launch, each line with its reason: an advice,
+    // never a refusal, and nothing where the person said "never".
+    for advice in form.advice() {
+        lines.push((format!("  ! {}", advice.line()), fg(theme::YELLOW)));
     }
     if explained {
         lines.push((String::new(), fg(theme::TEXT)));
@@ -340,7 +368,16 @@ fn body(
 /// Where it will run and the command, so that the person sees both before.
 fn will_run(form: &Form, setup: &Setup, room: usize, small: bool) -> Vec<(String, Style)> {
     let mut lines = vec![(String::new(), fg(theme::TEXT))];
-    let shown = planned(form, setup).map(|plan| plan.shown().replacen(" -", " --bg -", 1));
+    let planned = planned(form, setup);
+    // The person's own instructions this launch reads: names and sizes.
+    let own = super::whole_brief(&form.request(), setup).map(|(own, _)| own);
+    if let Ok(own) = own
+        && !own.is_empty()
+    {
+        let own = format!("YOURS     your instructions first: {}", own.join(", "));
+        lines.push((own, fg(theme::DIM)));
+    }
+    let shown = planned.map(|plan| plan.shown().replacen(" -", " --bg -", 1));
     if small {
         let run = shown.unwrap_or_else(|why| format!("({why})"));
         let width = room.saturating_sub(10).max(1);

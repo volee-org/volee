@@ -1,0 +1,44 @@
+---
+source: crates/volee-tui/src/output/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                    ✓ 1 finished   3 at work · 2 missions
+ ◇╔═  launched by api-orders  ═══════════════════════════════════════════════════════════════════════════════════════╗
+╭─║                                                                                                                  ║━┓
+│ ║    gate.sh  ● 30 min                                                                                             ║ ┃
+│ ║  ▸ cargo test --workspace  ● 5 min                                                                               ║ ┃
+│ ║    watch the build  ● 4 min                                                                                      ║ ┃
+│ ║    cart totals  ● 2 min                                                                                          ║ ┃
+│ ║    pytest orders  ✓ 3 min                                                                                        ║ ┃
+│ ║    npm run lint  ✗ 19 min                                                                                        ║ ┃
+│ ║    2 of 8                                                                                                        ║ ┃
+│ ║                                                                                                                  ║ ┃
+│ ║  $ nohup ./serve.sh > /dev/null &                                                                                ║ ┃
+│ ║  runs, for 5 min                                                                                                 ║ ┃
+│ ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║ ┃
+│ ║  It was told to write nowhere: what it writes is thrown away.                                                    ║ ┃
+│ ║  The program does run: its process is there.                                                                     ║ ┃
+│ ║                                                                                                                  ║ ┃
+│ ║                                                                                                                  ║ ┃
+│ ║                                                                                                                  ║ ┃
+│ ║                                                                                                                  ║ ┃
+│ ║                                                                                                                  ║ ┃
+│ ║                                                                                                                  ║ ┃
+│ ║                                                                                                                  ║ ┃
+│ ║                                                                                                                  ║ ┃
+╰─║                                                                                                                  ║ ┃
+╭─║                                                                                                                  ║ ┃
+│ ║                                                                                                                  ║ ┃
+│ ║                                                                                                                  ║ ┃
+│ ║                                                                                                                  ║ ┃
+│ ║                                                                                                                  ║ ┃
+│ ║                                                                                                                  ║ ┃
+│ ║                                                                                                                  ║ ┃
+│ ║                                                                                                                  ║ ┃
+│ ║                                                                                                                  ║ ┃
+│ ║                                                                                                                  ║ ┃
+│ ║                                                                                                                  ║ ┃
+│ ║                                                                                                                  ║ ┃
+│ ║  tab next   ↑↓ read   v select   G end   o conversation   esc back                                               ║ ┃
+╰ ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝━┛
+ OUTPUT   esc back

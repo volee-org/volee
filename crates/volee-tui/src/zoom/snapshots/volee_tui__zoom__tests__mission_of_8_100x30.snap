@@ -3,12 +3,12 @@ source: crates/volee-tui/src/zoom/tests.rs
 expression: shown
 ---
  VOLEE   ◉ 1 waits for you  cart-tests
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 10  waits for you 1  at work 3  to read 0  / ━━━━┓
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 10  waits for you 1  at work 3  finished 0  / ━━━┓
 │ ▾ LEADS ──────────────── │┃  No action yet · a asks for one                                      ┃
 │   ◆ lead               ◉ │┃ ┏━ cart ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
 │                          │┃ ┃ ◉ 1 waits · 4 min                                                ┃ ┃
 │ ▾ MISSIONS ───────────── │┃ ┃ Make the cart of 0.27.0 fast on a slow network.                  ┃ ┃
-│▸  ◆ cart               ◉ │┃ ┃ Last said: The two halves work together. The page of the orders  ┃ ┃
+│▸  ▣ cart               ◉ │┃ ┃ Last said: The two halves work together. The page of the orders  ┃ ┃
 │                          │┃ ┃ comes next, once cart-tests knows the currency.                  ┃ ┃
 │                          │┃ ┃ cart-tests waits for you: Which currency do the refunds use? 7   ┃ ┃
 │                          │┃ ┃ others: 3 work, 4 rest.                                          ┃ ┃

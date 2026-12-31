@@ -287,6 +287,9 @@ fn arrows_follow_the_links_of_the_cards_and_tab_changes_zone() {
     press(&mut app, &[KeyCode::Right]);
     assert_eq!(app.selected.as_deref(), Some("api-orders"));
     press(&mut app, &[KeyCode::Tab, KeyCode::Char('g')]);
+    let heading = crate::app::Section::Leads.id();
+    assert_eq!(app.selected.as_deref(), Some(heading), "the rail");
+    press(&mut app, &[KeyCode::Char('j')]);
     assert_eq!(app.selected.as_deref(), Some("lead-shop"), "the rail");
 }
 
@@ -427,6 +430,93 @@ fn the_launch_window_says_what_it_proposes_and_what_depth_costs() {
         assert_eq!(shown.contains("you wrote \"in depth\""), width > 80);
         app.look.colorless = true;
         assert_eq!(screen(&mut app, width, height), shown);
+    }
+}
+
+/// The advice of a launch (ADR 0079): the reason of the model with the key that
+/// keeps the person's own, how many agents work above the named value, and a
+/// file another action names. Nothing of it where the person said "never".
+#[test]
+fn the_launch_window_gives_its_advice_and_never_shows_nothing() {
+    use volee_core::practice::{Entry, Position, Scope, Source};
+    let with = |position| {
+        let mut snapshot = snapshot();
+        snapshot.practice.known = true;
+        snapshot.practice.said.known = volee_core::practice::KNOWN;
+        snapshot.practice.said.entries = vec![Entry {
+            scope: Scope::All,
+            practice: None,
+            position,
+            source: Source::Chosen,
+            config: None,
+        }];
+        for agent in snapshot.agents.iter_mut().filter(|agent| agent.alive) {
+            agent.state = Some(AgentState::Working);
+        }
+        let mut mission = MissionCard {
+            name: "refunds".to_owned(),
+            ..MissionCard::default()
+        };
+        mission.trees.push(volee_proto::work::TreeCard {
+            repo: "/work/shop-api".into(),
+            ..volee_proto::work::TreeCard::default()
+        });
+        mission.actions.push(volee_proto::work::Action {
+            id: 2,
+            goal: "Rewrite src/cart.rs and its tests".to_owned(),
+            state: volee_proto::work::Step::Doing,
+            ..volee_proto::work::Action::default()
+        });
+        snapshot.missions.push(mission);
+        let mut app = new("volee-dev");
+        app.now = NOW;
+        app.inside = Some("rex");
+        app.take(snapshot);
+        app.launching = launching();
+        let api = crate::launch::Repo::at(std::path::Path::new("/work/shop-api"));
+        app.launching.repos.push(api);
+        app
+    };
+    for (width, height) in [(200, 56), (80, 24)] {
+        let mut app = with(Position::Propose);
+        screen(&mut app, width, height);
+        space(&mut app, "aw");
+        app.paste("Add a total to src/cart.rs");
+        let shown = screen(&mut app, width, height);
+        for said in [
+            "best: writes code · d keeps your own",
+            "! src/cart.rs is also named in action 2 of refunds",
+            "above 3",
+        ] {
+            assert!(shown.contains(said), "{said}: {shown}");
+        }
+        assert!(shown.contains("↵ launch"), "the keys stay: {shown}");
+        insta::assert_snapshot!(format!("launch_advice_{width}x{height}"), shown);
+        // One key on the model keeps the person's own, and gives it back.
+        press(
+            &mut app,
+            &[KeyCode::BackTab, KeyCode::BackTab, KeyCode::BackTab],
+        );
+        press(&mut app, &[KeyCode::Char('d')]);
+        let own = screen(&mut app, width, height);
+        assert!(own.contains("▸ model        ‹ default ›"), "{own}");
+        assert!(own.contains("‹ default ›   your own"), "{own}");
+        assert!(!own.contains("best: writes code"), "{own}");
+        press(&mut app, &[KeyCode::Char('d')]);
+        assert!(screen(&mut app, width, height).contains("best: writes code"));
+
+        // "never": the person's own default, no reason, no count; the notice
+        // of a common file is forced, and stays.
+        let mut app = with(Position::Never);
+        screen(&mut app, width, height);
+        space(&mut app, "aw");
+        app.paste("Add a total to src/cart.rs");
+        let shown = screen(&mut app, width, height);
+        for absent in ["best: writes code", "above 3", "d keeps your own"] {
+            assert!(!shown.contains(absent), "{absent}: {shown}");
+        }
+        assert!(shown.contains("model        ‹ default ›"), "{shown}");
+        assert!(shown.contains("! src/cart.rs is also named"), "{shown}");
     }
 }
 
@@ -612,9 +702,12 @@ fn what_a_closed_mission_left_is_tidied_from_the_same_window() {
         }
     }
     app.take(closed);
-    let keys = [KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('c')];
+    // The mission is in History, and what it left is taken up from there.
+    app.overlay = None;
+    press(&mut app, &[KeyCode::Char('H')]);
+    assert!(screen(&mut app, 100, 30).contains("c take up what it left"));
     assert_eq!(
-        press(&mut app, &keys),
+        press(&mut app, &[KeyCode::Char('c')]),
         Some(Effect::PlanClose("checkout".to_owned()))
     );
     let fate = |name: &str, goes, why: &str| volee_proto::act::BranchFate {
@@ -805,29 +898,27 @@ fn x_outside_a_mission_of_volee_says_why() {
 }
 
 #[test]
-fn an_open_mission_keeps_its_ended_agents_and_closed_ones_fold() {
+fn an_open_mission_keeps_its_ended_agents_and_closed_ones_are_in_history() {
     let mut app = on_mission("checkout");
     assert_eq!(app.hidden(), 1, "only the ended session on its own");
     assert_eq!(app.hidden_parts(), (1, 0));
-    let folded = screen(&mut app, 190, 50);
-    assert!(folded.contains("web-checkout") && folded.contains("ended"));
-    assert!(folded.contains("closed (2)") && !folded.contains("Passkeys"));
-    insta::assert_snapshot!("missions_folded_190x50", folded);
-    // The line is selected with the arrows of the rail, and `↵` unfolds it.
-    press(&mut app, &[KeyCode::BackTab, KeyCode::Char('G')]);
-    press(&mut app, &[KeyCode::Char('g')]);
-    while app.selected.as_deref() != Some(crate::app::CLOSED) {
-        press(&mut app, &[KeyCode::Down]);
-    }
-    // A new snapshot does not move the selection off the line.
-    app.take(resting());
-    assert_eq!(app.selected.as_deref(), Some(crate::app::CLOSED));
-    assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
-    insta::assert_snapshot!("missions_unfolded_190x50", screen(&mut app, 190, 50));
-    press(&mut app, &[KeyCode::Enter]);
-    assert!(!app.closed_unfolded());
+    let work = screen(&mut app, 190, 50);
+    assert!(work.contains("web-checkout") && work.contains("ended"));
+    // Nothing of a closed mission is on the screen of the work in progress.
+    assert!(
+        !work.contains("closed (") && !work.contains("Passkeys"),
+        "{work}"
+    );
+    insta::assert_snapshot!("missions_folded_190x50", work);
+    // `.` lists the ended sessions, never the closed missions.
     press(&mut app, &[KeyCode::Char('.')]);
-    assert!(app.closed_unfolded(), "`.` unfolds them too");
+    assert!(!screen(&mut app, 190, 50).contains("Passkeys"));
+    press(&mut app, &[KeyCode::Char('H')]);
+    let history = screen(&mut app, 190, 50);
+    assert!(
+        history.contains("2 closed missions") && history.contains("Passkeys"),
+        "{history}"
+    );
 }
 
 #[test]
@@ -879,14 +970,11 @@ fn closed_missions_stay_reachable_once_every_session_is_gone() {
     snapshot.agents.clear();
     let mut app = app();
     app.take(snapshot);
-    screen(&mut app, 80, 24);
-    press(&mut app, &[KeyCode::Tab]);
-    while app.selected.as_deref() != Some(crate::app::CLOSED) {
-        press(&mut app, &[KeyCode::Down]);
-    }
-    press(&mut app, &[KeyCode::Enter]);
-    assert_eq!(app.overlay, Some(Overlay::Rail), "the rail stays open");
-    insta::assert_snapshot!("missions_closed_rail_80x24", screen(&mut app, 80, 24));
+    assert!(!screen(&mut app, 80, 24).contains("closed ("));
+    press(&mut app, &[KeyCode::Char('H')]);
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("closed missions"), "{shown}");
+    insta::assert_snapshot!("missions_closed_rail_80x24", shown);
 }
 
 #[test]
@@ -1071,7 +1159,7 @@ fn finished_work_stays_to_read_after_its_agent_ended_and_dot_lists_the_ended() {
     assert!(wide.contains("pay-worker"), "{wide}");
     press(&mut app, &[KeyCode::Char('M')]);
     let messages = screen(&mut app, 190, 50);
-    assert!(messages.contains("2 to read"), "{messages}");
+    assert!(messages.contains("2 finished"), "{messages}");
     assert!(messages.contains("pay-worker"), "{messages}");
     insta::assert_snapshot!("ended_finished_messages_100x30", screen(&mut app, 100, 30));
 
@@ -1094,7 +1182,7 @@ fn finished_work_stays_to_read_after_its_agent_ended_and_dot_lists_the_ended() {
 fn an_ended_agent_whose_work_landed_leaves_every_count() {
     let mut app = with_ended_finished_worker();
     let header = |app: &mut App| screen(app, 190, 50).lines().next().unwrap().to_owned();
-    assert!(header(&mut app).contains("2 to read"));
+    assert!(header(&mut app).contains("2 finished"));
     assert_eq!(app.hidden_parts(), (1, 3));
     for agent in &mut app.snapshot.agents {
         if agent.session_id == "pay-worker" {
@@ -1107,12 +1195,12 @@ fn an_ended_agent_whose_work_landed_leaves_every_count() {
             });
         }
     }
-    assert!(header(&mut app).contains("1 to read"));
+    assert!(header(&mut app).contains("1 finished"));
     assert!(!screen(&mut app, 190, 50).contains("pay-worker"));
     assert_eq!(app.hidden_parts(), (2, 3));
     press(&mut app, &[KeyCode::Char('M')]);
     let messages = screen(&mut app, 190, 50);
-    assert!(messages.contains("1 to read"), "{messages}");
+    assert!(messages.contains("1 finished"), "{messages}");
     press(&mut app, &[KeyCode::Char('.')]);
     assert!(app.urgent().iter().any(|a| a.session_id == "pay-worker"));
 }
@@ -1231,7 +1319,8 @@ fn l_asks_where_a_session_goes_and_records_it_without_typing_in_it() {
         );
     }
     press(&mut app, &[KeyCode::Char('1')]);
-    let Some(Effect::Call(Call::Link(session, role))) = press(&mut app, &[KeyCode::Enter]) else {
+    let Some(Effect::Call(Call::Link(session, role, _))) = press(&mut app, &[KeyCode::Enter])
+    else {
         panic!("↵ records the link");
     };
     assert_eq!(session, alone);
@@ -1395,7 +1484,7 @@ fn a_new_mission_is_linked_from_the_window_by_choosing_it_and_pressing_enter_on_
     assert!(
         matches!(
             effect,
-            Some(Effect::Call(Call::Link(ref session, volee_proto::roles::Role::Coordinator { ref mission, .. })))
+            Some(Effect::Call(Call::Link(ref session, volee_proto::roles::Role::Coordinator { ref mission, .. }, _)))
                 if *session == alone && !mission.is_empty()
         ),
         "{effect:?}\n{shown}"
@@ -1675,7 +1764,7 @@ fn finished_work_is_in_the_header_and_merged_work_says_so() {
     app.take(snapshot.clone());
     let all = app.snapshot.agents.iter().filter(|a| a.finished).count();
     let said = header(&mut app);
-    assert!(said.contains(&format!("✓ {all} to read")), "{said}");
+    assert!(said.contains(&format!("✓ {all} finished")), "{said}");
     assert!(!said.contains("nothing waits"), "{said}");
 
     // Its reading done and its work merged: at rest, and it says why.
@@ -1807,4 +1896,108 @@ fn a_command_as_it_was_typed_is_only_where_the_person_judges_it() {
         let zoom = screen(&mut app, width, height);
         assert!(!zoom.contains("TOKEN"), "{zoom}");
     }
+}
+
+/// The cards say how full a conversation is against the window that matters, its
+/// tokens alone when that window is not known, the state of its cache in one quiet
+/// word, and of an agent the quota stopped that it waits (ADR 0079, 5.1, 5.8, 5.9).
+#[test]
+fn the_weight_of_a_conversation_at_the_three_sizes() {
+    use volee_proto::weight::{
+        Cache, Compacted, ContextWindow, QuotaState, QuotaWait, Resumed, WindowKind, WindowSource,
+    };
+    let weighed = || {
+        let mut machine = snapshot();
+        let window = |source| ContextWindow {
+            tokens: 400_000,
+            kind: WindowKind::AutoCompact,
+            source,
+        };
+        for agent in &mut machine.agents {
+            let minutes = crate::fixture::minutes;
+            match agent.session_id.as_str() {
+                // Known window, warm cache.
+                "lead-shop" => {
+                    agent.context_tokens = Some(152_000);
+                    agent.context_window = Some(window(WindowSource::Default));
+                    agent.cache = Some(Cache::of(minutes(20), 3_600, NOW));
+                }
+                // No hook stated its window: tokens, and no share.
+                "auth-refactor" => {
+                    agent.context_percent = None;
+                    agent.context_tokens = Some(96_000);
+                    agent.cache = Some(Cache::unknown(Some(minutes(7))));
+                }
+                // A window from the settings, a cache gone cold, a resume and a compaction.
+                "nightly-deps" => {
+                    agent.context_percent = Some(71);
+                    agent.context_tokens = Some(284_000);
+                    agent.context_window = Some(window(WindowSource::Settings));
+                    agent.cache = Some(Cache::of(minutes(70), 300, NOW));
+                    agent.resumed = Some(Resumed {
+                        at: minutes(72),
+                        context_tokens: Some(182_340),
+                        cache_likely_expired: Some(true),
+                        cache_write_microusd: Some(1_139_600),
+                        rested_secs: Some(5_400),
+                    });
+                    agent.compacted = Some(Compacted {
+                        times: 2,
+                        last_at: minutes(95),
+                        auto: Some(true),
+                    });
+                    agent.instructions = Some(3);
+                }
+                // A usage limit stopped its turn.
+                "try-ratatui" => {
+                    agent.quota = Some(QuotaWait {
+                        since: minutes(20),
+                        state: QuotaState::Waiting,
+                    });
+                    agent.waiting_for = agent.quota.map(|quota| quota.words().to_owned());
+                    agent.since = Some(minutes(20));
+                }
+                "docs-api" => {
+                    agent.context_percent = None;
+                    agent.context_tokens = Some(61_000);
+                    agent.cache = Some(Cache::of(minutes(2), 300, NOW));
+                }
+                "web-checkout" => agent.cache = Some(Cache::of(minutes(3), 3_600, NOW)),
+                _ => {}
+            }
+        }
+        machine
+    };
+    for (width, height) in SIZES {
+        let mut app = new("volee-dev");
+        app.now = NOW;
+        app.inside = Some("rex");
+        app.take(weighed());
+        let tree = screen(&mut app, width, height);
+        insta::assert_snapshot!(format!("weight_tree_{width}x{height}"), tree);
+        // The detail of an agent says the window, where it was read, and the cache.
+        app.selected = Some("nightly-deps".to_owned());
+        app.overlay = None;
+        press(&mut app, &[KeyCode::Char('o')]);
+        let card = screen(&mut app, width, height);
+        insta::assert_snapshot!(format!("weight_card_{width}x{height}"), card);
+        press(&mut app, &[KeyCode::Esc]);
+        app.selected = Some("try-ratatui".to_owned());
+        let quota = screen(&mut app, width, height);
+        insta::assert_snapshot!(format!("weight_quota_{width}x{height}"), quota);
+    }
+    let mut app = new("volee-dev");
+    app.now = NOW;
+    app.take(weighed());
+    let tree = screen(&mut app, 190, 50);
+    assert!(
+        tree.contains("96k"),
+        "tokens alone when the window is unknown"
+    );
+    assert!(!tree.contains("96k%"));
+    assert!(tree.contains("38% warm") && tree.contains("71% cold"));
+    assert!(tree.contains("◔ quota"), "the word, never the sign alone");
+    // A warm cache turns cold with the clock, without a word of the daemon.
+    app.now = NOW + crate::fixture::minutes(-60).abs();
+    assert!(screen(&mut app, 190, 50).contains("38% cold"));
 }

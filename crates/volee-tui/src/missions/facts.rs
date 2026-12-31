@@ -4,6 +4,7 @@
 use unicode_width::UnicodeWidthStr;
 use volee_proto::roles::RoleSource;
 use volee_proto::ui::{Changes, MissionCard, Place, Snapshot, UiAgent};
+use volee_proto::waits::ABOVE_FIRST_MS;
 use volee_proto::work::{Action, Origin, Step, TreeCard, VersionCard};
 
 use crate::app::{App, Status, TO_CLOSE};
@@ -332,7 +333,10 @@ impl App {
         };
         let known = |a: &UiAgent| a.place != Place::Worker || a.changes.is_some();
         let work = self.landings(card);
-        done && !work.is_empty()
+        // An agent that is stuck on the last of them did not do it.
+        let stuck = newest_result(card).is_some_and(|a| a.stuck);
+        done && !stuck
+            && !work.is_empty()
             && work.iter().all(|(_, w)| *w == Some(Landed::Not))
             && !self.holds_work(card)
             && self
@@ -430,6 +434,44 @@ impl App {
     pub(crate) fn line_of(&self, mission: &str) -> Option<&UiAgent> {
         let mut agents = self.snapshot.agents.iter();
         agents.find(|a| self.mission_shown(a).is_some_and(|c| c.name == mission))
+    }
+
+    /// The same, with a coordinator too.
+    pub(crate) fn line_or_coordinator_of(&self, mission: &str) -> Option<&UiAgent> {
+        let mut agents = self.snapshot.agents.iter();
+        self.line_of(mission).or_else(|| {
+            agents.find(|a| a.place == Place::Mission && a.mission.as_deref() == Some(mission))
+        })
+    }
+
+    /// The agent that volee tells when an action of `card` has nobody, while it is there:
+    /// its coordinator, else the lead that asked for the mission.
+    fn told_first(&self, card: &MissionCard) -> Option<&UiAgent> {
+        let above = if card.no_session {
+            self.agent(card.parent.as_deref()?)
+        } else {
+            self.line_or_coordinator_of(&card.name)
+        };
+        above.filter(|agent| {
+            let gone = matches!(
+                agent.state,
+                Some(volee_core::AgentState::Stopped | volee_core::AgentState::Lost)
+            );
+            agent.alive && agent.ended.is_none() && !gone
+        })
+    }
+
+    /// The actions of `card` that nobody has, once they are for the person: whoever is
+    /// above has them first, as a question that ends a turn (ADR 0065).
+    pub(crate) fn unassigned_in(&self, card: &MissionCard) -> Vec<u32> {
+        let above = self.told_first(card).is_some();
+        // Without the time, who is above was not told yet.
+        let had_time = |at: i64| self.now - at >= ABOVE_FIRST_MS;
+        let lost = card.actions.iter();
+        lost.filter(|action| action.nobody_has_it().is_some())
+            .filter(|action| !above || action.nobody_at.is_some_and(had_time))
+            .map(|action| action.id)
+            .collect()
     }
 
     /// Whether it was all of an open mission, wrote something, stopped, and has
@@ -666,6 +708,14 @@ impl App {
         newest_result(card).is_none_or(|a| a.id == id)
     }
 
+    /// Whether the last thing said of its mission is that its agent is stuck,
+    /// read or not: such a mission is not finished (ADR 0079, 5.15). On the line
+    /// [`Self::has_result`] would say it on.
+    pub(crate) fn is_stuck(&self, agent: &UiAgent) -> bool {
+        let last = self.mission_of(agent).and_then(newest_result);
+        last.is_some_and(|action| action.stuck && self.is_said_on(agent, action))
+    }
+
     /// Whether what came of its mission is to read on the line of this agent.
     pub(crate) fn has_result(&self, agent: &UiAgent) -> bool {
         let Some(action) = self
@@ -674,6 +724,11 @@ impl App {
         else {
             return false;
         };
+        self.is_said_on(agent, action)
+    }
+
+    /// Whether what came of `action` is said on the line of this agent.
+    fn is_said_on(&self, agent: &UiAgent, action: &Action) -> bool {
         // One of several answers for what it did itself.
         self.mission_shown(agent).is_some() && !is_node(agent)
             || action.agent.is_some() && action.agent == agent.launch
@@ -700,10 +755,15 @@ impl App {
         }
         // While one of them works the mission is not finished: what is to read is
         // counted beside, see `first_of_all`.
-        [Status::Working, Status::Finished, Status::Result]
-            .into_iter()
-            .find(|s| states.contains(s))
-            .unwrap_or(Status::Idle)
+        [
+            Status::Working,
+            Status::Stuck,
+            Status::Finished,
+            Status::Result,
+        ]
+        .into_iter()
+        .find(|s| states.contains(s))
+        .unwrap_or(Status::Idle)
     }
 
     /// `1 finished`: what comes first in a mission without a coordinator where others
@@ -724,7 +784,7 @@ impl App {
     pub(crate) fn at_work(&self, mission: &UiAgent) -> Option<String> {
         let rests = matches!(
             self.status(mission),
-            Status::Idle | Status::Merged | Status::Finished | Status::Result
+            Status::Idle | Status::Merged | Status::Finished | Status::Result | Status::Stuck
         );
         // The other coordinator of a mission has agents of its own under it too.
         let leads = self.is_mission(mission) || self.second(mission);
@@ -735,6 +795,12 @@ impl App {
         let works = |a: &&&UiAgent| self.own_status(a) == Status::Working;
         let working = under.iter().filter(works).count();
         (working > 0).then(|| format!("{working} at work"))
+    }
+
+    /// What the agent of this line said when it stopped on its action, stuck.
+    pub(crate) fn stuck_on(&self, agent: &UiAgent) -> Option<&Action> {
+        let last = self.mission_of(agent).and_then(newest_result);
+        last.filter(|_| self.is_stuck(agent))
     }
 
     /// The same in words, the most urgent first: `1 waits · 2 working · 1 idle`.

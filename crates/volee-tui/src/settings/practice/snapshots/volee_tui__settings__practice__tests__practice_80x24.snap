@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/settings/practice/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+ VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
+ ╔═ settings of volee ═ good practice ═ settings of api-orders ═══════════════╗
+┏║                                                                            ║┓
+┃║  FOR EVERYTHING ─────────────────────────────────────────────────────────  ║┃
+┃║  ▸ what volee does            ‹ looks after ›                 chosen here  ║┃
+┃║  THE PRACTICES ──────────────────────────────────────────────────────────  ║┃
+┃║    a heavy session              does it                        everything  ║┃
+┃║    a model by kind of task      at a launch                    everything  ║┃
+┃║    quiet reports                nothing                 apart, everything  ║┃
+┃║    agents at once               at a launch                    everything  ║┃
+┃║    two agents on one file       always                  protects the work  ║┃
+┃║    a coordinator when needed    proposes                       everything  ║┃
+┃║    automatic merge              proposes                       everything  ║┃
+┃║──────────────────────────────────────────────────────────────── ▾ 6 more ──║┃
+┃║  It does what costs you nothing, and tells you in the Journal with how to  ║┃
+┃║  undo it. What changes how you work is proposed, unless you set it apart.  ║┃
+┃║  Example: A report that asks nothing waits for your lead's next turn       ║┃
+┃║  instead of waking it.                                                     ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║  ↑↓ line   ←→ change   r take away   s scope   tab next   esc close        ║┃
+┗╚════════════════════════════════════════════════════════════════════════════╝┛
+ SETTINGS   esc close

@@ -2,16 +2,16 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: excerpt
 ---
- VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
  ◇ 2 without a role · L links them
 ┏ Tre╔═ try-ratatui ══════════════════════════════════════════════════════╗━━━━┓
 ┃    ║                                                                    ║    ┃
 ┃    ║  about      Try ratatui widgets on a scratch project               ║    ┃
 ┃    ║             first sentence of its task, no model                   ║    ┃
 ┃    ║  role       on its own · no lead or mission is tied to it          ║    ┃
-┃  ╭─║  state      ○ idle 52 min                                          ║ ─╮ ┃
+┃  ┌─║  state      ○ idle 52 min                                          ║ ─┐ ┃
 ┃  │ ║  repo       sandbox                                                ║… │ ┃
-┃  ╰─║  branch     main                                                   ║──╯ ┃
+┃  └─║  branch     main                                                   ║──┘ ┃
 ┃    ║  base       main                                                   ║ ─╮ ┃
 ┃    ║  model      ?                                                      ║q │ ┃
 ┃    ║  ctx        ?                                                      ║──╯ ┃

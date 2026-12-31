@@ -31,6 +31,7 @@ const BIRD: u16 = 18;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Group {
     Waits,
+    Nobodys,
     Opinions,
     Above,
     ToRead,
@@ -41,6 +42,7 @@ impl Group {
     fn of(kind: Kind) -> Self {
         match kind {
             Kind::ToRead => Self::ToRead,
+            Kind::Unassigned => Self::Nobodys,
             Kind::Opinion => Self::Opinions,
             Kind::AsksAbove => Self::Above,
             _ => Self::Waits,
@@ -50,9 +52,10 @@ impl Group {
     fn title(self) -> (&'static str, Style) {
         match self {
             Self::Waits => ("TO ANSWER", bold(theme::RED)),
+            Self::Nobodys => ("NOBODY DOES IT", bold(theme::YELLOW)),
             Self::Opinions => ("YOUR OPINION", bold(theme::YELLOW)),
             Self::Above => ("ANOTHER AGENT ANSWERS", bold(theme::DIM)),
-            Self::ToRead => ("TO READ", bold(theme::GREEN)),
+            Self::ToRead => ("FINISHED", bold(theme::GREEN)),
             Self::Answered => ("ANSWERED", bold(theme::DIM)),
         }
     }
@@ -92,8 +95,10 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer, area: Rect) {
     }
     let entries = entries(app);
     if app.line_here().is_none() || app.inbox_item().is_none() && app.flown().is_none() {
-        let list = entries.len().min(3) * 2 + 2;
-        let list = u16::try_from(if entries.is_empty() { 0 } else { list }).unwrap_or(0);
+        let quiet = held(app).len();
+        let list = entries.len().min(3) * 2 + 2 + quiet * 2;
+        let none = entries.is_empty() && quiet == 0;
+        let list = u16::try_from(if none { 0 } else { list }).unwrap_or(0);
         let list = if area.height > list + 8 { list } else { 0 };
         let upper = Rect {
             height: area.height - list,
@@ -147,13 +152,11 @@ fn entries(app: &App) -> Vec<Entry> {
     let entry = |item: Item| {
         let (glyph, color, _) = item.kind.look();
         let on = flown.is_none() && Some(&item.line) == here.as_ref();
-        let under = if item.kind == Kind::ToRead {
-            match &item.delta {
-                Some((plus, minus, rest)) => format!("{plus} {minus} · {rest}"),
-                None => item.title.clone(),
-            }
-        } else {
+        // Why it is there: the request beside says what can be done.
+        let under = if item.there.is_empty() {
             item.title.clone()
+        } else {
+            item.there.clone()
         };
         Entry {
             right: vec![span(waited(app, &item), age_style(app, &item))],
@@ -200,10 +203,38 @@ fn entries(app: &App) -> Vec<Entry> {
     all
 }
 
+/// What the heading of finished work says beside its count: nothing there is a
+/// question.
+const NOBODY_WAITS: &str = "nobody waits for an answer";
+
+/// The reports volee holds (ADR 0079, 5.3), one quiet line for each agent they
+/// are for: why, and the key that sends them now. They ask the person nothing,
+/// and are counted nowhere.
+fn held(app: &App) -> Vec<String> {
+    let key = crate::leader::sequence(crate::leader::Act::SendReports);
+    let agents = app.snapshot.agents.iter();
+    agents
+        .filter_map(|agent| {
+            let report = agent.report.as_ref()?;
+            let held = report.held?;
+            Some(format!(
+                "⏸ {} for {} held: {} · {key} on it sends now",
+                many(report.waiting.max(1), "report", "reports"),
+                App::name(agent),
+                held.words(app.now),
+            ))
+        })
+        .collect()
+}
+
 /// A line of the list.
 enum Row {
     Blank,
     Title(Group, usize),
+    /// Words under a heading, where they have no room beside it.
+    Note(&'static str),
+    /// A line that says something and asks nothing.
+    Quiet(String),
     /// An entry, and which of its two lines.
     Of(usize, u16),
 }
@@ -223,11 +254,23 @@ fn rows(app: &mut App, buffer: &mut Buffer, area: Rect, entries: &[Entry]) {
             group = Some(entry.group);
             let many = entries.iter().filter(|e| e.group == entry.group).count();
             all.push(Row::Title(entry.group, many));
+            let beside = format!("FINISHED · {many} · {NOBODY_WAITS}").width() + 1;
+            if entry.group == Group::ToRead && beside > usize::from(area.width) {
+                all.push(Row::Note(NOBODY_WAITS));
+            }
         }
         all.extend([Row::Of(at, 0), Row::Of(at, 1)]);
         if airy {
             all.push(Row::Blank);
         }
+    }
+    let quiet = held(app);
+    if !quiet.is_empty() && !matches!(all.last(), Some(Row::Blank) | None) {
+        all.push(Row::Blank);
+    }
+    let room = usize::from(area.width.saturating_sub(1));
+    for words in &quiet {
+        all.extend(lines(words, room).into_iter().map(Row::Quiet));
     }
     let on = |row: &Row| matches!(row, Row::Of(at, _) if entries[*at].on);
     let last = all.iter().rposition(on).unwrap_or(0);
@@ -261,7 +304,18 @@ fn rows(app: &mut App, buffer: &mut Buffer, area: Rect, entries: &[Entry]) {
                 } else {
                     format!("{title} · {many}")
                 };
-                put(buffer, area.x + 1, y, area.width - 1, &words, style);
+                let x = put(buffer, area.x + 1, y, area.width - 1, &words, style);
+                let beside = format!(" · {NOBODY_WAITS}");
+                let wide = u16::try_from(beside.width()).unwrap_or(u16::MAX);
+                if *group == Group::ToRead && x.saturating_add(wide) < area.right() {
+                    put(buffer, x, y, area.right() - x, &beside, fg(theme::DIM));
+                }
+            }
+            Row::Note(words) => {
+                put(buffer, area.x + 1, y, area.width - 1, words, fg(theme::DIM));
+            }
+            Row::Quiet(words) => {
+                put(buffer, area.x + 1, y, area.width - 1, words, fg(theme::DIM));
             }
             Row::Of(at, part) => {
                 let line = Rect::new(area.x, y, area.width, 1);

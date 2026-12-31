@@ -622,7 +622,8 @@ def window(j, repo, n):
     ui = j.interface()
     j.require(what + ": volee opens", C.joined(ui))
     j.require(what + ": it is found", C.find(ui, agent.name), ui.screen())
-    ui.keys(",", "Tab")
+    # The settings of volee, then good practice, then those of the agent (ADR 0079).
+    ui.keys(",", "Tab", "Tab")
     said = "called {} in Claude Code".format(other)
     for cols, rows_ in ((190, 50), (120, 40), (80, 24)):
         j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows_))

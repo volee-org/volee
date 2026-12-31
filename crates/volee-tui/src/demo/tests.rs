@@ -351,6 +351,9 @@ fn the_settings_of_an_invented_agent_change_on_screen() {
     keys(&mut demo, ",");
     press(&mut demo, KeyCode::Tab);
     let shown = screen(&mut demo, 120, 40);
+    assert!(shown.contains("THE PRACTICES"), "{shown}");
+    press(&mut demo, KeyCode::Tab);
+    let shown = screen(&mut demo, 120, 40);
     assert!(shown.contains("permissions"), "{shown}");
     press(&mut demo, KeyCode::Right);
     press(&mut demo, KeyCode::Enter);

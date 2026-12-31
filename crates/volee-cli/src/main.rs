@@ -129,11 +129,18 @@ enum Command {
     /// Claude Code.
     Waits {
         /// What you wait for, in one line.
-        #[arg(required_unless_present = "over", conflicts_with = "over")]
+        #[arg(
+            required_unless_present_any = ["over", "back"],
+            conflicts_with_all = ["over", "back"]
+        )]
         why: Option<String>,
         /// You no longer wait for what you said.
-        #[arg(long)]
+        #[arg(long, conflicts_with = "back")]
         over: bool,
+        /// For the person: show again what this agent seemed to wait for, after
+        /// you or volee set it aside. volee does not set that one aside again.
+        #[arg(long, value_name = "AGENT")]
+        back: Option<String>,
     },
     /// Show the person something and ask what they think, while you go on. Typed
     /// by an agent, from its own session: it returns at once, stops nothing, and
@@ -174,6 +181,11 @@ enum Command {
         /// or when it is not your own.
         #[arg(long, value_name = "ACTION")]
         action: Option<String>,
+        /// You are stuck on it after two failed tries: the words are what you
+        /// tried and what you saw, in a few lines. The action is marked stuck,
+        /// not done, and a fresh agent may be proposed with your lines.
+        #[arg(long)]
+        stuck: bool,
     },
     /// Say what is wrong in a repository, for its next version: it goes in the open
     /// mission of that version, or opens it with one agent. In a repository whose
@@ -272,10 +284,8 @@ enum Command {
         #[arg(long, conflicts_with_all = ["all", "agent"])]
         json: bool,
     },
-    /// Show the settings of an agent, or change them: it is stopped once it
-    /// rests, and goes on with its conversation. A lead changes the model and
-    /// the effort of the agents under it; the rest is yours.
-    Tune(TuneArgs),
+    #[command(flatten)]
+    One(OneAgent),
     /// List the agents of the interface, the ones that need you first.
     Ls {
         /// Print JSON instead of a table.
@@ -289,6 +299,11 @@ enum Command {
         /// Print JSON, for a program or an agent that repairs.
         #[arg(long)]
         json: bool,
+    },
+    /// The reports volee makes for the agent above a worker or a coordinator.
+    Report {
+        #[command(subcommand)]
+        action: ReportAction,
     },
     /// List the Claude Code sessions the daemon sees: state, repository,
     /// branch, how far the branch is from its base, and finished work with
@@ -369,6 +384,24 @@ enum Command {
     /// The sound played when an agent needs you: see it, choose it, try it.
     #[command(subcommand)]
     Sound(SoundCommand),
+    /// What volee does of good practice by itself: see it, choose it for
+    /// everything, a project or a mission, and see what is no longer said.
+    Practice {
+        /// See it as it holds in this project.
+        #[arg(long, global = true)]
+        project: Option<String>,
+        /// See it as it holds in this mission.
+        #[arg(long, global = true)]
+        mission: Option<String>,
+        #[command(subcommand)]
+        command: Option<PracticeCommand>,
+    },
+    /// Your own instructions per role (lead, coordinator, worker): where the
+    /// files are and how long. They are read at each launch, yours first.
+    Instructions {
+        #[command(subcommand)]
+        command: Option<InstructionsCommand>,
+    },
     /// Open a command in a pane beside this one, typed at a shell's prompt
     /// and not run: the person presses Enter. With `--project <path>` (and
     /// `--ignore <path> --because <why>`), the whole list of projects for the
@@ -404,6 +437,17 @@ struct HooksArgs {
 }
 
 #[derive(Debug, Subcommand)]
+enum ReportAction {
+    /// Send now the reports volee holds for an agent because they ask it
+    /// nothing: it is woken to read them, once.
+    Now {
+        /// The agent the reports are for: its name, or the start of its
+        /// session id.
+        agent: String,
+    },
+}
+
+#[derive(Debug, Subcommand)]
 enum AgentsCommand {
     /// Add volee's hooks to the settings of every agent found, at account
     /// level: its own entries only, safe to repeat. Running sessions take
@@ -429,6 +473,31 @@ enum ThemeCommand {
     Set {
         /// A theme of `theme ls`.
         name: String,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum PracticeCommand {
+    /// Choose: `look_after` (volee does it), `propose` or `never`, for
+    /// everything, or for `--project` or `--mission`.
+    Set {
+        /// `look_after`, `propose` or `never`.
+        position: String,
+        /// Set only this practice apart, by its name.
+        #[arg(long)]
+        only: Option<String>,
+    },
+    /// Take a choice away: the scope, or the practice set apart, follows what
+    /// is above it again.
+    Reset {
+        /// Only this practice, by its name.
+        #[arg(long)]
+        only: Option<String>,
+    },
+    /// Have an advice said again, by its number in the list.
+    GiveBack {
+        /// Its number, as `{bin} practice` lists it.
+        number: usize,
     },
 }
 
@@ -483,6 +552,15 @@ struct TuneArgs {
     json: bool,
 }
 
+/// `volee tune` (ADR 0067), `volee note` and `volee fresh` (ADR 0080).
+async fn fresh(command: OneAgent) -> anyhow::Result<()> {
+    match command {
+        OneAgent::Tune(args) => tune(args).await,
+        OneAgent::Note { words } => cmd::fresh::note(&words).await,
+        OneAgent::Fresh { lead, back } => cmd::fresh::run(&lead, back).await,
+    }
+}
+
 async fn tune(args: TuneArgs) -> anyhow::Result<()> {
     if args.cancel {
         return cmd::tune::cancel(&args.agent).await;
@@ -496,6 +574,46 @@ async fn tune(args: TuneArgs) -> anyhow::Result<()> {
     cmd::tune::run(&args.agent, wanted, args.yes, args.json).await
 }
 
+/// What is asked about one agent: its settings, its notes, its conversation.
+#[derive(Debug, Subcommand)]
+enum OneAgent {
+    /// Show the settings of an agent, or change them: it is stopped once it
+    /// rests, and goes on with its conversation. A lead changes the model and
+    /// the effort of the agents under it; the rest is yours.
+    Tune(TuneArgs),
+    /// For a lead, from its own session: keep in its notes what the person
+    /// decided. The words go in its notes file and nowhere else; they are what
+    /// it starts from if its conversation is replaced by a fresh one.
+    Note {
+        /// What to keep, or "nothing to keep".
+        #[arg(required = true)]
+        words: Vec<String>,
+    },
+    /// Give a lead whose conversation has grown heavy a fresh one: same name,
+    /// same role, same agents under it, from a handover volee writes. It is
+    /// done once it rests and nothing waits; the earlier conversation is
+    /// stopped, stays readable, and `--back` returns to it.
+    Fresh {
+        /// The lead, by its name or the start of its session id.
+        lead: String,
+        /// Go back to its earlier conversation, which is read again in full.
+        #[arg(long)]
+        back: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum InstructionsCommand {
+    /// The whole text an agent of that role would get now: yours, then volee's.
+    Show {
+        /// lead, coordinator or worker.
+        role: String,
+        /// The project it would work in.
+        #[arg(long = "repo", value_name = "PROJECT")]
+        repo: Option<String>,
+    },
+}
+
 // What only the person chooses for an agent (ADR 0067).
 #[derive(Debug, clap::Args)]
 struct Chosen {
@@ -506,6 +624,10 @@ struct Chosen {
     /// set for all when absent.
     #[arg(long, value_name = "yes|no", value_parser = yes_or_no)]
     lead_answers: Option<bool>,
+    /// For a vague task: it first asks you its questions, each with the answer it
+    /// advises, then works. Anybody may ask for this one.
+    #[arg(long)]
+    questions_first: bool,
 }
 
 #[derive(Debug, Subcommand)]
@@ -597,6 +719,7 @@ impl From<LaunchCommand> for cmd::launch::Asked {
             worker_effort: None,
             permission_mode: None,
             lead_answers: None,
+            questions_first: false,
         };
         match command {
             LaunchCommand::Worker {
@@ -614,6 +737,7 @@ impl From<LaunchCommand> for cmd::launch::Asked {
                 effort,
                 permission_mode: chosen.permission_mode,
                 lead_answers: chosen.lead_answers,
+                questions_first: chosen.questions_first,
                 ..asked(Kind::Worker, name, task)
             },
             LaunchCommand::Mission {
@@ -629,6 +753,7 @@ impl From<LaunchCommand> for cmd::launch::Asked {
                 repos,
                 permission_mode: chosen.permission_mode,
                 lead_answers: chosen.lead_answers,
+                questions_first: chosen.questions_first,
                 model,
                 effort,
                 worker_model,
@@ -705,6 +830,19 @@ enum ReposCommand {
     Rm {
         /// Its name, as `ls` prints it.
         name: String,
+    },
+    /// Declare the command that says whether work on a repository passes, or
+    /// print the one declared. volee never runs it: it sees an agent run it
+    /// from the root of its worktree, and says before a merge whether what is
+    /// delivered is what it passed on.
+    Check {
+        /// The name of the repository, as `ls` prints it.
+        name: String,
+        /// The command, in one argument: "cargo test --workspace".
+        command: Option<String>,
+        /// Take the declaration back.
+        #[arg(long, conflicts_with = "command")]
+        none: bool,
     },
 }
 
@@ -856,6 +994,43 @@ enum MissionCommand {
         #[arg(long, value_name = "ACTION")]
         before: Option<u32>,
     },
+    /// Hand an agent over to another mission, with the commits it still holds
+    /// and that its own mission did not deliver. No commit moves: the agent
+    /// becomes a worker of the other mission and delivers them there itself,
+    /// by its own delivery. For you, or a lead above both missions.
+    Handover {
+        /// The agent: its name, its session or the start of it.
+        agent: String,
+        /// The mission its work goes to. Without one, the only mission of the
+        /// same repository that can take it.
+        mission: Option<String>,
+        /// Take it back: the agent is a worker of its first mission again.
+        /// Nothing is undone in git.
+        #[arg(long, conflicts_with = "mission")]
+        back: bool,
+        /// Only say what would be done.
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Start a fresh coordinator above the agents of a mission that has none:
+    /// you, or the lead above it. Nobody is stopped: its agents go on, and are
+    /// told once, at their next step, that they report to it. It starts in
+    /// Claude Code's background, from what volee knows of the mission.
+    Coordinate {
+        /// The mission, by any of its names.
+        mission: String,
+        /// The way back: the mission is again under whoever asked for it. Its
+        /// agents are told once; the coordinator is told that it coordinates
+        /// nothing any more, and stays until you end it.
+        #[arg(long)]
+        back: bool,
+        /// The coordinator's model, Claude Code's `--model`.
+        #[arg(long, conflicts_with = "back")]
+        model: Option<String>,
+        /// The coordinator's effort, Claude Code's `--effort`.
+        #[arg(long, conflicts_with = "back")]
+        effort: Option<String>,
+    },
     /// Give a mission another name to show: you, or the lead above it. Its agents,
     /// its branch, its folder and its journal stay as they are, and every name it
     /// had still means it. The name it was opened with takes the other one away.
@@ -908,6 +1083,21 @@ enum MissionCommand {
         /// The refusal names them; one that is not named here still blocks.
         #[arg(long, value_name = "NUMBERS", value_delimiter = ',')]
         undone: Vec<u32>,
+        /// Close it only when it is entirely over: refuse, and change nothing,
+        /// as soon as a worktree would stay, an agent would be left, an action
+        /// is not done or a consent is needed. What volee runs when it closes
+        /// a finished mission by itself.
+        #[arg(long, conflicts_with_all = ["remove", "frozen", "undone"])]
+        finished: bool,
+        /// With `--finished`: refuse also when an agent would have to be
+        /// stopped.
+        #[arg(long, requires = "finished")]
+        stop_nobody: bool,
+        /// With `--finished`: when the mission was last seen to move, in
+        /// milliseconds since the Unix epoch. An agent that moved or was written
+        /// to since is not stopped. volee gives it.
+        #[arg(long, requires = "finished", value_name = "MILLISECONDS", hide = true)]
+        quiet_since: Option<i64>,
     },
 }
 
@@ -975,6 +1165,11 @@ fn main() -> ExitCode {
             ReposCommand::Ls => cmd::repos::list(),
             ReposCommand::Add { path } => cmd::repos::add(&path),
             ReposCommand::Rm { name } => cmd::repos::remove(&name),
+            ReposCommand::Check {
+                name,
+                command,
+                none,
+            } => cmd::repos::check(&name, command.as_deref(), none),
         }),
         Command::Doctor {
             project,
@@ -996,6 +1191,24 @@ fn main() -> ExitCode {
         Command::LaunchPrepared { launch } => report(cmd::prepare::wait(&launch)),
         Command::Theme(ThemeCommand::Ls) => report(cmd::theme::list()),
         Command::Theme(ThemeCommand::Set { name }) => report(cmd::theme::set(&name)),
+        Command::Instructions { command: None } => report(cmd::instructions::list()),
+        Command::Instructions {
+            command: Some(InstructionsCommand::Show { role, repo }),
+        } => report(cmd::instructions::show(&role, repo.as_deref())),
+        Command::Practice {
+            project,
+            mission,
+            command,
+        } => report(
+            cmd::practice::scope(project, mission).and_then(|scope| match command {
+                None => cmd::practice::show(&scope),
+                Some(PracticeCommand::Set { position, only }) => {
+                    cmd::practice::set(Some(&position), scope, only)
+                }
+                Some(PracticeCommand::Reset { only }) => cmd::practice::set(None, scope, only),
+                Some(PracticeCommand::GiveBack { number }) => cmd::practice::give_back(number),
+            }),
+        ),
         Command::Sound(SoundCommand::Status) => report(cmd::sound::status()),
         Command::Sound(SoundCommand::Ls) => {
             cmd::sound::list();
@@ -1003,6 +1216,7 @@ fn main() -> ExitCode {
         }
         Command::Sound(SoundCommand::Test { kind }) => report(cmd::sound::test(kind.as_deref())),
         Command::Sound(SoundCommand::Set { key, value }) => report(cmd::sound::set(&key, &value)),
+        Command::One(command) => block_on(fresh(command)),
         command => async_main(command),
     }
 }
@@ -1073,6 +1287,18 @@ async fn mission(what: MissionCommand) -> anyhow::Result<()> {
             before,
         } => cmd::work::act(mission, Change::Move { id, before }).await,
         MissionCommand::Rename { mission, name } => cmd::work::rename(mission, name).await,
+        MissionCommand::Handover {
+            agent,
+            mission,
+            back,
+            dry_run,
+        } => cmd::mission::handover(agent, mission, back, dry_run).await,
+        MissionCommand::Coordinate {
+            mission,
+            back,
+            model,
+            effort,
+        } => cmd::mission::coordinate(mission, back, model, effort).await,
         MissionCommand::Version { mission, number } => {
             cmd::work::act(mission, Change::Version { number }).await
         }
@@ -1084,7 +1310,25 @@ async fn mission(what: MissionCommand) -> anyhow::Result<()> {
             remove,
             frozen,
             undone,
-        } => cmd::mission::close(name, summary, dry_run, json, remove, frozen, undone).await,
+            finished,
+            stop_nobody,
+            quiet_since,
+        } => {
+            let finished = finished.then_some(volee_tui::close::finished::Asked {
+                stops: !stop_nobody,
+                quiet_since,
+            });
+            let how = cmd::mission::How {
+                summary,
+                dry_run,
+                json,
+                remove,
+                frozen,
+                undone,
+                finished,
+            };
+            cmd::mission::close(name, how).await
+        }
     }
 }
 
@@ -1119,7 +1363,7 @@ fn async_main(command: Command) -> ExitCode {
                 model,
                 effort,
             } => cmd::work::fix(repo, words, model, effort).await,
-            Command::Waits { why, over: _ } => cmd::lead_acts::waits(why).await,
+            Command::Waits { why, back, .. } => cmd::lead_acts::waits(why, back).await,
             Command::Feedback {
                 text,
                 look,
@@ -1131,7 +1375,8 @@ fn async_main(command: Command) -> ExitCode {
                 result,
                 next,
                 action,
-            } => cmd::work::done(result, next, action).await,
+                stuck,
+            } => cmd::work::done(result, next, action, stuck).await,
             Command::Answer {
                 agent,
                 question,
@@ -1153,8 +1398,10 @@ fn async_main(command: Command) -> ExitCode {
                 yes,
                 json,
             } => cmd::resume::run(agent, all, yes, json).await,
-            Command::Tune(args) => tune(args).await,
             Command::Anomalies { json } => cmd::anomalies::run(json).await,
+            Command::Report {
+                action: ReportAction::Now { agent },
+            } => cmd::tell::reports_now(agent).await,
             Command::Ls { json } => cmd::ls::run(json).await,
             Command::Agents {
                 action: None,
@@ -1192,9 +1439,10 @@ fn async_main(command: Command) -> ExitCode {
             | Command::LaunchPrepared { .. }
             | Command::Theme(_)
             | Command::Sound(_)
-            | Command::Events { .. } => {
-                unreachable!("these commands run without the async runtime")
-            }
+            | Command::Practice { .. }
+            | Command::Instructions { .. }
+            | Command::Events { .. }
+            | Command::One(_) => unreachable!("these commands run without the async runtime"),
         }
     })
 }

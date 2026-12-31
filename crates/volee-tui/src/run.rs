@@ -638,6 +638,19 @@ fn interface(options: &Options, alone: bool) -> Closed {
                 Some(Effect::Setting(params)) => {
                     ask_setting(params, &options.socket, &way, &sender);
                 }
+                Some(Effect::Practice(crate::settings::practice::Ask::Does(params, does))) => {
+                    let (setup, snapshot) = (app.launching.clone(), app.snapshot.clone());
+                    let deed = Some(Deed::here("a coordinator being started"));
+                    let sender = way.carry(deed, &sender);
+                    thread::spawn(move || {
+                        let said = launch::grow::on_yes(&setup, &snapshot, params, &does);
+                        let reply = Reply::Practice(said);
+                        let _ = sender.send(Message::Reply(Box::new(reply)));
+                    });
+                }
+                Some(Effect::Practice(ask)) => {
+                    crate::settings::practice::send(ask, &options.socket, way.carry(None, &sender));
+                }
                 Some(Effect::KeepSound(kept)) => {
                     let file = &options.sound_file;
                     let held = held(options, &home);
@@ -671,6 +684,7 @@ fn interface(options: &Options, alone: bool) -> Closed {
                     let act = Act::Open(what);
                     hand(act);
                 }
+                Some(Effect::Copy(text)) => hand(Act::Copy(text)),
                 Some(Effect::Open(open)) => {
                     here_queue = open_program(&mut app, &open, &options.socket, &home);
                 }
@@ -743,7 +757,14 @@ fn interface(options: &Options, alone: bool) -> Closed {
                 );
             }
         }
-        for next in [app.next_read(), app.next_work(), app.answer_due()] {
+        let nexts = [
+            app.next_read(),
+            app.next_work(),
+            app.answer_due(),
+            app.next_output(),
+            app.next_tails(),
+        ];
+        for next in nexts {
             if let Some(Effect::Call(asked)) = next {
                 call(
                     &asked,
@@ -1291,6 +1312,19 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
                 },
                 other => other,
             }),
+            Call::Past(name, closed_at) => {
+                let params = volee_proto::history::PastParams {
+                    name: name.clone(),
+                    closed_at,
+                };
+                let read =
+                    blocking::call::<volee_proto::history::MissionPast>(&socket, params, quick);
+                Ok(Reply::Past(
+                    name,
+                    closed_at,
+                    read.map_err(|e| e.to_string()),
+                ))
+            }
             Call::Journal => blocking::call::<JournalList>(
                 &socket,
                 JournalParams {
@@ -1307,6 +1341,22 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
                     None,
                     quick,
                 )))));
+                return;
+            }
+            Call::Tails(params) => {
+                let read =
+                    blocking::call::<volee_proto::output::LaunchedTails>(&socket, params, quick)
+                        .map_err(|error| error.to_string());
+                let _ = sender.send(Message::Reply(Box::new(Reply::Tails(read))));
+                return;
+            }
+            Call::Output(params) => {
+                let (session, id) = (params.session.clone(), params.id.clone());
+                let read =
+                    blocking::call::<volee_proto::output::LaunchedOutput>(&socket, params, quick)
+                        .map_err(|error| error.to_string());
+                let reply = Reply::Output(session, id, read);
+                let _ = sender.send(Message::Reply(Box::new(reply)));
                 return;
             }
             Call::Message(id) => {
@@ -1354,7 +1404,7 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
                 let shown = |list| sender.send(Message::Reply(Box::new(Reply::Worktrees(list))));
                 follow_worktrees(&socket, quick, shown).map(Reply::Worktrees)
             }
-            Call::Link(session, role) => blocking::call::<volee_proto::roles::RolesLink>(
+            Call::Link(session, role, told) => blocking::call::<volee_proto::roles::RolesLink>(
                 &socket,
                 volee_proto::roles::LinkParams {
                     session,
@@ -1364,16 +1414,46 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
                 },
                 quick,
             )
-            .map(|linked| Reply::Acted {
-                title: "link",
+            .map(|linked| {
+                // The text of its role, once, in the notice that waits for it.
+                let text = told.clone().map(|text| {
+                    let params = volee_proto::notice::InstructParams {
+                        session_id: linked.session_id.clone(),
+                        text,
+                    };
+                    blocking::call::<volee_proto::notice::RolesInstruct>(&socket, params, quick)
+                });
+                let text = match text {
+                    Some(Ok(done)) if done.ok => {
+                        " With it, once, the whole text of its role, your own instructions first."
+                    }
+                    Some(_) => " The whole text of its role is not given with it.",
+                    None => "",
+                };
+                Reply::Acted {
+                    title: "link",
+                    acted: Acted {
+                        ok: true,
+                        message: format!(
+                            "{} is now {}. It stays where it is and is not typed in. Its role: \
+                             {}.{text}",
+                            linked.name.as_deref().unwrap_or(&linked.session_id),
+                            linked.said,
+                            linked.told
+                        ),
+                    },
+                }
+            }),
+            Call::SendReports(session) => blocking::call::<volee_proto::report::ReportsSendNow>(
+                &socket,
+                volee_proto::report::SendNowParams { agent: session },
+                Duration::from_secs(10),
+            )
+            .map(|done| Reply::Acted {
+                title: "send held reports",
                 acted: Acted {
-                    ok: true,
-                    message: format!(
-                        "{} is now {}. It stays where it is and is not typed in. Its role: {}.",
-                        linked.name.as_deref().unwrap_or(&linked.session_id),
-                        linked.said,
-                        linked.told
-                    ),
+                    ok: done.reports > 0,
+                    message: done.message,
                 },
             }),
             Call::TellRole(session) => blocking::call::<volee_proto::notice::RolesTell>(
@@ -1438,6 +1518,20 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
                     id,
                     said.unwrap_or_else(|error| not_done(&error)),
                 ))
+            }
+            Call::Fresh(session_id, back) => {
+                let params = volee_proto::fresh::LeadParams {
+                    session_id,
+                    by: None,
+                };
+                acted(
+                    "a fresh conversation",
+                    if back {
+                        blocking::call::<volee_proto::fresh::FreshBack>(&socket, params, quick)
+                    } else {
+                        blocking::call::<volee_proto::fresh::FreshReplace>(&socket, params, quick)
+                    },
+                )
             }
             Call::LeaveEnded(session) => acted("leave", Ok(crate::again::leave(&socket, &session))),
             Call::Projects => {
@@ -1823,6 +1917,7 @@ fn close_mission(
             // The window said it, and Enter confirmed.
             frozen: true,
             undone: plan.undone.iter().map(|action| action.id).collect(),
+            finished: None,
         };
         let acted = match crate::close::run(&plan, &closing, &reach, &|_| {}) {
             Ok(report) => Acted {
@@ -1884,6 +1979,7 @@ fn close_over(
             // Nothing of that was in what the person agreed to.
             frozen: false,
             undone: Vec::new(),
+            finished: None,
         };
         let mut ok = true;
         let mut said = left;
@@ -2122,6 +2218,7 @@ fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, way: &Way, sender: &Sender<Messag
                         let outcome = match &task {
                             Task::Config => host.write_config().map(drop),
                             Task::Review(on) => host.write_review(*on),
+                            Task::Practice(position) => host.write_practice(*position),
                             Task::Agents => host.agents_setup().map(drop),
                             Task::Theme(chosen) => host.write_theme(chosen),
                             Task::Lazygit => host.write_lazygit(),

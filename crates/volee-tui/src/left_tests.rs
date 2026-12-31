@@ -1,10 +1,12 @@
-//! Where a worker that a closed mission left is listed (ADR 0056).
+//! Where a worker that a closed mission left is (ADR 0082): nowhere on the screen of
+//! the work in progress, and in Worktrees until the person decides. What a lead that
+//! is gone left is still folded in the rail (ADR 0056).
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use volee_core::AgentState;
 use volee_proto::ui::{MissionCard, Place, Snapshot};
 
-use crate::app::{App, CLOSED, Left, Section, Zone};
+use crate::app::{App, CLOSED, Section, Zone};
 use crate::drawer::Shape;
 use crate::screen_tests::{app, screen};
 use crate::sift::Filter;
@@ -68,82 +70,220 @@ fn all(app: &App) -> Vec<String> {
     crate::rows::all(app).iter().map(row).collect()
 }
 
+/// The same worker, launched with no mission by a lead that is gone.
+fn of_a_lead(snapshot: &mut Snapshot) {
+    worker(snapshot).left_by = None;
+    worker(snapshot).former_lead = Some("lead-developer".to_owned());
+}
+
+/// Its worktree, as the daemon lists it.
+fn row(app: &App) -> volee_proto::act::WorktreeRow {
+    let agent = app.agent(LEFT).unwrap();
+    volee_proto::act::WorktreeRow {
+        repo_name: "shop-web".to_owned(),
+        path: agent.cwd.clone(),
+        branch: agent.branch.clone(),
+        base: Some("main".to_owned()),
+        ahead: 2,
+        unproven: Some("no merged pull request holds it".to_owned()),
+        kept_because: Some("no proof that its work landed".to_owned()),
+        unproven_only: true,
+        ..volee_proto::act::WorktreeRow::default()
+    }
+}
+
 #[test]
-fn a_stopped_worker_is_folded_under_the_mission_that_left_it() {
-    let mut app = with(|_| {});
+fn what_a_closed_mission_left_is_nowhere_on_the_screen_of_the_work() {
+    let mut app = with(|s| worker(s).finished = true);
+    assert!(app.put_away(app.agent(LEFT).unwrap()));
     assert!(!own(&app));
-    assert_eq!(all(&app).last().unwrap(), "CLOSED+1");
+    let rows = all(&app);
+    assert!(
+        !rows
+            .iter()
+            .any(|id| id.contains(LEFT) || id.starts_with("CLOSED")),
+        "{rows:?}"
+    );
     let tree = crate::tree::roots(&app);
     assert!(tree.iter().all(|a| a.session_id != LEFT), "{tree:?}");
+    // Finished work of a closed mission is not news: neither counted nor to read.
+    assert_eq!(app.counts().1, 0);
+    assert!(app.column().1.iter().all(|a| a.session_id != LEFT));
     for (width, height) in [(80, 24), (100, 30), (190, 50)] {
-        app.put_shape(Shape::List);
-        let shown = screen(&mut app, width, height);
-        assert!(!shown.contains(LEFT), "{shown}");
-        insta::assert_snapshot!(format!("left_folded_{width}x{height}"), shown);
+        for shape in [Shape::List, Shape::Tree] {
+            app.put_shape(shape);
+            let shown = screen(&mut app, width, height);
+            assert!(
+                !shown.contains(LEFT) && !shown.contains("closed ("),
+                "{shown}"
+            );
+        }
+        insta::assert_snapshot!(
+            format!("left_folded_{width}x{height}"),
+            screen(&mut app, width, height)
+        );
     }
+    // `.` shows the ended sessions, and no filter brings it back.
+    press(&mut app, &[KeyCode::Char('.')]);
+    assert!(!all(&app).contains(&LEFT.to_owned()));
+    app.sift(Filter::Word("web-ch".to_owned()));
+    assert!(!all(&app).contains(&LEFT.to_owned()));
+    app.sift(Filter::All);
+    press(&mut app, &[KeyCode::Char('M')]);
+    assert!(!screen(&mut app, 190, 50).contains(LEFT));
 }
 
 #[test]
-fn it_is_found_again_by_the_line_the_keys_and_the_filter() {
+fn it_is_in_worktrees_under_the_mission_that_left_it() {
     for (width, height) in [(80, 24), (100, 30), (190, 50)] {
         let mut app = with(|_| {});
-        app.put_shape(Shape::List);
-        screen(&mut app, width, height);
-        app.selected = Some(CLOSED.to_owned());
-        press(&mut app, &[KeyCode::Enter]);
-        assert_eq!(all(&app)[all(&app).len() - 2..], ["CLOSED", LEFT]);
-        press(&mut app, &[KeyCode::Down]);
-        assert_eq!(app.selected.as_deref(), Some(LEFT));
+        app.act.worktrees.rows = vec![row(&app)];
+        app.act.worktrees_read = true;
+        press(&mut app, &[KeyCode::Char('W')]);
+        app.reply(crate::act::Reply::Worktrees(
+            volee_proto::act::WorktreeList {
+                rows: vec![row(&app)],
+                ..volee_proto::act::WorktreeList::default()
+            },
+        ));
         let shown = screen(&mut app, width, height);
-        assert!(shown.contains(LEFT), "{shown}");
+        assert!(shown.contains("left by checkout"), "{shown}");
+        assert!(
+            shown.contains("feat/checkout") || shown.contains(LEFT),
+            "{shown}"
+        );
         insta::assert_snapshot!(format!("left_unfolded_{width}x{height}"), shown);
-        // `←` goes to their line, then folds it.
-        press(&mut app, &[KeyCode::Left, KeyCode::Left]);
-        assert_eq!(app.selected.as_deref(), Some(CLOSED));
-        assert_eq!(all(&app).last().unwrap(), "CLOSED+1");
     }
-    let mut app = with(|_| {});
-    screen(&mut app, 190, 50);
-    for c in "/web-ch".chars() {
-        press(&mut app, &[KeyCode::Char(c)]);
-    }
-    press(&mut app, &[KeyCode::Enter]);
-    assert_eq!(app.selected.as_deref(), Some(LEFT));
-    assert!(all(&app).contains(&LEFT.to_owned()));
-    assert_eq!(app.closable(), Ok("checkout".to_owned()));
-    // Its own tree in the Tree, with nobody else.
-    let roots = crate::tree::roots(&app);
-    assert_eq!(roots.len(), 1);
-    press(&mut app, &[KeyCode::Char('o')]);
-    assert!(screen(&mut app, 190, 50).contains("left by the mission checkout"));
+    // By the name the mission was given since.
+    let mut app = with(|s| s.missions[0].shown = Some("faster-cart".to_owned()));
+    app.act.worktrees.rows = vec![row(&app)];
+    let group = app.group_of(&app.act.worktrees.rows[0]);
+    assert_eq!(group, crate::act::trees::Group::Left("checkout".to_owned()));
+    press(&mut app, &[KeyCode::Char('W')]);
+    app.reply(crate::act::Reply::Worktrees(
+        volee_proto::act::WorktreeList {
+            rows: vec![row(&app)],
+            ..volee_proto::act::WorktreeList::default()
+        },
+    ));
+    assert!(screen(&mut app, 190, 50).contains("left by faster-cart"));
 }
 
-#[test]
-fn the_tree_shows_all_that_one_mission_left() {
-    let mut app = with(|s| {
-        let mut other = worker(s).clone();
-        other.session_id = "web-other".to_owned();
-        other.name = Some("web-other".to_owned());
-        s.agents.push(other);
-    });
-    app.selected = Some(LEFT.to_owned());
-    app.put_shape(Shape::Tree);
-    let shown = screen(&mut app, 190, 50);
-    assert!(shown.contains("left by  the mission checkout"), "{shown}");
-    assert_eq!(crate::tree::roots(&app).len(), 2);
-    // By the name it was given since, in the Tree and where the closed ones are.
-    for card in &mut app.snapshot.missions {
-        if card.name == "checkout" {
-            card.shown = Some("faster-cart".to_owned());
-        }
+/// The mission `checkout` as it was while open, its worker stopped.
+fn open() -> Snapshot {
+    let mut snapshot = closed();
+    let worker = worker(&mut snapshot);
+    (worker.mission, worker.left_by) = (Some("checkout".to_owned()), None);
+    snapshot.missions[0].closed_on = None;
+    snapshot
+}
+
+/// The mission closed, with two more agents put away with it, each in a folder
+/// of its own.
+fn three() -> Snapshot {
+    let mut snapshot = closed();
+    for name in ["api-checkout", "old-checkout"] {
+        let mut other = worker(&mut snapshot).clone();
+        other.session_id = name.to_owned();
+        other.name = Some(name.to_owned());
+        other.cwd = format!("/code/{name}").into();
+        snapshot.agents.push(other);
     }
-    let shown = screen(&mut app, 190, 50);
-    assert!(shown.contains("left by  the mission faster-c"), "{shown}");
-    let group = crate::tree::group(&app).unwrap();
-    assert_eq!(group.what, "left by faster-cart");
-    app.selected = Some(CLOSED.to_owned());
-    let shown = screen(&mut app, 190, 50);
-    assert!(shown.contains(" faster-cart "), "{shown}");
+    snapshot
+}
+
+/// The worktree of each of `names`, as the daemon lists it.
+fn rows(app: &App, names: &[&str]) -> volee_proto::act::WorktreeList {
+    let of = |name: &&str| volee_proto::act::WorktreeRow {
+        path: app.agent(name).unwrap().cwd.clone(),
+        ..row(app)
+    };
+    volee_proto::act::WorktreeList {
+        rows: names.iter().map(of).collect(),
+        ..volee_proto::act::WorktreeList::default()
+    }
+}
+
+fn closed_here(app: &mut App) -> Option<crate::app::Effect> {
+    app.reply(crate::act::Reply::Sent {
+        title: "close",
+        about: "checkout".to_owned(),
+        acted: volee_proto::act::Acted {
+            ok: true,
+            message: String::new(),
+        },
+    })
+}
+
+/// The close made in the window, as the release gate played it: three agents, one
+/// whose worktree stays, one whose work was taken over and one set aside. The
+/// mission is marked closed before the last two worktrees are removed, and
+/// nothing here knows when they are: the interface says nothing of what the
+/// mission left (ADR 0082), at the close and ever after. Worktrees has it.
+#[test]
+fn closing_a_mission_says_nothing_of_what_it_left() {
+    let mut app = app();
+    app.take(open());
+    // No read of the worktrees is asked for it either.
+    assert_eq!(app.take(three()), None);
+    let all = rows(&app, &[LEFT, "api-checkout", "old-checkout"]);
+    app.reply(crate::act::Reply::Worktrees(all));
+    assert_eq!(app.overlay, None);
+    // The close answers, and what was decided is carried out: one stays.
+    assert_eq!(closed_here(&mut app), None);
+    assert_eq!(app.overlay, None);
+    for _ in 0..2 {
+        assert_eq!(app.take(three()), None);
+        let stays = rows(&app, &[LEFT]);
+        app.reply(crate::act::Reply::Worktrees(stays));
+        assert_eq!(app.overlay, None);
+    }
+    // It is in Worktrees, under the mission that left it.
+    let group = app.group_of(&app.act.worktrees.rows[0]);
+    assert_eq!(group, crate::act::trees::Group::Left("checkout".to_owned()));
+}
+
+/// A read of the worktrees that fails brings no window either, and nothing
+/// asks again for it.
+#[test]
+fn a_read_that_fails_says_nothing_of_what_a_mission_left() {
+    let mut app = app();
+    app.take(open());
+    assert_eq!(app.take(three()), None);
+    app.reply(crate::act::Reply::Failed(
+        "the daemon did not answer".to_owned(),
+    ));
+    app.overlay = None;
+    assert_eq!(app.take(three()), None);
+    let stay = rows(&app, &[LEFT, "api-checkout"]);
+    app.reply(crate::act::Reply::Worktrees(stay));
+    assert_eq!(app.overlay, None);
+}
+
+/// The close removed the worktree and deleted the branch as merged: nothing of
+/// it stays, and nothing is said.
+#[test]
+fn a_close_that_left_nothing_says_nothing() {
+    let mut app = app();
+    app.take(open());
+    assert_eq!(app.take(closed()), None);
+    assert_eq!(closed_here(&mut app), None);
+    // No worktree of it is left: only the main checkout.
+    let main = volee_proto::act::WorktreeRow {
+        main: true,
+        path: "/code/shop-web".into(),
+        ..volee_proto::act::WorktreeRow::default()
+    };
+    let read = |rows| volee_proto::act::WorktreeList {
+        rows,
+        ..volee_proto::act::WorktreeList::default()
+    };
+    app.reply(crate::act::Reply::Worktrees(read(vec![main])));
+    assert_eq!(app.overlay, None);
+    // Nor does a later read that shows one.
+    let late = read(vec![row(&app)]);
+    app.reply(crate::act::Reply::Worktrees(late));
+    assert_eq!(app.overlay, None);
 }
 
 /// Nothing that a filter shows is left out of the screen in silence: neither what
@@ -151,14 +291,15 @@ fn the_tree_shows_all_that_one_mission_left() {
 #[test]
 fn a_filter_says_how_many_it_shows_that_are_not_on_screen() {
     let cases = [
-        // `nightly-deps` is in the tree, what the mission left is not.
+        // `nightly-deps` is in the tree, what the lead left is not.
         ("nightly-deps", "1 more outside the tree"),
-        // What the mission left is alone on screen.
+        // What the lead left is alone on screen.
         (LEFT, "2 more outside this group"),
     ];
     for (width, height) in [(80, 24), (100, 30), (190, 50)] {
         for (selected, words) in cases {
             let mut app = with(|s| {
+                of_a_lead(s);
                 for agent in &mut s.agents {
                     agent.repo = Some("deps".to_owned());
                 }
@@ -187,31 +328,36 @@ fn a_filter_says_how_many_it_shows_that_are_not_on_screen() {
 }
 
 #[test]
-fn in_the_rail_it_is_a_line_under_its_mission() {
-    let mut app = with(|_| {});
+fn in_the_rail_what_a_lead_left_is_a_line_under_its_name() {
+    let mut app = with(of_a_lead);
     app.zone = Zone::Rail;
     screen(&mut app, 190, 50);
     app.selected = Some(CLOSED.to_owned());
     press(&mut app, &[KeyCode::Right, KeyCode::Down]);
     assert_eq!(app.selected.as_deref(), Some(LEFT));
     // A new snapshot keeps it.
-    app.take(closed());
+    let again = || {
+        let mut snapshot = closed();
+        of_a_lead(&mut snapshot);
+        snapshot
+    };
+    app.take(again());
     assert_eq!(app.selected.as_deref(), Some(LEFT));
     press(&mut app, &[KeyCode::Left]);
     assert_eq!(app.selected.as_deref(), Some(CLOSED));
-    app.take(closed());
+    app.take(again());
     assert_eq!(app.selected.as_deref(), Some(CLOSED));
     assert!(!app.closed_unfolded());
 }
 
 #[test]
-fn who_is_alive_or_never_had_a_mission_is_not_folded() {
+fn who_is_alive_or_never_had_a_mission_is_not_put_away() {
     let alive = with(|s| {
         worker(s).alive = true;
         worker(s).state = Some(AgentState::Idle);
     });
-    assert!(own(&alive) && !all(&alive).iter().any(|r| r.starts_with("CLOSED")));
-    // A session nobody launched, stopped too, has no mission to go under.
+    assert!(own(&alive) && !alive.put_away(alive.agent(LEFT).unwrap()));
+    // A session nobody launched, stopped too, has no mission that left it.
     let alone = with(|s| {
         worker(s).left_by = None;
         worker(s).place = Place::Own;
@@ -220,7 +366,8 @@ fn who_is_alive_or_never_had_a_mission_is_not_folded() {
 }
 
 /// Closing takes the record of the coordinator back, and its session is still
-/// listed, stopped in the worktree of the mission. Seen with real agents.
+/// listed by the daemon, stopped in the worktree of the mission: the branch says
+/// whose it is. Seen with real agents.
 #[test]
 fn the_coordinator_of_a_closed_mission_goes_with_what_it_left() {
     let coordinator = |s: &mut Snapshot, branch: &str| {
@@ -232,73 +379,29 @@ fn the_coordinator_of_a_closed_mission_goes_with_what_it_left() {
         other.branch = Some(branch.to_owned());
         s.agents.push(other);
     };
-    let mut app = with(|s| coordinator(s, "mission/checkout"));
-    assert!(
-        !app.section(Section::Own)
+    let app = with(|s| coordinator(s, "mission/checkout"));
+    let in_own = |app: &App| {
+        app.section(Section::Own)
             .iter()
             .any(|a| a.session_id == "boss")
-    );
-    assert_eq!(all(&app).last().unwrap(), "CLOSED+2");
-    assert!(app.column().1.iter().any(|a| a.session_id == "boss"));
-    app.selected = Some("boss".to_owned());
-    assert_eq!(app.closable(), Ok("checkout".to_owned()));
-    // The person asked for the mission: the worker is under its coordinator.
-    let mut app = with(|s| {
-        coordinator(s, "mission/checkout");
-        worker(s).parent = Some("boss".to_owned());
-    });
-    app.selected = Some(LEFT.to_owned());
-    let tree = crate::tree::rows(&app);
-    let ids: Vec<_> = tree.iter().filter_map(|row| row.id.as_deref()).collect();
-    assert_eq!(ids, ["boss", LEFT]);
-    // A filter that keeps the worker alone still shows it, with who is above it.
-    let name = worker(&mut app.snapshot).name.clone().unwrap();
-    app.filter = Filter::Word(name);
-    app.selected = Some(LEFT.to_owned());
-    let tree = crate::tree::rows(&app);
-    let ids: Vec<_> = tree.iter().filter_map(|row| row.id.as_deref()).collect();
-    assert_eq!(ids, ["boss", LEFT]);
-    assert_eq!(crate::tree::elsewhere(&app), 0);
-    app.filter = Filter::default();
-    app.selected = Some("try-ratatui".to_owned());
-    assert_eq!(all(&app).last().unwrap(), "CLOSED+2");
+    };
+    assert!(!in_own(&app) && app.put_away(app.agent("boss").unwrap()));
     assert!(
-        !own(&app)
-            && !app
-                .section(Section::Own)
-                .iter()
-                .any(|a| a.session_id == "boss")
+        !all(&app)
+            .iter()
+            .any(|id| id == "boss" || id.starts_with("CLOSED"))
     );
-    // It alone is left, with nothing to close again.
-    app.take({
-        let mut snapshot = closed();
-        coordinator(&mut snapshot, "mission/checkout");
-        snapshot.agents.retain(|a| a.session_id != LEFT);
-        snapshot
-    });
-    assert_eq!(all(&app).last().unwrap(), "CLOSED+1");
-    app.selected = Some("boss".to_owned());
-    assert!(app.closable().is_err());
-    let shown = screen(&mut app, 190, 50);
-    assert!(shown.contains("role     mission"), "{shown}");
+    assert!(app.column().1.is_empty(), "its finished work is no news");
+    // Another branch says nothing of a mission.
     for branch in ["feat/checkout", "mission/other"] {
         let app = with(|s| coordinator(s, branch));
-        assert!(
-            app.section(Section::Own)
-                .iter()
-                .any(|a| a.session_id == "boss")
-        );
+        assert!(in_own(&app), "{branch}");
     }
 }
 
-/// Launched with no mission by a lead that is gone: one fold away, with what
-/// closed missions left.
+/// Launched with no mission by a lead that is gone: one fold away in the rail.
 #[test]
 fn a_stopped_worker_of_a_lead_that_is_gone_is_folded_under_its_name() {
-    let of_a_lead = |s: &mut Snapshot| {
-        worker(s).left_by = None;
-        worker(s).former_lead = Some("lead-developer".to_owned());
-    };
     let mut app = with(of_a_lead);
     assert!(!own(&app));
     assert_eq!(all(&app).last().unwrap(), "CLOSED+1");
@@ -310,7 +413,10 @@ fn a_stopped_worker_of_a_lead_that_is_gone_is_folded_under_its_name() {
         assert!(!folded.contains(LEFT), "{folded}");
         app.selected = Some(LEFT.to_owned());
         let shown = screen(&mut app, width, height);
-        assert!(shown.contains(LEFT), "{shown}");
+        assert!(
+            shown.contains(LEFT) && shown.contains("FORMER LEADS"),
+            "{shown}"
+        );
         insta::assert_snapshot!(format!("left_by_a_lead_{width}x{height}"), shown);
     }
     assert!(app.closable().is_err(), "no mission to close");
@@ -324,14 +430,7 @@ fn a_stopped_worker_of_a_lead_that_is_gone_is_folded_under_its_name() {
     let shown = screen(&mut app, 190, 50);
     let left = "left by  the former lead";
     assert!(shown.contains(left), "{shown}");
-    // Alone, without any closed mission.
-    app.take({
-        let mut snapshot = closed();
-        of_a_lead(&mut snapshot);
-        snapshot.missions.clear();
-        snapshot
-    });
-    let shown = screen(&mut app, 190, 50);
+    assert_eq!(crate::tree::roots(&app).len(), 2);
     assert!(shown.contains("▾ former leads (1)"), "{shown}");
     // It runs again: it is a session like the others.
     let alive = with(|s| {
@@ -340,84 +439,40 @@ fn a_stopped_worker_of_a_lead_that_is_gone_is_folded_under_its_name() {
         worker(s).state = Some(AgentState::Idle);
     });
     assert!(own(&alive) && !all(&alive).iter().any(|r| r.starts_with("CLOSED")));
+    // Found by the name of that lead.
+    let mut app = with(of_a_lead);
+    screen(&mut app, 190, 50);
+    for c in "/lead-dev".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(app.selected.as_deref(), Some(LEFT));
 }
 
-/// Closing gives what it leaves to the lead that asked for the mission. That lead goes on with
-/// something else: the worker is under its mission, and not a card of the lead for ever.
+/// Closing gives what it leaves to the lead that asked for the mission. That lead goes
+/// on with something else, or stopped: the worker is no card of it.
 #[test]
-fn a_lead_at_work_does_not_hold_what_a_closed_mission_left() {
-    let mut app = with(|s| {
-        worker(s).parent = Some("lead-shop".to_owned());
-        // Its worktree is on a commit, with no branch.
-        (worker(s).branch, worker(s).changes) = (None, None);
-    });
-    assert!(app.agent("lead-shop").unwrap().alive);
-    assert_eq!(all(&app).last().unwrap(), "CLOSED+1");
-    let lead = app.agent("lead-shop").unwrap();
-    let under = crate::tree::children(&app, lead);
-    assert!(under.iter().all(|a| a.session_id != LEFT));
-    app.selected = Some("lead-shop".to_owned());
-    app.put_shape(Shape::Tree);
-    assert!(!screen(&mut app, 190, 50).contains(LEFT));
-    app.selected = Some(LEFT.to_owned());
-    assert_eq!(crate::tree::roots(&app)[0].session_id, LEFT);
-    assert_eq!(all(&app)[all(&app).len() - 2..], ["CLOSED", LEFT]);
-}
-
-/// A lead that stopped is listed as long as somebody it asked for is: it
-/// would hold the worker for ever, and the worker would hold it.
-#[test]
-fn a_stopped_lead_does_not_hold_what_a_closed_mission_left() {
-    let mut app = with(|s| {
-        worker(s).parent = Some("lead-shop".to_owned());
-        let lead = s.agents.iter_mut().find(|a| a.session_id == "lead-shop");
-        let lead = lead.unwrap();
-        (lead.alive, lead.kept) = (false, true);
-        lead.state = Some(AgentState::Stopped);
-    });
-    assert_eq!(all(&app).last().unwrap(), "CLOSED+1");
-    assert_eq!(all(&app).iter().filter(|id| *id == LEFT).count(), 0);
-    let lead = app.agent("lead-shop").unwrap();
-    let under = crate::tree::children(&app, lead);
-    assert!(under.iter().all(|a| a.session_id != LEFT));
-    app.selected = Some(LEFT.to_owned());
-    let roots = crate::tree::roots(&app);
-    assert_eq!(roots.len(), 1);
-    assert_eq!(roots[0].session_id, LEFT);
-    assert_eq!(all(&app)[all(&app).len() - 2..], ["CLOSED", LEFT]);
-}
-
-#[test]
-fn work_to_read_still_waits_for_the_person() {
-    let mut app = with(|s| worker(s).finished = true);
-    let (_, finished) = app.column();
-    assert!(finished.iter().any(|a| a.session_id == LEFT));
-    assert!(!own(&app));
-    let shown = screen(&mut app, 190, 50);
-    assert!(shown.contains("1 to read"), "{shown}");
-    press(&mut app, &[KeyCode::Char('M')]);
-    assert!(screen(&mut app, 190, 50).contains(LEFT));
-}
-
-#[test]
-fn a_mission_too_old_to_be_sent_is_named_by_what_it_left() {
-    let mut app = with(|s| s.missions.clear());
-    app.closed_open = true;
-    let missions = app.closed_missions();
-    assert_eq!(missions.len(), 1);
-    assert_eq!(
-        (missions[0].from, missions[0].agents.len()),
-        (Left::Mission("checkout"), 1)
-    );
-    let shown = screen(&mut app, 190, 50);
-    assert!(shown.contains("closed (1)"), "{shown}");
-    app.selected = Some(CLOSED.to_owned());
-    app.take({
-        let mut snapshot = closed();
-        snapshot.missions.clear();
-        snapshot
-    });
-    assert_eq!(app.selected.as_deref(), Some(CLOSED));
+fn a_lead_does_not_hold_what_a_closed_mission_left() {
+    for stopped in [false, true] {
+        let mut app = with(|s| {
+            worker(s).parent = Some("lead-shop".to_owned());
+            // Its worktree is on a commit, with no branch.
+            (worker(s).branch, worker(s).changes) = (None, None);
+            if stopped {
+                let lead = s.agents.iter_mut().find(|a| a.session_id == "lead-shop");
+                let lead = lead.unwrap();
+                (lead.alive, lead.kept) = (false, true);
+                lead.state = Some(AgentState::Stopped);
+            }
+        });
+        assert!(!all(&app).contains(&LEFT.to_owned()));
+        let lead = app.agent("lead-shop").unwrap();
+        let under = crate::tree::children(&app, lead);
+        assert!(under.iter().all(|a| a.session_id != LEFT));
+        app.selected = Some("lead-shop".to_owned());
+        app.put_shape(Shape::Tree);
+        assert!(!screen(&mut app, 190, 50).contains(LEFT));
+    }
 }
 
 /// What the daemon says can be set aside.
@@ -443,7 +498,10 @@ fn the_person_sets_aside_what_was_left_once_they_read_what_it_is() {
     use volee_proto::act::{Acted, SetAside};
     // Its last hook named the main checkout.
     let folder = std::path::PathBuf::from("/work/shop-web/.claude/worktrees/web-checkout");
-    let mut app = with(|snapshot| worker(snapshot).worked_in = Some(folder.clone()));
+    let mut app = with(|snapshot| {
+        of_a_lead(snapshot);
+        worker(snapshot).worked_in = Some(folder.clone());
+    });
     app.selected = Some(LEFT.to_owned());
     assert_ne!(app.agent(LEFT).unwrap().cwd, folder);
     let mut effect = None;
@@ -486,7 +544,7 @@ fn the_person_sets_aside_what_was_left_once_they_read_what_it_is() {
 #[test]
 fn what_cannot_be_set_aside_says_why() {
     use crate::act::{Mode, Reply};
-    let mut app = with(|_| {});
+    let mut app = with(of_a_lead);
     app.selected = Some("try-ratatui".to_owned());
     assert!(app.can(crate::can::Do::SetAside).is_err());
     app.selected = Some(LEFT.to_owned());
@@ -502,7 +560,10 @@ fn what_cannot_be_set_aside_says_why() {
 #[test]
 fn who_went_on_with_the_work_is_said_with_how_it_is_known() {
     let shown = |change: &dyn Fn(&mut volee_proto::ui::UiAgent)| {
-        let mut app = with(|snapshot| change(worker(snapshot)));
+        let mut app = with(|snapshot| {
+            of_a_lead(snapshot);
+            change(worker(snapshot));
+        });
         app.selected = Some(LEFT.to_owned());
         app.put_shape(Shape::List);
         screen(&mut app, 100, 30);
@@ -606,7 +667,7 @@ fn closing_asks_what_becomes_of_the_work_nothing_proves() {
     app.can_close("checkout", Ok(plan));
     app.now += GUARD_MS;
     let shown = screen(&mut app, 100, 30);
-    assert!(shown.contains("▸ stays, under checkout"), "{shown}");
+    assert!(shown.contains("▸ stays, in Worktrees"), "{shown}");
     press(&mut app, &[KeyCode::Tab]);
     for (width, height) in [(80, 24), (100, 30), (190, 50)] {
         let shown = screen(&mut app, width, height);
@@ -729,42 +790,4 @@ fn a_long_name_or_a_long_plan_never_hides_what_is_decided() {
     assert!(shown.contains("more lines"), "{shown}");
     assert!(shown.contains("Sell more than one thing"), "{shown}");
     insta::assert_snapshot!("close_plan_too_long_80x24", shown);
-}
-
-/// The name of a lead that is gone finds what it left, and with closed
-/// missions beside it, neither the title nor a number is cut.
-#[test]
-fn a_former_lead_is_found_by_its_name_and_counted_whole() {
-    let mut snapshot = closed();
-    let mut other = worker(&mut snapshot).clone();
-    other.session_id = "web-other".to_owned();
-    other.name = Some("web-other".to_owned());
-    other.left_by = None;
-    other.former_lead = Some("lead-developer".to_owned());
-    snapshot.agents.push(other);
-    let mut app = app();
-    app.take(snapshot);
-    app.selected = Some(CLOSED.to_owned());
-    app.put_shape(Shape::List);
-    for (width, height) in [(80, 24), (100, 30), (190, 50)] {
-        let shown = screen(&mut app, width, height);
-        assert!(shown.contains("CLOSED MISSIONS, FORMER LEADS"), "{shown}");
-        if width > 80 {
-            assert!(
-                shown.contains("closed 1, leads 1") || shown.contains("closed (1) · leads (1)"),
-                "{shown}"
-            );
-        }
-        insta::assert_snapshot!(format!("left_by_both_{width}x{height}"), shown);
-    }
-    for c in "/lead-dev".chars() {
-        press(&mut app, &[KeyCode::Char(c)]);
-    }
-    press(&mut app, &[KeyCode::Enter]);
-    assert_eq!(app.selected.as_deref(), Some("web-other"));
-    let found = all(&app);
-    assert!(
-        found.contains(&"web-other".to_owned()) && !found.contains(&LEFT.to_owned()),
-        "{found:?}"
-    );
 }

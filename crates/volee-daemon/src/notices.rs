@@ -110,6 +110,34 @@ pub(crate) fn put(path: &Path, notice: Notice) -> std::io::Result<()> {
     write_file(path, &file)
 }
 
+/// Adds the text of its role to the notice that waits for `session` (ADR
+/// 0078): once per naming, and within the limit of a hook's added context.
+///
+/// # Errors
+///
+/// In one sentence, why nothing was added.
+pub(crate) fn instruct(path: &Path, session: &str, text: &str, now: i64) -> Result<(), String> {
+    use volee_proto::notice::{ROLE_TEXT, ROLE_TOLD_MAX};
+    if text.trim().is_empty() || text.chars().count() > ROLE_TOLD_MAX {
+        return Err(format!(
+            "the text of a role is 1 to {ROLE_TOLD_MAX} characters"
+        ));
+    }
+    let _guard = LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut file = read_file(path);
+    let waiting = file.notices.iter_mut().find(|notice| {
+        notice.session_id == session && notice.view(now).state == NoticeState::Waiting
+    });
+    let Some(notice) = waiting else {
+        return Err("no notice of a role waits for this session".to_owned());
+    };
+    if notice.text.contains(ROLE_TEXT) {
+        return Err("its role's text is already in the notice: it is said once".to_owned());
+    }
+    notice.text = format!("{}\n\n{ROLE_TEXT}\n{}", notice.text, text.trim_end());
+    write_file(path, &file).map_err(|error| format!("the notice could not be written: {error}"))
+}
+
 /// Gives the notices to the sessions that have the work now (ADR 0063). One
 /// that has its own keeps it. Whether one moved.
 ///
@@ -296,6 +324,38 @@ mod tests {
             assert_eq!(after.hook.as_deref(), Some(hook));
             assert!(take(&path, "s1", hook, 3000).is_none(), "said once");
         }
+    }
+
+    /// ADR 0078: the text of a role goes with the notice that waits, once per
+    /// naming and within the limit, and with no other.
+    #[test]
+    fn the_text_of_a_role_is_added_once_to_the_notice_that_waits() {
+        use volee_proto::notice::{ROLE_TEXT, ROLE_TOLD_MAX};
+        let (_dir, path) = file();
+        assert!(
+            instruct(&path, "s1", "Be brief.", 2000).is_err(),
+            "no notice waits"
+        );
+        put(&path, notice("s1", 1000)).expect("written");
+        assert!(instruct(&path, "s1", " ", 2000).is_err());
+        assert!(instruct(&path, "s1", &"x".repeat(ROLE_TOLD_MAX + 1), 2000).is_err());
+        assert!(
+            instruct(&path, "s2", "Be brief.", 2000).is_err(),
+            "another session"
+        );
+        instruct(&path, "s1", "Be brief.\n", 2000).expect("added");
+        assert!(instruct(&path, "s1", "Again.", 2000).is_err(), "said once");
+        let (taken, _) = take(&path, "s1", HOOKS[0], 3000).expect("a notice waits");
+        let expected = format!("From volee: test\n\n{ROLE_TEXT}\nBe brief.");
+        assert_eq!(taken, Taken::Text(expected));
+        assert!(take(&path, "s1", HOOKS[0], 4000).is_none(), "said once");
+        assert!(
+            instruct(&path, "s1", "Later.", 5000).is_err(),
+            "delivered: nothing more"
+        );
+        // A notice that waited too long takes nothing.
+        put(&path, notice("s3", 0)).expect("written");
+        assert!(instruct(&path, "s3", "Be brief.", WAITS_MS).is_err());
     }
 
     #[test]

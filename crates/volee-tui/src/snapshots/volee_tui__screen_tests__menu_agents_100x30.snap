@@ -2,29 +2,29 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, width, height)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ◇ 2 without a role · L links them
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮   ┃
-│   ◆ lead-shop          ◉ │┃   │ missions 2  workers 3                                    38% │   ┃
-│                          │┃   │ shop                                                         │   ┃
-│ ▾ MISSIONS ───────────── │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
-│   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
-│   ◆ checkout           ◉ │┃  ╭─ ◆ auth-refactor ─ ● 7 min ─╮  ┃  ╭─ ◆ checkout ──── ◉ 1 waits ─╮ ┃
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  / ━━━━┓
+│ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗   ┃
+│   ◆ lead-shop          ◉ │┃   ║ missions 2  workers 3                                    38% ║   ┃
+│                          │┃   ║ shop                                                         ║   ┃
+│ ▾ MISSIONS ───────────── │┃   ╚══════════════════════════════════════════════════════════════╝   ┃
+│   ▣ auth-refactor      ● │┃                                   ┃                                  ┃
+│   ▣ checkout           ◉ │┃  ┌─ ▣ auth-refactor ─ ● 7 min ─┐  ┃  ┌─ ▣ checkout ──── ◉ 1 waits ─┐ ┃
 │                          │┃  │ shop-api                    │┈┈┃┈┈│ Sell more than one thing p… │ ┃
 │ ▾ ON THEIR OWN ───────── │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │     │ 1 waits · 1 finished · …    │ ┃
-│   ● nightly-deps       ● │┃  ╰─────────────────────────────╯     ╰─────────────────────────────╯ ┃
+│   ● nightly-deps       ● │┃  └─────────────────────────────┘     └─────────────────────────────┘ ┃
 │   ○ try-ratatui        ○ │┃                                       ┊ ┏━ api-or… ━ ◉ permission ━┓ ┃
-│                          │┃     ╭─ try-ratatui ─── ○ idle ─╮      •┈┃ Bash: pytest             ┃ ┃
-│                          │┃     │ Try ratatui widgets on … │      ┊ ┃ tests/orders -q          ┃ ┃
-╰─ ? keys ─────────────────╯┃     │╔═ ␣ a · agents · applies to api-orders ═══════════════════════╗┃
-╭─ api-orders ─────────────╮┃     ╰║                                                              ║┃
-│ ◉ permission · 12 min    │┃     ╭║  l new lead       a session you talk to                      ║┃
-│ Bash  pytest             │┃     │║  w new mission    say what: one agent does it all            ║┃
-│ tests/orders -q          │┃     │║  m coordinated    its coordinator starts several agents      ║┃
-│ Run the order tests      │┃     ╰║  s write to it    without opening it, and followed (also w)  ║┃
-│ repo     shop-api        │┃      ║  a link…          put the selected one under a lead          ║┃
-│ branch   feat/orders     │┃      ║  u unlink         back to: on its own                        ║┃
+│                          │┃                                       •┈┃ Bash: pytest             ┃ ┃
+│                          │┃     On their own ───────────────      ┊ ┃ tests/orders -q          ┃ ┃
+╰─ ? keys ─────────────────╯┃     ╭╔═ ␣ a · agents · applies to api-orders ═══════════════════════╗┃
+╭─ api-orders ─────────────╮┃     ╎║                                                              ║┃
+│ ◉ permission · 12 min    │┃     ╎║  l new lead       a session you talk to                      ║┃
+│ Bash  pytest             │┃     ╰║  w new mission    say what: one agent does it all            ║┃
+│ tests/orders -q          │┃     ╭║  m coordinated    its coordinator starts several agents      ║┃
+│ Run the order tests      │┃     ╎║  s write to it    without opening it, and followed (also w)  ║┃
+│ repo     shop-api        │┃     ╎║  a link…          put the selected one under a lead          ║┃
+│ branch   feat/orders     │┃     ╰║  u unlink         back to: on its own                        ║┃
 │ changes  +212 −18 ↑3     │┃      ║  p prepare        what runs in a new worktree first          ║┃
 │ mission  checkout        │┃      ║  k end agent      asks first, never by typing                ║┃
 │ role     worker          │┃      ║                                                              ║┃

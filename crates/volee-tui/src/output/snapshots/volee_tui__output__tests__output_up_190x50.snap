@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/output/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                          ✓ 1 finished   3 at work · 2 missions
+ ◇ 2 without a ╔═  launched by api-orders  ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+╭─ RAIL ───────║                                                                                                                                                              ║━━━━━━━━━━━━━━┓
+│ ▾ LEADS ─────║    gate.sh  ● 30 min                                                                                                                                         ║              ┃
+│   ◆ lead-shop║  ▸ cargo test --workspace  ● 5 min                                                                                                                           ║              ┃
+│              ║    watch the build  ● 4 min                                                                                                                                  ║              ┃
+│ ▾ MISSIONS ──║    cart totals  ● 2 min                                                                                                                                      ║              ┃
+│   ▣ auth-refa║    pytest orders  ✓ 3 min                                                                                                                                    ║              ┃
+│   ▣ checkout ║    npm run lint  ✗ 19 min                                                                                                                                    ║              ┃
+│              ║    2 of 8                                                                                                                                                    ║              ┃
+│ ▾ ON THEIR OW║                                                                                                                                                              ║              ┃
+│   ● nightly-d║  $ cargo test --workspace --locked -- --nocapture                                                                                                            ║              ┃
+│   ○ try-ratat║  runs, for 5 min · last line 3 s ago                                                                                                                         ║              ┃
+│              ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║              ┃
+│              ║  test orders::case_047 ... ok                                                                                                                                ║              ┃
+│              ║  test orders::case_048 ... ok                                                                                                                                ║permission ━┓ ┃
+│              ║  test orders::case_049 ... ok                                                                                                                                ║orders -q   ┃ ┃
+│              ║  test orders::case_050 ... ok                                                                                                                                ║            ┃ ┃
+│              ║  test orders::case_051 ... ok                                                                                                                                ║PI behind … ┃ ┃
+│              ║  test orders::case_052 ... ok                                                                                                                                ║            ┃ ┃
+│              ║  test orders::case_053 ... ok                                                                                                                                ║            ┃ ┃
+│              ║  test orders::case_054 ... ok                                                                                                                                ║· ↵ open ━━━┛ ┃
+│              ║  test orders::case_055 ... ok                                                                                                                                ║       2 min  ┃
+│              ║  test orders::case_056 ... ok                                                                                                                                ║       4 min  ┃
+│              ║  test orders::case_057 ... ok                                                                                                                                ║space  5 min  ┃
+│              ║  test orders::case_058 ... ok                                                                                                                                ║              ┃
+│              ║  test orders::case_059 ... ok                                                                                                                                ║✓ finished ─╮ ┃
+│              ║  test orders::case_060 ... ok                                                                                                                                ║            │ ┃
+│              ║  test orders::case_061 ... ok                                                                                                                                ║s endpoints │ ┃
+│              ║  test orders::case_062 ... ok                                                                                                                                ║            │ ┃
+│              ║  test orders::case_063 ... ok                                                                                                                                ║            │ ┃
+│              ║  test orders::case_064 ... ok                                                                                                                                ║            │ ┃
+│              ║  test orders::case_065 ... ok                                                                                                                                ║────────────╯ ┃
+│              ║  test orders::case_066 ... ok                                                                                                                                ║              ┃
+╰─ ? keys ─────║  test orders::case_067 ... ok                                                                                                                                ║              ┃
+╭─ api-orders ─║  test orders::case_068 ... ok                                                                                                                                ║              ┃
+│ ◉ permission ║  test orders::case_069 ... ok                                                                                                                                ║              ┃
+│ Bash  pytest ║  test orders::case_070 ... ok                                                                                                                                ║ ● working ─╮ ┃
+│ Run the order║  test orders::case_071 ... ok                                                                                                                                ║x           │ ┃
+│ repo     shop║  test orders::case_072 ... ok                                                                                                                                ║            │ ┃
+│ branch   feat║  test orders::case_073 ... ok                                                                                                                                ║ut page     │ ┃
+│ changes  +212║  test orders::case_074 ... ok                                                                                                                                ║            │ ┃
+│ mission  chec║  test orders::case_075 ... ok                                                                                                                                ║            │ ┃
+│ role     work║  test orders::case_076 ... ok                                                                                                                                ║            │ ┃
+│ model    Opus║  test orders::case_077 ... ok                                                                                                                                ║────────────╯ ┃
+│ ctx      38% ║  ↓ 12 new lines · G goes back to the end                                                                                                                     ║              ┃
+│ where    a te║                                                                                                                                                              ║              ┃
+│ ◇ cart totals║  tab next   ↑↓ read   v select   G end   o conversation   esc back                                                                                           ║              ┃
+╰ M answer  ↵ o╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝den · . show ━┛
+ OUTPUT   esc back

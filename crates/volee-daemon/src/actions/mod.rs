@@ -17,11 +17,12 @@ use volee_core::state::AgentState;
 use volee_git::{Forge, Git, MergeMethod};
 use volee_proto::methods::AgentCard;
 use volee_proto::records::LaunchRecord;
-use volee_rules::Risk;
+use volee_proto::reread::Held as HeldMerge;
 use volee_store::{JournalEntry, NewJournalEntry, Store};
 
-use crate::agents_view::{Agents, Now};
+use crate::agents_view::{Agents, Now, Stand};
 use crate::assess::Assessments;
+use crate::by_repo::ByRepo;
 use crate::follow::proof;
 use crate::review::Target;
 
@@ -61,6 +62,9 @@ pub(crate) enum By<'a> {
     Person,
     /// volee by itself, for this reason of the rules.
     Rule(&'a str),
+    /// volee, on the person's yes to its advice, for this reason: the checks
+    /// are asked for as for a rule.
+    Advice(&'a str),
     /// The lead of this name, as the person asked it (ADR 0036). Nobody reads
     /// a confirmation: what a person could still decide to pass is refused.
     Lead(&'a str),
@@ -125,19 +129,56 @@ pub(crate) struct Actions {
     assessments: Arc<Assessments>,
     agents: Arc<Agents>,
     projects: Option<PathBuf>,
-    /// One merge at a time: two merges of one repository must not race.
-    merging: Mutex<()>,
+    /// The setting of good practice, once the daemon gave it (ADR 0079).
+    practices: std::sync::OnceLock<Arc<crate::practice::Practices>>,
+    /// What sees the runs of the declared checks (ADR 0079, 5.4).
+    pub(crate) proofs: std::sync::OnceLock<Arc<crate::proof::Proofs>>,
+    /// The merges that were proposed as an advice.
+    proposed: Mutex<by_setting::Proposed>,
+    /// One merge at a time in a repository: two would race. By its main checkout; a
+    /// repository that does not answer holds back its own merges only.
+    merging: Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>,
+    /// The merges the rules allow and that do not go now, by session.
+    waiting: Mutex<HashMap<String, Waiting>>,
     /// The sessions a text is being handed to: two resumes of one session at
     /// the same time would start a copy of it.
     handing: Handing,
     /// Since when the program of each of these sessions cannot be read.
     unread: Mutex<HashMap<String, i64>>,
     counter: AtomicU64,
+    /// How often the rules were asked about a finished work: each time asks git.
+    #[cfg(test)]
+    looks: std::sync::atomic::AtomicUsize,
     /// The tips a rule would merge once their checks are over, by repository, and when
     /// it last looked.
     waits: Mutex<HashMap<(String, String), Instant>>,
     /// How long until it looks again.
     look_again: Duration,
+}
+
+/// A merge the rules allow that does not go ([`Actions::read_anew`]).
+#[derive(Debug)]
+struct Waiting {
+    tip: String,
+    why: HeldMerge,
+    /// When it was last looked at.
+    at: Instant,
+}
+
+/// How often a merge that is held is looked at again.
+const LOOKS_AGAIN: Duration = Duration::from_secs(5);
+
+/// One looked at since then is left for the next time. Less than [`LOOKS_AGAIN`]: what
+/// was found is noted a moment after whoever watches began to wait.
+const JUST_LOOKED: Duration = Duration::from_secs(4);
+
+/// What was read again right before a merge by the rules.
+enum Again {
+    /// The work is what was read.
+    Same,
+    /// It is something else, or about to be: the next reading says what.
+    Moved,
+    Held(HeldMerge),
 }
 
 /// How long an automatic merge that waits for the checks lets pass between two looks.
@@ -148,15 +189,15 @@ const SOON: &str = "wait";
 
 /// How long after an end that nobody asked for a session is not started again: that
 /// of the terminal it left looks the same until Claude Code lists where it went.
-const CUT_MS: i64 = 5_000;
+pub(crate) const CUT_MS: i64 = 5_000;
 
 /// Why a session that said its end `ago` is not started again yet.
-fn just_ended(reason: Option<&str>, ago: i64) -> Option<&'static str> {
+fn just_ended(reason: Option<&str>, ago: i64, cut: i64) -> Option<&'static str> {
     if reason == Some("clear") {
         return (ago < FOLLOWED_MS)
             .then_some("its conversation was cleared a moment ago: try again");
     }
-    (!crate::again::on_purpose(reason) && ago < CUT_MS)
+    (!crate::again::on_purpose(reason) && ago < cut)
         .then_some("its terminal ended a moment ago, and it may go on elsewhere: try again")
 }
 
@@ -219,12 +260,17 @@ enum For {
     Unread,
     /// The worktree it worked in is being removed.
     Folder,
+    /// It is a lead that gets a fresh conversation (ADR 0080).
+    Fresh,
 }
 
 impl For {
     /// Whether the daemon itself holds it: no clock ends that, and no client.
     fn is_the_daemons(self) -> bool {
-        matches!(self, Self::Change | Self::Unread | Self::Folder)
+        matches!(
+            self,
+            Self::Change | Self::Unread | Self::Folder | Self::Fresh
+        )
     }
 }
 
@@ -247,6 +293,10 @@ impl Claimed {
                     .to_owned();
             }
             For::Folder => return "the worktree it worked in is being removed".to_owned(),
+            For::Fresh => {
+                return "volee gives it a fresh conversation: what is written to it waits"
+                    .to_owned();
+            }
             For::End => {}
         }
         let left = self
@@ -481,10 +531,16 @@ impl Actions {
             assessments: parts.assessments,
             agents: parts.agents,
             projects: parts.projects,
-            merging: Mutex::new(()),
+            practices: std::sync::OnceLock::new(),
+            proofs: std::sync::OnceLock::new(),
+            proposed: Mutex::default(),
+            merging: Mutex::default(),
+            waiting: Mutex::default(),
             handing: Handing::default(),
             unread: Mutex::default(),
             counter: AtomicU64::new(0),
+            #[cfg(test)]
+            looks: std::sync::atomic::AtomicUsize::new(0),
             waits: Mutex::default(),
             look_again: LOOK_AGAIN,
         })
@@ -632,75 +688,122 @@ impl Actions {
         mission.is_some_and(|m| !volee_proto::work::undone(&m.actions, false).is_empty())
     }
 
-    /// Merges the agent's finished work, or with `dry_run` only checks that
-    /// it can be. Blocking.
-    pub(crate) fn merge(&self, agent: &AgentCard, by: By<'_>, dry_run: bool) -> Done {
-        // What the Journal does not say the person did themselves.
-        let automatic = !matches!(by, By::Person);
-        let fail = |message: String| Done { ok: false, message };
+    /// What the merges of a repository take turns with, the same through a link.
+    fn turn_in(&self, repo: &Path) -> Arc<Mutex<()>> {
+        let repo = repo.canonicalize().unwrap_or_else(|_| repo.to_owned());
+        let mut merging = self.merging.lock().unwrap_or_else(PoisonError::into_inner);
+        Arc::clone(merging.entry(repo).or_default())
+    }
+
+    /// Merges the agent's finished work at `tip`, what was read, or with `dry_run` only
+    /// checks that it can be. What refuses it is said at once; only a merge waits for the
+    /// other ones of its repository, and is judged again after. Blocking.
+    pub(crate) fn merge(&self, agent: &AgentCard, by: By<'_>, tip: &str, dry_run: bool) -> Done {
         let Some(target) = Target::of(agent) else {
-            return fail("this agent has no branch and base to merge".to_owned());
+            return Done {
+                ok: false,
+                message: "this agent has no branch and base to merge".to_owned(),
+            };
         };
-        let Some(tip) = target.tip() else {
-            return fail("the branch has no commit to merge".to_owned());
+        if let Some(message) = self.refuses(agent, &target, by, tip) {
+            return Done { ok: false, message };
+        }
+        if dry_run {
+            let (ok, message) = match self.ask_merge(&target, by, tip, true) {
+                Ok(merged) => (true, merged.message),
+                Err(why) => (false, why.to_string()),
+            };
+            return Done { ok, message };
+        }
+        let asked_at = now();
+        let turn = self.turn_in(&target.repo_root);
+        let _one_at_a_time = turn.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(message) = self.merged_since(&target, tip, asked_at) {
+            return Done { ok: true, message };
+        }
+        self.merge_in_turn(agent, &target, by, tip)
+    }
+
+    /// What the Journal says of this branch at `tip`, when another merge took it since
+    /// `asked_at`.
+    fn merged_since(&self, target: &Target, tip: &str, asked_at: i64) -> Option<String> {
+        let its = |entry: &JournalEntry| {
+            let merged = entry.ok && entry.kind == "merge" && entry.at >= asked_at;
+            let same = entry.tip == tip && entry.branch == target.branch;
+            merged && same && entry.repo == target.repo_key()
         };
-        if let Some(why) = self.held(&target) {
-            return fail(why);
+        let entry = self.journal(50).into_iter().find(its)?;
+        Some(format!("Already merged meanwhile. {}", entry.message))
+    }
+
+    /// Why this work is not to be merged, before anything is asked of git or the forge.
+    fn refuses(&self, agent: &AgentCard, target: &Target, by: By<'_>, tip: &str) -> Option<String> {
+        if let Some(why) = self.held(target) {
+            return Some(why);
+        }
+        if let Some(why) = &agent.git_error {
+            return Some(crate::acts::unread(agent, why));
         }
         if !agent.finished_work {
-            return fail(
+            return Some(
                 "this agent has no finished work to merge: it is working, or has nothing the base lacks"
                     .to_owned(),
             );
         }
         if matches!(by, By::Lead(_)) {
             if target.guessed {
-                return fail(merge::guessed_base_refusal(&target.repo_name, &target.base));
+                return Some(merge::guessed_base_refusal(&target.repo_name, &target.base));
             }
             let crew = self.crew(&agent.session_id);
-            let work = crate::work::build(agent, &crew, self.projects.as_deref(), Some(&tip));
+            let work = crate::work::build(agent, &crew, self.projects.as_deref(), Some(tip));
             if work.tests.last == "failed" {
-                return fail(
+                return Some(
                     "the last test run of this agent, or of a worker of its mission, failed"
                         .to_owned(),
                 );
             }
         }
-        let Some(git) = self.git.clone() else {
-            return fail("git is not available to this daemon".to_owned());
+        None
+    }
+
+    fn ask_merge(
+        &self,
+        target: &Target,
+        by: By<'_>,
+        tip: &str,
+        dry_run: bool,
+    ) -> Result<merge::Merged, merge::NotMerged> {
+        let Some(git) = self.git.as_deref() else {
+            let why = "git is not available to this daemon";
+            return Err(merge::NotMerged::Refused(why.to_owned()));
         };
-        let _one_at_a_time = self.merging.lock().unwrap_or_else(PoisonError::into_inner);
-        let outcome = merge::merge(
-            git.as_ref(),
+        merge::merge(
+            git,
             self.forge.as_deref(),
-            self.method_of(&target),
-            &target,
+            self.method_of(target),
+            target,
+            tip,
             merge::Ask {
                 checks_passed: !matches!(by, By::Person),
-                checks_twice: matches!(by, By::Rule(_)),
+                checks_twice: matches!(by, By::Rule(_) | By::Advice(_)),
                 dry_run,
             },
-        );
-        if dry_run {
-            return match outcome {
-                Ok(merged) => Done {
-                    ok: true,
-                    message: merged.message,
-                },
-                Err(why) => fail(why.to_string()),
-            };
+        )
+    }
+
+    /// The same, for whoever has the turn of the repository.
+    fn merge_in_turn(&self, agent: &AgentCard, target: &Target, by: By<'_>, tip: &str) -> Done {
+        // What the Journal does not say the person did themselves.
+        let automatic = !matches!(by, By::Person);
+        let fail = |message: String| Done { ok: false, message };
+        if let Some(why) = self.refuses(agent, target, by, tip) {
+            return fail(why);
         }
+        let outcome = self.ask_merge(target, by, tip, false);
         match outcome {
             Ok(merged) => {
-                let message = match by {
-                    By::Rule(reason) => format!(
-                        "Merged automatically by your rules ({reason}). {}",
-                        merged.message
-                    ),
-                    By::Lead(name) => format!("merged by agent {name}: {}", merged.message),
-                    By::Person => merged.message,
-                };
-                self.write(&target, &tip, "merge", true, automatic, &message);
+                let message = by_setting::merged(&by, merged.message);
+                self.write(target, tip, "merge", true, automatic, &message);
                 Done { ok: true, message }
             }
             Err(why) => {
@@ -713,13 +816,15 @@ impl Actions {
                     // Green checks and nothing that moves would look like a breakdown: said
                     // once for this tip, as another kind than the try.
                     // Asked in a statement of its own: `write` takes the same lock.
-                    let said = self.lock().journal_has(&target.repo_key(), &tip, SOON);
+                    let said = self.lock().journal_has(&target.repo_key(), tip, SOON);
                     if matches!(why, merge::NotMerged::Soon(_)) && matches!(said, Ok(false)) {
-                        self.write(&target, &tip, SOON, true, automatic, words);
+                        self.write(target, tip, SOON, true, automatic, words);
                     }
                     if matches!(by, By::Rule(_)) {
                         self.waits()
-                            .insert((target.repo_key(), tip), Instant::now());
+                            .insert((target.repo_key(), tip.to_owned()), Instant::now());
+                        // Whoever watches began to wait before this one was noted.
+                        self.assessments.rules().notify();
                     }
                     return fail(format!("Not merged{who}, nothing changed: {words}"));
                 }
@@ -733,20 +838,183 @@ impl Actions {
                         format!("The merge is not confirmed{who}: {why}")
                     }
                 };
-                self.write(&target, &tip, "merge", false, automatic, &message);
+                self.write(target, tip, "merge", false, automatic, &message);
                 fail(message)
             }
         }
+    }
+
+    fn proposed(&self) -> std::sync::MutexGuard<'_, by_setting::Proposed> {
+        self.proposed.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// What the rules and the setting let volee merge by itself, or propose, of the work of
+    /// `agent`: its target, its tip, and which of the two with the reason.
+    fn allowed(&self, agent: &AgentCard) -> Option<(Target, String, by_setting::Try)> {
+        #[cfg(test)]
+        self.looks.fetch_add(1, Ordering::SeqCst);
+        if matches!(agent.state, AgentState::Working) {
+            return None;
+        }
+        // Its numbers are of before, or another repository of its mission is
+        // silent: what goes by itself goes on nothing unknown.
+        if agent.git_error.is_some() || agent.git_silence.is_some() {
+            return None;
+        }
+        let target = Target::of(agent)?;
+        // Nobody reads a confirmation here: never on a guessed base. Nor what its agent
+        // did not say to be done: that is the person's to judge.
+        if target.guessed || self.is_unsaid(&target) {
+            return None;
+        }
+        let tip = target.tip()?;
+        let view = self.assessments.assess(&target)?;
+        // Never, propose or do it: the setting says, for this project (ADR 0079).
+        let asked = by_setting::decide(self.practices(), &target, &view);
+        if asked == by_setting::Try::No {
+            return None;
+        }
+        (!self.was_tried(&target, &tip)).then_some((target, tip, asked))
+    }
+
+    /// Once per tip, whatever came of it: a failing merge is not retried in a loop, the
+    /// person sees it in the journal.
+    fn was_tried(&self, target: &Target, tip: &str) -> bool {
+        let tried = self.lock().journal_has(&target.repo_key(), tip, "merge");
+        tried.unwrap_or(true)
+    }
+
+    /// Reads again what a merge by the rules rests on (ADR 0083): whether anybody of this
+    /// work is at it, and whether everything is committed, in the worktree of the branch
+    /// and in that of each worker that has its own. Another repository of a mission has
+    /// its own branch, and its own merge. Blocking.
+    fn read_anew(
+        &self,
+        handle: &tokio::runtime::Handle,
+        agent: &AgentCard,
+        target: &Target,
+        tip: &str,
+    ) -> Again {
+        let name = crate::agents_view::called(agent);
+        let unread = |why: String| {
+            Again::Held(HeldMerge::Unread {
+                agent: name.clone(),
+                why,
+            })
+        };
+        let bases = self.bases();
+        let mut trees = bases.led_by(&agent.session_id);
+        let at = |folder: &Path| folder.canonicalize().unwrap_or_else(|_| folder.to_owned());
+        let its = at(&target.cwd);
+        // In doubt, all of them.
+        if trees.iter().any(|tree| at(&tree.folder) == its) {
+            trees.retain(|tree| at(&tree.folder) == its);
+        }
+        let mut sessions = vec![agent.session_id.clone()];
+        let mut folders = vec![agent.cwd.clone(), target.cwd.clone()];
+        for tree in &trees {
+            let (more, theirs) = bases.who_worked_on(tree);
+            sessions.extend(more);
+            folders.extend(theirs);
+        }
+        let stands = |max_age| match self.agents.stand_now(handle, max_age, &sessions, &folders) {
+            Stand::Rests => None,
+            Stand::Moved => Some(Again::Moved),
+            Stand::Works(agent) => Some(Again::Held(HeldMerge::Works { agent })),
+            Stand::Asks(agent) => Some(Again::Held(HeldMerge::Asks { agent })),
+            Stand::Unlisted(why) => Some(unread(why)),
+        };
+        // Held for long, it is looked at again and again: the last listing will do.
+        if let Some(again) = stands(LOOKS_AGAIN) {
+            return again;
+        }
+        let Some(git) = self.git.as_deref() else {
+            return Again::Moved;
+        };
+        let own = trees.iter().flat_map(|tree| bases.on(tree));
+        let own = own.filter(|(_, seat)| seat.own && seat.folder.is_dir());
+        let own = own.map(|(record, seat)| (record.name.as_str(), &seat.folder, Some(seat)));
+        for (whose, folder, seat) in [(name.as_str(), &target.cwd, None)].into_iter().chain(own) {
+            match git.uncommitted(folder) {
+                Ok(files) if files.is_empty() => {}
+                Ok(files) => {
+                    return Again::Held(HeldMerge::Files {
+                        agent: whose.to_owned(),
+                        count: files.len(),
+                    });
+                }
+                Err(error) => return unread(error.reason()),
+            }
+            let Some(seat) = seat else { continue };
+            match git.undelivered(folder, &seat.branch) {
+                Ok(files) if files.is_empty() => {}
+                Ok(_) => return Again::Moved,
+                Err(error) => return unread(error.reason()),
+            }
+        }
+        // It goes, unless the sessions as they are now say otherwise.
+        if let Some(again) = stands(Duration::ZERO) {
+            return again;
+        }
+        if target.tip().as_deref() == Some(tip) {
+            Again::Same
+        } else {
+            Again::Moved
+        }
+    }
+
+    fn waiting(&self) -> std::sync::MutexGuard<'_, HashMap<String, Waiting>> {
+        self.waiting.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Why the merge the rules allow of the work of `session`, at `tip`, does not go.
+    pub(crate) fn why_not_merged(&self, session: &str, tip: &str) -> Option<HeldMerge> {
+        let waiting = self.waiting();
+        let its = waiting.get(session).filter(|its| its.tip == tip)?;
+        Some(its.why.clone())
+    }
+
+    /// Notes that a merge does not go now, and says it in the Journal: once for each tip
+    /// and kind of reason, and never as the attempt of that tip.
+    fn hold(&self, agent: &AgentCard, target: &Target, tip: &str, why: HeldMerge) {
+        let (kind, words) = (why.kind(), why.journal());
+        let its = Waiting {
+            tip: tip.to_owned(),
+            why,
+            at: Instant::now(),
+        };
+        let new = self.waiting().insert(agent.session_id.clone(), its);
+        let new = new.is_none();
+        let said = self.lock().journal_has(&target.repo_key(), tip, kind);
+        if !said.unwrap_or(true) {
+            tracing::info!(branch = %target.branch, kind, "an automatic merge is held");
+            self.write(target, tip, kind, false, true, &words);
+        } else if new {
+            // Whoever watches knows then that there is one to look at again.
+            self.assessments.rules().notify();
+        }
+    }
+
+    /// Forgets the merges held for a work that is none of `finished`: its agent is at it
+    /// again, or somebody merged it.
+    fn forget_held(&self, finished: &[AgentCard]) {
+        let there = |session: &String| finished.iter().any(|card| card.session_id == *session);
+        self.waiting().retain(|session, _| there(session));
     }
 
     fn waits(&self) -> std::sync::MutexGuard<'_, HashMap<(String, String), Instant>> {
         self.waits.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Lets the merges that waited long enough be looked at again.
-    fn look_again(&self) {
-        self.waits()
-            .retain(|_, looked| looked.elapsed() < self.look_again);
+    /// Lets the merges that waited long enough be looked at again, in a turn that looks at
+    /// the `whole` of the finished work. One that looks at a single repository, or at the
+    /// merges that are held, would forget the wait of a merge it does not look at, which
+    /// nothing would wake any more: its time stays due, and the next turn is its own.
+    fn look_again(&self, whole: bool) {
+        if whole {
+            self.waits()
+                .retain(|_, looked| looked.elapsed() < self.look_again);
+        }
     }
 
     /// In how long the first of the merges that wait is to be looked at again.
@@ -758,58 +1026,65 @@ impl Actions {
     }
 
     /// Merges what the rules allow by themselves, once per tip. Blocking.
-    pub(crate) fn merge_by_rules(&self, cards: &[AgentCard], stop: &watch::Receiver<bool>) {
+    pub(crate) fn merge_by_rules(
+        self: &Arc<Self>,
+        handle: &tokio::runtime::Handle,
+        cards: &[AgentCard],
+        stop: &watch::Receiver<bool>,
+    ) {
+        self.withdraw_merges(cards);
+        self.look_at_proofs(cards);
         for agent in cards.iter().filter(|agent| agent.finished_work) {
             if *stop.borrow() {
                 return;
             }
-            if matches!(agent.state, AgentState::Working) {
-                continue;
-            }
-            let Some(target) = Target::of(agent) else {
-                continue;
-            };
-            // Nobody reads a confirmation here: never on a guessed base.
-            if target.guessed {
-                continue;
-            }
-            // Nor what its agent did not say to be done: that is the person's to judge.
-            if self.is_unsaid(&target) {
-                continue;
-            }
-            let Some(tip) = target.tip() else {
+            let id = &agent.session_id;
+            let Some((target, tip, asked)) = self.allowed(agent) else {
+                self.waiting().remove(id);
                 continue;
             };
-            let Some(view) = self.assessments.assess(&target) else {
-                continue;
-            };
-            if !view.auto_merge.allowed || view.level == Risk::High {
-                continue;
-            }
-            // Once per tip, whatever came of it: a failing merge is not
-            // retried in a loop, the person sees it in the journal.
-            if self
-                .lock()
-                .journal_has(&target.repo_key(), &tip, "merge")
-                .unwrap_or(true)
-            {
+            let lately = |its: &Waiting| its.tip == tip && its.at.elapsed() < JUST_LOOKED;
+            if self.waiting().get(id).is_some_and(lately) {
                 continue;
             }
             // Its checks were not over a moment ago.
             if self.waits().contains_key(&(target.repo_key(), tip.clone())) {
                 continue;
             }
-            // It, or one of its workers, went back to work since git was read: the
-            // next reading says what there is to merge.
-            let bases = crate::trees::Bases::read(&self.lock());
-            let mut sessions = bases.crew(&agent.session_id);
-            sessions.push(agent.session_id.clone());
-            let mut folders = bases.crew_folders(&agent.session_id);
-            folders.push(agent.cwd.clone());
-            if self.agents.may_work(&sessions, &folders) {
+            // An advice is no act: it is proposed, and the person's yes merges as they do.
+            if matches!(asked, by_setting::Try::Propose(_)) {
+                if let by_setting::Try::Propose(reason) = self.proven(agent, &target, &tip, asked) {
+                    self.propose_merge(agent, &target, &tip, &reason);
+                }
                 continue;
             }
-            let done = self.merge(agent, By::Rule(&view.auto_merge.reason), false);
+            // Before anything is read again: a merge that waited for another one would go
+            // on what was read before it.
+            let turn = self.turn_in(&target.repo_root);
+            let _one_at_a_time = turn.lock().unwrap_or_else(PoisonError::into_inner);
+            if self.was_tried(&target, &tip) {
+                continue;
+            }
+            let leash = self.agents.leash();
+            let again = leash.hold(|| self.read_anew(handle, agent, &target, &tip));
+            // What ends with volee says nothing of this work.
+            if *stop.borrow() {
+                return;
+            }
+            match again {
+                Again::Same => {}
+                Again::Moved => continue,
+                Again::Held(why) => {
+                    self.hold(agent, &target, &tip, why);
+                    continue;
+                }
+            }
+            // The proof of the declared check, on what is there now (ADR 0079, 5.4).
+            let by_setting::Try::Merge(reason) = self.proven(agent, &target, &tip, asked) else {
+                continue;
+            };
+            self.waiting().remove(id);
+            let done = self.merge_in_turn(agent, &target, By::Rule(&reason), &tip);
             tracing::info!(branch = %target.branch, ok = done.ok, "automatic merge");
         }
     }
@@ -934,7 +1209,8 @@ impl Actions {
         drop(store);
         if let Some(left) = &digest.left {
             let ago = crate::acts::now_ms() - left.at;
-            let why = just_ended(left.reason.as_deref(), ago);
+            let cut = i64::try_from(self.timing.cut.as_millis()).unwrap_or(i64::MAX);
+            let why = just_ended(left.reason.as_deref(), ago, cut);
             return why.map(str::to_owned);
         }
         // Moved to the background, it says nothing: started again, there would
@@ -1017,6 +1293,17 @@ impl Actions {
         self.handing.end(session, false, |what| what == For::Change);
     }
 
+    /// Keeps the session of a lead while it gets a fresh conversation, until
+    /// [`Self::fresh_is_over`] (ADR 0080).
+    pub(crate) fn claim_for_fresh(&self, session: &str) -> Result<(), String> {
+        self.handing.claim(session, For::Fresh)
+    }
+
+    /// The lead of `session` has its fresh conversation, or keeps the one it had.
+    pub(crate) fn fresh_is_over(&self, session: &str) {
+        self.handing.end(session, false, |what| what == For::Fresh);
+    }
+
     /// Whether an agent runs, read again now: the view can be late.
     pub(crate) fn runs(&self, agent: &fix::Subject) -> bool {
         self.resumer.liveness(agent).0
@@ -1043,6 +1330,10 @@ impl Actions {
             For::Unread => format!(
                 "volee cannot read which agents it stopped to change their settings, and {name} \
                  may be one: the Journal says which file, and what to do"
+            ),
+            For::Fresh => format!(
+                "volee gives {name} a fresh conversation. Try again in a moment: what is written \
+                 to it waits"
             ),
         })
     }
@@ -1205,7 +1496,8 @@ fn tail_has(path: &Path, from: u64, needle: &str) -> bool {
     String::from_utf8_lossy(&bytes).contains(needle)
 }
 
-/// Merges, by the rules, what they allow, each time the agents change.
+/// Merges, by the rules, what they allow, each time the agents change. One repository
+/// beside the other: git may be silent in one of them.
 pub(crate) async fn watch_auto_merge(
     actions: Arc<Actions>,
     agents: Arc<Agents>,
@@ -1214,19 +1506,40 @@ pub(crate) async fn watch_auto_merge(
     let mut revisions = agents.subscribe();
     // The rules changing (auto_merge turned on) is a reason to look again.
     let mut rules = actions.assessments.rules().subscribe();
+    let mut merging = ByRepo::default();
+    let mut over: Option<PathBuf> = None;
+    let mut held_only = false;
+    let handle = tokio::runtime::Handle::current();
     loop {
-        actions.look_again();
+        let (only, held) = (over.take(), std::mem::take(&mut held_only));
+        actions.look_again(only.is_none() && !held);
         // Work that moved since git was read is not finished in it.
-        if let Some(Now { view, .. }) = agents.now().await
-            && view.agents.iter().any(|agent| agent.finished_work)
+        if let Some(Now {
+            mut view, unread, ..
+        }) = agents.now().await
         {
-            let actions = Arc::clone(&actions);
-            let (cards, stopping) = (view.agents, stop.clone());
-            let _ = tokio::task::spawn_blocking(move || actions.merge_by_rules(&cards, &stopping))
-                .await;
+            view.agents.retain(|agent| agent.finished_work);
+            actions.forget_held(&view.agents);
+            view.agents
+                .retain(|agent| !unread.contains(&agent.session_id));
+            if held {
+                // Nothing changed for the others: asking git about them is for nothing.
+                let waiting = actions.waiting();
+                view.agents
+                    .retain(|agent| waiting.contains_key(&agent.session_id));
+            }
+            let (actions, stopping) = (Arc::clone(&actions), stop.clone());
+            let handle = handle.clone();
+            merging.each(view.agents, only.as_deref(), move |cards| {
+                actions.merge_by_rules(&handle, cards, &stopping);
+            });
         }
+        let waits = !actions.waiting().is_empty();
         let next = actions.next_look();
         tokio::select! {
+            root = merging.over() => over = Some(root),
+            // Nothing says that a file is gone, nor that git answers again.
+            () = tokio::time::sleep(LOOKS_AGAIN), if waits => held_only = true,
             moved = revisions.changed() => if moved.is_err() { return },
             // The checks of a pull request say nothing here when they are over.
             () = tokio::time::sleep(next.unwrap_or_default()), if next.is_some() => {}
@@ -1236,6 +1549,7 @@ pub(crate) async fn watch_auto_merge(
     }
 }
 
+mod by_setting;
 #[cfg(test)]
 mod checks_tests;
 #[cfg(test)]

@@ -88,10 +88,18 @@ pub(crate) struct Shared {
     pub(crate) settings: volee_config::Config,
     /// The settings the person changes in volee, read live (ADR 0066).
     pub(crate) live: Arc<crate::settings::Live>,
+    /// What volee does of good practice by itself (ADR 0079): what every
+    /// automatism asks before it does or says anything unasked.
+    pub(crate) practice: Arc<crate::practice::Practices>,
+    /// The whole test runs seen at once, and the next actions that wait for
+    /// them (ADR 0079, 5.16).
+    pub(crate) share: Arc<crate::share::Share>,
     /// Whether the lead may answer for the person, read live.
     pub(crate) delegation: Arc<crate::delegation::Setting>,
     /// Where fix requests are delivered and confirmed.
     pub(crate) fix: crate::actions::FixSources,
+    /// The delays of the reports and of the missions.
+    pub(crate) pace: crate::pace::Pace,
     /// The agents view, when configured and Claude Code is available.
     pub(crate) agents: Option<Arc<crate::agents_view::Agents>>,
     /// The snapshot the terminal interface reads, set before the first
@@ -192,7 +200,18 @@ impl Daemon {
             &config.evidence.settings,
             Some(volee_store::Store::open(&config.paths.database())?),
         ));
+        let listed = Arc::clone(&rules);
+        let practice = Arc::new(crate::practice::Practices::new(
+            config.paths.config_file(),
+            Box::new(move || listed.info(None).auto_merge_repos),
+            Some(volee_store::Store::open(&config.paths.database())?),
+        ));
+        let share = crate::share::Values::read(config.evidence.settings.share, |name| {
+            std::env::var(name).ok()
+        });
         let shared = Arc::new(Shared {
+            practice,
+            share: Arc::new(crate::share::Share::new(share)),
             started_at: config.clock.now(),
             clock: config.clock,
             questions,
@@ -211,6 +230,7 @@ impl Daemon {
             delegation: Arc::new(crate::delegation::Setting::new(Arc::clone(&live))),
             live,
             fix: config.evidence.fix.clone(),
+            pace: config.evidence.pace,
             agents: agents.clone(),
             ui: std::sync::OnceLock::new(),
             preparations: std::sync::OnceLock::new(),
@@ -354,6 +374,13 @@ impl Daemon {
         .flatten()
         {
             task.abort();
+        }
+        // Where git hangs, nobody would be left to stop it.
+        if let Some(agents) = shared.agents.clone() {
+            let ended = tokio::task::spawn_blocking(move || agents.leash().pull()).await;
+            if !ended.unwrap_or(false) {
+                tracing::warn!("a git command may still run");
+            }
         }
         Ok(())
     }
@@ -520,16 +547,7 @@ async fn start_hook_server(
             resumer: Arc::new(crate::actions::fix::ClaudeCli::new(
                 &shared.settings.claude.command,
             )),
-            timing: {
-                let mut timing = crate::actions::fix::Timing::default();
-                if let Some(dir) = &shared.fix.socket_dir {
-                    timing.socket_dir.clone_from(dir);
-                }
-                if let Some(within) = shared.fix.confirm_within {
-                    timing.confirm_within = within;
-                }
-                timing
-            },
+            timing: crate::actions::fix::Timing::of(&shared.fix, shared.pace),
             assessments,
             agents: Arc::clone(&agents),
             projects: shared
@@ -540,7 +558,7 @@ async fn start_hook_server(
         };
         match crate::actions::Actions::open(parts, &hook_config.database) {
             Ok(actions) => {
-                let actions = Arc::new(actions);
+                let actions = Arc::new(crate::proof::wired(shared, &hook_config.database, actions));
                 merging = Some(tokio::spawn(crate::actions::watch_auto_merge(
                     Arc::clone(&actions),
                     agents,
@@ -569,14 +587,20 @@ async fn start_hook_server(
     ))
 }
 
-/// Starts what changes the settings of agents (ADR 0067). First of all, it holds
-/// those a daemon that was cut left stopped.
+/// Starts what volee does by itself where the person chose so (ADR 0079), and
+/// what changes the settings of agents (ADR 0067). First of all, the second
+/// holds those a daemon that was cut left stopped.
 fn spawn_tuner(
     shared: &Arc<Shared>,
     found: &crate::services::Services,
     actions: &Arc<crate::actions::Actions>,
     stop: &watch::Receiver<bool>,
 ) {
+    tokio::spawn(crate::by_itself::watch(
+        Arc::clone(shared),
+        Arc::clone(actions),
+        stop.clone(),
+    ));
     let Some(notices) = found.notices_file.as_ref() else {
         return;
     };
@@ -585,6 +609,13 @@ fn spawn_tuner(
         let store = crate::ui::launch_store(shared).map_err(|error| error.to_string())?;
         store.open()
     });
+    tokio::spawn(crate::fresh::service::watch(
+        Arc::clone(shared),
+        path.with_file_name(crate::fresh::kept::FILE),
+        Arc::clone(actions),
+        stop.clone(),
+    ));
+    tokio::spawn(crate::grow::watch(Arc::clone(shared), stop.clone()));
     tokio::spawn(crate::tune::watch(
         Arc::clone(shared),
         path,
@@ -612,9 +643,11 @@ fn spawn_reports(
             database: database.to_path_buf(),
             live: Arc::clone(&shared.live),
             delegation: Arc::clone(&shared.delegation),
+            practices: Arc::clone(&shared.practice),
             actions: Arc::clone(actions),
             agents: Arc::clone(&found.agents),
             snapshots: ui.snapshots(),
+            pace: shared.pace,
         },
         stop.clone(),
     ));
@@ -641,6 +674,7 @@ fn spawn_post(
                     actions.projects().map(Path::to_path_buf),
                 ),
                 Arc::clone(&ui),
+                shared.pace.facts,
                 stop.clone(),
             ));
             tokio::spawn(crate::missions::watch(
@@ -655,6 +689,8 @@ fn spawn_post(
                     halves: std::sync::Mutex::default(),
                     preparations: shared.preparations.get().cloned(),
                     unseen: std::sync::Mutex::default(),
+                    pace: shared.pace,
+                    share: Arc::clone(&shared.share),
                 },
                 stop.clone(),
             ));
@@ -993,7 +1029,8 @@ async fn answer(
         Fate::ToItsEnd(what) => {
             let who = Arrived::read(shared.callers, peer, known);
             let _doing = shared.under_way.begin(what);
-            who.doing(work).await
+            // Boxed: the answer to every request is one future, and it grows with them.
+            Box::pin(who.doing(work)).await
         }
         Fate::WithItsClient => work.await,
     };

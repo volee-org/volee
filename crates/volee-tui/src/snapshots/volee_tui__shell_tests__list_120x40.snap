@@ -2,15 +2,15 @@
 source: crates/volee-tui/src/shell_tests.rs
 expression: shown
 ---
- VOLEE   ◉ 3 wait for you  try-ratatui 52 min   api-orders 12 min   web-checkout 3 min                     ✓ 1 to read
+ VOLEE   ◉ 3 wait for you  try-ratatui 52 min   api-orders 12 min   web-checkout 3 min                    ✓ 1 finished
  ◇ 2 without a role · L links them
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 2  to read 1  repo…  mission…  / ━━━━━━━━┓
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 2  finished 1  repo…  mission…  / ━━━━━━━┓
 │ ▾ LEADS ──────────────── │┃   NAME                         STATE           SINCE   WHAT IT DOES                      ┃
 │   ◆ lead-shop          ◉ │┃ ▾ ON THEIR OWN                                                                           ┃
 │                          │┃ ├── try-ratatui                ◉ permission    52 min  Bash: pytest tests/orders -q      ┃
 │ ▾ MISSIONS ───────────── │┃ ╰── nightly-deps               ● working       1 h                                       ┃
-│   ◆ auth-refactor      ● │┃ ▾ ◆ lead-shop                  ◉ 2 wait        41 min  missions 2  workers 3             ┃
-│   ◆ checkout           ◉ │┃ ├─▾ ◆ checkout                 ◉ 2 wait        12 min  Sell more than one thing per cart ┃
+│   ▣ auth-refactor      ● │┃ ▾ ◆ lead-shop                  ◉ 2 wait        41 min  missions 2  workers 3             ┃
+│   ▣ checkout           ◉ │┃ ├─▾ ▣ checkout                 ◉ 2 wait        12 min  Sell more than one thing per cart ┃
 │                          │┃▌│ ├─▾ api-orders               ◉ permission    12 min  Bash: pytest tests/orders -q      ┃
 │ ▾ ON THEIR OWN ───────── │┃ │ │ ├── cart totals            ◇ runs          2 min   Explore                           ┃
 │   ● nightly-deps       ● │┃ │ │ ├── watch the build        ◎ runs          4 min   compiling volee-daemon            ┃
@@ -18,7 +18,7 @@ expression: shown
 │                          │┃ │ │ ╰── gate.sh                ▫ runs          30 min  left on its own                   ┃
 │                          │┃ │ ├── web-checkout             ◉ permission    3 min   Bash: pytest tests/orders -q      ┃
 │                          │┃ │ ╰── docs-api                 ✓ finished      26 min  Documents the orders endpoints    ┃
-│                          │┃ ╰── ◆ auth-refactor            ● working       7 min                                     ┃
+│                          │┃ ╰── ▣ auth-refactor            ● working       7 min                                     ┃
 │                          │┃                                                                                          ┃
 │                          │┃                                                                                          ┃
 │                          │┃                                                                                          ┃
@@ -41,4 +41,4 @@ expression: shown
 │ ctx      38%             │┃                                                                                          ┃
 │ where    a terminal      │┃                                                                                          ┃
 ╰ M answer  ↵ open  d diff ╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- LIST   ↵ open  v tree  / filter  │ M Messages 4  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+ LIST   ↵ open  v tree  │ M Messages 4  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

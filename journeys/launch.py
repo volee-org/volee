@@ -23,6 +23,11 @@ def run(j):
     sandbox = j.sandbox.path
     j.require("the journey's daemon starts", j.start_daemon())
     worker, lead = j.prefix + "-w", j.prefix + "-boss"
+    # The person's own instructions for a worker (ADR 0078): a file beside config.lua.
+    own = os.path.join(j.config_dir, "instructions")
+    os.makedirs(own, exist_ok=True)
+    with open(os.path.join(own, "worker.md"), "w") as file:
+        file.write("Sign your last message with the word heron.\n")
     ui = j.interface()
     j.require("the Tree is up", C.up(ui))
 
@@ -42,6 +47,13 @@ def run(j):
     choose(j, ui, "effort", "low")
     j.check("the dialog shows the command it will run",
             ui.sees("WILL RUN", "claude --bg -w " + worker, "haiku"))
+    j.check("it says which of the person's own instructions the launch reads first",
+            ui.sees("your instructions first: worker.md (1 line)"), ui.screen())
+    # Questions first: off unless ticked, and the form says what it does.
+    j.require("the cursor can go to questions", to_field(ui, "questions"))
+    j.check("questions first is off, and said", ui.sees("▸ questions    [ ] first", "it asks"))
+    ui.keys("Space")
+    j.check("space ticks it", ui.sees("▸ questions    [x] first"), ui.screen())
     ui.show("the worker's dialog")
     session = launch(j, ui, worker)
     line = arguments(j, worker)
@@ -52,6 +64,19 @@ def run(j):
     j.check("with volee's hooks in a settings file and the task after --",
             "--settings" in line and " -- Reply with the single word ok" in line.replace("'", ""),
             line[-200:])
+    brief = re.search(r"--append-system-prompt-file (\S+)", line)
+    text = J.read_text(brief.group(1).strip("'")) if brief else ""
+    j.check("its brief starts with the person's own words, as written",
+            text.startswith("THE PERSON'S OWN INSTRUCTIONS")
+            and "Sign your last message with the word heron.\n" in text, text[:300])
+    j.check("then volee's text for a worker, with the lines the person agreed to",
+            "After two failed tries on the same problem, stop and say it" in text
+            and 'a line "not verified:"' in text
+            and "ends with something one can try, and says how" in text, text[:300])
+    j.check("questions first is one line of it, before what always holds, which is last",
+            0 < text.find("QUESTIONS FIRST") < text.find("THE BRANCH OF THE MISSION")
+            < text.find("WHAT ALWAYS HOLDS")
+            and "Never wait in a loop" in text.split("WHAT ALWAYS HOLDS")[-1], text[-700:])
     j.check("it runs in the repository typed, not in volee's directory",
             os.path.realpath(sandbox) in subprocess.run(
                 ["lsof", "-a", "-d", "cwd", "-Fn", "-p", str(session["pid"])],
@@ -65,7 +90,7 @@ def run(j):
                                for a in json.loads(j.volee("ls", "--json").stdout or "[]")), 60))
     C.to_list(ui)
     j.check("the list has it, as a mission", j.wait(
-        lambda: any(worker in line and ("◆" in line or "mission" in line) for line in C.view(ui)), 15), ui.screen())
+        lambda: any(worker in line and ("▣" in line or "mission" in line) for line in C.view(ui)), 15), ui.screen())
 
     # ---- a lead whose workers are haiku and low ----------------------------------
     C.to_tree(ui)
@@ -84,6 +109,10 @@ def run(j):
             bool(text) and "chose the model haiku for what you launch" in text
             and "chose the effort low for what you launch" in text
             and "--model haiku --effort low" in text, (text or "")[:200])
+    j.check("the lead's brief ends with what always holds, and has none of a worker's words",
+            bool(text) and "heron" not in text
+            and "Never wait in a loop" in text.split("WHAT ALWAYS HOLDS")[-1]
+            and "Only when volee asks for your notes" in text, (text or "")[-400:])
     j.check("and the commands it types are this volee's",
             bool(text) and j.binary in text)
     j.check("model haiku for the lead itself", "--model haiku" in line)

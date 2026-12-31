@@ -2,25 +2,25 @@
 source: crates/volee-tui/src/left_tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 to read
+ VOLEE   ✓ 1 finished
  ◇ 2 without a role · L links them
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 2  to read 1  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ────────────────────────────── ○ idle · 41 min ─╮   ┃
-│   ◆ lead-shop          ○ │┃   │ missions 2  workers 3                                    38% │   ┃
-│                          │┃   │ shop                                                         │   ┃
-│ ▾ MISSIONS ───────────── │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 2  finished 1  / ━━━━┓
+│ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead-shop ═════════════════════════ ○ idle · 41 min ═╗   ┃
+│   ◆ lead-shop          ○ │┃   ║ missions 2  workers 3                                    38% ║   ┃
+│                          │┃   ║ shop                                                         ║   ┃
+│ ▾ MISSIONS ───────────── │┃   ╚══════════════════════════════════════════════════════════════╝   ┃
 │  ╔═ close mission checkout? ══════════════════════════════════════════════════════════════════╗  ┃
-│  ║                                                                                            ║╮ ┃
+│  ║                                                                                            ║┐ ┃
 │  ║  Would stop: checkout, api-orders, web-checkout, docs-api.                                 ║│ ┃
 │ ▾║  Kept the worktree of docs-api (branch docs/orders): uncommitted changes.                  ║│ ┃
-│  ║  api-orders: no proof that its work landed: no merged pull request holds it.               ║╯ ┃
+│  ║  api-orders: no proof that its work landed: no merged pull request holds it.               ║┘ ┃
 │  ║  ▸ remove its worktree: taken over (deduced) by feat/cart                                  ║┓ ┃
 │  ║  web-checkout: no proof that its work landed: no merged pull request holds it.             ║┃ ┃
-│  ║    stays, under checkout                                                                   ║┃ ┃
+│  ║    stays, in Worktrees, left by checkout                                                   ║┃ ┃
 ╰─ ║                                                                                            ║┛ ┃
 ╭─ ║  The mission is marked closed, with today's date and this line:                            ║╮ ┃
 │ ○║  │ Sell more than one thing▏                                                               ║│ ┃
-│ r║  No other branch is deleted. A worker that stays is listed under this mission.             ║│ ┃
+│ r║  No other branch is deleted. A worker that stays is in Worktrees, left by this mission.    ║│ ┃
 │ b║                                                                                            ║╯ ┃
 │ c║  ↑↓ tab what becomes of each   ↵ close   ^u clear   esc cancel                             ║╮ ┃
 │ m║                                                                                            ║│ ┃

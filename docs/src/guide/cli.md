@@ -18,6 +18,7 @@ volee demo                        # the interface on invented agents
 volee repos ls                    # the repositories, and which file each comes from
 volee repos add <path>            # add one to repos.json
 volee repos rm <name>             # forget one added that way
+volee repos check <name> "<cmd>"  # declare the check of a project (--none takes it back)
 ```
 
 ```sh
@@ -86,18 +87,23 @@ one is back already.
 ```sh
 volee ls [--json]                  # the agents, those that need you first
 volee anomalies [--json]           # what volee finds wrong by itself
+volee report now <agent>           # send now the reports volee holds for an agent
 volee agents [--all] [--json]      # Claude Code's sessions: repository, branch, distance from the base
 volee mission ls [--all] [--json]  # the open missions; --all adds the closed ones
 volee mission show <name> [--json] # what it has to do: each action, its state, its result
 volee mission rename <name> <new name> # another name to show; its branch keeps the old one
+volee mission coordinate <name> [--back] # a fresh coordinator above its agents; --back undoes it
+volee mission handover <agent> [<name>] [--back] [--dry-run] # an agent and the commits it still holds go to another mission
 volee mission close <name> [--summary <line>] [--dry-run] [--json]
+volee mission close <name> --finished [--stop-nobody] [--dry-run] # only when it is entirely over
 volee events [--session <id>] [--limit <n>] [--json]
 ```
 
 `volee ls` and `volee agents` say `waits for you` for an agent that rests and says that it does, and
 `seems to wait` when volee only guesses it. With `--json`, `state` stays what Claude Code says, and
 `waits_for_person` is there beside it, with `declared: false` for a guess, or `asks_above` while
-the agent above it has its question first. `delivered` is
+the agent above it has its question first. `interrupted` is the time an agent was cut after you
+told it something, when it did not go on. `delivered` is
 how many commits an agent handed over to the branch of its mission, when it works on one of
 its own. An agent that `would like your opinion` says so beside its state; with `--json`,
 `opinions_asked` gives the subject and the time of each. No word of a message is printed.
@@ -121,6 +127,29 @@ for you and the lead above the mission, on a closed mission too. `volee mission 
 shows the name it was opened with beside, in parentheses; giving it that name again
 takes the other one away.
 
+`volee mission handover` gives an agent that still holds commits its mission did not
+deliver to another open mission of the same repository, for you and a lead above both.
+No commit moves: the agent becomes a worker of that mission, gets one action there
+("Deliver what it left"), and reads once, at its next step, how to do it (`git merge
+mission/<name>` in its worktree, the tests, `volee deliver`). Without a mission, the only
+one that can take it is chosen, and several are named. `--dry-run` says what would be
+done; `--back` makes it a worker of its first mission again. It is refused, with the
+reason, for an agent that works, asks or still does an action, for a lead or a
+coordinator, when nothing is left, and from one project to another. [More in the
+interface guide](interface.md#the-work-that-is-left).
+
+`volee mission coordinate` starts a fresh coordinator above the agents of a mission that
+has none, in Claude Code's background, for you and the lead above the mission. Nobody is
+stopped: its agents go on with their branch and their actions, and each is told once, at
+its next step, that it reports to the coordinator from now on. The coordinator starts
+from what volee stores of the mission (its objective, its actions, its agents and what
+each was asked, the last reports, the questions that wait), which is whole in its
+instructions. It is refused, with the reason, for a mission that has a coordinator, that
+is being closed or that nobody works in. `--back` puts the mission back as it was: its
+agents report to whoever is above again, and the coordinator is told that it coordinates
+nothing any more. volee does not stop it: you end that session. See [A mission that
+grows](interface.md#a-mission-that-grows).
+
 `volee mission close` closes a mission exactly as `space a c` does, with the
 same refusal and the same tidying ([Closing a
 mission](interface.md#closing-a-mission)). It is refused, on stderr and with a
@@ -131,6 +160,13 @@ A coordinator that Claude Code lists as working although it ended its turn
 at work) makes the command refuse and name `--frozen`, which confirms that
 it may be closed past; `--dry-run` says so without the option. An agent
 really at work, or waiting for you, always blocks, with or without it.
+`--finished` closes it only when it is entirely over, and is what volee runs when it
+closes a finished mission by itself ([Closing a mission](interface.md#closing-a-mission)).
+It refuses, with one line per reason, and then stops nobody and removes nothing, as soon
+as a worktree would stay, an agent would be left or cannot be stopped at rest, an action
+is not done, or a consent is needed: `--remove`, `--frozen` and `--undone` cannot be given
+with it. `--stop-nobody` refuses also when an agent of the mission would have to be
+stopped.
 What was asked in the mission and has no result makes it refuse too, with the list:
 `--undone 2,3` closes past those actions, and one you did not name still blocks. What an
 agent only proposed does not. No mission is closed while an agent is being launched in
@@ -171,6 +207,36 @@ that needs several agents or repositories. `mission` and `lead` also take `--mod
 `--worker-effort`. A `<repository>` is a name volee knows or a directory.
 `--permission-mode` (`manual`, `acceptEdits`, `auto` or `plan`), and `--lead-answers yes|no`
 for a worker or a mission, are yours: volee refuses them from an agent.
+`--questions-first`, for a worker or a mission whose task is vague, is off unless you
+give it: the agent first asks its questions with the question tool, each with the answer
+it advises, then works. The launch form has the same box, `questions`.
+
+At a launch volee says what it has to say, and refuses nothing: the reason of the model it
+chose from the words of the task; how many agents already work when this one makes more
+than three, since each draws on the same quota; and a file that the task names and that an
+action somebody does in the same repository names too. Each follows `volee practice`
+(`model_by_task`, `agents_at_once`): `never` says nothing, and then the model is your own
+default. The notice of a common file is always given. Only paths written in the tasks are
+compared: nothing is guessed from a subject.
+
+### Your own instructions per role
+
+```sh
+volee instructions                              # the files there are, and how long
+volee instructions show worker --repo api       # the whole text a worker would get now
+```
+
+A lead, a coordinator and a worker each get a brief from volee. You add your own, in files
+you write beside `config.lua`: `instructions/lead.md`, `instructions/coordinator.md` and
+`instructions/worker.md` for all your projects, then
+`instructions/projects/<project>/coordinator.md` and `worker.md` for one. Your words are the
+first thing the agent reads, the general file then the project's, whole and as written.
+volee writes none of these files, and reads none from a repository. What always holds (your
+own yes for a push, a publication, an installation or a loss; the question tool; never wait
+in a loop) is said last in every brief and no file changes it. A change reaches an agent at
+its next launch only: one that runs keeps what it started with. A file volee cannot read as
+text refuses the launch and names the file. An agent may read the text of its own role only
+([ADR 0078](../adr/0078-each-role-has-instructions-of-its-own.md)).
 
 A name is never used twice: nothing starts, the reason is printed and the exit
 code is not zero when the name of a worker is a live worker's in that repository
@@ -236,7 +302,7 @@ change the number of the version, or give one to a mission that prepares none: i
 is then the mission of that version, as if `volee fix` had opened it, with a release that
 waits for a yes. That one is for you and the lead above the mission, and is refused
 when another open mission prepares that version or when it is out. `--now` does not wait for the agent at work: a
-new one starts beside it. They are for you, the lead above the mission and its
+new one starts beside it, or in place of one that never came. They are for you, the lead above the mission and its
 coordinator; the release of a version starts and drops only for you and that lead.
 A release whose tests are not known to pass is refused with why, and starts with
 `--untested`.
@@ -254,6 +320,20 @@ soon as it had two. For the action of another agent, only you and the lead above
 it.
 
 ```sh
+volee done --stuck "<what I tried, what I saw>" [--action <mission>/<number>]
+```
+
+is typed by an agent that failed twice on the same problem, as its brief tells it: the
+action is marked **stuck**, not done, with its lines (six at most; the answer says when
+they were cut). Only the agent that does the action says it. The agent above reads the
+lines in its report. What volee then does follows
+[good practice](configuration.md#practice) (`stuck_agent`): where it proposes, an
+advice comes when that agent rests, and yes adds a proposed action for a fresh agent with
+those lines; where you set it to "volee looks after it", the proposed action is added and
+the Journal says it; under `never`, nothing more. In every case you, or the lead above,
+start that action: volee starts nobody, and never stops the agent that was stuck.
+
+```sh
 volee waits "<why>"
 volee waits --over
 ```
@@ -265,6 +345,14 @@ next words in its terminal, when it ends a later turn that the agent above it st
 without saying it again, and with `--over`, which it types for itself.
 A question asked with a question tool is better: it has
 choices, and volee carries the answer back.
+
+```sh
+volee waits --back <agent>
+```
+
+is yours: it shows again what that agent seemed to wait for, after you set it aside with
+`x` or volee did because the guess was [old](interface.md#an-agent-that-waits-in-its-words).
+volee does not set that one aside by itself again. An agent may type it for itself only.
 
 Only an agent volee lists can say it: a session of Claude Code, recognised by the process that
 types the command. Codex, OpenCode and the others are refused, with the reason. Their way is
@@ -352,6 +440,26 @@ and the effort. `--cancel` lets go of a change that still waits.
 When the agent was stopped for the change and was not seen for a minute, `--cancel` says that
 it is gone: only you can, and
 [the change ends as failed](interface.md#the-settings-of-an-agent).
+
+```sh
+volee fresh <lead> [--back]
+volee note "<words>"
+```
+
+`volee fresh` gives a lead that has grown heavy a fresh conversation, with the same name,
+the same place and everything that is under it, from a summary volee builds
+([ADR 0080](../adr/0080-a-heavy-lead-is-replaced-by-a-fresh-one.md), proposed). Only you
+can ask, and only for a lead volee started in the background. It is done when the lead
+rests and nothing waits: until then `volee ls` says what holds it, and your yes is kept
+for thirty minutes. When its notes are older than your last word to it, volee asks it for
+them first, which is one more turn of that conversation; it does not when the cache of the
+lead is cold, and says so. The earlier
+conversation is stopped, never removed, and `--back` goes back to it. For a lead in a
+terminal of yours, volee only prepares the summary and says to type `/clear` there.
+
+`volee note` is for a lead, not for you: when volee asks, it keeps what you decided, in a file of volee's
+state directory that only that lead and you can read. Typed by anybody else, it is
+refused.
 
 `volee link` typed by an agent is refused too, unless it is a lead and
 the session is under no other lead.
@@ -442,6 +550,22 @@ What runs in a new worktree before its agent
 | `volee prepare stop <name>`, `give-up <name>` | Stop a preparation, or give the agent up |
 
 `agree` and `never` are refused to an agent: only you answer for a project.
+
+## Good practice
+
+```sh
+volee practice                            # what volee does by itself, and what is no longer said
+volee practice --project shop             # the same, as it holds in one project
+volee practice set propose                # for everything: look_after, propose or never
+volee practice set never --project shop   # for one project (or --mission <name>)
+volee practice set look_after --project shop --only auto_merge   # one practice set apart
+volee practice reset --project shop       # take a choice away
+volee practice give-back 1                # have an advice said again, by its number in the list
+```
+
+The same setting as the [good practice](interface.md#good-practice) tab of the settings
+([how it is chosen](configuration.md#practice)). Only you change it: the daemon refuses an
+agent that asks.
 
 ## Sound
 

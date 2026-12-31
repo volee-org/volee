@@ -79,6 +79,14 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0072](0072-an-agent-asks-what-you-think.md) | An agent can ask what you think, and go on |
 | [0073](0073-text-is-selected-from-the-keyboard-too.md) | Text is selected from the keyboard too |
 | [0074](0074-what-a-command-writes-is-shown.md) | What a command writes is shown, live |
+| [0078](0078-each-role-has-instructions-of-its-own.md) | Each role has instructions of its own |
+| [0079](0079-volee-looks-after-good-practice.md) | volee looks after good practice, and has no opinion on how somebody works |
+| [0080](0080-a-heavy-lead-is-replaced-by-a-fresh-one.md) | A lead that has grown heavy is replaced by a fresh one |
+| [0081](0081-what-the-setup-session-reads-is-enforced.md) | What the session of the guided start reads is enforced by a hook of volee |
+| [0082](0082-closed-missions-have-a-page-of-their-own.md) | Closed missions have a page of their own, History |
+| [0083](0083-an-act-reads-again-before-it-acts.md) | An act reads again before it acts |
+| [0084](0084-a-fresh-coordinator-when-a-mission-grows.md) | A mission that grows gets a fresh coordinator above its agents |
+| [0085](0085-the-work-that-is-left-is-handed-over.md) | The work that is left goes to another mission with its agent |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.

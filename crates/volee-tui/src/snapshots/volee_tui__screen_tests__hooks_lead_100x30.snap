@@ -2,29 +2,29 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: shown
 ---
- VOLEE   ◉ 1 waits for you  web-checkout                                               ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  web-checkout                                              ✓ 1 finished
  ◇ 2 without a role · L links them
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 2  to read 1  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮   ┃
-│   ◆ lead-shop          ◉ │┃   │ missions 2  workers 3                                    38% │   ┃
-│                          │┃   │ shop                                                         │   ┃
-│ ▾ MISSIONS ───────────── │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
-│   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
-│   ◆ checkout           ◉ │┃  ╭─ ◆ auth-refactor ─ ● 7 min ─╮  ┃  ╭─ ◆ checkout ──── ◉ 1 waits ─╮ ┃
-│   ▸ closed (2)           │┃  │ shop-api                    │┈┈┃┈┈│ Sell more than one thing p… │ ┃
-│                          │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │     │ 1 waits · 1 finished · …    │ ┃
-│ ▾ ON THEIR OWN ───────── │┃  ╰─────────────────────────────╯     ╰─────────────────────────────╯ ┃
-│   ● nightly-deps       ● │┃                                       ┊ ╭─ api-orders ──── ○ idle ─╮ ┃
-│   ○ try-ratatui        ○ │┃     ╭─ try-ratatui ─── ○ idle ─╮      •┈│ +212 −18 ↑3          38% │ ┃
-│                          │┃     │ Try ratatui widgets on … │      ┊ │ Builds the orders API b… │ ┃
-╰─ ? keys ─────────────────╯┃     │ main                     │      ┊ ╰──────────────────────────╯ ┃
-╭─ web-checkout ───────────╮┃     ╰──────────────────────────╯      ┊ ╭─ docs-api ── ✓ finished ─╮ ┃
-│ ◉ permission · 3 min     │┃     ╭─ nightly-deps ─── ● 1 h ─╮      •┈│ +40 −0 ↑1            38% │ ┃
-│ Waits for permission, in │┃     │ deps                     │      ┊ │ Documents the orders en… │ ┃
-│ its terminal.            │┃     │ ctx ▰▰▰▱▱▱▱▱ 38%         │      ┊ ╰──────────────────────────╯ ┃
-│ Edit:                    │┃     ╰──────────────────────────╯      ┊ ┏━ web-ch… ━ ◉ permission ━┓ ┃
-│ src/cart/CartPage.tsx    │┃                                       •┈┃ Last did: changes CartP… ┃ ┃
-│ Its hooks do not reach   │┃                                         ┃ +96 −4 ↑1            22% ┃ ┃
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 2  finished 1  / ━━━━┓
+│ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗   ┃
+│   ◆ lead-shop          ◉ │┃   ║ missions 2  workers 3                                    38% ║   ┃
+│                          │┃   ║ shop                                                         ║   ┃
+│ ▾ MISSIONS ───────────── │┃   ╚══════════════════════════════════════════════════════════════╝   ┃
+│   ▣ auth-refactor      ● │┃                                   ┃                                  ┃
+│   ▣ checkout           ◉ │┃  ┌─ ▣ auth-refactor ─ ● 7 min ─┐  ┃  ┌─ ▣ checkout ──── ◉ 1 waits ─┐ ┃
+│                          │┃  │ shop-api                    │┈┈┃┈┈│ Sell more than one thing p… │ ┃
+│ ▾ ON THEIR OWN ───────── │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │     │ 1 waits · 1 finished · …    │ ┃
+│   ● nightly-deps       ● │┃  └─────────────────────────────┘     └─────────────────────────────┘ ┃
+│   ○ try-ratatui        ○ │┃                                       ┊ ╭─ api-orders ──── ○ idle ─╮ ┃
+│                          │┃                                       •┈│ +212 −18 ↑3          38% │ ┃
+│                          │┃     On their own ───────────────      ┊ │ Builds the orders API b… │ ┃
+╰─ ? keys ─────────────────╯┃     ╭╌ try-ratatui ╌╌╌ ○ idle ╌╮      ┊ ╰──────────────────────────╯ ┃
+╭─ web-checkout ───────────╮┃     ╎ Try ratatui widgets on … ╎      ┊ ╭─ docs-api ── ✓ finished ─╮ ┃
+│ ◉ permission · 3 min     │┃     ╎ main                     ╎      •┈│ +40 −0 ↑1            38% │ ┃
+│ Waits for permission, in │┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯      ┊ │ Documents the orders en… │ ┃
+│ its terminal.            │┃     ╭╌ nightly-deps ╌╌╌ ● 1 h ╌╮      ┊ ╰──────────────────────────╯ ┃
+│ Edit:                    │┃     ╎ deps                     ╎      ┊ ┏━ web-ch… ━ ◉ permission ━┓ ┃
+│ src/cart/CartPage.tsx    │┃     ╎ ctx ▰▰▰▱▱▱▱▱ 38%         ╎      •┈┃ Last did: changes CartP… ┃ ┃
+│ Its hooks do not reach   │┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯        ┃ +96 −4 ↑1            22% ┃ ┃
 │ volee: they post to port │┃                                         ┗━ + zoom · M answer ━━━━━━┛ ┃
 │ 52116, the daemon        │┃                                                                      ┃
 │ listens on 52200.        │┃                                                                      ┃

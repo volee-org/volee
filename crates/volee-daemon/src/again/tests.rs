@@ -348,6 +348,47 @@ fn a_worker_git_says_nothing_of_is_asked() {
     assert!(matches!(row.hold, Some(Hold::Ask(_))), "{row:?}");
 }
 
+/// What git said last is not what there is now: it stays in sight, and "all" leaves it.
+#[test]
+fn a_worker_whose_repository_is_silent_is_never_taken_for_merged_nor_for_done() {
+    let mut world = World::new();
+    std::fs::create_dir(world.dir.path().join(".git")).unwrap();
+    let silence = volee_proto::reread::GitSilence {
+        repo: "shop".to_owned(),
+        known: true,
+        ..Default::default()
+    };
+    for merged in [true, false] {
+        world.agents = vec![UiAgent {
+            changes: Some(Changes {
+                merged,
+                ..Changes::default()
+            }),
+            git_silence: Some(silence.clone()),
+            ..world.agent("s-api", false)
+        }];
+        let rows = world.rows();
+        assert_eq!(rows.len(), 1, "merged: {merged}");
+        assert!(matches!(rows[0].0.hold, Some(Hold::Ask(_))), "{rows:?}");
+    }
+}
+
+#[test]
+fn one_that_is_not_started_again_says_why() {
+    let world = World::new();
+    let runs = world.agent("s-api", true);
+    assert_eq!(not_startable(Some(&runs)), "it runs already");
+    let unread = UiAgent {
+        unread: true,
+        ..world.agent("s-api", false)
+    };
+    let why = not_startable(Some(&unread));
+    assert!(why.contains("git is still read") && why.contains("try again"));
+    let over = world.agent("s-api", false);
+    assert_eq!(not_startable(Some(&over)), "it has nothing left to do");
+    assert_eq!(not_startable(None), "it has nothing left to do");
+}
+
 #[test]
 fn only_the_person_starts_one_again() {
     assert!(person_only(&Caller::Person).is_ok());

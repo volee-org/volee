@@ -57,23 +57,40 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         questions::AnswerFeedback::NAME => ToItsEnd("what the person thinks"),
         waits::WaitsDeclare::NAME => ToItsEnd("a wait for the person"),
         waits::WaitsSetAside::NAME => ToItsEnd("setting a wait aside"),
+        waits::WaitsBringBack::NAME => ToItsEnd("bringing a wait back"),
         // Missions, roles and launches.
         work::MissionDone::NAME => ToItsEnd("the end of an action"),
         work::MissionFix::NAME => ToItsEnd("a fix"),
         work::MissionAct::NAME => ToItsEnd("a change of a mission"),
         work::MissionRename::NAME => ToItsEnd("another name for a mission"),
+        volee_proto::grow::MissionGrow::NAME => ToItsEnd("a coordinator above a mission"),
+        volee_proto::grow::MissionGrowBack::NAME => ToItsEnd("taking a coordinator back"),
+        volee_proto::hand::MissionHandOver::NAME => ToItsEnd("handing an agent over"),
         trees::MissionDeliver::NAME => ToItsEnd("a delivery"),
         trees::MissionRelease::NAME => ToItsEnd("the release of a worker"),
         roles::RolesLink::NAME => ToItsEnd("a role"),
         notice::RolesTell::NAME => ToItsEnd("telling an agent its role"),
+        notice::RolesInstruct::NAME => ToItsEnd("the text of a role"),
         RecordsPut::NAME | RecordsClose::NAME | LaunchStarts::NAME => ToItsEnd("a launch"),
         RecordsCloseMission::NAME => ToItsEnd("closing a mission"),
         RecordsEnding::NAME => ToItsEnd("ending an agent"),
+        volee_proto::report::ReportsSendNow::NAME => ToItsEnd("sending held reports now"),
         AgainDone::NAME => ToItsEnd("an agent started again"),
         tune::TuneAsk::NAME => ToItsEnd("a change of the settings of an agent"),
         tune::TuneCancel::NAME => ToItsEnd("letting a change of settings go"),
+        volee_proto::fresh::FreshReplace::NAME => ToItsEnd("a fresh conversation for a lead"),
+        volee_proto::fresh::FreshBack::NAME => ToItsEnd("the way back of a fresh lead"),
+        volee_proto::fresh::FreshNote::NAME => ToItsEnd("a note of a lead"),
         // The disk and the settings.
         settings::SettingsSet::NAME => ToItsEnd("a setting"),
+        volee_proto::practice::PracticeSet::NAME
+        | volee_proto::practice::PracticeAsked::NAME
+        | volee_proto::practice::PracticeGiveBack::NAME
+        | volee_proto::practice::PracticeAnswer::NAME
+        | volee_proto::share::ShareLetGo::NAME
+        | volee_proto::practice::PracticeNotNow::NAME => {
+            ToItsEnd("what volee does of good practice")
+        }
         act::WorktreesTidy::NAME => ToItsEnd("tidying a worktree"),
         act::WorktreesSetAside::NAME => ToItsEnd("setting a work aside"),
         disk::DiskClean::NAME => ToItsEnd("making room on the disk"),
@@ -105,6 +122,8 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         | act::EditorCommand::NAME
         | act::UiSettings::NAME
         | settings::SettingsList::NAME
+        | volee_proto::practice::PracticeStance::NAME
+        | volee_proto::practice::PracticeRead::NAME
         | tune::TuneRead::NAME
         | act::JournalList::NAME
         | act::WorktreesList::NAME
@@ -115,10 +134,16 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         | prepare::PrepareLook::NAME
         | prepare::PrepareState::NAME
         | disk::DiskRead::NAME => WithItsClient,
+        // What a closed mission was, read when the person opens its line in History.
+        volee_proto::history::MissionPast::NAME => WithItsClient,
         // A reading for the person only, in an interface that is open
         // (`ui::conversation::may_read`): an agent is refused, whatever it says it is, and
         // so is a command.
         conversation::ConversationTail::NAME => WithItsClient,
+        // What a command writes, read the same way and for the same callers (ADR 0074).
+        volee_proto::output::LaunchedOutput::NAME | volee_proto::output::LaunchedTails::NAME => {
+            WithItsClient
+        }
         _ => return None,
     })
 }
@@ -394,5 +419,24 @@ mod tests {
         assert!(!ok && said.ends_with("NOT done: refused"), "{said}");
         assert!(ended("a role", &Ok(Value::Null)).0);
         assert_eq!(fate_of("no.such"), None);
+        // A method with no fate is answered "unknown method" before the dispatch.
+        for method in [
+            volee_proto::practice::PracticeSet::NAME,
+            volee_proto::practice::PracticeAsked::NAME,
+            volee_proto::practice::PracticeGiveBack::NAME,
+            volee_proto::practice::PracticeNotNow::NAME,
+            volee_proto::practice::PracticeStance::NAME,
+            volee_proto::practice::PracticeAnswer::NAME,
+            volee_proto::share::ShareLetGo::NAME,
+            volee_proto::practice::PracticeRead::NAME,
+            volee_proto::grow::MissionGrow::NAME,
+            volee_proto::grow::MissionGrowBack::NAME,
+            volee_proto::hand::MissionHandOver::NAME,
+            volee_proto::history::MissionPast::NAME,
+            volee_proto::output::LaunchedOutput::NAME,
+            volee_proto::output::LaunchedTails::NAME,
+        ] {
+            assert!(fate_of(method).is_some(), "{method}");
+        }
     }
 }

@@ -1194,14 +1194,14 @@ mod tests {
     fn what_is_merged_is_not_to_read() {
         let mut flock = small_flock();
         let scene = Scene::new(80, 24, flock.clone()).expect("a tree");
-        assert!(line(&scene).counts.iter().any(|(s, _)| s == "1 to read"));
+        assert!(line(&scene).counts.iter().any(|(s, _)| s == "1 finished"));
         flock.missions[0].workers[1].member.state = State::Published;
         let scene = Scene::new(80, 24, flock).expect("a tree");
         assert!(
             !line(&scene)
                 .counts
                 .iter()
-                .any(|(s, _)| s.contains("to read"))
+                .any(|(s, _)| s.contains("finished"))
         );
     }
 

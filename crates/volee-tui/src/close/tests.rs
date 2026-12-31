@@ -241,6 +241,42 @@ fn an_agent_volee_cannot_place_is_not_touched_and_its_worktree_stays() {
     assert_eq!(found.under_lead, ["w1"]);
 }
 
+/// An agent that was handed over to another mission while it sits in the
+/// folder of this one (ADR 0085): closing this mission stops nobody of the
+/// other one, so its folder and its branch stay, and the plan says who is in it.
+#[test]
+fn the_folder_of_the_mission_stays_while_an_agent_of_another_mission_is_in_it() {
+    let mut coordinator = agent("c1", "boss", Place::Mission, "/r");
+    coordinator.finished = true;
+    let mut handed = agent("w1", "web", Place::Worker, "/r/.wt/m");
+    handed.mission = Some("n".to_owned());
+    let mut folder = row("/r/.wt/m", "mission/m");
+    folder.mission = Some("m".to_owned());
+    folder.agents = vec!["web".to_owned()];
+    folder.kept_because = Some("web is in it".to_owned());
+    let found = plan(
+        &snapshot(vec![coordinator, handed]),
+        "m",
+        None,
+        &[main_row(), folder.clone()],
+        &|a| pane(&a.session_id),
+    )
+    .unwrap();
+    let stopped: Vec<_> = found.stop.iter().map(|s| s.session.as_str()).collect();
+    assert_eq!(stopped, ["c1"]);
+    let why: Vec<_> = found.kept.iter().map(|n| n.why.as_str()).collect();
+    assert_eq!(why, ["web is in it"]);
+    assert!(found.tidy.is_empty());
+    // Once it left the folder, the same plan removes it.
+    folder.agents.clear();
+    folder.kept_because = None;
+    let rows = [main_row(), folder];
+    let gone = snapshot(vec![agent("c1", "boss", Place::Mission, "/r")]);
+    let found = plan(&gone, "m", None, &rows, &|a| pane(&a.session_id)).unwrap();
+    assert!(found.kept.is_empty());
+    assert_eq!(found.tidy.len(), 1);
+}
+
 #[test]
 fn a_session_that_ended_since_the_snapshot_is_simply_gone() {
     let worker = agent("w1", "api", Place::Worker, "/r/.wt/api");
@@ -1840,4 +1876,219 @@ fn a_close_waits_for_the_word_of_the_daemon_and_takes_no_silence_for_a_yes() {
     assert!(late.contains("api went back to work"), "{late}");
     let silent = close(None, Duration::from_millis(200));
     assert!(silent.contains("did not answer in time"), "{silent}");
+}
+
+/// Two workers of `m` that rest, to stop.
+fn two_to_stop(dir: &Path) -> Plan {
+    let stop = |name: &str, session: &str| Stop {
+        name: name.to_owned(),
+        session: session.to_owned(),
+        cwd: dir.to_owned(),
+        target: Target::Background {
+            id: format!("id-{session}"),
+            pid: None,
+        },
+    };
+    Plan {
+        mission: "m".to_owned(),
+        stop: vec![stop("api", "w1"), stop("web", "w2")],
+        ..Plan::default()
+    }
+}
+
+fn resting(session: &str, name: &str) -> UiAgent {
+    let mut one = agent(session, name, Place::Worker, "/r/.wt/x");
+    one.state = Some(AgentState::Idle);
+    one
+}
+
+const OVER: Closing = Closing {
+    summary: String::new(),
+    by: None,
+    frozen: false,
+    undone: Vec::new(),
+    finished: Some(finished::Asked {
+        stops: true,
+        quiet_since: None,
+    }),
+};
+
+/// The plan took a while, and the person wrote to a worker meanwhile: the
+/// snapshot the close was planned on did not have that message.
+#[test]
+fn a_message_written_while_the_plan_was_read_stops_nobody() {
+    use volee_proto::letters::{Letter, LetterState};
+    let dir = tempfile::tempdir().unwrap();
+    let letter = Letter {
+        id: 7,
+        session_id: "w2".to_owned(),
+        state: LetterState::Waiting,
+        ..Letter::default()
+    };
+    fake_daemon(&dir.path().join("d.sock"), move |method, params| {
+        Some(match method {
+            "ui.subscribe" => {
+                let mut written = resting("w2", "web");
+                written.letter = Some(letter.clone());
+                Ok(serde_json::to_value(snapshot(vec![resting("w1", "api"), written])).unwrap())
+            }
+            "letters.list" if params["session_id"] == "w2" => Ok(json!([letter.clone()])),
+            "letters.list" => Ok(json!([])),
+            _ => Ok(json!({})),
+        })
+    });
+    let said = std::sync::Mutex::new(Vec::new());
+    let say = |line: &str| said.lock().unwrap().push(line.to_owned());
+    let why = run(&two_to_stop(dir.path()), &OVER, &reach_of(dir.path()), &say).unwrap_err();
+    assert!(why.contains("web has a message"), "{why}");
+    assert!(why.starts_with("Not closed, nothing changed"), "{why}");
+    assert!(said.lock().unwrap().is_empty(), "nobody was touched");
+}
+
+/// A message that is older than the newest one, and still waits, is unread too:
+/// the card of the agent shows only the newest.
+#[test]
+fn an_older_message_that_still_waits_stops_nobody() {
+    use volee_proto::letters::{Letter, LetterState};
+    let dir = tempfile::tempdir().unwrap();
+    let letter = |id: i64, state: LetterState| Letter {
+        id,
+        session_id: "w1".to_owned(),
+        state,
+        ..Letter::default()
+    };
+    fake_daemon(&dir.path().join("d.sock"), move |method, params| {
+        Some(match method {
+            "ui.subscribe" => {
+                let mut read = resting("w1", "api");
+                read.letter = Some(letter(9, LetterState::Arrived));
+                Ok(serde_json::to_value(snapshot(vec![read, resting("w2", "web")])).unwrap())
+            }
+            "letters.list" if params["session_id"] == "w1" => Ok(json!([
+                letter(9, LetterState::Arrived),
+                letter(8, LetterState::Waiting)
+            ])),
+            "letters.list" => Ok(json!([])),
+            _ => Ok(json!({})),
+        })
+    });
+    let said = std::sync::Mutex::new(Vec::new());
+    let say = |line: &str| said.lock().unwrap().push(line.to_owned());
+    let why = run(&two_to_stop(dir.path()), &OVER, &reach_of(dir.path()), &say).unwrap_err();
+    assert!(why.contains("api has a message"), "{why}");
+    assert!(said.lock().unwrap().is_empty(), "nobody was touched");
+}
+
+/// The first agent could not be stopped: the second is left alone, and the
+/// mission is not closed. A close by hand goes on with the others.
+#[test]
+fn a_late_refusal_of_one_stops_nobody_more_and_refuses_the_whole() {
+    let dir = tempfile::tempdir().unwrap();
+    let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = std::sync::Arc::clone(&asked);
+    fake_daemon(&dir.path().join("d.sock"), move |method, _| {
+        seen.lock().unwrap().push(method.to_owned());
+        Some(match method {
+            "ui.subscribe" => {
+                Ok(
+                    serde_json::to_value(snapshot(vec![
+                        resting("w1", "api"),
+                        resting("w2", "web"),
+                    ]))
+                    .unwrap(),
+                )
+            }
+            "letters.list" => Ok(json!([])),
+            _ => Ok(json!({})),
+        })
+    });
+    let said = std::sync::Mutex::new(Vec::new());
+    let say = |line: &str| said.lock().unwrap().push(line.to_owned());
+    // Claude Code does not answer (`/usr/bin/false`): the first cannot be found again.
+    let why = run(&two_to_stop(dir.path()), &OVER, &reach_of(dir.path()), &say).unwrap_err();
+    let said = said.lock().unwrap().join("\n");
+    assert!(said.contains("Not stopped: api"), "{said}");
+    assert!(!said.contains("web:"), "the second was not tried: {said}");
+    assert!(why.contains("api"), "{why}");
+    assert!(why.contains("Nobody else was stopped"), "{why}");
+    let asked = asked.lock().unwrap();
+    assert!(
+        !asked.iter().any(|m| m == "records.close_mission"),
+        "{asked:?}"
+    );
+    assert!(!asked.iter().any(|m| m == "worktrees.tidy"), "{asked:?}");
+}
+
+/// The person writes to the second agent after the first was stopped: the read
+/// before EACH stop is what sees it. The daemon says "both rest" until the first
+/// is stopped, and "the second has a message" from then on.
+#[cfg(unix)]
+#[test]
+fn a_message_written_between_two_stops_keeps_the_second_agent() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use volee_proto::letters::{Letter, LetterState};
+    let dir = tempfile::tempdir().unwrap();
+    // A Claude Code that lists both at rest, and writes down who it stops.
+    let claude = dir.path().join("claude");
+    let stopped = dir.path().join("stopped");
+    let script = format!(
+        "#!/bin/sh\nif [ \"$1\" = agents ]; then\n  echo '[{{\"sessionId\":\"w1\",\"id\":\"id-w1\",\
+         \"status\":\"idle\"}},{{\"sessionId\":\"w2\",\"id\":\"id-w2\",\"status\":\"idle\"}}]'\n\
+         else\n  echo \"$2\" >> '{}'\nfi\n",
+        stopped.display()
+    );
+    fs::write(&claude, script).unwrap();
+    fs::set_permissions(&claude, fs::Permissions::from_mode(0o755)).unwrap();
+    let letter = Letter {
+        id: 7,
+        session_id: "w2".to_owned(),
+        state: LetterState::Waiting,
+        ..Letter::default()
+    };
+    let reads = std::sync::Arc::new(AtomicUsize::new(0));
+    let (count, asked) = (
+        std::sync::Arc::clone(&reads),
+        std::sync::Arc::new(std::sync::Mutex::new(Vec::new())),
+    );
+    let seen = std::sync::Arc::clone(&asked);
+    let after = stopped.clone();
+    fake_daemon(&dir.path().join("d.sock"), move |method, _| {
+        seen.lock().unwrap().push(method.to_owned());
+        Some(match method {
+            "ui.subscribe" => {
+                let mut second = resting("w2", "web");
+                count.fetch_add(1, Ordering::SeqCst);
+                // Written once the first agent is stopped, and not before.
+                if after.exists() {
+                    second.letter = Some(letter.clone());
+                }
+                Ok(serde_json::to_value(snapshot(vec![resting("w1", "api"), second])).unwrap())
+            }
+            "letters.list" => Ok(json!([])),
+            _ => Ok(json!({})),
+        })
+    });
+    let mut reach = reach_of(dir.path());
+    reach.claude = claude.display().to_string();
+    let said = std::sync::Mutex::new(Vec::new());
+    let say = |line: &str| said.lock().unwrap().push(line.to_owned());
+    let why = run(&two_to_stop(dir.path()), &OVER, &reach, &say).unwrap_err();
+    let said = said.lock().unwrap().join("\n");
+    assert!(reads.load(Ordering::SeqCst) >= 3, "{said}");
+    // The first was stopped; the second, written to meanwhile, was not.
+    assert_eq!(
+        fs::read_to_string(&stopped).unwrap().trim(),
+        "id-w1",
+        "{said}"
+    );
+    assert!(said.contains("Stopped api."), "{said}");
+    assert!(said.contains("Not stopped: web has a message"), "{said}");
+    assert!(why.contains("web has a message"), "{why}");
+    let asked = asked.lock().unwrap();
+    assert!(
+        !asked.iter().any(|m| m == "records.close_mission"),
+        "{asked:?}"
+    );
+    assert!(!asked.iter().any(|m| m == "worktrees.tidy"), "{asked:?}");
 }

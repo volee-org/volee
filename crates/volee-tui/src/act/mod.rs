@@ -7,6 +7,7 @@ mod again;
 pub(crate) mod builds;
 pub(crate) mod diff;
 pub(crate) mod draw;
+mod history;
 mod journal;
 pub(crate) mod lists;
 pub(crate) mod over;
@@ -88,8 +89,14 @@ pub enum Call {
     Risk(String, Option<String>),
     /// The journal.
     Journal,
+    /// All that was kept of a closed mission: its name, and when it was closed.
+    Past(String, i64),
     /// The last messages between agents.
     Between(u32),
+    /// The last lines of several of them, for the zoom.
+    Tails(volee_proto::output::TailsParams),
+    /// What a command an agent launched writes, since the last reading.
+    Output(volee_proto::output::OutputParams),
     /// One message between agents, by its id.
     Message(String),
     /// What happened since a moment, for the film of the birds.
@@ -110,10 +117,15 @@ pub enum Call {
     Tune(Box<volee_proto::tune::AskParams>),
     /// Let go of the change that waits for it.
     TuneCancel(String),
+    /// Give a heavy lead a fresh conversation, or (`true`) send it back to its
+    /// earlier one (ADR 0080).
+    Fresh(String, bool),
     /// Record the role of a session.
-    Link(String, volee_proto::roles::Role),
+    Link(String, volee_proto::roles::Role, Option<String>),
     /// Tell a session the role that waits for it, now.
     TellRole(String),
+    /// Send now the reports volee holds for a session.
+    SendReports(String),
     /// The session does not wait for the person: the wait that began then.
     NotWaiting(String, i64),
     /// Write to a session: the words, and the key of this message.
@@ -165,6 +177,8 @@ pub enum Reply {
     },
     /// A setting was changed, or why it was not.
     Setting(Acted),
+    /// What volee does of good practice was changed, or why it was not.
+    Practice(Acted),
     /// What came of preparing a worktree, or of reading what prepares it.
     Prepare(Result<crate::prepare::Said, String>),
     /// The settings of an agent, or why they are not read.
@@ -183,8 +197,15 @@ pub enum Reply {
     Review(String, ReviewView),
     /// The journal.
     Journal(Vec<JournalLine>),
+    /// All that was kept of the closed mission of this name, closed then, or
+    /// why it is not read.
+    Past(String, i64, Result<volee_proto::history::Closed, String>),
     /// The messages between agents, or why there are none.
     Between(Result<crate::talk::Page, String>),
+    /// The last lines of what runs, or why they are not read.
+    Tails(Result<volee_proto::output::Tails, String>),
+    /// What a command writes: the session, its id, and what was read or why not.
+    Output(String, String, Result<volee_proto::output::Output, String>),
     /// The message of this id, alone on its page, or why it is not read.
     Message(String, Result<crate::talk::Page, String>),
     /// The film of the birds, or why there is none.
@@ -374,6 +395,15 @@ impl Act {
     }
 }
 
+/// The missions closed just now, kept behind one pointer, and whether the
+/// worktrees were asked for since their close was over: only that read says
+/// what they left.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct ClosedNow {
+    pub(crate) names: Vec<String>,
+    pub(crate) asked: bool,
+}
+
 /// The state of stage 3.
 #[derive(Clone, Debug, Default)]
 // Independent facts of the screen.
@@ -407,6 +437,8 @@ pub struct Act {
     /// When it was last read again for that.
     pub(crate) work_read_at: i64,
     pub(crate) journal: Vec<JournalLine>,
+    /// All that was kept of the closed mission that is open in History.
+    pub(crate) past: Option<(history::Key, Result<volee_proto::history::Closed, String>)>,
     pub(crate) worktrees: WorktreeList,
     pub(crate) worktrees_read: bool,
     /// The projects window's rows.
@@ -419,6 +451,10 @@ pub struct Act {
     /// since that read was asked.
     reading: bool,
     again: bool,
+    /// The missions closed just now: what each left is said once the worktrees
+    /// were read after its close, never before. Boxed: the application is at
+    /// the size the lint of large arrays allows.
+    pub(crate) closed_now: Option<Box<ClosedNow>>,
     /// The groups of worktrees the person folded or unfolded.
     pub(crate) folds: BTreeMap<trees::Group, bool>,
     /// The worktrees `C` removes, until the last one is judged.
@@ -1298,6 +1334,10 @@ impl App {
             }
             return Some(None);
         }
+        // What the agent launched, as in output: `R` is kept for the risk and a review.
+        if c == 'O' {
+            return Some(self.open_output(None));
+        }
         let what = match c {
             'y' | 'a' | 't' => Do::Answer,
             'd' => Do::Diff,
@@ -1845,7 +1885,10 @@ impl App {
         if self.drawn(Drawer::Worktrees) {
             return self.read_worktrees();
         }
-        None
+        // A close made here is over: what it left can be read now.
+        (self.asks_what_was_left())
+            .then(|| self.read_worktrees())
+            .flatten()
     }
 
     /// What the daemon answered.
@@ -1854,6 +1897,7 @@ impl App {
         match reply {
             Reply::Acted { title, acted } => return self.acted(title, &acted, None),
             Reply::Setting(said) => return self.setting_said(&said),
+            Reply::Practice(said) => self.practice_said(&said),
             Reply::Aside(aside) => self.aside_read(aside),
             Reply::Prepare(said) => self.prepare_said(said),
             Reply::Tuning(session, read) => self.tuning_read(&session, read),
@@ -1904,12 +1948,15 @@ impl App {
                 }
             }
             Reply::Between(read) => self.talked(read),
+            Reply::Tails(read) => self.tails_read(read),
+            Reply::Output(session, id, read) => self.output_read(&session, &id, read),
             Reply::Message(id, read) => self.message_read(&id, read),
             Reply::Film(read) => self.filmed(read),
             Reply::Journal(entries) => {
                 self.act.journal = entries;
                 self.settle_entry();
             }
+            Reply::Past(name, closed_at, read) => self.act.past = Some(((name, closed_at), read)),
             Reply::Worktrees(mut list) => {
                 self.act.reading = list.reading;
                 if let Some(path) = &self.act.removed {
@@ -1928,8 +1975,14 @@ impl App {
                 if list_reads {
                     return None;
                 }
-                if std::mem::take(&mut self.act.again) && self.drawn(Drawer::Worktrees) {
+                // A read asked before a close says nothing of what that close left.
+                let waited = self.act.closed_now.as_ref().is_some_and(|now| now.asked);
+                if std::mem::take(&mut self.act.again) && (waited || self.drawn(Drawer::Worktrees))
+                {
                     return self.read_worktrees();
+                }
+                if waited {
+                    self.say_what_was_left();
                 }
                 return self.weigh();
             }
@@ -1955,6 +2008,11 @@ impl App {
                 self.act.reading = false;
                 self.act.weighing = false;
                 self.act.again = false;
+                // The read for what a closed mission left may be what failed: the
+                // next picture asks again.
+                if let Some(waiting) = self.act.closed_now.as_deref_mut() {
+                    waiting.asked = false;
+                }
                 // What was removed before that is said too.
                 let mut why = why.clone();
                 for done in [self.tidied_all(), self.cleaned_all()] {
@@ -1974,6 +2032,8 @@ impl App {
         self.leave_find();
         match self.drawer()? {
             Drawer::Journal => Some(Effect::Call(Call::Journal)),
+            // The snapshot has its lines.
+            Drawer::History => None,
             Drawer::Worktrees => self.read_worktrees(),
             Drawer::Messages => {
                 self.talk.on = false;
@@ -2047,6 +2107,8 @@ impl App {
             .map(|_| 250)
             .or_else(|| self.asks_move().then_some(1000))
             .or_else(|| self.read_waits().then_some(reading))
+            .or_else(|| self.output_wakes())
+            .or_else(|| self.tails_wake())
             .or_else(|| self.act.work_moved.then_some(1000))
             .into_iter()
             .chain(self.inbox_pace())

@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/asks/tests.rs
 expression: shown
 ---
- VOLEE   ◉ 2 wait for you  api-orders 12 min   web-checkout 3 min                 ✓ 1 to read   2 at work · 2 missions
+ VOLEE   ◉ 2 wait for you  api-orders 12 min   web-checkout 3 min                ✓ 1 finished   2 at work · 2 missions
  ◇ ╔═ ◉ 2 wait  lead-shop  ·  lead  ·  repo shop ═══════════════════════════════════════════════════════════════════╗
 ╭─ ║                                                                                                                ║━━┓
 │ ▾║                                                                                                                ║  ┃
@@ -12,12 +12,12 @@ expression: shown
 │  ║               ╭────────────────────────────────────────────────────────────────────────────────╮               ║  ┃
 │  ║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
 │  ║ ╔═ What web-checkout asks you ═══════════════════════════════════════════════════════════════════════════════╗ ║  ┃
-│ ▾║ ║                                                                                                            ║ ║╮ ┃
+│ ▾║ ║                                                                                                            ║ ║┐ ┃
 │  ║ ║   ◉   ◉ web-checkout                                                                               n next  ║ ║│ ┃
 │  ║ ║                                                                                                            ║ ║│ ┃
 │  ║ ║     O>     web-checkout · worker of checkout                                                               ║ ║│ ┃
 │  ║ ║     WC     ◉ asks you a question · 1 min                                                                   ║ ║│ ┃
-│  ║ ║            its terminal asks too: the first answer wins                                                    ║ ║╯ ┃
+│  ║ ║            its terminal asks too: the first answer wins                                                    ║ ║┘ ┃
 │  ║ ║                                                                                                            ║ ║╮ ┃
 │  ║ ║  Which color?                                                                                              ║ ║│ ┃
 │  ║ ║                                                                                                            ║ ║│ ┃

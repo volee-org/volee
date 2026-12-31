@@ -17,11 +17,13 @@ use serde::{Deserialize, Serialize};
 pub mod chosen;
 pub mod hook_port;
 pub mod locate;
+pub mod practice;
 mod repos;
 pub mod settings;
 
 pub use repos::{
-    Added, REPOS_FILE, read_added, repo_name, repos_file, starting_config, with_tilde, write_added,
+    Added, REPOS_FILE, is_check, read_added, repo_name, repos_file, starting_config, with_tilde,
+    write_added, write_check,
 };
 
 /// A commented example configuration, also written by `volee config init`.
@@ -133,12 +135,18 @@ pub struct Config {
     /// What the agent above another hears when it finishes, fails or asks
     /// (ADR 0030).
     pub reports: Reports,
+    /// What volee does of good practice by itself (ADR 0079): what this file
+    /// says of it, as it says it.
+    pub practice: practice::Lines,
     /// How long hook events are kept (ADR 0043).
     pub history: History,
     /// How a new worktree is prepared before its agent (ADR 0053).
     pub prepare: Prepare,
     /// When the interface says that a disk is nearly full.
     pub disk: Disk,
+    /// The machine agents share: from how many whole test runs the next action
+    /// of a mission waits, and who goes first (ADR 0079, 5.16).
+    pub share: Share,
     /// What the person lets their lead do for them (ADR 0031).
     pub lead: Lead,
     /// The person's editors, the first one first. When empty, the editors of
@@ -404,6 +412,40 @@ impl Default for Disk {
     }
 }
 
+/// The machine agents share (ADR 0079, 5.16). It is read only where the
+/// practice `share_machine` holds something.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Share {
+    /// From how many whole test runs seen at once the next action of a mission
+    /// waits; 0 holds nothing.
+    pub at_once: u32,
+    /// Who goes first when a run ends.
+    pub first: First,
+}
+
+impl Default for Share {
+    fn default() -> Self {
+        Self {
+            at_once: 2,
+            first: First::Nobody,
+        }
+    }
+}
+
+/// Who goes first among the next actions that wait.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum First {
+    /// Nobody: all of them go on together.
+    #[default]
+    Nobody,
+    /// The person says who, with a key.
+    ByHand,
+    /// The mission with the fewest actions left.
+    Nearest,
+}
+
 /// What the person lets a lead do in their place (ADR 0031). Nothing, unless
 /// they say so.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -664,6 +706,12 @@ pub struct Repo {
     /// tag is one.
     #[serde(default)]
     pub versions: Option<bool>,
+    /// The command that says whether the work passes, run from the root of a
+    /// worktree (ADR 0079, 5.4). volee never runs it: it sees an agent run
+    /// it. The one declared with `volee repos check` wins
+    /// ([`Config::check_of`]).
+    #[serde(default)]
+    pub check: Option<String>,
 }
 
 /// How a pull request is merged into its base branch.
@@ -814,6 +862,7 @@ impl Config {
                 base: None,
                 merge: None,
                 versions: None,
+                check: None,
             };
             self.repos.insert(name.clone(), repo);
             self.added.insert(name);
@@ -882,6 +931,11 @@ impl Config {
             if !is_valid_name(name) {
                 return Err(invalid(format!(
                     "repository name \"{name}\" must use only letters, digits, `-`, `_` and `.`"
+                )));
+            }
+            if repo.check.as_deref().is_some_and(|check| !is_check(check)) {
+                return Err(invalid(format!(
+                    "repos.{name}.check must be one command, on one line"
                 )));
             }
             repo.path = expand(&repo.path, home);
@@ -965,6 +1019,20 @@ impl Config {
     /// repositories as they are now.
     pub fn current_name_at(&self, path: &Path) -> Option<String> {
         repo_at(&self.current_repos(), path).map(|(name, _)| name.to_owned())
+    }
+
+    /// The name of the repository whose main checkout is `path`, and the
+    /// check command the person declared for it, as things are now: the one
+    /// of `volee repos check` (in `repos.json`), else `repos.<name>.check`.
+    pub fn check_of(&self, path: &Path) -> Option<(String, Option<String>)> {
+        let repos = self.current_repos();
+        let (name, repo) = repo_at(&repos, path)?;
+        let chosen = self
+            .repos_source
+            .as_ref()
+            .and_then(|(file, home)| read_added(file, home).ok())
+            .and_then(|mut added| added.checks.remove(name));
+        Some((name.to_owned(), chosen.or_else(|| repo.check.clone())))
     }
 
     /// `repos.<name>.base` of the repository whose main checkout is `path`.
@@ -1448,6 +1516,41 @@ mod tests {
                 .to_string();
             assert!(error.contains("unknown field"), "{old}: {error}");
         }
+    }
+
+    #[test]
+    fn a_repository_may_declare_its_check_and_the_one_chosen_in_volee_wins() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("config.lua");
+        std::fs::write(
+            &file,
+            "return { repos = { a = { path = '/srv/a', check = 'just check' }, \
+             b = { path = '/srv/b' } } }",
+        )
+        .unwrap();
+        let config = Config::load(&file, Path::new("/home/ada")).unwrap();
+        let of = |path: &str| config.check_of(Path::new(path));
+        assert_eq!(
+            of("/srv/a"),
+            Some(("a".to_owned(), Some("just check".to_owned())))
+        );
+        assert_eq!(of("/srv/b"), Some(("b".to_owned(), None)));
+        assert_eq!(of("/srv/c"), None);
+        // Chosen in volee: it wins, at once, and taken back it gives the line back.
+        write_check(&repos_file(&file), "a", Some("make test")).unwrap();
+        write_check(&repos_file(&file), "b", Some("npm test")).unwrap();
+        assert_eq!(of("/srv/a").unwrap().1.as_deref(), Some("make test"));
+        assert_eq!(of("/srv/b").unwrap().1.as_deref(), Some("npm test"));
+        write_check(&repos_file(&file), "a", None).unwrap();
+        assert_eq!(of("/srv/a").unwrap().1.as_deref(), Some("just check"));
+        assert!(
+            Config::parse(
+                "return { repos = { a = { path = '/srv/a', check = '' } } }",
+                &file,
+                Path::new("/home/ada")
+            )
+            .is_err()
+        );
     }
 
     #[test]

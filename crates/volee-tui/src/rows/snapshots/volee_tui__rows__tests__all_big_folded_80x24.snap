@@ -2,12 +2,12 @@
 source: crates/volee-tui/src/rows/tests.rs
 expression: "screen(&mut app, width, height)"
 ---
- VOLEE   ✓ 3 to read
+ VOLEE   ✓ 3 finished
  ◇ 2 without a role · L links them
-┏ Tree  List  v ━ all 15  waits for you 0  at work 7  to read 3  repo…  / ━━━━━┓
+┏ Tree  List  v ━ all 15  waits for you 0  at work 7  finished 3  repo…  / ━━━━┓
 ┃   NAME                      STATE          SINCE   WHAT IT DOES              ┃
 ┃ ▾ ◆ lead-shop               ● working      12 min  missions 3  workers 9     ┃
-┃ ├─▾ ◆ mission-mobile        ● 2 at work            Coordinates mobile        ┃
+┃ ├─▾ ▣ mission-mobile        ● 2 at work            Coordinates mobile        ┃
 ┃ │ ├─▾ push-notices          ✓ finished     6 min   Builds the push-notices … ┃
 ┃ │ │ ├── reads part 0 of pu… ◇ runs         2 min   reads part 0 of push-not… ┃
 ┃ │ │ ╰── reads part 2 of pu… ◇ runs         4 min   reads part 2 of push-not… ┃
@@ -17,8 +17,8 @@ expression: "screen(&mut app, width, height)"
 ┃ │   ├── reads part 0 of of… ◇ runs         2 min   reads part 0 of offline-… ┃
 ┃ │   ├── reads part 2 of of… ◇ runs         4 min   reads part 2 of offline-… ┃
 ┃ │   ╰── reads part 4 of of… ◇ runs         6 min   reads part 4 of offline-… ┃
-┃▌├─▸ ◆ mission-search +3     ● 2 at work            Coordinates search        ┃
-┃ ╰─▸ ◆ mission-billing +3    ● 2 at work            Coordinates billing       ┃
+┃▌├─▸ ▣ mission-search +3     ● 2 at work            Coordinates search        ┃
+┃ ╰─▸ ▣ mission-billing +3    ● 2 at work            Coordinates billing       ┃
 ┃ ▾ ON THEIR OWN                                                               ┃
 ┃ ├── nightly-deps            ○ idle         52 min                            ┃
 ┃ ╰── try-ratatui             ○ idle         52 min                            ┃

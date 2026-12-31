@@ -57,6 +57,9 @@ type Cached = (Stamp, Arc<Report>);
 #[derive(Clone, Debug)]
 pub(crate) struct Report {
     pub(crate) evaluation: Evaluation,
+    /// What the rules answer of a merge of the change itself, before the
+    /// list of `auto_merge_repos` is looked at.
+    pub(crate) rule: MergeDecision,
 }
 
 /// What a request for the state of the rules of one repository answers.
@@ -66,6 +69,8 @@ pub(crate) struct Info {
     pub(crate) held_question_timeout: Duration,
     /// The person's editors (`editors` in the rules).
     pub(crate) editors: Vec<volee_rules::Editor>,
+    /// The repositories the personal file lets merge by themselves.
+    pub(crate) auto_merge_repos: Vec<String>,
 }
 
 enum Job {
@@ -142,6 +147,7 @@ impl Loaded {
                 // file only: a repository's own file cannot list itself.
                 let enabled = self.rules(None, stamp).settings().auto_merges(&root);
                 let mut evaluation = self.rules(Some(&root), stamp).evaluate(&change);
+                let rule = evaluation.merge.clone();
                 if !enabled {
                     evaluation.merge = MergeDecision {
                         allowed: false,
@@ -152,7 +158,7 @@ impl Loaded {
                 for error in &evaluation.errors {
                     tracing::warn!(%error, "a rule fails: the safest answer is used");
                 }
-                let _ = reply.send(Report { evaluation });
+                let _ = reply.send(Report { evaluation, rule });
             }
             Job::Finished {
                 root,
@@ -168,6 +174,7 @@ impl Loaded {
                 let _ = reply.send(Info {
                     held_question_timeout: rules.settings().held_question_timeout(),
                     editors: rules.editors().to_vec(),
+                    auto_merge_repos: rules.settings().auto_merge_repos.clone(),
                 });
             }
             #[cfg(test)]
@@ -246,6 +253,10 @@ fn safest(why: &str) -> Report {
                 message: why.to_owned(),
             }],
             notes: Vec::new(),
+        },
+        rule: MergeDecision {
+            allowed: false,
+            reason: why.to_owned(),
         },
     }
 }
@@ -397,6 +408,7 @@ impl RulesService {
         .unwrap_or_else(|| Info {
             held_question_timeout: Settings::default().held_question_timeout(),
             editors: Vec::new(),
+            auto_merge_repos: Vec::new(),
         })
     }
 

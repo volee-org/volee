@@ -2,25 +2,25 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 80, 24)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
  ◇ 2 without a role · L links them
-┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  / ━━━━━━┓
-┏━ RAIL ━━━━━━━━━━━━━━━━━━━━━━━━━┓────────────────── ◉ 1 worker waits ─╮       ┃
-┃ ▾ LEADS ────────────────────── ┃                                 38% │       ┃
-┃   ◆ lead-shop                ◉ ┃─────────────────────────────────────╯       ┃
+┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  / ━━━━━┓
+┏━ RAIL ━━━━━━━━━━━━━━━━━━━━━━━━━┓══════════════════ ◉ 1 worker waits ═╗       ┃
+┃ ▾ LEADS ────────────────────── ┃                                 38% ║       ┃
+┃   ◆ lead-shop                ◉ ┃═════════════════════════════════════╝       ┃
 ┃                                ┃      ┃                                      ┃
-┃ ▾ MISSIONS ─────────────────── ┃g ─╮  ┃  ╭─ ◆ checkout ─ ◉ 1 worker waits ─╮ ┃
-┃   ◆ auth-refactor            ● ┃   │┈┈┃┈┈│ Sell more than one thing per c… │ ┃
-┃   ◆ checkout                 ◉ ┃───╯     ╰─────────────────────────────────╯ ┃
+┃ ▾ MISSIONS ─────────────────── ┃g ─┐  ┃  ┌─ ▣ checkout ─ ◉ 1 worker waits ─┐ ┃
+┃   ▣ auth-refactor            ● ┃   │┈┈┃┈┈│ Sell more than one thing per c… │ ┃
+┃   ▣ checkout                 ◉ ┃───┘     └─────────────────────────────────┘ ┃
 ┃                                ┃          ┊ ┏━ api-ord… ━ ▷4 ◉ permission ━┓ ┃
-┃ ▾ ON THEIR OWN ─────────────── ┃e ─╮      •┈┃ Bash: pytest tests/orders -q ┃ ┃
-┃   ● nightly-deps             ● ┃c… │      ┊ ┗━ + zoom · M answer · ↵ open ━┛ ┃
-┃   ○ try-ratatui              ○ ┃───╯      ┊ ╭─ docs-api ────── ✓ finished ─╮ ┃
-┃                                ┃g ─╮      •┈│ +40 −0 ↑1                38% │ ┃
-┃                                ┃   │      ┊ ╰──────────────────────────────╯ ┃
-┃                                ┃───╯      ┊ ╭─ web-checkout ─── ● working ─╮ ┃
-┃                                ┃          •┈│ changes CartPage.tsx         │ ┃
-┃                                ┃            ╰──────────────────────────────╯ ┃
+┃ ▾ ON THEIR OWN ─────────────── ┃          •┈┃ Bash: pytest tests/orders -q ┃ ┃
+┃   ● nightly-deps             ● ┃────      ┊ ┗━ + zoom · M answer · ↵ open ━┛ ┃
+┃   ○ try-ratatui              ○ ┃e ╌╮      ┊ ╭─ docs-api ────── ✓ finished ─╮ ┃
+┃                                ┃c… ╎      •┈│ +40 −0 ↑1                38% │ ┃
+┃                                ┃╌╌╌╯      ┊ ╰──────────────────────────────╯ ┃
+┃                                ┃g ╌╮      ┊ ╭─ web-checkout ─── ● working ─╮ ┃
+┃                                ┃   ╎      •┈│ changes CartPage.tsx         │ ┃
+┃                                ┃╌╌╌╯        ╰──────────────────────────────╯ ┃
 ┃                                ┃                                             ┃
 ┃                                ┃                                             ┃
 ┃                                ┃                                             ┃

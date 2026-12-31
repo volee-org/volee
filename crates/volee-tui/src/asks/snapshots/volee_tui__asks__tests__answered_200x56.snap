@@ -2,15 +2,15 @@
 source: crates/volee-tui/src/asks/tests.rs
 expression: shown
 ---
- VOLEE   ◉ 2 wait for you  api-orders 12 min   web-checkout 3 min                                                                                                 ✓ 1 to read   2 at work · 2 missions
+ VOLEE   ◉ 2 wait for you  api-orders 12 min   web-checkout 3 min                                                                                                ✓ 1 finished   2 at work · 2 missions
  ◇ 2 ╔═ ◉ 2 wait  lead-shop  ·  lead  ·  repo shop ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
 ╭─ RA║                                                                                                                                                                                            ║━━━━┓
 │ ▾ L║                                                                                                                                                                                            ║    ┃
 │▸  ◆║                                                                                                                                                                                            ║    ┃
 │    ║                                                                                                                                                                                            ║    ┃
 │ ▾ M║                                                                                                                                                                                            ║    ┃
-│   ◆║                                                                                                                                                                                            ║    ┃
-│   ◆║                                                                                                                                                                                            ║    ┃
+│   ▣║                                                                                                                                                                                            ║    ┃
+│   ▣║                                                                                                                                                                                            ║    ┃
 │    ║                                                                                                                                                                                            ║    ┃
 │ ▾ O║                                                                                                                                                                                            ║    ┃
 │   ●║                                                                                                                                                                                            ║    ┃

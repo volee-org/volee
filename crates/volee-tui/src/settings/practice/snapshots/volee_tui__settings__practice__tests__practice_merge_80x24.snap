@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/settings/practice/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+ VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
+ ╔═ settings of volee ═ good practice ═ settings of api-orders ═══════════════╗
+┏║                                                                            ║┓
+┃║    a model by kind of task      at a launch                    everything  ║┃
+┃║    quiet reports                nothing                 apart, everything  ║┃
+┃║    agents at once               at a launch                    everything  ║┃
+┃║    two agents on one file       always                  protects the work  ║┃
+┃║    a coordinator when needed    proposes                       everything  ║┃
+┃║  ▸ automatic merge            ‹ proposes ›                     everything  ║┃
+┃║    old guessed waits            does it                        everything  ║┃
+┃║    close a finished mission     proposes                       everything  ║┃
+┃║    an agent that is stuck       proposes                       everything  ║┃
+┃║    share the machine            proposes                       everything  ║┃
+┃║────────────────────────────────────────────────────────────── ▴ ▾ 2 more ──║┃
+┃║  Here: Finished work that passes is offered: your yes merges it, and m     ║┃
+┃║  still does.                                                               ║┃
+┃║  Why: chosen for everything, in volee.                                     ║┃
+┃║  Its limit: a check registered more than a minute after all the others     ║┃
+┃║  passed is not waited for, unless GitHub requires it. Never while a check  ║┃
+┃║  is red or unknown, and never work that a rule marks as risky.             ║┃
+┃║                                                                            ║┃
+┃║  ↑↓ line   ←→ change   r take away   s scope   tab next   esc close        ║┃
+┗╚════════════════════════════════════════════════════════════════════════════╝┛
+ SETTINGS   esc close

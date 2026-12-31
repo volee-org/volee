@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/setup/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                          ✓ 1 finished   3 at work · 2 missions
+ setup · nothing has been written
+                                               ┏━ good practice · asked once ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+                                               ┃                                                                                              ┃
+                                               ┃  Good practice with your agents: what does volee do by itself?                               ┃
+                                               ┃                                                                                              ┃
+                                               ┃    volee looks after it                                                                      ┃
+                                               ┃      It does what costs you nothing, and tells you in the Journal with how to undo it.       ┃
+                                               ┃      What changes how you work is proposed, unless you set it apart.                         ┃
+                                               ┃      e.g. A report that asks nothing waits for your lead's next turn instead of waking       ┃
+                                               ┃      it.                                                                                     ┃
+                                               ┃                                                                                              ┃
+                                               ┃  ▸ volee proposes                                                                            ┃
+                                               ┃      It does nothing by itself: it advises at a calm moment, and one key does it.            ┃
+                                               ┃      e.g. "3 reports woke your lead in 5 minutes: group them? y yes  n not now  a always"    ┃
+                                               ┃                                                                                              ┃
+                                               ┃    never                                                                                     ┃
+                                               ┃      Nothing is done, nothing is said. volee shows your agents and right numbers.            ┃
+                                               ┃      e.g. Reports, models and merges stay exactly as you drive them.                         ┃
+                                               ┃                                                                                              ┃
+                                               ┃  Whatever you choose, volee never deletes work, merges on red or publishes without your      ┃
+                                               ┃  yes.                                                                                        ┃
+                                               ┃  You change it in the settings (,), for everything, a project or a mission.                  ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃  ↑↓ choose   ↵ keep   ← back   esc skip                                                      ┃
+                                               ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ SETUP   3 of 5 · good practice                                                                                                                                            ↵ keep   esc skip

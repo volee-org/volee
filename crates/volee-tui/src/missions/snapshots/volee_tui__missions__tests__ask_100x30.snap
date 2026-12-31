@@ -2,14 +2,14 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 to read
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  / ━━━━━┓
+ VOLEE   ✓ 1 finished
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  finished 1  / ━━━━┓
 │ ▾ LEADS ──────────────── │┃  checkout-slow · Why is the checkout slow?      asked by you, 07:46  ┃
 │   ◆ lead               ○ │┃  mission/checkout-slow  Not published yet.          shop-api → main  ┃
 │                          │┃                                                                      ┃
 │ ▾ MISSIONS ───────────── │┃    ✓ 1  Find why the checkout is slow          opus medium    9 min  ┃
-│▸  ◆ checkout-slow      ● │┃         The cart reads each product alone: 41 queries for 40 lines.  ┃
-│   ◆ volee 0.25.1       ● │┃    ● 2  Read the products in one query         opus medium    4 min  ┃
+│▸  ▣ checkout-slow      ● │┃         The cart reads each product alone: 41 queries for 40 lines.  ┃
+│   ▣ volee 0.25.1       ● │┃    ● 2  Read the products in one query         opus medium    4 min  ┃
 │  ╔═ one more action for checkout-slow ════════════════════════════════════════════════════════╗  ┃
 │  ║                                                                                            ║  ┃
 │  ║  │ Rename the two config files▏                                                            ║  ┃

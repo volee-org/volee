@@ -109,6 +109,9 @@ fn warned(tuning: &Tuning, wanted: &Wanted) -> Vec<String> {
         .map(|ends| printable(&ends.said()).into_owned())
         .collect();
     lines.push("lost: what is typed in its prompt and not sent".to_owned());
+    if let Some(files) = tuning.temporary.said(tuning.way) {
+        lines.push(printable(&files).into_owned());
+    }
     if tuning.way == Way::Copy {
         lines.push(
             "it goes on in a copy of its conversation; the old one stays, stopped".to_owned(),
@@ -276,8 +279,27 @@ mod tests {
                 doubt: None,
                 gone: false,
             }),
+            temporary: volee_proto::tune::Temporary::Empty,
             ..Tuning::default()
         };
+        // Before the yes: its temporary files stay with the old session, by number
+        // and folder, and when volee cannot tell it says so too.
+        let holds = Tuning {
+            temporary: volee_proto::tune::Temporary::Holds {
+                count: 2,
+                folder: "/jobs/0a1b2c3d/tmp".into(),
+            },
+            ..tuning.clone()
+        };
+        let lines = warned(&holds, &Wanted::default());
+        assert!(lines[2].contains("2 in /jobs/0a1b2c3d/tmp"), "{lines:?}");
+        assert!(lines[2].contains("stay there"), "{lines:?}");
+        let unknown = Tuning {
+            temporary: volee_proto::tune::Temporary::Unknown,
+            ..tuning.clone()
+        };
+        let lines = warned(&unknown, &Wanted::default());
+        assert!(lines[2].contains("if it wrote some"), "{lines:?}");
         let said = told(&tuning);
         assert!(said.contains("unknown"), "{said}");
         assert!(said.contains("stays: volee did not launch it"), "{said}");

@@ -3,13 +3,13 @@ source: crates/volee-tui/src/zoom/tests.rs
 expression: "screen(&mut app, size)"
 ---
  VOLEE   ◉ 1 waits for you  cart-tests 4 min                                                    5 at work · 2 missions
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 11  waits for you 1  at work 5  to read 0  repo…  mission…  / ━━━━━━━┓
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 11  waits for you 1  at work 5  finished 0  repo…  mission…  / ━━━━━━┓
 │ ▾ LEADS ──────────────── │┃ ┏━ lead ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
 │▸  ◆ lead               ◉ │┃ ┃ ◉ 1 waits · 3 min                                                                    ┃ ┃
 │                          │┃ ┃ missions 2  workers 8                                                                ┃ ┃
 │ ▾ MISSIONS ───────────── │┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
-│   ◆ cart               ◉ │┃                      ┌──────────────────────┴─────────────────────┐                      ┃
-│   ◆ search             ● │┃ ╭─ cart ──────────────────────────────────╮  ╭─ search ────────────────────────────────╮ ┃
+│   ▣ cart               ◉ │┃                      ┌──────────────────────┴─────────────────────┐                      ┃
+│   ▣ search             ● │┃ ╭─ cart ──────────────────────────────────╮  ╭─ search ────────────────────────────────╮ ┃
 │                          │┃ │ ◉ 1 waits · 6 min                       │  │ ● 3 at work                             │ ┃
 │                          │┃ │ Make the cart of the shop fast.         │  │ Make the search of the shop fast.       │ ┃
 │                          │┃ │ Last said: Two parts are left.          │  │ Last said: Two parts are left.          │ ┃
@@ -41,4 +41,4 @@ expression: "screen(&mut app, size)"
 │                          │┃                                                                                          ┃
 │                          │┃                                                                                          ┃
 ╰ ↵ open  o detail ────────╯┗━ esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+ TREE   ↵ open  v list  │ M Messages 1  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

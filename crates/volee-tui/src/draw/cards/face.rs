@@ -10,10 +10,11 @@ use volee_proto::tune::Change;
 use volee_proto::ui::{Drone, Place, UiAgent};
 
 use super::coat::{bright, coat, pale};
+use super::role::Role;
 use super::{Window, gauge, leads_what, offer, subagent_mark};
 use crate::app::{App, Status};
 use crate::draw::windows::wrap;
-use crate::draw::{Frame, age, aside, color, fit, glyph, percent, place_of, put, sentences, since};
+use crate::draw::{age, color, fit, glyph, place_of, put, sentences, since, weighs, weight};
 use crate::launched;
 use crate::select::map;
 use crate::theme::{self, bold, fg};
@@ -235,7 +236,7 @@ impl<'a> Face<'a> {
             purpose: lines(&texts.purpose),
             counts: !texts.counts.is_empty(),
             diff: !texts.diff.is_empty(),
-            percent: agent.context_percent.is_some(),
+            percent: weighs(agent),
             branch: !texts.branch.is_empty(),
             model: !texts.model.is_empty(),
             curve: !texts.curve.is_empty(),
@@ -360,20 +361,40 @@ impl<'a> Face<'a> {
         let text = width.saturating_sub(4);
         let mut y = 1;
         let mut joints = Vec::new();
+        // The head of its bird, before the first words of the card.
+        let headed = super::head::shown(app, text);
+        let shift = |y: u16| {
+            if headed && y == 1 {
+                super::head::WIDE
+            } else {
+                0
+            }
+        };
+        if headed {
+            super::head::draw(app, &mut own, (2, 1), self.agent);
+        }
         if self.hides > 0 {
             let rest = match self.hides {
                 1 => "1 agent at rest".to_owned(),
                 n => format!("{n} agents at rest"),
             };
-            put(&mut own, 2, y, text, &rest, fg(theme::DIM));
+            put(
+                &mut own,
+                2 + shift(y),
+                y,
+                text - shift(y),
+                &rest,
+                fg(theme::DIM),
+            );
             y += 1;
         }
-        let known = self.agent.context_percent.is_some();
+        let known = weighs(self.agent);
         let beside = self.said.beside_percent().filter(|_| known);
         for &(what, lines) in &self.said.inside {
             let (words, style) = self.line(what);
+            let text = text.saturating_sub(shift(y));
             let mut room = text;
-            let share = percent(self.agent);
+            let share = weight(app, self.agent);
             let long = size(i32::try_from(share.width()).unwrap_or(0));
             // It is worth less than the line it is on: it never cuts it.
             if beside == Some(what) && words.width() + share.width() < usize::from(text) {
@@ -382,10 +403,13 @@ impl<'a> Face<'a> {
                 room = room.saturating_sub(long + 1);
             }
             let words = match what {
+                // A gauge is of a window that is known: without it, the tokens alone.
+                What::Gauge if self.agent.context_percent.is_none() => {
+                    vec![format!("ctx {share}")]
+                }
                 What::Gauge => vec![format!(
-                    "ctx {} {}",
+                    "ctx {} {share}",
                     gauge(self.agent.context_percent, if width > 44 { 12 } else { 8 }),
-                    percent(self.agent)
                 )],
                 What::Curve => {
                     // The newest is at the right.
@@ -397,7 +421,13 @@ impl<'a> Face<'a> {
             for line in &words {
                 // Drawn aside: where the line goes on is noted on the screen itself.
                 let (line, joint) = map::unmarked(line);
-                let end = put(&mut own, 2, y, room, line, style);
+                let from = 2 + shift(y);
+                let room = if from > 2 {
+                    room.min(width.saturating_sub(4 + shift(y)))
+                } else {
+                    room
+                };
+                let end = put(&mut own, from, y, room, line, style);
                 joints.extend(joint.map(|joint| (i32::from(end) - 1, i32::from(y), joint)));
                 y += 1;
             }
@@ -489,7 +519,8 @@ fn states(app: &App, agent: &UiAgent, status: Status) -> [String; 4] {
         } else {
             long.clone()
         };
-        return [both, long.clone(), long, sign.to_owned()];
+        // Both come before the word of what it is: `both` is asked of the frame twice.
+        return [both.clone(), both, long, sign.to_owned()];
     }
     let sign = glyph(app, status);
     let words = app.words(agent, status);
@@ -526,6 +557,9 @@ fn states(app: &App, agent: &UiAgent, status: Status) -> [String; 4] {
     } else if (status, over) == (Status::AsksAbove, false) {
         // The sign is that of one that waits for the person: only the word tells.
         format!("{sign} asked")
+    } else if (status, over) == (Status::Quota, false) {
+        // Its sign is its own, and new: the word says what holds it.
+        format!("{sign} quota")
     } else if age.is_empty() || over || status.waits_for_you() {
         sign.to_owned()
     } else {
@@ -538,6 +572,12 @@ fn states(app: &App, agent: &UiAgent, status: Status) -> [String; 4] {
 /// selected, else its own, fainter unless it is `lit`.
 fn edge(app: &App, agent: &UiAgent, status: Status, lit: bool) -> Color {
     let call = app.call_on_frame(agent, status);
+    let selected = Some(&agent.session_id) == app.selected.as_ref();
+    // A selected lead keeps its double frame: only the color says it is chosen, and
+    // the word on the frame still says what it wants.
+    if selected && agent.place == Place::Lead {
+        return theme::LAVENDER.into();
+    }
     match call {
         Some(call) if status.waits_for_you() => call,
         _ if app.opinion_of(agent).is_some() => theme::YELLOW.into(),
@@ -561,17 +601,14 @@ fn framed(app: &App, own: &mut Buffer, agent: &UiAgent, marks: &[(String, Style)
     let status = app.status(agent);
     let selected = Some(&agent.session_id) == app.selected.as_ref();
     let area = own.area;
-    let frame = if selected {
-        Frame::Focused
-    } else {
-        Frame::Plain
-    };
-    aside(own, area, "", frame);
+    let role = Role::of(app, agent);
+    edged(own, role.edges(selected));
     super::border(own, edge(app, agent, status, lit));
-    let name = if app.leads(agent) {
-        format!("◆ {}", app.title(agent))
-    } else {
-        app.title(agent)
+    let title = app.title(agent);
+    // The sign is there at any width; the word gives way to the name.
+    let (short, long) = match (role.sign(), role.word()) {
+        (Some(sign), Some(word)) => (format!("{sign} "), format!("{sign} {word} ")),
+        _ => (String::new(), String::new()),
     };
     let room = usize::from(area.width.saturating_sub(4));
     // A space on both sides of each, and a cell of the frame between them.
@@ -583,7 +620,7 @@ fn framed(app: &App, own: &mut Buffer, agent: &UiAgent, marks: &[(String, Style)
         name + 3 + taken(marks, state) <= room
     };
     let ways = states(app, agent, status);
-    let least = name.width().min(NAME);
+    let least = (short.width() + title.width()).min(NAME);
     // What it wants from the person is worth more than the end of its name. Else
     // the name has the room: two missions cut short look the same.
     let tells =
@@ -602,13 +639,18 @@ fn framed(app: &App, own: &mut Buffer, agent: &UiAgent, marks: &[(String, Style)
         marks = rest;
     }
     let leaves = |state: &str, name: usize| fits(marks, state, name);
+    // What it is comes before how long it has been so: the word is there as soon
+    // as the whole name and the word of its state leave it the room.
+    let wordy = fits(marks, &ways[1], long.width() + title.width());
+    let before = if wordy { &long } else { &short };
+    let whole = before.width() + title.width();
     // Beside the whole name if it can be, else beside what is left of it; the sign
     // alone comes last.
-    let cut = if tells { least } else { name.width() };
+    let cut = if tells { least } else { whole };
     // A preparation has a shorter word that says the same: it comes before a name
     // cut short, which then has all the room that is left.
     let brief = agent.preparation.as_ref().map(|_| &ways[2]);
-    let state = (ways[..2].iter().find(|state| leaves(state, name.width())))
+    let state = (ways[..2].iter().find(|state| leaves(state, whole)))
         .or_else(|| brief.filter(|state| leaves(state, cut)))
         .or_else(|| ways[1..3].iter().find(|state| leaves(state, cut)))
         .unwrap_or(&ways[3]);
@@ -616,8 +658,17 @@ fn framed(app: &App, own: &mut Buffer, agent: &UiAgent, marks: &[(String, Style)
     let columns = |of: usize| u16::try_from(of).unwrap_or(0);
     let left = columns(room.saturating_sub(right + 1));
     if left > 2 {
-        let name = fit(&name, usize::from(left) - 2);
-        put(own, 2, 0, left, &format!(" {name} "), bold(coat(agent)));
+        let room = usize::from(left) - 2;
+        let at = put(own, 2, 0, left, &format!(" {before}"), bold(theme::MAUVE));
+        let name = fit(&title, room.saturating_sub(before.width()));
+        put(
+            own,
+            at,
+            0,
+            left + 2 - at,
+            &format!("{name} "),
+            bold(coat(agent)),
+        );
     }
     let mut x = columns(2 + room - right);
     let end = 2 + columns(room);
@@ -632,4 +683,25 @@ fn framed(app: &App, own: &mut Buffer, agent: &UiAgent, marks: &[(String, Style)
     }
     let state = format!("{state} ");
     put(own, x, 0, end.saturating_sub(x), &state, style);
+}
+
+/// The frame of what it is, on all of `own`.
+fn edged(own: &mut Buffer, [tl, tr, bl, br, flat, upright]: super::role::Edges) {
+    let area = own.area;
+    if area.width < 2 || area.height < 2 {
+        return;
+    }
+    let (right, bottom) = (area.right() - 1, area.bottom() - 1);
+    for x in area.x + 1..right {
+        own[(x, area.y)].set_symbol(flat);
+        own[(x, bottom)].set_symbol(flat);
+    }
+    for y in area.y + 1..bottom {
+        own[(area.x, y)].set_symbol(upright);
+        own[(right, y)].set_symbol(upright);
+    }
+    own[(area.x, area.y)].set_symbol(tl);
+    own[(right, area.y)].set_symbol(tr);
+    own[(area.x, bottom)].set_symbol(bl);
+    own[(right, bottom)].set_symbol(br);
 }

@@ -8,6 +8,8 @@
 pub(crate) mod agent;
 mod draw;
 mod follow;
+mod own;
+pub(crate) mod practice;
 #[cfg(test)]
 mod tests;
 mod window;

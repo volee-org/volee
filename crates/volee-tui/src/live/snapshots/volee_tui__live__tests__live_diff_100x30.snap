@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/live/tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
- VOLEE   ◉ 2 wait for you  api-orders   web-checkout                                   ✓ 1 to read
+ VOLEE   ◉ 2 wait for you  api-orders   web-checkout                                  ✓ 1 finished
  ◇╔═ ╔═ diff · api-orders · against main ═════════════════════════════════════════════════════╗═╗
 ╭─║li║ opening the diff…                                                                      ║›║━━┓
 │ ║li║                                                                                        ║›║  ┃
@@ -10,10 +10,10 @@ expression: "screen(&mut app, 100, 30)"
 │ ║li║                                                                                        ║›║  ┃
 │ ║li║                                                                                        ║›║  ┃
 │ ║li║                                                                                        ║›║  ┃
-│ ║li║                                                                                        ║›║╮ ┃
+│ ║li║                                                                                        ║›║┐ ┃
 │ ║li║                                                                                        ║›║│ ┃
 │ ║li║                                                                                        ║›║│ ┃
-│ ║li║                                                                                        ║›║╯ ┃
+│ ║li║                                                                                        ║›║┘ ┃
 │ ║li║                                                                                        ║›║┓ ┃
 │ ║li║                                                                                        ║›║┃ ┃
 │ ║li║                                                                                        ║›║┃ ┃

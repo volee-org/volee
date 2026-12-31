@@ -342,7 +342,9 @@ fn who_comes_goes_under_and_who_goes_gives_its_room_back() {
         assert!(last.iter().flatten().any(|key| *key == "new"));
         // With cards of the same size, nobody has moved.
         let pairs = || before.slots.iter().map(|s| (s, after.slot(s.id).unwrap()));
-        if pairs().all(|(a, b)| (a.width, a.height) == (b.width, b.height)) {
+        // But those nobody leads: they stay under the missions of a lead.
+        let apart = !after.headings.is_empty();
+        if !apart && pairs().all(|(a, b)| (a.width, a.height) == (b.width, b.height)) {
             assert!(pairs().all(|(a, b)| (a.x, a.y) == (b.x, b.y)));
         }
         assert_eq!(plan(&crowd.who(), &grown, 200, 300), before);
@@ -377,7 +379,17 @@ fn between(plan: &Plan) -> Vec<i32> {
             if let Some((branch, bottom)) = last
                 && branch != slot.branch
             {
-                gaps.push(slot.y - bottom);
+                // A heading has a row of its own, and one more when rows are free.
+                let headed = plan
+                    .headings
+                    .iter()
+                    .any(|h| h.y == slot.y - 1 && (h.x..h.x + h.width).contains(&slot.x));
+                let gap = slot.y - bottom;
+                gaps.push(match (headed, gap) {
+                    (false, gap) => gap,
+                    (true, 1) => 0,
+                    (true, gap) => gap - 2,
+                });
             }
             let bottom = last.filter(|l| l.0 == slot.branch).map_or(0, |l| l.1);
             last = Some((slot.branch, slot.bottom().max(bottom)));

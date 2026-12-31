@@ -26,6 +26,7 @@ use volee_store::{HookEvent, Store, StoreError};
 use crate::waits::{self, Asked, Opener};
 
 pub(crate) mod lately;
+pub(crate) mod weight;
 pub(crate) mod words;
 
 /// How many of the newest messages sent are kept.
@@ -126,6 +127,10 @@ struct Task {
     #[serde(default)]
     name: Option<String>,
     command: Option<String>,
+    /// The file Claude Code said it writes to, as the event gave it (ADR 0074).
+    /// `None` for a monitor, and in a summary an older volee kept.
+    #[serde(default)]
+    output: Option<String>,
     started_at: i64,
     /// The end of the first turn that did not list it, when none has listed it since.
     #[serde(default)]
@@ -220,6 +225,9 @@ pub(crate) struct Digest {
     pub(crate) pane: BTreeMap<String, String>,
     /// When that start was: its program, `PPID` there, ran by then.
     pub(crate) pane_at: Option<i64>,
+    /// The folder Claude Code gave it for its temporary files, as its last start
+    /// said it; `None` when that start said none.
+    pub(crate) job_dir: Option<String>,
     pub(crate) model: Option<String>,
     pub(crate) prompted_at: Option<i64>,
     /// The newest tool call of the main thread.
@@ -273,6 +281,8 @@ pub(crate) struct Digest {
     pub(crate) waits: Option<waits::Said>,
     /// The question of its question tool that nothing answered.
     pub(crate) asked: Option<Asked>,
+    /// What its hooks say of the weight of its conversation (ADR 0079).
+    pub(crate) weight: weight::Weight,
     /// Who started the turn that runs, or the last one.
     opened_by: Opener,
     /// Whether that turn runs.
@@ -298,6 +308,11 @@ pub(crate) struct Digest {
 }
 
 impl Digest {
+    /// The ids the newest `Stop` that gave a list said still ran (ADR 0080).
+    pub(crate) fn left_running(&self) -> Option<&[String]> {
+        self.running.as_ref().map(|running| running.ids.as_slice())
+    }
+
     /// What it said last, for a card. A summary an older volee kept has only its
     /// last words.
     pub(crate) fn last_said(&self) -> Option<String> {
@@ -437,6 +452,7 @@ impl Digest {
             return;
         }
         self.note_lately(&event.event, &payload, at);
+        self.weight.take(&event.event, &payload, at);
         self.runs_with.take(event, &payload);
         self.note_waits(&event.event, &payload, event.seq, at);
         self.note_failure(&event.event, &payload, at);
@@ -475,6 +491,9 @@ impl Digest {
     /// Whether the last turn failed.
     fn note_failure(&mut self, event: &str, payload: &Value, at: i64) {
         match event {
+            // A usage limit stopped it: it waits for the quota, and did not fail
+            // (ADR 0079, 5.9). `weight` keeps that wait.
+            "StopFailure" if text(payload, "error") == Some("rate_limit") => self.failed = None,
             "StopFailure" => {
                 self.failed = Some(Failure {
                     kind: text(payload, "error").map(line),
@@ -583,6 +602,11 @@ impl Digest {
         }
     }
 
+    /// Whether the person spoke in a turn that did not end.
+    pub(crate) fn owes_the_person(&self) -> bool {
+        self.spoke.is_some()
+    }
+
     fn note_prompt(&mut self, prompt: &str, at: i64) {
         let by = Opener::of(prompt, self.prompts <= 1);
         if by.is_the_person() {
@@ -615,6 +639,8 @@ impl Digest {
             self.pane = serde_json::from_value(pane.clone()).unwrap_or_default();
             self.pane_at = Some(at);
         }
+        // Each start says its own: the one of an earlier start is not this one's.
+        self.job_dir = text(payload, "volee_job_dir").map(str::to_owned);
     }
 
     fn prompt(&mut self, payload: &Value, main: bool, at: i64) {
@@ -777,6 +803,9 @@ impl Digest {
                 .map(line),
             name: Some(words::name_of(input)),
             command: text(input, "command").map(str::to_owned),
+            output: text(response, "backgroundOutputPath")
+                .filter(|_| !monitor)
+                .map(str::to_owned),
             started_at: at,
             gone_at: self.unlisted(id, at),
         });
@@ -931,6 +960,7 @@ impl Digest {
                     DroneSource::Command
                 },
                 command: task.command.clone(),
+                output: task.output.clone(),
                 started_at: task.started_at,
                 ..Drone::default()
             };

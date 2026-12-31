@@ -1,0 +1,44 @@
+---
+source: crates/volee-tui/src/settings/practice/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                    ✓ 1 finished   3 at work · 2 missions
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━┓
+│ ▾ LEADS ──────────────── │┃             ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗             ┃
+│   ◆ ╔═ settings of volee ═ good practice ═ settings of api-orders ═════════════════════════════════════════════╗     ┃
+│     ║                                                             │                                            ║     ┃
+│ ▾ MI║  FOR EVERYTHING ─────────────────────────────────────────── │ old guessed waits                          ║     ┃
+│   ▣ ║    what volee does              looks after     chosen here │                                            ║     ┃
+│   ▣ ║                                                             │ volee reads in the last words of an agent  ║     ┃
+│     ║  THE PRACTICES ──────────────────────────────────────────── │ that it seems to wait for you. It is a     ║     ┃
+│ ▾ ON║    a heavy session              does it          everything │ guess, and old ones pile up in front of    ║s ─┐ ┃
+│   ⠋ ║    a model by kind of task      at a launch      everything │ you.                                       ║   │ ┃
+│   ○ ║    quiet reports                nothing   apart, everything │                                            ║   │ ┃
+│     ║    agents at once               at a launch      everything │ Here: A guess older than 24 h is set       ║   │ ┃
+│     ║    two agents on one file       always    protects the work │ aside, and the Journal says it with how    ║   │ ┃
+│     ║    a coordinator when needed    proposes         everything │ to get it back.                            ║───┘ ┃
+│     ║    automatic merge              proposes         everything │                                            ║n ━┓ ┃
+│     ║  ▸ old guessed waits          ‹ does it ›        everything │ Why: chosen for everything, in volee.      ║8% ┃ ┃
+│     ║    close a finished mission     proposes         everything │                                            ║━━━┛ ┃
+│     ║    an agent that is stuck       proposes         everything │ Only a guess: a question, a permission     ║min  ┃
+│     ║    share the machine            proposes         everything │ and what an agent said itself with `volee  ║min  ┃
+│     ║    the work that is left        nothing          everything │ waits` never leave by themselves. Nothing  ║min  ┃
+│     ║                                                             │ is sent and nobody is stopped. `volee      ║n ─╮ ┃
+│     ║  NO LONGER SAID ─────────────────────────────────────────── │ waits --back <agent>` shows it again, and  ║   │ ┃
+╰─ ? k║    a heavy session              builder       refused twice │ so does the agent when it says it again.   ║   │ ┃
+╭─ api║                                                             │                                            ║   │ ┃
+│ ◉ pe║                                                             │                                            ║   │ ┃
+│ Wait║                                                             │                                            ║───╯ ┃
+│ its ║                                                             │                                            ║n ─╮ ┃
+│ repo║                                                             │                                            ║   │ ┃
+│ bran║                                                             │                                            ║2% │ ┃
+│ chan║                                                             │                                            ║   │ ┃
+│ miss║                                                             │                                            ║   │ ┃
+│ role║                                                                                                          ║───╯ ┃
+│ mode║  ↑↓ line   ←→ change   r take away   s scope   tab next   esc close                                      ║     ┃
+│ ctx ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝     ┃
+│ where    a terminal      │┃                                                                                          ┃
+│ ◇ cart totals            │┃                                                                                          ┃
+╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ SETTINGS   esc close

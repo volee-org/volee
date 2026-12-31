@@ -2,20 +2,20 @@
 source: crates/volee-tui/src/rows/tests.rs
 expression: "screen(&mut app, width, height)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 3 to read
+ VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 3 finished
  ◇ 2 without a role · L links them
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 10  waits for you 1  at work 3  to read 3  / ━━━━┓
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 10  waits for you 1  at work 3  finished 3  / ━━━┓
 │ ▾ LEADS ──────────────── │┃   NAME                         STATE           SINCE                 ┃
 │   ◆ lead-shop          ◉ │┃ ▾ ◆ lead-shop                  ◉ 1 waits       41 min                ┃
-│                          │┃ ├─▾ ◆ checkout                 ◉ 1 waits       12 min                ┃
+│                          │┃ ├─▾ ▣ checkout                 ◉ 1 waits       12 min                ┃
 │ ▾ MISSIONS ───────────── │┃ │ ├─▾ api-orders               ◉ permission    12 min                ┃
-│   ◆ auth-refactor      ● │┃ │ │ ├── cart totals            ◇ runs          2 min                 ┃
-│   ◆ checkout           ◉ │┃ │ │ ├── watch the build        ◎ runs          4 min                 ┃
+│   ▣ auth-refactor      ● │┃ │ │ ├── cart totals            ◇ runs          2 min                 ┃
+│   ▣ checkout           ◉ │┃ │ │ ├── watch the build        ◎ runs          4 min                 ┃
 │                          │┃ │ │ ├── cargo test --workspace ▷ runs          5 min                 ┃
 │ ▾ NO MISSION ─────────── │┃ │ │ ╰── gate.sh                ▫ runs          30 min                ┃
 │   ✓ old-alone          ○ │┃ │ ├── docs-api                 ✓ finished      26 min                ┃
 │▸  ✓ old-under          ○ │┃ │ ╰── web-checkout             ● working       3 min                 ┃
-│                          │┃ ├── ◆ auth-refactor            ● working       7 min                 ┃
+│                          │┃ ├── ▣ auth-refactor            ● working       7 min                 ┃
 │ ▾ ON THEIR OWN ───────── │┃ ╰─▾ NO MISSION · LAUNCHED BEFORE 0.25.0                              ┃
 ╰─ ? keys ─────────────────╯┃▌  ╰── old-under                ✓ finished      26 min                ┃
 ╭─ old-under ──────────────╮┃ ▾ NO MISSION · LAUNCHED BEFORE 0.25.0                                ┃

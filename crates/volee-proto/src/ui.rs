@@ -142,6 +142,9 @@ pub struct Snapshot {
     /// The settings of volee (ADR 0066): each interface follows them at once.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub settings: Vec<crate::settings::Setting>,
+    /// What volee does of good practice by itself (ADR 0079), as the person set it.
+    #[serde(default)]
+    pub practice: crate::practice::View,
     /// The held questions their lead has first (ADR 0031), by id, and until
     /// when: before that they do not call the person.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -163,6 +166,10 @@ pub struct Snapshot {
     /// fewer than the person wants (`disk.warn_below`, ADR 0053).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub disk_low: Option<u64>,
+    /// The whole test runs seen at once and the next actions that wait for
+    /// them (ADR 0079, 5.16): absent under two runs with nothing held.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub machine: Option<Box<crate::share::Machine>>,
     /// The settings of the sound that cannot be read, on one line: the file, the
     /// key and what it cuts (ADR 0065).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -235,6 +242,14 @@ pub struct MissionCard {
     /// Whoever asked for it coordinates it: no agent was started for that.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub no_session: bool,
+    /// When it was given a coordinator after it was opened (ADR 0084), for as
+    /// long as that one is awaited or coordinates it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grew_at: Option<i64>,
+    /// What it was when it was closed, for the page History. `None` while it is
+    /// open, and for one closed by a volee that kept none of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub history: Option<crate::history::Closed>,
 }
 
 /// Where an agent stands in the tree of work.
@@ -332,6 +347,22 @@ pub struct UiAgent {
     /// report on it. With no answer it becomes [`Self::waits_for_person`] (ADR 0065).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asks_above: Option<AsksAbove>,
+    /// What it waits for is a question it asked the agent above, which did not answer
+    /// in time or cannot (ADR 0065): a real question, not a guess from its words, and
+    /// volee never sets it aside by itself (ADR 0079, 5.13).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unanswered_above: Option<UnansweredAbove>,
+    /// The person told it something, then its turn was cut, and it did not go on: when it
+    /// was cut, in milliseconds since the Unix epoch. It is shown, holds nothing and calls
+    /// without a sound (ADR 0065).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interrupted: Option<i64>,
+    /// When what it seems to wait for the person for was set aside by volee itself
+    /// (ADR 0079, 5.13), and by nobody else: since when it seems to. Never sent: the
+    /// daemon alone reads it, so that nothing is closed by itself over a wait
+    /// nobody looked at.
+    #[serde(skip)]
+    pub forgotten: Option<i64>,
     /// Since when it has been in this state, in milliseconds since the Unix
     /// epoch, when known.
     pub since: Option<i64>,
@@ -368,6 +399,11 @@ pub struct UiAgent {
     pub base_source: Option<String>,
     /// What git says of the branch against its base.
     pub changes: Option<Changes>,
+    /// Whether its finished work is what the declared check passed on (ADR
+    /// 0079, 5.4); `None` while it has none, or from a daemon that does not
+    /// say.
+    #[serde(default)]
+    pub proof: Option<crate::act::ProofView>,
     /// The commit that was merged into `base`, when the branch is merged and
     /// still points at it.
     #[serde(default)]
@@ -377,17 +413,47 @@ pub struct UiAgent {
     pub merged_into: Option<String>,
     /// It stopped and left commits its base does not have.
     pub finished: bool,
+    /// Since when git does not say what its work is: the numbers are of before, and
+    /// nothing acts on them (ADR 0083).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub git_silence: Option<crate::reread::GitSilence>,
     /// Whether it moved since git was read: its numbers are of before. Never sent:
     /// what the daemon does by itself waits for them.
     #[serde(skip)]
     pub unread: bool,
     /// The model's short name, such as `Opus 5.5`.
     pub model: Option<String>,
-    /// How much of the context window the last reply used, estimated.
+    /// The share of [`Self::context_window`] the last reply read, 0 to 100. `None`
+    /// when that window is not known: no share is guessed (ADR 0079, 5.8).
     pub context_percent: Option<u8>,
     /// The tokens the last reply read: its whole conversation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context_tokens: Option<u64>,
+    /// The window `context_percent` is a share of: the auto-compact window when
+    /// auto-compaction is on, and where it was read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_window: Option<crate::weight::ContextWindow>,
+    /// The state of its prompt cache, once it answered: warm, cold or unknown,
+    /// and where that was read (ADR 0079, 5.1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache: Option<crate::weight::Cache>,
+    /// What Claude Code said of its conversation when it was last resumed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resumed: Option<crate::weight::Resumed>,
+    /// How many times its conversation was compacted, and when last.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compacted: Option<crate::weight::Compacted>,
+    /// How many instruction files its session loaded, by what its hooks said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instructions: Option<u32>,
+    /// A usage limit stopped its turn: it waits for the quota, it did not fail
+    /// (ADR 0079, 5.9).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quota: Option<crate::weight::QuotaWait>,
+    /// How many prompts its last turn left scheduled (`session_crons` of its
+    /// `Stop`): it will work again by itself, so it does not rest for an advice.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crons: Option<u32>,
     /// What it launched and that runs or just ended, oldest first: its
     /// subagents, background commands, monitors and programs. All that runs, the
     /// failures it did not take up ([`Drone::stays`]) and the last [`ENDED`] that
@@ -476,6 +542,10 @@ pub struct UiAgent {
     /// The newest change of its settings, while it is not old news.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub change: Option<crate::tune::Change>,
+    /// Where it stands with a fresh conversation, for a lead that has grown heavy
+    /// or goes on in one (ADR 0080). Out of line: few agents have one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fresh: Option<Box<crate::fresh::Fresh>>,
     /// The number of the action of its mission it does now.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action: Option<u32>,
@@ -558,6 +628,16 @@ pub struct AsksAbove {
     /// and nothing waits for the answer.
     #[serde(default)]
     pub offer: bool,
+}
+
+/// A question to the agent above that became the person's, with no answer
+/// (ADR 0065).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnansweredAbove {
+    /// It has waited for longer than a guessed wait may (ADR 0079,
+    /// `guessed_wait_old`): an interface says that it waits too long.
+    #[serde(default)]
+    pub long: bool,
 }
 
 /// Where an agent may go on, when nothing proves it (ADR 0063).
@@ -850,6 +930,10 @@ pub struct Drone {
     /// Never sent.
     #[serde(skip)]
     pub shell: Option<u32>,
+    /// The file Claude Code said a command in the background writes to, for the daemon
+    /// itself (ADR 0074). Never sent: a client names a command by its id.
+    #[serde(skip)]
+    pub output: Option<String>,
 }
 
 /// What a held request asks.

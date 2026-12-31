@@ -1,12 +1,12 @@
-"""A worker a closed mission left is listed under that mission, never on its own.
+"""A worker a closed mission left is in Worktrees, left by that mission, and nowhere else.
 
 The person launches a lead and a mission (haiku), and puts the mission under the lead; its one
 worker commits a file. The sessions of the lead and of the coordinator are stopped, as Claude Code
 does after some hours of rest: both keep their bird. The lead is resumed, nobody merges the work,
 and the mission is closed while its lead lives: its worktree stays, since nothing proves the work landed. The person
-looks for that worker: it is not a card of the lead, nor under On their own, `closed (1)` counts its mission, the
-filter finds it, and it is a line under **Closed missions** in All. `space a c` on it opens
-the window of that mission. Then a release takes the work, moves its file, and is squashed
+looks for that worker: the interface said once that the mission left it, it is neither a card of the
+lead nor in the list, Worktrees has it under `left by <mission>`, and History has the mission, where
+`c` opens the window that takes up what it left. Then a release takes the work, moves its file, and is squashed
 into the default branch: the worker leaves the list, and its worktree stays. Proved by the
 screen and the disk, never by an agent's words.
 
@@ -115,13 +115,14 @@ def _run(j, gh):
     j.require("its worktree stays: nothing proves the work", os.path.isdir(tree), done.stdout[:900])
 
     # ---- where the person finds it --------------------------------------------------------
-    ui.keys("Escape")
+    # Nothing says it at the close (ADR 0082, in 0.32): Worktrees and History do, below.
+    j.check("no window says what the mission left",
+            not ui.sees("It left ", timeout=20) and ui.lacks("Nothing is lost"), ui.screen())
     C.to_list(ui)
-    j.require("the list has it under the closed missions", ui.sees("CLOSED MISSIONS", timeout=60), ui.screen())
     ui.show("the list, after the close")
-    alone = section(ui, "ON THEIR OWN", ["CLOSED MISSIONS"])
-    j.check("nothing of the mission is on its own", mission not in alone and worker not in alone, alone)
-    j.check("the rail counts its mission", ui.sees("closed (1)"), ui.screen())
+    j.check("nothing of the closed mission is in the list",
+            ui.lacks("CLOSED MISSIONS") and ui.lacks("closed (1)") and worker not in "\n".join(C.view(ui)),
+            ui.screen())
     j.check("the lead still lives", state(listed(j).get(lead)) in REST, listed(j).get(lead))
     C.to_tree(ui)
     for _ in range(6):
@@ -132,24 +133,20 @@ def _run(j, gh):
     j.check("the tree of the lead has no card of the worker",
             not any(worker in line for line in C.view(ui)), ui.screen())
     ui.show("the tree, after the close")
-    j.require("the filter finds it", C.find(ui, worker), ui.screen())
-    ui.keys("o")
-    j.require("its card says what left it",
-              ui.sees("left by the mission " + mission), ui.screen())
-    ui.keys("Escape")
+    ui.keys("W")
     for cols, rows in ((80, 24), (100, 30), (190, 50)):
         j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows))
         time.sleep(0.8)
-        shown = section(ui, "CLOSED MISSIONS", [])
-        j.check("it is under Closed missions at {}x{}".format(cols, rows), worker in shown, ui.screen())
-        ui.show("the list, found, {}x{}".format(cols, rows))
-    ui.keys("Space", "a", "c")
-    j.check("`space a c` on it is about that mission",
+        j.check("Worktrees has it, left by its mission, at {}x{}".format(cols, rows),
+                ui.sees("left by " + mission, timeout=60), ui.screen())
+        ui.show("Worktrees, what the mission left, {}x{}".format(cols, rows))
+    ui.keys("Escape", "H")
+    j.check("History has the mission", ui.sees("1 closed mission", timeout=30) and ui.sees(mission), ui.screen())
+    ui.show("History, after the close")
+    ui.keys("c")
+    j.check("`c` on its line takes up what it left",
             ui.sees("tidy what " + mission + " left?", timeout=60), ui.screen())
-    ui.keys("Escape")
-    C.to_tree(ui)
-    j.check("the tree shows it by itself", C.about(ui) == worker
-            and any(worker in line for line in C.view(ui)), ui.screen())
+    ui.keys("Escape", "Escape")
 
     # ---- a release takes its work ------------------------------------------------------------
     release(j, gh, branch, worker)

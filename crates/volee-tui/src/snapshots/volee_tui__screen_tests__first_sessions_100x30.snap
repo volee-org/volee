@@ -3,7 +3,7 @@ source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, width, height)"
 ---
  VOLEE   ◉ 1 waits for you  api-orders
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 3  waits for you 1  at work 1  to read 0  / ━━━━━┓
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 3  waits for you 1  at work 1  finished 0  / ━━━━┓
 │ ▾ ON THEIR OWN ───────── │┃   NAME                     STATE           SINCE                     ┃
 │▸  ◉ api-orders         ◉ │┃▌▾ api-orders               ◉ permission    12 min                    ┃
 │   ○ try-ratatui        ○ │┃ ├── cart totals            ◇ runs          2 min                     ┃
@@ -26,9 +26,9 @@ expression: "screen(&mut app, width, height)"
 │ branch   feat/orders     │┃                                                                      ┃
 │ changes  +212 −18 ↑3     │┃                                                                      ┃
 │ role     on its own · n… │┃                                                                      ┃
+│ started  outside volee   │┃                                                                      ┃
+│ lead     none · L gives… │┃                                                                      ┃
 │ model    Opus 5.5        │┃                                                                      ┃
 │ ctx      38%             │┃                                                                      ┃
-│ where    a terminal      │┃                                                                      ┃
-│ ◇ cart totals            │┃                                                                      ┃
 ╰ M answer  ↵ open  d diff ╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  LIST   ↵ open  │ M Messages 1  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

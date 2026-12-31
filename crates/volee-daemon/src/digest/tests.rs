@@ -428,6 +428,36 @@ fn a_stop_that_does_not_list_a_task_ends_it_and_a_subagents_commands_are_not_the
     assert_eq!(seen[0].ended_at, Some(5000));
 }
 
+#[test]
+fn the_file_of_a_background_command_is_kept_as_the_event_gave_it() {
+    let input = json!({"command": "sleep 9", "run_in_background": true});
+    let response = json!({"backgroundTaskId": "t1",
+        "backgroundOutputPath": "/tmp/run/s/tasks/t1.output"});
+    let digest = of(&[started(1, "Bash", &input, &response)]);
+    let seen = digest.drones();
+    assert_eq!(
+        seen[0].output.as_deref(),
+        Some("/tmp/run/s/tasks/t1.output")
+    );
+    // It is for the daemon alone: a client names a command by its id.
+    let sent = serde_json::to_string(&seen[0]).unwrap();
+    assert!(!sent.contains("tasks"), "{sent}");
+    // A summary stored before knew no file, and still loads.
+    let mut stored = serde_json::to_value(&digest).unwrap();
+    stored["tasks"][0].as_object_mut().unwrap().remove("output");
+    let older: Digest = serde_json::from_value(stored).unwrap();
+    assert_eq!(older.drones()[0].output, None);
+    // A monitor writes to no file.
+    let monitor = started(
+        2,
+        "Monitor",
+        &input,
+        &json!({"taskId": "m1",
+        "backgroundOutputPath": "/tmp/run/s/tasks/m1.output"}),
+    );
+    assert_eq!(of(&[monitor]).drones()[0].output, None);
+}
+
 fn call(seq: i64, id: &str, input: &Value) -> HookEvent {
     event(
         seq,
@@ -571,10 +601,18 @@ fn how_a_command_in_front_ended_is_what_was_told_and_nothing_more() {
             .lately
             .nobody_said("t1")
     );
-    // One that failed at once was never shown: it is only among the last calls.
+    // One that failed at once is listed all the same: a failure is what is looked for.
     let digest = of(&[make.clone(), broke(2, "t1", 1)]);
-    assert_eq!(digest.drones(), []);
+    let [quick] = &digest.drones()[..] else {
+        panic!("{:?}", digest.drones());
+    };
+    assert_eq!(
+        (quick.how, quick.front, quick.stays),
+        (Some(How::Failed), true, true)
+    );
     assert!(digest.lately.did()[0].failed);
+    // One that ended well at once was never shown.
+    assert_eq!(of(&[make.clone(), answered(2, "t1")]).drones(), []);
     // It went on in the background: one line, under its other id.
     let input = json!({"command": "make html"});
     let mut left = started(9, "Bash", &input, &json!({"backgroundTaskId": "b1"}));
@@ -991,4 +1029,37 @@ fn a_session_woken_in_the_background_is_still_of_its_worktree() {
     // Resumed elsewhere by the person, it is there.
     events.push(at(5, "SessionStart", "resume", "/w/web"));
     assert_eq!(of(&events).started_in.as_deref(), Some("/w/web"));
+}
+
+/// Where Claude Code keeps the temporary files of the session, for a change of
+/// settings (ADR 0067): what its last start said, and nothing older.
+#[test]
+fn the_folder_of_its_temporary_files_is_the_one_its_last_start_said() {
+    let mut digest = Digest::default();
+    digest.take(&event(
+        1,
+        "SessionStart",
+        &json!({"volee_job_dir": "/jobs/0a1b2c3d"}),
+    ));
+    digest.take(&event(2, "UserPromptSubmit", &json!({"prompt": "go"})));
+    assert_eq!(digest.job_dir.as_deref(), Some("/jobs/0a1b2c3d"));
+    // Started again where Claude Code gives none: the old one is not its own now.
+    digest.take(&event(3, "SessionStart", &json!({})));
+    assert_eq!(digest.job_dir, None);
+}
+
+/// A turn the quota stopped is a wait, and any other error a failure.
+#[test]
+fn a_stop_by_the_quota_is_not_a_failure() {
+    let limit = event(1, "StopFailure", &json!({"error": "rate_limit"}));
+    let digest = of(std::slice::from_ref(&limit));
+    assert_eq!(digest.failed, None);
+    assert!(digest.weight.quota.is_some());
+    let error = event(2, "StopFailure", &json!({"error": "server_error"}));
+    let digest = of(&[limit, error]);
+    assert!(digest.failed.is_some());
+    assert_eq!(digest.weight.quota, None);
+    // What a subagent's hook says is not the session's.
+    let side = json!({"agent_id": "a1", "context_window": {"context_window_size": 200_000}});
+    assert_eq!(of(&[event(1, "PreToolUse", &side)]).weight.window, None);
 }

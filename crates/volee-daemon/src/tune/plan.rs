@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use volee_proto::records::LaunchRecord;
-use volee_proto::tune::{EFFORTS, MODES, ModeMoved, Wanted, Way};
+use volee_proto::tune::{EFFORTS, MODES, ModeMoved, Wanted};
 use volee_proto::ui::{Place, UiAgent};
 
 use super::change::Plan;
@@ -164,6 +164,9 @@ pub(crate) struct Ground<'a> {
     pub(crate) main_checkout: Option<&'a Path>,
     /// The settings of its own, when volee wrote some.
     pub(crate) settings: Option<PathBuf>,
+    /// The folder Claude Code gave it for its temporary files, as its last start
+    /// said it.
+    pub(crate) job_dir: Option<String>,
 }
 
 /// How `agent` is stopped and started again with `new` instead of `now`. For a
@@ -235,10 +238,11 @@ pub(crate) fn plan(
     files.extend(briefs.map(|pair| PathBuf::from(&pair[1])));
     Ok(Plan {
         session: agent.session_id.clone(),
-        way: match record.in_worktree {
-            Some(false) => Way::Same,
-            _ => Way::Copy,
+        way: {
+            let temporary = super::temporary::of(&agent.session_id, ground.job_dir.as_deref());
+            super::way(record, &temporary)
         },
+        job_dir: ground.job_dir.clone(),
         from,
         folder,
         // One of its own is not named by the seat, which says where it delivers.
@@ -275,6 +279,7 @@ mod tests {
     use volee_proto::records::Seat;
 
     use super::*;
+    use volee_proto::tune::Way;
 
     fn words(all: &str) -> Vec<String> {
         all.split_whitespace().map(str::to_owned).collect()
@@ -311,6 +316,7 @@ mod tests {
         Ground {
             main_checkout: Some(Path::new("/shop")),
             settings: Some("/state/briefs/cart.json".into()),
+            job_dir: None,
         }
     }
 
@@ -372,6 +378,7 @@ mod tests {
         let nowhere = Ground {
             main_checkout: None,
             settings: None,
+            job_dir: None,
         };
         let (agent, record) = worker();
         assert!(plan(&agent, &record, &nowhere, &now, &now).is_err());
@@ -387,9 +394,29 @@ mod tests {
             ..LaunchRecord::default()
         };
         let now = Given::default();
-        let plan = plan(&agent, &record, &ground(), &now, &now).unwrap();
+        // The folder of its temporary files is known and empty: nothing would go
+        // with its session.
+        let jobs = tempfile::tempdir().unwrap();
+        let job = jobs.path().join("0a1b2c3d");
+        std::fs::create_dir_all(job.join("tmp")).unwrap();
+        let agent = UiAgent {
+            session_id: "0a1b2c3d-0000".to_owned(),
+            ..agent
+        };
+        let known = Ground {
+            job_dir: Some(job.display().to_string()),
+            ..ground()
+        };
+        let plan = plan(&agent, &record, &known, &now, &now).unwrap();
         assert_eq!(plan.way, Way::Same);
+        assert_eq!(plan.job_dir, known.job_dir);
         assert_eq!(plan.from, Path::new("/home/dev"));
+        // It holds something, or nothing says where it is: a copy.
+        std::fs::write(job.join("tmp/draft"), "").unwrap();
+        let holds = super::plan(&agent, &record, &known, &now, &now).unwrap();
+        assert_eq!(holds.way, Way::Copy);
+        let unknown = super::plan(&agent, &record, &ground(), &now, &now).unwrap();
+        assert_eq!(unknown.way, Way::Copy);
         assert!(!plan.with.contains(&"-w".to_owned()));
     }
 

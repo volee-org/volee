@@ -3,7 +3,7 @@ source: crates/volee-tui/src/zoom/tests.rs
 expression: "screen(&mut app, size)"
 ---
  VOLEE   ◉ 1 waits for you  cart-tests
-┏ Tree  List  v ━ all 5  waits for you 1  at work 2  to read 0  repo…  / ━━━━━━┓
+┏ Tree  List  v ━ all 5  waits for you 1  at work 2  finished 0  repo…  / ━━━━━┓
 ┃  cart                                                  asked by lead, 07:10  ┃
 ┃  Make the cart of 0.27.0 fast on a slow network. At most three workers.      ┃
 ┃  mission/cart  Not published yet.                           shop-api → main  ┃
@@ -14,7 +14,7 @@ expression: "screen(&mut app, size)"
 ┃         ◇ Explore: reads the page of the orders                     ● 2 min  ┃
 ┃    ○ 2  Do the same for the page of the orders         asked by lead, 07:40  ┃
 ┃  ↵ view the agent   o whole result   a add an action   esc back              ┃
-┃                                ▸◆ cart  ◉                                    ┃
+┃                                ▸▣ cart  ◉                                    ┃
 ┃ ┌────────────────────────────────────┴─┐                                     ┃
 ┃ │ ╭─ cart-api ─────────────────────────────────────────────────────────────╮ ┃
 ┃ │ │ ● working · 12 min                                                     │ ┃

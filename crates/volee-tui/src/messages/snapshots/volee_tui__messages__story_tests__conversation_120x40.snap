@@ -2,21 +2,21 @@
 source: crates/volee-tui/src/messages/story_tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ◉ 3 wait for you  actions-daemon 4 min   birds-nests 21 min   volee-0-25-0 12 min                 ✓ 2 to read
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 1  to read 2  repo…  mission…  / ━━━━━━━━┓
-│ ▾ ╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════ esc close ═╗   ┃
-│   ║    For you  3 to answer · 2 to read   ▌ Between agents  11 messages · 1 not delivered    tab the other part  ║   ┃
+ VOLEE   ◉ 3 wait for you  actions-daemon 4 min   birds-nests 21 min   volee-0-25-0 12 min                ✓ 2 finished
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 1  finished 2  repo…  mission…  / ━━━━━━━┓
+│ ▾ ╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════════════════════════ esc close ═╗   ┃
+│   ║    For you  3 to answer · 2 finished   ▌ Between agents  11 messages · 1 not delivered   tab the other part  ║   ┃
 │   ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────  ║   ┃
 │ ▾ ║  review-daemon ⇄ volee-0-25-0                                                                 esc the story  ║   ┃
 │   ║                                                                                                              ║   ┃
 │   ║   •>    review-daemon → volee-0-25-0                                                                05:29    ║   ┃
 │   ║   RD    Sixth pass: 4 blocking, 3 important                                                                  ║   ┃
-│   ║         Four of them block, among which two live agents in one folder, proven for real in two ways. The      ║─╮ ┃
+│   ║         Four of them block, among which two live agents in one folder, proven for real in two ways. The      ║─┐ ┃
 │   ║         worst: to release an agent while its project is being prepared puts two agents in the same           ║ │ ┃
 │   ║         folder.                                                                                              ║ │ ┃
 │   ║                                                                                                              ║ │ ┃
 │   ║        ┄ volee  review-daemon has finished its turn. It rests.                                               ║ │ ┃
-│   ║                                                                                                              ║─╯ ┃
+│   ║                                                                                                              ║─┘ ┃
 │   ║   O>    volee-0-25-0 → review-daemon                                                                06:58    ║━┓ ┃
 │   ║   V0    Seventh pass: the new screens                                                                        ║ ┃ ┃
 │   ║         Your four blocking ones are with actions-daemon. While it fixes them, read the screens: closed       ║ ┃ ┃

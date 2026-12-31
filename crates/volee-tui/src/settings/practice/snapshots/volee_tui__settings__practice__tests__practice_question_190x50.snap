@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/settings/practice/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                          ✓ 1 finished   3 at work · 2 missions
+ ◇ 2 without a role · L links them
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗                                             ┃
+│   ◆ lead-shop                ◉ │┃                                             ║ missions 2  workers 3                                        ║                                             ┃
+│                                │┃                                             ║ shop                                                         ║                                             ┃
+│ ▾ MISSIONS ─────────────────── │┃                                             ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                             ┃
+│   ▣ auth-refactor            ⠋ │┃                                             ║ Opus 5.5                                                     ║                                             ┃
+│   ▣ checkout                 ◉ │┃                                             ╚══════════════════════════════════════════════════════════════╝                                             ┃
+│                                │┃                                                                             •                                                                            ┃
+│ ▾ ON THEIR OWN ─────────────── │┃                     ╔═  good practice  ══════════════════════════════════════════════════════════╗                                                       ┃
+│   ⠋ nightly-deps             ⠋ │┃                     ║                                                                            ║                                                       ┃
+│   ○ try-ratatui              ○ │┃                     ║  Good practice with your agents: what does volee do by itself?             ║                                                       ┃
+│                                │┃                     ║  New in this version. Until you answer, nothing changes: volee does and    ║                                                       ┃
+│                                │┃                     ║  says nothing new.                                                         ║                                                       ┃
+│                                │┃                     ║                                                                            ║ut ─ ◉ 1 waits ─┐   ┏━ api-orders ━ ▷1 ◉ permission ━┓ ┃
+│                                │┃                     ║    volee looks after it                                                    ║e thing per     │••┈┃ +212 −18 ↑3                    ┃ ┃
+│                                │┃                     ║      It does what costs you nothing, and tells you in the Journal with     ║                │ ┊ ┃ Builds the orders API behind … ┃ ┃
+│                                │┃                     ║      how to undo it. What changes how you work is proposed, unless you…    ║hed · 1 working │ ┊ ┃ feat/orders                    ┃ ┃
+│                                │┃                     ║      e.g. A report that asks nothing waits for your lead's next turn       ║cs, shop-web    │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
+│                                │┃                     ║      instead of waking it.                                                 ║                │ ┊ ┃ Opus 5.5                       ┃ ┃
+│                                │┃                     ║                                                                            ║                │ • ┗━ + zoom · M answer · o detail ━┛ ┃
+│                                │┃                     ║  ▸ volee proposes                                                          ║────────────────┘ ┊   ◆ cart totals             2 min  ┃
+│                                │┃                     ║      It does nothing by itself: it advises at a calm moment, and one key   ║                  ┊   ◎ watch the build         4 min  ┃
+│                                │┃                     ║      does it.                                                              ║                  ┊   ▶ cargo test --workspace  5 min  ┃
+│                                │┃                     ║      e.g. "3 reports woke your lead in 5 minutes: group them? y yes  n     ║                  ┊                                    ┃
+│                                │┃                     ║      not now  a always"                                                    ║                  ┊ ╭─ docs-api ──────── ✓ finished ─╮ ┃
+│                                │┃                     ║                                                                            ║                  •┈│ +40 −0 ↑1                      │ ┃
+│                                │┃    On their own ────║    never                                                                   ║                  ┊ │ Documents the orders endpoints │ ┃
+│                                │┃    ╭╌ nightly-deps ╌║      Nothing is done, nothing is said. volee shows your agents and right   ║                  ┊ │ docs/orders                    │ ┃
+│                                │┃    ╎ deps           ║      numbers.                                                              ║                  ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
+│                                │┃    ╎ ctx ▰▰▰▱▱▱▱▱ 38║      e.g. Reports, models and merges stay exactly as you drive them.       ║                  ┊ │ Haiku 4.5                      │ ┃
+│                                │┃    ╎ Opus 5.5       ║                                                                            ║                  ┊ ╰────────────────────────────────╯ ┃
+│                                │┃    ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌║  Whatever you choose, volee never deletes work, merges on red or           ║                  •                                    ┃
+╰─ ? keys ───────────────────────╯┃                     ║  publishes without your yes.                                               ║                  ┊                                    ┃
+╭─ api-orders ───────────────────╮┃                     ║  You change it in the settings (,), for everything, a project or a         ║                  ┊                                    ┃
+│ ◉ permission · 12 min          │┃                     ║  mission.                                                                  ║                  ┊                                    ┃
+│ Waits for permission, in its   │┃                     ║                                                                            ║                  ┊ ╭─ web-checkout ───── ⠋ working ─╮ ┃
+│ terminal.                      │┃                     ║  ↑↓ choose   ↵ keep   esc not now                                          ║                  ••│ changes CartPage.tsx           │ ┃
+│ repo     shop-api              │┃                     ╚════════════════════════════════════════════════════════════════════════════╝                    │ +96 −4 ↑1                      │ ┃
+│ branch   feat/orders           │┃                                                                                                                       │ Rebuilds the checkout page     │ ┃
+│ changes  +212 −18 ↑3           │┃                                                                                                                       │ feat/checkout                  │ ┃
+│ mission  checkout              │┃                                                                                                                       │ ctx ▰▰▱▱▱▱▱▱ 22%               │ ┃
+│ role     worker                │┃                                                                                                                       │ Opus 5.5                       │ ┃
+│ model    Opus 5.5              │┃                                                                                                                       ╰────────────────────────────────╯ ┃
+│ ctx      38%                   │┃                                                                                                                                                          ┃
+│ where    a terminal            │┃                                                                                                                                                          ┃
+│ ◇ cart totals                  │┃                                                                                                                                                          ┃
+╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ SETTINGS   esc close

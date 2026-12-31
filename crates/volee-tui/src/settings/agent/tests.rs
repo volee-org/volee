@@ -36,6 +36,7 @@ fn tuning(session: &str) -> Tuning {
         ],
         way: Way::Copy,
         context_tokens: Some(269_612),
+        temporary: volee_proto::tune::Temporary::Empty,
         ..Tuning::default()
     }
 }
@@ -483,4 +484,26 @@ fn a_lost_agent_is_let_go_by_x() {
         key(&mut app, KeyCode::Char('x')),
         Some(Effect::Call(Call::TuneCancel(session)))
     );
+}
+
+/// Before the yes: where its temporary files stay, which a copy does not get.
+#[test]
+fn the_window_says_what_becomes_of_its_temporary_files() {
+    use volee_proto::tune::Temporary;
+    let shown = |temporary: Temporary| {
+        let (mut app, _) = open(|read| read.temporary = temporary);
+        // Another model: the agent is stopped and started again.
+        key(&mut app, KeyCode::Right);
+        // Wrapped by the window: read as one line.
+        let text = screen(&mut app, 120, 40);
+        text.split_whitespace().collect::<Vec<_>>().join(" ")
+    };
+    let holds = shown(Temporary::Holds {
+        count: 3,
+        folder: "/jobs/0a1b2c3d/tmp".into(),
+    });
+    assert!(holds.contains("(3 in /jobs/0a1b2c3d/tmp)"), "{holds}");
+    let unknown = shown(Temporary::Unknown);
+    assert!(unknown.contains("if it wrote some"), "{unknown}");
+    assert!(!shown(Temporary::Empty).contains("temporary files"));
 }

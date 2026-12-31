@@ -129,6 +129,7 @@ directory whether it is listed or not; an entry adds a name and settings.
 | `path` | The main checkout. `~` is expanded. Required. |
 | `base` | The branch work is compared with and merged into. When unset, volee reads it from git. |
 | `merge` | How a pull request is merged: `"merge"`, `"squash"` or `"rebase"`. When unset, the first the repository allows. A repository without a remote is merged with a merge commit. |
+| `check` | The command that says whether work on it passes, run from the root of a worktree. volee never runs it: it sees an agent run it, and says before a merge whether what is delivered is what it passed on ([The proof](decisions.md#the-proof)). `volee repos check <name> "<command>"` declares it without editing Lua, and wins. |
 | `versions` | Whether what is wrong in it goes in its next version (`volee fix`, [Versions](concepts.md#versions)). When unset, it does when its latest tag is a version: `v1.2.3` or `1.2.3`. |
 
 `repos.json`, beside `config.lua`, holds the repositories added with
@@ -204,6 +205,96 @@ under an idle card in the tree. See
 `best` and `light` are what volee chooses between when a launch names no model
 ([how it chooses](cli.md#the-model-and-the-effort)).
 
+## practice
+
+What volee does of good practice by itself
+([ADR 0079](../adr/0079-volee-looks-after-good-practice.md)): one position, among three.
+
+| Position | What volee does |
+| --- | --- |
+| `look_after` | What costs you nothing, said in the Journal with how to undo it. What has a cost is still only proposed. |
+| `propose` | Nothing by itself: it advises at a calm moment, and one key does it. |
+| `never` | Nothing is done, nothing is said. |
+
+It is asked once, in the guided start; somebody who updates is asked once in the
+interface, and until they answer volee does and says nothing new. It is changed in
+[the window](interface.md#good-practice), or written here:
+
+```lua
+practice = {
+  position = "propose",                    -- for everything
+  apart = { quiet_reports = "never" },     -- one practice, by its name
+  projects = {
+    docs = "look_after",                   -- a project, by its name in volee
+    api = { position = "never", apart = { auto_merge = "look_after" } },
+  },
+  missions = { ["big-move"] = "never" },   -- a mission, by its name
+}
+```
+
+The narrowest wins: a mission, then its project, then everything. A practice set apart by
+its name wins over the position of a scope, even a narrower one; between two that name
+it, the narrowest wins. The names are `heavy_session`, `model_by_task`, `quiet_reports`,
+`agents_at_once`, `coordinator_worth`, `auto_merge`, `old_guessed_waits`,
+`close_finished`, `stuck_agent`, `share_machine` and `hand_over`.
+`same_file` protects the work: no position turns it off.
+`check_in_brief`, `short_instructions`, `quota_stop`, `right_window` and `long_wait` are
+not in this version: nothing reads them yet, so they are shown nowhere and volee refuses
+to set one. A line that names one still loads, is kept, and changes nothing.
+
+As for every setting, what you choose in volee wins over the line, and `r` goes back to
+it. What you choose goes to `settings.json`, under `practice`. Only you change it, from
+the interface: no agent does.
+
+Some things are never done under a general position. `coordinator_worth` is advice
+only. Set to `look_after` by its name, `coordinator_worth`
+still proposes the coordinator of [a mission that
+grows](interface.md#a-mission-that-grows) in this version, and the command that launches
+the agent says why: that start was not yet seen whole twice in a row. `close_finished` is done only
+where it is set apart by its name. For a mission in several projects the most careful of them holds (a project set to
+`never` always wins), and a mission whose projects volee cannot all name is proposed at
+most. `stuck_agent` (an agent said
+[`volee done --stuck`](cli.md)) adds its proposed action without an advice only where it
+is set apart by its name; it never starts or stops anybody. `share_machine` holds the next
+action of a mission only where it is set apart by its name ([share](#share)). `hand_over`
+([the work that is left](interface.md#the-work-that-is-left)) does nothing in this
+version, whatever is chosen: no advice, nobody handed over, only your command `volee
+mission handover`. When it comes back it hands an agent over to
+another mission only on your yes, even where it is set apart by its name:
+the trial where the agent delivers by itself in the mission it joined passed once in
+three, and doing the clean case alone comes back when it passes each time; it never moves
+a commit. `auto_merge` is done only where it is set apart by
+its name, or in a repository that `auto_merge_repos` of your
+[rules](../reference/rules.md) lists, and with every limit of
+[the automatic merge](decisions.md). Whatever you choose, volee never deletes work,
+merges on red or publishes without your yes.
+
+A practice added by a later version is proposed, not done, to somebody who answered
+before it existed in the interface. A position written here covers what comes later.
+
+Where volee proposes, an advice is one part of the row of notices of the main screen, and
+`!` opens it: yes, not now, or always (see
+[the interface](interface.md#an-advice)). It is said only while the agent it is about
+rests and nothing waits for you, one at a time. An advice you answer "not now" twice, for
+the same agent, project or mission, is not said again. The window lists what was
+silenced, and `g` gives it back.
+
+For `auto_merge`, per project: `never` merges nothing and says nothing; `propose` offers
+the merge as an advice once the work would pass, and yes merges it; `look_after`, set
+apart for the project, merges by itself. A repository listed in `auto_merge_repos` merges
+as before until you choose something for `auto_merge` in that project. Under every
+position, nothing is merged on checks that fail, still run or cannot be read.
+
+In volee 0.32.0 eight practices follow the setting: `quiet_reports`, `auto_merge`,
+`old_guessed_waits`, `close_finished`, `stuck_agent`, `share_machine`, and, only on
+your yes whatever is chosen, a fresh conversation for a heavy lead (`heavy_session`)
+and a coordinator for a mission that grows (`coordinator_worth`). `hand_over` does
+nothing in this version but by your command. At a launch the interface also reads
+`model_by_task`, `agents_at_once` and `same_file`: it fills in or says one line, the
+same under "volee looks after it" and "volee proposes". `check_in_brief`,
+`short_instructions`, `quota_stop`, `right_window` and `long_wait` are not in this
+version and are not shown.
+
 ## reports
 
 | Key | Default | Meaning |
@@ -261,6 +352,29 @@ or with `volee prepare`, and volee keeps your answer.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `warn_below` | `20` | The top line warns when fewer GB than this are free on a disk your repositories are on. `0` never warns. |
+
+## share
+
+Read only where the practice `share_machine` holds something
+([practice](#practice)). volee counts the whole test runs the hooks of your agents say
+are running: at least that many run, since a wrapper, a command in the background or
+another terminal is not counted. It reads no load average. From two, the top line says
+how many, for everybody.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `at_once` | `2` | From how many whole test runs seen at once the next action of a mission waits. `0` holds nothing. |
+| `first` | `"nobody"` | Who goes first when a run ends. `"nobody"`: every held action goes on together. `"by_hand"`: none goes by itself, you say who with `U`. `"nearest"`: the mission with the fewest actions left, then one more a minute; a rule of thumb, not a measure. |
+
+Both are read again when you save the file: the daemon is not started again. A mission
+whose action waited the whole 15 minutes is not held again while the same runs go on:
+a run volee never saw end costs it one wait, not one for each action.
+
+Only the next action of a mission waits, where an agent rests: no command is delayed,
+refused or stopped. A hold lasts 15 minutes at most, ends by itself when a run ends, when
+the runs cannot be counted and when the daemon starts again, and `U` lets it go. An action
+you started yourself is never held. It spares the disk and sets who starts first; it
+saves no minutes.
 
 ## notifications
 

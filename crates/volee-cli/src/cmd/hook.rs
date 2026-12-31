@@ -1,4 +1,4 @@
-//! `volee hook`: hidden. Three kinds of caller.
+//! `volee hook`: hidden. Four kinds of caller.
 //!
 //! - `volee hook <Event>` and `volee hook decide <Tool>` are the hooks that
 //!   `volee agents setup` writes into an agent's settings. The command reads
@@ -10,7 +10,12 @@
 //!   there and always exits 0, so a hook never blocks a session (ADR 0022).
 //! - `volee hook came <launch>` is in the settings of one launch: it says to the
 //!   daemon, on its socket, that the agent of that launch came (ADR 0059). The
-//!   socket tells the daemon which program calls; the hook server cannot.
+//!   socket tells the daemon which program calls; the hook server cannot. With a
+//!   prompt, it prints what the daemon has to say to an agent that came too late
+//!   (ADR 0061).
+//! - `volee hook reads <home> <volee...>` is in the settings of the session of
+//!   the guided start, and only there: it judges each tool call of that session
+//!   by itself and exits 2 to block one (ADR 0081).
 //! - Anything else (`hook stop --agent x`) is a hook of an earlier volee that
 //!   a session still calls: the payload is read and the command succeeds in
 //!   silence, because an unknown command would exit 2, which Claude Code
@@ -24,7 +29,7 @@ use std::time::Duration;
 
 use volee_proto::blocking;
 use volee_proto::paths::Paths;
-use volee_proto::records::{CameParams, LaunchCame};
+use volee_proto::records::{CameParams, FirstWords, LaunchCame};
 
 /// How long to wait for the daemon to accept the connection. It is on the
 /// loopback interface: a daemon that is there answers at once.
@@ -94,10 +99,19 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
         .lock()
         .take(MAX_PAYLOAD)
         .read_to_end(&mut payload);
+    if let [reads, home, volee @ ..] = args
+        && reads == "reads"
+    {
+        return judge_a_read(home, volee, &payload);
+    }
     if let [came, launch] = args
         && came == "came"
     {
-        say_it_came(launch, parent);
+        if let Some(tell) = say_it_came(launch, parent, &payload) {
+            let mut out = std::io::stdout().lock();
+            let _ = out.write_all(told(&tell).as_bytes());
+            let _ = out.flush();
+        }
         return ExitCode::SUCCESS;
     }
     if let Some(target) = target(args)
@@ -112,19 +126,64 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// Says that the agent of `launch` came. With no daemon, or an older one, nothing: the
-/// next hook says it again.
-fn say_it_came(launch: &str, parent: u32) {
-    let Ok(paths) = Paths::from_env() else {
-        return;
+/// The hook of the session of the guided start (ADR 0081): lets a tool call go
+/// on to Claude Code's own rules, or blocks it and says why on the standard
+/// error, which the session reads. Never asks the daemon: it works with none.
+fn judge_a_read(home: &str, volee: &[String], payload: &[u8]) -> ExitCode {
+    let fence = volee_setup::reads::Fence {
+        home: home.into(),
+        volee: volee.to_vec(),
     };
+    match fence.answer(payload) {
+        volee_setup::reads::Verdict::Pass => ExitCode::SUCCESS,
+        volee_setup::reads::Verdict::Refuse(why) => {
+            let _ = writeln!(std::io::stderr().lock(), "{why}");
+            ExitCode::from(volee_setup::reads::BLOCKS)
+        }
+    }
+}
+
+/// Says that the agent of `launch` came, and gives what it has to read. With no daemon,
+/// or an older one, nothing: the next hook says it again.
+fn say_it_came(launch: &str, parent: u32, payload: &[u8]) -> Option<String> {
+    let paths = Paths::from_env().ok()?;
     let params = CameParams {
         id: launch.to_owned(),
         parent: Some(parent),
+        words: words_of(payload),
     };
-    if let Err(error) = blocking::call::<LaunchCame>(&paths.socket, params, CAME) {
-        tracing::debug!(%error, "cannot say that the agent of a launch came");
+    match blocking::call::<LaunchCame>(&paths.socket, params, CAME) {
+        Ok(came) => came.tell,
+        Err(error) => {
+            tracing::debug!(%error, "cannot say that the agent of a launch came");
+            None
+        }
     }
+}
+
+/// The prompt a session is about to read, when `payload` is of that hook. Not one of a
+/// subagent.
+fn words_of(payload: &[u8]) -> Option<FirstWords> {
+    let value: serde_json::Value = serde_json::from_slice(payload).ok()?;
+    let text = |key: &str| Some(value.get(key)?.as_str()?.to_owned());
+    if text("hook_event_name")? != "UserPromptSubmit" || text("agent_id").is_some() {
+        return None;
+    }
+    Some(FirstWords {
+        session: text("session_id")?,
+        prompt: text("prompt")?,
+    })
+}
+
+/// The answer of a hook of a prompt that adds `tell` to it.
+fn told(tell: &str) -> String {
+    serde_json::json!({
+        "hookSpecificOutput": {
+            "hookEventName": "UserPromptSubmit",
+            "additionalContext": format!("From volee: {tell}"),
+        }
+    })
+    .to_string()
 }
 
 /// The daemon's answer to the event, or `None` when there is no daemon or it
@@ -171,6 +230,14 @@ fn post(port: u16, token: &str, target: &Target, payload: &[u8], parent: u32) ->
                     volee_proto::ui::pane_header(variable)
                 );
             }
+        }
+    }
+    if target.path == "/hooks/SessionStart" {
+        // Where Claude Code keeps the temporary files of a background session: the
+        // daemon counts what is there before a change of settings (ADR 0067).
+        let folder = std::env::var("CLAUDE_JOB_DIR").ok();
+        if let Some(folder) = folder.filter(|folder| header_safe(folder)) {
+            let _ = write!(head, "{}: {folder}\r\n", volee_proto::tune::JOB_DIR_HEADER);
         }
     }
     head.push_str("\r\n");
@@ -288,6 +355,34 @@ mod tests {
         ] {
             assert_eq!(target(&words(old)), None, "{old:?}");
         }
+    }
+
+    #[test]
+    fn only_a_prompt_of_the_session_itself_is_given_to_the_daemon() {
+        let of = |event: &str, agent: Option<&str>| {
+            let mut payload = serde_json::json!({
+                "hook_event_name": event,
+                "session_id": "s",
+                "prompt": "Fix the total",
+            });
+            if let Some(agent) = agent {
+                payload["agent_id"] = agent.into();
+            }
+            words_of(payload.to_string().as_bytes())
+        };
+        let words = FirstWords {
+            session: "s".to_owned(),
+            prompt: "Fix the total".to_owned(),
+        };
+        assert_eq!(of("UserPromptSubmit", None), Some(words));
+        assert_eq!(of("UserPromptSubmit", Some("sub")), None);
+        assert_eq!(of("Stop", None), None);
+        assert_eq!(words_of(b"nonsense"), None);
+        let answer: serde_json::Value = serde_json::from_str(&told("Stop there.")).unwrap();
+        let said = &answer["hookSpecificOutput"];
+        assert_eq!(said["hookEventName"], "UserPromptSubmit");
+        assert_eq!(said["additionalContext"], "From volee: Stop there.");
+        assert!(answer.get("decision").is_none(), "nothing is blocked");
     }
 
     #[test]

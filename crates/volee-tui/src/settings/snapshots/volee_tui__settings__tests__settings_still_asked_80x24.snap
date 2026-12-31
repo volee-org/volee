@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/settings/tests.rs
 expression: shown
 ---
- VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
  ╔═ settings of volee ═ settings of api-orders ═══════════════════════════════╗…
 ┏║                                                                            ║┓
 ┃║  WHO DECIDES ────────────────────────────────────────────────────────────  ║┃
@@ -23,6 +23,6 @@ expression: shown
 ┃║  No agent that volee knows can turn it on. Written by a program, it        ║┃
 ┃║  counts in config.lua only, and the Journal says so.                       ║┃
 ┃║                                                                            ║┃
-┃║  ↑↓ line   ←→ change   e open it   tab agent   esc close                   ║┃
+┃║  ↑↓ line   ←→ change   e open it   tab next   esc close                    ║┃
 ┗╚════════════════════════════════════════════════════════════════════════════╝┛
  SETTINGS   esc close

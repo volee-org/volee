@@ -67,6 +67,17 @@ pub(crate) fn blank(lines: &mut Vec<Line>) {
     lines.push((String::new(), fg(theme::TEXT)));
 }
 
+/// The colour of what volee says of a proof: green only for what the check
+/// passed on, red for a check that failed, and a doubt is never green.
+fn proof_color(key: &str) -> theme::Role {
+    match key {
+        "tested" => theme::GREEN,
+        "failed" => theme::RED,
+        "changed" | "never" => theme::PEACH,
+        _ => theme::YELLOW,
+    }
+}
+
 fn title_line(lines: &mut Vec<Line>, title: &str) {
     lines.push((title.to_owned(), bold(theme::MAUVE)));
 }
@@ -276,6 +287,7 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
             super::journal::entry(app, buffer, area, id);
         }
         Mode::Entry(lists::Entry::Tree(_)) => super::trees::entry(app, buffer, area),
+        Mode::Entry(lists::Entry::Past(key)) => super::history::entry(app, buffer, area, &key),
         // It is in the window of the messages.
         Mode::Message { .. } if app.conversing() => {}
         Mode::Message { message, when } => {
@@ -335,6 +347,9 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 let _ = write!(first, " · risk {}", risk.level);
             }
             wrapped(&mut lines, &first, width, fg(theme::TEXT));
+            if let Some(proof) = &work.proof {
+                wrapped(&mut lines, &proof.says, width, fg(proof_color(&proof.key)));
+            }
             let findings = work.review.findings.len();
             if findings > 0 {
                 wrapped(
@@ -703,7 +718,7 @@ fn close_mission(
         typed_box(&mut after, typed, width);
         wrapped(
             &mut after,
-            "No other branch is deleted. A worker that stays is listed under this mission.",
+            "No other branch is deleted. A worker that stays is in Worktrees, left by this mission.",
             width,
             fg(theme::DIM),
         );
@@ -798,6 +813,7 @@ pub(crate) fn drawer(app: &mut App, buffer: &mut Buffer, area: Rect, drawer: Dra
         Drawer::Messages => app.message_keys(width).unwrap_or_default(),
         Drawer::Journal => app.journal_keys(),
         Drawer::Worktrees => app.tree_keys(),
+        Drawer::History => app.history_keys(),
     };
     let mut presses = std::mem::take(&mut app.presses);
     let room = crate::drawer::frame(buffer, area, drawer, &keys, &mut presses);
@@ -806,6 +822,7 @@ pub(crate) fn drawer(app: &mut App, buffer: &mut Buffer, area: Rect, drawer: Dra
         Drawer::Messages => crate::messages::for_you::draw(app, buffer, room),
         Drawer::Journal => super::journal::view(app, buffer, room),
         Drawer::Worktrees => super::trees::view(app, buffer, room),
+        Drawer::History => super::history::view(app, buffer, room),
     }
 }
 
@@ -892,6 +909,11 @@ fn work(app: &mut App, buffer: &mut Buffer, area: Rect, session: &str) {
             }
         }
         None => title_line(&mut lines, "RISK unknown"),
+    }
+    if let Some(proof) = &work.proof {
+        blank(&mut lines);
+        title_line(&mut lines, "PROOF · seen, never run by volee");
+        wrapped(&mut lines, &proof.says, width, fg(proof_color(&proof.key)));
     }
     blank(&mut lines);
     title_line(&mut lines, "AI REVIEW · an opinion, never a gate");

@@ -10,6 +10,10 @@ use crate::act::Acted;
 use crate::methods::Method;
 use crate::ui::{DecisionCard, Snapshot, UiAgent, WaitsForPerson};
 
+/// How long what nothing holds is for the agent above before it is the person's: the
+/// question that ends a turn, and an action nobody has. The time of a longer turn.
+pub const ABOVE_FIRST_MS: i64 = 5 * 60_000;
+
 /// The longest reason kept, in characters.
 pub const MAX_WHY: usize = 400;
 
@@ -109,6 +113,29 @@ pub struct SetWaitAside {
     pub session_id: String,
     /// The `since` of the wait that was read: another one is not set aside.
     pub since: i64,
+}
+
+/// Brings back the wait that was set aside for an agent, by the person or by
+/// volee itself (ADR 0079, 5.13): it is shown again while the agent still says
+/// so, and volee does not set that one aside by itself again. The person brings
+/// back any; an agent only its own.
+#[derive(Debug, Clone, Copy)]
+pub struct WaitsBringBack;
+
+impl Method for WaitsBringBack {
+    const NAME: &'static str = "waits.bring_back";
+    type Params = BringWaitBack;
+    type Output = Acted;
+}
+
+/// Parameters of [`WaitsBringBack`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BringWaitBack {
+    /// The agent's session.
+    pub session_id: String,
+    /// The Claude Code session the client runs in, when it says one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
 }
 
 /// Whether the terminal of an interface has the focus, told each time it

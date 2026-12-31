@@ -4,8 +4,8 @@
 
 A Claude Code session that volee sees through `claude agents --json`: in a
 terminal or in the background. It has a name, a state, a repository, a branch,
-the [base](#base) of that branch, its model and how much of its context it has
-used (read from its transcript, so an estimate). volee recognises a session by
+the [base](#base) of that branch, its model and how full its conversation is
+(see [the interface](interface.md#how-full-a-conversation-is)). volee recognises a session by
 its id, not by the terminal or the process it is in. A `claude -p` run is not an
 agent: Claude Code does not list it.
 
@@ -75,6 +75,7 @@ when, an agent, a state and, in the end, a result.
 | `next` | It waits. Either somebody **asked** for it, or an agent of the mission **proposed** it |
 | `doing` | Its agent has it. An agent does one at a time |
 | `done` | The agent said so with `volee done`, and what came of it |
+| `stuck` | The agent said, with `volee done --stuck`, that two tries failed: it is not done, and its lines say what it tried and saw. The sheet of the mission marks it `!` |
 
 - **What was asked starts when the agent is free**, by itself: it reaches the
   agent like [a message](interface.md#writing-to-an-agent).
@@ -94,6 +95,10 @@ when, an agent, a state and, in the end, a result.
   the action cannot wait. It reads the last result in its task, and the agent
   before it is [released](cli.md#launching) first when it rests and delivered
   everything.
+- When volee does not hear from the new agent asked for an action, the action says so and no
+  other agent gets it by itself. `volee mission start <name> <number> --now` launches a new one,
+  and the same without `--now` gives it to one that is free.
+  [Messages](interface.md#an-agent-that-waits-in-its-words) lists it too, with the same answers.
 - When an action needs a new agent and no volee is open to launch it, it waits
   and says so: the daemon starts none.
 
@@ -180,6 +185,7 @@ lead, its mission goes under that lead with it.
 | `waits for you` | It says that only your word unblocks it, or something else in its terminal waits for you |
 | `seems to wait` | It ended its turn with words that wait for you and asked nothing: volee's guess ([more](interface.md#an-agent-that-waits-in-its-words)) |
 | `asked <who>` | It ended its turn with a question that the agent above it has first; it waits for you when nobody answers in five minutes |
+| `interrupted` | You stopped its turn after you told it something, and it did not go on ([more](interface.md#an-agent-that-waits-in-its-words)) |
 | `failed` | It stopped on an error, such as a rate limit, and needs you |
 | `working` | Running a turn |
 | `1 wait`, `2 wait` | Idle itself while agents under it wait for you |
@@ -230,7 +236,7 @@ that proof, and the absence of a session is never one.
 
 Each of these writes one line, saying whether it was you or a rule: a
 permission you allowed, denied or left to the terminal, a question you
-answered or your lead answered for you, a merge (done or refused), a fix request (delivered or not), a message to an agent (arrived or not, never its words), a
+answered or your lead answered for you, a merge (done, refused, or held when it is one volee makes by itself), a fix request (delivered or not), a message to an agent (arrived or not, never its words), a
 worktree removed, and a mission closed (by you, or by the agent you asked).
 Ending an agent, opening an editor and line comments write no line. It is the only place an automatic merge is
 visible.

@@ -41,6 +41,9 @@ pub struct EvidenceSources {
     pub notifier: Option<crate::notify::Notifier>,
     /// Plays a sound when an agent needs the person (the default plays none).
     pub chime: Option<crate::chime::Chime>,
+    /// The delays of the reports and of the missions: the default is what the
+    /// daemon runs with, and only a test gives shorter ones.
+    pub pace: crate::pace::Pace,
 }
 
 impl Default for EvidenceSources {
@@ -62,6 +65,7 @@ impl Default for EvidenceSources {
             ui: crate::ui::UiFiles::default(),
             notifier: None,
             chime: None,
+            pace: crate::pace::Pace::default(),
         }
     }
 }

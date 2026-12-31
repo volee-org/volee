@@ -2,16 +2,16 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 to read                                                                                                                                                  3 at work · 4 missions
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+ VOLEE   ✓ 1 finished                                                                                                                                                 3 at work · 4 missions
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃  checkout-slow · Why is the checkout slow?                                                                                          asked by you, 07:46  ┃
 │   ◆ lead                     ○ │┃  mission/checkout-slow  Not published yet.                                                                                              shop-api → main  ┃
 │                                │┃                                                                                                                                                          ┃
 │ ▾ MISSIONS ─────────────────── │┃    ✓ 1  Find why the checkout is slow                                                                                              opus medium    9 min  ┃
-│▸  ◆ checkout-slow     2 next ● │┃         The cart reads each product alone: 41 queries for 40 lines.                                                                                      ┃
-│   ◆ volee 0.25.1      1 next ● │┃    ● 2  Read the products in one query                                                                                             opus medium    4 min  ┃
-│   ◆ login-times       3 next ○ │┃         Now: changes query.rs.                                                                                                                           ┃
-│   ◆ search-cart              ● │┃         ◇ Explore: product reads                                                                                                                ● 1 min  ┃
+│▸  ▣ checkout-slow     2 next ● │┃         The cart reads each product alone: 41 queries for 40 lines.                                                                                      ┃
+│   ▣ volee 0.25.1      1 next ● │┃    ● 2  Read the products in one query                                                                                             opus medium    4 min  ┃
+│   ▣ login-times       3 next ○ │┃         Now: changes query.rs.                                                                                                                           ┃
+│   ▣ search-cart              ● │┃         ◇ Explore: product reads                                                                                                                ● 1 min  ┃
 │                                │┃    ○ 3  Add a test that counts the queries                                                                                asked by you, 07:58 · after 2  ┃
 │                                │┃    ? 4  Do the same for the order page                                                                                        proposed by checkout-slow  ┃
 │                                │┃                                                                                                                                                          ┃

@@ -59,6 +59,9 @@ pub(crate) async fn dispatch(
         _ if method.starts_with(volee_proto::questions::FEEDBACK) => {
             crate::questions::feedback::dispatch(shared, peer, method, params).await
         }
+        _ if method.starts_with(volee_proto::fresh::PREFIX) => {
+            crate::fresh::service::dispatch(shared, peer, method, params).await
+        }
         ViewAgents::NAME => respond(view_agents(shared, parse::<ViewAgents>(params)?).await),
         AgentPanes::NAME => respond(crate::ui::panes(shared, parse::<AgentPanes>(params)?).await),
         RecordsPut::NAME => {
@@ -95,6 +98,25 @@ pub(crate) async fn dispatch(
             missions::resolve(shared, &mut params.mission);
             respond(missions::act(shared, peer, params).await)
         }
+        volee_proto::history::MissionPast::NAME => {
+            let params = parse::<volee_proto::history::MissionPast>(params)?;
+            respond(crate::ui::mission_past(shared, params).await)
+        }
+        volee_proto::grow::MissionGrow::NAME => {
+            let mut params = parse::<volee_proto::grow::MissionGrow>(params)?;
+            missions::resolve(shared, &mut params.mission);
+            respond(crate::grow::grow(shared, peer, params).await)
+        }
+        volee_proto::hand::MissionHandOver::NAME => {
+            let mut params = parse::<volee_proto::hand::MissionHandOver>(params)?;
+            missions::resolve_some(shared, &mut params.to);
+            respond(crate::hand::asked(shared, peer, params).await)
+        }
+        volee_proto::grow::MissionGrowBack::NAME => {
+            let mut params = parse::<volee_proto::grow::MissionGrowBack>(params)?;
+            missions::resolve(shared, &mut params.mission);
+            respond(crate::grow::back(shared, peer, params).await)
+        }
         volee_proto::work::MissionRename::NAME => {
             let params = parse::<volee_proto::work::MissionRename>(params)?;
             respond(missions::rename(shared, peer, params).await)
@@ -107,6 +129,10 @@ pub(crate) async fn dispatch(
             let mut params = parse::<volee_proto::roles::RolesLink>(params)?;
             missions::resolve_role(shared, &mut params.role);
             respond(missions::linked(shared, peer, params).await)
+        }
+        volee_proto::notice::RolesInstruct::NAME => {
+            let params = parse::<volee_proto::notice::RolesInstruct>(params)?;
+            respond(acts::instruct_role(shared, peer, params).await)
         }
         volee_proto::notice::RolesTell::NAME => {
             respond(acts::tell_role(shared, parse::<volee_proto::notice::RolesTell>(params)?).await)
@@ -121,6 +147,13 @@ pub(crate) async fn dispatch(
             missions::resolve_some(shared, &mut params.mission);
             respond(crate::ui::ending(shared, peer, params).await)
         }
+        volee_proto::report::ReportsSendNow::NAME => respond(
+            crate::reports::send_now(
+                shared,
+                parse::<volee_proto::report::ReportsSendNow>(params)?,
+            )
+            .await,
+        ),
         RecordsClose::NAME => {
             respond(missions::not_started(shared, peer, parse::<RecordsClose>(params)?).await)
         }
@@ -191,9 +224,48 @@ pub(crate) async fn dispatch(
             let params = parse::<volee_proto::settings::SettingsSet>(params)?;
             respond(crate::settings::set(shared, peer, params).await)
         }
+        volee_proto::practice::PracticeSet::NAME => {
+            let params = parse::<volee_proto::practice::PracticeSet>(params)?;
+            respond(crate::practice::set(shared, peer, params).await)
+        }
+        volee_proto::practice::PracticeAnswer::NAME => {
+            let params = parse::<volee_proto::practice::PracticeAnswer>(params)?;
+            respond(crate::practice::answer(shared, peer, params).await)
+        }
+        volee_proto::share::ShareLetGo::NAME => {
+            let params = parse::<volee_proto::share::ShareLetGo>(params)?;
+            respond(crate::share::let_go(shared, peer, params).await)
+        }
+        volee_proto::practice::PracticeRead::NAME => {
+            parse::<volee_proto::practice::PracticeRead>(params)?;
+            respond(crate::practice::read(shared).await)
+        }
+        volee_proto::practice::PracticeAsked::NAME => {
+            respond(crate::practice::asked(shared, peer).await)
+        }
+        volee_proto::practice::PracticeGiveBack::NAME => {
+            let params = parse::<volee_proto::practice::PracticeGiveBack>(params)?;
+            respond(crate::practice::give_back(shared, peer, params).await)
+        }
+        volee_proto::practice::PracticeNotNow::NAME => {
+            let params = parse::<volee_proto::practice::PracticeNotNow>(params)?;
+            respond(crate::practice::not_now(shared, peer, params).await)
+        }
+        volee_proto::practice::PracticeStance::NAME => {
+            let params = parse::<volee_proto::practice::PracticeStance>(params)?;
+            respond(crate::practice::stance(shared, params).await)
+        }
         volee_proto::conversation::ConversationTail::NAME => {
             let params = parse::<volee_proto::conversation::ConversationTail>(params)?;
             respond(crate::ui::conversation::tail(shared, peer, params).await)
+        }
+        volee_proto::output::LaunchedOutput::NAME => {
+            let params = parse::<volee_proto::output::LaunchedOutput>(params)?;
+            respond(crate::output::output(shared, peer, params).await)
+        }
+        volee_proto::output::LaunchedTails::NAME => {
+            let params = parse::<volee_proto::output::LaunchedTails>(params)?;
+            respond(crate::output::tails(shared, peer, params).await)
         }
         act::JournalList::NAME => {
             respond(acts::journal(shared, parse::<act::JournalList>(params)?).await)
@@ -276,6 +348,10 @@ pub(crate) async fn dispatch(
         waits::WaitsSetAside::NAME => {
             let params = parse::<waits::WaitsSetAside>(params)?;
             respond(crate::waits::set_aside(shared, peer, params).await)
+        }
+        waits::WaitsBringBack::NAME => {
+            let params = parse::<waits::WaitsBringBack>(params)?;
+            respond(crate::waits::old::bring_back(shared, peer, params).await)
         }
         other => Err(unknown(other)),
     }

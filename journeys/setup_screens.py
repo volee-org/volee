@@ -118,7 +118,10 @@ def run(j):
     j.check("a theme is shown on the whole screen as the cursor reaches it",
             j.wait(lambda: header_colours(ui) != plain, 10), "")
     ui.keys("Escape")
-    j.require("Esc skips the colours: the choices come, with no tui.json in them",
+    # Nobody answered what volee does of good practice by itself: it is asked once, here.
+    j.require("Esc skips the colours: good practice is asked, the cursor on `volee proposes`",
+              C.keeps_practice(ui), ui.screen()[-900:])
+    j.require("then the choices come, with no tui.json in them",
               ui.sees("your choices") and "tui.json" not in ui.screen(), ui.screen()[-500:])
     j.check("the old theme is back", j.wait(lambda: header_colours(ui) == plain, 10))
     j.check("volee is offered the connection, ticked", "[x]" in line_of(ui, "connect volee to"),
@@ -136,7 +139,9 @@ def run(j):
     ui.keys("Enter")
     j.require("Enter shows the colours", ui.sees("the colors of volee"))
     ui.keys("Down", "Down", "Enter")
-    j.require("Enter keeps the theme and shows the choices", ui.sees("your choices", "catppuccin-latte"))
+    j.require("Enter keeps the theme; good practice is asked again, since nothing was written",
+              C.keeps_practice(ui), ui.screen()[-900:])
+    j.require("Enter keeps it and shows the choices", ui.sees("your choices", "catppuccin-latte"))
     j.check("the theme chosen is a line of the choices",
             "[x]" in line_of(ui, "catppuccin-latte"), line_of(ui, "catppuccin-latte"))
     j.check("config.lua is said to be new, for the person to fill",
@@ -151,13 +156,13 @@ def run(j):
     ui.keys("Escape")
     nothing_written("with the choices on screen")
     ui.keys("Enter")
-    j.require("Enter asks before writing", ui.sees("Write 3 changes?", "y yes"))
+    j.require("Enter asks before writing", ui.sees("Write 4 changes?", "y yes"))
     nothing_written("while the question waits")
     ui.keys("n")
-    j.check("another key than y takes the question away", ui.lacks("Write 3 changes?"))
+    j.check("another key than y takes the question away", ui.lacks("Write 4 changes?"))
     nothing_written("after that key")
     ui.keys("Enter")
-    ui.sees("Write 3 changes?")
+    ui.sees("Write 4 changes?")
     ui.keys("y")
     j.require("y writes and goes on to the AIs",
               ui.sees("choose your AI", "config.lua written", "volee is connected", timeout=30))

@@ -21,6 +21,9 @@ pub(crate) struct TestRun {
     pub(crate) all: Option<String>,
     /// They are all of them.
     pub(crate) whole: bool,
+    /// The line names a launcher of all of them, whatever else it does: a pipe
+    /// or a redirection hides their result, not that they run.
+    pub(crate) every: bool,
     /// Cargo was not told to test every package: where the root of a workspace is
     /// a package, it tests that one alone.
     pub(crate) one_package: bool,
@@ -280,6 +283,7 @@ pub(crate) fn of(line: &str) -> Option<TestRun> {
         // `make` ends the same when it has no such target.
         tells_failure: plain && told && !others && all.as_deref() != Some("make test"),
         whole: plain && told && whole,
+        every: told && whole,
         one_package,
         all,
         folder: plain.then_some(folder),
@@ -292,7 +296,7 @@ fn every_package(words: &[String]) -> bool {
     options.any(|word| matches!(word.as_str(), "--workspace" | "--all"))
 }
 
-fn assigns(word: &str) -> bool {
+pub(crate) fn assigns(word: &str) -> bool {
     word.split_once('=').is_some_and(|(name, _)| {
         !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
     })
@@ -300,7 +304,7 @@ fn assigns(word: &str) -> bool {
 
 /// Whether an assignment changes nothing of the tests: the variables of the list,
 /// and a folder more to find programs in.
-fn harmless(word: &str) -> bool {
+pub(crate) fn harmless(word: &str) -> bool {
     assigns(word)
         && word.split_once('=').is_some_and(|(name, value)| {
             HARMLESS.contains(&name) || name == "PATH" && value.ends_with(":$PATH")
@@ -397,7 +401,7 @@ fn names_tests(word: &str) -> bool {
 
 /// The commands of a line in their words, and whether only `&&` is between them,
 /// with nothing the shell reads as more than words.
-fn split(line: &str) -> (Vec<Vec<String>>, bool) {
+pub(crate) fn split(line: &str) -> (Vec<Vec<String>>, bool) {
     let mut found: Vec<Vec<String>> = Vec::new();
     let mut words: Vec<String> = Vec::new();
     let mut word: Option<String> = None;

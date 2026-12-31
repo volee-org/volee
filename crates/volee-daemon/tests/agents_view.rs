@@ -6,6 +6,7 @@
 
 mod common;
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -41,6 +42,12 @@ struct CountingGit {
 }
 
 impl Git for CountingGit {
+    fn uncommitted(&self, worktree: &Path) -> Result<BTreeSet<String>, GitError> {
+        self.inner.uncommitted(worktree)
+    }
+    fn undelivered(&self, worktree: &Path, branch: &str) -> Result<BTreeSet<String>, GitError> {
+        self.inner.undelivered(worktree, branch)
+    }
     fn repo_info(&self, dir: &Path) -> Result<Option<RepoInfo>, GitError> {
         self.inner.repo_info(dir)
     }
@@ -285,6 +292,7 @@ fn start_configured(
                 base: Some(base.to_owned()),
                 merge: None,
                 versions: None,
+                check: None,
             },
         );
     }
@@ -391,12 +399,30 @@ async fn a_reading_that_breaks_is_said_and_forgets_nothing() {
     commit_in_worktree(&daemon);
     let of = |state| vec![session(ID, &daemon.worktree, state)];
     daemon.harness.set(of(AgentState::Working));
-    assert_eq!(only_card(&daemon).await.git.unwrap().ahead, 1);
+    // Once git has answered: a reading does not wait for it for ever.
+    let mut card = only_card(&daemon).await;
+    for _ in 0..common::TRIES {
+        if card.git.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        card = only_card(&daemon).await;
+    }
+    assert_eq!(card.git.unwrap().ahead, 1);
     let based = daemon.counting.base_of.load(Ordering::SeqCst);
 
     daemon.counting.breaks.store(true, Ordering::SeqCst);
     daemon.harness.set(of(AgentState::Idle));
-    let broken = view(&daemon).await;
+    // By the reading that met it, or by the next one: a reading waits for git for so
+    // long, and on a slow machine what breaks may break after it.
+    let mut broken = view(&daemon).await;
+    for _ in 0..common::TRIES {
+        if broken.error.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        broken = view(&daemon).await;
+    }
     let why = broken.error.expect("it is said");
     assert!(why.contains("reading the agents failed"), "{why}");
     assert_eq!(broken.agents[0].git.as_ref().unwrap().ahead, 1);
@@ -413,7 +439,15 @@ async fn a_reading_that_breaks_is_said_and_forgets_nothing() {
     assert_eq!(shown.agents[0].state, Some(AgentState::Idle));
 
     daemon.counting.breaks.store(false, Ordering::SeqCst);
-    let read = view(&daemon).await;
+    // What broke after its reading had gone on is said once more, by the next one.
+    let mut read = view(&daemon).await;
+    for _ in 0..common::TRIES {
+        if read.error.is_none() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        read = view(&daemon).await;
+    }
     assert_eq!(read.error, None);
     assert_eq!(read.agents[0].git.as_ref().unwrap().ahead, 1);
     let again = daemon.counting.base_of.load(Ordering::SeqCst);

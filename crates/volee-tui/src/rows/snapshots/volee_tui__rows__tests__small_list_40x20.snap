@@ -2,12 +2,12 @@
 source: crates/volee-tui/src/rows/tests.rs
 expression: "screen(&mut app, width, height)"
 ---
- VOLEE   ✓ 3 to read
+ VOLEE   ✓ 3 finished
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 15  / ━━━━━━━━━━━┓
 ┃   NAME          STATE         SINCE  ┃
 ┃▌▾ ◆ lead-shop   ● working     12 min ┃
-┃ ├─▾ ◆ missi…ile ● 2 at work          ┃
+┃ ├─▾ ▣ missi…ile ● 2 at work          ┃
 ┃ │ ├─▾ push-…ces ✓ finished    6 min  ┃
 ┃ │ │ ├── reads … ◇ runs        2 min  ┃
 ┃ │ │ ╰── reads … ◇ runs        4 min  ┃
@@ -17,7 +17,7 @@ expression: "screen(&mut app, width, height)"
 ┃ │   ├── reads … ◇ runs        2 min  ┃
 ┃ │   ├── reads … ◇ runs        4 min  ┃
 ┃ │   ╰── reads … ◇ runs        6 min  ┃
-┃ ├─▾ ◆ missi…rch ● 2 at work          ┃
+┃ ├─▾ ▣ missi…rch ● 2 at work          ┃
 ┃ │ ├─▾ resul…age ✓ finished    6 min  ┃
 ┃ │ │ ├── reads … ◇ runs        2 min  ┃
 ┗━ s most urgent first ━━ ▾ 8 more ━━━━┛

@@ -19,8 +19,21 @@ import journey as J
 import worktree_fixture as W
 from common import listed, rest_for_good
 from mission_branch import journal
+from worktrees import row_of, unfold
 
 SIZES = ((80, 24), (100, 30), (190, 50))
+
+
+def left_by(ui, mission):
+    """What the Worktrees window shows under the heading `left by <mission>`, up to the next
+    heading."""
+    under, found = [], False
+    for line in C.inside(ui):
+        if "▾" in line:
+            found = "left by " + mission in line
+        elif found:
+            under.append(line.strip())
+    return "\n".join(under)
 
 
 def run(j):
@@ -76,14 +89,14 @@ def run(j):
         ui.keys("Escape")
         j.require("the mission is selected", C.find(ui, mission), ui.screen())
         ui.keys("Space", "a", "c")
-        return ui.sees("close mission", "stays, under", timeout=60)
+        return ui.sees("close mission", "stays, in Worktrees", timeout=60)
     j.require("the window lists what nothing proves", ask(), ui.screen())
     for cols, rows in SIZES:
         j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows))
         time.sleep(0.8)
         shown = ui.screen()
         j.check("the choice and the keys are there at {}x{}".format(cols, rows),
-                "▸ stays, under" in shown and "tab what becomes of each" in shown
+                "▸ stays, in Worktrees" in shown and "tab what becomes of each" in shown
                 and "enter close" in shown.replace("↵", "enter"), shown)
         ui.show("closing, {}x{}".format(cols, rows))
 
@@ -94,7 +107,7 @@ def run(j):
         for _ in names:
             lines = ui.screen().split("\n")
             at = next((i for i, line in enumerate(lines) if "▸ " in line and (
-                "stays, under" in line or "remove its worktree" in line)), 0)
+                "stays, in Worktrees" in line or "remove its worktree" in line)), 0)
             why = next((line for line in reversed(lines[:at]) if ": no proof" in line), "")
             if name + ": no proof" in why:
                 return True
@@ -122,11 +135,27 @@ def run(j):
     said = journal(j, "aside")
     j.check("the Journal says who took the one over, and that the other was set aside",
             len(said) == 2 and sum("taken over (" in line for line in said) == 1, said)
-    ui.keys("Escape", "Escape")
+    # The interface says nothing of what the mission left (ADR 0082, in 0.32): nothing knows
+    # when the close is over, and Worktrees is where it is read, below. Neither over the
+    # report of the close nor once it is closed.
+    j.check("no window says what the closed mission left",
+            not ui.sees("It left ", timeout=20), ui.screen())
+    ui.keys("Escape")
+    j.check("nor once the report of the close is closed",
+            not ui.sees("It left ", timeout=10) and ui.lacks("Nothing is lost"), ui.screen())
+    ui.keys("Escape")
     C.to_list(ui)
-    j.check("the first is under the closed mission, the two others left the list", j.wait(
-        lambda: stay in listed(j) and taken not in listed(j) and drop not in listed(j), 60, 1),
-        sorted(listed(j)))
+    # A closed mission leaves the list with its agents (ADR 0082): the one that stays is in
+    # Worktrees, left by it.
+    gone = j.wait(lambda: not any(n in listed(j) for n in names), 60, 1)
+    C.show(ui, "Worktrees")
+    j.check("the three left the list, and the first is in Worktrees, left by the closed mission",
+            bool(gone) and j.wait(lambda: unfold(ui) or mine[stay][:24] in left_by(ui, mission), 30),
+            (sorted(listed(j)), ui.screen()))
+    j.check("the two others are not in Worktrees: the one taken over and the one dropped",
+            row_of(ui, mine[taken]) == "" and row_of(ui, mine[drop]) == "",
+            (row_of(ui, mine[taken]), row_of(ui, mine[drop])))
+    C.back(ui)
     j.check("the worker that started from the mission's branch is not said to have taken it over",
             "taken over" not in ui.screen(), ui.screen())
     for cols, rows in SIZES:

@@ -10,6 +10,7 @@ expression: "screen(&mut app, width, height)"
 │line║    ctrl+u/d     the same, half a screen                            ║────│
 │line║    n            what waits for you elsewhere                       ║────│
 │line║    d            the diff of its work                               ║────│
+│line║    O            what it launched, and what it writes               ║────│
 │line║    x            it does not wait for you: sets a guess aside       ║────│
 │line║    ,            its settings: model, effort, permissions           ║────│
 │line║    ] [          the next agent, the one before                     ║────│
@@ -22,7 +23,6 @@ expression: "screen(&mut app, width, height)"
 │line║  IN BOTH                                                           ║────│
 │line║    wheel        move in what it wrote before                       ║────│
 │line║    mouse        drag: copy a text   ctrl+click: open an address    ║────│
-│line║  In NORMAL, a text typed in one go acts on nothing.                ║────│
-│line║  esc close                                                         ║────│
+│line║  ↑↓ jk more keys   esc close                                       ║────│
 ╰────╚════════════════════════════════════════════════════════════════════╝────╯
   NORMAL   a window over api-orders: it has your keys

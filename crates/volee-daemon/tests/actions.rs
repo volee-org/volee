@@ -37,7 +37,7 @@ use volee_proto::act::{
 use volee_proto::methods::{Empty, Shutdown, ViewAgents, ViewParams};
 use volee_proto::paths::Paths;
 use volee_proto::records::{
-    CloseMissionParams, CloseParams, LaunchRecord, NewBranch, RecordsClose, RecordsCloseMission,
+    CloseMissionParams, FailedParams, LaunchRecord, NewBranch, RecordsClose, RecordsCloseMission,
     RecordsPut,
 };
 use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
@@ -193,6 +193,7 @@ async fn start_with(
             base: None,
             merge: None,
             versions: None,
+            check: None,
         },
     );
     settings.claude.command = fake_claude.to_string_lossy().into_owned();
@@ -564,7 +565,8 @@ async fn a_low_risk_change_merges_by_itself_when_the_rules_say_so_and_the_journa
     assert!(
         message.contains("docs only, low risk"),
         "the rule's reason: {message}"
-    );
+    ); // No check is declared here: the merge it had is kept, and says so once.
+    assert!(message.contains("declares no check"), "{message}");
 }
 
 #[tokio::test]
@@ -2704,9 +2706,16 @@ async fn a_mission_opened_by_0_23_1_ends_the_way_it_began() {
     // Its task is an action of the mission, and nothing else changes.
     let noted = LaunchRecord {
         action: Some(1),
+        // Which action that is, told from any other of that number.
+        launched_for: given.launched_for.clone(),
         ..more
     };
     assert_eq!(given, noted, "launched as before");
+    let of = given
+        .launched_for
+        .as_ref()
+        .map(|of| (&*of.mission, of.action));
+    assert_eq!(of, Some(("s-coord", 1)));
     // Its workers leave when it is closed, as before.
     let refused = client
         .call::<MissionRelease>(ReleaseParams {
@@ -2773,12 +2782,21 @@ impl Crew {
     }
 
     async fn with(personal_rules: Option<&str>) -> Self {
+        Self::reading(personal_rules, |_| {}).await
+    }
+
+    /// The same, for a daemon that reads elsewhere what `change` says.
+    async fn reading(
+        personal_rules: Option<&str>,
+        change: impl FnOnce(&mut EvidenceSources),
+    ) -> Self {
         let options = Options {
             personal_rules,
             alive: false,
         };
         let daemon = start_with(options, Duration::from_secs(60), |sources| {
             sources.programs = volee_mux::programs::read_machine;
+            change(sources);
         })
         .await;
         daemon
@@ -2909,6 +2927,9 @@ async fn no_rule_merges_what_nobody_said_is_done() {
     };
     tokio::time::sleep(Duration::from_secs(2)).await;
     assert!(!merged().await, "{:?}", journal(&crew.daemon).await);
+    // A worker rests and delivered everything, but for a file it wrote since.
+    let stray = crew.second.join("notes.txt");
+    std::fs::write(&stray, "to sort\n").unwrap();
     for id in [1, 2] {
         let params = DoneParams {
             result: "it works".to_owned(),
@@ -2921,6 +2942,20 @@ async fn no_rule_merges_what_nobody_said_is_done() {
         let said = crew.client.call::<MissionDone>(params).await.unwrap();
         assert!(said.ok, "{said:?}");
     }
+    let mut held = None;
+    for _ in 0..TRIES {
+        let entries = journal(&crew.daemon).await;
+        held = entries.into_iter().find(|e| e.kind == "held-files");
+        if held.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let held = held.expect("the Journal says why").message;
+    let whose = "1 file is not committed in the worktree of two.";
+    assert!(held.contains(whose), "{held}");
+    assert!(!merged().await, "{:?}", journal(&crew.daemon).await);
+    std::fs::remove_file(stray).unwrap();
     for _ in 0..TRIES {
         if merged().await {
             return;
@@ -2928,6 +2963,62 @@ async fn no_rule_merges_what_nobody_said_is_done() {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     panic!("never merged: {:?}", journal(&crew.daemon).await);
+}
+
+/// git hangs in the folder of one worker, then answers: the person who asks for the merge
+/// is told where, and does not wait for volee to ask again by itself.
+#[tokio::test]
+async fn a_merge_of_a_mission_asks_git_again_where_a_worker_was_silent() {
+    let dir = tempfile::tempdir().unwrap();
+    let program = dir.path().join("git");
+    let waits = "while [ -e \"$2.hold\" ]; do sleep 0.02; done";
+    script(&program, &format!("{waits}\nexec git \"$@\""));
+    let crew = Crew::reading(None, |sources| {
+        let git = GitCli::with_program(&program)
+            .timeout(Duration::from_secs(2))
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1");
+        sources.git = Some(Arc::new(git));
+    })
+    .await;
+    assert!(crew.deliver().await.ok);
+    let dirs = [&crew.daemon.repo, &crew.first, &crew.second];
+    for (id, dir) in ["s-coord", "s-one", "s-two"].into_iter().zip(dirs) {
+        crew.hook(id, "UserPromptSubmit", dir).await;
+        crew.hook(id, "Stop", dir).await;
+    }
+    assert!(crew.finishes().await);
+    let mut hold = crew.second.clone().into_os_string();
+    hold.push(".hold");
+    std::fs::write(&hold, "").unwrap();
+    let merge = async || {
+        let asked = MergeParams {
+            session_id: "s-coord".to_owned(),
+            tip: rev(&crew.daemon.repo, "mission/refunds"),
+            base: Some("main".to_owned()),
+            dry_run: true,
+            ..MergeParams::default()
+        };
+        crew.client.call::<Merge>(asked).await.unwrap().message
+    };
+    let where_it_is = crew.second.to_string_lossy().into_owned();
+    let mut said = String::new();
+    for _ in 0..TRIES {
+        said = merge().await;
+        if said.contains("git could not read") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let says = format!("git could not read {where_it_is}: ");
+    assert!(said.contains(&says), "{said}");
+    // Several times: volee waits longer and longer before it asks by itself.
+    for _ in 0..2 {
+        assert!(merge().await.contains(&says));
+    }
+    std::fs::remove_file(&hold).unwrap();
+    let said = merge().await;
+    assert!(!said.contains("git could not read"), "{said}");
 }
 
 #[tokio::test]
@@ -3151,7 +3242,7 @@ async fn a_launch_taken_back_before_it_was_read_is_not_written() {
     };
     let id = late.id.clone();
     client
-        .call::<RecordsClose>(CloseParams { id })
+        .call::<RecordsClose>(FailedParams::of(id))
         .await
         .unwrap();
     assert!(client.call::<RecordsPut>(late.clone()).await.is_err());

@@ -294,7 +294,13 @@ pub(crate) struct Timing {
     /// The wait before each resume: for about four seconds after a session was
     /// cut, Claude Code takes it for running and starts a copy (ADR 0052).
     pub(crate) settle: Duration,
+    /// How long after an end that nobody asked for a session is not started again
+    /// ([`super::CUT_MS`]).
+    pub(crate) cut: Duration,
 }
+
+/// The wait before each resume.
+pub(crate) const RESUME_AFTER: Duration = Duration::from_secs(5);
 
 impl Default for Timing {
     fn default() -> Self {
@@ -302,8 +308,25 @@ impl Default for Timing {
             socket_dir: PathBuf::from(SOCKET_DIR),
             confirm_within: CONFIRM_WITHIN,
             poll: Duration::from_millis(250),
-            settle: Duration::from_secs(5),
+            settle: RESUME_AFTER,
+            cut: Duration::from_millis(super::CUT_MS.unsigned_abs()),
         }
+    }
+}
+
+impl Timing {
+    /// The real one, but for where `sources` says the sockets are and how long a
+    /// delivery waits, at the pace `pace`.
+    pub(crate) fn of(sources: &super::FixSources, pace: crate::pace::Pace) -> Self {
+        let mut timing = Self::default();
+        if let Some(dir) = &sources.socket_dir {
+            timing.socket_dir.clone_from(dir);
+        }
+        if let Some(within) = sources.confirm_within {
+            timing.confirm_within = within;
+        }
+        (timing.settle, timing.cut) = (pace.resume, pace.cut);
+        timing
     }
 }
 
@@ -703,6 +726,7 @@ mod tests {
             confirm_within: Duration::from_secs(60),
             poll: Duration::from_millis(20),
             settle: Duration::from_millis(10),
+            ..Timing::default()
         }
     }
 

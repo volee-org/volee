@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: shown
 ---
- VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
  ╔═ new mission ══════════════════════════════════════════════════════════════╗
 ┏║    what                                                                    ║┓
 ┃║    repositories +4  [ ] sandbox  [x] one  + a path                         ║┃
@@ -14,6 +14,7 @@ expression: shown
 ┃║    effort       ‹ medium ›                                                 ║┃
 ┃║    its agents   ‹ sonnet ›                                                 ║┃
 ┃║    their effort ‹ medium ›                                                 ║┃
+┃║    questions    [ ] first   it asks you first, with advised answers        ║┃
 ┃║    [x] remember the repositories added by their path                       ║┃
 ┃║                                                                            ║┃
 ┃║  The coordinator splits it, starts one agent per action and reports.       ║┃
@@ -21,7 +22,6 @@ expression: shown
 ┃║                                                                            ║┃
 ┃║  WILL RUN  '' --bg --name name --model opus --effort medium…               ║┃
 ┃║            ctrl+o the whole command                                        ║┃
-┃║                                                                            ║┃
 ┃║                                                                            ║┃
 ┃║  path of one more repository   ↵ launch   tab next field   esc cancel      ║┃
 ┗╚════════════════════════════════════════════════════════════════════════════╝┛

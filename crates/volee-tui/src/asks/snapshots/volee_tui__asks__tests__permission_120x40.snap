@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/asks/tests.rs
 expression: shown
 ---
- VOLEE   ◉ 1 waits for you  api-orders 12 min                                     ✓ 1 to read   2 at work · 2 missions
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                    ✓ 1 finished   2 at work · 2 missions
  ◇ ╔═ ◉ 2 wait  lead-shop  ·  lead  ·  repo shop ═══════════════════════════════════════════════════════════════════╗
 ╭─ ║                                                                                                                ║━━┓
 │ ▾║                                                                                                                ║  ┃
@@ -12,12 +12,12 @@ expression: shown
 │  ║               ╭────────────────────────────────────────────────────────────────────────────────╮               ║  ┃
 │  ║ ╔═ What api-orders asks you ═════════════════════════════════════════════════════════════════════════════════╗ ║  ┃
 │  ║ ║                                                                                                            ║ ║  ┃
-│ ▾║ ║     O>     api-orders · worker of checkout                                                                 ║ ║╮ ┃
+│ ▾║ ║     O>     api-orders · worker of checkout                                                                 ║ ║┐ ┃
 │  ║ ║     AO     ◉ asks you a permission · 2 min                                                                 ║ ║│ ┃
 │  ║ ║            its terminal asks too: the first answer wins                                                    ║ ║│ ┃
 │  ║ ║                                                                                                            ║ ║│ ┃
 │  ║ ║  It wants to run this command:                                                                             ║ ║│ ┃
-│  ║ ║                                                                                                            ║ ║╯ ┃
+│  ║ ║                                                                                                            ║ ║┘ ┃
 │  ║ ║   $ rm build/cache                                                                                         ║ ║╮ ┃
 │  ║ ║                                                                                                            ║ ║│ ┃
 │  ║ ║  It deletes "build/cache". Nothing brings it back.                                                         ║ ║│ ┃

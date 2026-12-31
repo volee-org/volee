@@ -2,17 +2,17 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 to read
-┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  repo…  / ━━━━━━┓
-┃   NAME              STATE        SINCE   WHAT IT DOES             REPOSITORY ┃
-┃ ▾ ◆ lead            ○ idle       5 min   missions 4  workers 2    shop       ┃
-┃ ├── ◆ login-times   ✓ to read    6 min   How long does a login l… shop-web   ┃
-┃▌├─▾ ◆ checkout-slow ● working    4 min   Why is the checkout slo… shop-api   ┃
-┃ │ ╰── product reads ◇ runs       1 min   Explore                             ┃
-┃ ├── ◆ volee 0.25.1  ● working    12 min  Fixes after 0.25.0       volee      ┃
-┃ ╰─▾ ◆ search-cart   ● working            Search inside the cart   shop-api   ┃
-┃   ├── index         ● working    20 min                           shop-api   ┃
-┃   ╰── box           ○ idle       3 min                            shop-web   ┃
+ VOLEE   ✓ 1 finished
+┏ Tree  List  v ━ all 7  waits for you 0  at work 3  finished 1  repo…  / ━━━━━┓
+┃   NAME              STATE         SINCE   WHAT IT DOES                       ┃
+┃ ▾ ◆ lead            ○ idle        5 min   missions 4  workers 2              ┃
+┃ ├── ▣ login-times   ✓ finished    6 min   How long does a login last?        ┃
+┃▌├─▾ ▣ checkout-slow ● working     4 min   Why is the checkout slow?          ┃
+┃ │ ╰── product reads ◇ runs        1 min   Explore                            ┃
+┃ ├── ▣ volee 0.25.1  ● working     12 min  Fixes after 0.25.0                 ┃
+┃ ╰─▾ ▣ search-cart   ● working             Search inside the cart · 2 doing   ┃
+┃   ├── index         ● working     20 min                                     ┃
+┃   ╰── box           ○ idle        3 min                                      ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃

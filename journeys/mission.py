@@ -3,7 +3,7 @@
 A lead (haiku) is started from `+` and told to run one `volee launch mission`. Its
 coordinator starts one worker in the sandbox, whose task takes a minute. While the
 worker works, `x` on the mission is refused with the reason; once every agent rests
-it is accepted, the mission folds into `closed (1)` and unfolds. Ended agents stay
+it is accepted, the mission leaves the rail and History has it. Ended agents stay
 listed as ended while the mission is open. Everything is proved from `volee ls`,
 `volee mission ls --all`, the disk and the screen, never from what an agent says.
 
@@ -19,8 +19,11 @@ from common import REST, launch, listed, new_lead, rest_for_good, say_done, stat
 
 
 def rail(ui):
-    """The text of the rail, the left column of the screen."""
-    return "\n".join(line[:34] for line in ui.screen().splitlines())
+    """The text of the rail, the left column of the screen down to the end of its frame: the
+    card under it is of the agent under the cursor, and may quote a question that names anything."""
+    lines = [line[:34] for line in ui.screen().splitlines()]
+    end = next((at for at, line in enumerate(lines) if line.startswith("╰")), len(lines) - 1)
+    return "\n".join(lines[:end + 1])
 
 
 def run(j):
@@ -173,17 +176,18 @@ def run(j):
             j.volee("ls").stdout[:400])
     ui.keys("Escape", "Escape")
     C.to_tree(ui)
-    j.check("the rail folds it into closed (1)", ui.sees("closed (1)"))
-    ui.show("closed")
     day = time.strftime("%Y-%m-%d")
-    j.check("folded, the closed line has no day under it", day not in rail(ui), rail(ui))
-    ui.keys(".")
-    j.check("`.` unfolds the closed missions: its name and the day it closed",
-            j.wait(lambda: any(day in line and mission in line for line in rail(ui).splitlines()),
-                   10), rail(ui))
-    ui.show("unfolded")
-    ui.keys(".")
-    j.check("`.` folds them again", j.wait(lambda: day not in rail(ui), 10))
+    j.check("the rail has nothing of the closed mission",
+            ui.lacks("closed (1)") and mission not in rail(ui), rail(ui))
+    ui.show("closed")
+    ui.keys("H")
+    j.check("History has it: its name and the day it closed",
+            j.wait(lambda: any(day in line and mission in line for line in ui.screen().splitlines()),
+                   20), ui.screen())
+    ui.show("history")
+    ui.keys("Enter")
+    j.check("enter opens its whole result", ui.sees(mission + ", closed " + day, timeout=20), ui.screen())
+    ui.keys("Escape", "Escape")
     j.check("q quits", C.quits(ui))
 
 

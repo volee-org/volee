@@ -2,9 +2,9 @@
 source: crates/volee-tui/src/shell_tests.rs
 expression: shown
 ---
- VOLEE   ◉ 3 wait for you  try-ratatui   api-orders   web-checkout ✓ 1 to read
+ VOLEE   ◉ 3 wait for you  try-ratatui   api-orders   +1          ✓ 1 finished
  ◇ 2 without a role · L links them
-╔═ Journal ═ M Messages ═ W Worktrees ═════════════════════════════ esc close ═╗
+╔═ Journal ═ M Messages ═ W Worktrees ═ H History ═════════════════ esc close ═╗
 ║                                                                              ║
 ║    Nothing was done yet.                                                     ║
 ║                                                                              ║

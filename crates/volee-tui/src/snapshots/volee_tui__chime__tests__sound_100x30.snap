@@ -2,18 +2,18 @@
 source: crates/volee-tui/src/chime.rs
 expression: screen(&mut app)
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ◇ 2 without a role · L links them
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮   ┃
-│   ◆ lead-shop          ◉ │┃   │ missions 2  workers 3                                    38% │   ┃
-│                          │┃   │ shop                                                         │   ┃
-│ ▾ MISSIONS ───────────── │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
-│   ◆ auth-refacto╔═ sound ══════════════════════════════════════════════════════╗                 ┃
-│   ◆ checkout    ║                                                              ║─── ◉ 1 waits ─╮ ┃
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  / ━━━━┓
+│ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗   ┃
+│   ◆ lead-shop          ◉ │┃   ║ missions 2  workers 3                                    38% ║   ┃
+│                          │┃   ║ shop                                                         ║   ┃
+│ ▾ MISSIONS ───────────── │┃   ╚══════════════════════════════════════════════════════════════╝   ┃
+│   ▣ auth-refacto╔═ sound ══════════════════════════════════════════════════════╗                 ┃
+│   ▣ checkout    ║                                                              ║─── ◉ 1 waits ─┐ ┃
 │                 ║  ▸ sound       on                                            ║n one thing p… │ ┃
 │ ▾ ON THEIR OWN ─║    volume      70%  ▮▮▮▮▮▮▮▯▯▯                               ║inished · …    │ ┃
-│   ● nightly-deps║    question    on   Glass                                    ║───────────────╯ ┃
+│   ● nightly-deps║    question    on   Glass                                    ║───────────────┘ ┃
 │   ○ try-ratatui ║    permission  off  Ping                                     ║ ◉ permission ━┓ ┃
 │                 ║    opinion     off  Purr                                     ║st             ┃ ┃
 │                 ║    finished    off  Hero                                     ║rs -q          ┃ ┃
@@ -24,7 +24,7 @@ expression: screen(&mut app)
 │ tests/orders -q ║  ↵ keep   esc back                                           ║───────────────╯ ┃
 │ Run the order te║                                                              ║out ─ ● 3 min ─╮ ┃
 │ repo     shop-ap╚══════════════════════════════════════════════════════════════╝rtPage.tsx     │ ┃
-│ branch   feat/orders     │┃                                         │ +96 −4 ↑1            22% │ ┃
+│ branch   feat/orders     │┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯        │ +96 −4 ↑1            22% │ ┃
 │ changes  +212 −18 ↑3     │┃                                         ╰──────────────────────────╯ ┃
 │ mission  checkout        │┃                                                                      ┃
 │ role     worker          │┃                                                                      ┃

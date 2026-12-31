@@ -5,12 +5,16 @@
 mod acts;
 mod alive;
 mod closes;
+mod door;
 mod facts;
+pub(crate) mod finished;
 mod keep;
 mod launched;
 mod names;
 mod next;
+pub(crate) mod past;
 mod rights;
+mod stuck;
 mod under_way;
 mod version;
 
@@ -18,22 +22,24 @@ use std::path::Path;
 
 use volee_proto::records::{LaunchRecord, MissionTree};
 use volee_proto::ui::Place;
-use volee_proto::work::{Action, Asker, Origin, Step, frozen, one_line, waiting};
+use volee_proto::work::{Action, Asker, NEVER_CAME, Origin, Step, frozen, one_line, waiting};
 
 use crate::ui::LaunchStore;
 
 pub(crate) use acts::{act, done};
 pub(crate) use alive::{Alive, agents_of, another_lives, harness, lives_in};
 pub(crate) use closes::may_close;
-pub(crate) use facts::{Looker, look};
+pub(crate) use door::first_words;
+pub(crate) use facts::{EVERY as FACTS_EVERY, Looker, look};
 pub(crate) use keep::{Keeper, wait_for_an_agent, watch};
 pub(crate) use launched::{
-    Halves, asked_again, given_up, joined, linked, not_started, opened, started, told,
+    Halves, asked_again, given_up, joined, launched_for, linked, not_started, opened, started, told,
 };
 pub(crate) use names::{Names, as_called, give, rename, resolve, resolve_role, resolve_some};
 pub(crate) use next::effort_of;
 pub(crate) use next::{cited, inline, quoted, whose};
 pub(crate) use rights::{asker, called, coordinators, led, linked_coordinator, may_lead, unlink};
+pub(crate) use stuck::look as look_at_stuck;
 pub(crate) use under_way::{Launches, STARTS_MS, has_settings_of, preparations, starts};
 pub(crate) use version::fix;
 
@@ -231,13 +237,46 @@ pub(crate) fn letter_key(mission: &str, action: &Action) -> String {
     format!("action:{mission}:{}:{at}", action.id)
 }
 
-/// Puts back what the agent of `launch` was started for: it never came.
-pub(crate) fn put_back(record: &mut LaunchRecord, launch: &str) {
+/// Why nobody has an action whose new agent was given up before it started: nothing failed,
+/// and whoever did that knows it.
+pub(crate) const GIVEN_UP: &str = "the launch of its new agent was given up";
+
+/// Why an action has no agent when it had one.
+const GONE: &str = "its agent is gone";
+
+/// Who is told of what waits in a mission: its coordinator, or the lead above when nobody
+/// coordinates it.
+fn who_is_told(mission: &LaunchRecord) -> Option<&str> {
+    let above = if mission.no_session {
+        &mission.parent
+    } else {
+        &mission.session_id
+    };
+    above.as_deref()
+}
+
+/// Takes what the agent of `launch` had from it: that launch is closed. What was asked
+/// stays asked, and says why nobody has it: it goes to no other agent in silence.
+/// `is_new` says of an action whether that agent was launched for it.
+pub(crate) fn put_back(record: &mut LaunchRecord, launch: &str, is_new: impl Fn(&Action) -> bool) {
     let its = |a: &&mut Action| a.agent.as_deref() == Some(launch) && a.state != Step::Done;
     for action in record.actions.iter_mut().filter(its) {
-        action.state = Step::Next;
-        (action.agent, action.started_by, action.started_at) = (None, None, None);
-        action.missed = None;
+        let new = action.state == Step::Next && is_new(action);
+        // Who was told already that it waits is not told twice. Who was told not to give
+        // it again is.
+        let told = action.missed.as_deref();
+        if told.is_some_and(|why| !keep::forbids(why)) {
+            action.lost_at = action.started_at;
+        } else {
+            action.missed = Some(if new { NEVER_CAME } else { GONE }.to_owned());
+            (action.lost_at, action.nobody_at) = (None, None);
+        }
+        (action.state, action.agent) = (Step::Next, None);
+        if action.release {
+            // Nothing starts it but a choice, and its list is open until then.
+            (action.started_by, action.started_at) = (None, None);
+            (action.missed, action.lost_at, action.nobody_at) = (None, None, None);
+        }
     }
 }
 

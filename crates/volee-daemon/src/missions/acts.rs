@@ -6,6 +6,7 @@ use std::sync::{Arc, PoisonError};
 
 use volee_core::state::AgentState;
 use volee_git::GitCli;
+use volee_proto::prepare::Preparation;
 use volee_proto::records::LaunchRecord;
 use volee_proto::ui::{Place, Snapshot};
 use volee_proto::waits::{Unanswered, unanswered};
@@ -15,7 +16,8 @@ use volee_proto::work::{
 use volee_store::NewJournalEntry;
 
 use super::next::{self, Who};
-use super::{add, asker, closed_list, may_lead, not_closing, record_of};
+use super::under_way::{Launches, is_seen, preparations};
+use super::{NEVER_CAME, add, asker, closed_list, may_lead, not_closing, record_of};
 use crate::delegation::Caller;
 use crate::error::DaemonError;
 use crate::server::Shared;
@@ -58,6 +60,8 @@ pub(super) struct Did {
     pub(super) answer: Answer,
     /// For the Journal, when something changed.
     pub(super) noted: Option<String>,
+    /// The agent said that it is stuck: what a fresh one is proposed with.
+    pub(super) stuck: Option<super::stuck::Stuck>,
 }
 
 impl Did {
@@ -68,12 +72,14 @@ impl Did {
                 ..Answer::default()
             },
             noted: None,
+            stuck: None,
         }
     }
 
     pub(super) fn done(mission: &str, id: Option<u32>, message: String) -> Self {
         Self {
             noted: Some(format!("{mission}: {message}")),
+            stuck: None,
             answer: Answer {
                 ok: true,
                 message,
@@ -94,6 +100,7 @@ pub(super) struct Here<'a> {
     pub(super) by: Asker,
     pub(super) launches: &'a [LaunchRecord],
     pub(super) store: &'a LaunchStore,
+    pub(super) preparations: &'a [Preparation],
     pub(super) now: i64,
 }
 
@@ -131,6 +138,7 @@ pub(super) async fn alone(
 ) -> Result<Answer, DaemonError> {
     let (caller, snapshot) = crate::acts::caller_of(shared, peer, says).await;
     let store = crate::ui::launch_store(shared)?;
+    let preparations = preparations(shared);
     let did = blocking(move || {
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
         let launches = store.open()?;
@@ -145,6 +153,7 @@ pub(super) async fn alone(
             caller: &caller,
             launches: &launches,
             store: &store,
+            preparations: &preparations,
             now,
             by: by.clone(),
         });
@@ -199,7 +208,19 @@ pub(crate) async fn done(
     params: DoneParams,
 ) -> Result<Answer, DaemonError> {
     let says = params.by.clone();
-    alone(shared, peer, says, move |here| finish(here, &params)).await
+    let stuck = Arc::new(std::sync::Mutex::new(None));
+    let seen = Arc::clone(&stuck);
+    let answer = alone(shared, peer, says, move |here| {
+        let mut did = finish(here, &params)?;
+        *seen.lock().unwrap_or_else(PoisonError::into_inner) = did.stuck.take();
+        Ok(did)
+    })
+    .await?;
+    let stuck = stuck.lock().unwrap_or_else(PoisonError::into_inner).take();
+    if let Some(stuck) = stuck.filter(|_| answer.ok) {
+        super::stuck::follow(shared, stuck).await;
+    }
+    Ok(answer)
 }
 
 /// The mission of the caller, and its launch.
@@ -299,8 +320,13 @@ fn not_its_own(here: &Here, mission: &LaunchRecord, action: &Action) -> Option<S
     ))
 }
 
-fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
-    let (mission, action, mine) = match &params.action {
+/// The action a `volee done` is about, in its mission, and whether it is the
+/// caller's own.
+fn about<'a>(
+    here: &Here<'a>,
+    params: &DoneParams,
+) -> Result<(&'a LaunchRecord, &'a Action, bool), String> {
+    Ok(match &params.action {
         None => {
             let (mission, launch) = own(here)?;
             (mission, only_one(mission, launch)?, true)
@@ -328,16 +354,52 @@ fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
             }
             (mission, action, mine)
         }
-    };
+    })
+}
+
+/// The result of an action said done: when its agent was stuck on it and it is
+/// done after all, what that agent wrote stays in the list, first.
+fn after_tried(action: &mut Action, stuck: bool, result: String) -> String {
+    match action.result.take().filter(|_| action.stuck && !stuck) {
+        Some(tried) => format!("{tried}\n\n{result}"),
+        None => result,
+    }
+}
+
+fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
+    let (mission, action, mine) = about(here, params)?;
     let id = action.id;
+    if params.stuck && !mine {
+        return Err(format!(
+            "refused: only the agent that does action {id} says that it is stuck on it. Its own \
+             words are what a fresh agent starts from"
+        ));
+    }
     match action.state {
         Step::Doing => {}
+        Step::Done if action.stuck && params.stuck => {
+            return Err(format!("action {id} is noted as stuck already"));
+        }
+        // Stuck is not done: who may say that it is done says so after all, when
+        // the work was done another way. That takes the mark away.
+        Step::Done if action.stuck => {}
         Step::Done => return Err(format!("action {id} is done already")),
         // It went to its agent, which says so before volee saw it arrive.
         Step::Next if action.agent.is_some() || mine => {}
         Step::Next => return Err(format!("action {id} did not start: drop it instead")),
     }
-    let result = words(&params.result, &here.by, "the result")?;
+    let what = if params.stuck {
+        "what you tried and saw"
+    } else {
+        "the result"
+    };
+    let result = words(&params.result, &here.by, what)?;
+    let (result, cut) = if params.stuck {
+        super::stuck::kept(&result)
+    } else {
+        (result, 0)
+    };
+    let lines = result.clone();
     let proposed: Vec<String> = params
         .next
         .iter()
@@ -349,7 +411,8 @@ fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
     let written = here.store.rewrite(&mission.id, |record| {
         if let Some(action) = record.actions.iter_mut().find(|a| a.id == id) {
             action.state = Step::Done;
-            action.result = Some(result);
+            action.result = Some(after_tried(action, params.stuck, result));
+            action.stuck = params.stuck;
             (action.done_by, action.done_at) = (Some(here.by.clone()), Some(here.now));
             (action.silent_at, action.missed, action.named) = (None, None, None);
         }
@@ -365,7 +428,11 @@ fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
         return Err("the mission was closed meanwhile".to_owned());
     }
     let name = after.mission.clone().unwrap_or_default();
-    let mut message = format!("action {id} is done");
+    let mut message = if params.stuck {
+        super::stuck::noted(id, cut)
+    } else {
+        format!("action {id} is done")
+    };
     if closed && !proposed.is_empty() {
         message.push_str(
             ". What you propose is not kept: the release of this version started. `volee fix` puts \
@@ -378,6 +445,9 @@ fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
         let _ = write!(message, ". Proposed: actions {}. {SEEN}", all.join(", "));
     }
     let mut did = Did::done(&name, Some(id), message);
+    if params.stuck {
+        did.stuck = super::stuck::Stuck::of(here, &name, action, lines);
+    }
     if mine {
         let add = |did: &mut Did, text: String| did.answer.message.push_str(&text);
         if after.actions.iter().any(next::is_wanted) {
@@ -591,6 +661,30 @@ pub(super) fn name(
     }
 }
 
+/// Why `action`, which the agent it was launched for did not get, is not given again:
+/// that agent came, runs, or may still come, and two would do it (ADR 0061).
+fn still_comes(here: &Here, action: &Action) -> Result<(), String> {
+    let its = |l: &&LaunchRecord| {
+        action.agent.as_ref() == Some(&l.id) && l.action == Some(action.id) && l.done_at.is_none()
+    };
+    let Some(launch) = here.launches.iter().find(its) else {
+        return Ok(());
+    };
+    let (id, name) = (action.id, &launch.name);
+    if is_seen(here.snapshot, launch) {
+        return Err(format!("action {id} started already: {name} is there"));
+    }
+    let all = Launches {
+        store: here.store,
+        snapshot: here.snapshot,
+        preparations: here.preparations,
+    };
+    let why = all.why(launch)?;
+    why.map_or(Ok(()), |why| {
+        Err(format!("action {id} is not given again: {name} {why}"))
+    })
+}
+
 fn start(
     here: &Here,
     mission: &LaunchRecord,
@@ -613,7 +707,7 @@ fn start(
                  in two minutes, start it again"
             ));
         }
-        Step::Next => {}
+        Step::Next => still_comes(here, action)?,
         Step::Doing => return Err(format!("action {id} started already")),
         Step::Done => return Err(format!("action {id} is done already")),
     }
@@ -637,18 +731,37 @@ fn start(
     } else if let Some(why) = closed_list(mission) {
         return Err(why.to_owned());
     }
+    // Whoever cannot wait gets the new agent they ask for again, though one is free.
+    let launched = |l: &LaunchRecord| Some(&l.id) == action.agent.as_ref() && l.action == Some(id);
+    let anew = now
+        && match action.agent {
+            Some(_) => here.launches.iter().any(launched),
+            None => action.started_at.is_some(),
+        };
     let after = rewritten(here, mission, |record| {
         name(record, id, named);
         if let Some(action) = record.actions.iter_mut().find(|a| a.id == id) {
             (action.started_by, action.chosen_at) = (Some(here.by.clone()), Some(here.now));
             // One that was missed goes again, to whoever is free.
-            (action.agent, action.started_at, action.missed) = (None, None, None);
+            (action.agent, action.started_at) = (None, None);
+            (action.missed, action.lost_at, action.nobody_at) = (None, None, None);
             if let Some(version) = record.version.as_mut().filter(|_| action.release) {
                 version.began_at.get_or_insert(here.now);
             }
         }
-        next::name_one(here.snapshot, record, id, here.launches, now);
+        if anew {
+            let mut actions = record.actions.iter_mut();
+            if let Some(action) = actions.find(|a| a.id == id) {
+                action.named = None;
+            }
+        } else {
+            next::name_one(here.snapshot, record, id, here.launches, now);
+        }
     })?;
+    if anew {
+        let why = action.missed.as_deref().unwrap_or(NEVER_CAME).to_owned();
+        return Ok(goes(here, &after, id, Who::New(why), "started"));
+    }
     Ok(said(here, &after, id, now, "started"))
 }
 
@@ -688,7 +801,17 @@ pub(super) fn said(here: &Here, mission: &LaunchRecord, id: u32, now: bool, what
             format!("action {id} is {what}: the coordinator of the mission is told, and starts it");
         return Did::done(&name, Some(id), message);
     }
-    match next::who(here.snapshot, mission, action, here.launches, now) {
+    let who = next::who(here.snapshot, mission, action, here.launches, now);
+    goes(here, mission, id, who, what)
+}
+
+/// The same, once `who` does it is known.
+fn goes(here: &Here, mission: &LaunchRecord, id: u32, who: Who<'_>, what: &str) -> Did {
+    let name = mission.mission.clone().unwrap_or_default();
+    let Some(action) = mission.actions.iter().find(|a| a.id == id) else {
+        return Did::refused("this action is gone");
+    };
+    match who {
         Who::Free(launch) => Did::done(
             &name,
             Some(id),
@@ -700,6 +823,15 @@ pub(super) fn said(here: &Here, mission: &LaunchRecord, id: u32, now: bool, what
             let held = agent.and_then(|a| unanswered(here.snapshot, a));
             if let Some(held) = held {
                 let message = format!("action {id} is {what}, and held: {}", held_by(launch, held));
+                return Did::done(&name, Some(id), message);
+            }
+            let asked = agent.and_then(|a| a.asks_above.as_ref());
+            if let Some(asked) = asked.filter(|asked| !asked.offer) {
+                let message = format!(
+                    "action {id} is {what}: {} asked the agent above it something (\"{}\"), and \
+                     gets this once that is answered",
+                    launch.name, asked.why
+                );
                 return Did::done(&name, Some(id), message);
             }
             let when = if agent.is_some_and(|a| !a.alive || a.state == Some(AgentState::Failed)) {
@@ -780,7 +912,11 @@ pub(super) fn new_agent(here: &Here, mission: &LaunchRecord, action: &Action) ->
         from_outside: action.started_by.is_none() && !leads(here.snapshot, &action.by),
         model: action.model.clone(),
         effort: action.effort.clone(),
-        release_first: release_first(here, mission),
+        // An agent that said it is stuck is never ended by volee: the fresh one
+        // gets a worktree of its own.
+        release_first: (!action.fresh)
+            .then(|| release_first(here, mission))
+            .flatten(),
     }
 }
 

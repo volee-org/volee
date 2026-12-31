@@ -341,6 +341,7 @@ mod tests {
             summary: String::new(),
             closed_at: 9,
             closed_on: String::new(),
+            detail: None,
         };
         let mut left = crate::launches::open(&world.store).unwrap()[2].clone();
         (left.mission, left.left_by) = (None, left.mission);

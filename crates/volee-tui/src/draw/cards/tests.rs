@@ -1514,7 +1514,7 @@ fn a_mission_whose_agents_work_is_not_said_to_be_idle() {
     let buffer = draws(&mut app, (200, 56));
     let left = Rect::new(0, 0, app.zoom.area.x, 56);
     let rows: Vec<_> = (0..56).map(|y| row(&buffer, left, y)).collect();
-    let rail = rows.iter().find(|row| row.contains("◆ chief-02")).unwrap();
+    let rail = rows.iter().find(|row| row.contains("▣ chief-02")).unwrap();
     assert!(rail.contains('●') && !rail.contains('○'), "{rail}");
     assert!(
         rows.iter().any(|row| row.contains("● 3 at work")),
@@ -1648,7 +1648,7 @@ fn a_mission_whose_coordinator_finished_while_an_agent_works_is_at_work() {
     let (frame, _, _) = colors(&mut app, "chief-00");
     assert_ne!(frame, theme::GREEN.into());
     let shown = text(&draws(&mut app, (200, 56)));
-    assert!(shown.contains("to read · 1 at work"), "{shown}");
+    assert!(shown.contains("finished · 1 at work"), "{shown}");
     // Once they all rest, it is finished, in green.
     for agent in &mut machine.agents {
         if agent.parent.as_deref() == Some("chief-00") {
@@ -1660,4 +1660,179 @@ fn a_mission_whose_coordinator_finished_while_an_agent_works_is_at_work() {
     assert_eq!(app.at_work(&chief), None);
     let (frame, _, _) = colors(&mut app, "chief-00");
     assert_eq!(frame, theme::GREEN.into());
+}
+
+/// The top left corner of the card of `id`, and the row of its frame.
+fn corner(app: &mut App, id: &str, size: (u16, u16)) -> (String, String) {
+    let buffer = draws(app, size);
+    let at = card(app, id).unwrap_or_else(|| panic!("no card for {id}"));
+    let corner = buffer[(at.x, at.y)].symbol().to_owned();
+    (corner, row(&buffer, at, at.y))
+}
+
+#[test]
+fn what_an_agent_is_is_said_by_its_frame_its_sign_and_a_word() {
+    let mut app = on("hand-00-0", busy(2));
+    for size in [(280, 84), (200, 56)] {
+        let (lead, top) = corner(&mut app, "lead", size);
+        assert_eq!(lead, "╔", "{size:?}");
+        assert!(top.contains("◆ LEAD lead"), "{top}");
+        let (mission, top) = corner(&mut app, "chief-01", size);
+        assert_eq!(mission, "┌", "{size:?}");
+        assert!(top.contains("▣ MISSION chief-01"), "{top}");
+        // A worker has a light frame and no word; selected, the thick one of today.
+        let (worker, top) = corner(&mut app, "hand-01-0", size);
+        assert_eq!(worker, "╭", "{size:?}");
+        assert!(!top.contains("MISSION") && !top.contains('▣'), "{top}");
+        assert_eq!(corner(&mut app, "hand-00-0", size).0, "┏", "{size:?}");
+        // A session on its own does not look like a worker: dashes, linked to nothing.
+        let (_, top) = corner(&mut app, "alone-a", size);
+        assert!(top.starts_with("╭╌") && top.ends_with("╌╮"), "{top}");
+    }
+}
+
+#[test]
+fn a_selected_lead_keeps_its_double_frame_in_the_color_of_the_selection() {
+    let mut app = on("lead", busy(2));
+    let buffer = draws(&mut app, (200, 56));
+    let at = card(&app, "lead").unwrap();
+    assert_eq!(buffer[(at.x, at.y)].symbol(), "╔");
+    assert_eq!(buffer[(at.x, at.y)].fg, theme::LAVENDER.into());
+    // A selected mission has the thick frame: the two cannot be mistaken.
+    app.selected = Some("chief-00".to_owned());
+    let buffer = draws(&mut app, (200, 56));
+    let at = card(&app, "chief-00").unwrap();
+    assert_eq!(buffer[(at.x, at.y)].symbol(), "┏");
+    let lead = card(&app, "lead").unwrap();
+    assert_eq!(buffer[(lead.x, lead.y)].symbol(), "╔");
+    assert_ne!(buffer[(lead.x, lead.y)].fg, theme::LAVENDER.into());
+}
+
+#[test]
+fn the_word_of_a_mission_gives_way_before_its_name_is_cut() {
+    let mut machine = busy(2);
+    for agent in &mut machine.agents {
+        if agent.session_id == "chief-01" {
+            agent.name = Some("a-mission-with-a-long-name".to_owned());
+        }
+    }
+    let mut app = on("lead", machine);
+    for size in SIZES {
+        let (_, top) = corner(&mut app, "chief-01", size);
+        assert!(top.contains('▣'), "{size:?}: {top}");
+        if top.contains("MISSION") {
+            assert!(
+                top.contains("a-mission-with-a-long-name"),
+                "{size:?}: {top}"
+            );
+        }
+    }
+    // At 80 columns the sign alone is there, and the whole name with it.
+    let (_, top) = corner(&mut app, "chief-00", (80, 24));
+    assert!(
+        top.contains("▣ chief-00") && !top.contains("MISSION"),
+        "{top}"
+    );
+}
+
+/// The same machine with a mission nobody leads.
+fn with_one_nobody_leads() -> Snapshot {
+    let mut machine = busy(2);
+    for agent in &mut machine.agents {
+        if agent.session_id == "chief-01" {
+            agent.parent = None;
+        }
+    }
+    machine
+}
+
+#[test]
+fn what_nothing_links_is_under_a_quiet_heading_at_every_size() {
+    let mut app = on("lead", with_one_nobody_leads());
+    for size in SIZES {
+        let buffer = draws(&mut app, size);
+        let shown = text(&buffer);
+        let line = |words: &str| {
+            let found = shown.lines().position(|line| line.contains(words));
+            found.unwrap_or_else(|| panic!("{size:?}: no {words}\n{shown}"))
+        };
+        let unled = card(&app, "chief-01").unwrap();
+        assert_eq!(
+            line("Without a lead ─"),
+            usize::from(unled.y) - 1,
+            "{size:?}"
+        );
+        let own = card(&app, "alone-a").unwrap();
+        assert_eq!(line("On their own ─"), usize::from(own.y) - 1, "{size:?}");
+        // The mission of the lead is above the one nobody leads, on its side or not.
+        let led = card(&app, "chief-00").unwrap();
+        assert!(led.x != unled.x || led.y < unled.y, "{size:?}");
+        // The overview says the same.
+        key(&mut app, KeyCode::Char('-'));
+        let overview = text(&draws(&mut app, size));
+        assert!(
+            overview.contains("Without a lead ─"),
+            "{size:?}: {overview}"
+        );
+        assert!(overview.contains("On their own ─"), "{size:?}: {overview}");
+        key(&mut app, KeyCode::Char('+'));
+    }
+}
+
+#[test]
+fn without_a_lead_nothing_is_said_to_be_without_one() {
+    let mut machine = busy(2);
+    machine.agents.retain(|agent| agent.session_id != "lead");
+    for agent in &mut machine.agents {
+        if agent.parent.as_deref() == Some("lead") {
+            agent.parent = None;
+        }
+    }
+    let mut app = on("chief-00", machine);
+    let shown = text(&draws(&mut app, (200, 56)));
+    assert!(!shown.contains("Without a lead"), "{shown}");
+    assert!(shown.contains("On their own ─"), "{shown}");
+}
+
+#[test]
+fn the_detail_says_who_started_what_nobody_leads_and_how_it_gets_a_lead() {
+    let mut app = on("chief-01", with_one_nobody_leads());
+    let shown = text(&draws(&mut app, (200, 56)));
+    assert!(shown.contains("started  outside volee"), "{shown}");
+    assert!(shown.contains("lead     none · L gives it one"), "{shown}");
+    app.selected = Some("alone-a".to_owned());
+    let shown = text(&draws(&mut app, (200, 56)));
+    assert!(shown.contains("lead     none · L gives it one"), "{shown}");
+    // Under a lead, nothing of it.
+    app.selected = Some("chief-00".to_owned());
+    let shown = text(&draws(&mut app, (200, 56)));
+    assert!(!shown.contains("L gives it one"), "{shown}");
+}
+
+#[test]
+fn the_head_of_its_bird_is_on_a_card_only_with_true_colors() {
+    let head = |app: &mut App| text(&draws(app, (200, 56))).contains("•▸");
+    let mut app = on("lead", busy(2));
+    app.aviary.taste.pixels = crate::aviary::Pixels::Half;
+    assert!(head(&mut app));
+    // Its colors are those the daemon chose for the agent, and nothing else.
+    let buffer = draws(&mut app, (200, 56));
+    let at = card(&app, "hand-00-0").unwrap();
+    let worn = app.feathers(app.agent("hand-00-0").unwrap());
+    assert_eq!(buffer[(at.x + 3, at.y + 1)].bg, Color::from_u32(worn.coat));
+    // The same whatever it does: it says nothing of a state.
+    let before = buffer[(at.x + 2, at.y + 1)].clone();
+    let mut rests = app.snapshot.clone();
+    for agent in &mut rests.agents {
+        agent.state = Some(Idle);
+    }
+    app.take(rests);
+    let buffer = draws(&mut app, (200, 56));
+    let at = card(&app, "hand-00-0").unwrap();
+    assert_eq!(buffer[(at.x + 2, at.y + 1)], before);
+    app.look.colorless = true;
+    assert!(!head(&mut app));
+    app.look.colorless = false;
+    app.aviary.taste.pixels = crate::aviary::Pixels::Text;
+    assert!(!head(&mut app));
 }

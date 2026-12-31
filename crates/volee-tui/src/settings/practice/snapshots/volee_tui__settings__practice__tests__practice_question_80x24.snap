@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/settings/practice/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+ VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
+ ◇ 2 without a role · L links them
+┏╔═  good practice  ══════════════════════════════════════════════════════════╗┓
+┃║                                                                            ║┃
+┃║  Good practice with your agents: what does volee do by itself?             ║┃
+┃║  New in this version. Until you answer, nothing changes: volee does and    ║┃
+┃║  says nothing new.                                                         ║┃
+┃║                                                                            ║┃
+┃║    volee looks after it                                                    ║┃
+┃║      It does what costs you nothing, and tells you in the Journal with     ║┃
+┃║      how to undo it. What changes how you work is proposed, unless you…    ║┃
+┃║  ▸ volee proposes                                                          ║┃
+┃║      It does nothing by itself: it advises at a calm moment, and one key   ║┃
+┃║      does it.                                                              ║┃
+┃║      e.g. "3 reports woke your lead in 5 minutes: group them? y yes  n     ║┃
+┃║      not now  a always"                                                    ║┃
+┃║    never                                                                   ║┃
+┃║      Nothing is done, nothing is said. volee shows your agents and right   ║┃
+┃║      numbers.                                                              ║┃
+┃║                                                                            ║┃
+┃║  ↑↓ choose   ↵ keep   esc not now                                          ║┃
+┃╚════════════════════════════════════════════════════════════════════════════╝┃
+┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ SETTINGS   esc close

@@ -3,20 +3,20 @@ source: crates/volee-tui/src/missions/one_line.rs
 expression: shown
 ---
  VOLEE   ✓ nothing waits for you · 1 next                                                                                                                              1 at work · 1 mission
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 5  waits for you 0  at work 1  to read 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead ──────────────────────────────────── ○ idle · 5 min ─╮                                             ┃
-│   ◆ lead                     ○ │┃                                             │ missions 1  workers 2                                        │                                             ┃
-│                                │┃                                             │ shop                                                         │                                             ┃
-│ ▾ MISSIONS ─────────────────── │┃                                             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                             ┃
-│   ◆ coord                    ● │┃                                             │ Opus 5.5                                                     │                                             ┃
-│                                │┃                                             ╰──────────────────────────────────────────────────────────────╯                                             ┃
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 5  waits for you 0  at work 1  finished 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead ═══════════════════════════════ ○ idle · 5 min ═╗                                             ┃
+│   ◆ lead                     ○ │┃                                             ║ missions 1  workers 2                                        ║                                             ┃
+│                                │┃                                             ║ shop                                                         ║                                             ┃
+│ ▾ MISSIONS ─────────────────── │┃                                             ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                             ┃
+│   ▣ coord                    ● │┃                                             ║ Opus 5.5                                                     ║                                             ┃
+│                                │┃                                             ╚══════════════════════════════════════════════════════════════╝                                             ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
-│                                │┃                                                                             ┃  ╭─ ◆ coord ────────── ● 1 at work ─╮   ╭─ second ───────── ● 1 at work ─╮ ┃
+│                                │┃                                                                             ┃  ┌─ ▣ MISSION coord ── ● 1 at work ─┐   ╭─ second ───────── ● 1 at work ─╮ ┃
 │                                │┃                                                                             ┃┈┈│ Make the cart of 0.27.0 fast on  │┈•┈│ 1 working                      │ ┃
 │                                │┃                                                                                │ a slow network.                  │ ┊ │ Make the cart of 0.27.0 fast   │ ┃
 │                                │┃                                                                                │ Last said: The two halves work   │ ┊ │ on a slow network.             │ ┃
@@ -25,7 +25,7 @@ expression: shown
 │                                │┃                                                                                │ shop-api                         │ ┊ │ Opus 5.5                       │ ┃
 │                                │┃                                                                                │ ctx ▰▰▰▱▱▱▱▱ 38%                 │ ┊ ╰────────────────────────────────╯ ┃
 │                                │┃                                                                                │ Opus 5.5                         │ ┊                                    ┃
-│                                │┃                                                                                ╰──────────────────────────────────╯ ┊                                    ┃
+│                                │┃                                                                                └──────────────────────────────────┘ ┊                                    ┃
 │                                │┃                                                                                                                     ┊                                    ┃
 │                                │┃                                                                                                                     ┊ ┏━ cart-web ━━━━━━━━━ ● working ━┓ ┃
 │                                │┃                                                                                                                     •┈┃ SendMessage                    ┃ ┃
@@ -51,4 +51,4 @@ expression: shown
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 ╰ ↵ open  d diff  o detail ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   ↵ open  v list  / filter  │ M Messages  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+ TREE   ↵ open  v list  / filter  │ M Messages  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

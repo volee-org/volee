@@ -169,13 +169,21 @@ pub struct AgentCard {
     /// The question its turn ended with, while the agent above it has it first.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asks_above: Option<crate::ui::AsksAbove>,
+    /// When its turn was cut after the person told it something, and it did not go on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interrupted: Option<i64>,
     /// The repository it works in, when its directory is in one.
     pub repo: Option<RepoFacts>,
     /// What git says of its branch, when it has one.
     pub git: Option<GitFacts>,
-    /// Why git could not be read, when it could not.
+    /// Why git could not be read, when it could not: `repo` and `git` are then what
+    /// it said last, and nothing acts on them.
     #[serde(default)]
     pub git_error: Option<String>,
+    /// Since when git does not say what its work is, or a part of it: another
+    /// repository of its mission may be the silent one (ADR 0083).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub git_silence: Option<crate::reread::GitSilence>,
     /// What its hook events say.
     pub hooks: HookFacts,
     /// Whether it stopped and left commits its base branch does not have

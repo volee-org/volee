@@ -63,11 +63,13 @@
 //! [ADR 0005]: https://volee-org.github.io/volee/adr/0005-git-through-the-cli.html
 //! [ADR 0006]: https://volee-org.github.io/volee/adr/0006-delivery-evidence.html
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use volee_core::delivery::Delivery;
 
+mod ask;
 pub mod builds;
 pub mod carry;
 mod cli;
@@ -76,6 +78,8 @@ mod error;
 mod forge;
 mod held;
 mod hidden;
+mod leash;
+pub mod left;
 mod mission;
 mod parse;
 mod place;
@@ -84,7 +88,9 @@ mod remote;
 mod replay;
 pub mod sensitive;
 mod taken;
+mod tree;
 
+pub use ask::ask;
 pub use cli::GitCli;
 pub use error::{GitError, MergeRefusal, RemovalRefusal};
 pub use forge::{
@@ -93,11 +99,13 @@ pub use forge::{
 };
 pub use held::{Held, held};
 pub use hidden::hidden;
+pub use leash::Leash;
 pub use mission::{AdvanceRefusal, Advanced};
 pub use place::main_checkout;
 pub use remote::RepoSlug;
 pub use replay::{Replay, all_taken_back};
 pub use taken::{Among, Carried, Content, lines_in};
+pub use tree::FilesTree;
 
 /// Everything volee asks of git.
 ///
@@ -224,6 +232,13 @@ pub trait Git: Send + Sync {
         worktree: &Path,
         query: &DeliveryQuery<'_>,
     ) -> Result<DeliveryReport, GitError>;
+
+    /// The files of `worktree` with changes nobody committed, and the untracked ones
+    /// that git does not ignore.
+    fn uncommitted(&self, worktree: &Path) -> Result<BTreeSet<String>, GitError>;
+
+    /// The files a worker changed in `worktree` and that `branch` does not have from it.
+    fn undelivered(&self, worktree: &Path, branch: &str) -> Result<BTreeSet<String>, GitError>;
 
     /// Merges `branch` into `base` in the main checkout of the repository
     /// that contains `repo`, with a merge commit (`git merge --no-ff`), and

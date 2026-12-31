@@ -2,16 +2,16 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 2 to read                                                                                                                                                  2 at work · 4 missions
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 2  to read 2  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+ VOLEE   ✓ 2 finished                                                                                                                                                 2 at work · 4 missions
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 2  finished 2  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃  volee 0.25.1 · Fixes after 0.25.0                                                                                                opened by lead, 03:00  ┃
 │   ◆ lead                     ○ │┃  mission/volee-0.25.1  Not published yet.                                                                                                  volee → main  ┃
 │                                │┃                                                                                                                                                          ┃
 │ ▾ MISSIONS ─────────────────── │┃    ✓ 1  A triple click copies the word                                                                                             asked by lead, 03:00  ┃
-│   ◆ checkout-slow     2 next ● │┃         Fixed, with a test.                                                                                                                              ┃
-│▸  ◆ volee 0.25.1             ○ │┃    ✓ 2  The tree jumps when a mission closes                                                                                       asked by lead, 03:53  ┃
-│   ◆ login-times       3 next ○ │┃         Fixed, with a test.                                                                                                                              ┃
-│   ◆ search-cart              ● │┃    ✓ 3  Two birds on one branch                                                                                             asked by druid-binds, 04:19  ┃
+│   ▣ checkout-slow     2 next ● │┃         Fixed, with a test.                                                                                                                              ┃
+│▸  ▣ volee 0.25.1             ○ │┃    ✓ 2  The tree jumps when a mission closes                                                                                       asked by lead, 03:53  ┃
+│   ▣ login-times       3 next ○ │┃         Fixed, with a test.                                                                                                                              ┃
+│   ▣ search-cart              ● │┃    ✓ 3  Two birds on one branch                                                                                             asked by druid-binds, 04:19  ┃
 │                                │┃         Fixed, with a test.                                                                                                                              ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
@@ -35,7 +35,7 @@ expression: shown
 │                                │┃                                                                                                                                                          ┃
 ╰─ ? keys ───────────────────────╯┃                                                                                                                                                          ┃
 ╭─ volee 0.25.1 ─────────────────╮┃                                                                                                                                                          ┃
-│ ✓ result to read · 12 min      │┃                                                                                                                                                          ┃
+│ ✓ finished, with a result · 1… │┃                                                                                                                                                          ┃
 │ ✓ Two birds on one branch      │┃                                                                                                                                                          ┃
 │ Fixed, with a test.            │┃                                                                                                                                                          ┃
 │ Mission: Fixes after 0.25.0    │┃                                                                                                                                                          ┃

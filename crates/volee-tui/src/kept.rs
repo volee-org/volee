@@ -65,6 +65,9 @@ pub struct Kept {
     /// For each mission, when what the person last read of it was done, in
     /// milliseconds since the Unix epoch.
     pub read: BTreeMap<String, i64>,
+    /// The finished work the person said they saw: for each session, what its
+    /// work was then. Work that changed since is new again.
+    pub seen: BTreeMap<String, String>,
     /// Whether a conversation takes the whole screen, and not a window.
     pub full: bool,
 }
@@ -108,6 +111,13 @@ pub fn load(path: &Path) -> Kept {
             .flatten()
             .filter_map(|(mission, at)| Some((mission.clone(), at.as_i64()?)))
             .collect(),
+        seen: map
+            .get("seen")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+            .filter_map(|(session, mark)| Some((session.clone(), mark.as_str()?.to_owned())))
+            .collect(),
         full: map.get("full").and_then(Value::as_bool).unwrap_or(false),
     }
 }
@@ -124,7 +134,7 @@ pub fn save(path: &Path, kept: &Kept) -> io::Result<()> {
     });
     let mut text = serde_json::to_string_pretty(&json!({
         "shape": shape, "detail": detail, "sort": kept.sort.word(),
-        "folded": kept.folded, "read": kept.read, "full": kept.full,
+        "folded": kept.folded, "read": kept.read, "seen": kept.seen, "full": kept.full,
     }))?;
     text.push('\n');
     if let Some(dir) = path.parent() {
@@ -175,6 +185,7 @@ mod tests {
                     Some(Detail::Cards) => Sort::Name,
                 },
                 read: BTreeMap::from([("mission-a".to_owned(), 12)]),
+                seen: BTreeMap::from([("session-a".to_owned(), "feat/a 2 3 +4 -1".to_owned())]),
                 full: detail.is_none(),
                 folded: ["lead".to_owned(), "mission".to_owned()].into(),
             };

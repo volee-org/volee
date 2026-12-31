@@ -67,7 +67,8 @@ without asking one, is in [the interface](interface.md#a-question-volee-no-longe
 ## For you
 
 `M` opens Messages on what is for you, in three groups: what **waits for you** (`◉`),
-those that ask **your opinion** (`◐`), and what is **to read** (`✓`). A fourth one,
+those that ask **your opinion** (`◐`), and what is **finished** (`✓`), where nobody
+waits for an answer. A fourth one,
 **another agent answers**, shows the questions an agent wrote to the one above it:
 nothing is asked of you, and one of them joins what waits for you when nobody answers
 it in five minutes, or as soon as the one above has stopped. The chosen one is
@@ -91,11 +92,23 @@ here with the reason, ready to send again. An opinion is never a permission, wha
 
 ## Finished work
 
-Finished work stays to read (Messages, under what waits for you) until you merge it or tidy
-its worktree, whether its agent still runs or not: ending the agent (`space a k`) does
-not make it disappear. Work of an ended agent that reached its base through
+Finished work is in Messages under what waits for you, under the heading
+**Finished · nobody waits for an answer**: nothing there is a question, and no agent is held
+up by it. Each line says why it is there (`2 commits are not in main`, or that the agent said
+what came of an action), and the request beside it says what you can do: merge it, read the
+change, ask for a correction, keep it for later, or say that you saw it.
+
+**Seen** puts it away: it leaves this list and every count (the top line, the tree, the list,
+the birds), and nothing is sent to anybody. Its worktree stays in
+[Worktrees](interface.md#the-windows) as long as nothing proves that its work is in its base,
+and work that changes afterwards (one more commit) is new again. volee keeps the mark with
+how you arranged the views, on this machine. **Keep it for later** leaves it where it is.
+The count of the top line is therefore what you did not see yet.
+
+Until you merge it, tidy its worktree or say you saw it, finished work stays there whether
+its agent still runs or not: ending the agent (`space a k`) does not make it disappear. Work of an ended agent that reached its base through
 another branch, such as a release, leaves the list within a few minutes, once
-volee can prove it. An agent that ended with nothing to read is hidden, and
+volee can prove it. An agent that ended with nothing finished is hidden, and
 `.` lists it as `ended`.
 
 Some released work cannot be proven, for example when a file it added was
@@ -117,6 +130,7 @@ the files git ignores without a word: build output, and also local settings or a
 | --- | --- |
 | Summary | The agent's closing words, and one line of the change |
 | Risk | The level and its reasons |
+| Proof | Whether this very result is what the project's check passed on: see below |
 | AI review | The findings of `/code-review`, an opinion |
 | Left open | What the agent says it did not do, and what volee noticed: unfinished plan steps, a failed last test run, code changed with no test run, uncommitted changes |
 | Files | Each file, lines added and removed, and whether tests were touched |
@@ -137,6 +151,38 @@ it cannot be read, the screen shows what git and the hooks know.
 | `↵` | View the agent |
 | `j` `k`, `esc` | Move, scroll; close |
 
+### The proof
+
+A check that passed says nothing of files that changed after it. Declare the check of
+a project once, and volee says, in the finished work and above the merge key, one of:
+
+| It says | When |
+| --- | --- |
+| `tested on this result` | The check passed on exactly the files that are delivered |
+| `changed since the test` | It passed, and files differ since: how many is said |
+| `the check failed` | Its last run failed |
+| `never tested` | No run of it was seen |
+| `unknown` | volee cannot tell, and says why |
+
+```sh
+volee repos check shop "cargo test --workspace"   # declare it
+volee repos check shop                            # print it
+volee repos check shop --none                     # take it back
+```
+
+or `repos.shop.check` in `config.lua`. volee never runs the check: it sees an agent run
+it, through the hooks, and keeps how it ended with a fingerprint of the files then (a
+git tree, uncommitted changes included; the agent's index and files are not touched).
+Only a plain run counts: the declared words, from the root of the worktree, with at
+most a `cd` before and `&&` between commands. A pipe, `;`, a redirection, another
+folder, a run cut or sent to the background, files that changed while it ran: all of
+them say `unknown`, never `tested`. It forbids nothing, and you merge what you want.
+The automatic merge is stricter: in a project that declares a check it only merges, or
+proposes, what is `tested on this result`.
+
+The same word is in the detail of the agent, in `volee ls`, and in the report its
+coordinator or its lead gets.
+
 ## Merge
 
 A repository whose `origin` is on GitHub gets its pull request merged through
@@ -153,7 +199,12 @@ show afterwards is reported as failed.
 **Automatic merge** happens only when your [rules](../reference/rules.md) say
 so for a low risk change, in a repository you listed in `auto_merge_repos`, and never
 while something asked of its mission has no result (`volee done`). The Journal says it was
-a rule.
+a rule. Right before it goes, volee reads the work again: it holds the merge while an agent of
+that work is working or waits for your answer, while a file is neither committed nor ignored in its worktree, or when
+git does not answer. The Journal and the screen of the work say why, and volee looks again every
+five seconds. The setting of
+[good practice](configuration.md#practice) says, per project, whether volee merges such a work by
+itself, proposes it as an advice or never does.
 
 It also needs the checks of the pull request. While they run, volee waits and looks
 again every minute. When they fail, or cannot be read, it does not merge and the Journal

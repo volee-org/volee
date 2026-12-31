@@ -386,7 +386,7 @@ impl App {
 
     /// Asks the daemon to change a mission, one request at a time: what is typed
     /// twice is asked once.
-    pub(super) fn act_on(
+    pub(crate) fn act_on(
         &mut self,
         mission: &str,
         what: Change,

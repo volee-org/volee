@@ -105,7 +105,7 @@ fn who(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let aside: &[String] = if read_first { &[] } else { &to_read };
     let mut right = counts(app, area.width, names.len(), aside);
     let head = match names.len() {
-        0 if read_first => format!("✓ {} to read", to_read.len()),
+        0 if read_first => format!("✓ {} finished", to_read.len()),
         0 => nobody(app),
         1 => "◉ 1 waits for you".to_owned(),
         many => format!("◉ {many} wait for you"),
@@ -175,6 +175,15 @@ fn nobody(app: &App) -> String {
 /// The counts at the right end, the most useful first.
 fn counts(app: &App, width: u16, waiting: usize, to_read: &[String]) -> Vec<Part> {
     let mut parts = Vec::new();
+    let lost: Vec<String> = app.unassigned().collect();
+    if let Some(first) = lost.first() {
+        let ends = if lost.len() == 1 { "" } else { "s" };
+        parts.push(Part::new(
+            format!("◌ {} action{ends} nobody does", lost.len()),
+            bold(theme::YELLOW),
+            Some(Press::Request(first.clone())),
+        ));
+    }
     if let Some(first) = app.opinions.first() {
         let names: Vec<&str> = app.opinions.iter().map(|c| c.asked_by.as_str()).collect();
         let asked = format!("◐ {}: your opinion", names.join(", "));
@@ -189,7 +198,7 @@ fn counts(app: &App, width: u16, waiting: usize, to_read: &[String]) -> Vec<Part
     }
     if let Some(first) = to_read.first() {
         parts.push(Part::new(
-            format!("✓ {} to read", to_read.len()),
+            format!("✓ {} finished", to_read.len()),
             bold(theme::GREEN),
             Some(Press::Request(first.clone())),
         ));
@@ -246,7 +255,7 @@ fn under(app: &App) -> Option<Vec<Part>> {
         return Some(vec![said(error.clone(), fg(theme::PEACH))]);
     }
     let mut parts = Vec::new();
-    let mut add = |words: String, style, press| {
+    let add = |parts: &mut Vec<Part>, words: String, style, press| {
         if !parts.is_empty() {
             parts.push(said("·".to_owned(), fg(theme::FAINT)));
         }
@@ -254,10 +263,24 @@ fn under(app: &App) -> Option<Vec<Part>> {
     };
     // What is wrong on this machine, said as long as it is.
     if let Some(free) = app.snapshot.disk_low {
-        add(format!("only {free} GB free"), bold(theme::YELLOW), None);
+        add(
+            &mut parts,
+            format!("only {free} GB free"),
+            bold(theme::YELLOW),
+            None,
+        );
+    }
+    // What agents share on this machine, from two whole runs (ADR 0079, 5.16),
+    // and the next action that waits for it, with the key that lets it go.
+    if let Some(words) = app.runs_line() {
+        add(&mut parts, words, fg(theme::DIM), None);
+    }
+    if let Some(words) = app.held_line() {
+        let press = (app.overlay.is_none()).then_some(Press::Key(KeyCode::Char(crate::held::KEY)));
+        add(&mut parts, words, bold(theme::YELLOW), press);
     }
     if let Some(words) = &app.snapshot.unreadable {
-        add(words.clone(), bold(theme::YELLOW), None);
+        add(&mut parts, words.clone(), bold(theme::YELLOW), None);
     }
     // A right of the person's, which nothing proves that they gave (ADR 0066): said
     // as long as it is on, with the key that takes it back.
@@ -269,9 +292,27 @@ fn under(app: &App) -> Option<Vec<Part>> {
         let how = format!("{from}{} changes it", settings.label());
         let press = (app.overlay.is_none()).then_some(Press::Key(KeyCode::Char(',')));
         let words = format!("the lead answers for you ({how})");
-        add(words, fg(theme::PEACH), press);
+        add(&mut parts, words, fg(theme::PEACH), press);
     }
+    // Outside the first start, the sessions nobody ranked are counted.
+    let without = if app.newcomer() {
+        0
+    } else {
+        app.without_role().len()
+    };
     let again = app.to_resume();
+    // What the counts after the advice take, at most.
+    let counts = if again > 0 { 24 } else { 0 } + if without > 0 { 38 } else { 0 };
+    // One advice at most, chosen by the daemon (ADR 0079), before the counts: what
+    // was seen and its number are always there, the why as far as the row has
+    // room once the counts are written.
+    if let Some(advice) = &app.snapshot.practice.advice {
+        let room = usize::from(app.width.saturating_sub(wide(&parts) + GAP + 4 + counts));
+        let words = crate::settings::practice::advice::line(advice, room);
+        let key = crate::settings::practice::advice::KEY;
+        let press = (app.overlay.is_none()).then_some(Press::Key(KeyCode::Char(key)));
+        add(&mut parts, words, fg(theme::LAVENDER), press);
+    }
     if again > 0 {
         let mut words = format!("↺ {again} to resume");
         let key = app.can_press(Do::Again).is_ok();
@@ -279,17 +320,16 @@ fn under(app: &App) -> Option<Vec<Part>> {
             words.push_str(" · A");
         }
         let press = key.then_some(Press::Key(KeyCode::Char('A')));
-        add(words, bold(theme::PEACH), press);
+        add(&mut parts, words, bold(theme::PEACH), press);
     }
     // Outside the first start, the sessions nobody ranked are counted, with the
     // key that ranks them.
-    let without = app.without_role().len();
-    if without > 0 && !app.newcomer() {
+    if without > 0 {
         let mut words = format!("◇ {without} without a role");
         if app.can_press(Do::Link).is_ok() {
             words = format!("{words} · {} links them", crate::gestures::LINK.label());
         }
-        add(words, fg(theme::MAUVE), None);
+        add(&mut parts, words, fg(theme::MAUVE), None);
     }
     (!parts.is_empty()).then_some(parts)
 }
@@ -390,17 +430,25 @@ fn hints(app: &App) -> [Vec<Hint>; 3] {
 
 /// Takes out of `groups` what has no room, the least useful first: how the tree is shown
 /// and the settings, which the menu has too, then what acts on the selection. The windows
-/// never leave, nor the first `kept` of what comes before them.
+/// never leave but History, nor the first `kept` of what comes before them.
 fn trim(groups: &mut [Vec<Hint>; 3], room: u16, kept: usize) {
     let one_of = |hint: &Hint, keys: &str| match hint.press {
         Some(Press::Key(KeyCode::Char(key))) => keys.contains(key),
         _ => false,
     };
-    let wide = across(groups);
     // The first that is enough.
-    let goes = ["", "/", "/v", ",", "/,"].into_iter().find(|keys| {
-        let hints = groups.iter().flatten().filter(|hint| one_of(hint, keys));
-        wide <= room + hints.map(|hint| hint.width() + 2).sum::<u16>()
+    let enough = |groups: &[Vec<Hint>; 3], sets: &[&'static str]| {
+        let wide = across(groups);
+        sets.iter().copied().find(|keys| {
+            let hints = groups.iter().flatten().filter(|hint| one_of(hint, keys));
+            wide <= room + hints.map(|hint| hint.width() + 2).sum::<u16>()
+        })
+    };
+    // History is the window the least opened: it gives its place before the
+    // settings do. The menu has it, and `H` opens it.
+    let goes = enough(groups, &["", "/", "/v"]).or_else(|| {
+        groups[1].retain(|hint| hint.press != Some(Press::Drawer(Drawer::History)));
+        enough(groups, &["", "/", "/v", ",", "/,"])
     });
     let goes = goes.unwrap_or("/v,");
     for group in groups.iter_mut() {
@@ -476,12 +524,22 @@ fn mode(app: &App) -> (String, Color) {
         (_, Some(Overlay::New(_))) => ("NEW", theme::YELLOW),
         (_, Some(Overlay::Themes(_))) => ("THEME", theme::YELLOW),
         (_, Some(Overlay::Wait(_))) => ("BIRDS", theme::YELLOW),
-        (_, Some(Overlay::Settings(_) | Overlay::AgentSettings(_))) => ("SETTINGS", theme::YELLOW),
+        (
+            _,
+            Some(
+                Overlay::Settings(_)
+                | Overlay::AgentSettings(_)
+                | Overlay::Practice(_)
+                | Overlay::PracticeQuestion(_),
+            ),
+        ) => ("SETTINGS", theme::YELLOW),
+        (_, Some(Overlay::Advice(_))) => ("ADVICE", theme::YELLOW),
         (_, Some(Overlay::Sound(_))) => ("SOUND", theme::YELLOW),
         (_, Some(Overlay::Leader(_))) => ("MENU", theme::YELLOW),
         (_, Some(Overlay::Link(_))) => ("LINK", theme::YELLOW),
         (_, Some(Overlay::Diff(_))) => ("DIFF", theme::YELLOW),
         (_, Some(Overlay::Update(_))) => ("UPDATE", theme::YELLOW),
+        (_, Some(Overlay::Output)) => ("OUTPUT", theme::YELLOW),
         _ if app.filtering => ("FILTER", theme::YELLOW),
         _ => {
             if let Some((mode, color, _)) = acting {
@@ -505,6 +563,7 @@ fn over(app: &App) -> Option<&'static str> {
     if let Some(overlay) = &app.overlay {
         return Some(match overlay {
             Overlay::Leader(_) => "esc close   ⌫ back",
+            Overlay::Output => "esc back",
             Overlay::Themes(_) | Overlay::Sound(_) | Overlay::Wait(_) => "↵ keep   esc back",
             _ => "esc close",
         });
@@ -553,6 +612,11 @@ pub(super) fn bottom(app: &mut App, buffer: &mut Buffer, area: Rect) {
         return;
     }
     let mut groups = hints(app);
+    // History is the window the least opened: where the line is short it gives its
+    // place first. The menu has it, and `H` opens it.
+    if area.width < NARROW {
+        groups[1].retain(|hint| hint.press != Some(Press::Drawer(Drawer::History)));
+    }
     // What can still be taken back comes first, and the windows stay.
     let room = (end + 4).saturating_sub(x + across(&groups[1..2]) + 4);
     let leaving = leaving(app, room);

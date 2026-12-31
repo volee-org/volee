@@ -3,12 +3,12 @@ source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
  VOLEE   ✓ nothing waits for you · 2 next
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 2  to read 0  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃  ┏━ ◆ login-times ━━━━━━━━━ ◌ ━┓     ╭─ ◆ search-cart ───────── ○ ─╮ ┃
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 2  finished 0  / ━━━━┓
+│ ▾ LEADS ──────────────── │┃  ┏━ ▣ login-times ━━━━━━━━━ ◌ ━┓     ┌─ ▣ search-cart ───────── ○ ─┐ ┃
 │   ◆ lead               ○ │┃  ┃ How long does a login last? ┃     │ Search inside the cart      │ ┃
 │                          │┃  ┃ 1 done · 3 proposed         ┃     │ 2 done                      │ ┃
 │ ▾ MISSIONS ───────────── │┃  ┃ shop-web                    ┃     │ shop-api, shop-web          │ ┃
-│   ◆ checkout-slow      ● │┃  ┃ ctx ▰▰▰▱▱▱▱▱ 38%            ┃     ╰─────────────────────────────╯ ┃
+│   ▣ checkout-slow      ● │┃  ┃ ctx ▰▰▰▱▱▱▱▱ 38%            ┃     └─────────────────────────────┘ ┃
 │  ╔═ close 1 mission? ═════════════════════════════════════════════════════════════════════════╗  ┃
 │▸ ║                                                                                            ║  ┃
 │  ║  Each is marked closed, with today's date.                                                 ║  ┃
@@ -22,10 +22,10 @@ expression: shown
 │ r║                                                                                            ║  ┃
 │ m║  ␣ a c closes one of these, and asks about what it holds.                                  ║╮ ┃
 │ r║                                                                                            ║│ ┃
-│ m║  y close 1   ↑↓ scroll   esc cancel                                                        ║│ ┃
-│ c║                                                                                            ║╯ ┃
-│  ╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
-│                          │┃                                                                      ┃
+│ s║  y close 1   ↑↓ scroll   esc cancel                                                        ║│ ┃
+│ l║                                                                                            ║╯ ┃
+│ m╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+│ ctx      38%             │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃

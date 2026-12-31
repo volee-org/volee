@@ -4,13 +4,16 @@ in plain words: the person hears it and sees it, and no hour goes by in silence 
 Three haiku sessions in windows of their own, linked: `lead`, the coordinator `orders` under it,
 and `pages`, on its own. `pages` writes to `orders`, which asks the person with its question tool;
 they choose an answer in its terminal and press `esc` while it works, so that no turn ends (Claude
-Code sends no hook for it, not even later). Over a minute later `pages` writes to `orders` again,
+Code sends no hook for it, not even later). After a minute its card says that it was
+interrupted, without a sound. Then `pages` writes to `orders` again,
 which ends that turn with a question, in text. volee says that it waits for the person, plays the
 sound, shows it on its card and in Messages, and the report to `lead` starts with it.
 
 Then the person answers for good. The next question `orders` asks, in a turn that `pages`
 starts, is for `lead`, which is above it: the person sees who has it, without a sound. `lead` is
 ended: the question becomes the person's, with the sound.
+
+Last, the person asks for something and cuts it: in Messages, one answer tells it to go on.
 
 What the agents wrote is read in their transcripts before anything is asked of volee.
 
@@ -107,7 +110,12 @@ def run(j):
     j.require("the person cut it", j.wait(lambda: CUT in str(orders.transcript()), 30, 0.5),
               orders.pane.screen()[-800:])
     cut = time.time()
-    time.sleep(75)
+    before = len(lines(played))
+    j.check("after a minute, volee says that it was interrupted",
+            j.wait(lambda: listed(j).get(orders.name, {}).get("interrupted"), 90, 1),
+            listed(j).get(orders.name))
+    print("said {:.0f} s after the cut".format(time.time() - cut))
+    j.check("without a sound", len(lines(played)) == before, lines(played))
     j.require("no turn ended since: it wrote nothing", not said(orders), orders.pane.screen()[-800:])
     before = len(lines(played))
     write(j, pages, orders, "The pages are done.")
@@ -170,6 +178,27 @@ def run(j):
             j.wait(lambda: QUESTION in wait_of(j, orders).get("why", ""), 60, 1),
             listed(j).get(orders.name))
     j.check("and they hear it", j.wait(lambda: len(lines(played)) > before, 20, 0.5), lines(played))
+
+    # ---- 4. told to go on ---------------------------------------------------------------------------
+    orders.pane.type("GO: sleep 90")
+    orders.pane.keys("Enter")
+    j.require("it works", j.wait(lambda: any("sleep 90" in str(c["input"])
+                                             for c in orders.tool_calls("Bash")), 60, 0.5))
+    time.sleep(2)
+    orders.pane.keys("Escape")
+    j.check("the list and the panel say that it was interrupted",
+            ui.sees("interrupted", "Interrupted: it did not go on", timeout=100), ui.screen())
+    ui.show("the tree, once it was interrupted")
+    C.show(ui, "Messages")
+    j.check("and Messages offers to tell it to go on",
+            ui.sees("TO ANSWER · 1", "1 Tell it to go on", "2 Set it aside"), ui.screen())
+    time.sleep(2)  # As a person who reads it.
+    ui.show("Messages, once it was interrupted")
+    ui.keys("1", "Enter")
+    j.check("the message reaches it, once", j.wait(
+        lambda: str(orders.prompts()).count("Go on with what I last told you") == 1, 60, 1),
+        orders.prompts()[-2:])
+    j.check("and the line is gone", ui.lacks("Tell it to go on", timeout=30), ui.screen())
 
 
 if __name__ == "__main__":

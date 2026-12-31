@@ -2,27 +2,27 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 to read                                                                                                                                                  3 at work · 4 missions
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 6  waits for you 0  at work 3  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ MISSIONS ─────────────────── │┃                                       ╭─ ◆ volee 0.25.1 ───── ● working ─╮     ╭─ ◆ checkout-slow ──── ● working ─╮                                      ┃
-│   ◆ checkout-slow     2 next ● │┃                                       │ Fixes after 0.25.0               │     │ Why is the checkout slow?        │                                      ┃
-│   ◆ volee 0.25.1      1 next ● │┃                                       │ +84 −12 ↑2                       │     │ +36 −8 ↑1                        │                                      ┃
-│▸  ◆ login-times       3 next ○ │┃                                       │ 1 done · 1 doing · 1 next        │     │ Edit: src/cart/query.rs          │                                      ┃
-│   ◆ search-cart              ● │┃                                       │ volee                            │     │ 1 done · 1 doing · 2 next        │                                      ┃
+ VOLEE   ✓ 1 finished                                                                                                                                                 3 at work · 4 missions
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 6  waits for you 0  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ MISSIONS ─────────────────── │┃                                       ┌─ ▣ volee 0.25.1 ───── ● working ─┐     ┌─ ▣ checkout-slow ──── ● working ─┐                                      ┃
+│   ▣ checkout-slow     2 next ● │┃                                       │ Fixes after 0.25.0               │     │ Why is the checkout slow?        │                                      ┃
+│   ▣ volee 0.25.1      1 next ● │┃                                       │ +84 −12 ↑2                       │     │ +36 −8 ↑1                        │                                      ┃
+│▸  ▣ login-times       3 next ○ │┃                                       │ 1 done · 1 doing · 1 next        │     │ Edit: src/cart/query.rs          │                                      ┃
+│   ▣ search-cart              ● │┃                                       │ volee                            │     │ 1 done · 1 doing · 2 next        │                                      ┃
 │                                │┃                                       │ ctx ▰▰▰▱▱▱▱▱ 38%                 │     │ shop-api                         │                                      ┃
 │                                │┃                                       │ Opus 5.5                         │     │ ctx ▰▰▰▱▱▱▱▱ 38%                 │                                      ┃
-│                                │┃                                       ╰──────────────────────────────────╯     │ Opus 5.5                         │                                      ┃
-│                                │┃                                                                                ╰──────────────────────────────────╯                                      ┃
+│                                │┃                                       └──────────────────────────────────┘     │ Opus 5.5                         │                                      ┃
+│                                │┃                                                                                └──────────────────────────────────┘                                      ┃
 │                                │┃                                                                                  ◇ product reads             1 min                                       ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
-│                                │┃  ╭─ box ───────── ○ idle · 3 min ─╮   ╭─ ◆ search-cart ────── ● working ─╮     ┏━ ◆ login-times ━━━━━━ ✓ to read ━┓                                      ┃
+│                                │┃  ╭─ box ───────── ○ idle · 3 min ─╮   ┌─ ▣ search-cart ────── ● working ─┐     ┏━ ▣ login-times ━━━━━ ✓ finished ━┓                                      ┃
 │                                │┃  │ shop-web                       │┈•┈│ Search inside the cart           │     ┃ How long does a login last?      ┃                                      ┃
 │                                │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┊ │ 2 doing                          │     ┃ 1 done · 3 next                  ┃                                      ┃
 │                                │┃  │ Opus 5.5                       │ ┊ │ shop-api, shop-web               │     ┃ shop-web                         ┃                                      ┃
-│                                │┃  ╰────────────────────────────────╯ ┊ ╰──────────────────────────────────╯     ┃ ctx ▰▰▰▱▱▱▱▱ 38%                 ┃                                      ┃
+│                                │┃  ╰────────────────────────────────╯ ┊ └──────────────────────────────────┘     ┃ ctx ▰▰▰▱▱▱▱▱ 38%                 ┃                                      ┃
 │                                │┃                                     ┊                                          ┃ Opus 5.5                         ┃                                      ┃
 │                                │┃                                     ┊                                          ┗━ + zoom · o result · ↵ open ━━━━━┛                                      ┃
 │                                │┃                                     ┊                                                                                                                    ┃
@@ -35,7 +35,7 @@ expression: shown
 │                                │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%               │┈•                                                                                                                    ┃
 ╰─ ? keys ───────────────────────╯┃  │ Opus 5.5                       │                                                                                                                      ┃
 ╭─ login-times ──────────────────╮┃  ╰────────────────────────────────╯                                                                                                                      ┃
-│ ✓ result to read · 6 min       │┃                                                                                                                                                          ┃
+│ ✓ finished, with a result · 6… │┃                                                                                                                                                          ┃
 │ ✓ How long does a login last?  │┃                                                                                                                                                          ┃
 │ Thirty days, renewed at each   │┃                                                                                                                                                          ┃
 │ visit.                         │┃                                                                                                                                                          ┃
@@ -51,4 +51,4 @@ expression: shown
 │ repo     shop-web              │┃                                                                                                                                                          ┃
 │ mission  login-times           │┃                                                                                                                                                          ┃
 ╰ M read  ↵ open  o result ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+ TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

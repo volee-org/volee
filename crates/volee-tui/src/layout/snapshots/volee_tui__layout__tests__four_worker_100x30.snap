@@ -2,16 +2,16 @@
 source: crates/volee-tui/src/layout/tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ✓ 1 to read
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 12  waits for you 0  at work 7  to read 1  / ━━━━┓
-│ ▾ LEADS ──────────────── │┃                         ◆ mission-search  ●                          ┃
+ VOLEE   ✓ 1 finished
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 12  waits for you 0  at work 7  finished 1  / ━━━┓
+│ ▾ LEADS ──────────────── │┃                         ▣ mission-search  ●                          ┃
 │   ◆ lead-shop          ● │┃                                   │                                  ┃
 │                          │┃ ┏━ typo-tolerance ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
 │ ▾ MISSIONS ───────────── │┃ ┃ ● working · 10 min                                               ┃ ┃
-│   ◆ mission-billing    ● │┃ ┃ Builds the typo-tolerance of search                              ┃ ┃
-│   ◆ mission-docs       ○ │┃ ┃ 2 commits, not in main yet.                                      ┃ ┃
-│   ◆ mission-mobile     ● │┃ ┃ ◇ subagent: reads part 0 of typo-tolerance                 2 min ┃ ┃
-│   ◆ mission-search     ● │┃ ┃ ◇ subagent: reads part 2 of typo-tolerance                 4 min ┃ ┃
+│   ▣ mission-billing    ● │┃ ┃ Builds the typo-tolerance of search                              ┃ ┃
+│   ▣ mission-docs       ○ │┃ ┃ 2 commits, not in main yet.                                      ┃ ┃
+│   ▣ mission-mobile     ● │┃ ┃ ◇ subagent: reads part 0 of typo-tolerance                 2 min ┃ ┃
+│   ▣ mission-search     ● │┃ ┃ ◇ subagent: reads part 2 of typo-tolerance                 4 min ┃ ┃
 │                          │┃ ┃ ◇ subagent: reads part 4 of typo-tolerance                 6 min ┃ ┃
 │                          │┃ ┃ FINISHED                                                         ┃ ┃
 │                          │┃ ┃ ✓ subagent: reads part 1 of typo-tolerance     2 min · 1 min ago ┃ ┃

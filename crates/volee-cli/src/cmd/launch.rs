@@ -33,6 +33,7 @@ pub(crate) fn setup(paths: &Paths) -> Result<Setup> {
         env,
         busy: launch::Busy::default(),
         models: (config.claude.best, config.claude.light),
+        instructions: paths.config_dir.join(launch::own::FOLDER),
     })
 }
 
@@ -92,6 +93,7 @@ pub(crate) struct Asked {
     pub(crate) worker_effort: Option<String>,
     pub(crate) permission_mode: Option<String>,
     pub(crate) lead_answers: Option<bool>,
+    pub(crate) questions_first: bool,
 }
 
 /// Where what is launched from this terminal runs.
@@ -153,8 +155,16 @@ fn perform(asked: Asked) -> Result<()> {
         action: None,
         words: None,
         from_outside: false,
+        questions_first: asked.questions_first,
+        joins: false,
     };
-    let chosen = launch::choose(&mut request, &setup);
+    // The advice of a launch (ADR 0079): never a refusal, and nothing of what
+    // the person said "never" to, where the model is then their own default.
+    let around = launch::advice::Around::of(&snapshot);
+    let (follows, advice) = launch::advice::for_request(&request, &setup, &around);
+    let chosen = follows
+        .then(|| launch::choose(&mut request, &setup))
+        .flatten();
     let adapters = adapters(&setup);
     let place = typed_in(&setup, &adapters);
     let plan = launch::plan(&request, &setup, &launch::new_session_id(), place)
@@ -163,6 +173,10 @@ fn perform(asked: Asked) -> Result<()> {
     if done.ok {
         let chosen = chosen.map(|line| format!("model      {line}"));
         done.report.lines.extend(chosen);
+        let advice = advice
+            .iter()
+            .map(|advice| format!("advice     {}", advice.line()));
+        done.report.lines.extend(advice);
     }
     say(&done)
 }
@@ -203,7 +217,7 @@ pub(crate) fn start_lead(
     })
 }
 
-pub(super) fn running() -> Result<volee_proto::ui::Snapshot> {
+pub(crate) fn running() -> Result<volee_proto::ui::Snapshot> {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()

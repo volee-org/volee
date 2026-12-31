@@ -15,6 +15,7 @@ import os
 import re
 import time
 
+import common as C
 import journey as J
 import nomux as N
 
@@ -64,10 +65,11 @@ def _run(j, sandbox, account, real, repos_file, canary, ssh, envfile):
     ui.keys("Enter")
     j.require("colors", ui.sees("the colors of volee"))
     ui.keys("Enter")
+    j.require("good practice, asked once, the cursor on `volee proposes`", C.keeps_practice(ui))
     j.require("choices", ui.sees("your choices"))
     ui.show("3 choices")
     ui.keys("Enter")
-    ui.sees("Write 3 changes?")
+    ui.sees("Write 4 changes?")
     ui.keys("y")
     j.require("the AI step", ui.card("choose your AI", "Claude Code", timeout=30))
     ui.show("4 your AI")

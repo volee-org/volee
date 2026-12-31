@@ -289,6 +289,7 @@ fn session(input: Input, found: &Detection, model: String, exit: Exit) -> Result
             .state_dir
             .join("briefs")
             .join(format!("setup-{}.md", new_session_id())),
+        home: home(),
         volee,
         typed,
         found: volee_tui::launch::inventory(found, &home()),

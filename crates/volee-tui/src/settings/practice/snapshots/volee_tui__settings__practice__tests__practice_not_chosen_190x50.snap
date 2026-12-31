@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/settings/practice/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                          ✓ 1 finished   3 at work · 2 missions
+ ◇ 2 without a role · L links them
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗                                             ┃
+│   ◆ lead-shop                ◉ │┃                                             ║ missions 2  workers 3                                        ║                                             ┃
+│                                │┃                                             ║ shop                                                         ║                                             ┃
+│ ▾ MISSIONS ─────────────────── │┃                                             ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                             ┃
+│   ▣ auth-refactor            ⠋ │┃                                             ║ Opus 5.5                                                     ║                                             ┃
+│   ▣ checkout              ╔═ settings of volee ═ good practice ═ settings of api-orders ═══════════════════════════════════════════════════════════════════════╗                           ┃
+│                           ║                                                                   │                                                                ║                           ┃
+│ ▾ ON THEIR OWN ───────────║  FOR EVERYTHING ───────────────────────────────────────────────── │ what volee does by itself, for everything                      ║                           ┃
+│   ⠋ nightly-deps          ║  ▸ what volee does            ‹ not chosen ›           asked once │                                                                ║                           ┃
+│   ○ try-ratatui           ║                                                                   │ Not chosen yet: volee does and says nothing new until you      ║                           ┃
+│                           ║  THE PRACTICES ────────────────────────────────────────────────── │ choose.                                                        ║                           ┃
+│                           ║    a heavy session              nothing                not chosen │                                                                ║                           ┃
+│                           ║    a model by kind of task      nothing                not chosen │ Whatever you choose, volee never deletes work, merges on red   ║rders ━ ▷1 ◉ permission ━┓ ┃
+│                           ║    quiet reports                nothing                not chosen │ or publishes without your yes.                                 ║18 ↑3                    ┃ ┃
+│                           ║    agents at once               nothing                not chosen │                                                                ║ the orders API behind … ┃ ┃
+│                           ║    two agents on one file       always          protects the work │ The narrowest wins: a mission, then its project, then          ║rders                    ┃ ┃
+│                           ║    a coordinator when needed    nothing                not chosen │ everything. A practice you set apart on its line wins over     ║▰▱▱▱▱▱ 38%               ┃ ┃
+│                           ║    automatic merge              nothing                not chosen │ all three.                                                     ║.5                       ┃ ┃
+│                           ║    old guessed waits            nothing                not chosen │                                                                ║m · M answer · o detail ━┛ ┃
+│                           ║    close a finished mission     nothing                not chosen │                                                                ║ totals             2 min  ┃
+│                           ║    an agent that is stuck       nothing                not chosen │                                                                ║h the build         4 min  ┃
+│                           ║    share the machine            nothing                not chosen │                                                                ║o test --workspace  5 min  ┃
+│                           ║    the work that is left        nothing                not chosen │                                                                ║                           ┃
+│                           ║                                                                   │                                                                ║api ──────── ✓ finished ─╮ ┃
+│                           ║                                                                   │                                                                ║ ↑1                      │ ┃
+│                           ║                                                                   │                                                                ║nts the orders endpoints │ ┃
+│                           ║                                                                   │                                                                ║rders                    │ ┃
+│                           ║                                                                   │                                                                ║▰▱▱▱▱▱ 38%               │ ┃
+│                           ║                                                                   │                                                                ║4.5                      │ ┃
+│                           ║                                                                   │                                                                ║─────────────────────────╯ ┃
+│                           ║                                                                   │                                                                ║                           ┃
+╰─ ? keys ──────────────────║                                                                   │                                                                ║                           ┃
+╭─ api-orders ──────────────║                                                                   │                                                                ║                           ┃
+│ ◉ permission · 12 min     ║                                                                   │                                                                ║                           ┃
+│ Waits for permission, in i║                                                                   │                                                                ║heckout ───── ⠋ working ─╮ ┃
+│ terminal.                 ║                                                                   │                                                                ║s CartPage.tsx           │ ┃
+│ repo     shop-api         ║                                                                                                                                    ║ ↑1                      │ ┃
+│ branch   feat/orders      ║  ↑↓ line   ←→ change   r take away   s scope   tab next   esc close                                                                ║ds the checkout page     │ ┃
+│ changes  +212 −18 ↑3      ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝heckout                  │ ┃
+│ mission  checkout              │┃                                                                                                                       │ ctx ▰▰▱▱▱▱▱▱ 22%               │ ┃
+│ role     worker                │┃                                                                                                                       │ Opus 5.5                       │ ┃
+│ model    Opus 5.5              │┃                                                                                                                       ╰────────────────────────────────╯ ┃
+│ ctx      38%                   │┃                                                                                                                                                          ┃
+│ where    a terminal            │┃                                                                                                                                                          ┃
+│ ◇ cart totals                  │┃                                                                                                                                                          ┃
+╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ SETTINGS   esc close

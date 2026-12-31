@@ -7,7 +7,7 @@ use crate::error::StoreError;
 use crate::store::Store;
 
 /// A mission the person closed.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ClosedMission {
     /// Its name.
     pub name: String,
@@ -19,6 +19,10 @@ pub struct ClosedMission {
     pub closed_at: i64,
     /// That day on this machine, as `YYYY-MM-DD`; filled when read.
     pub closed_on: String,
+    /// What it was then, as its writer encoded it: repositories, version, who
+    /// did it, what came of each action. `None` for one closed before that was
+    /// kept.
+    pub detail: Option<String>,
 }
 
 impl Store {
@@ -120,13 +124,14 @@ impl Store {
     ) -> Result<(), StoreError> {
         let transaction = self.connection.unchecked_transaction()?;
         transaction.execute(
-            "INSERT INTO closed_missions (name, objective, summary, closed_at) \
-             VALUES (?1, ?2, ?3, ?4)",
+            "INSERT INTO closed_missions (name, objective, summary, closed_at, detail) \
+             VALUES (?1, ?2, ?3, ?4, ?5)",
             params![
                 mission.name,
                 mission.objective,
                 mission.summary,
-                mission.closed_at
+                mission.closed_at,
+                mission.detail
             ],
         )?;
         // Its colours are free; whoever stays keeps its coat (ADR 0062).
@@ -154,7 +159,7 @@ impl Store {
     pub fn closed_missions(&self, limit: u32) -> Result<Vec<ClosedMission>, StoreError> {
         let mut statement = self.connection.prepare(
             "SELECT name, objective, summary, closed_at, \
-             date(closed_at / 1000, 'unixepoch', 'localtime') FROM closed_missions \
+             date(closed_at / 1000, 'unixepoch', 'localtime'), detail FROM closed_missions \
              ORDER BY closed_at DESC, id DESC LIMIT ?1",
         )?;
         let rows = statement.query_map([limit], |row| {
@@ -164,6 +169,7 @@ impl Store {
                 summary: row.get(2)?,
                 closed_at: row.get(3)?,
                 closed_on: row.get(4)?,
+                detail: row.get(5)?,
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
@@ -221,6 +227,7 @@ mod tests {
             summary: format!("{name} is over"),
             closed_at,
             closed_on: String::new(),
+            detail: None,
         };
         store.close_mission(&mission("old", 5), &[], &[]).unwrap();
         store
@@ -243,5 +250,21 @@ mod tests {
         };
         assert_eq!(read(10), [mission("new", 9), mission("old", 5)]);
         assert_eq!(read(1), [mission("new", 9)]);
+    }
+
+    #[test]
+    fn what_a_closed_mission_was_is_given_back_as_it_was_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("v.db")).unwrap();
+        let closed = ClosedMission {
+            name: "cart".to_owned(),
+            summary: "Sold".to_owned(),
+            closed_at: 7,
+            detail: Some(r#"{"repos":["shop"]}"#.to_owned()),
+            ..ClosedMission::default()
+        };
+        store.close_mission(&closed, &[], &[]).unwrap();
+        let read = store.closed_missions(5).unwrap();
+        assert_eq!(read[0].detail, closed.detail);
     }
 }

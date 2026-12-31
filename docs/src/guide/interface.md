@@ -10,7 +10,7 @@ The tree is the only screen. Everything else opens over it and gives it back exa
 as it was ([ADR 0071](../adr/0071-the-tree-is-the-only-screen.md)).
 
 - **The top line** says who waits for you, by name and since when, then who would like
-  your opinion, how many finished ones are to read and how many are at work. When there is
+  your opinion, how many are finished that you did not see yet, and how many are at work. When there is
   no room, the names stay first and `+2` counts the others. With nobody waiting it says so,
   and `1 next` says that something you or an agent asked for did not start yet. It stays lit
   over a window, and a click on a name opens what that agent asks.
@@ -23,19 +23,51 @@ as it was ([ADR 0071](../adr/0071-the-tree-is-the-only-screen.md)).
   under a mission is reached through the mission in the tree). A yellow `◐` on the left
   of the state, here and in the list, says that the agent would like
   [your opinion](decisions.md#for-you), or, here, one under it. `←` and `→` fold a section: it then says `◉` when
-  it hides one that waits for you, else `◐`.
+  it hides one that waits for you, else `◐`. The heading of a section is a line like another:
+  `←` on an agent goes to it, `→` or `↵` on it opens the section again, and a click on it turns it.
   Under 100 columns it is a panel over the tree, opened with `tab`.
 - **Under the rail**, always in the same place: what the selected agent asks, or the few
   facts volee has on it. Without a rail, its card says it.
 - **The tree**, or [the list](#all-as-a-list) of the same agents: `v` goes from one to the
   other. The rail, the filter and the selected agent stay the same. On the frame,
   [what the filter shows](#the-filter), with how many there are of each.
-- **The bottom line** names the three windows, `M`, `J` and `W`, with how many things
+- **The bottom line** names the windows, `M`, `J`, `W` and `H`, with how many things
   Messages has for you, then the settings (`,`) when there is room, the menu, the help
   and `q`.
 
 A click selects, the wheel scrolls, and a drag [copies a text](#the-mouse). An agent at
 rest whose work was merged says `merged` instead of `idle`.
+
+### How full a conversation is
+
+A card says how full the conversation of its agent is, as numbers volee read and never as
+a guess.
+
+- **The percentage is of the window that matters.** Claude Code compacts a conversation
+  near its auto-compact window, well before the context window of the model is full: by
+  default near 400k tokens on a model of one million. `ctx 38%` is the share of that
+  window. When auto-compaction is off, it is the share of the whole window. The detail of
+  the agent (`o`) names the window and where it was read: `stated by Claude Code` (a hook
+  of the session), `from your settings` (the project's `.claude/settings.local.json` and
+  `.claude/settings.json`, then your account's) or `Claude Code's default`.
+- **Tokens alone when the window is not known**: `ctx 152k`, with no percentage. That is
+  the case before the first tool call of a session, with a Claude Code older than
+  2.1.345, and for a model whose default window the documentation does not give.
+- **One quiet word for the cache**: `warm` while the last answer is younger than the
+  lifetime of the prompt cache, `cold` after, when the next request writes the whole
+  conversation again. The lifetime is read in the transcript (a one-hour or a
+  five-minute write), never assumed from the kind of account. The detail says `unknown`
+  when it could not be read.
+- The detail also says what Claude Code stated when the session was last resumed (how
+  much is read again, whether the cache had expired, what writing it again costs), how
+  many times the conversation was compacted, and how many instruction files it loaded.
+
+volee does not read managed settings, nor a variable set in the shell that started the
+session: a window named only there is not seen.
+
+An agent whose turn a usage limit stopped says `waits for quota` (`◔`), not `failed`:
+nothing is asked of you. When the limit was reset while the machine slept, Claude Code
+waits for a key in its terminal, and the card says that it waits for you.
 
 ### When nothing waits for you
 
@@ -71,6 +103,7 @@ See [the decision](../adr/0029-stale-window-warning.md).
 | `M` | **Messages** | Two parts, `tab` goes from one to the other: [For you](decisions.md#for-you), what waits for you and the finished work to read; and [Between agents](#between-agents), what the agents wrote to one another. It opens on the request of the selected agent, or on the first |
 | `J` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals and the closing of a mission (not yet ending an agent). A column says who did it: `auto` for volee by itself, `you` for what you asked, `agent` for a mission an agent closed because you asked it, `lead` for a question the lead answered for you ([`lead.answers`](configuration.md#lead)), nothing for a [setting](configuration.md): its line says from where it was changed |
 | `W` | **Worktrees** | The worktrees of your repositories |
+| `H` | **History** | The missions that are closed, the newest first, one line each: the day, the name, the project, the version or the pull request, who did it, and the line left when it was closed. `/` filters, `↵` opens all that was kept of it (what it was for, each action and what came of it, what was said when it was closed), `y` copies its link. A mission closed by an earlier volee has only its day, its name and its line |
 
 One is open at a time: the key of another replaces it, its own key closes it, and so do
 `esc` and `q`. The tree is then as you left it: the same agent, level, filter and folds.
@@ -90,7 +123,7 @@ Everywhere:
 | `v` | The tree as a list, and back |
 | `s` | In the list, [another order](#all-as-a-list): most urgent first, latest first, by name |
 | `n`, `N` | The next, the previous agent that waits for you, then those that would like your opinion, then what is to read: from the tree, the list or a window. In a conversation read only, `n` opens what waits elsewhere |
-| `M`, `J`, `W` | [The three windows](#the-three-windows) |
+| `M`, `J`, `W`, `H` | [The windows](#the-three-windows) |
 | `tab`, `shift+tab` | The rail, then the tree; under 100 columns, open or close the rail panel |
 | `esc` | Close the window; on the tree, remove the filter |
 | `/` | [Filter](#the-filter) |
@@ -100,6 +133,8 @@ Everywhere:
 | `p`, `shift+enter` | [In your multiplexer](multiplexers.md#in-the-multiplexer-p-or-shiftenter): go to its pane, else open a tab on it |
 | `o` | Open: the request, in Messages, the finished work, or the agent's card, which starts with a line on what the agent is for |
 | `b` | [The birds](birds.md): the same agents in a great oak |
+| `!` | [The advice](#an-advice) the row under the top line says, with its answers |
+| `U` | Lets go the next action of a mission that waits while whole test runs share the machine |
 | `w` | [Write](#writing-to-an-agent) to the selected agent, without opening it |
 | `x` | It does not wait for me: sets aside a wait volee [only guessed](#an-agent-that-waits-in-its-words), or what an agent asked before its session ended |
 | `L` | [Link](#roles-and-linking) the selected session to a lead or a mission |
@@ -213,6 +248,19 @@ comes from its last message only: it ends also when another agent speaks to it, 
 later turn ends with other words. What the agent said itself ends also with a later turn of
 the agent above it, or when it says that it is over.
 
+A question an agent asked the agent above it, and that nobody answered, is yours and is
+not a guess: its row says so, volee never sets it aside by itself, and after 24 hours the
+row says that it has waited too long.
+
+A guess that nobody answered grows old. Where you chose that volee
+[looks after good practice](#good-practice), one older than 24 hours is set aside by
+itself, exactly as `x` does: nothing is sent to the agent, and it is not stopped. The
+Journal says whose it was, its words and since when, under `waits`. Where volee proposes,
+an [advice](#an-advice) offers it, one agent at a time. `volee waits --back <agent>`
+shows it again, and volee then leaves that one alone; it also comes back by itself when
+the agent says it again. A question, a permission and what an agent said with
+`volee waits` never leave this way.
+
 The question that ends a turn is for whoever reads it. Another agent never does: it gets
 only the messages sent to it. So volee takes that question for yours, even when another agent
 started the turn, unless the agent sent the same question to one, or names one in it.
@@ -223,6 +271,18 @@ under `ANOTHER AGENT ANSWERS`. It becomes yours, with the sound, when nobody ans
 minutes, or when the one above has stopped. What an agent offers once its action is done only
 stays in the list, and `x` takes it away. It is yours from the start when it names you, when
 it asks for your approval, or when you spoke to that agent last and cut its answer with `esc`.
+
+When you press `esc` while an agent does what you just told it, and it does not go on within a
+minute, its card and Messages say `interrupted`, without a sound: you may be writing what comes
+next. In Messages, `1` tells it to go on with what you last told it, and `2` or `x` sets the
+line aside. It goes by itself as soon as the agent works again.
+
+`NOBODY DOES IT`, in For you, holds the actions of your missions that a new agent was asked for,
+and that nobody has: that agent never came, or it is gone. The top line counts them. Each says
+what was asked and why, and offers to launch a new agent, to drop the action, or to give it to an
+agent that is free, when there is one. The release of a version opens its own window. volee gives
+none of them to an agent by itself, and they make no sound. Whoever is above the mission was just
+told: you see the action five minutes later, or at once when nobody is above.
 
 Until you answer, or set it aside, the next action it would get stays in the list, and the
 agent is neither reminded nor released. Another agent of the mission that is free goes on with
@@ -285,10 +345,76 @@ them wait for you: `▾ 31 more · 1 waits`.
 What has ended goes away. A failure stays, in red, until the agent launches something else or
 ends its turn.
 
+### What a command writes
+
+`O` opens what the selected agent launched, from the tree, the list and a
+conversation: what failed and it has not taken up, what runs, then what has
+ended. For the one chosen the window gives the whole command, how it stands in
+plain words (« runs, for 3 min », « failed, exit 2, 20 s ago », « ended, volee
+does not know how »), when it last wrote (« last line 3 s ago », « nothing
+written for 6 min »: a fact, volee does not say that a command hangs), and what
+it writes, live.
+
+| Key | What it does |
+| --- | --- |
+| `tab` `→`, `shift+tab` `←` | The next one, the one before |
+| `↑` `↓` `k` `j`, `page up` `page down` | Read back. Once you went up nothing moves, and the bottom line counts the lines that arrived |
+| `G`, `g` | The end again, where the text follows; the first line read |
+| `o` `↵` | The conversation of the agent |
+| `esc` `q` | Back where you were |
+
+Only the end of a long output is read, and the bottom line says how much of its
+start was left out. When there is nothing to read the window says which case it
+is: thrown away, written to another program, a file that was removed, a monitor
+(which writes to its agent only), a subagent (which has a task, not an output),
+or a command the agent waited for and that has ended with nothing stored of it.
+When such a command ends Claude Code removes its file: the window then shows what
+Claude Code gave its agent, read from the event volee stored, and says so. The
+line Claude Code adds after a command in the background, `[exited with code N]`,
+is not shown among its lines: its code is said beside the state. A command the
+agent waited for that failed is listed however short it was.
+
+`v` or `V` selects in the text from the keyboard, as in Vim: `h j k l`, `w b e`,
+`0 $`, `g G` and `ctrl+u` `ctrl+d` move, `o` goes to the other end, `y` copies and
+`esc` leaves the selection. What arrives meanwhile is counted and moves nothing.
+Zoomed on an agent, a click on a line of its card that is about something it
+launched opens the window on that one.
+
+Nothing in this window stops a command or writes to it. With a daemon older than this volee the window says
+to restart it. The output is read on your machine when you look at it and kept
+nowhere ([ADR 0074](../adr/0074-what-a-command-writes-is-shown.md)).
+
+Zoomed on an agent (`+`), its card says the last lines of each command and program that
+runs, at most three each, and when it last wrote, under `LAST LINES`: read once a second,
+only while the zoom is in sight, and the first thing a card leaves out when the room is
+short. `O` shows the rest.
+
 **A mission is said finished, in green, only once nobody works in it.** Until then it has the
 sign of work: `1 finished · 1 working` when it has no coordinator, or `1 finished` where room is
-short; `3 at work` when its coordinator has finished its own turn, or `to read · 3 at work` where
+short; `3 at work` when its coordinator has finished its own turn, or `finished · 3 at work` where
 there is room.
+
+**What a card is** is said three times, none of them by a colour, which stays for the state
+and for the agent:
+
+| | Sign and word | Frame | Selected |
+| --- | --- | --- | --- |
+| A lead | `◆ LEAD` | double, and the widest card | double still, in the colour of the selection |
+| A mission | `▣ MISSION` | single, square corners | thick |
+| A worker | none | light, round corners | thick |
+| A session on its own | none | dashes, linked to nothing | thick dashes |
+
+When the card is narrow the word leaves before the name is cut, and the sign stays. The same
+signs are before the names in the rail, in the list and on the overview.
+
+**What nobody leads is set apart.** When there is a lead, the missions it does not lead are
+under a quiet heading, `Without a lead`, below its own, and the sessions nobody started from
+volee are under `On their own`, with a blank row above when rows are free. Nothing links them
+to the trunk, on purpose: the detail of one says who started it, and `lead  none · L gives it one`.
+
+**The head of its bird** is at the start of the first line of a card, in the colours the agent
+has on the oak and in Messages. It is three characters, never moves and says nothing of the
+state. It is not drawn without true colours, nor on a card too narrow for it.
 
 **With several leads**, the selection says whose mission is whose. Select a lead, and its missions
 and their agents light up. Select an agent, and its way up to its lead does.
@@ -331,8 +457,8 @@ them, then the sessions ON THEIR OWN. Only the name moves with the depth: every 
 is at the same place on every row.
 
 There is no column for the role. It is read where the row is: under which lead, under which
-mission, or under ON THEIR OWN. `◆` is before the name of what leads, a lead or a mission,
-and the detail of the selected row says its role in words.
+mission, or under ON THEIR OWN. `◆` is before the name of a lead and `▣` before the name of a
+mission, as on the cards, and the detail of the selected row says its role in words.
 
 - `s` changes the order, and the lower edge of the frame says which one: most urgent first,
   latest first (whose state changed last), by name. It orders neighbours only, so a family
@@ -372,6 +498,7 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space a s` | [Write](#writing-to-an-agent) to the selected agent (also `w`) |
 | `space a a` | [Link](#roles-and-linking) the selected session (also `L`) |
 | `space a u` | Unlink it: back to *on its own* |
+| `space a h` | Send now the [reports volee holds](#reports-that-ask-nothing) for the selected agent |
 | `space a t` | Tell it the role that waits, now |
 | `space a n` | [Give the mission another name](#another-name-for-a-mission) |
 | `space a c` | [Close the mission](#closing-a-mission) of the selected agent |
@@ -382,7 +509,7 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space u s`, `u t`, `u n`, `u b`, `u d` | [Setup](getting-started.md#the-first-run), [themes](#themes), [sound](#sound), [when the birds come](birds.md#by-themselves), demo |
 | `space k` | All the keys of the screen (also `?`) |
 | `space ,` | [The settings](#settings) (also `,`) |
-| `space M`, `space J`, `space W` | Messages, Journal, Worktrees |
+| `space M`, `space J`, `space W`, `space H` | Messages, Journal, Worktrees, History |
 | `space v`, `space /` | Tree or list, filter |
 | `space q` | Quit |
 
@@ -466,6 +593,37 @@ line (*report waits*, *report delivered (socket)*, *report NOT delivered
 delivered), and the Journal has a `report` line for each step. A closed mission
 reports nothing. `reports = { wake = false }` in `config.lua` keeps reports for
 the parent's next turn.
+
+An agent a usage limit stopped makes one report that says so and wakes nobody: no
+agent has more quota than it, and a parent woken to hear it would spend what is left.
+
+#### Reports that ask nothing
+
+Waking an agent at rest sends its whole conversation again, and when its prompt cache
+is cold that conversation is written again at full price. So volee tells apart the
+reports that need the agent above (the end of a turn, a failure, a message, a question
+it may answer) from those that ask it nothing: a question only you answer, a turn that
+ended on a wait for you. When volee looks after good practice:
+
+- a report that needs the agent wakes it as before, and takes along what waits;
+- a report that asks nothing never wakes an agent whose cache is cold, nor one whose
+  cache could not be read under a conversation of 120k tokens or more: it goes with its
+  next turn. It is never given up while that agent exists;
+- to an agent whose cache is warm, the reports that ask nothing wait five minutes and
+  go together, and leave before the cache ends (after 55 minutes of rest for a cache
+  that lives one hour, 4 for one that lives five minutes: the lifetime is read in the
+  transcript, see [how full a conversation is](#how-full-a-conversation-is)).
+
+A held report is shown as held: the `report` line of the agent it is for says *report
+held*, and the Journal says each hold, why, and how to send it. `space a h` on that
+agent, or `volee report now <agent>`, sends now what volee holds for it. The rule is
+fixed: no model decides what waits.
+
+Under *volee proposes* nothing is held: the report leaves as before, and the Journal
+line of that wake says, once a day for one agent at most, what holding it would have
+spared and where to turn the practice on (`quiet_reports`, in the settings). Under
+*never*, reports leave as before and nothing is said. The setting is read where the
+agent that gets the report works: for all, for its project, for its mission.
 
 ## Writing to an agent
 
@@ -884,10 +1042,11 @@ other key drops the offer.
 ## The actions of a mission
 
 A mission that one agent does is one card and one line: its name, its goal, the state
-of its agent, `2 done · 1 doing · 1 next` when it has several actions, and `result to read`
+of its agent, `2 done · 1 doing · 1 next` when it has several actions, and `finished, with a result`
 when one ended. `next` counts what was asked and what is proposed, never the release of a
 version; where there is no room, only `1 next` is said. Its branch is shown once something is written, and only then is its agent
-called a worker. Every open mission has one line. While no agent of it is there (the next one starts,
+called a worker. A mission whose agent last said that it is stuck (`volee done --stuck`) says
+`! stuck`, never finished, and is not counted as finished work, until a later action is done. Every open mission has one line. While no agent of it is there (the next one starts,
 the last one left), that line stays and says so.
 
 `+` on it shows its actions, each with its number:
@@ -970,6 +1129,50 @@ missions under it; its coordinator and its workers may not. A closed mission is 
 command. The Journal says who did it
 ([ADR 0068](../adr/0068-a-mission-has-another-name.md)).
 
+## A mission that grows
+
+A mission often starts as one agent, with no coordinator: one worker under a lead, or
+under you, is cheaper that way. When a second agent joins it, volee looks at what each
+was asked, and at nothing an agent said:
+
+- both tasks name the same file or folder, or one names the action the other does: the
+  works depend on each other;
+- neither, and there are three agents or more.
+
+Then the row says an [advice](#an-advice), with the fact it read: `2 agents and no
+coordinator: the tasks of cart and totals both name src/cart.rs`. Two agents with
+nothing in common get none: your lead goes without.
+
+`!` then `y` starts a **fresh coordinator** above them, in Claude Code's background.
+Nobody is stopped and nothing is converted: the agents go on in the same sessions, with
+their branch and their actions, and each is told once, at its next step and without
+being woken, that it reports to the coordinator from now on. The coordinator is called
+`<mission>-coordinator`, since the first agent of a mission has its name. It starts from
+what volee stores, put whole in its instructions: the objective, the actions and their
+results, each agent with what it was asked and its last report, the branches, and the
+questions that wait, which stay yours. Its own reports go to whoever asked for the
+mission.
+
+`a` (always) sets this practice to "volee looks after it" for the project of the
+mission, or for that mission alone when it spans several projects or one of them is not
+known. **In this version volee still asks**: the start of a coordinator by volee itself
+was not seen whole twice in a row with real agents, so the advice stays, your yes starts
+the coordinator, and the `volee launch` that made the mission grow says so in one line.
+A project where you set this practice to "never" gets no advice.
+
+The coordinator is started first, and your answer counts only once it started: when the
+start fails, the row says why, the advice stays as it was and nothing is set, `a`
+included. While it starts, two minutes at most, the mission is not closed, and an action
+that was asked and that nobody started waits: it is the coordinator's to start, and its
+instructions list it. If nobody comes, volee puts the mission back by itself and the
+Journal says so.
+
+From a terminal, you or the lead above the mission: `volee mission coordinate <name>`.
+The way back is `volee mission coordinate <name> --back`: the agents report to whoever is
+above again, and are told once. The coordinator is told that it coordinates nothing any
+more, and volee does not stop it: end it as [any agent](#ending-an-agent). The Journal
+has both lines, the first with the command of the way back.
+
 ## Closing a mission
 
 A mission stays on screen until you close it: its coordinator, its workers and
@@ -984,6 +1187,24 @@ unless you change it); `↵` closes, `esc` cancels. `volee mission close <name>
 It is refused, with the reason, while an agent of the mission, or a subagent of
 one, is working or waits for you. Finished work does not hold it open: closing
 does not ask you to have read it, because nothing that landed nowhere is lost.
+
+A mission that is finished can be closed without you, by the setting of [good
+practice](configuration.md) named `close_finished`. Finished means: every action of it is
+done, the version it prepares is published, none of its agents works, asks or seems to
+wait, no message is on its way to one, and nothing changed in it for ten minutes. With
+`propose`, an advice offers to close it, and its yes closes it as `space a c` does, the
+agents of it that rest included. Set apart by its name to `look_after`, volee closes it
+itself after those ten minutes, and only when it is entirely over: as soon as a worktree
+would stay (a change that is not committed, a branch that is not in its base, files git
+ignores, a build among them), an agent would be left, or an agent proposed a step that
+nobody started, nothing at all is done, nobody is
+stopped, and the Journal says why, once: the mission is then yours to close. The agents it
+stops are only those of that mission and of no other, never a lead, at rest with nothing
+running, no question, no wait and no message they did not read; they are stopped as your
+own close stops them, and their conversations stay (`claude --resume` in their folder).
+The Journal says what was closed, stopped and removed, and History (`H`) keeps the
+mission. A general
+position never closes a mission: under it, the close is proposed.
 
 It is refused too, and no agent is stopped, when nobody can say what would be lost:
 
@@ -1036,21 +1257,26 @@ Closing tidies, and only by proof (ADR 0028):
   is merged or pushed.
 
 What stayed can be taken up later, once its reason is gone (the work landed,
-the program ended, the files were moved): select an agent the mission left and
-press `space a c` again, or run `volee mission close <name>` again. Only what
+the program ended, the files were moved): run `volee mission close <name>`
+again. Only what
 that mission left is looked at, by the same rules.
 
-Closed missions fold into a `closed (N)` line under **Missions**: `↵` on it, or
-`.`, lists them with their day and line. A stopped worker whose work is not proven
-to have landed is listed there, with the stopped coordinator, under the mission that left it, and in **All**
-under **Closed missions**: `/` finds it too. It is never there while it runs. The
-lead that asked for the mission does not hold it. It goes once its work is in the base, or in a pull
-request merged into the default branch.
+A closed mission leaves the screen of the work in progress: nothing of it is on
+the rail, in the tree, in the list, in the counts or in what is to read. It has one
+line in [**History**](#the-three-windows) (`H`), with its result.
 
-A stopped worker launched with no mission, whose lead is no longer listed, is there
-too, under the name of that lead: `lead-developer (gone)`. The line then says
-`closed (N) · leads (N)`, and it goes back under its lead when that one is
-resumed. The same close can be asked of a lead,
+Nothing is lost. A stopped worker whose work is not proven to have landed, and the
+stopped coordinator with it, are in **Worktrees** (`W`) under **left by** and the
+name of the mission, until you decide: remove it once its work landed, set it
+aside, or take the close up again. History says it on the line of that mission
+(nothing else says it when the mission is closed). It is never there while it runs or
+waits for you: then it is in the tree like any session. The birds keep what the
+mission left on the oak.
+
+A stopped worker launched with no mission, whose lead is no longer listed, is
+folded in the rail under the name of that lead: `former leads (N)`, then
+`lead-developer (gone)`. It goes back under its lead when that one is resumed. The
+same close can be asked of a lead,
 which runs `volee mission close` only when you ask it to.
 
 ### The missions that are over
@@ -1068,9 +1294,49 @@ closes one of them, and asks you about what it holds. Each is looked at again ri
 it closes: one whose agent runs again, or that changed since you read the window, stays open, and
 volee says why. Selected, they are drawn together in the Tree.
 
+### The work that is left
+
+A mission may end while one of its agents still holds commits that were not delivered,
+and another open mission of the same project is where they belong. The setting of [good
+practice](configuration.md) named `hand_over` has the three choices.
+
+**In this version volee makes no such advice and hands nobody over by itself, whatever
+is chosen**: only your command does it (`volee mission handover <agent>`, `--dry-run`
+to see what it would do, `--back` to take it back), and the settings window says so
+beside the practice. A real run showed an advice for the wrong agent and the wrong
+mission. What follows is what the three choices do when it comes back:
+
+- **keep the mission open** (`never`): nothing is said, and the work stays yours to
+  merge, to hand over or to set aside;
+- **ask me** (`propose`): when the mission is finished and that agent rests, an advice
+  says it, for example "refunds ends: wren holds 2 commits that refunds did not get.
+  returns can take it (its branch already has 1 commit of what is left): hand wren over?".
+  Yes does it;
+- **hand over** (`look_after`, set apart by its name): in this version volee asks here
+  too, with the same advice, and never hands over by itself. The trial where the agent
+  delivers by itself in the mission it joined passed once in three: the other times
+  Claude Code refused it the merge or the delivery, and it waited for you. It comes back
+  when that trial passes each time, and then only when one mission is sure by a fact,
+  everything is committed and pushed, and the merge conflicts nowhere. A mission is sure only when its branch already has
+  commits of what is left itself, or when an action you asked there, still open, names
+  an action of the mission that ends, as `refunds/3`. A word alone proves nothing: the
+  advice then quotes the action and leaves the choice to you.
+
+Handed over, the agent is a worker of the other mission, with one action there to
+deliver what it holds. It reads that once, at its next turn: it is not woken, so write
+to it when you want it now. **No commit is moved**, by any position: the agent merges
+the branch of the other mission into its own and delivers with `volee deliver`. The
+Journal says who went where, with what, why that mission, and the way back: `volee
+mission handover <agent> --back`. From a terminal, `volee mission handover <agent>
+[<mission>]` does the same when you ask, and `--dry-run` only says it.
+
+The first agent of a mission works in the folder of the mission itself. Handed over, it
+stays there, so that mission stays open and the advice says so: you close it once its
+branch is delivered.
+
 ## The settings of an agent
 
-Select it, press `,` then `tab`, or press `,` in its conversation (in NORMAL): its model, its effort, its permission mode, and whether
+Select it, press `,` then `tab` twice, or press `,` in its conversation (in NORMAL): its model, its effort, its permission mode, and whether
 its lead answers its questions for you. The first column says what it runs with today, as
 Claude Code said it at its last turn. `(at launch)` and `(just set)` mean that it was asked
 then, and that no turn ran with it yet; `(for all)` that it follows the settings of volee;
@@ -1085,6 +1351,11 @@ starts it again on its conversation, a few seconds later. The window says before
 - what is kept: its conversation, name, mission, branch and waiting messages;
 - what is lost: words typed in its prompt and not sent, in any terminal that shows it. Send
   them or copy them first;
+- its temporary files (`$CLAUDE_JOB_DIR/tmp`): Claude Code removes them with a session
+  that is taken out of its list, so volee does that only when it knows the folder is
+  empty. Otherwise the agent goes on in a copy of its conversation, the files stay where
+  they are with the old session, the window says so with their number and their folder,
+  and the copy is told where they are;
 - what it costs: another model reads the whole conversation once without its cache;
 - what ends with it: a server or a command it left running. What only carries its mark,
   with no program above it that is the agent, is said apart: `Not sure that it is its
@@ -1328,7 +1599,7 @@ screen.
 | `r` | Take your choice away: back to what `config.lua` says, or to the default |
 | `p` | Hear the sound of the line |
 | `e` | Open `config.lua` at the line that sets it |
-| `tab` | The [settings of the selected agent](#the-settings-of-an-agent), or of the one whose conversation is open |
+| `tab` | [Good practice](#good-practice); `tab` again, the [settings of the selected agent](#the-settings-of-an-agent), or of the one whose conversation is open |
 | `esc`, `,` | Close |
 
 A line that `config.lua` sets changes here like any other: what you choose wins over it.
@@ -1337,7 +1608,69 @@ what the lead can never do. While you have a lead and it may answer, the line, a
 remind you that Claude Code may still ask you before a merge: its permissions are its own. Everything else is in
 [Settings chosen in volee](configuration.md#settings-chosen-in-volee).
 
+The last line, **your instructions**, lists the files you wrote for a role
+(see `volee instructions` in [the commands](cli.md)): the general ones (`lead`, `coordinator`,
+`worker`), then those of each project, each with its number of lines and never its
+words. `←→` goes from one file to the next, and `e` opens the one shown in your editor.
+volee creates none: with no file, the line says where one would go. A change reaches an
+agent at its next launch only.
+
 `volee demo` opens the window too, and keeps nothing.
+
+### Good practice
+
+`tab` in the settings goes to **good practice**: what volee does by itself
+([how it is chosen](configuration.md#practice)). The first line is the position, for
+everything; `s` goes to the project, then to the mission, of the agent you are on. Under
+it, one line per practice: what volee does here (`does it`, `proposes`,
+`nothing`, `always` for what protects the work), and where that comes from
+(`everything`, `project`, `mission`, `apart` when the practice was named, `config.lua`,
+`rules.lua`, `not chosen`). On the right, or under the list on a narrow screen: what
+will happen, with an example, and why. The line of the automatic merge says its limit,
+and the line of the old guessed waits what never leaves by itself.
+
+From two whole test runs that volee sees at once, the top line says `at least 2 whole
+test runs at once` and for how long: a fact, shown whatever you chose, and a floor,
+since volee counts only what the hooks of your agents say. Where you set **share the
+machine** to `look_after` by its name, the next action of a mission waits meanwhile: the
+top line says `cart: next action held 3m (12m more at most) · U lets it go`, the panel
+of an agent of that mission says it in full, and `U` lets go the one of the mission you
+are on, else the oldest. It goes on by itself when a run ends and after 15 minutes at
+most ([share](configuration.md#share)). No command of an agent is delayed or stopped.
+
+| Keys | Effect |
+| --- | --- |
+| `↑↓` | Another line |
+| `←→`, `space` | On the first line, the position of the scope. On a practice, sets it apart in this scope. |
+| `r` | Take your choice away |
+| `s` | Another scope: everything, the project, the mission |
+| `g` | On an advice that is no longer said: give it back |
+| `tab` | The settings of the agent, then those of volee |
+
+Somebody who had volee before this setting is asked once, at a calm moment, with the
+cursor on "volee proposes". `↵` keeps the line, `esc` leaves it for the window. Until an
+answer, volee does and says nothing new.
+
+### An advice
+
+Where volee proposes a practice, what it saw is said in the row under the top line:
+`advice:`, what was seen with its number, then why when the row has room, then `!`. It is
+there only while the agent it is about rests and no permission or question waits for you,
+and only one at a time: what protects the work first, then what costs most. An advice
+whose fact is no longer true leaves the row without a word.
+
+`!` opens it, whatever agent you are on: the window says whom it is about, what was seen
+and why.
+
+| Keys | Effect |
+| --- | --- |
+| `y` | Yes: volee does it at once. Absent when nothing is left to do for this one. |
+| `n` | Not now. A second "not now" for the same agent, project or mission ends it. |
+| `a` | Always: that practice is set to "volee looks after it" for the scope the window names. |
+| `esc` | Later: the advice stays in the row |
+
+Each answer is a line of the Journal, with how to undo it. What was ended by two "not
+now" is listed in the settings, and `g` gives it back.
 
 ## Themes
 

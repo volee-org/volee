@@ -3,7 +3,7 @@ source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, width, height)"
 ---
  VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                                                      1 at work
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 3  waits for you 1  at work 1  to read 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 3  waits for you 1  at work 1  finished 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ ON THEIR OWN ─────────────── │┃   NAME                     STATE           SINCE   WHAT IT DOES                                REPOSITORY CHANGES         BRANCH          CTX  MODEL     ┃
 │▸  ◉ api-orders               ◉ │┃▌▾ api-orders               ◉ permission    12 min  Bash: pytest tests/orders -q                shop-api   +212 −18 ↑3     feat/orders     38%  Opus 5.5  ┃
 │   ○ try-ratatui              ○ │┃ ├── cart totals            ◇ runs          2 min   Explore                                                                                               ┃
@@ -42,13 +42,13 @@ expression: "screen(&mut app, width, height)"
 │ branch   feat/orders           │┃                                                                                                                                                          ┃
 │ changes  +212 −18 ↑3           │┃                                                                                                                                                          ┃
 │ role     on its own · no lead… │┃                                                                                                                                                          ┃
+│ started  outside volee         │┃                                                                                                                                                          ┃
+│ lead     none · L gives it one │┃                                                                                                                                                          ┃
 │ model    Opus 5.5              │┃                                                                                                                                                          ┃
 │ ctx      38%                   │┃                                                                                                                                                          ┃
 │ where    a terminal            │┃                                                                                                                                                          ┃
 │ ◇ cart totals                  │┃                                                                                                                                                          ┃
 │ ▷ cargo test --workspace       │┃                                                                                                                                                          ┃
 │ ◎ watch the build              │┃                                                                                                                                                          ┃
-│ ▫ gate.sh                      │┃                                                                                                                                                          ┃
-│                                │┃                                                                                                                                                          ┃
 ╰ M answer  ↵ open  d diff ──────╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- LIST   ↵ open  v tree  / filter  │ M Messages 1  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+ LIST   ↵ open  v tree  / filter  │ M Messages 1  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

@@ -7,7 +7,9 @@
   branch and its worktree ([0050](0050-one-branch-per-mission.md)). Every launch
   in a repository opens a mission or joins one ([0061](0061-all-work-is-a-mission.md)).
   The daemon stops and starts an agent again to change its settings, when that was
-  asked ([0067](0067-the-settings-of-one-agent.md))
+  asked ([0067](0067-the-settings-of-one-agent.md)). It starts a fresh conversation for
+  a lead that has grown heavy, and stops the old one, under the limits written there
+  ([0080](0080-a-heavy-lead-is-replaced-by-a-fresh-one.md))
 - Date: 2026-12-14
 
 ## Context
@@ -24,11 +26,21 @@ front of the person, ready.
   interface, `volee launch` in a lead's or a coordinator's pane. The daemon refuses
   a lead launched by anyone but the person or a lead; a worker or a mission is
   taken from any session ([0059](0059-in-doubt-it-is-not-the-person.md)).
+  The daemon starts one itself in three cases only, each in a record of its own: a
+  report or a message for a stopped agent (0030, 0051); a change of its settings that
+  was asked (0067); and a fresh conversation for a lead that has grown heavy (0080). The
+  third is the only one with no request written for that time: it holds for a lead volee
+  started, in the background, at rest, with no question waiting, nothing running with it
+  and the person not writing to it, while the person's own setting says that volee looks
+  after it. The old conversation is stopped last and never removed, one key goes back to
+  it, and when something cannot be carried over nothing is replaced.
 - A launch opens a new tab of the multiplexer the client runs in, running
   `claude` with its task as the first prompt, or a background session
   (`claude --bg`) without one. A worker gets a worktree and a branch of its
   name (`claude -w`). Nothing is typed into a session once it runs, but what
-  the person types in the live view ([0017](0017-live-view.md)).
+  the person types in the live view ([0017](0017-live-view.md)). An agent that comes
+  once its action is somebody else's is told so by its own hook, and not stopped
+  ([0061](0061-all-work-is-a-mission.md)).
 - volee's hooks go with it through `--settings`, in a file of volee's state
   directory, since a new worktree has not got the repository's local
   settings. No file of the person is edited.

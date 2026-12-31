@@ -3,15 +3,15 @@ source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
  VOLEE   ✓ nothing waits for you · 2 next                                                                                                                             2 at work · 4 missions
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 2  to read 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                       ╭─ ◆ login-times ───── ◌ to close ─╮     ┏━ ◆ search-cart ━━━━━ ○ to close ━┓   ╭─ box ───────────── ◌ to close ─╮ ┃
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 2  finished 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                       ┌─ ▣ login-times ───── ◌ to close ─┐     ┏━ ▣ search-cart ━━━━━ ○ to close ━┓   ╭─ box ───────────── ◌ to close ─╮ ┃
 │   ◆ lead                     ○ │┃                                       │ How long does a login last?      │     ┃ Search inside the cart           ┃┈•┈│ shop-web                       │ ┃
 │                                │┃                                       │ 1 done · 3 proposed              │     ┃ 2 done                           ┃ ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
 │ ▾ MISSIONS ─────────────────── │┃                                       │ shop-web                         │     ┃ shop-api, shop-web               ┃ ┊ │ Opus 5.5                       │ ┃
-│   ◆ checkout-slow     2 next ● │┃                                       │ ctx ▰▰▰▱▱▱▱▱ 38%                 │     ┗━ space a c close · + zoom ━━━━━━━┛ ┊ ╰────────────────────────────────╯ ┃
-│   ◆ volee 0.25.1      1 next ● │┃                                       │ Opus 5.5                         │                                          ┊                                    ┃
-│   ◆ login-times     to close ○ │┃                                       ╰──────────────────────────────────╯                                          ┊                                    ┃
-│▸  ◆ search-cart     to close ○ │┃                                                                                                                     ┊                                    ┃
+│   ▣ checkout-slow     2 next ● │┃                                       │ ctx ▰▰▰▱▱▱▱▱ 38%                 │     ┗━ space a c close · + zoom ━━━━━━━┛ ┊ ╰────────────────────────────────╯ ┃
+│   ▣ volee 0.25.1      1 next ● │┃                                       │ Opus 5.5                         │                                          ┊                                    ┃
+│   ▣ login-times     to close ○ │┃                                       └──────────────────────────────────┘                                          ┊                                    ┃
+│▸  ▣ search-cart     to close ○ │┃                                                                                                                     ┊                                    ┃
 │                                │┃                                                                                                                     ┊                                    ┃
 │                                │┃                                                                                                                     ┊                                    ┃
 │                                │┃                                                                                                                     ┊                                    ┃
@@ -39,6 +39,8 @@ expression: shown
 │ repo     shop-api              │┃                                                                                                                                                          ┃
 │ mission  search-cart           │┃                                                                                                                                                          ┃
 │ role     mission               │┃                                                                                                                                                          ┃
+│ started  by lead               │┃                                                                                                                                                          ┃
+│ lead     none · L gives it one │┃                                                                                                                                                          ┃
 │ ctx      ?                     │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
@@ -48,7 +50,5 @@ expression: shown
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
-│                                │┃                                                                                                                                                          ┃
-│                                │┃                                                                                                                                                          ┃
 ╰────────────────────────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   No numbered list here. M Messages, J Journal, W Worktrees.
+ TREE   No list here. M Messages, J Journal, W Worktrees, H History.

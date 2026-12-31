@@ -2,18 +2,18 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: by_model
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ◇ 2 without a role · L links them
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮   ┃
-│   ◆╔═ web-checkout ═════════════════════════════════════════════════════════════════════════╗│   ┃
-│    ║                                                                                        ║│   ┃
-│ ▾ M║  about      Rebuilds the checkout page                                                 ║╯   ┃
-│   ◆║  role       worker                                                                     ║    ┃
-│   ◆║  state      ● working 3 min                                                            ║ ─╮ ┃
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  / ━━━━┓
+│ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗   ┃
+│   ◆╔═ web-checkout ═════════════════════════════════════════════════════════════════════════╗║   ┃
+│    ║                                                                                        ║║   ┃
+│ ▾ M║  about      Rebuilds the checkout page                                                 ║╝   ┃
+│   ▣║  role       worker                                                                     ║    ┃
+│   ▣║  state      ● working 3 min                                                            ║ ─┐ ┃
 │    ║  mission    checkout                                                                   ║… │ ┃
 │ ▾ O║  repo       shop-web                                                                   ║  │ ┃
-│   ●║  branch     feat/checkout                                                              ║──╯ ┃
+│   ●║  branch     feat/checkout                                                              ║──┘ ┃
 │   ○║  base       main                                                                       ║ ─╮ ┃
 │    ║  changes    +96 −4 ↑1                                                                  ║  │ ┃
 │    ║  model      Opus 5.5                                                                   ║  │ ┃

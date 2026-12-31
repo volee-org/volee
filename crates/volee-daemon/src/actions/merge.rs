@@ -25,6 +25,9 @@ pub(crate) struct Merged {
     pub(crate) message: String,
 }
 
+/// Why a merge does not go once the branch moved.
+pub(crate) const MOVED: &str = "the branch moved since it was read, read it again";
+
 /// How a merge is asked for.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Ask {
@@ -64,12 +67,14 @@ impl From<String> for NotMerged {
     }
 }
 
-/// Merges `target`'s branch into its base. Blocking (git, the forge).
+/// Merges `target`'s branch into its base, at `tip`: what was read, and nothing that came
+/// since. Blocking (git, the forge).
 pub(crate) fn merge(
     git: &dyn Git,
     forge: Option<&dyn Forge>,
     method: Option<MergeMethod>,
     target: &Target,
+    tip: &str,
     ask: Ask,
 ) -> Result<Merged, NotMerged> {
     let would = |where_: &str| Merged {
@@ -78,9 +83,12 @@ pub(crate) fn merge(
             target.branch, target.base
         ),
     };
-    let tip = target
+    let now = target
         .tip()
         .ok_or_else(|| "the branch has no commit to merge".to_owned())?;
+    if now != tip {
+        return Err(NotMerged::Refused(MOVED.to_owned()));
+    }
     let short = &tip[..tip.len().min(7)];
     let origin = git
         .origin(&target.repo_root)
@@ -91,7 +99,7 @@ pub(crate) fn merge(
                 " in the main checkout, which must have it checked out and be clean",
             ));
         }
-        return local(git, target, &tip, short);
+        return local(git, target, tip, short);
     };
     let forge = forge.ok_or_else(|| {
         "volee has no forge client to merge with (the GitHub CLI, signed in)".to_owned()
@@ -99,7 +107,7 @@ pub(crate) fn merge(
     let head = BranchHead {
         branch: &target.branch,
         origin: Some(&slug),
-        tip: &tip,
+        tip,
     };
     let pull_request = forge
         .pull_request(&target.repo_root, &head)
@@ -332,6 +340,38 @@ mod tests {
             guessed: false,
         };
         (dir, target)
+    }
+
+    /// At the commit the branch is at.
+    fn merge(
+        git: &dyn Git,
+        forge: Option<&dyn Forge>,
+        method: Option<MergeMethod>,
+        target: &Target,
+        ask: Ask,
+    ) -> Result<Merged, NotMerged> {
+        let tip = target.tip().unwrap_or_default();
+        super::merge(git, forge, method, target, &tip, ask)
+    }
+
+    #[test]
+    fn a_commit_nobody_read_is_not_merged() {
+        let (_dir, target) = fixture();
+        let read = target.tip().unwrap();
+        run(
+            &target.cwd,
+            &["commit", "-q", "--allow-empty", "-m", "one more"],
+        );
+        let forge = FakeForge::new(PrState::Open);
+        let try_it = |forge| {
+            let git = GitCli::new();
+            super::merge(&git, forge, None, &target, &read, Ask::default()).unwrap_err()
+        };
+        assert_eq!(try_it(None), NotMerged::Refused(MOVED.to_owned()));
+        assert!(!target.repo_root.join("b.txt").exists());
+        with_origin(&target);
+        assert_eq!(try_it(Some(&forge)), NotMerged::Refused(MOVED.to_owned()));
+        assert!(forge.merges.lock().unwrap().is_empty());
     }
 
     #[test]

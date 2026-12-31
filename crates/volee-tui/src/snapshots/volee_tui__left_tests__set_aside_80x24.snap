@@ -4,9 +4,9 @@ expression: shown
 ---
  VOLEE   ✓ nothing waits for you
  ◇ 2 without a role · L links them
-┏ Tree  List  v ━ all 5  waits for you 0  at work 2  to read 0  repo…  / ━━━━━━┓
-┃  ┏━ web-checkout ━━━━━━━━ ◌ ended ━┓                                         ┃
-┃  ┃ Last did: changes CartPage.tsx  ┃                                         ┃
+┏ Tree  List  v ━ all 5  waits for you 0  at work 2  finished 0  repo…  / ━━━━━┓
+┃  ┏╍ web-checkout ╍╍╍╍╍╍╍╍ ◌ ended ╍┓                                         ┃
+┃  ╏ Last did: changes CartPage.tsx  ╏                                         ┃
 ┃  ╔═ set this work aside? ═════════════════════════════════════════════════╗  ┃
 ┃  ║                                                                        ║  ┃
 ┃  ║  /home/you/work/shop-web/.claude/worktrees/web-checkout                ║  ┃

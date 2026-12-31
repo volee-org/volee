@@ -22,11 +22,13 @@ volee's entries out, and a file that is not valid JSON is never overwritten.
 Claude Code reads its settings again as a session goes, so a session takes the
 hooks at its next turn.
 
-Sixteen events are subscribed: `SessionStart`, `SessionEnd`,
+Eighteen events are subscribed: `SessionStart`, `SessionEnd`,
 `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`,
 `PermissionRequest`, `PermissionDenied`, `Notification`, `Stop`, `StopFailure`,
-`SubagentStart`, `SubagentStop`, `TaskCreated`, `TaskCompleted` and
-`PreCompact`. The `PermissionRequest` entry also holds a question
+`SubagentStart`, `SubagentStop`, `TaskCreated`, `TaskCompleted`, `PreCompact`,
+`PostCompact` and `InstructionsLoaded`. The last two came with 0.32.0, for what a
+conversation weighs ([ADR 0079](../adr/0079-volee-looks-after-good-practice.md)):
+a connection written before has sixteen, and `volee agents setup` adds them. The `PermissionRequest` entry also holds a question
 (`AskUserQuestion`) while Claude Code shows its dialog
 ([ADR 0027](../adr/0027-question-through-its-dialog.md)); a connection written
 before 0.20.0 had a second `PreToolUse` entry for it, which `volee agents
@@ -77,6 +79,35 @@ transcript", and the work screen shows git and hook facts only.
 The last messages of an agent are read from the end of the same file
 (`conversation.tail`), only when you ask for them in an open interface. The
 answer is bounded, kept nowhere and never logged; an agent that asks is refused.
+
+## What a command writes
+
+What a command of an agent writes is read the same way
+([ADR 0074](../adr/0074-what-a-command-writes-is-shown.md)): when you look at it
+in an open interface, bounded, kept nowhere and never logged, and an agent that
+asks is refused. The interface names a command by the id volee lists it under,
+never by a path (`launched.output`, and `launched.tails` for the last lines of
+several). The daemon finds the file:
+
+- for a command in the background, the path Claude Code gave in the answer to
+  the call, believed only when it is whole and ends with the name of that id;
+- for a command the agent waits for and for a program left on its own, the file
+  the system says their process has open now (`lsof` on macOS, `/proc` on
+  Linux), believed only when the process is still the one volee listed.
+
+The file is opened for reading only, without following a link and without
+waiting on a pipe, and must be a plain file of the user volee runs as. Only its
+end is read: 256 KB when a window opens, then what is new. When nothing can be
+read volee says which case it is: thrown away, a pipe, a file removed, a monitor
+(which writes to the agent only), a subagent (which has a task, not an output).
+Claude Code removes the file of a command the agent waited for when it ends:
+what it gave the agent then is read from the `PostToolUse` or
+`PostToolUseFailure` event volee stored, found by its `tool_use_id`, with the
+same bound and for the same caller. The line `[exited with code N]` Claude Code
+adds at the end of the file of a command in the background is told apart from
+what the command wrote.
+A path is never built: the day Claude Code moves these files, volee says that it
+cannot read them and shows the rest.
 
 ## A fix request
 

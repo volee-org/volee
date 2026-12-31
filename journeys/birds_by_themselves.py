@@ -78,7 +78,8 @@ def run(j):
                                                     timeout=WAIT + 10), ui.screen())
     ui.show("nobody here")
     ui.keys("Escape", pause=1)
-    corner = C.on_view(ui, "┏━ " + agent.name[:12])
+    # A session on its own has a frame of dashes, thick when it is selected.
+    corner = C.on_view(ui, "┏╍ " + agent.name[:12])
     tab = M.find(ui, "List  v")
     j.require("the card, and List on the frame, are there", corner and tab, ui.screen())
     card = corner[0] + 4, corner[1] + 1

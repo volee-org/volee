@@ -22,6 +22,9 @@ pub struct Window {
     pub(super) asks: bool,
     /// What became of the last change, and whether it was kept.
     pub(super) said: Option<(bool, String)>,
+    /// The person's own instructions per role, read when the window opens:
+    /// the row after the last setting.
+    pub(super) own: Box<super::own::Files>,
 }
 
 /// What a person reads of a setting.
@@ -105,7 +108,36 @@ impl App {
             self.say("the settings come from the daemon, which has not said them".to_owned());
             return;
         }
-        self.overlay = Some(Overlay::Settings(Window::default()));
+        self.overlay = Some(Overlay::Settings(Window {
+            own: Box::new(super::own::read(self.changing.folder.as_deref())),
+            ..Window::default()
+        }));
+    }
+
+    /// The keys of the row of the person's own instructions.
+    fn own_key(&mut self, mut window: Window, code: KeyCode) -> Option<Effect> {
+        match code {
+            KeyCode::Left | KeyCode::Char('h') => window.own.step(false),
+            KeyCode::Right | KeyCode::Char('l' | ' ') => window.own.step(true),
+            KeyCode::Char('e') => {
+                let Some(file) = window.own.shown().cloned() else {
+                    let said = format!(
+                        "volee creates no file: write {} yourself",
+                        window.own.would_go()
+                    );
+                    window.said = Some((false, said));
+                    self.overlay = Some(Overlay::Settings(window));
+                    return None;
+                };
+                let name = file.path.file_name()?.to_string_lossy().into_owned();
+                let folder = file.path.parent()?.to_path_buf();
+                self.overlay = None;
+                return self.edit(None, Some(folder), Some(name), 1);
+            }
+            _ => {}
+        }
+        self.overlay = Some(Overlay::Settings(window));
+        None
     }
 
     /// Says why a change was not kept, in the window when it is still open.
@@ -118,12 +150,17 @@ impl App {
     }
 
     pub(crate) fn settings_key(&mut self, mut window: Window, code: KeyCode) -> Option<Effect> {
-        let count = self.snapshot.settings.len();
+        // The row of the person's instructions comes after the last setting.
+        let settings = self.snapshot.settings.len();
+        let count = settings + usize::from(window.own.listed());
         window.at = window.at.min(count.saturating_sub(1));
-        let Some(setting) = self.snapshot.settings.get(window.at).cloned() else {
+        if settings == 0 {
             self.overlay = None;
             return None;
-        };
+        }
+        let on_own = window.at == settings;
+        let at = window.at.min(settings - 1);
+        let setting = self.snapshot.settings[at].clone();
         window.said = None;
         if window.asks {
             window.asks = false;
@@ -143,11 +180,16 @@ impl App {
                 self.overlay = None;
                 return None;
             }
+            KeyCode::Tab if self.snapshot.practice.known => {
+                self.open_practice();
+                return None;
+            }
             KeyCode::Tab if self.live.is_some() || self.acted_on().is_some() => {
                 return self.open_agent_settings();
             }
             KeyCode::Up | KeyCode::Char('k') => window.at = (window.at + count - 1) % count,
             KeyCode::Down | KeyCode::Char('j') => window.at = (window.at + 1) % count,
+            _ if on_own => return self.own_key(window, code),
             KeyCode::Left | KeyCode::Char('h') => {
                 return self.settings_step(window, &setting, false);
             }

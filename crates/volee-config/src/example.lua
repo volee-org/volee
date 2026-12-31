@@ -78,6 +78,19 @@ return {
     --                        -- "none" plays nothing.
   },
 
+  -- What volee does of good practice by itself. You are asked once, and you
+  -- change it in the settings (`,`): a line here holds unless you choose over
+  -- it there. One word for everything, or a table with its scopes; the
+  -- narrowest wins, and a practice set apart by its name wins over a scope.
+  -- practice = {
+  --   position = "propose",  -- "look_after": volee does it and tells you;
+  --                          -- "propose": it advises, one key does it;
+  --                          -- "never": nothing done, nothing said
+  --   apart = { quiet_reports = "never" },
+  --   projects = { ["my-app"] = { position = "propose", apart = { auto_merge = "look_after" } } },
+  --   missions = { ["fix-login"] = "never" },
+  -- },
+
   reports = {
     -- When a worker or a coordinator finishes, fails or asks, the agent
     -- above it (its coordinator, or its lead) gets a short report: at its
@@ -97,6 +110,16 @@ return {
   disk = {
     -- Worktrees says it when less than this many GB are free. 0 = never.
     -- warn_below = 20,
+  },
+
+  share = {
+    -- Only where the practice "share the machine" holds something (settings,
+    -- good practice). volee counts the whole test runs its hooks hear: at least
+    -- that many run. It delays no command: only the next action of a mission.
+    -- at_once = 2,         -- from how many runs a next action waits; 0 = never
+    -- first = "nobody",    -- "nobody": all go on together when a run ends;
+                            -- "by_hand": you say who, with U;
+                            -- "nearest": the mission with the fewest actions left
   },
 
   lead = {

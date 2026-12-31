@@ -2,18 +2,18 @@
 source: crates/volee-tui/src/act/tests.rs
 expression: screen(&mut app)
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ◇ 2 without a role · L links them
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮   ┃
-│   ◆ lead-shop          ◉ │┃   │ missions 2  workers 3                                    38% │   ┃
-│                          │┃   │ shop                                                         │   ┃
-│ ▾ MISSIONS ───────────── │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
-│   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
-│   ◆ checkout           ◉ │┃  ╭─ ◆ auth-refactor ─ ● 7 min ─╮  ┃  ╭─ ◆ checkout ──── ◉ 1 waits ─╮ ┃
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  / ━━━━┓
+│ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗   ┃
+│   ◆ lead-shop          ◉ │┃   ║ missions 2  workers 3                                    38% ║   ┃
+│                          │┃   ║ shop                                                         ║   ┃
+│ ▾ MISSIONS ───────────── │┃   ╚══════════════════════════════════════════════════════════════╝   ┃
+│   ▣ auth-refactor      ● │┃                                   ┃                                  ┃
+│   ▣ checkout           ◉ │┃  ┌─ ▣ auth-refactor ─ ● 7 min ─┐  ┃  ┌─ ▣ checkout ──── ◉ 1 waits ─┐ ┃
 │  ╔═ end api-orders? ══════════════════════════════════════════════════════════════════════════╗│ ┃
 │ ▾║                                                                                            ║│ ┃
-│  ║  Its Claude Code process (pid 4242, in Rex) is told to quit. Nothing is typed into its     ║╯ ┃
+│  ║  Its Claude Code process (pid 4242, in Rex) is told to quit. Nothing is typed into its     ║┘ ┃
 │  ║  pane.                                                                                     ║┓ ┃
 │  ║  It waits for you: what it asks is dropped.                                                ║┃ ┃
 │  ║                                                                                            ║┃ ┃
@@ -23,8 +23,8 @@ expression: screen(&mut app)
 │ B║  y end   esc cancel                                                                        ║│ ┃
 │ t║                                                                                            ║╯ ┃
 │ R╚════════════════════════════════════════════════════════════════════════════════════════════╝╮ ┃
-│ repo     shop-api        │┃                                       •┈│ changes CartPage.tsx     │ ┃
-│ branch   feat/orders     │┃                                         │ +96 −4 ↑1            22% │ ┃
+│ repo     shop-api        │┃     ╎ ctx ▰▰▰▱▱▱▱▱ 38%         ╎      •┈│ changes CartPage.tsx     │ ┃
+│ branch   feat/orders     │┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯        │ +96 −4 ↑1            22% │ ┃
 │ changes  +212 −18 ↑3     │┃                                         ╰──────────────────────────╯ ┃
 │ mission  checkout        │┃                                                                      ┃
 │ role     worker          │┃                                                                      ┃

@@ -70,7 +70,7 @@ fn zero_is_a_digit_like_the_others() {
     let mut app = on("lead-shop", big(), WIDE);
     press(&mut app, "-0");
     assert_eq!(app.level(), Level::Overview);
-    assert!(app.note.as_deref().unwrap().contains("No numbered list"));
+    assert!(app.note.as_deref().unwrap().contains("No list here"));
 }
 
 #[test]
@@ -871,9 +871,10 @@ fn the_dot_is_silent_away_from_the_cards() {
     assert_eq!(app.unhides_nothing(), None, "the rail is over it");
 }
 
+/// A closed mission is in History, never in the rail: `.` unfolds nothing of it.
 #[test]
-fn the_dot_is_silent_when_it_unfolds_the_closed_missions() {
-    let with_one = |size| {
+fn the_dot_has_nothing_to_unfold_of_a_closed_mission() {
+    for size in [WIDE, (80, 24)] {
         let mut app = only_launches_hidden(size);
         let mut machine = app.snapshot.clone();
         machine.missions.push(MissionCard {
@@ -883,22 +884,9 @@ fn the_dot_is_silent_when_it_unfolds_the_closed_missions() {
         });
         app.take(machine);
         screen(&mut app, size);
-        assert_eq!(app.closed_missions().len(), 1);
-        app
-    };
-    assert_eq!(dot(&mut with_one(WIDE), "", WIDE), None);
-    // They were unfolded already, their section is folded, or no rail is there.
-    let mut app = with_one(WIDE);
-    app.closed_open = true;
-    assert_eq!(dot(&mut app, "", WIDE).as_deref(), Some(NOTHING));
-    let mut app = with_one(WIDE);
-    app.folded.insert(Section::Missions);
-    assert_eq!(dot(&mut app, "", WIDE).as_deref(), Some(NOTHING));
-    let small = (80, 24);
-    assert_eq!(
-        dot(&mut with_one(small), "", small).as_deref(),
-        Some(NOTHING)
-    );
+        assert!(app.closed_missions().is_empty());
+        assert_eq!(dot(&mut app, "", size).as_deref(), Some(NOTHING));
+    }
 }
 
 #[test]

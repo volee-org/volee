@@ -2,16 +2,16 @@
 source: crates/volee-tui/src/zoom/tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ✓ 3 to read
+ VOLEE   ✓ 3 finished
  ◇ 2 without a role · L links them
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 15  waits for you 0  at work 7  to read 3  / ━━━━┓
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 15  waits for you 0  at work 7  finished 3  / ━━━┓
 │ ▾ LEADS ──────────────── │┃ ┏━ mission-search ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
 │   ◆ lead-shop          ● │┃ ┃ ● 2 at work                                                      ┃ ┃
 │                          │┃ ┃ Coordinates search                                               ┃ ┃
 │ ▾ MISSIONS ───────────── │┃ ┃ index works, results-page finished, typo-tolerance works.        ┃ ┃
-│   ◆ mission-billing    ● │┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
-│   ◆ mission-mobile     ● │┃ ┌─────────────────────────────────┤                                  ┃
-│▸  ◆ mission-search     ● │┃ │ ╭─ index ────────────────────────────────────────────────────────╮ ┃
+│   ▣ mission-billing    ● │┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
+│   ▣ mission-mobile     ● │┃ ┌─────────────────────────────────┤                                  ┃
+│▸  ▣ mission-search     ● │┃ │ ╭─ index ────────────────────────────────────────────────────────╮ ┃
 │                          │┃ │ │ ● working · 2 min                                              │ ┃
 │ ▾ ON THEIR OWN ───────── │┃ │ │ Builds the index of search                                     │ ┃
 │   ○ nightly-deps       ○ │┃ │ │ 2 commits, not in main yet.                                    │ ┃

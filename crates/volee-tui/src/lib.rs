@@ -33,8 +33,10 @@ pub mod draw;
 pub mod drawer;
 mod end;
 mod focus;
+mod fresh;
 mod gestures;
 mod hear;
+mod held;
 pub mod idle;
 pub mod kept;
 mod launched;
@@ -53,6 +55,7 @@ mod markdown;
 mod messages;
 mod missions;
 mod motion;
+mod output;
 mod picker;
 mod popup;
 mod portrait;
@@ -87,6 +90,8 @@ mod guard;
 #[cfg(test)]
 mod left_tests;
 #[cfg(test)]
+mod rail_tests;
+#[cfg(test)]
 mod screen_tests;
 #[cfg(test)]
 mod shell_tests;
@@ -96,3 +101,16 @@ pub use leaving::{Closed, Unconfirmed};
 pub use run::{Options, RunError, demo, run};
 pub use setup::{AgentLink, Launched, RoleChoice, SetupHost};
 pub use terminal::{Attach, claude_there};
+
+#[cfg(test)]
+mod profile_tests {
+    /// This crate is tested a little optimized (`profile.dev.package.volee-tui`
+    /// in the workspace): that must cost no check.
+    #[test]
+    fn the_tests_keep_debug_assertions_and_overflow_checks() {
+        assert!(std::hint::black_box(cfg!(debug_assertions)));
+        let most = std::hint::black_box(u8::MAX);
+        let overflow = std::panic::catch_unwind(|| most + std::hint::black_box(1));
+        assert!(overflow.is_err(), "an overflow must panic in the tests");
+    }
+}

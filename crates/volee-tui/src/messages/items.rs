@@ -9,7 +9,8 @@ use volee_proto::act::Decision;
 use volee_proto::prepare::CARD_PREFIX;
 use volee_proto::questions::FeedbackCard;
 use volee_proto::tune::Change;
-use volee_proto::ui::{DecisionCard, DecisionKind, Place, UiAgent};
+use volee_proto::ui::{DecisionCard, DecisionKind, MissionCard, Place, UiAgent};
+use volee_proto::work::Action;
 
 use super::effect::{self, Effect};
 use super::pick::Pick;
@@ -17,10 +18,20 @@ use crate::act::draw::{honest, request_text};
 use crate::act::{Asked, asked};
 use crate::app::{App, Status};
 use crate::draw::panel;
+use crate::draw::panel::INTERRUPTED;
+use crate::missions::doer::runs;
 
 /// How the line of an opinion starts: its agent may ask something else too, so
 /// it has a line of its own, by its number.
 const OPINION: &str = "\u{1}opinion ";
+
+/// How the line of an action nobody has starts. The mission and the number follow.
+const ACTION: &str = "\u{1}action ";
+
+/// The line of the action `id` of `mission`, which nobody has.
+pub(crate) fn action_line(mission: &str, id: u32) -> String {
+    format!("{ACTION}{id} {mission}")
+}
 
 /// The line of an opinion.
 pub(crate) fn opinion_line(card: &FeedbackCard) -> String {
@@ -45,6 +56,8 @@ pub(crate) enum Kind {
     },
     /// The agent above has its question first.
     AsksAbove,
+    /// Its turn was cut after the person told it something.
+    Interrupted,
     /// Its own terminal asks, and only it can take the answer.
     Elsewhere,
     Failed,
@@ -53,6 +66,9 @@ pub(crate) enum Kind {
     ToRead,
     /// It would like an opinion, and goes on without it (ADR 0072).
     Opinion,
+    /// An action whose agent never came: nobody does it before somebody gives it
+    /// again (ADR 0061).
+    Unassigned,
 }
 
 /// What a choice does.
@@ -69,8 +85,22 @@ pub(crate) enum Go {
     Read,
     Fix,
     Open,
+    /// Finished work stays in the list, for later.
+    Later,
+    /// The person saw finished work: it leaves the list and the counts.
+    Seen,
     /// It does not wait for the person: the wait that began then.
     NotWaiting(i64),
+    /// Its turn was cut: it is told to go on.
+    Resume,
+    /// A new agent is launched for the action.
+    Launch,
+    /// The action goes to an agent that is free.
+    Give,
+    /// The action leaves the list of its mission.
+    Drop,
+    /// The release of a version starts from its own window.
+    Release,
 }
 
 /// An answer that a digit chooses.
@@ -129,6 +159,8 @@ pub(crate) struct Item {
     pub(crate) ends: Option<i64>,
     /// Lines added, lines removed, and the rest in words.
     pub(crate) delta: Option<(String, String, String)>,
+    /// Why finished work is in the list, in a few words; empty for the rest.
+    pub(crate) there: String,
     /// What to look at, for an opinion.
     pub(crate) look: Option<String>,
     /// The questions, when there are several, and the one on screen: past the
@@ -164,7 +196,10 @@ pub(crate) enum Chosen {
 impl Item {
     /// Whether an answer goes to an agent that is held by it.
     pub(crate) fn waits(&self) -> bool {
-        !matches!(self.kind, Kind::ToRead | Kind::Opinion | Kind::AsksAbove)
+        !matches!(
+            self.kind,
+            Kind::ToRead | Kind::Opinion | Kind::AsksAbove | Kind::Unassigned
+        )
     }
 
     /// Whether volee holds it, and sends the answer.
@@ -176,6 +211,8 @@ impl Item {
     pub(crate) fn not_aside(&self) -> &'static str {
         if self.kind == Kind::AsksAbove {
             "Another agent has it first: it leaves this list once that one answers."
+        } else if self.kind == Kind::Unassigned {
+            "Nobody does this action: give it again, or drop it."
         } else if self.waits() {
             "It is stopped until you answer: a question is not set aside."
         } else {
@@ -253,7 +290,7 @@ impl Item {
             return false;
         }
         match self.kind {
-            Kind::Unstarted => false,
+            Kind::Unstarted | Kind::Unassigned => false,
             Kind::Elsewhere | Kind::Failed => self.choices.iter().any(|c| c.go == Go::Open),
             _ => true,
         }
@@ -270,6 +307,10 @@ impl Item {
         if self.kind == Kind::Opinion {
             return self.line.clone();
         }
+        // The same request while who is free changes: its answers keep their digits.
+        if self.kind == Kind::Unassigned {
+            return format!("{} {}", self.line, self.since.unwrap_or_default());
+        }
         self.card.clone().unwrap_or_else(|| {
             let since = self.since.unwrap_or_default();
             let does: Vec<Go> = self.choices.iter().map(|choice| choice.go).collect();
@@ -285,6 +326,20 @@ fn split_ask(text: &str) -> (String, String) {
         return (text.to_owned(), String::new());
     };
     (first.trim().to_owned(), rest.trim().to_owned())
+}
+
+/// What is said of a question `who`, the agent above, did not answer: it is the
+/// person's, and `long` when it has waited longer than a guess may grow old.
+pub(crate) fn unanswered_above(who: &str, long: bool) -> String {
+    let stays = format!(
+        "It asked {who}, with no answer: it is yours now. A question is never set aside by \
+         itself."
+    );
+    if long {
+        format!("It has waited too long. {stays}")
+    } else {
+        stays
+    }
 }
 
 /// The first sentence of `text`.
@@ -357,9 +412,13 @@ impl App {
     /// What the line `line` is about, with what was chosen for it; `None` when it
     /// asks nothing.
     pub(crate) fn item(&self, line: &str) -> Option<Item> {
-        let mut item = match self.opinion_on(line) {
-            Some(card) => self.opinion_item(card),
-            None => self.asked_on(line)?,
+        let mut item = if let Some(card) = self.opinion_on(line) {
+            self.opinion_item(card)
+        } else if line.starts_with(ACTION) {
+            let (card, action) = self.action_on(line)?;
+            self.action_item(card, action)?
+        } else {
+            self.asked_on(line)?
         };
         if let Some(pick) = self.inbox.picks.get(&item.subject())
             && let Some(part) = pick.part(item.step)
@@ -369,6 +428,81 @@ impl App {
             item.own = part.own;
             item.aside = part.aside;
         }
+        Some(item)
+    }
+
+    /// The lines of the actions that nobody has and that are for the person, in the
+    /// order of the missions.
+    pub(crate) fn unassigned(&self) -> impl Iterator<Item = String> {
+        let open = self.snapshot.missions.iter();
+        open.filter(|card| card.closed_on.is_none())
+            .flat_map(|card| {
+                let lost = self.unassigned_in(card).into_iter();
+                lost.map(|id| action_line(&card.name, id))
+            })
+    }
+
+    /// The action on the line `line`, with its mission.
+    pub(crate) fn action_on(&self, line: &str) -> Option<(&MissionCard, &Action)> {
+        let (id, mission) = line.strip_prefix(ACTION)?.split_once(' ')?;
+        let id: u32 = id.parse().ok()?;
+        let card = self.card(mission)?;
+        Some((card, card.actions.iter().find(|action| action.id == id)?))
+    }
+
+    /// What was asked, why nobody has it, and who can get it now. « Give it » comes
+    /// last: it is there only while an agent is free, and the others keep their digits.
+    fn action_item(&self, card: &MissionCard, action: &Action) -> Option<Item> {
+        let why = action.nobody_has_it()?;
+        let session = self
+            .line_or_coordinator_of(&card.name)
+            .map(|agent| agent.session_id.clone())
+            .unwrap_or_default();
+        let line = action_line(&card.name, action.id);
+        let name = honest(self.mission_called(&card.name));
+        let goal = honest(&action.goal);
+        let mut item = Item {
+            title: format!("nobody does: {goal}"),
+            since: Some(action.started_at.unwrap_or(action.at)),
+            ..Item::on(line, session, name, Kind::Unassigned)
+        };
+        if action.release {
+            item.ask = format!("The release did not start: {}.", honest(why));
+            item.choices = vec![choice(
+                "Look at the release again",
+                "Its window opens, and asks before it starts.",
+                Go::Release,
+            )];
+            return Some(item);
+        }
+        item.ask = format!("Action {} did not start: {}.", action.id, honest(why));
+        let asked = action.words.as_deref().map_or(goal, honest);
+        item.why =
+            format!("It waits, and volee gives it to nobody by itself. What was asked:\n{asked}");
+        let runs = runs(action.model.as_deref(), action.effort.as_deref());
+        item.choices = vec![
+            choice(
+                "Launch a new agent for it",
+                if runs.is_empty() {
+                    "It starts now.".to_owned()
+                } else {
+                    format!("It starts now, on {runs}.")
+                },
+                Go::Launch,
+            ),
+            choice(
+                "Drop it",
+                "It leaves the list of the mission: nobody does it.",
+                Go::Drop,
+            ),
+        ];
+        let to = match self.free_for(card, action)[..] {
+            [] => return Some(item),
+            [agent] => format!("Give it to {}, which is free", self.title(agent)),
+            _ => "Give it to an agent that is free".to_owned(),
+        };
+        let does = "It reads it now, and does it.";
+        item.choices.push(choice(&to, does, Go::Give));
         Some(item)
     }
 
@@ -496,10 +630,28 @@ impl App {
                 // One that may go on elsewhere says itself that nothing proves it.
                 if agent.doubt.is_some() {
                     item.ask = commands_alone(&item.ask);
+                } else if let Some(asked) = agent.unanswered_above {
+                    // A question, not a guess: it stays until the person's word.
+                    item.why = unanswered_above(&self.above_it(agent), asked.long);
                 } else if !declared {
                     "volee thinks so from its last message: it did not say it."
                         .clone_into(&mut item.why);
                 }
+                self.aside(&mut item, agent);
+            }
+            Status::Interrupted => {
+                item.kind = Kind::Interrupted;
+                item.since = agent.interrupted;
+                "interrupted: tell it to go on?".clone_into(&mut item.title);
+                INTERRUPTED.clone_into(&mut item.ask);
+                "Its turn was cut (esc in its terminal), and nothing came after. volee does not \
+                 start it by itself."
+                    .clone_into(&mut item.why);
+                item.choices = vec![choice(
+                    "Tell it to go on",
+                    "A message of yours starts its turn again.",
+                    Go::Resume,
+                )];
                 self.aside(&mut item, agent);
             }
             _ if self.own_status(agent) == Status::AsksAbove => {
@@ -554,7 +706,7 @@ impl App {
         if let Some(since) = self.may_set_aside(agent) {
             item.first = 2 - item.choices.len();
             let words = match item.kind {
-                Kind::AsksAbove => "Set it aside",
+                Kind::AsksAbove | Kind::Interrupted => "Set it aside",
                 _ => "It does not wait for me",
             };
             item.choices.push(choice(
@@ -638,20 +790,38 @@ impl App {
     fn finished_item(&self, item: &mut Item, agent: &UiAgent) {
         item.kind = Kind::ToRead;
         let about = agent.description.as_ref().map(|d| honest(&d.text));
+        let later = || choice("Keep it for later", "It stays in this list.", Go::Later);
         if !agent.finished || agent.place == Place::Mission {
             let left = honest(&self.left_to_read(agent));
             item.title = about.unwrap_or_else(|| left.clone());
-            item.ask = left;
-            item.choices = vec![choice("Read the result", "It opens here.", Go::Read)];
+            item.there = String::from("said what came of an action");
+            item.ask = format!(
+                "Finished, nobody waits for an answer: it said what came of « {left} ». Read it, \
+                 keep it for later, or say you saw it."
+            );
+            item.choices = vec![
+                choice("Read the result", "It opens here.", Go::Read),
+                later(),
+                choice(
+                    "Seen: put it away",
+                    "It leaves this list and the counts. The mission keeps the result.",
+                    Go::Seen,
+                ),
+            ];
             return;
         }
         let base = agent.base.clone().unwrap_or_else(|| "its base".to_owned());
-        item.title = about
-            .clone()
-            .unwrap_or_else(|| "Its work is to read".to_owned());
-        item.ask = about.map_or_else(
-            || "It has finished. Its work is to read.".to_owned(),
-            |about| format!("It has finished: {about}"),
+        item.title = about.unwrap_or_else(|| "Its work is finished".to_owned());
+        let ahead = agent.changes.map_or(0, |changes| changes.ahead);
+        item.there = match ahead {
+            0 => format!("wrote, nothing committed for {base}"),
+            1 => format!("1 commit is not in {base}"),
+            n => format!("{n} commits are not in {base}"),
+        };
+        item.ask = format!(
+            "Finished, nobody waits for an answer: {}. Merge it, ask for a correction, keep it \
+             for later, or say you saw it.",
+            item.there
         );
         let changes = agent.changes;
         if let Some(changes) = changes {
@@ -682,6 +852,15 @@ impl App {
                 "You write what is wrong, on the next screen.",
                 Go::Fix,
             ),
+            later(),
+            choice(
+                "Seen: put it away",
+                format!(
+                    "It leaves this list and the counts. Its worktree stays in Worktrees \
+                     until its work is in {base}."
+                ),
+                Go::Seen,
+            ),
         ];
     }
 }
@@ -704,6 +883,7 @@ impl Item {
             since: None,
             ends: None,
             delta: None,
+            there: String::new(),
             look: None,
             tabs: Vec::new(),
             step: 0,

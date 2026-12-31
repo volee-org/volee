@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use volee_proto::tune::Way;
+use volee_proto::tune::{Temporary, Way};
 
 /// How far a change got, as it is written down before each step.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -63,6 +63,9 @@ pub(crate) struct Plan {
     pub(crate) launch: String,
     /// How its conversation goes on.
     pub(crate) way: Way,
+    /// The folder Claude Code gave it for its temporary files, when its last
+    /// start said one.
+    pub(crate) job_dir: Option<String>,
     /// Where `claude` is run: the main checkout when `-w` is given.
     pub(crate) from: PathBuf,
     /// Where the agent works.
@@ -149,6 +152,9 @@ pub(crate) trait Hands {
     fn stop(&self, session: &str) -> Result<(), String>;
     /// `claude rm`, never forced.
     fn forget(&self, session: &str) -> Result<(), String>;
+    /// What the session of `plan` holds in its temporary folder, which `claude rm`
+    /// removes: counted, never read.
+    fn temporary(&self, plan: &Plan) -> Temporary;
     /// A file nobody used, for the answer of `claude` to the next start.
     fn answer_file(&self, plan: &Plan) -> PathBuf;
     /// `claude --bg --resume`, with `options` or none, which answers in the last
@@ -473,6 +479,10 @@ fn stop_and_go_on(hands: &dyn Hands, plan: &mut Plan, note: Note<'_>) -> End {
             if known == Some(true) {
                 return End::Failed(STARTED_BY_ANOTHER.to_owned(), Some(plan.session.clone()));
             }
+            // Right before too: what it wrote since the plan would go with it.
+            if known == Some(false) && hands.temporary(plan) != Temporary::Empty {
+                return restore(hands, plan, WROTE_SINCE.to_owned(), note);
+            }
             if known == Some(false)
                 && let Err(why) = hands.forget(&plan.session)
             {
@@ -496,6 +506,11 @@ fn next_try(hands: &dyn Hands, plan: &mut Plan, rows: Vec<Row>) {
 }
 
 const STARTED_BY_ANOTHER: &str = "somebody started it meanwhile";
+
+/// Why a change in the same session is not made after all. Asked again, it goes on
+/// in a copy, which removes nothing.
+const WROTE_SINCE: &str = "it wrote temporary files since the change was asked, and they \
+     would be removed with its session. Nothing was removed. Ask again: it will go on in a copy";
 
 /// Asked right before each start: a mission can be closed while its agent is
 /// stopped, and what was let go is never started again.

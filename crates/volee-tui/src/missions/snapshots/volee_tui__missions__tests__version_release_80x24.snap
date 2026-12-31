@@ -2,8 +2,8 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 2 to read
-┏ Tree  List  v ━ all 7  waits for you 0  at work 2  to read 2  repo…  / ━━━━━━┓
+ VOLEE   ✓ 2 finished
+┏ Tree  List  v ━ all 7  waits for you 0  at work 2  finished 2  repo…  / ━━━━━┓
 ┃  volee 0.25.1 · Fixes after 0.25.0                    opened by lead, 03:00  ┃
 ┃  mission/volee-0.25.1  Ready to merge.                         volee → main  ┃
 ┃                                                                              ┃

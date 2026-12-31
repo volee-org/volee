@@ -71,7 +71,11 @@ pub(crate) enum Do {
     New,
     Link,
     Unlink,
+    /// A fresh conversation for a heavy lead, or the way back (ADR 0080).
+    Fresh,
     TellRole,
+    /// Send now the reports volee holds for this agent.
+    SendReports,
     /// `w`: a message, without opening the conversation.
     Write,
     /// `x`: it does not wait for the person, whatever volee read in its words.
@@ -358,11 +362,19 @@ impl App {
                 }
                 Ok(())
             }
+            Do::Fresh => self.can_fresh(),
             Do::TellRole => {
                 let told = self.agent_here()?.role_notice.as_ref();
                 match told {
                     Some(notice) if notice.state == NoticeState::Waiting => Ok(()),
                     _ => no("No role waits to be told to this session."),
+                }
+            }
+            Do::SendReports => {
+                let report = self.agent_here()?.report.as_ref();
+                match report {
+                    Some(report) if report.held.is_some() => Ok(()),
+                    _ => no("volee holds no report for this agent."),
                 }
             }
             Do::Again if !self.snapshot.looks_again => no(volee_proto::rpc::older_daemon()),

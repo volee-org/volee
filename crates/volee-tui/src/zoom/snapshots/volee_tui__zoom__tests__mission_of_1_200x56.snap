@@ -3,12 +3,12 @@ source: crates/volee-tui/src/zoom/tests.rs
 expression: shown
 ---
  VOLEE   ✓ nothing waits for you                                                                                                                                                 1 at work · 1 mission
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 3  waits for you 0  at work 1  to read 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 3  waits for you 0  at work 1  finished 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃  No action yet · a asks for one                                                                                                                                    ┃
 │   ◆ lead                     ○ │┃                                ┏━ cart ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓                                ┃
 │                                │┃                                ┃ ● 1 at work                                                                                      ┃                                ┃
 │ ▾ MISSIONS ─────────────────── │┃                                ┃ Make the cart of 0.27.0 fast on a slow network.                                                  ┃                                ┃
-│▸  ◆ cart                     ● │┃                                ┃ Last said: The two halves work together. The page of the orders comes next, once cart-tests      ┃                                ┃
+│▸  ▣ cart                     ● │┃                                ┃ Last said: The two halves work together. The page of the orders comes next, once cart-tests      ┃                                ┃
 │                                │┃                                ┃ knows the currency.                                                                              ┃                                ┃
 │                                │┃                                ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                ┃
 │                                │┃                                                                                  │                                                                                 ┃
@@ -57,4 +57,4 @@ expression: shown
 │                                │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃
 ╰ ↵ open  o detail ──────────────╯┗━ esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   ↵ open  v list  / filter  │ M Messages  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+ TREE   ↵ open  v list  / filter  │ M Messages  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

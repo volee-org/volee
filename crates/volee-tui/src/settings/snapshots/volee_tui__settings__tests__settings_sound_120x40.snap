@@ -2,22 +2,22 @@
 source: crates/volee-tui/src/settings/tests.rs
 expression: "screen(app, width, height)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders 12 min                                     ✓ 1 to read   3 at work · 2 missions
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                    ✓ 1 finished   3 at work · 2 missions
  ◇ 2 without a role · L links them
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━┓
-│ ▾ LEADS ──────────────── │┃             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮             ┃
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━┓
+│ ▾ LEADS ──────────────── │┃             ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗             ┃
 │   ◆ ╔═ settings of volee ═ settings of api-orders ═════════════════════════════════════════════════════════════╗     ┃
 │     ║                                                             │                                            ║     ┃
 │ ▾ MI║  WHO DECIDES ────────────────────────────────────────────── │ a permission                               ║     ┃
-│   ◆ ║    the lead answers for me      off             chosen here │                                            ║     ┃
-│   ◆ ║    automatic review             off                 default │ The sound of a tool that waits for your    ║     ┃
+│   ▣ ║    the lead answers for me      off             chosen here │                                            ║     ┃
+│   ▣ ║    automatic review             off                 default │ The sound of a tool that waits for your    ║     ┃
 │     ║    reports                      wake                default │ yes.                                       ║     ┃
-│ ▾ ON║                                                             │                                            ║s ─╮ ┃
+│ ▾ ON║                                                             │                                            ║s ─┐ ┃
 │   ⠋ ║  TELLING YOU ────────────────────────────────────────────── │ Chosen here. The default is "none": r to   ║   │ ┃
 │   ○ ║    sounds                       on                  default │ go back to it.                             ║   │ ┃
 │     ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯    default │                                            ║   │ ┃
 │     ║      a question                 Glass               default │                                            ║   │ ┃
-│     ║  ▸   a permission             ‹ Ping ›          chosen here │                                            ║───╯ ┃
+│     ║  ▸   a permission             ‹ Ping ›          chosen here │                                            ║───┘ ┃
 │     ║      an opinion                 none                default │                                            ║n ━┓ ┃
 │     ║      finished work              none                default │                                            ║   ┃ ┃
 │     ║    system notification          when unseen         default │                                            ║8% ┃ ┃
@@ -36,7 +36,7 @@ expression: "screen(app, width, height)"
 │ bran║                                                             │                                            ║   │ ┃
 │ chan║                                                             │                                            ║   │ ┃
 │ miss║                                                                                                          ║───╯ ┃
-│ role║  ↑↓ line   ←→ change   r default   p hear it   tab agent   esc close                                     ║     ┃
+│ role║  ↑↓ line   ←→ change   r default   p hear it   tab next   esc close                                      ║     ┃
 │ mode╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝     ┃
 │ ctx      38%             │┃                                                                                          ┃
 │ where    a terminal      │┃                                                                                          ┃

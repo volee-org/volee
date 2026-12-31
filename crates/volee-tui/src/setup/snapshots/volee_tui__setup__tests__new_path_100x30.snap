@@ -13,15 +13,15 @@ expression: "screen(&mut app, 100, 30)"
     ║    name         write-intro   from your words                                            ║
     ║    agents       ‹ one ›   or a coordinator that starts several                           ║
     ║    under        ‹ nobody ›                                                               ║
-    ║    model        ‹ opus ›   best: writes code                                             ║
+    ║    model        ‹ opus ›   best: writes code · d keeps your own                          ║
     ║    effort       ‹ medium ›                                                               ║
+    ║    questions    [ ] first   it asks its questions first, each with an advised answer     ║
     ║    [x] remember this repository as "blog"                                                ║
     ║                                                                                          ║
     ║  One agent does it all. No branch is shown until it writes something.                    ║
     ║                                                                                          ║
     ║  WILL RUN  '' --bg -w write-intro --name write-intro --model opus --effort medium…       ║
     ║            ctrl+o the whole command                                                      ║
-    ║                                                                                          ║
     ║                                                                                          ║
     ║                                                                                          ║
     ║                                                                                          ║

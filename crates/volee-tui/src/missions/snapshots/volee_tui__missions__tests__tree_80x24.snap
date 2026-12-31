@@ -2,27 +2,27 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 to read
-┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  repo…  / ━━━━━━┓
-┃       ╭─ ◆ lead ──────────────────────────────────── ○ idle · 5 min ─╮       ┃
-┃       │ missions 4  workers 2                                    38% │       ┃
-┃       │ shop                                                         │       ┃
-┃       ╰──────────────────────────────────────────────────────────────╯       ┃
+ VOLEE   ✓ 1 finished
+┏ Tree  List  v ━ all 7  waits for you 0  at work 3  finished 1  repo…  / ━━━━━┓
+┃       ╔═ ◆ LEAD lead ═══════════════════════════════ ○ idle · 5 min ═╗       ┃
+┃       ║ missions 4  workers 2                                    38% ║       ┃
+┃       ║ shop                                                         ║       ┃
+┃       ╚══════════════════════════════════════════════════════════════╝       ┃
 ┃                                       ┃                                      ┃
-┃  ┏━ ◆ checkout-slow ━━━ ● working ━┓  ┃  ╭─ ◆ search-cart ───── ● working ─╮ ┃
+┃  ┏━ ▣ checkout-slow ━━━ ● working ━┓  ┃  ┌─ ▣ search-cart ───── ● working ─┐ ┃
 ┃  ┃ Why is the checkout slow?       ┃┈┈┃┈┈│ Search inside the cart          │ ┃
 ┃  ┗━ + zoom · o result · ↵ open ━━━━┛  ┃  │ 2 doing                         │ ┃
-┃    ◇ product reads            1 min   ┃  ╰─────────────────────────────────╯ ┃
+┃    ◇ product reads            1 min   ┃  └─────────────────────────────────┘ ┃
 ┃                                       ┃   ┊ ╭─ box ─────── ○ idle · 3 min ─╮ ┃
-┃  ╭─ ◆ volee 0.25.1 ──── ● working ─╮  ┃   •┈│ shop-web                     │ ┃
+┃  ┌─ ▣ volee 0.25.1 ──── ● working ─┐  ┃   •┈│ shop-web                     │ ┃
 ┃  │ Fixes after 0.25.0              │┈┈┃   ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%             │ ┃
 ┃  │ +84 −12 ↑2                  38% │  ┃   ┊ ╰──────────────────────────────╯ ┃
-┃  ╰─────────────────────────────────╯  ┃   ┊ ╭─ index ─ ● working · 20 min ─╮ ┃
+┃  └─────────────────────────────────┘  ┃   ┊ ╭─ index ─ ● working · 20 min ─╮ ┃
 ┃                                       ┃   •┈│ ctx ▰▰▰▱▱▱▱▱ 38%             │ ┃
-┃  ╭─ ◆ login-times ───── ✓ to read ─╮  ┃     │ Opus 5.5                     │ ┃
+┃  ┌─ ▣ login-times ──── ✓ finished ─┐  ┃     │ Opus 5.5                     │ ┃
 ┃  │ How long does a login last?     │┈┈┃     ╰──────────────────────────────╯ ┃
 ┃  │ 1 done · 3 next             38% │                                         ┃
-┃  ╰─────────────────────────────────╯                                         ┃
+┃  └─────────────────────────────────┘                                         ┃
 ┃                                                                              ┃
 ┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

@@ -141,14 +141,14 @@ def run(j):
     j.check("and a diagnosis writes nothing", not os.path.exists(hooks))
     expect("writes the hooks when asked",
            ["agents", "setup", "--agent", "claude", "--project", repository],
-           has=["write 16 hook entries in " + hooks])
+           has=["write 18 hook entries in " + hooks])
     written = J.read_text(hooks) or ""
     j.check("the hooks are commands that find this daemon by its home, with no port and no token",
             "VOLEE_HOOK=1 VOLEE_STATE_DIR=" + j.state_dir in written
             and " hook PermissionRequest" in written and "127.0.0.1" not in written
             and "Bearer" not in written)
     expect("takes them out again", ["doctor", "--remove", "--project", repository],
-           has=["remove 16 hook entries"])
+           has=["remove 18 hook entries"])
     j.check("and the file volee had made is gone", not os.path.exists(hooks))
     expect("refuses a project outside a repository", ["doctor", "--project", j.home], code=1,
            has=["not in a git repository"])

@@ -9,6 +9,7 @@ use volee_proto::ui::{Drone, DroneSource, ENDED, How, Place, UiAgent};
 
 use super::cards::coat::coat;
 use super::cards::face::{does_or_asks, purpose};
+use super::cards::role::Role;
 use super::cards::{Window, border, leads_what, offer, subagent_mark};
 use super::{Frame, age, aside, color, glyph, place_of, put, sentences, since};
 use crate::act::draw::wrapped;
@@ -28,7 +29,7 @@ pub(crate) fn running(agent: &UiAgent) -> usize {
 /// when an agent asks for an opinion.
 pub(crate) const ASKS: usize = 2;
 
-/// `◆ mission  ●` or `● worker ▷2 ◐`: a mark, a name, what runs, and that it would
+/// `▣ mission  ●` or `● worker ▷2 ◐`: a mark, a name, what runs, and that it would
 /// like an opinion. The name of one that waits for the person is in red too.
 pub(super) fn line(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
     let agent = node.agent;
@@ -38,9 +39,9 @@ pub(super) fn line(app: &App, window: &Window, buffer: &mut Buffer, node: &Node)
     let state = (glyph(app, shown), fg(state));
     let selected = Some(&agent.session_id) == app.selected.as_ref();
     let mut after = Vec::new();
-    let mark = if app.leads(agent) {
+    let mark = if let Some(sign) = Role::of(app, agent).sign() {
         after.push((format!("  {}", state.0), state.1));
-        ("◆", fg(theme::MAUVE))
+        (sign, fg(theme::MAUVE))
     } else {
         state
     };
@@ -89,6 +90,8 @@ struct Said {
     /// The mark before it.
     mark: Option<(&'static str, Style)>,
     right: Option<(String, Style)>,
+    /// What the agent launched that this line is about: a click opens what it writes.
+    of: Option<String>,
 }
 
 impl Said {
@@ -98,6 +101,7 @@ impl Said {
             left: (text.into(), style),
             mark: None,
             right: None,
+            of: None,
         }
     }
 }
@@ -152,6 +156,7 @@ fn of_a_lead(app: &App, agent: &UiAgent, parts: usize) -> Vec<Said> {
             left: (app.title(worker), fg(theme::TEXT)),
             mark: Some((glyph(app, status), style)),
             right: Some((app.words(worker, status), style)),
+            of: None,
         });
         if parts >= DOES {
             lines.extend(under_a_name(app, worker, parts));
@@ -197,6 +202,7 @@ fn under_a_name(app: &App, agent: &UiAgent, parts: usize) -> Vec<Said> {
             left: (left, fg(if failed { theme::RED } else { theme::DIM })),
             mark: Some((subagent_mark(app, drone, at), fg(hue))),
             right: Some((when, fg(hue))),
+            of: Some(drone.id.clone()),
         });
     }
     lines
@@ -298,6 +304,7 @@ fn said(app: &App, agent: &UiAgent, width: i32, parts: usize) -> Vec<Said> {
                 left,
                 mark: Some((mark, fg(hue))),
                 right: first.then(|| (age.clone(), fg(hue))),
+                of: Some(drone.id.clone()),
             });
         }
     }
@@ -310,7 +317,7 @@ fn said(app: &App, agent: &UiAgent, width: i32, parts: usize) -> Vec<Said> {
 }
 
 /// The parts [`more`] has.
-const MORE: usize = 2;
+const MORE: usize = 3;
 /// The columns from which how something ended is said whole beside its name.
 const ROOMY: usize = 56;
 
@@ -351,6 +358,7 @@ fn more(app: &App, agent: &UiAgent, width: i32) -> [Vec<Said>; MORE] {
             left: (named(drone), dim),
             mark: Some((mark, fg(hue))),
             right: Some((how, fg(hue))),
+            of: Some(drone.id.clone()),
         });
     }
     if counted > 0 {
@@ -378,6 +386,7 @@ fn more(app: &App, agent: &UiAgent, width: i32) -> [Vec<Said>; MORE] {
                         left: (what, dim),
                         mark: None,
                         right: Some((when, style)),
+                        of: None,
                     }
                 }),
         );
@@ -385,7 +394,38 @@ fn more(app: &App, agent: &UiAgent, width: i32) -> [Vec<Said>; MORE] {
     if !calls.is_empty() {
         calls.insert(0, Said::of("LAST ACTIONS", title));
     }
-    [ended, calls]
+    [ended, calls, writes(app, agent, &listed)]
+}
+
+/// The last lines of what `agent` runs, when the daemon read some (ADR 0074): the
+/// first part to go when the room is short.
+fn writes(app: &App, agent: &UiAgent, runs: &[&Drone]) -> Vec<Said> {
+    let dim = fg(theme::DIM);
+    let mut writes = Vec::new();
+    for drone in runs.iter().filter(|drone| drone.ended_at.is_none()) {
+        let Some(tail) = app.tail_of(&agent.session_id, &drone.id) else {
+            continue;
+        };
+        let wrote = crate::output::wrote(app.now, tail.wrote_at, true);
+        writes.push(Said {
+            inset: 0,
+            left: (launched::name(drone), dim),
+            mark: Some(("▷", fg(theme::BLUE))),
+            right: wrote.map(|wrote| (wrote, dim)),
+            of: Some(drone.id.clone()),
+        });
+        writes.extend(tail.lines.iter().map(|line| Said {
+            inset: 2,
+            left: (line.text.clone(), fg(theme::TEXT)),
+            mark: None,
+            right: None,
+            of: Some(drone.id.clone()),
+        }));
+    }
+    if !writes.is_empty() {
+        writes.insert(0, Said::of("LAST LINES", bold(theme::MAUVE)));
+    }
+    writes
 }
 
 /// The most that the cards of a zoom on `on` can say, for [`height`].
@@ -419,7 +459,14 @@ pub(crate) fn height(app: &App, agent: &UiAgent, width: i32, parts: usize) -> i3
     2 + i32::try_from(lines(app, agent, width, parts).len()).unwrap_or(0)
 }
 
-pub(super) fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
+/// Draws the larger card of `node`, and gives the lines of it that are about something
+/// the agent launched, for a click.
+pub(super) fn card(
+    app: &App,
+    window: &Window,
+    buffer: &mut Buffer,
+    node: &Node,
+) -> Vec<(Rect, String)> {
     let agent = node.agent;
     let status = app.status(agent);
     let selected = Some(&agent.session_id) == app.selected.as_ref();
@@ -450,7 +497,12 @@ pub(super) fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node)
     }
     let mut joints = Vec::new();
     let lines = lines(app, agent, node.width, node.parts);
+    let mut under = Vec::new();
     for (y, line) in (1..height).zip(lines) {
+        let row = window.on_screen(node.x + 1, node.y + i32::from(y), node.width - 2, 1);
+        if let Some((row, of)) = row.zip(line.of.as_deref()) {
+            under.push((row, crate::output::line_id(&agent.session_id, of)));
+        }
         let right = line.right.map_or(0, |(text, style)| {
             let long = size(i32::try_from(text.width()).unwrap_or(0)).min(room);
             put(&mut own, width - 2 - long, y, long, &text, style);
@@ -478,4 +530,5 @@ pub(super) fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node)
         let inner = window.on_screen(node.x + 1, node.y + 1, node.width - 2, node.height - 2);
         map::framed(outer, inner.unwrap_or_default());
     }
+    under
 }

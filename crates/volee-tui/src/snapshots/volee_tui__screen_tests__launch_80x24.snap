@@ -2,21 +2,21 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: shown
 ---
- VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
  ╔═ new mission ══════════════════════════════════════════════════════════════╗
 ┏║  ▸ what         Is the checkout slow? Look at the cart queries▏            ║┓
 ┃║    repository   ‹ shop-api ›   /work/shop-api                              ║┃
 ┃║    name         checkout-slow   from your words                            ║┃
 ┃║    agents       ‹ one ›   or a coordinator that starts several             ║┃
 ┃║    under        ‹ nobody ›                                                 ║┃
-┃║    model        ‹ opus ›   best: looks at something                        ║┃
+┃║    model        ‹ opus ›   best: looks at something · d keeps your own     ║┃
 ┃║    effort       ‹ medium ›                                                 ║┃
+┃║    questions    [ ] first   it asks you first, with advised answers        ║┃
 ┃║                                                                            ║┃
 ┃║  One agent does it all. No branch is shown until it writes something.      ║┃
 ┃║                                                                            ║┃
 ┃║  WILL RUN  claude --bg -w checkout-slow --name checkout-slow --model opu…  ║┃
 ┃║            ctrl+o the whole command                                        ║┃
-┃║                                                                            ║┃
 ┃║                                                                            ║┃
 ┃║                                                                            ║┃
 ┃║                                                                            ║┃

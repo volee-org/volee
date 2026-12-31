@@ -168,6 +168,7 @@ async fn hook(
     }
     if event.event == "SessionStart" {
         add_pane_variables(&mut event.payload, &headers);
+        add_job_dir(&mut event.payload, &headers);
     }
     let store = Arc::clone(&shared.store);
     let name = event.event.clone();
@@ -200,6 +201,7 @@ async fn hook(
     if let Some(session) = &session {
         compare(&shared, session, &name, payload);
     }
+    crate::proof::observe(shared.actions.as_ref(), &name, payload, now_millis());
     // A role the person gave, and the reports on the agents under this
     // session, wait for a turn of it: this hook answer carries them, once.
     // A subagent's hooks have the session's id too, but their answers go to
@@ -456,6 +458,23 @@ fn add_pane_variables(payload: &mut String, headers: &HeaderMap) {
     }
 }
 
+/// Puts the folder Claude Code gave the session for its temporary files, which the
+/// `SessionStart` command sends as a header, into the stored payload, under
+/// `volee_job_dir`. Only a whole path: anything else is not kept.
+fn add_job_dir(payload: &mut String, headers: &HeaderMap) {
+    let folder = headers
+        .get(volee_proto::tune::JOB_DIR_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .filter(|folder| std::path::Path::new(folder).is_absolute());
+    let Some(folder) = folder else {
+        return;
+    };
+    if let Ok(serde_json::Value::Object(mut fields)) = serde_json::from_str(payload) {
+        fields.insert("volee_job_dir".to_owned(), folder.into());
+        *payload = serde_json::Value::Object(fields).to_string();
+    }
+}
+
 /// The `PreToolUse` of `AskUserQuestion`, held for an answer. It is not
 /// stored: the generic `PreToolUse` hook of the same call is.
 async fn decide(
@@ -540,7 +559,23 @@ fn describe(path_event: &str, payload: &str) -> Option<NewHookEvent> {
         event: text("hook_event_name").unwrap_or_else(|| path_event.to_owned()),
         session_id: text("session_id"),
         cwd: text("cwd"),
-        payload: payload.to_owned(),
+        payload: unsaid(object).unwrap_or_else(|| payload.to_owned()),
+    })
+}
+
+/// The fields of a hook that are a text of the conversation and that volee reads
+/// nothing in: the summary a compaction made (`PostCompact`) and the words the
+/// person gave it (`PreCompact`). They are never stored (ADR 0079, 5.1).
+const UNSAID: [&str; 2] = ["compact_summary", "custom_instructions"];
+
+/// The payload without those fields, when it has one of them.
+fn unsaid(object: &serde_json::Map<String, serde_json::Value>) -> Option<String> {
+    UNSAID.iter().any(|key| object.contains_key(*key)).then(|| {
+        let mut kept = object.clone();
+        for key in UNSAID {
+            kept.remove(key);
+        }
+        serde_json::Value::Object(kept).to_string()
     })
 }
 
@@ -578,6 +613,27 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_folder_a_start_names_is_kept_only_as_a_whole_path() {
+        let with = |folder: &'static str| {
+            let mut headers = HeaderMap::new();
+            headers.insert(volee_proto::tune::JOB_DIR_HEADER, folder.parse().unwrap());
+            let mut payload = r#"{"session_id":"s1"}"#.to_owned();
+            add_job_dir(&mut payload, &headers);
+            let payload: serde_json::Value = serde_json::from_str(&payload).unwrap();
+            payload.get("volee_job_dir").cloned()
+        };
+        assert_eq!(
+            with("/home/p/.claude/jobs/0a1b2c3d"),
+            Some("/home/p/.claude/jobs/0a1b2c3d".into())
+        );
+        assert_eq!(with("jobs/0a1b2c3d"), None);
+        // No header: the payload is left as it came.
+        let mut payload = r#"{"session_id":"s1"}"#.to_owned();
+        add_job_dir(&mut payload, &HeaderMap::new());
+        assert_eq!(payload, r#"{"session_id":"s1"}"#);
+    }
+
+    #[test]
     fn the_payload_names_the_event_the_session_and_the_directory() {
         let event = describe(
             "PreToolUse",
@@ -588,6 +644,24 @@ mod tests {
         assert_eq!(event.session_id.as_deref(), Some("s1"));
         assert_eq!(event.cwd.as_deref(), Some("/work"));
         assert!(event.payload.contains("Bash"), "the raw payload is kept");
+    }
+
+    #[test]
+    fn the_summary_of_a_compaction_is_never_stored() {
+        let event = describe(
+            "PostCompact",
+            r#"{"hook_event_name":"PostCompact","session_id":"s1","trigger":"auto","compact_summary":"what was said"}"#,
+        )
+        .unwrap();
+        assert!(!event.payload.contains("what was said"));
+        assert!(event.payload.contains(r#""trigger":"auto""#));
+        let event = describe(
+            "PreCompact",
+            r#"{"session_id":"s1","trigger":"manual","custom_instructions":"keep the names"}"#,
+        )
+        .unwrap();
+        assert!(!event.payload.contains("keep the names"));
+        assert!(event.payload.contains("manual"));
     }
 
     #[test]

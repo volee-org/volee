@@ -13,6 +13,7 @@
 //! - [`questions`]: what an agent asks the person with `ask_human`.
 //! - [`conversation`]: the last messages of a conversation, read when asked.
 //! - [`ui`]: the snapshot an interface draws, and where an agent runs.
+//! - [`history`]: what is kept of a closed mission.
 //! - [`plumage`]: the colour of each agent, the same everywhere.
 //! - [`records`]: what volee remembers of the sessions it launched.
 //! - [`settings`]: the settings of volee, listed and changed.
@@ -31,24 +32,33 @@ pub mod client;
 pub mod conversation;
 pub mod disk;
 pub mod film;
+pub mod fresh;
+pub mod grow;
+pub mod hand;
+pub mod history;
 pub mod letters;
 pub mod methods;
 pub mod mission;
 pub mod notice;
+pub mod output;
 pub mod paths;
 pub mod plumage;
+pub mod practice;
 pub mod prepare;
 pub mod questions;
 pub mod records;
 pub mod report;
+pub mod reread;
 pub mod roles;
 pub mod rpc;
 pub mod settings;
+pub mod share;
 pub mod trees;
 pub mod tune;
 pub mod ui;
 pub mod waits;
 pub mod web;
+pub mod weight;
 pub mod work;
 
 pub use paths::command_name;

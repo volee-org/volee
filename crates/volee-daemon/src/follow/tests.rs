@@ -306,6 +306,30 @@ fn everything_of_a_cleared_coordinator_goes_with_it() {
 }
 
 #[test]
+fn a_message_stored_for_the_earlier_session_after_the_step_goes_on_too() {
+    let desk = Desk::new();
+    desk.mission();
+    // Nothing went on yet: nothing to carry, and nothing is touched.
+    let before = desk.letter("a", None);
+    assert!(!carry_late(&desk.store).unwrap());
+    desk.clear("a", "b", 10, T + 1000);
+    assert_eq!(desk.boss(), "b");
+    // An interface that still showed the earlier session: written after the step.
+    let (late, by_it) = (
+        desk.letter("a", Some("s-w1")),
+        desk.letter("s-w1", Some("a")),
+    );
+    let letter = |id| desk.store.letter(id).unwrap().unwrap();
+    assert_eq!(letter(late).session_id, "a");
+    assert!(carry_late(&desk.store).unwrap());
+    assert_eq!(letter(before).session_id, "b");
+    assert_eq!(letter(late).session_id, "b");
+    assert_eq!(letter(by_it).sender.unwrap().0, "b");
+    // Once: there is nothing left to move.
+    assert!(!carry_late(&desk.store).unwrap());
+}
+
+#[test]
 fn several_clears_in_a_row_lead_to_the_last_one() {
     let desk = Desk::new();
     desk.mission();

@@ -1,7 +1,7 @@
 //! The slots: which side, how tall, how wide, and who is reduced.
 
 use super::links::{self, Trunk};
-use super::{Kept, Plan, Side, Slot, Team, Who};
+use super::{Apart, Heading, Kept, Plan, Side, Slot, Team, Who};
 
 /// The height of a slot: a frame around one line, up to all a card can say with
 /// what it runs.
@@ -35,6 +35,8 @@ struct Branch<'a, 'w> {
     coordinator: Option<&'a str>,
     workers: &'w [&'a str],
     folded: bool,
+    /// What is said over it: it is the first of those nothing links.
+    apart: Option<Apart>,
 }
 
 impl<'a, 'w> Branch<'a, 'w> {
@@ -44,6 +46,7 @@ impl<'a, 'w> Branch<'a, 'w> {
             coordinator: team.coordinator,
             workers: &team.workers,
             folded: false,
+            apart: None,
         }
     }
 
@@ -123,6 +126,17 @@ struct Size {
     high: i32,
     /// Rows between two branches.
     between: i32,
+}
+
+impl Size {
+    /// The rows over a branch that is set apart: its heading, and one more free
+    /// row before it when the view has rows to give.
+    fn over(&self, b: &Branch) -> i32 {
+        match b.apart {
+            Some(_) => 1 + self.between.min(1),
+            None => 0,
+        }
+    }
 }
 
 /// The leads on their rows.
@@ -271,7 +285,20 @@ fn share<'a, 'w>(who: &'w Who<'a>, kept: &Kept) -> [Vec<Branch<'a, 'w>>; 2] {
         let teams = keys
             .iter()
             .flat_map(|key| branches(who).filter(move |t| t.key == key));
-        teams.map(Branch::of).collect::<Vec<_>>()
+        let mut all = teams.map(Branch::of).collect::<Vec<_>>();
+        // Those nobody leads go under those that hang from the trunk, and say so:
+        // between two linked ones they read as a link that is missing.
+        let led = |b: &Branch| {
+            let lead = b.team.and_then(|team| team.lead);
+            lead.is_some_and(|lead| who.leads.contains(&lead))
+        };
+        if !who.leads.is_empty() {
+            all.sort_by_key(|b| !led(b));
+            if let Some(first) = all.iter_mut().find(|b| !led(b)) {
+                first.apart = Some(Apart::NoLead);
+            }
+        }
+        all
     });
     if let (Some(side), false) = (kept.alone, who.alone.is_empty()) {
         sides[index(side)].push(Branch {
@@ -279,6 +306,7 @@ fn share<'a, 'w>(who: &'w Who<'a>, kept: &Kept) -> [Vec<Branch<'a, 'w>>; 2] {
             coordinator: None,
             workers: &who.alone,
             folded: false,
+            apart: Some(Apart::Alone),
         });
     }
     sides
@@ -303,7 +331,8 @@ impl View {
     fn rows(&self, side: &[Branch], scale: &Size) -> i32 {
         let rows: i32 = side.iter().map(|b| b.rows(&scale.widths)).sum();
         let gaps = (cells(side.len()) - 1).max(0) * scale.between;
-        self.crown.under(scale.high, scale.between) + rows * scale.high + gaps
+        let said: i32 = side.iter().map(|b| scale.over(b)).sum();
+        self.crown.under(scale.high, scale.between) + rows * scale.high + gaps + said
     }
 
     fn fits(&self, side: &[Branch], scale: &Size) -> bool {
@@ -396,15 +425,30 @@ pub(crate) fn plan<'a>(who: &Who<'a>, kept: &Kept, width: i32, height: i32) -> P
     let mut slots = view.crown.slots(&who.leads, width, scale.high);
     let trunk = Trunk::of(width / 2, &slots);
     let mut branch = 0;
+    let mut headings = Vec::new();
     for (side, branches) in [Side::Left, Side::Right].into_iter().zip(&sides) {
         let mut y = view.crown.under(scale.high, scale.between);
         for b in branches {
             branch += 1;
+            y += scale.over(b);
+            let from = slots.len();
             hang(b, side, y, branch, &scale, &trunk, &mut slots);
+            if let Some(what) = b.apart {
+                let own = &slots[from..];
+                let left = own.iter().map(|slot| slot.x).min().unwrap_or(0);
+                let right = own.iter().map(Slot::right).max().unwrap_or(left);
+                headings.push(Heading {
+                    what,
+                    x: left,
+                    y: y - 1,
+                    width: right - left,
+                });
+            }
             y += b.rows(&scale.widths) * scale.high + scale.between;
         }
     }
     Plan {
+        headings,
         trunk: links::trunk(&trunk, &slots),
         height: slots.iter().map(Slot::bottom).max().unwrap_or(0),
         high: scale.high,

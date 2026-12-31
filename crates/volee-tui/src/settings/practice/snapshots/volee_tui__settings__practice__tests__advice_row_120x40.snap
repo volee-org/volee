@@ -1,0 +1,6 @@
+---
+source: crates/volee-tui/src/settings/practice/tests.rs
+expression: "rows.join(\"\\n\")"
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                    ✓ 1 finished   3 at work · 2 missions
+ advice: builder is done: fix/cart can merge into main · ! answers · ◇ 2 without a role · L links them

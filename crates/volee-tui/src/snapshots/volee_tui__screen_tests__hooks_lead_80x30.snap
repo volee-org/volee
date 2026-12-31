@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: shown
 ---
- VOLEE   ◉ 1 waits for you  web-checkout                           ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  web-checkout                          ✓ 1 finished
  ◇ 2 without a role · L links them
 ┏ Tre╔═ web-checkout ═════════════════════════════════════════════════════╗━━━━┓
 ┃    ║                                                                    ║    ┃
@@ -10,10 +10,10 @@ expression: shown
 ┃    ║  role       worker                                                 ║    ┃
 ┃    ║  state      ◉ permission 3 min                                     ║    ┃
 ┃    ║  mission    checkout                                               ║    ┃
-┃  ╭─║  repo       shop-web                                               ║ ─╮ ┃
+┃  ┌─║  repo       shop-web                                               ║ ─┐ ┃
 ┃  │ ║  branch     feat/checkout                                          ║… │ ┃
 ┃  │ ║  base       main                                                   ║  │ ┃
-┃  ╰─║  changes    +96 −4 ↑1                                              ║──╯ ┃
+┃  └─║  changes    +96 −4 ↑1                                              ║──┘ ┃
 ┃    ║  model      Opus 5.5                                               ║ ─╮ ┃
 ┃    ║  ctx        22%                                                    ║% │ ┃
 ┃    ║  directory  /work/shop-web                                         ║… │ ┃

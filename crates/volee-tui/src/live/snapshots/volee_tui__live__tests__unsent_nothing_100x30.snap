@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/live/tests.rs
 expression: "screen(&mut app, columns, rows)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ◇╔═ ◌ left  api-orders  ·  worker  ·  repo shop-api  ·  branch feat/orders ═════ last screen ══╗
 ╭─║line 0 ─────────────────────────────────────────────────────────────────────────             ║━━┓
 │ ║line 1 ─────────────────────────────────────────────────────────────────────────             ║  ┃
@@ -10,10 +10,10 @@ expression: "screen(&mut app, columns, rows)"
 │ ║line 3 ─────────────────────────────────────────────────────────────────────────             ║  ┃
 │ ║line 4 ─────────────────────────────────────────────────────────────────────────             ║  ┃
 │ ║line 5 ─────────────────────────────────────────────────────────────────────────             ║  ┃
-│ ║line 6 ─╔═ the agent left the pane ════════════════════════════════════════════════╗         ║╮ ┃
+│ ║line 6 ─╔═ the agent left the pane ════════════════════════════════════════════════╗         ║┐ ┃
 │ ║line 7 ─║                                                                          ║         ║│ ┃
 │ ║line 8 ─║  The agent's process ended.                                              ║         ║│ ┃
-│ ║line 9 ─║                                                                          ║         ║╯ ┃
+│ ║line 9 ─║                                                                          ║         ║┘ ┃
 │ ║line 10 ║  What you type now is not sent: it stays here.                           ║         ║┓ ┃
 │ ║line 11 ║                                                                          ║         ║┃ ┃
 │ ║line 12 ║                                                                          ║         ║┃ ┃

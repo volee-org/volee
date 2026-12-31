@@ -13,13 +13,15 @@ use volee_proto::report::ReportView;
 use volee_proto::ui::{DecisionKind, Place, UiAgent};
 
 use super::windows::wrap;
-use super::{Frame, boxed, color, percent, place_of, put, role_in, since, size};
+use super::{Frame, boxed, color, context_line, place_of, put, role_in, since, size, weight_facts};
 use crate::act;
 use crate::app::{App, Status, TO_CLOSE};
 use crate::can::Do;
 use crate::drawer::Press;
 use crate::theme::{self, fg};
 
+/// An agent whose turn was cut, and that did not go on.
+pub(crate) const INTERRUPTED: &str = "Interrupted: it did not go on after what you told it.";
 /// What is said of an agent that was stopped for a change of its settings, and not
 /// seen since (ADR 0067).
 pub(crate) const OUT_OF_SIGHT: &str = "Stopped for a change of its settings, and not seen since.";
@@ -54,6 +56,8 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, Color)> {
     }
     let status = app.status(agent);
     let mut lines = Vec::new();
+    // A heavy lead, or one in its fresh conversation: one quiet line (ADR 0080).
+    lines.extend(crate::fresh::line(app, agent).map(|line| (line, theme::DIM.into())));
     if let Some(held) = app.decision(&agent.session_id) {
         match held.kind {
             DecisionKind::Permission => {
@@ -96,6 +100,9 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, Color)> {
         return lines;
     }
     let lost = agent.change.as_ref().filter(|change| change.is_lost());
+    if let Some(said) = app.held_says(agent) {
+        lines.extend(said.map(|line| (line, theme::YELLOW.into())));
+    }
     match status {
         Status::Waiting if lost.is_some() => {
             lines.push((OUT_OF_SIGHT.to_owned(), theme::RED.into()));
@@ -122,12 +129,19 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, Color)> {
         }
         Status::InWords { declared } => {
             let why = agent.waits_for_person.as_ref().map(|w| w.why.as_str());
+            // A question nobody above answered is no guess.
+            let asked = agent.unanswered_above;
             let head = if declared { "Waits" } else { "Seems to wait" };
             lines.push((
                 format!("{head} for you: {}", why.unwrap_or_default()),
                 theme::RED.into(),
             ));
+            if let Some(asked) = asked {
+                let said = crate::messages::unanswered_above(&app.above_it(agent), asked.long);
+                lines.push((said, theme::RED.into()));
+            }
         }
+        Status::Interrupted => lines.push((INTERRUPTED.to_owned(), theme::RED.into())),
         Status::AsksAbove => {
             let why = agent.asks_above.as_ref().map(|w| w.why.as_str());
             let who = app.above_it(agent);
@@ -202,7 +216,23 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, Color)> {
             };
             lines.push((rests.to_owned(), theme::DIM.into()));
         }
+        Status::Stuck => {
+            if let Some(action) = app.stuck_on(agent) {
+                lines.push((format!("! {}", action.goal), theme::YELLOW.into()));
+                let said = "Stuck, not done: it stopped after two tries, and said:";
+                lines.push((said.to_owned(), theme::DIM.into()));
+                let said = action.result.as_deref().unwrap_or_default().lines();
+                let said = said.filter(|line| !line.trim().is_empty()).take(3);
+                lines.extend(said.map(|line| (line.to_owned(), theme::TEXT.into())));
+            }
+        }
         Status::Failed => lines.push(("Ended with an error.".to_owned(), theme::RED.into())),
+        Status::Quota => {
+            let why = agent.quota.map_or("the quota", |quota| quota.words());
+            lines.push((format!("Waits for {why}."), theme::YELLOW.into()));
+            let said = "It did not fail: nothing is asked of you.";
+            lines.push((said.to_owned(), theme::DIM.into()));
+        }
         Status::Gone => {
             lines.push(("Its process ended.".to_owned(), theme::DIM.into()));
             lines.extend(whereabouts(agent).map(|said| (said, theme::DIM.into())));
@@ -271,6 +301,30 @@ pub(super) fn left_by(app: &App, agent: &UiAgent) -> Option<String> {
     })
 }
 
+/// For a mission nobody leads and a session on its own, who started it and how it
+/// gets a lead: nothing links its card in the tree, and this says that it is so on
+/// purpose. Nothing for a lead, nor under one.
+pub(super) fn without_a_lead(app: &App, agent: &UiAgent) -> Option<(String, String)> {
+    let apart = agent.place != Place::Lead
+        && app.left_by(agent).is_none()
+        && crate::tree::parent_of(app, agent).is_none();
+    if !apart {
+        return None;
+    }
+    let first = app
+        .mission_shown(agent)
+        .and_then(|card| card.actions.first());
+    let by = match first.map(|action| &action.by) {
+        Some(asker) => match &asker.name {
+            Some(name) if asker.session.is_some() => format!("by {name}"),
+            _ => "by you".to_owned(),
+        },
+        None if agent.launch.is_some() => "from volee".to_owned(),
+        None => "outside volee".to_owned(),
+    };
+    Some((by, "none · L gives it one".to_owned()))
+}
+
 /// How a line of it is written.
 type Said = (String, Color);
 
@@ -302,6 +356,8 @@ fn facts(app: &App, agent: &UiAgent, width: usize) -> Vec<Said> {
     let letter = agent.letter.as_ref();
     let left = left_by(app, agent).unwrap_or_default();
     let changes = u16::try_from(width.saturating_sub(FACT)).unwrap_or(u16::MAX);
+    let weight = weight_facts(app, agent);
+    let started = without_a_lead(app, agent).unwrap_or_default();
     let facts = [
         ("repo", place_of(agent), text),
         (
@@ -310,6 +366,16 @@ fn facts(app: &App, agent: &UiAgent, width: usize) -> Vec<Said> {
             text,
         ),
         ("changes", app.changes_of(agent, changes), text),
+        // Whether its finished work is what its check passed on (ADR 0079).
+        (
+            "proof",
+            (agent.proof.as_ref()).map_or_else(String::new, |proof| proof.short().to_owned()),
+            match agent.proof.as_ref().map(|proof| proof.key.as_str()) {
+                Some("tested") => theme::GREEN.into(),
+                Some("failed") => theme::RED.into(),
+                _ => theme::PEACH.into(),
+            },
+        ),
         ("mission", app.mission_named(agent).to_owned(), text),
         (
             "left by",
@@ -317,8 +383,14 @@ fn facts(app: &App, agent: &UiAgent, width: usize) -> Vec<Said> {
             text,
         ),
         ("role", role_line(app, agent), text),
+        ("started", started.0, text),
+        ("lead", started.1, text),
         ("model", agent.model.clone().unwrap_or_default(), text),
-        ("ctx", percent(agent), text),
+        ("ctx", context_line(agent), text),
+        (weight[0].0, weight[0].1.clone(), text),
+        (weight[1].0, weight[1].1.clone(), text),
+        (weight[2].0, weight[2].1.clone(), text),
+        (weight[3].0, weight[3].1.clone(), text),
         ("where", place, text),
         (
             "told",
@@ -362,11 +434,15 @@ fn asks(app: &App, agent: &UiAgent, status: Status) -> Vec<Said> {
     let mut lines = Vec::new();
     if status.waits_for_you()
         || status.is_to_read()
+        || status == Status::Stuck
         || status == Status::AsksAbove
         || app.decision(&agent.session_id).is_some()
         || app.may_set_aside(agent).is_some()
     {
         lines = about(app, agent);
+    } else if let Some(line) = crate::fresh::line(app, agent) {
+        // At rest too: it is where a heavy lead stands (ADR 0080).
+        lines.push((line, theme::DIM.into()));
     }
     if let Some(card) = app.opinion_of(agent) {
         let about = card.about.as_deref().unwrap_or("your opinion");

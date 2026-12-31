@@ -21,7 +21,7 @@ use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot};
 use volee_store::{JournalEntry, NewJournalEntry};
 
 use crate::actions::{Actions, By, Made, MissionWorker};
-use crate::agents_view::Agents;
+use crate::agents_view::{About, Agents};
 use crate::delegation::{self, Caller};
 use crate::error::DaemonError;
 use crate::questions::CARD_PREFIX;
@@ -78,19 +78,26 @@ fn one_of(view: AgentsView, session: &str) -> Result<AgentCard, DaemonError> {
         .ok_or_else(|| DaemonError::NotFound("this agent is gone".to_owned()))
 }
 
-/// The same, once git was read for every state listed before the call: the person
+/// The same, once git was read there for every state listed before the call: the person
 /// acts on the state they see, and nothing is done to an agent that went back to
 /// work. Refused when git does not answer in time.
 async fn agent_now(shared: &Arc<Shared>, session: &str) -> Result<AgentCard, DaemonError> {
-    let agent = one_of(services(shared)?.agents.settled().await?, session)?;
+    let about = About::Agent(session.to_owned());
+    let agent = one_of(services(shared)?.agents.settled(&about).await?, session)?;
     // Read, and git gave up on it: what its work is now is not known.
     match &agent.git_error {
-        Some(why) => Err(DaemonError::Unavailable(format!(
-            "git could not read {}: {why}. Try again",
-            agent.cwd.display()
-        ))),
+        Some(why) => Err(DaemonError::Unavailable(unread(&agent, why))),
         None => Ok(agent),
     }
+}
+
+/// What is said of an act on an agent git could not read: in the folder where it could
+/// not, that of a worker of its mission maybe.
+pub(crate) fn unread(agent: &AgentCard, why: &str) -> String {
+    let silence = agent.git_silence.as_ref();
+    let folder = silence.and_then(|silence| silence.folder.as_ref());
+    let folder = folder.unwrap_or(&agent.cwd).display();
+    format!("git could not read {folder}: {why}. Try again")
 }
 
 pub(crate) fn acted(ok: bool, message: impl Into<String>) -> Acted {
@@ -172,7 +179,8 @@ fn settled(
 }
 
 /// The same, for an act that the state of an agent allows or refuses: first waits
-/// until the snapshot knows every state listed before the call.
+/// until the snapshot knows every state listed before the call, and what git says of
+/// what the act is `about`.
 ///
 /// # Errors
 ///
@@ -181,9 +189,10 @@ pub(crate) async fn caller_now(
     shared: &Arc<Shared>,
     peer: Option<u32>,
     says: Option<String>,
+    about: &About,
 ) -> Result<(Caller, Arc<Snapshot>), DaemonError> {
     if let Some(ui) = shared.ui.get() {
-        ui.caught_up().await?;
+        ui.caught_up(about).await?;
     }
     Ok(caller_of(shared, peer, says).await)
 }
@@ -529,7 +538,15 @@ fn build_view(services: &Services, agent: &AgentCard) -> WorkView {
     let held = services.actions.as_ref().zip(target.as_ref());
     let held = held.is_some_and(|(actions, target)| actions.held(target).is_some());
     let projects = services.projects.as_deref();
-    let work = crate::work::build(agent, &crew, projects, tip.as_deref());
+    let mut work = crate::work::build(agent, &crew, projects, tip.as_deref());
+    // While it is there to be read: the reason is of now, not of the Journal.
+    if agent.finished_work
+        && agent.git_error.is_none()
+        && let Some((actions, tip)) = services.actions.as_ref().zip(tip.as_deref())
+        && let Some(why) = actions.why_not_merged(&agent.session_id, tip)
+    {
+        work.open_points.insert(0, why.left_open());
+    }
     let risk = services
         .assessments
         .as_ref()
@@ -561,6 +578,11 @@ fn build_view(services: &Services, agent: &AgentCard) -> WorkView {
         (_, "failed") => "tests failed".to_owned(),
         _ => "tests ran, outcome unknown".to_owned(),
     };
+    let proof = (services.actions.as_ref())
+        .zip(target.as_ref())
+        .zip(tip.as_deref())
+        .and_then(|((actions, target), tip)| actions.proof(target, tip, &agent.session_id))
+        .map(|said| said.view());
     WorkView {
         session_id: agent.session_id.clone(),
         branch: work.diff.branch.clone(),
@@ -594,6 +616,7 @@ fn build_view(services: &Services, agent: &AgentCard) -> WorkView {
             })
             .collect(),
         tests,
+        proof,
         risk,
         review: review_view(services, target.as_ref(), None),
         pull_request: agent
@@ -602,7 +625,7 @@ fn build_view(services: &Services, agent: &AgentCard) -> WorkView {
             .and_then(|git| git.pull_request.as_ref())
             .map(|pr| pr.number),
         diff_error: work.diff.error,
-        mergeable: agent.finished_work && !held,
+        mergeable: agent.finished_work && agent.git_error.is_none() && !held,
     }
 }
 
@@ -801,7 +824,7 @@ pub(crate) async fn merge(
         let by = lead
             .as_ref()
             .map_or(By::Person, |(_, name)| By::Lead(name));
-        let done = actions.merge(&agent, by, params.dry_run);
+        let done = actions.merge(&agent, by, &params.tip, params.dry_run);
         if lead.is_some() && !done.ok {
             return acted(false, format!("{}. {MERGE_KEY}", done.message));
         }
@@ -941,6 +964,35 @@ pub(crate) async fn fix(
         acted(done.ok, done.message)
     })
     .await
+}
+
+/// Adds the text of its role to the notice that waits for a session (ADR
+/// 0078). Only the person does it, by naming a session: an agent that calls
+/// is refused, and nothing is sent, the words go with the session's next hook.
+pub(crate) async fn instruct_role(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    params: volee_proto::notice::InstructParams,
+) -> Result<Acted, DaemonError> {
+    let (caller, _) = caller_of(shared, peer, None).await;
+    if caller != Caller::Person {
+        let why = "only the person gives a session the text of its role";
+        return Err(DaemonError::InvalidParams(why.to_owned()));
+    }
+    let path = services(shared)?
+        .notices_file
+        .ok_or_else(|| DaemonError::Unavailable("this daemon keeps no notices".to_owned()))?;
+    let added = crate::notices::instruct(&path, &params.session_id, &params.text, now_ms());
+    Ok(match added {
+        Ok(()) => Acted {
+            ok: true,
+            message: "the text of its role goes with its next turn, once".to_owned(),
+        },
+        Err(why) => Acted {
+            ok: false,
+            message: why,
+        },
+    })
 }
 
 /// `roles.tell`: the person asks for the notice of a role now. The session
@@ -1293,12 +1345,10 @@ pub(crate) fn inside_dir(path: &Path, dir: &Path) -> bool {
 }
 
 /// What `git` says in `repo`: its exit code and its output. `None` when it did
-/// not answer in time (a network mount that is gone), which proves nothing.
+/// not answer in time (a network mount that is gone), which proves nothing. Only for what
+/// reads: it ends with volee where the thread is on its [`volee_git::Leash`].
 pub(crate) fn ask_git(repo: &Path, args: &[&str]) -> Option<(Option<i32>, String)> {
-    let mut command = std::process::Command::new("git");
-    command.arg("-C").arg(repo).args(args);
-    let said = volee_mux::exec::answer(command, "", volee_git::GitCli::DEFAULT_TIMEOUT).ok()?;
-    Some((said.code, said.out.trim().to_owned()))
+    volee_git::ask(repo, args).ok()
 }
 
 /// Whether `tip` is already part of `base`: an empty branch, a fast-forward
@@ -1789,7 +1839,8 @@ async fn may_tidy_after(
                 .to_owned(),
         ));
     }
-    let (caller, snapshot) = caller_now(shared, peer, asked.by.clone()).await?;
+    let about = About::Folder(asked.repo.clone());
+    let (caller, snapshot) = caller_now(shared, peer, asked.by.clone(), &about).await?;
     let store = crate::ui::launch_store(shared)?;
     let launches = blocking(move || store.open()).await?;
     let launches = launches.map_err(DaemonError::Unavailable)?;
@@ -1847,7 +1898,8 @@ pub(crate) async fn tidy(
         }
         None
     } else {
-        let (caller, snapshot) = caller_now(shared, peer, params.by.clone()).await?;
+        let about = About::Folder(params.repo.clone());
+        let (caller, snapshot) = caller_now(shared, peer, params.by.clone(), &about).await?;
         let lead = match delegation::acting_lead(&snapshot, &caller, TIDIES) {
             Ok(lead) => lead.map(|lead| (lead.session_id.clone(), display_name(lead))),
             Err(why) => return Ok(acted(false, &why)),

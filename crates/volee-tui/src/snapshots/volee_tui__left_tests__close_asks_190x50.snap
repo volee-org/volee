@@ -2,40 +2,40 @@
 source: crates/volee-tui/src/left_tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 to read                                                                                                                                                  2 at work · 2 missions
+ VOLEE   ✓ 1 finished                                                                                                                                                 2 at work · 2 missions
  ◇ 2 without a role · L links them
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 2  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                             ╭─ ◆ lead-shop ────────────────────────────── ○ idle · 41 min ─╮                                             ┃
-│   ◆ lead-shop                ○ │┃                                             │ missions 2  workers 3                                        │                                             ┃
-│                                │┃                                             │ shop                                                         │                                             ┃
-│ ▾ MISSIONS ─────────────────── │┃                                             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                             ┃
-│   ◆ auth-refactor            ● │┃                                             │ Opus 5.5                                                     │                                             ┃
-│   ◆ checkout                 ○ │┃                                             ╰──────────────────────────────────────────────────────────────╯                                             ┃
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 2  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead-shop ═════════════════════════ ○ idle · 41 min ═╗                                             ┃
+│   ◆ lead-shop                ○ │┃                                             ║ missions 2  workers 3                                        ║                                             ┃
+│                                │┃                                             ║ shop                                                         ║                                             ┃
+│ ▾ MISSIONS ─────────────────── │┃                                             ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                             ┃
+│   ▣ auth-refactor            ● │┃                                             ║ Opus 5.5                                                     ║                                             ┃
+│   ▣ checkout                 ○ │┃                                             ╚══════════════════════════════════════════════════════════════╝                                             ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │ ▾ ON THEIR OWN ─────────────── │┃                                                                             ┃                                                                            ┃
 │   ● nightly-deps             ● │┃                                                                             ┃                                                                            ┃
 │   ○ try-ratatui              ○ │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
 │                                │┃                                                                             ┃                                                                            ┃
-│                                │┃                                       ╭─ ◆ auth-refactor ──── ● working ─╮  ┃  ╭─ ◆ checkout ─── ○ idle · 12 min ─╮   ┏━ api-orders ━ ○ idle · 12 min ━┓ ┃
+│                                │┃                                       ┌─ ▣ auth-refactor ──── ● working ─┐  ┃  ┌─ ▣ MISSION checkout ──── ○ idle ─┐   ┏━ api-orders ━ ○ idle · 12 min ━┓ ┃
 │                                │┃                                       │ shop-api                         │┈┈┃┈┈│ Sell more than one thing per     │┈•┈┃ +212 −18 ↑3                    ┃ ┃
 │                                │┃            ╔═ close mission checkout? ════════════════════════════════════════════════════════════════════╗       │ ┊ ┃ Builds the orders API behind   ┃ ┃
 │                                │┃            ║                                                                                              ║       │ ┊ ┃ the cart                       ┃ ┃
 │                                │┃            ║  Would stop: checkout, api-orders, web-checkout, docs-api.                                   ║web    │ ┊ ┃ feat/orders                    ┃ ┃
 │                                │┃            ║  Kept the worktree of docs-api (branch docs/orders): uncommitted changes.                    ║       │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
 │                                │┃            ║  api-orders: no proof that its work landed: no merged pull request holds it.                 ║       │ ┊ ┃ Opus 5.5                       ┃ ┃
-│                                │┃            ║  ▸ remove its worktree: taken over (deduced) by feat/cart                                    ║───────╯ ┊ ┗━ + zoom · o detail · ↵ open ━━━┛ ┃
+│                                │┃            ║  ▸ remove its worktree: taken over (deduced) by feat/cart                                    ║───────┘ ┊ ┗━ + zoom · o detail · ↵ open ━━━┛ ┃
 │                                │┃            ║  web-checkout: no proof that its work landed: no merged pull request holds it.               ║         ┊                                    ┃
-│                                │┃            ║    stays, under checkout                                                                     ║         ┊                                    ┃
+│                                │┃            ║    stays, in Worktrees, left by checkout                                                     ║         ┊                                    ┃
 │                                │┃            ║                                                                                              ║         ┊                                    ┃
 │                                │┃            ║  The mission is marked closed, with today's date and this line:                              ║         ┊ ╭─ docs-api ──────── ✓ finished ─╮ ┃
-│                                │┃    ╭─ night║  │ Sell more than one thing▏                                                                 ║         •┈│ +40 −0 ↑1                      │ ┃
-│                                │┃    │ deps  ║  No other branch is deleted. A worker that stays is listed under this mission.               ║         ┊ │ Documents the orders endpoints │ ┃
-│                                │┃    │ ctx ▰▰║                                                                                              ║         ┊ │ docs/orders                    │ ┃
-│                                │┃    │ Opus 5║  ↑↓ tab what becomes of each   ↵ close   ^u clear   esc cancel                               ║         ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
-│                                │┃    ╰───────║                                                                                              ║         ┊ │ Haiku 4.5                      │ ┃
-│                                │┃            ╚══════════════════════════════════════════════════════════════════════════════════════════════╝         ┊ ╰────────────────────────────────╯ ┃
-│                                │┃                                                                                                                     ┊                                    ┃
+│                                │┃            ║  │ Sell more than one thing▏                                                                 ║         •┈│ +40 −0 ↑1                      │ ┃
+│                                │┃    On their║  No other branch is deleted. A worker that stays is in Worktrees, left by this mission.      ║         ┊ │ Documents the orders endpoints │ ┃
+│                                │┃    ╭╌ night║                                                                                              ║         ┊ │ docs/orders                    │ ┃
+│                                │┃    ╎ deps  ║  ↑↓ tab what becomes of each   ↵ close   ^u clear   esc cancel                               ║         ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
+│                                │┃    ╎ ctx ▰▰║                                                                                              ║         ┊ │ Haiku 4.5                      │ ┃
+│                                │┃    ╎ Opus 5╚══════════════════════════════════════════════════════════════════════════════════════════════╝         ┊ ╰────────────────────────────────╯ ┃
+│                                │┃    ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯   ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯                                          ┊                                    ┃
 ╰─ ? keys ───────────────────────╯┃                                                                                                                     ┊                                    ┃
 ╭─ api-orders ───────────────────╮┃                                                                                                                     ┊                                    ┃
 │ ○ idle · 12 min                │┃                                                                                                                     ┊                                    ┃

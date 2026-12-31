@@ -69,9 +69,20 @@ impl Session {
         kept: &Kept,
         letter: &dyn Fn(&str) -> Option<Letter>,
     ) -> (Option<WaitsForPerson>, Vec<Lapsed>) {
+        let lapsed = self.marks(&mut agents, kept, letter);
+        (agents.swap_remove(0).waits_for_person, lapsed)
+    }
+
+    /// Marks `agents` as the daemon does, and gives the questions whose hold ended.
+    fn marks(
+        &self,
+        agents: &mut [UiAgent],
+        kept: &Kept,
+        letter: &dyn Fn(&str) -> Option<Letter>,
+    ) -> Vec<Lapsed> {
         let digest = Arc::new(self.digest.clone());
-        let lapsed = mark(
-            &mut agents,
+        mark(
+            agents,
             &Scene {
                 decisions: &[],
                 settled: &[],
@@ -87,8 +98,7 @@ impl Session {
                 asked: &|_| self.asked,
                 now: 1_000_000,
             },
-        );
-        (agents.swap_remove(0).waits_for_person, lapsed)
+        )
     }
 
     fn why(&self) -> Option<String> {
@@ -177,6 +187,59 @@ fn after_a_report_only_its_last_message_counts() {
         other.prompt(&notice).says("All merged.");
         assert_eq!(other.why(), None, "{notice}");
     }
+}
+
+/// The transcript says when the turn was cut, the hooks that the person spoke in it.
+#[test]
+fn an_agent_cut_after_what_the_person_said_is_shown_until_it_goes_on() {
+    const NOW: i64 = 1_000_000;
+    let shown = |session: &Session, cut: i64, state: AgentState, kept: &Kept| {
+        let mut agent = Session::agent(state);
+        agent.interrupted = Some(cut);
+        let mut agents = vec![agent];
+        let digest = Arc::new(session.digest.clone());
+        let scene = Scene {
+            decisions: &[],
+            settled: &[],
+            kept,
+            missions: &[],
+            closed: &|_| false,
+            digest: &|_| Arc::clone(&digest),
+            started: &|_| None,
+            letter: &|_| None,
+            asked: &|_| None,
+            now: NOW,
+        };
+        mark(&mut agents, &scene);
+        assert_eq!(agents[0].waits_for_person, None, "it calls with no sound");
+        agents[0].interrupted
+    };
+    let cut = NOW - 2 * CUT_MS;
+    let none = Kept::default();
+    let mut session = Session::default();
+    session
+        .prompt("Your task: the orders.")
+        .says("Sorted.")
+        .prompt("and the refunds?");
+    assert_eq!(shown(&session, cut, AgentState::Idle, &none), Some(cut));
+    // They may still be writing what comes next.
+    assert_eq!(shown(&session, NOW - 1000, AgentState::Idle, &none), None);
+    // It goes on.
+    assert_eq!(shown(&session, cut, AgentState::Working, &none), None);
+    // They set it aside.
+    let mut kept = Kept::default();
+    kept.aside.insert("s".to_owned(), cut);
+    assert_eq!(shown(&session, cut, AgentState::Idle, &kept), None);
+    session.says("Sorted too.");
+    assert_eq!(shown(&session, cut, AgentState::Idle, &none), None);
+    // What they cut was for another agent.
+    session.prompt(&from_agent("The pages are done."));
+    assert_eq!(shown(&session, cut, AgentState::Idle, &none), None);
+    // They had chosen an answer in it.
+    session
+        .asks()
+        .hook("PostToolUse", &json!({"tool_name": "AskUserQuestion"}));
+    assert_eq!(shown(&session, cut, AgentState::Idle, &none), Some(cut));
 }
 
 #[test]
@@ -557,15 +620,49 @@ fn a_question_nothing_holds_is_kept_while_nobody_answered() {
 }
 
 #[test]
-fn what_is_kept_survives_a_restart_and_is_forgotten_in_the_end() {
+fn what_is_kept_survives_a_restart_whatever_the_age_of_the_wait() {
     let store = Store::open_in_memory().unwrap();
     assert_eq!(Kept::read(&store), Kept::default());
     let mut kept = Kept::default();
+    // The age of a wait is not the age of its mark: all of these are of waits
+    // that began long ago, and each still hides or protects what is shown.
     kept.aside.insert("old".to_owned(), 1);
-    kept.aside.insert("s".to_owned(), KEPT_MS);
-    kept.write(&store, KEPT_MS + 10).unwrap();
-    let read = Kept::read(&store);
-    assert_eq!(read.aside.keys().collect::<Vec<_>>(), ["s"]);
+    kept.doubts.insert("lost".to_owned(), 1);
+    kept.back.insert("back".to_owned(), 1);
+    let said = Declared {
+        at: 1,
+        why: "your review".to_owned(),
+    };
+    kept.declared.insert("said".to_owned(), said);
+    kept.clone().write(&store, KEPT_MS + 10).unwrap();
+    assert_eq!(Kept::read(&store), kept);
+}
+
+#[test]
+fn a_mark_is_forgotten_only_once_its_agent_left_long_ago() {
+    let now = 2 * KEPT_MS;
+    let mut kept = Kept::default();
+    for session in ["shown", "gone", "left-lately"] {
+        let since = if session == "left-lately" { now - 1 } else { 1 };
+        kept.aside.insert(session.to_owned(), since);
+        kept.doubts.insert(session.to_owned(), since);
+        kept.back.insert(session.to_owned(), since);
+        let said = Declared {
+            at: since,
+            why: "your review".to_owned(),
+        };
+        kept.declared.insert(session.to_owned(), said);
+    }
+    let shown = HashSet::from(["shown"]);
+    assert!(kept.forget_gone(&shown, now));
+    let left = |kept: &BTreeMap<String, i64>| kept.keys().cloned().collect::<Vec<_>>();
+    assert_eq!(left(&kept.aside), ["left-lately", "shown"]);
+    assert_eq!(left(&kept.doubts), ["left-lately", "shown"]);
+    // What the person brought back and what an agent said never go this way.
+    assert_eq!(kept.back.len(), 3);
+    assert_eq!(kept.declared.len(), 3);
+    // Once is enough.
+    assert!(!kept.forget_gone(&shown, now));
 }
 
 #[test]
@@ -798,10 +895,12 @@ fn a_question_held_for_a_session_that_ended_is_let_go() {
             repo: None,
             git: None,
             git_error: None,
+            git_silence: None,
             hooks: volee_proto::methods::HookFacts::default(),
             finished_work: false,
             waits_for_person: None,
             asks_above: None,
+            interrupted: None,
         };
         AgentsView {
             updated_at: Some(volee_core::time::Timestamp::from_millis(20_000)),
@@ -1137,4 +1236,33 @@ fn a_refused_close_said_again_is_no_wait_of_who_says_it() {
             assert!(found.is_none(), "{text}\n{:?}", found.map(|f| f.sentence));
         }
     }
+}
+
+/// A guessed wait volee set aside by itself is hidden like any other, and the
+/// agent keeps the mark of it while it still seems to wait for that (ADR 0079,
+/// 5.13): what the person set aside themselves leaves none.
+#[test]
+fn a_wait_volee_forgot_by_itself_is_hidden_and_marked() {
+    let mut session = Session::default();
+    session.prompt(PERSON).says(WAITS);
+    let since = session.digest.waits.as_ref().unwrap().at;
+    let marked = |session: &Session, kept: &Kept| {
+        let mut agents = vec![Session::agent(AgentState::Idle)];
+        session.marks(&mut agents, kept, &|_| None);
+        (agents[0].waits_for_person.is_some(), agents[0].forgotten)
+    };
+    let mut kept = Kept::default();
+    kept.aside.insert("s".to_owned(), since);
+    kept.forgot.insert("s".to_owned(), since);
+    assert_eq!(marked(&session, &kept), (false, Some(since)));
+    // The person set it aside themselves.
+    kept.forgot.clear();
+    assert_eq!(marked(&session, &kept), (false, None));
+    // It says something else: another wait, shown, and the old mark is gone.
+    kept.forgot.insert("s".to_owned(), since);
+    session.prompt("and the docs?").says(WAITS);
+    assert_eq!(marked(&session, &kept), (true, None));
+    // It went on and waits for nothing.
+    session.prompt("go on").says("Done, the docs are written.");
+    assert_eq!(marked(&session, &kept), (false, None));
 }

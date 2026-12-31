@@ -10,6 +10,7 @@ use volee_proto::ui::{Drone, DroneSource, UiAgent};
 
 use super::cards::coat::coat;
 use super::cards::face::{counts, doing, plain, purpose, question};
+use super::cards::role::Role;
 use super::cards::{Out, edges, subagent_mark};
 use super::panel::left_by;
 use super::{Frame, age, boxed, color, fit, glyph, nobody, percent, place_of, put, since};
@@ -290,8 +291,8 @@ impl Columns {
 struct Name<'a> {
     guide: &'a str,
     mark: &'static str,
-    /// It is a lead or a mission, as on its card.
-    leads: bool,
+    /// The sign of a lead or of a mission, as on its card.
+    leads: Option<&'static str>,
     label: String,
     style: Style,
     hides: Vec<(String, Style)>,
@@ -318,7 +319,7 @@ impl<'a> Name<'a> {
                 return Some(Self {
                     guide,
                     mark: leaf,
-                    leads: false,
+                    leads: None,
                     label: plain(&launched::name(drone)),
                     style,
                     hides: Vec::new(),
@@ -337,7 +338,7 @@ impl<'a> Name<'a> {
         Some(Self {
             guide,
             mark: mark(item).unwrap_or(leaf),
-            leads: app.leads(agent),
+            leads: Role::of(app, agent).sign(),
             label: app.title(agent),
             style,
             hides: hides(app, item),
@@ -366,7 +367,7 @@ impl<'a> Name<'a> {
     }
 
     fn sign(&self) -> usize {
-        if self.leads { 2 } else { 0 }
+        if self.leads.is_some() { 2 } else { 0 }
     }
 
     /// The columns of all of it.
@@ -422,8 +423,8 @@ impl<'a> Name<'a> {
             fg(theme::MAUVE)
         };
         at = put(buffer, at, y, 2.min(end.saturating_sub(at)), self.mark, hue);
-        if sign > 0 {
-            at = put(buffer, at, y, 2, "◆ ", self.style);
+        if let Some(what) = self.leads.filter(|_| sign > 0) {
+            at = put(buffer, at, y, 2, &format!("{what} "), self.style);
         }
         let label = if self.run {
             fit(&self.label, left)
@@ -513,20 +514,12 @@ fn hides(app: &App, item: &Item) -> Vec<(String, Style)> {
 }
 
 /// The words of a row that is no agent.
-fn heading(app: &App, id: &str) -> &'static str {
+fn heading(id: &str) -> &'static str {
     if let Some(section) = rows::heads(id) {
         return section.title();
     }
-    let closed = app.closed_missions();
-    let lead = |m: &crate::app::ClosedMission<'_>| matches!(m.from, crate::app::Left::Lead(_));
-    let with_agents = || closed.iter().filter(|m| !m.agents.is_empty());
-    if with_agents().all(lead) {
-        "FORMER LEADS"
-    } else if with_agents().any(lead) {
-        "CLOSED MISSIONS, FORMER LEADS"
-    } else {
-        "CLOSED MISSIONS"
-    }
+    // Nothing of a closed mission is listed: History has them (ADR 0082).
+    "FORMER LEADS"
 }
 
 /// What a folded heading says of what it hides: it has the whole line. The mark of
@@ -655,7 +648,7 @@ fn row(
         let x = put(buffer, folds, y, end - folds, sign, fg(theme::MAUVE));
         let words = fold_words(item);
         let room = (end - x).saturating_sub(size(&words));
-        let x = put(buffer, x, y, room, heading(app, &item.id), style);
+        let x = put(buffer, x, y, room, heading(&item.id), style);
         let style = if item.waiting > 0 {
             bold(app.pulse(theme::RED.into(), 1_000))
         } else if item.opinions > 0 {

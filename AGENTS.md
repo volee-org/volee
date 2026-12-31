@@ -14,8 +14,11 @@ actions (merge, fix request, editor). Rules and configuration are Lua. The
 daemon never starts an agent, holds a terminal or types into one; the client
 starts one only when the person, or a lead they started, asks (ADR 0015), and
 resumes one that was cut only when the person asks (ADR 0052). The daemon
-starts one again itself in two cases: a report or a message for a stopped one
-(ADRs 0030, 0051), and a change of its settings that was asked (ADR 0067). The
+starts one itself in three cases: a report or a message for a stopped one
+(ADRs 0030, 0051), a change of its settings that was asked (ADR 0067), and a fresh
+conversation for a lead that has grown heavy, at rest and in the background, when the
+person chose that volee looks after it, and until a trial has passed only on their yes
+(ADR 0080). The
 one exception to typing and reading screens is the live view (ADR 0017).
 Read [docs/src/architecture/overview.md](docs/src/architecture/overview.md)
 before changing anything structural, and the decisions in
@@ -28,7 +31,7 @@ before changing anything structural, and the decisions in
 | `crates/volee-daemon` | The daemon: hook server, agents view, held decisions, rules host, review, actions (`actions/`), the work screen (`work/`), the socket |
 | `crates/volee-rules` | The sandboxed Lua engine (mlua), typed `Change` and `FinishedFacts`. Depends on no other volee crate. |
 | `crates/volee-config` | `config.lua`, and `repos.json`, the repository list volee owns |
-| `crates/volee-setup` | Read-only detection of the machine for the guided start (`setup --detect`): the AIs by their marks and history (ADR 0023), and `agents/`: the hooks of each agent's settings, one module per agent (ADR 0022) |
+| `crates/volee-setup` | Read-only detection of the machine for the guided start (`setup --detect`): the AIs by their marks and history (ADR 0023), and `agents/`: the hooks of each agent's settings, one module per agent (ADR 0022); and `reads`: what the session of the guided start may do without the person, the rule of its hook (ADR 0081, proposed) |
 | `crates/volee-prepare` | What prepares a new worktree (ADR 0053): the guess from the lock files, what the person's yes binds, one bounded command and its group, what is free and what folders weigh |
 | `crates/volee-sound` | The sound played when an agent needs the person: settings (`config.lua` over `sound.json`), system sounds, the player (ADR 0032) |
 | `crates/volee-store` | SQLite: hook events, journal, comments, reviews, records, caches |
@@ -84,8 +87,13 @@ installs nothing, says what is missing, and runs no test.
 - Keep functions pure where you can and push IO to the edges; the domain is
   tested without IO.
 - Never parse Claude Code internal files (`~/.claude/jobs`, `~/.claude/sessions`).
-  Use hooks, `claude agents --json` and documented commands (ADR 0003). Two
-  exceptions. The guided start's detection reads the *names* of the folders of
+  Use hooks, `claude agents --json` and documented commands (ADR 0003). Three
+  exceptions. Before a change of settings that runs `claude rm`, the daemon counts the
+  entries of the temporary folder of that session (`$CLAUDE_JOB_DIR/tmp`), in
+  `crates/volee-daemon/src/tune/temporary.rs` only: the path comes only from the
+  variable Claude Code gives the session's hook, no name and no content is read, shown,
+  logged or stored, nothing is written there, and a folder it cannot know or count is
+  taken as not empty (ADR 0067). The guided start's detection reads the *names* of the folders of
   `~/.claude/projects` (never their content) to find the places Claude Code
   worked in, in `crates/volee-setup/src/ais.rs` only (ADR 0023). Transcripts
   are read only by
@@ -94,11 +102,21 @@ installs nothing, says what is missing, and runs no test.
 - Observe, never own: the daemon never starts an agent, holds a terminal or
   types into one. Only the client starts one, when the person or a lead they
   started asks, and it types nothing into a session once it runs (ADR 0015). It ends one only when the
-  person confirms it, by a signal or `claude stop`, never by typing (ADR 0020).
+  person confirms it, by a signal or `claude stop`, never by typing (ADR 0020), or, where
+  they chose that volee closes finished missions (`close_finished` set apart to
+  `look_after`), when such a mission is closed: only its own agents at rest, never a lead,
+  by the same means, and nobody when one does not fit (ADR 0079, 5.14).
   One narrow exception (ADR 0067): to change the settings of an agent, the daemon stops
   it at rest and starts it again on its conversation. It serves one written request of
   the person, or of the lead above it for the model and the effort only, once, stops
   only when the start is ready, and puts the old settings back once when it fails.
+  A second one (ADR 0080): for a lead that has grown heavy, the daemon starts a
+  fresh conversation and stops the old one last. Only a lead that volee started, in the
+  background; only at rest, with no question waiting, nothing running with it, the person
+  not writing to it and its notes written since their last word; only while the person's
+  setting says that volee looks after it, or on their yes to the advice. Nothing is typed,
+  the old conversation is stopped with `claude stop` and never removed, one key goes back
+  to it, and when anything cannot be carried over it replaces nothing and says why.
   `claude rm` is never run on a session started with `-w`, and never with a force
   option. No agent changes a permission mode or "the lead answers". A
   proposed command is typed in a pane of its own, not run, without the
@@ -108,7 +126,13 @@ installs nothing, says what is missing, and runs no test.
   writes to one under it, in its own name (ADR 0051), a report to the agent above
   a worker or a coordinator, which may wake it or resume it (ADR 0030), and, to the
   agent of a mission, the next action that was asked of it or chosen, and one reminder
-  per action that ended without a result (ADR 0061). A held question is answered by the person, or by the
+  per action that ended without a result (ADR 0061), and, to a lead that has grown heavy, one
+  request for its notes before a fresh conversation: once, on the person's yes or late in
+  a rest when they chose that volee looks after it, only while its cache is warm, never
+  while they write to it or a question waits (ADR 0080), and, to an agent handed over to
+  another mission, one notice of what changed and of how its commits get there: once, at
+  its next step, never a wake; it says who asked for the hand over, and that volee wrote
+  it (ADR 0085). A held question is answered by the person, or by the
   lead above the agent that asks when they let it (ADR 0031): the daemon checks
   who calls. The
   terminal interface's live view is the exception (ADR 0017): while it is open,
@@ -142,10 +166,30 @@ installs nothing, says what is missing, and runs no test.
   link or a frame, call `draw::cards::coat`. What an agent wants from the person comes
   before its colour on the frame of its card, and is always also a word or a sign
   (ADR 0071). Red is only for who waits and for what failed.
+- The brief of each role is one Markdown file of `crates/volee-tui/src/launch/briefs`
+  (ADR 0078), under a ceiling in characters that a test keeps: who adds a line removes
+  another, or raises the ceiling in the open. "What always holds" is its last part. The
+  person's own instructions are read at a launch from the folder `instructions` beside
+  `config.lua` only, put first and never rewritten; volee writes none, reads none from a
+  repository, and sends nothing to a running agent when one changes.
+- A mission that nobody coordinates gets a coordinator only on a fact (a path two tasks
+  name, a task that names the action of another agent, or three agents), and only when
+  the person or the lead above says yes, or the person set that volee looks after it. The
+  client starts it; the daemon only turns the launch of the mission into its launch
+  (`mission.grow`), stops nobody, moves no branch, and `volee mission coordinate --back`
+  undoes it (ADR 0084).
 - A mission has one branch per repository (ADR 0050): the daemon makes
   `mission/<name>` and its worktree, and moves it forward only, when a worker
   of that mission delivers. A worker is ended by its coordinator only through
   `volee release`, once everything it did is proven to be there.
+- An agent that still holds commits its mission did not deliver goes to another mission
+  of the same repository only by `mission.hand_over`: one launch record rewritten in
+  place with a mark of what it was, no commit moved, nobody stopped, started or woken,
+  and `volee mission handover <agent> --back` undoes it. It follows the setting of ADR
+  0079: volee does it alone only where the person chose look after, and proposes it
+  otherwise (ADR 0085). In 0.32.0 it is only by the command: volee makes no hand over
+  advice and hands nobody over by itself, whatever the setting, until
+  `volee_proto::hand::ONLY_BY_THE_COMMAND` is lifted (ADR 0085).
 - The daemon runs commands in a new worktree only when the person agreed to
   exactly them (ADR 0053). Anything new that changes what runs goes in what the
   yes binds (`volee-prepare`). Never show, log or store the content of a settings

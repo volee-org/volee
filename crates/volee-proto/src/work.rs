@@ -58,8 +58,20 @@ pub struct Action {
     pub started_at: Option<i64>,
     /// Why its agent did not get it, or gives no sign of it. It is still to do,
     /// and nothing hands it over again by itself: somebody starts it again.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "in_words_of_now"
+    )]
     pub missed: Option<String>,
+    /// The [`Self::started_at`] of the launch that was said to have brought nobody:
+    /// it is said once, and so is that its agent came after all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lost_at: Option<i64>,
+    /// When [`Self::missed`] was noted, and who is above told, if somebody is: they have
+    /// had since then to go on. `None` until it is, a few seconds after the loss.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nobody_at: Option<i64>,
     /// Who said it is done.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub done_by: Option<Asker>,
@@ -88,6 +100,14 @@ pub struct Action {
     /// started only by the person or the lead above.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub release: bool,
+    /// Its agent said that it is stuck on it, after two failed tries: it is not
+    /// done, and [`Self::result`] is what that agent tried and saw.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stuck: bool,
+    /// A fresh agent takes it: none that was there before does. It takes over
+    /// what another one was stuck on.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fresh: bool,
 }
 
 /// Whether somebody asked for an action or an agent of the mission proposed it.
@@ -117,7 +137,9 @@ pub enum Step {
 /// Who asked, started or ended an action.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Asker {
-    /// The session of the agent; `None` for the person.
+    /// The session of the agent; `None` for the person. For an action volee
+    /// wrote itself it may be the word `volee`, which is no session:
+    /// nothing is ever sent to it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<String>,
     /// Its name.
@@ -125,11 +147,37 @@ pub struct Asker {
     pub name: Option<String>,
 }
 
+/// What [`Action::missed`] says when a new agent was asked for, and none came: only that
+/// it was not heard. It may wait on a question of its terminal.
+pub const NEVER_CAME: &str = "volee has not heard from the new agent. If its tab is open, it may \
+                              ask something there";
+
+/// How volee said [`NEVER_CAME`] before: a database of then still has it.
+const NEVER_CAME_BEFORE: &str = "it was launched, and never came";
+
+/// Reads [`Action::missed`]: one reason has one text, whoever wrote it.
+fn in_words_of_now<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<String>, D::Error> {
+    let missed = Option::<String>::deserialize(from)?;
+    let is_before = |why: &str| why == NEVER_CAME_BEFORE;
+    Ok(match missed {
+        Some(why) if is_before(&why) => Some(NEVER_CAME.to_owned()),
+        missed => missed,
+    })
+}
+
 impl Action {
     /// Whether it is on its way to its agent, which did not get it yet.
     #[must_use]
     pub fn on_its_way(&self) -> bool {
         self.state == Step::Next && self.agent.is_some() && self.missed.is_none()
+    }
+
+    /// Whether a hand over gave it to its agent, at rest and without waking
+    /// it (ADR 0085), and nothing was heard of it since.
+    #[must_use]
+    pub fn given_at_rest(&self) -> bool {
+        let handed = (self.key.as_deref()).is_some_and(|key| key.starts_with(crate::hand::KEY));
+        handed && self.state == Step::Doing && self.reminded_at.is_none()
     }
 
     /// The launch of the agent it waits for, while it is not on its way.
@@ -143,6 +191,17 @@ impl Action {
     pub fn people(&mut self) -> impl Iterator<Item = &mut Asker> {
         let later = [&mut self.started_by, &mut self.done_by];
         std::iter::once(&mut self.by).chain(later.into_iter().flatten())
+    }
+
+    /// Why nobody has it, though an agent was asked for it, when that is sure: somebody
+    /// has to give it again. `None` while an agent may have it, or still come.
+    #[must_use]
+    pub fn nobody_has_it(&self) -> Option<&str> {
+        let why = self.missed.as_deref();
+        why.filter(|why| {
+            // Its launch may be open still: the agent it names is the one that never came.
+            self.state == Step::Next && (self.agent.is_none() || *why == NEVER_CAME)
+        })
     }
 
     /// Whether its agent is on it, or about to be: not once that agent rested
@@ -247,16 +306,42 @@ pub fn frozen(actions: &[Action]) -> bool {
 
 /// What somebody asked for, or chose, and that nobody said to be done: closing
 /// the mission needs the person's word about it (ADR 0061). The release of a
-/// version that is out is over, whatever its agent said.
+/// version that is out is over, whatever its agent said. An action its agent was
+/// stuck on is one of them until somebody took it over ([`stuck_left`]).
 #[must_use]
 pub fn undone(actions: &[Action], released: bool) -> Vec<&Action> {
     let wanted = |a: &Action| match a.state {
-        Step::Done => false,
+        Step::Done => is_stuck_left(actions, a),
         Step::Doing => true,
         Step::Next => a.started_by.is_some() || a.origin == Origin::Asked && !a.release,
     };
     let of = |a: &&Action| wanted(a) && !(a.release && released);
     actions.iter().filter(of).collect()
+}
+
+/// Whether `action` is one its agent was stuck on (`volee done --stuck`) that
+/// nobody took over: the fresh action proposed for it was not done, or was
+/// stuck too. Who may say that an action is done (its agent, the one above it,
+/// the person) takes the mark away by saying so after all, with `volee done`:
+/// only a second `--stuck` is refused.
+fn is_stuck_left(actions: &[Action], action: &Action) -> bool {
+    if !action.stuck || action.state != Step::Done {
+        return false;
+    }
+    let key = format!("stuck-{}", action.id);
+    let took = |other: &Action| {
+        other.key.as_deref() == Some(&key) && other.state == Step::Done && !other.stuck
+    };
+    !actions.iter().any(took)
+}
+
+/// The actions an agent was stuck on that nobody took over: they are not done,
+/// whatever ended after them.
+#[must_use]
+pub fn stuck_left(actions: &[Action]) -> Vec<&Action> {
+    (actions.iter())
+        .filter(|action| is_stuck_left(actions, action))
+        .collect()
 }
 
 /// Those of [`undone`] that did not start. One in progress whose agent rests is
@@ -292,8 +377,9 @@ pub fn undone_line(action: &Action) -> String {
         action.by.spoken()
     };
     let what = match action.state {
+        Step::Done => "its agent was stuck on it and nobody took it over",
         Step::Doing => "no result given",
-        _ => "not started",
+        Step::Next => "not started",
     };
     let goal = &action.goal;
     format!("Action {}, asked by {by}, {what}: {goal}", action.id)
@@ -529,6 +615,10 @@ pub struct DoneParams {
     /// the caller's process, and believes that first.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by: Option<String>,
+    /// The agent is stuck on it after two failed tries: `result` is what it
+    /// tried and what it saw. The action is then marked stuck, not done.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stuck: bool,
 }
 
 /// One action of one mission.
@@ -747,6 +837,27 @@ pub struct NewAgent {
 mod tests {
     use super::*;
 
+    #[test]
+    fn nobody_has_an_action_whose_new_agent_never_came() {
+        let of = |agent: Option<&str>, missed: Option<&str>, state| {
+            let action = Action {
+                agent: agent.map(str::to_owned),
+                missed: missed.map(str::to_owned),
+                state,
+                ..Action::default()
+            };
+            action.nobody_has_it().map(str::to_owned)
+        };
+        let never = Some(NEVER_CAME.to_owned());
+        assert_eq!(of(None, Some(NEVER_CAME), Step::Next), never);
+        assert_eq!(of(Some("w"), Some(NEVER_CAME), Step::Next), never);
+        assert!(of(None, Some("its agent is gone"), Step::Next).is_some());
+        // That one may have it.
+        assert_eq!(of(Some("w"), Some("it may run"), Step::Next), None);
+        assert_eq!(of(None, None, Step::Next), None, "it only waits");
+        assert_eq!(of(None, Some(NEVER_CAME), Step::Done), None);
+    }
+
     fn action(id: u32, origin: Origin, state: Step) -> Action {
         Action {
             id,
@@ -754,6 +865,54 @@ mod tests {
             state,
             ..Action::default()
         }
+    }
+
+    #[test]
+    fn an_action_its_agent_was_stuck_on_is_not_done_until_it_is_taken_over() {
+        let stuck = |id| Action {
+            stuck: true,
+            ..action(id, Origin::Asked, Step::Done)
+        };
+        let ids = |actions: &[Action]| -> Vec<u32> {
+            undone(actions, false).iter().map(|a| a.id).collect()
+        };
+        // Whatever ended after it: it is still not done.
+        let later = vec![
+            action(1, Origin::Asked, Step::Done),
+            stuck(2),
+            action(3, Origin::Asked, Step::Done),
+        ];
+        assert_eq!(ids(&later), [2]);
+        let line = undone_line(&later[1]);
+        assert!(line.contains("its agent was stuck on it"), "{line}");
+        // The fresh action proposed for it, while nobody did it, changes nothing.
+        let take = |state| Action {
+            key: Some("stuck-2".to_owned()),
+            fresh: true,
+            ..action(4, Origin::Proposed, state)
+        };
+        let mut proposed = later.clone();
+        proposed.push(take(Step::Next));
+        assert_eq!(ids(&proposed), [2]);
+        // Started: both are owed.
+        let mut started = later.clone();
+        started.push(take(Step::Doing));
+        assert_eq!(ids(&started), [2, 4]);
+        // Done by the fresh agent: taken over.
+        let mut taken = later.clone();
+        taken.push(take(Step::Done));
+        assert_eq!(ids(&taken), Vec::<u32>::new());
+        // The fresh agent was stuck too: neither is done.
+        let mut again = later.clone();
+        again.push(Action {
+            stuck: true,
+            ..take(Step::Done)
+        });
+        assert_eq!(ids(&again), [2, 4]);
+        // The person said it is done after all (`volee done` without `--stuck`).
+        let mut said = later;
+        said[1].stuck = false;
+        assert_eq!(ids(&said), Vec::<u32>::new());
     }
 
     /// What holds a version back, why its tests are not known, and whether it is

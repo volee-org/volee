@@ -85,8 +85,7 @@ impl Wizard {
         if step.chosen.is_some() {
             self.items.push((Item::Theme, true));
         }
-        self.step = Step::Choices;
-        self.cursor = 0;
+        self.after_theme();
     }
 
     /// Makes the screen's colors those of where the setup is: on the theme
@@ -113,7 +112,7 @@ impl Wizard {
         };
         match step_shown {
             Step::Theme => (look.theme, look.background) = step.shown.clone(),
-            Step::Choices if ticked => (look.theme, look.background) = step.kept(),
+            Step::Practice | Step::Choices if ticked => (look.theme, look.background) = step.kept(),
             Step::Ai | Step::Following | Step::Projects | Step::Done | Step::Known if written => {
                 (look.theme, look.background) = step.kept();
             }

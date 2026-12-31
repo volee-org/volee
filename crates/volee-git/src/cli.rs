@@ -1,5 +1,6 @@
 //! [`GitCli`]: the [`Git`] implementation that runs the `git` executable.
 
+use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::fs;
 use std::num::NonZeroUsize;
@@ -48,7 +49,8 @@ const STABLE_DIFF: [&str; 5] = [
 /// overruns its timeout is stopped with everything it started: SIGTERM
 /// first, so git can clean up, then SIGKILL. At most
 /// [`max_concurrent`](GitCli::max_concurrent) commands run at the same time
-/// across all the threads that share one `GitCli`.
+/// across all the threads that share one `GitCli`; one that takes long then
+/// counts for its own repository only.
 ///
 /// # Example
 ///
@@ -131,6 +133,11 @@ impl GitCli {
     /// A query in `dir`.
     pub(crate) fn git<'a>(&'a self, dir: &'a Path) -> Request<'a> {
         self.runner.request(dir, self.timeout)
+    }
+
+    /// A command in `dir` with a time limit of its own.
+    pub(crate) fn runner_request<'a>(&'a self, dir: &'a Path, limit: Duration) -> Request<'a> {
+        self.runner.request(dir, limit)
     }
 
     /// A command in `dir` that writes to the repository.
@@ -789,6 +796,15 @@ impl Default for GitCli {
 }
 
 impl Git for GitCli {
+    // The methods of `GitCli` itself have the same names, and come first.
+    fn uncommitted(&self, worktree: &Path) -> Result<BTreeSet<String>, GitError> {
+        GitCli::uncommitted(self, worktree)
+    }
+
+    fn undelivered(&self, worktree: &Path, branch: &str) -> Result<BTreeSet<String>, GitError> {
+        GitCli::undelivered(self, worktree, branch)
+    }
+
     fn repo_info(&self, dir: &Path) -> Result<Option<RepoInfo>, GitError> {
         let probe = self
             .git(dir)

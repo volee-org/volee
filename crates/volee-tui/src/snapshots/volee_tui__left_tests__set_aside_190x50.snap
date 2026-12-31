@@ -4,20 +4,20 @@ expression: shown
 ---
  VOLEE   ✓ nothing waits for you                                                                                                                                       2 at work · 1 mission
  ◇ 2 without a role · L links them
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 5  waits for you 0  at work 2  to read 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃               ┏━ web-checkout ━━━━━━━━━━━━━━━━━━━━━━━━━ ◌ ended · 3 min ━┓                                                                               ┃
-│   ◆ lead-shop                ○ │┃               ┃ Last did: changes CartPage.tsx                           ┃                                                                               ┃
-│                                │┃               ┃ +96 −4 ↑1                                                ┃                                                                               ┃
-│ ▾ MISSIONS ─────────────────── │┃               ┃ Rebuilds the checkout page                               ┃                                                                               ┃
-│   ◆ auth-refactor            ● │┃               ┃ feat/checkout                                            ┃                                                                               ┃
-│   ▾ closed (1)                 │┃               ┃ ctx ▰▰▰▱▱▱▱▱▱▱▱▱ 22%                                     ┃                                                                               ┃
-│     2026-12-23 checkout        │┃               ┃ Opus 5.5                                                 ┃                                                                               ┃
-│       Sell more than one thing │┃               ┗━ + zoom · o detail ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                                                               ┃
-│▸    ◌ web-checkout           ○ │┃                                                                                                                                                          ┃
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 5  waits for you 0  at work 2  finished 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃               ┏╍ web-checkout ╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍ ◌ ended · 3 min ╍┓                                                                               ┃
+│   ◆ lead-shop                ○ │┃               ╏ Last did: changes CartPage.tsx                           ╏                                                                               ┃
+│                                │┃               ╏ +96 −4 ↑1                                                ╏                                                                               ┃
+│ ▾ MISSIONS ─────────────────── │┃               ╏ Rebuilds the checkout page                               ╏                                                                               ┃
+│   ▣ auth-refactor            ● │┃               ╏ feat/checkout                                            ╏                                                                               ┃
+│   ▾ former leads (1)           │┃               ╏ ctx ▰▰▰▱▱▱▱▱▱▱▱▱ 22%                                     ╏                                                                               ┃
+│     lead-developer (gone)      │┃               ╏ Opus 5.5                                                 ╏                                                                               ┃
+│▸    ◌ web-checkout           ○ │┃               ┗╍ + zoom · o detail ╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍┛                                                                               ┃
 │                                │┃                                                                                                                                                          ┃
 │ ▾ ON THEIR OWN ─────────────── │┃                                                                                                                                                          ┃
 │   ● nightly-deps             ● │┃                                                                                                                                                          ┃
 │   ○ try-ratatui              ○ │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
@@ -42,12 +42,12 @@ expression: shown
 │ repo     shop-web              │┃                                                                                                                                                          ┃
 │ branch   feat/checkout         │┃                                                                                                                                                          ┃
 │ changes  +96 −4 ↑1             │┃                                                                                                                                                          ┃
-│ left by  the mission checkout  │┃                                                                                                                                                          ┃
+│ left by  the former lead lead… │┃                                                                                                                                                          ┃
 │ role     worker                │┃                                                                                                                                                          ┃
+│ started  outside volee         │┃                                                                                                                                                          ┃
+│ lead     none · L gives it one │┃                                                                                                                                                          ┃
 │ model    Opus 5.5              │┃                                                                                                                                                          ┃
 │ ctx      22%                   │┃                                                                                                                                                          ┃
-│                                │┃                                                                                                                                                          ┃
-│                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 ╰ d diff  o detail ──────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛

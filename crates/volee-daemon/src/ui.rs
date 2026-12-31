@@ -30,7 +30,7 @@ use volee_proto::act::Acted;
 use volee_proto::again::Start;
 use volee_proto::methods::{AgentCard, Empty, Method};
 use volee_proto::records::{
-    CameParams, CloseMissionParams, CloseParams, EndingParams, LaunchRecord, SaidSession,
+    Came, CameParams, CloseMissionParams, CloseParams, EndingParams, LaunchRecord, SaidSession,
 };
 use volee_proto::roles::{LinkParams, Linked, Role, RoleRecord, RoleSource};
 use volee_proto::rpc::{Notification, RpcError, Version2};
@@ -41,7 +41,7 @@ use volee_proto::ui::{
 use volee_proto::waits::Focus;
 use volee_store::{ClosedMission, LetterState, Store};
 
-use crate::agents_view::{Agents, Now};
+use crate::agents_view::{About, Agents, Now};
 use crate::chime::{Chime, GitRead, Heard, Moment, Rung};
 use crate::decisions::Decisions;
 use crate::digest::{Digest, Digests};
@@ -71,6 +71,9 @@ struct Seen {
     repo: Option<String>,
     branch: Option<String>,
 }
+
+/// How long what the settings files said of a window is taken as it is.
+const SETTINGS_EVERY: Duration = Duration::from_secs(30);
 
 /// A launched session that is not listed and said nothing for this long has
 /// ended: a new one is listed well before that.
@@ -196,6 +199,9 @@ struct Sources {
     digests: Arc<Digests>,
     /// Where each session's transcript is, and what it said when last read.
     transcripts: Mutex<HashMap<String, CachedMeta>>,
+    /// What the settings in force said of the auto-compact window of each session,
+    /// and when they were read.
+    windows: Mutex<HashMap<String, (std::time::Instant, crate::weight::Said)>>,
     /// The launched sessions this daemon saw listed: once one is not, it
     /// ended, and keeps the repository and the branch it was last seen on.
     listed: Mutex<HashMap<String, Seen>>,
@@ -225,6 +231,8 @@ struct CachedMeta {
     path: PathBuf,
     stamp: Option<(SystemTime, u64)>,
     meta: Option<Meta>,
+    /// When its last turn was cut.
+    cut: Option<i64>,
 }
 
 impl Ui {
@@ -253,6 +261,7 @@ impl Ui {
                 store: Some(Mutex::new(store)),
                 digests: Arc::default(),
                 transcripts: Mutex::default(),
+                windows: Mutex::default(),
                 doubts: Mutex::default(),
                 hooks: Mutex::default(),
                 listed: Mutex::default(),
@@ -300,23 +309,23 @@ impl Ui {
         Some(snapshot)
     }
 
-    /// Waits until git was read for every state listed before the call, and the
-    /// snapshot says so: the person acts on what they see, so an act is not refused
+    /// Waits until git was read for every state listed before the call, where the act is
+    /// made, and the snapshot says so: the person acts on what they see, so an act is not refused
     /// for a state that is over, nor made on an agent that went back to work.
     ///
     /// # Errors
     ///
     /// git did not answer in time, or the sessions cannot be listed: nothing is
     /// judged on what may be over.
-    pub(crate) async fn caught_up(&self) -> Result<(), DaemonError> {
-        self.agents.settled().await?;
+    pub(crate) async fn caught_up(&self, about: &About) -> Result<(), DaemonError> {
+        self.agents.settled(about).await?;
         let reading = self.agents.reading();
         let mut built = self.built.clone();
         let built = built.wait_for(|last| *last >= reading);
         match tokio::time::timeout(self.agents.patience(), built).await {
             Ok(Ok(_)) => Ok(()),
             // The other end goes only when the daemon stops.
-            _ => Err(self.agents.no_answer()),
+            _ => Err(self.agents.no_answer(about)),
         }
     }
 
@@ -374,6 +383,7 @@ pub(crate) fn start(
         store,
         digests: Arc::clone(agents.digests()),
         transcripts: Mutex::default(),
+        windows: Mutex::default(),
         doubts: Mutex::default(),
         hooks: Mutex::default(),
         listed: Mutex::default(),
@@ -522,13 +532,16 @@ async fn feed(
         let built = tokio::task::spawn_blocking(move || {
             let mut built = reader.snapshot(&now, cards, settled, watched, all.as_deref());
             built.opinions = opinions;
+            crate::proof::said(&settings, &now.view.agents, &mut built.agents);
             let roots = now.view.agents.iter();
             let roots = roots.filter_map(|card| card.repo.as_ref());
             built.disk_low = crate::disk::low(&settings, roots.map(|repo| repo.root.clone()));
+            built.machine = settings.share.look(&built, settings.now());
             let settled = settings.live.read_now();
             built.unreadable = settled.trouble();
             built.lead_answers = settled.on(crate::settings::ANSWERS);
             built.settings = settled.rows().to_vec();
+            built.practice = settings.practice.view(&built);
             (built, settled)
         })
         .await;
@@ -537,7 +550,10 @@ async fn feed(
                 let handed = crate::delegation::hand_over(
                     &mut snapshot,
                     settings.reports(),
-                    crate::acts::now_ms(),
+                    (
+                        crate::acts::now_ms(),
+                        crate::by_itself::guessed_wait_old_ms(),
+                    ),
                 );
                 snapshot.lead_first = crate::delegation::lead_first(&snapshot, settings.reports());
                 if revision == 0 || !shown::same(&snapshot, &published) {
@@ -723,9 +739,17 @@ pub(crate) async fn put_record(
 
 /// `launch.came`: a hook of the launch `params` names runs, under the program of its
 /// agent. What cannot be read proves nothing, and is no error: the next hook says it.
-pub(crate) async fn came(shared: &Arc<Shared>, peer: Option<u32>, params: CameParams) -> Empty {
+/// With the first words of that agent, says first whether they are still to be done: that
+/// waits for no program to be read.
+pub(crate) async fn came(shared: &Arc<Shared>, peer: Option<u32>, params: CameParams) -> Came {
+    if let Some(words) = params.words {
+        let tell = crate::missions::first_words(shared, params.id.clone(), words).await;
+        if tell.is_some() {
+            return Came { tell };
+        }
+    }
     let (Some(ui), Some(peer)) = (shared.ui.get(), peer) else {
-        return Empty {};
+        return Came::default();
     };
     let (sources, read) = (Arc::clone(&ui.sources), shared.agent_at);
     let shared = Arc::clone(shared);
@@ -740,7 +764,7 @@ pub(crate) async fn came(shared: &Arc<Shared>, peer: Option<u32>, params: CamePa
     if let Err(error) = noted.await {
         tracing::warn!(%error, "cannot note that a hook came");
     }
-    Empty {}
+    Came::default()
 }
 
 /// Reads again, beside the snapshots, the programs that would prove a session.
@@ -812,6 +836,32 @@ impl LaunchStore {
     /// The open launches, the oldest first.
     pub(crate) fn open(&self) -> Result<Vec<LaunchRecord>, String> {
         self.with(crate::launches::open)
+    }
+
+    /// The launch `id`, when it was closed.
+    pub(crate) fn closed(&self, id: &str) -> Result<Option<LaunchRecord>, String> {
+        let body = self.with(|store| store.closed_launch(id))?;
+        // One taken back before it was written is no launch.
+        Ok(body.and_then(|body| serde_json::from_str(&body).ok()))
+    }
+
+    /// Every launch, the closed ones too, the oldest first.
+    pub(crate) fn all(&self) -> Result<Vec<LaunchRecord>, String> {
+        let all = self.with(Store::all_launches)?;
+        let read = |body: &String| serde_json::from_str(body).ok();
+        Ok(all.iter().filter_map(read).collect())
+    }
+
+    /// Writes a launch whose agent came after all, with what `back` notes on its
+    /// `mission`; `false` when that one is closed.
+    pub(crate) fn came_back(
+        &self,
+        launch: &LaunchRecord,
+        mission: &str,
+        back: impl FnOnce(&mut LaunchRecord),
+        now: i64,
+    ) -> Result<bool, String> {
+        self.with(|store| crate::launches::came_back(store, launch, mission, back, now))
     }
 
     /// The summary of the hooks of `session`.
@@ -1312,13 +1362,22 @@ pub(crate) async fn close_record(
     let Some(launch) = known else {
         return Ok(Empty {});
     };
-    let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
-    crate::delegation::may_forget(&snapshot, &caller, &launch)
-        .map_err(DaemonError::InvalidParams)?;
+    may_close(shared, peer, &launch).await?;
     write_records(shared, move |store, now| {
         store.close_launch(&params.id, now).map(|_| ())
     })
     .await
+}
+
+/// Refuses when who calls from `peer` may not close `launch`: the rule of
+/// [`close_record`], for what closes a launch together with something else.
+pub(crate) async fn may_close(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    launch: &LaunchRecord,
+) -> Result<(), DaemonError> {
+    let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
+    crate::delegation::may_forget(&snapshot, &caller, launch).map_err(DaemonError::InvalidParams)
 }
 
 /// `records.close_mission`: the person says a mission is over. The same rule
@@ -1398,6 +1457,23 @@ pub(crate) async fn close_mission(
         .filter(|a| !keep.contains(&a.session_id))
         .map(|a| a.session_id.clone())
         .collect();
+    // What it was, for the page History: read before anything is written.
+    let detail = {
+        let (snapshot, name) = (Arc::clone(&snapshot), params.name.clone());
+        let (who, report, keep) = (who.clone(), params.report.clone(), keep.clone());
+        blocking(move || {
+            let said = crate::missions::past::Said {
+                by: who.as_deref(),
+                report: &report,
+                keep: &keep,
+            };
+            let web = crate::missions::past::web_of;
+            let closed = crate::missions::past::kept(&snapshot, &name, &said, &web);
+            crate::missions::past::written(&closed)
+        })
+        .await
+        .unwrap_or_default()
+    };
     // What the store held: an open mission, or what a closed one left.
     let found = Arc::new(Mutex::new(None));
     let seen = Arc::clone(&found);
@@ -1441,6 +1517,7 @@ pub(crate) async fn close_mission(
             objective,
             closed_at: now,
             closed_on: String::new(),
+            detail,
         };
         said.lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -1757,8 +1834,27 @@ fn closed_card(mission: ClosedMission) -> MissionCard {
         closed_on: Some(mission.closed_on),
         closed_at: Some(mission.closed_at),
         summary: Some(mission.summary),
+        // One line of it: the rest is read when the person opens it.
+        history: crate::missions::past::read(mission.detail.as_deref()).map(|closed| closed.line()),
         ..MissionCard::default()
     }
+}
+
+/// `missions.past`: all that was kept of one closed mission.
+pub(crate) async fn mission_past(
+    shared: &Arc<Shared>,
+    params: volee_proto::history::PastParams,
+) -> Result<volee_proto::history::Closed, DaemonError> {
+    let unknown = format!("no closed mission is called {}", params.name);
+    let store = launch_store(shared)?;
+    let found = blocking(move || {
+        let closed = store.0.store()?.closed_missions(u32::MAX).ok()?;
+        let one = |m: &ClosedMission| m.name == params.name && m.closed_at == params.closed_at;
+        let mission = closed.into_iter().find(one)?;
+        Some(crate::missions::past::read(mission.detail.as_deref()).unwrap_or_default())
+    })
+    .await?;
+    found.ok_or(DaemonError::NotFound(unknown))
 }
 
 /// What the journal says of a closed mission: who, the line, what was done.
@@ -1960,6 +2056,8 @@ impl Sources {
         let roles = roles::read(roles_file);
         if crate::follow::Ways::read(&store).names_the_past(&launches, &roles) {
             crate::follow::carry(&store, dir).map_err(warn).ok();
+        } else {
+            crate::follow::carry_late(&store).map_err(warn).ok();
         }
         // What was listed before may be over.
         let (Some(at), None) = (now.view.updated_at, &now.view.error) else {
@@ -2116,12 +2214,11 @@ impl Sources {
         for (agent, folder) in agents.iter_mut().zip(&folders) {
             agent.real_folder = links.get(folder).cloned();
         }
-        // Until git was read once, nobody knows whether the work of those that ended landed:
-        // they do not come back to the list for that time. What git could not read stays.
-        let read = now.whole || now.view.error.is_some();
-        records::keep(&known, &mut agents, &|agent| {
+        // The sessions could not be listed, so git was asked nothing.
+        let failed = !now.whole && now.view.error.is_some();
+        records::keep(&known, &mut agents, failed, &|agent| {
             // A linked worktree has a `.git` file, the main checkout a folder.
-            read && crate::agents_view::git_root(agent.folder())
+            crate::agents_view::git_root(agent.folder())
                 .is_some_and(|top| top.join(".git").is_file())
         });
         self.describe(&mut agents);
@@ -2179,6 +2276,8 @@ impl Sources {
         if let Some(path) = self.files.roles_file.as_deref() {
             let path = path.with_file_name(crate::tune::FILE);
             crate::tune::show(&path, &launches, &|id| self.digest(id), &mut agents);
+            let fresh = path.with_file_name(crate::fresh::kept::FILE);
+            crate::fresh::service::show(&fresh, &mut agents);
             decisions.extend(crate::tune::card::requests(&agents));
         }
         let missions_closed = |name: &str| {
@@ -2205,7 +2304,7 @@ impl Sources {
             agent.last_said = digest.last_said();
             agent.did = digest.lately.did();
         }
-        shown::unfinish(&mut agents);
+        shown::unfinish(&mut agents, &now.rested);
         self.count_deliveries(&launches, &mut agents);
         let lapsed = crate::waits::mark(
             &mut agents,
@@ -2262,11 +2361,13 @@ impl Sources {
             settled,
             lead_answers: false,
             settings: Vec::new(),
+            practice: volee_proto::practice::View::default(),
             lead_first: BTreeMap::new(),
             looks_again: true,
             again: rows(again),
             rested: rows(rested),
             disk_low: None,
+            machine: None,
             unreadable: None,
         }
     }
@@ -2616,7 +2717,7 @@ impl Sources {
                 branch: known.and_then(|seen| seen.branch.clone()),
                 cwd,
                 model: meta.as_ref().map(|m| m.model.clone()),
-                context_percent: meta.map(|m| m.context_percent),
+                context_tokens: meta.as_ref().map(|m| m.context_tokens),
                 drones,
                 ..UiAgent::default()
             });
@@ -2627,6 +2728,7 @@ impl Sources {
     fn agent(&self, card: &AgentCard) -> UiAgent {
         let seen = self.digest(&card.session_id);
         let meta = self.meta(&card.session_id, &card.cwd);
+        let interrupted = self.cut_at(&card.session_id).filter(|_| card.alive);
         let since = match &card.state {
             AgentState::NeedsInput { .. } => card.hooks.last_event_at,
             AgentState::Working | AgentState::Launching => seen.prompted_at,
@@ -2641,21 +2743,10 @@ impl Sources {
         if !card.alive {
             launched::cut(&mut drones);
         }
-        // Claude Code lists a session whose turn failed as idle: only the hook
-        // says it stopped on an error.
-        let failed = seen
-            .failed
-            .clone()
-            .filter(|_| card.alive && matches!(card.state, AgentState::Idle | AgentState::Done));
-        let (state, waiting_for, since) = match failed {
-            Some(failed) => (
-                AgentState::Failed,
-                failed.kind.map(|kind| format!("error: {kind}")),
-                Some(failed.at),
-            ),
-            None => (card.state.clone(), card.waiting_for.clone(), since),
-        };
+        let (state, waiting_for, since, quota) = standing(card, &seen, since);
         let repo = card.repo.as_ref();
+        let weight = &seen.weight;
+        let (context_window, cache) = self.weighed(card, &seen, meta.as_ref());
         // A session that waits and has sent no hook: say why when the
         // settings of its project explain it.
         let hooks_lead = (card.alive
@@ -2687,6 +2778,7 @@ impl Sources {
             branch: repo.and_then(|repo| repo.branch.clone()),
             base: repo.and_then(|repo| repo.base.clone()),
             base_source: repo.and_then(|repo| repo.base_source.clone()),
+            proof: None,
             changes: card.git.as_ref().map(|git| Changes {
                 ahead: git.ahead,
                 files: git.diff.files,
@@ -2704,20 +2796,103 @@ impl Sources {
             }),
             lines_landed: card.git.as_ref().and_then(|git| git.lines_landed),
             finished: card.finished_work,
+            git_silence: card.git_silence.clone(),
             model: meta
                 .as_ref()
                 .map(|meta| meta.model.clone())
                 .or_else(|| seen.model.as_deref().map(transcript::model_label)),
-            context_percent: meta.as_ref().map(|meta| meta.context_percent),
+            context_percent: meta
+                .as_ref()
+                .zip(context_window)
+                .and_then(|(meta, window)| window.share(meta.context_tokens)),
             context_tokens: meta.map(|meta| meta.context_tokens),
+            context_window,
+            cache,
+            resumed: weight.resumed,
+            compacted: weight.compactions.said(),
+            instructions: u32::try_from(weight.instructions.len())
+                .ok()
+                .filter(|count| *count > 0),
+            quota,
+            crons: weight
+                .crons
+                .and_then(|crons| u32::try_from(crons).ok())
+                .filter(|c| *c > 0),
             drones,
             stopped_last: card.hooks.activity.stopped_last(),
             doing: seen.doing.clone().filter(|_| busy),
             doing_for: seen.doing_for.clone().filter(|_| busy),
             sent: seen.sent.clone(),
             hooks_lead,
+            interrupted,
             ..UiAgent::default()
         }
+    }
+
+    /// The window the size of a session is a share of and the state of its
+    /// cache, once its transcript said a size.
+    fn weighed(
+        &self,
+        card: &AgentCard,
+        seen: &Digest,
+        meta: Option<&Meta>,
+    ) -> (
+        Option<volee_proto::weight::ContextWindow>,
+        Option<volee_proto::weight::Cache>,
+    ) {
+        let Some(meta) = meta else {
+            return (None, None);
+        };
+        let repo = card.repo.as_ref();
+        let root = repo.map(|repo| repo.root.as_path());
+        let tree = repo.and_then(|repo| repo.worktree.as_deref());
+        let places: Vec<&Path> = [Some(card.cwd.as_path()), tree, root]
+            .into_iter()
+            .flatten()
+            .collect();
+        let model = seen.runs_with.model.as_ref();
+        let model = model.map(|said| said.value.as_str());
+        let window = self.window(&card.session_id, seen.weight.window, &places, model);
+        let now = crate::clock::Clock::now(&crate::clock::SystemClock).as_millis();
+        let cache = crate::weight::cache(meta, seen.weight.resumed.as_ref(), now);
+        (window, Some(cache))
+    }
+
+    /// The window the size of `session` is a share of, when it is known. The
+    /// settings files are read again at most every [`SETTINGS_EVERY`].
+    fn window(
+        &self,
+        session: &str,
+        stated: Option<u64>,
+        places: &[&Path],
+        model: Option<&str>,
+    ) -> Option<volee_proto::weight::ContextWindow> {
+        // Nothing is read for a window that nothing stated.
+        stated?;
+        let mut read = self.windows.lock().unwrap_or_else(PoisonError::into_inner);
+        let fresh = read
+            .get(session)
+            .filter(|(at, _)| at.elapsed() < SETTINGS_EVERY);
+        let said = if let Some((_, said)) = fresh {
+            *said
+        } else {
+            // Claude Code's account settings are beside its `projects`.
+            let account = self.files.projects.as_deref().and_then(Path::parent);
+            let account = account.map(|dir| dir.join("settings.json"));
+            let said = crate::weight::settings(places, account.as_deref(), model);
+            read.insert(session.to_owned(), (std::time::Instant::now(), said));
+            said
+        };
+        crate::weight::window(stated, said)
+    }
+
+    /// When the last turn of `session` was cut, as [`Self::meta`] last read it.
+    fn cut_at(&self, session: &str) -> Option<i64> {
+        let cache = self
+            .transcripts
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        cache.get(session)?.cut
     }
 
     /// The model and context of `session`, read again only when its
@@ -2735,6 +2910,7 @@ impl Sources {
                 path: transcript::locate(projects, cwd, session)?,
                 stamp: None,
                 meta: None,
+                cut: None,
             },
         };
         let stamp = std::fs::metadata(&entry.path)
@@ -2745,10 +2921,45 @@ impl Sources {
             // A reply that scrolled out of the tail does not erase what was
             // known.
             entry.meta = transcript::meta(&entry.path).or(entry.meta);
+            entry.cut = transcript::cut_at(&entry.path);
         }
         let meta = entry.meta.clone();
         cache.insert(session.to_owned(), entry);
         meta
+    }
+}
+
+/// What a session at rest is, when its last turn did not end well: Claude Code
+/// lists one whose turn failed as idle, and only the hook says that it stopped on
+/// an error. One that a usage limit stopped waits for the quota: it did not fail
+/// (ADR 0079, 5.9).
+fn standing(
+    card: &AgentCard,
+    seen: &Digest,
+    since: Option<i64>,
+) -> (
+    AgentState,
+    Option<String>,
+    Option<i64>,
+    Option<volee_proto::weight::QuotaWait>,
+) {
+    let at_rest = card.alive && matches!(card.state, AgentState::Idle | AgentState::Done);
+    let failed = seen.failed.clone().filter(|_| at_rest);
+    let quota = seen.weight.quota.filter(|_| at_rest);
+    match (failed, quota) {
+        (Some(failed), _) => (
+            AgentState::Failed,
+            failed.kind.map(|kind| format!("error: {kind}")),
+            Some(failed.at),
+            None,
+        ),
+        (None, Some(wait)) => (
+            card.state.clone(),
+            Some(wait.words().to_owned()),
+            Some(wait.since),
+            quota,
+        ),
+        (None, None) => (card.state.clone(), card.waiting_for.clone(), since, None),
     }
 }
 
@@ -2953,9 +3164,11 @@ mod tests {
             waiting_for: None,
             waits_for_person: None,
             asks_above: None,
+            interrupted: None,
             repo: None,
             git: None,
             git_error: None,
+            git_silence: None,
             hooks: volee_proto::methods::HookFacts::default(),
             finished_work: false,
         }

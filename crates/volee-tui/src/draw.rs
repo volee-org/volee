@@ -16,6 +16,7 @@ use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr;
 use volee_proto::letters::LetterState;
 use volee_proto::ui::{OnMission, Place, UiAgent};
+use volee_proto::weight::CacheState;
 
 pub(crate) use bars::leaving_words;
 
@@ -353,9 +354,10 @@ pub(crate) fn color(status: Status) -> ratatui::style::Color {
         | Status::Question
         | Status::Waiting
         | Status::InWords { .. }
+        | Status::Interrupted
         | Status::Waits(_)
         | Status::Failed => theme::RED.into(),
-        Status::AsksAbove => theme::YELLOW.into(),
+        Status::AsksAbove | Status::Quota | Status::Stuck => theme::YELLOW.into(),
         Status::Finished | Status::Result => theme::GREEN.into(),
         Status::Working => theme::BLUE.into(),
         Status::Idle | Status::Merged | Status::Gone => theme::DIM.into(),
@@ -439,6 +441,7 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
         .position(|l| match l {
             Line::Agent(id) | Line::Left(id) => Some(id) == app.selected.as_ref(),
             Line::Closed(..) => app.selected.as_deref() == Some(CLOSED),
+            Line::Head(section, ..) => app.selected.as_deref() == Some(section.id()),
             _ => false,
         })
         .unwrap_or(0);
@@ -494,14 +497,21 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 if *folded && *count > 0 {
                     text = format!("{text} {count}");
                 }
-                let x = put(
-                    buffer,
-                    inside.x + 1,
-                    y,
-                    inside.width - 1,
-                    &text,
-                    bold(theme::MAUVE),
-                );
+                // Chosen like a line: the mark of the selection before it, its name lit.
+                let selected = focused && app.selected.as_deref() == Some(section.id());
+                if selected {
+                    put(buffer, inside.x, y, 1, "▸", bold(theme::LAVENDER));
+                }
+                let hue = if selected {
+                    theme::LAVENDER
+                } else {
+                    theme::MAUVE
+                };
+                let x = put(buffer, inside.x + 1, y, inside.width - 1, &text, bold(hue));
+                hits.push((
+                    Rect::new(inside.x, y, inside.width, 1),
+                    section.id().to_owned(),
+                ));
                 for x in x + 1..inside.right().saturating_sub(1) {
                     buffer[(x, y)].set_symbol("─").set_style(fg(theme::FAINT));
                 }
@@ -526,8 +536,9 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 };
                 let selected = Some(id) == app.selected.as_ref();
                 let status = app.status(agent);
-                let lead = app.leads(agent);
-                let mark = if lead { "◆" } else { glyph(app, status) };
+                let sign = cards::role::Role::of(app, agent).sign();
+                let lead = sign.is_some();
+                let mark = sign.unwrap_or_else(|| glyph(app, status));
                 if selected {
                     put(buffer, inside.x, y, 1, "▸", bold(theme::LAVENDER));
                 }
@@ -712,10 +723,69 @@ pub(crate) fn since(app: &App, agent: &UiAgent) -> String {
     agent.since.map(|at| age(app.now - at)).unwrap_or_default()
 }
 
+/// How full its context is: a share of the window that matters, and its tokens
+/// alone when that window is not known. Never a share of a guessed window
+/// (ADR 0079, 5.8).
 pub(crate) fn percent(agent: &UiAgent) -> String {
-    agent
-        .context_percent
-        .map_or_else(|| "?".to_owned(), |p| format!("{p}%"))
+    match (agent.context_percent, agent.context_tokens) {
+        (Some(share), _) => format!("{share}%"),
+        (None, Some(count)) => volee_proto::weight::tokens(count),
+        (None, None) => "?".to_owned(),
+    }
+}
+
+/// Whether anything is known of the size of its context.
+pub(crate) fn weighs(agent: &UiAgent) -> bool {
+    agent.context_percent.is_some() || agent.context_tokens.is_some()
+}
+
+/// The state of its cache in one quiet word, when it is known.
+pub(crate) fn cache_word(app: &App, agent: &UiAgent) -> Option<&'static str> {
+    let state = agent.cache?.at(app.now);
+    (state != CacheState::Unknown).then(|| state.word())
+}
+
+/// Its size and the state of its cache, for a card: `38% cold`, `152k warm`.
+pub(crate) fn weight(app: &App, agent: &UiAgent) -> String {
+    match cache_word(app, agent) {
+        Some(word) => format!("{} {word}", percent(agent)),
+        None => percent(agent),
+    }
+}
+
+/// The same for the detail of an agent, with the window and where it was read:
+/// `38% of 400k, the auto-compact window (Claude Code's default) · 152k`.
+pub(crate) fn context_line(agent: &UiAgent) -> String {
+    let count = agent.context_tokens.map(volee_proto::weight::tokens);
+    match (agent.context_percent, agent.context_window, count) {
+        (Some(share), Some(window), Some(count)) => {
+            format!("{share}% of {} · {count} tokens", window.words())
+        }
+        (Some(share), _, _) => format!("{share}%"),
+        (None, _, Some(count)) => format!("{count} tokens, window not known: no share"),
+        (None, _, None) => "?".to_owned(),
+    }
+}
+
+/// The facts of its conversation that have a line of their own in the detail:
+/// the cache, the last resume, the compactions, the instruction files.
+pub(crate) fn weight_facts(app: &App, agent: &UiAgent) -> [(&'static str, String); 4] {
+    let cache = agent.cache.map(|cache| cache.words(app.now));
+    let resumed = agent.resumed.map(|resumed| resumed.words());
+    let compacted = agent.compacted.map(|compacted| {
+        let ago = age(app.now - compacted.last_at);
+        format!("{}, {ago} ago", compacted.words())
+    });
+    let loaded = agent.instructions.map(|count| match count {
+        1 => "1 instruction file".to_owned(),
+        n => format!("{n} instruction files"),
+    });
+    [
+        ("cache", cache.unwrap_or_default()),
+        ("resumed", resumed.unwrap_or_default()),
+        ("compacted", compacted.unwrap_or_default()),
+        ("loaded", loaded.unwrap_or_default()),
+    ]
 }
 
 /// The repository, or the directory of a session outside any.

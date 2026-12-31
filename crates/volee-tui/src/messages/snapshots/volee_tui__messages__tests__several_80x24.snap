@@ -2,9 +2,9 @@
 source: crates/volee-tui/src/messages/tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ◉ 3 wait for you  actions-daemon   birds-nests   +1       ✓ 2 to read
-╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════ esc close ═╗
-║  ▌ For you  3 to answer · 2 to read     Between agents   tab the other part  ║
+ VOLEE   ◉ 3 wait for you  actions-daemon   birds-nests   +1      ✓ 2 finished
+╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════ esc close ═╗
+║  ▌ For you  3 to answer · 2 finished     Between agents                      ║
 ║  ──────────────────────────────────────────────────────────────────────────  ║
 ║   ◉   ◉ birds-nests   ◉   ✓   ✓                                      n next  ║
 ║                                                                              ║

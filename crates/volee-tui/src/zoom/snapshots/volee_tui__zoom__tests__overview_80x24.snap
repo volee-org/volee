@@ -2,23 +2,23 @@
 source: crates/volee-tui/src/zoom/tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ✓ 3 to read
+ VOLEE   ✓ 3 finished
  ◇ 2 without a role · L links them
-┏ Tree  List  v ━ all 15  waits for you 0  at work 7  to read 3  repo…  / ━━━━━┓
+┏ Tree  List  v ━ all 15  waits for you 0  at work 7  finished 3  repo…  / ━━━━┓
 ┃                   ▸◆ lead-shop  ●                                            ┃
 ┃ ┌─────────────┬────────────┴──────────┐                                      ┃
-┃ │  ◆ mission-billing  ●     ◆ mission-mobile  ●                              ┃
+┃ │  ▣ mission-billing  ●     ▣ mission-mobile  ●                              ┃
 ┃ │    ├─ ● invoices ▷1         ├─ ● offline-cart ▷3                           ┃
 ┃ │    ├─ ● receipts ▷3         ├─ ● onboarding ▷1                             ┃
 ┃ │    └─ ✓ taxes ▷2            └─ ✓ push-notices ▷2                           ┃
 ┃ └────────────┐                                                               ┃
-┃    ◆ mission-search  ●                                                       ┃
+┃    ▣ mission-search  ●                                                       ┃
 ┃      ├─ ● index ▷1                                                           ┃
 ┃      ├─ ✓ results-page ▷2                                                    ┃
 ┃      └─ ● typo-tolerance ▷3                                                  ┃
 ┃                                                                              ┃
+┃  On their own ─────────────────────────────────────────────────────────────  ┃
 ┃  ○ nightly-deps     ○ try-ratatui                                            ┃
-┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃

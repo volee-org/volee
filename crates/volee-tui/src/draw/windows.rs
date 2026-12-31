@@ -13,7 +13,7 @@ use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr;
 
-use super::{Frame, age, boxed, panel, percent, place_of, put, rail, since};
+use super::{Frame, age, boxed, context_line, panel, place_of, put, rail, since, weight_facts};
 use crate::app::{App, Overlay};
 use crate::launched;
 use crate::select::map;
@@ -306,7 +306,17 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
         Some(Overlay::AgentSettings(window)) => {
             crate::settings::agent::draw(app, &window, buffer, area);
         }
+        Some(Overlay::Practice(window)) => {
+            crate::settings::practice::draw(app, &window, buffer, area);
+        }
+        Some(Overlay::PracticeQuestion(question)) => {
+            crate::settings::practice::draw_question(question, buffer, area);
+        }
+        Some(Overlay::Advice(advice)) => {
+            crate::settings::practice::advice::draw(&advice, buffer, area);
+        }
         Some(Overlay::Link(form)) => crate::link::draw(&form, buffer, area),
+        Some(Overlay::Output) => crate::output::draw(app, buffer, area),
         Some(Overlay::Diff(choice)) => crate::act::diff::draw(&choice, buffer, area),
         Some(Overlay::Leader(path)) => crate::leader::draw(app, &path, buffer, area),
         None => {}
@@ -399,7 +409,7 @@ fn birds_help(app: &App, buffer: &mut Buffer, area: Rect) {
         ("  it sleeps, z             at rest", text),
         ("  red, it flaps            waits for you", text),
         ("  its feathers on end      failed", text),
-        ("  an egg in the nest       finished, to read", text),
+        ("  an egg in the nest       finished: nobody waits", text),
         ("  a chick, half a shell    its work is in the base", text),
         ("  a little one in a nest   something it launched", text),
         (
@@ -427,6 +437,7 @@ fn conversation_help(app: &App, buffer: &mut Buffer, area: Rect) {
         key("ctrl+u/d", "the same, half a screen"),
         key("n", "what waits for you elsewhere"),
         key("d", "the diff of its work"),
+        key("O", "what it launched, and what it writes"),
         key("x", "it does not wait for you: sets a guess aside"),
         key(",", "its settings: model, effort, permissions"),
         key("] [", "the next agent, the one before"),
@@ -482,7 +493,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  M  J  W      Messages, Journal, Worktrees: open, close",
+            "  M  J  W  H   Messages, Journal, Worktrees, History: open, close",
             text,
         ),
         (
@@ -549,6 +560,15 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         ("  f m R        ask for a fix, merge, set the risk", text),
+        ("WHAT AN AGENT LAUNCHED", head),
+        (
+            "  O            what it launched, and what the one chosen writes",
+            text,
+        ),
+        (
+            "  tab ↑↓ G     the next one; read back; the end again",
+            text,
+        ),
         ("  e E          editor: the file, the worktree", text),
         (
             "  c C          Worktrees: remove it, all that can go (← → fold)",
@@ -642,6 +662,7 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
     let width = area.width.saturating_sub(10).min(110);
     let text = usize::from(width.saturating_sub(6));
     let status = app.status(agent);
+    let weight = weight_facts(app, agent);
     let fields = [
         (
             "about",
@@ -691,7 +712,11 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
             "model",
             agent.model.clone().unwrap_or_else(|| "?".to_owned()),
         ),
-        ("ctx", percent(agent)),
+        ("ctx", context_line(agent)),
+        (weight[0].0, weight[0].1.clone()),
+        (weight[1].0, weight[1].1.clone()),
+        (weight[2].0, weight[2].1.clone()),
+        (weight[3].0, weight[3].1.clone()),
         ("directory", agent.cwd.display().to_string()),
         (
             "process",

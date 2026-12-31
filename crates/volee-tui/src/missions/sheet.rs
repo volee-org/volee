@@ -58,6 +58,8 @@ fn width(words: &Words) -> usize {
 /// What an action is marked with.
 pub(crate) fn mark(action: &Action) -> (&'static str, Style) {
     match (action.state, action.origin) {
+        // Not done: its agent said that it is stuck.
+        (Step::Done, _) if action.stuck => ("!", fg(theme::YELLOW)),
         (Step::Done, _) => ("✓", fg(theme::GREEN)),
         (Step::Doing, _) => ("●", fg(theme::GREEN)),
         (Step::Next, Origin::Asked) => ("○", fg(theme::TEXT)),
@@ -220,6 +222,11 @@ impl App {
                         .as_ref()
                         .filter(|_| action.missed.is_none()),
                 ) {
+                    (Step::Done, _) if action.stuck => Err(format!(
+                        "{} is stuck: its agent said so. A fresh agent takes it over through \
+                         a proposed action.",
+                        action.id
+                    )),
                     (Step::Done, _) => Err(format!("{} is done already.", action.id)),
                     (Step::Doing, _) => Err(format!("{} is in progress already.", action.id)),
                     (Step::Next, Some(_)) => Err(format!(
@@ -568,6 +575,12 @@ impl App {
         let held = self.holds(card, action).filter(|_| is_chosen(action));
         match action.state {
             Step::Done => {
+                if action.stuck {
+                    say(
+                        "stuck: its agent stopped after two tries",
+                        fg(theme::YELLOW),
+                    );
+                }
                 // Its beginning, on two lines at most: `o` has the rest.
                 let result = action.result.as_deref().unwrap_or("no result");
                 let mut said = result.lines().filter(|line| !line.trim().is_empty());
@@ -652,21 +665,39 @@ impl App {
         else {
             return Vec::new();
         };
-        crate::tree::drones(self, agent)
-            .into_iter()
-            .map(|at| {
-                let (what, state, style) =
-                    crate::draw::cards::subagent_line(self, &agent.drones[at]);
-                Row {
-                    left: vec![
-                        (format!("{}◇ ", " ".repeat(UNDER)), fg(style)),
-                        (honest(&what), fg(theme::DIM)),
-                    ],
-                    right: vec![(state, fg(style))],
+        let mut rows = Vec::new();
+        for at in crate::tree::drones(self, agent) {
+            let drone = &agent.drones[at];
+            let (what, state, style) = crate::draw::cards::subagent_line(self, drone);
+            rows.push(Row {
+                left: vec![
+                    (format!("{}◇ ", " ".repeat(UNDER)), fg(style)),
+                    (honest(&what), fg(theme::DIM)),
+                ],
+                right: vec![(state, fg(style))],
+                of: Some(action.id),
+            });
+            // Its last lines, while it runs and the daemon reads them (ADR 0074).
+            let tail = self.tail_of(&agent.session_id, &drone.id);
+            let tail = tail.filter(|_| drone.ended_at.is_none());
+            for (line, said) in tail
+                .into_iter()
+                .flat_map(|tail| tail.lines.iter().enumerate())
+            {
+                let wrote = tail
+                    .filter(|_| line == 0)
+                    .and_then(|tail| crate::output::wrote(self.now, tail.wrote_at, true));
+                rows.push(Row {
+                    left: vec![(
+                        format!("{}{}", " ".repeat(UNDER + 2), honest(&said.text)),
+                        fg(theme::TEXT),
+                    )],
+                    right: wrote.into_iter().map(|w| (w, fg(theme::DIM))).collect(),
                     of: Some(action.id),
-                }
-            })
-            .collect()
+                });
+            }
+        }
+        rows
     }
 
     /// What a version waits for, or what can be done now that it does not.

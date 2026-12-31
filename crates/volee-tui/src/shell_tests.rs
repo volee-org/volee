@@ -420,7 +420,7 @@ fn a_digit_on_the_tree_chooses_nothing_and_says_the_windows() {
             assert_eq!(letter(&mut app, digit), None);
             assert_eq!((app.drawer(), there(&app)), (None, before), "{digit}");
             let note = app.note.clone().unwrap_or_default();
-            for word in ["M Messages", "J Journal", "W Worktrees"] {
+            for word in ["M Messages", "J Journal", "W Worktrees", "H History"] {
                 assert!(note.contains(word), "{digit}: {note}");
             }
         }

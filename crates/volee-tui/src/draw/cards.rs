@@ -3,6 +3,8 @@
 mod branches;
 pub(crate) mod coat;
 pub(super) mod face;
+mod head;
+pub(crate) mod role;
 #[cfg(test)]
 mod tests;
 
@@ -11,6 +13,7 @@ use std::collections::{BTreeMap, HashMap};
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
+use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{Drone, DroneSource, Place, UiAgent};
 
@@ -606,6 +609,9 @@ fn cards(app: &mut App, buffer: &mut Buffer, inside: Rect) -> Out {
         }
     }
     branches.draw(here, &window, buffer, plan, &lit);
+    for heading in &plan.headings {
+        set_apart(&window, buffer, heading);
+    }
     if here.animates() {
         for message in &here.motion.packets {
             let ends = plan.slot(&message.from).zip(plan.slot(&message.to));
@@ -666,6 +672,23 @@ fn cards(app: &mut App, buffer: &mut Buffer, inside: Rect) -> Out {
     out
 }
 
+/// The words over the cards nothing links, and a faint rule as wide as they are.
+fn set_apart(window: &Window, buffer: &mut Buffer, heading: &crate::trunk::Heading) {
+    let words = heading.what.words();
+    let long = i32::try_from(words.width()).unwrap_or(0);
+    let mut x = heading.x;
+    if long + 2 <= heading.width {
+        for symbol in words.graphemes(true) {
+            window.put(buffer, x, heading.y, symbol, fg(theme::DIM));
+            x += 1;
+        }
+        x += 1;
+    }
+    for x in x..heading.x + heading.width {
+        window.link(buffer, x, heading.y, "─", fg(theme::FAINT));
+    }
+}
+
 fn window(inside: Rect, top: i32) -> Window {
     Window {
         area: Rect::new(inside.x + 1, inside.y, inside.width - 2, inside.height),
@@ -701,6 +724,9 @@ fn drawn(
     let nodes = &plan.nodes;
     let linked = nodes.len() == 1 || nodes.iter().any(|n| !n.via.is_empty());
     links(app, window, buffer, nodes);
+    for heading in &plan.headings {
+        set_apart(window, buffer, heading);
+    }
     if linked && app.animates() {
         for message in &app.motion.packets {
             let ends = plan.find(&message.from).zip(plan.find(&message.to));
@@ -719,6 +745,7 @@ fn drawn(
     }
     let mut hits = Vec::new();
     for (at, node) in nodes.iter().enumerate() {
+        let mut under = Vec::new();
         // A new card waits for its link, then draws its border.
         let root = linked && at == 0;
         let wait = if linked { EDGE_MS } else { 0 };
@@ -731,12 +758,16 @@ fn drawn(
             }
             _ => match node.look {
                 Look::Line => super::zoom::line(app, window, buffer, node),
-                Look::Large | Look::Whole => super::zoom::card(app, window, buffer, node),
+                Look::Large | Look::Whole => {
+                    under = super::zoom::card(app, window, buffer, node);
+                }
             },
         }
         if let Some(rect) = window.on_screen(node.x, node.y, node.width, node.height) {
             hits.push((rect, node.agent.session_id.clone()));
         }
+        // After the card: a click on one of these lines is found first.
+        hits.append(&mut under);
     }
     hits
 }
@@ -753,14 +784,15 @@ fn reveal(
 ) {
     app.moving(FAST_FPS);
     let (right, bottom) = (width - 1, height - 1);
-    let mut border: Vec<(Point, &str)> = vec![((0, 0), "╭")];
-    border.extend((1..right).map(|x| ((x, 0), "─")));
-    border.push(((right, 0), "╮"));
-    border.extend((1..bottom).map(|y| ((right, y), "│")));
-    border.push(((right, bottom), "╯"));
-    border.extend((1..right).rev().map(|x| ((x, bottom), "─")));
-    border.push(((0, bottom), "╰"));
-    border.extend((1..bottom).rev().map(|y| ((0, y), "│")));
+    let [tl, tr, bl, br, flat, upright] = role::Role::of(app, agent).edges(false);
+    let mut border: Vec<(Point, &str)> = vec![((0, 0), tl)];
+    border.extend((1..right).map(|x| ((x, 0), flat)));
+    border.push(((right, 0), tr));
+    border.extend((1..bottom).map(|y| ((right, y), upright)));
+    border.push(((right, bottom), br));
+    border.extend((1..right).rev().map(|x| ((x, bottom), flat)));
+    border.push(((0, bottom), bl));
+    border.extend((1..bottom).rev().map(|y| ((0, y), upright)));
     let count =
         usize::try_from(age).unwrap_or(0) * border.len() / usize::try_from(REVEAL_MS).unwrap_or(1);
     let own = coat::pale(agent);
@@ -796,7 +828,7 @@ pub(super) fn border(own: &mut Buffer, color: ratatui::style::Color) {
             let edge =
                 y == area.y || y == area.bottom() - 1 || x == area.x || x == area.right() - 1;
             let cell = &mut own[(x, y)];
-            if edge && "╭╮╰╯─│┏┓┗┛━┃".contains(cell.symbol()) {
+            if edge && role::FRAMES.contains(cell.symbol()) {
                 cell.set_fg(color);
             }
         }

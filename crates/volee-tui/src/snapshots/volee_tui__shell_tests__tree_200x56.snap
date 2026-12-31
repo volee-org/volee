@@ -2,15 +2,15 @@
 source: crates/volee-tui/src/shell_tests.rs
 expression: shown
 ---
- VOLEE   ◉ 3 wait for you  try-ratatui 52 min   api-orders 12 min   web-checkout 3 min                                                                            ✓ 1 to read   2 at work · 2 missions
+ VOLEE   ◉ 3 wait for you  try-ratatui 52 min   api-orders 12 min   web-checkout 3 min                                                                           ✓ 1 finished   2 at work · 2 missions
  ◇ 2 without a role · L links them
-╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 2  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                                  ╭─ ◆ lead-shop ───────────────────────────── ◉ 2 workers wait ─╮                                                  ┃
-│   ◆ lead-shop                ◉ │┃                                                  │ missions 2  workers 3                                        │                                                  ┃
-│                                │┃                                                  │ shop                                                         │                                                  ┃
-│ ▾ MISSIONS ─────────────────── │┃                                                  │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                                  ┃
-│   ◆ auth-refactor            ● │┃                                                  │ Opus 5.5                                                     │                                                  ┃
-│   ◆ checkout                 ◉ │┃                                                  ╰──────────────────────────────────────────────────────────────╯                                                  ┃
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 2  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                                  ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 2 workers wait ═╗                                                  ┃
+│   ◆ lead-shop                ◉ │┃                                                  ║ missions 2  workers 3                                        ║                                                  ┃
+│                                │┃                                                  ║ shop                                                         ║                                                  ┃
+│ ▾ MISSIONS ─────────────────── │┃                                                  ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                                  ┃
+│   ▣ auth-refactor            ● │┃                                                  ║ Opus 5.5                                                     ║                                                  ┃
+│   ▣ checkout                 ◉ │┃                                                  ╚══════════════════════════════════════════════════════════════╝                                                  ┃
 │                                │┃                                                                                  ┃                                                                                 ┃
 │ ▾ ON THEIR OWN ─────────────── │┃                                                                                  ┃                                                                                 ┃
 │   ● nightly-deps             ● │┃                                                                                  ┃                                                                                 ┃
@@ -18,27 +18,27 @@ expression: shown
 │                                │┃                                                                                  ┃                                                                                 ┃
 │                                │┃                                                                                  ┃                                                                                 ┃
 │                                │┃                                                                                  ┃                                                                                 ┃
-│                                │┃                                          ╭─ ◆ auth-refactor ────── ● working ─╮  ┃  ╭─ ◆ checkout ──── ◉ 2 workers wait ─╮   ┏━ api-orders ━━━━ ▷1 ◉ permission ━┓ ┃
+│                                │┃                                          ┌─ ▣ auth-refactor ────── ● working ─┐  ┃  ┌─ ▣ MISSION checkout ──── ◉ 2 wait ─┐   ┏━ api-orders ━━━━ ▷1 ◉ permission ━┓ ┃
 │                                │┃                                          │ shop-api                           │┈┈┃┈┈│ Sell more than one thing per cart  │┈•┈┃ Bash: pytest tests/orders -q      ┃ ┃
 │                                │┃                                          │ ctx ▰▰▰▱▱▱▱▱ 38%                   │     │ 2 wait · 1 finished                │ ┊ ┃ +212 −18 ↑3                       ┃ ┃
 │                                │┃                                          │ Opus 5.5                           │     │ shop-api, shop-docs, shop-web      │ ┊ ┃ Builds the orders API behind the… ┃ ┃
-│                                │┃                                          ╰────────────────────────────────────╯     │ ctx ▰▰▰▱▱▱▱▱ 38%                   │ ┊ ┃ feat/orders                       ┃ ┃
+│                                │┃                                          └────────────────────────────────────┘     │ ctx ▰▰▰▱▱▱▱▱ 38%                   │ ┊ ┃ feat/orders                       ┃ ┃
 │                                │┃                                                                                     │ Opus 5.5                           │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%                  ┃ ┃
-│                                │┃                                                                                     ╰────────────────────────────────────╯ ┊ ┃ Opus 5.5                          ┃ ┃
+│                                │┃                                                                                     └────────────────────────────────────┘ ┊ ┃ Opus 5.5                          ┃ ┃
 │                                │┃                                                                                                                            ┊ ┗━ + zoom · M answer · ↵ open ━━━━━━┛ ┃
 │                                │┃                                                                                                                            ┊   ◇ cart totals                2 min  ┃
 │                                │┃                                                                                                                            ┊   ◎ watch the build            4 min  ┃
 │                                │┃                                                                                                                            ┊   ▷ cargo test --workspace     5 min  ┃
 │                                │┃                                                                                                                            ┊                                       ┃
 │                                │┃                                                                                                                            ┊ ╭─ docs-api ── ✓ finished · 26 min ─╮ ┃
-│                                │┃   ╭─ nightly-deps ── ● working · 1 h ─╮   ╭─ try-ratatui ────── ◉ permission ─╮                                            •┈│ +40 −0 ↑1                         │ ┃
-│                                │┃   │ deps                              │   │ Bash: pytest tests/orders -q      │                                            ┊ │ Documents the orders endpoints    │ ┃
-│                                │┃   │ ctx ▰▰▰▱▱▱▱▱ 38%                  │   │ Try ratatui widgets on a scratch  │                                            ┊ │ docs/orders                       │ ┃
-│                                │┃   │ Opus 5.5                          │   │ project                           │                                            ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%                  │ ┃
-│                                │┃   ╰───────────────────────────────────╯   │ main                              │                                            ┊ │ Haiku 4.5                         │ ┃
-│                                │┃                                           ╰───────────────────────────────────╯                                            ┊ ╰───────────────────────────────────╯ ┃
-│                                │┃                                                                                                                            ┊                                       ┃
-│                                │┃                                                                                                                            ┊                                       ┃
+│                                │┃                                                                                                                            •┈│ +40 −0 ↑1                         │ ┃
+│                                │┃   On their own ────────────────────────────────────────────────────────────────                                            ┊ │ Documents the orders endpoints    │ ┃
+│                                │┃   ╭╌ nightly-deps ╌╌ ● working · 1 h ╌╮   ╭╌ try-ratatui ╌╌╌╌╌╌ ◉ permission ╌╮                                            ┊ │ docs/orders                       │ ┃
+│                                │┃   ╎ deps                              ╎   ╎ Bash: pytest tests/orders -q      ╎                                            ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%                  │ ┃
+│                                │┃   ╎ ctx ▰▰▰▱▱▱▱▱ 38%                  ╎   ╎ Try ratatui widgets on a scratch  ╎                                            ┊ │ Haiku 4.5                         │ ┃
+│                                │┃   ╎ Opus 5.5                          ╎   ╎ project                           ╎                                            ┊ ╰───────────────────────────────────╯ ┃
+│                                │┃   ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯   ╎ main                              ╎                                            ┊                                       ┃
+│                                │┃                                           ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯                                            ┊                                       ┃
 ╰─ ? keys ───────────────────────╯┃                                                                                                                            ┊                                       ┃
 ╭─ api-orders ───────────────────╮┃                                                                                                                            ┊                                       ┃
 │ ◉ permission · 12 min          │┃                                                                                                                            ┊                                       ┃
@@ -57,4 +57,4 @@ expression: shown
 │ ◎ watch the build              │┃                                                                                                                                                                    ┃
 │ ▫ gate.sh                      │┃                                                                                                                                                                    ┃
 ╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
- TREE   ↵ open  v list  / filter  │ M Messages 4  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+ TREE   ↵ open  v list  / filter  │ M Messages 4  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

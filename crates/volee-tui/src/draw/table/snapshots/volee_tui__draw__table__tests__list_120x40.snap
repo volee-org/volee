@@ -2,15 +2,15 @@
 source: crates/volee-tui/src/draw/table/tests.rs
 expression: "lines.join(\"\\n\")"
 ---
- VOLEE   ◉ 1 waits for you  api-orders 12 min                       ◐ 1 opinion   ✓ 1 to read   9 at work · 2 missions
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                      ◐ 1 opinion   ✓ 1 finished   9 at work · 2 missions
  ◇ 2 without a role · L links them
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 14  waits for you 1  at work 9  to read 1  opinion 1  repo…  / ━━━━━━┓
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 14  waits for you 1  at work 9  finished 1  opinion 1  repo…  / ━━━━━┓
 │ ▾ LEADS ──────────────── │┃   NAME                          STATE           SINCE   WHAT IT DOES                     ┃
 │   ◆ lead-shop        ◐ ◉ │┃ ▾ ◆ lead-shop                   ◉ 1 waits       41 min  missions 2  workers 9            ┃
-│                          │┃ ├─▾ ◆ checkout                  ◉ 1 waits       12 min  Sell more than one thing per ca… ┃
+│                          │┃ ├─▾ ▣ checkout                  ◉ 1 waits       12 min  Sell more than one thing per ca… ┃
 │ ▾ MISSIONS ───────────── │┃▌│ ├─▾ api-orders                ◉ permission    12 min  Bash: pytest tests/orders -q     ┃
-│   ◆ auth-refactor      ● │┃ │ │ ├── cart totals             ◇ runs          2 min   Explore                          ┃
-│   ◆ checkout         ◐ ◉ │┃ │ │ ├── watch the build         ◎ runs          4 min   compiling volee-daemon           ┃
+│   ▣ auth-refactor      ● │┃ │ │ ├── cart totals             ◇ runs          2 min   Explore                          ┃
+│   ▣ checkout         ◐ ◉ │┃ │ │ ├── watch the build         ◎ runs          4 min   compiling volee-daemon           ┃
 │                          │┃ │ │ ├── cargo test --workspace  ▷ runs          5 min                                    ┃
 │ ▾ ON THEIR OWN ───────── │┃ │ │ ╰── gate.sh                 ▫ runs          30 min  left on its own                  ┃
 │   ● nightly-deps       ● │┃ │ ├─▾ web-checkout              ● working ◐     3 min   ◐ The wording of the page        ┃
@@ -21,7 +21,7 @@ expression: "lines.join(\"\\n\")"
 │                          │┃ │ │         ╰─▾ x               ● working       3 min   changes CartPage.tsx             ┃
 │                          │┃ │ │           ╰── one-more…hers ● working       3 min   changes CartPage.tsx             ┃
 │                          │┃ │ ╰── docs-api                  ✓ finished      26 min  Documents the orders endpoints   ┃
-│                          │┃ ╰── ◆ auth-refactor             ● working       7 min                                    ┃
+│                          │┃ ╰── ▣ auth-refactor             ● working       7 min                                    ┃
 │                          │┃ ▾ ON THEIR OWN                                                                           ┃
 │                          │┃ ├── nightly-deps                ● working       1 h                                      ┃
 │                          │┃ ╰── try-ratatui                 ○ idle          52 min  Try ratatui widgets on a scratc… ┃
@@ -41,4 +41,4 @@ expression: "lines.join(\"\\n\")"
 │ ctx      38%             │┃                                                                                          ┃
 │ where    a terminal      │┃                                                                                          ┃
 ╰ M answer  ↵ open  d diff ╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- LIST   ↵ open  v tree  / filter  │ M Messages 3  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+ LIST   ↵ open  v tree  │ M Messages 3  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

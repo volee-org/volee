@@ -22,15 +22,15 @@ pub(crate) const WORKER: &str = "one task, one repository, its own branch";
 const DRAWING: [&str; 13] = [
     "                                you",
     "                                 │",
-    "                  ╭ ◆ lead ──────┴────────────────────╮",
-    "                  │ you talk to it, it hands out work │",
-    "                  ╰──────┬─────────────────────┬───────╯",
-    "         ╭ ◆ mission ────┴────────╮     ╭ ◆ worker ──────────────╮",
+    "                  ╔ ◆ LEAD ══════╧════════════════════╗",
+    "                  ║ you talk to it, it hands out work ║",
+    "                  ╚══════╤═════════════════════╤═══════╝",
+    "         ┌ ▣ MISSION ────┴────────┐     ╭ worker ────────────────╮",
     "         │ one goal, several      │     │ one task, one          │",
     "         │ repositories; its      │     │ repository, its own    │",
     "         │ coordinator splits it  │     │ branch                 │",
-    "         ╰──┬──────────────────┬──╯     ╰────────────────────────╯",
-    "      ╭ ◆ worker ──╮     ╭ ◆ worker ──╮",
+    "         └──┬──────────────────┬──┘     ╰────────────────────────╯",
+    "      ╭ worker ────╮     ╭ worker ────╮",
     "      │ in api     │     │ in web     │",
     "      ╰────────────╯     ╰────────────╯",
 ];
@@ -42,11 +42,11 @@ const DRAWING_WIDTH: u16 = 92;
 fn outline() -> Vec<String> {
     vec![
         "you".to_owned(),
-        format!("╰─ ◆ lead         {LEAD}"),
-        "   ├─ ◆ mission   one goal, several repositories;".to_owned(),
+        format!("╰─ ◆ LEAD         {LEAD}"),
+        "   ├─ ▣ MISSION   one goal, several repositories;".to_owned(),
         "   │  │           its coordinator splits it".to_owned(),
-        "   │  ╰─ ◆ worker  in api, in web".to_owned(),
-        format!("   ╰─ ◆ worker    {WORKER}"),
+        "   │  ╰─ worker    in api, in web".to_owned(),
+        format!("   ╰─ worker      {WORKER}"),
     ]
 }
 
@@ -68,7 +68,7 @@ fn start(width: usize) -> Vec<String> {
     lines.push(String::new());
     // On one line at 80 columns: the box has no room for two there.
     lines.extend(windows::wrap(
-        "M, J, W open Messages, Journal, Worktrees over this screen; esc closes.",
+        "M, J, W, H open Messages, Journal, Worktrees, History; esc closes.",
         width.min(84),
     ));
     lines
@@ -115,16 +115,25 @@ pub(crate) fn empty_tree(app: &App, buffer: &mut Buffer, body: Rect) {
     }
 }
 
-/// A line of the drawing: the links faint, each `◆ role` like a card's title.
+/// Whether the word `worker` starts at this cell.
+fn worker(buffer: &Buffer, x: u16, y: u16) -> bool {
+    let end = x.saturating_add(6).min(buffer.area.right());
+    let word: String = (x..end).map(|x| buffer[(x, y)].symbol()).collect();
+    word == "worker"
+}
+
+/// A line of the drawing: the links faint, each role like a card's title, with the
+/// sign and the frame its card has in the tree.
 fn painted(buffer: &mut Buffer, x: u16, y: u16, width: u16, line: &str) {
     put(buffer, x, y, width, line, fg(theme::TEXT));
     let mut role = false;
     for column in x..x.saturating_add(width).min(buffer.area.right()) {
         let symbol = buffer[(column, y)].symbol().to_owned();
-        if symbol == "◆" {
+        if symbol == "◆" || symbol == "▣" || symbol == "w" && !role && worker(buffer, column, y)
+        {
             role = true;
         }
-        let edge = symbol.chars().all(|c| "╭╮╰╯─│┬┴├".contains(c));
+        let edge = symbol.chars().all(|c| "╭╮╰╯─│┬┴├╔╗╚╝═║╧╤┌┐└┘".contains(c));
         if edge && !symbol.trim().is_empty() {
             role = false;
             buffer[(column, y)].set_style(fg(theme::FAINT));

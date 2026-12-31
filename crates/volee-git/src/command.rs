@@ -18,6 +18,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::error::GitError;
+use crate::leash::Leash;
 use crate::parse::{self, ParseError};
 
 /// Environment variables that tie git to one repository. A daemon serves
@@ -60,6 +61,9 @@ const MAX_POLL_PAUSE: Duration = Duration::from_millis(20);
 /// before SIGKILL.
 const TERMINATION_GRACE: Duration = Duration::from_secs(2);
 
+/// How long a git command keeps the other repositories waiting for its place.
+const KEEPS_ITS_PLACE: Duration = Duration::from_secs(2);
+
 /// How a program learns which directory a command is about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Style {
@@ -96,7 +100,7 @@ impl Runner {
             program,
             style,
             envs: Vec::new(),
-            limiter: Limiter::new(max_concurrent),
+            limiter: Limiter::new(max_concurrent, style),
         }
     }
 
@@ -115,7 +119,7 @@ impl Runner {
     }
 
     pub(crate) fn set_max_concurrent(&mut self, limit: NonZeroUsize) {
-        self.limiter = Limiter::new(limit);
+        self.limiter = Limiter::new(limit, self.style);
     }
 
     /// A command to run in `dir`, given `timeout` to finish.
@@ -168,13 +172,23 @@ impl Runner {
     fn execute(&self, request: &Request<'_>) -> Result<Completed, GitError> {
         let mut command = self.command(request.dir, &request.args, &request.envs);
         let rendered = render(&command);
-        let _permit = self.limiter.acquire();
+        let held = Leash::held();
+        let leash = held.as_deref();
+        let _permit = self.limiter.acquire(request.dir);
+        // Kept until the command is over, and stopped if it has to be.
+        let running = leash.map(Leash::enter);
+        if matches!(running, Some(None)) {
+            return Err(GitError::Ended { command: rendered });
+        }
         let started = Instant::now();
         let mut child = command.spawn().map_err(|source| GitError::Spawn {
             program: self.program.clone(),
             source,
         })?;
-        let deadline = Deadline::after(started, request.timeout);
+        let deadline = Deadline {
+            leash,
+            ..Deadline::after(started, request.timeout)
+        };
         let outcome = supervise(&mut child, deadline, request.max_stdout);
         let elapsed = started.elapsed();
         match outcome {
@@ -199,6 +213,9 @@ impl Runner {
                 stop(&mut child);
                 tracing::debug!(command = %rendered, ?elapsed, "git stopped");
                 Err(match failure {
+                    Failure::TimedOut if leash.is_some_and(Leash::is_over) => {
+                        GitError::Ended { command: rendered }
+                    }
                     Failure::TimedOut => GitError::TimedOut {
                         command: rendered,
                         timeout: request.timeout,
@@ -242,6 +259,14 @@ impl Request<'_> {
     {
         self.args
             .extend(args.into_iter().map(|arg| arg.as_ref().to_owned()));
+        self
+    }
+
+    /// Sets a variable for this command, over the fixed ones.
+    #[must_use]
+    pub(crate) fn env(mut self, key: impl AsRef<OsStr>, value: impl AsRef<OsStr>) -> Self {
+        self.envs
+            .push((key.as_ref().to_owned(), value.as_ref().to_owned()));
         self
     }
 
@@ -338,18 +363,28 @@ impl Completed {
 
 /// When a running command must have finished.
 #[derive(Clone, Copy, Debug)]
-struct Deadline(Option<Instant>);
+struct Deadline<'a> {
+    at: Option<Instant>,
+    /// Once it is over, it is time.
+    leash: Option<&'a Leash>,
+}
 
-impl Deadline {
+impl Deadline<'_> {
     /// `timeout` after `start`. A timeout too long to represent, such as
     /// [`Duration::MAX`], never expires.
     fn after(start: Instant, timeout: Duration) -> Self {
-        Self(start.checked_add(timeout))
+        Self {
+            at: start.checked_add(timeout),
+            leash: None,
+        }
     }
 
     /// The time left; zero once the deadline has passed.
     fn remaining(self) -> Duration {
-        self.0.map_or(Duration::MAX, |at| {
+        if self.leash.is_some_and(Leash::is_over) {
+            return Duration::ZERO;
+        }
+        self.at.map_or(Duration::MAX, |at| {
             at.saturating_duration_since(Instant::now())
         })
     }
@@ -387,7 +422,7 @@ type PipeResult = (Pipe, io::Result<Vec<u8>>);
 /// that prints more than a pipe holds (a large diff) cannot block.
 fn supervise(
     child: &mut Child,
-    deadline: Deadline,
+    deadline: Deadline<'_>,
     max_stdout: Option<usize>,
 ) -> Result<Finished, Failure> {
     let (sender, receiver) = mpsc::channel();
@@ -405,16 +440,19 @@ fn supervise(
     while stdout.is_none() || stderr.is_none() {
         // A process that git started and that outlived it may still hold
         // a pipe open: the deadline bounds that wait too.
-        let (pipe, bytes) =
-            receiver
-                .recv_timeout(deadline.remaining())
-                .map_err(|error| match error {
-                    RecvTimeoutError::Timeout => Failure::TimedOut,
-                    RecvTimeoutError::Disconnected => Failure::Io(
+        let (pipe, bytes) = loop {
+            match receiver.recv_timeout(deadline.remaining().min(MAX_POLL_PAUSE)) {
+                Ok(read) => break read,
+                Err(RecvTimeoutError::Timeout) if !deadline.remaining().is_zero() => {}
+                Err(RecvTimeoutError::Timeout) => return Err(Failure::TimedOut),
+                Err(RecvTimeoutError::Disconnected) => {
+                    return Err(Failure::Io(
                         "read the output of",
                         io::Error::other("an output reader stopped early"),
-                    ),
-                })?;
+                    ));
+                }
+            }
+        };
         let bytes = bytes.map_err(|error| Failure::Io("read the output of", error))?;
         match pipe {
             Pipe::Stdout => stdout = Some(bytes),
@@ -460,7 +498,7 @@ fn drain(
 }
 
 /// Waits for `child` to exit, polling with growing pauses, until `deadline`.
-fn wait_until(child: &mut Child, deadline: Deadline) -> Result<ExitStatus, Failure> {
+fn wait_until(child: &mut Child, deadline: Deadline<'_>) -> Result<ExitStatus, Failure> {
     let mut pause = Duration::from_millis(1);
     loop {
         if let Some(status) = child
@@ -545,42 +583,84 @@ fn quote(arg: &OsStr) -> Cow<'_, str> {
     }
 }
 
-/// Lets at most a fixed number of git processes run at the same time.
+/// Lets at most a fixed number of git processes run at the same time. A git that
+/// takes long counts for its own repository only: one that hangs holds back
+/// nobody else, and never piles up.
 #[derive(Debug)]
 struct Limiter {
     max: usize,
-    running: Mutex<usize>,
+    /// How long a command counts for every repository. `None`: until it ends.
+    keeps: Option<Duration>,
+    running: Mutex<Running>,
     freed: Condvar,
 }
 
+#[derive(Debug, Default)]
+struct Running {
+    /// The next permit.
+    next: u64,
+    /// By permit: the repository, and since when.
+    commands: Vec<(u64, PathBuf, Instant)>,
+}
+
 impl Limiter {
-    fn new(max: NonZeroUsize) -> Self {
+    fn new(max: NonZeroUsize, style: Style) -> Self {
         Self {
             max: max.get(),
-            running: Mutex::new(0),
+            keeps: (style == Style::Git).then_some(KEEPS_ITS_PLACE),
+            running: Mutex::default(),
             freed: Condvar::new(),
         }
     }
 
-    /// Waits for a free slot and takes it until the permit is dropped.
-    fn acquire(&self) -> Permit<'_> {
-        // The lock guards a counter that is never left inconsistent, so a
+    /// Waits for a free slot for a command about `dir`, and takes it until the
+    /// permit is dropped.
+    fn acquire(&self, dir: &Path) -> Permit<'_> {
+        let repo = crate::place::main_checkout(dir).unwrap_or_else(|| dir.to_owned());
+        let repo = repo.canonicalize().unwrap_or(repo);
+        // The lock guards a list that is never left inconsistent, so a
         // poisoned lock is still safe to use.
         let mut running = self.running.lock().unwrap_or_else(PoisonError::into_inner);
-        while *running >= self.max {
-            running = self
-                .freed
-                .wait(running)
-                .unwrap_or_else(PoisonError::into_inner);
+        loop {
+            let mut counted = 0;
+            // When the next one stops to count.
+            let mut soonest: Option<Duration> = None;
+            for (_, of, since) in &running.commands {
+                let left = match self.keeps {
+                    Some(keeps) if *of != repo => {
+                        let left = keeps.saturating_sub(since.elapsed());
+                        if left.is_zero() {
+                            continue;
+                        }
+                        Some(left)
+                    }
+                    _ => None,
+                };
+                counted += 1;
+                soonest = soonest.into_iter().chain(left).min();
+            }
+            if counted < self.max {
+                break;
+            }
+            running = if let Some(left) = soonest {
+                let waited = self.freed.wait_timeout(running, left);
+                waited.unwrap_or_else(PoisonError::into_inner).0
+            } else {
+                let waited = self.freed.wait(running);
+                waited.unwrap_or_else(PoisonError::into_inner)
+            };
         }
-        *running += 1;
-        Permit { limiter: self }
+        let id = running.next;
+        running.next += 1;
+        running.commands.push((id, repo, Instant::now()));
+        Permit { limiter: self, id }
     }
 }
 
 /// A slot taken from a [`Limiter`], given back on drop.
 struct Permit<'a> {
     limiter: &'a Limiter,
+    id: u64,
 }
 
 impl Drop for Permit<'_> {
@@ -590,8 +670,10 @@ impl Drop for Permit<'_> {
             .running
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        *running -= 1;
-        self.limiter.freed.notify_one();
+        running.commands.retain(|(id, ..)| *id != self.id);
+        drop(running);
+        // Who may go depends on its repository.
+        self.limiter.freed.notify_all();
     }
 }
 
@@ -717,14 +799,15 @@ mod tests {
 
     #[test]
     fn the_limiter_caps_concurrency() {
-        let limiter = Arc::new(Limiter::new(NonZeroUsize::new(2).unwrap()));
+        let two = NonZeroUsize::new(2).unwrap();
+        let limiter = Arc::new(Limiter::new(two, Style::Git));
         let running = Arc::new(AtomicUsize::new(0));
         let peak = Arc::new(AtomicUsize::new(0));
         let threads: Vec<_> = (0..8)
             .map(|_| {
                 let (limiter, running, peak) = (limiter.clone(), running.clone(), peak.clone());
                 thread::spawn(move || {
-                    let _permit = limiter.acquire();
+                    let _permit = limiter.acquire(Path::new("/work/shop"));
                     let now = running.fetch_add(1, Ordering::SeqCst) + 1;
                     peak.fetch_max(now, Ordering::SeqCst);
                     thread::sleep(Duration::from_millis(5));
@@ -737,6 +820,38 @@ mod tests {
         }
         let peak = peak.load(Ordering::SeqCst);
         assert!((1..=2).contains(&peak), "peak was {peak}");
-        assert_eq!(*limiter.running.lock().unwrap(), 0);
+        assert_eq!(limiter.running.lock().unwrap().commands.len(), 0);
+    }
+
+    #[test]
+    fn a_command_that_takes_long_holds_back_its_own_repository_only() {
+        let limiter = |style, keeps: Option<Duration>| Limiter {
+            keeps,
+            ..Limiter::new(NonZeroUsize::MIN, style)
+        };
+        let goes = |limiter: &Limiter, dir: &str| {
+            let (went, goes) = mpsc::channel();
+            thread::scope(|scope| {
+                let hangs = limiter.acquire(Path::new("/work/shop"));
+                scope.spawn(move || {
+                    let _permit = limiter.acquire(Path::new(dir));
+                    let _ = went.send(());
+                });
+                let gone = goes.recv_timeout(Duration::from_millis(400)).is_ok();
+                drop(hangs);
+                gone
+            })
+        };
+        let git = limiter(Style::Git, Some(Duration::from_millis(50)));
+        assert!(goes(&git, "/work/docs"));
+        assert!(!goes(&git, "/work/shop"), "it would hang as well");
+        let forge = limiter(Style::InDirectory, None);
+        assert!(!goes(&forge, "/work/docs"));
+        assert!(
+            Limiter::new(NonZeroUsize::MIN, Style::InDirectory)
+                .keeps
+                .is_none()
+        );
+        assert!(Limiter::new(NonZeroUsize::MIN, Style::Git).keeps.is_some());
     }
 }

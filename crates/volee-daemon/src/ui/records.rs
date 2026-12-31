@@ -63,9 +63,14 @@ pub(super) fn lasting(records: &[LaunchRecord]) -> impl Iterator<Item = &LaunchR
 /// One a closed mission left does only while `in_worktree` says it still has
 /// one, and until its work is proven merged with nothing uncommitted: after
 /// that, nothing of it is left to look at. Worktrees still lists the worktree.
+/// Until git answered for it once, nobody knows whether its work landed: it does not come
+/// back for that time, nor when git is silent about work that was proven merged. An error
+/// is an answer, and one may last: `failed` says that nothing could be read at all. Work
+/// that nobody could read is shown.
 pub(super) fn keep(
     records: &[LaunchRecord],
     agents: &mut [UiAgent],
+    failed: bool,
     in_worktree: &dyn Fn(&UiAgent) -> bool,
 ) {
     let kept: BTreeSet<String> = lasting(records)
@@ -74,7 +79,9 @@ pub(super) fn keep(
             let landed = agent.changes.is_some_and(|c| c.merged && !c.dirty)
                 // Read elsewhere, they say nothing of its work.
                 && agent.worked_in.is_none();
-            record.left_by.is_none() || (in_worktree(agent) && !landed)
+            let silent = agent.git_silence.as_ref().is_some_and(|it| !it.fails);
+            let read = failed || agent.changes.is_some() || !(agent.unread || silent);
+            record.left_by.is_none() || (read && in_worktree(agent) && !landed)
         })
         .map(|(_, agent)| agent.session_id.clone())
         .collect();
@@ -112,6 +119,7 @@ fn describe(record: &LaunchRecord, card: &mut MissionCard) {
     card.launch = Some(record.id.clone());
     card.parent.clone_from(&record.parent);
     card.no_session = record.no_session;
+    card.grew_at = record.grew.as_ref().map(|grew| grew.at);
     card.actions.clone_from(&record.actions);
     let version = record.version.clone();
     card.version = version.map(|version| VersionCard::of(version, &record.actions));
@@ -288,6 +296,7 @@ fn on_mission(
     let rests = matches!(agent.state, Some(AgentState::Idle | AgentState::Done));
     // One that wrote nothing yet has delivered nothing.
     let delivered = record.wrote_at.is_some()
+        && agent.git_silence.is_none()
         && agent
             .changes
             .is_some_and(|changes| !changes.dirty && (!seat.own || changes.ahead == 0));
@@ -527,7 +536,9 @@ mod tests {
         }
         assert_eq!(agents[2].may_be, None);
         // It is still looked at once it stopped.
-        keep(std::slice::from_ref(&worker), &mut agents, &|_| false);
+        keep(std::slice::from_ref(&worker), &mut agents, false, &|_| {
+            false
+        });
         assert_eq!(agents.iter().filter(|a| a.kept).count(), 2);
         // What the person said of one settles it.
         let mut agents = both();
@@ -706,7 +717,7 @@ mod tests {
         let kept: Vec<_> = lasting(&records).map(|r| r.name.as_str()).collect();
         assert_eq!(kept, ["boss", "refunds", "cart", "solo-boss"]);
         let mut agents = vec![agent("l", "boss", "/work"), agent("s", "solo", "/work")];
-        keep(&records, &mut agents, &|_| false);
+        keep(&records, &mut agents, false, &|_| false);
         assert!(agents[0].kept && !agents[1].kept);
         assert_eq!(
             open_missions(&records),
@@ -729,9 +740,9 @@ mod tests {
         link(&records, &mut agents);
         assert_eq!(agents[0].left_by.as_deref(), Some("refunds"));
         assert_eq!(agents[0].mission, None);
-        keep(&records, &mut agents, &|_| true);
+        keep(&records, &mut agents, false, &|_| true);
         assert!(agents[0].kept);
-        keep(&records, &mut agents, &|_| false);
+        keep(&records, &mut agents, false, &|_| false);
         assert!(!agents[0].kept);
         // Its work landed: only what it did not commit keeps it.
         let changes = |dirty| volee_proto::ui::Changes {
@@ -740,10 +751,10 @@ mod tests {
             ..volee_proto::ui::Changes::default()
         };
         agents[0].changes = Some(changes(true));
-        keep(&records, &mut agents, &|_| true);
+        keep(&records, &mut agents, false, &|_| true);
         assert!(agents[0].kept);
         agents[0].changes = Some(changes(false));
-        keep(&records, &mut agents, &|_| true);
+        keep(&records, &mut agents, false, &|_| true);
         assert!(!agents[0].kept);
     }
 

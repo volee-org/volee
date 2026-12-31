@@ -96,7 +96,7 @@ for the account.
 | `volee agents remove` | takes volee's hooks out, and nothing else |
 | `--agent claude`, `--project [DIR]`, `--dry-run` | one agent; one project's `.claude/settings.local.json` instead of the account's; say what would be done |
 
-Each hook is a command, `<path of volee> hook <Event>`, for each of 16 events
+Each hook is a command, `<path of volee> hook <Event>`, for each of 18 events
 (`SessionStart`, `PermissionRequest`, `Stop`...). The command reads the event,
 finds the daemon of its home by itself and relays it: no port and no token are
 written in the agent's files. It prints the daemon's answer to a permission
@@ -136,9 +136,11 @@ agents keep running.
 ### Going back to an older version
 
 A newer volee may upgrade the database the first time it opens it (0.22.0, 0.23.0,
-0.24.0, 0.26.0 and 0.30.0 do), and an older one then refuses to start: `the database schema is version
-17, newer than the version 15 this volee supports`. 0.24.1 to 0.25.0 do not: 0.24.0 opens
-their database, and 0.26.0 opens that of 0.27.0, 0.28.0 and 0.29.0. No version before 0.30.0 opens the one of 0.30.0. Avoid going back to a version before 0.25.0 while missions are open: they may lose their actions,
+0.24.0, 0.26.0, 0.30.0 and 0.32.0 do), and an older one then refuses to start: `the database schema is version
+19, newer than the version 17 this volee supports`. 0.24.1 to 0.25.0 do not: 0.24.0 opens
+their database, and 0.26.0 opens that of 0.27.0, 0.28.0 and 0.29.0. No version before 0.30.0 opens the one of 0.30.0;
+0.30.0 opens that of 0.31.0 (version 17), and neither opens the one of 0.32.0 (version 19).
+Copy your state before the new daemon starts once: an older volee does not open an upgraded database. Avoid going back to a version before 0.25.0 while missions are open: they may lose their actions,
 and an agent it launches in one has none there. To be able to go back, copy the state **before** you install, with
 the daemon stopped and the windows of volee closed:
 

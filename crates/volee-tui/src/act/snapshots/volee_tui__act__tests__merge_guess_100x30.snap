@@ -2,15 +2,15 @@
 source: crates/volee-tui/src/act/tests.rs
 expression: screen(&mut app)
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
+ VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏━ ▸ finished · docs-api · docs/orders → main (guess) ━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ──────────────── │┃  SUMMARY                                                             ┃
 │   ◆ lead-shop          ◉ │┃  The orders endpoints are documented.                                ┃
 │                          │┃                                                                      ┃
 │ ▾ MISSIONS ───────────── │┃  RISK LOW                                                            ┃
-│   ◆ auth-refactor      ● │┃  · documentation only                                                ┃
-│   ◆ checkout           ◉ │┃                                                                      ┃
+│   ▣ auth-refactor      ● │┃  · documentation only                                                ┃
+│   ▣ checkout           ◉ │┃                                                                      ┃
 │  ╔═ merge docs/orders into main? (docs-api) ══════════════════════════════════════════════════╗  ┃
 │ ▾║                                                                                            ║  ┃
 │  ║  pull request #12 · tip b07d3e8 · risk low                                                 ║  ┃

@@ -1,0 +1,44 @@
+---
+source: crates/volee-tui/src/output/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                    ✓ 1 finished   3 at work · 2 missions
+ ◇╔═  launched by api-orders  ═══════════════════════════════════════════════════════════════════════════════════════╗
+╭─║                                                                                                                  ║━┓
+│ ║    gate.sh  ● 30 min                                                                                             ║ ┃
+│ ║  ▸ cargo test --workspace  ● 5 min                                                                               ║ ┃
+│ ║    watch the build  ● 4 min                                                                                      ║ ┃
+│ ║    cart totals  ● 2 min                                                                                          ║ ┃
+│ ║    pytest orders  ✓ 3 min                                                                                        ║ ┃
+│ ║    npm run lint  ✗ 19 min                                                                                        ║ ┃
+│ ║    2 of 8                                                                                                        ║ ┃
+│ ║                                                                                                                  ║ ┃
+│ ║  $ cargo test --workspace --locked -- --nocapture                                                                ║ ┃
+│ ║  runs, for 5 min · last line 3 s ago                                                                             ║ ┃
+│ ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║ ┃
+│ ║  test orders::case_059 ... ok                                                                                    ║ ┃
+│ ║  test orders::case_060 ... ok                                                                                    ║ ┃
+│ ║  test orders::case_061 ... ok                                                                                    ║ ┃
+│ ║  test orders::case_062 ... ok                                                                                    ║ ┃
+│ ║  test orders::case_063 ... ok                                                                                    ║ ┃
+│ ║  test orders::case_064 ... ok                                                                                    ║ ┃
+│ ║  test orders::case_065 ... ok                                                                                    ║ ┃
+│ ║  test orders::case_066 ... ok                                                                                    ║ ┃
+│ ║  test orders::case_067 ... ok                                                                                    ║ ┃
+│ ║  test orders::case_068 ... ok                                                                                    ║ ┃
+╰─║  test orders::case_069 ... ok                                                                                    ║ ┃
+╭─║  test orders::case_070 ... ok                                                                                    ║ ┃
+│ ║  test orders::case_071 ... ok                                                                                    ║ ┃
+│ ║  test orders::case_072 ... ok                                                                                    ║ ┃
+│ ║  test orders::case_073 ... ok                                                                                    ║ ┃
+│ ║  test orders::case_074 ... ok                                                                                    ║ ┃
+│ ║  test orders::case_075 ... ok                                                                                    ║ ┃
+│ ║  test orders::case_076 ... ok                                                                                    ║ ┃
+│ ║  test orders::case_077 ... ok                                                                                    ║ ┃
+│ ║  test orders::case_078 ... ok                                                                                    ║ ┃
+│ ║  test orders::case_079 ... ok                                                                                    ║ ┃
+│ ║  follows the end                                                                                                 ║ ┃
+│ ║                                                                                                                  ║ ┃
+│ ║  tab next   ↑↓ read   v select   G end   o conversation   esc back                                               ║ ┃
+╰ ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝━┛
+ OUTPUT   esc back
