@@ -1,7 +1,9 @@
-"""The diff (`d`): volee's own or lazygit, and what volee does when lazygit has nothing to show.
+"""The diff tool (`D` in the review window): volee's own or lazygit, and what volee does when lazygit
+has nothing to show.
 
-A real haiku worker commits a file under trials/ in its own worktree. On its work, `d` asks which diff
-to open: volee's own shows the whole change and `q` gives volee back. lazygit shows only what is not
+A real haiku worker commits a file under trials/ in its own worktree. On its work, `d` opens the review
+window, and `D` there asks which diff to open: volee's own shows the whole change and `q` gives the
+review back. lazygit shows only what is not
 committed: with everything committed, volee opens its own diff instead and says why; with a file git
 does not know, lazygit opens on the worktree. The one chosen last comes first. `lazygit` is a program
 of the run that says where it was started and ends on `q`: the real one keeps files of its own in
@@ -62,38 +64,42 @@ def run(j):
     time.sleep(1)
 
     def gone():
-        """Whether `q` ended the tool and the work is back."""
+        """Whether `q` ended the tool and the review is back."""
         ui.keys("q")
-        back = ui.lacks("q closes it") and ui.sees("SUMMARY", "COMMITS")
+        back = ui.lacks("q closes it") and ui.sees("in reading order", "D your diff tool")
         time.sleep(0.6)  # A key pressed right after a tool was meant for it: volee drops it.
         return back
 
-    # ---- the choice, and volee's own diff
+    # ---- the review window, then the choice, and volee's own diff
     ui.keys("d")
-    j.require("d asks which diff to open", ui.sees("the whole change against main",
+    j.require("d opens the review window on the finished work",
+              ui.sees("Review", "in reading order", name, "D your diff tool"), ui.screen())
+    ui.keys("D")
+    j.require("D asks which diff to open", ui.sees("the whole change against main",
                                                    "only what is not committed"), ui.screen())
     j.check("volee's own comes first", ui.sees("▸ volee"), ui.screen())
     ui.keys("Escape")
-    j.check("esc opens none", ui.lacks("only what is not committed") and ui.sees("SUMMARY"))
+    j.check("esc opens none, and the review is there",
+            ui.lacks("only what is not committed") and ui.sees("in reading order"), ui.screen())
     time.sleep(0.6)
-    ui.keys("d", "Enter")
+    ui.keys("D", "Enter")
     j.require("volee's own shows the change of the file",
               ui.sees("against main", name, "first", "q closes it"), ui.screen())
     j.check("and does not speak of lazygit", INSTEAD not in ui.screen(), ui.screen())
-    j.check("q gives the work back", gone(), ui.screen())
+    j.check("q gives the review back", gone(), ui.screen())
 
     # ---- lazygit, with everything committed
-    ui.keys("d", "Down", "Enter")
+    ui.keys("D", "Down", "Enter")
     j.require("lazygit would show nothing: volee opens its own diff, and says why",
               ui.sees(INSTEAD, "against main", name, "first"), ui.screen())
     j.check("lazygit was not started", started() == [], started())
     ui.show("in the place of lazygit")
-    j.check("q gives the work back again", gone(), ui.screen())
+    j.check("q gives the review back again", gone(), ui.screen())
 
     # ---- lazygit, with something to show
     loose = os.path.join(tree, "trials", j.prefix + "-loose.txt")
     J.write_text(loose, "not committed\n")
-    ui.keys("d")
+    ui.keys("D")
     j.check("the one chosen last comes first", ui.sees("▸ lazygit"), ui.screen())
     ui.keys("Enter")
     j.require("lazygit opens, on what is not committed",
@@ -102,7 +108,10 @@ def run(j):
             [os.path.realpath(line.replace("-p ", "", 1)) for line in started()]
             == [os.path.realpath(tree)], started())
     j.check("volee does not say it is another", INSTEAD not in ui.screen(), ui.screen())
-    j.check("q ends it, and the work is there", gone(), ui.screen())
+    j.check("q ends it, and the review is there", gone(), ui.screen())
+    ui.keys("Escape")
+    j.check("esc closes the review, and the work is under it", ui.sees("SUMMARY", "COMMITS"),
+            ui.screen())
     os.remove(loose)
     j.check("main did not move", not j.sandbox.git("log", "--format=%s", "main", "--", "trials/" + name)
             .stdout.strip())
