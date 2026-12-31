@@ -3,7 +3,9 @@
 A repository of the run's own. `space a w` launches missions that one agent does (haiku). The
 delay `close_after` is lowered to 20 s by the daemon's environment. With `close_finished` set
 to `never` a finished mission stays and nothing is said; with `propose` an advice offers to
-close it, nothing moves before the yes, and the yes closes it as `space a c` does; with
+close it, nothing moves before the yes, and the yes closes it as `space a c` does (when volee
+answers that the mission moved meanwhile and closes nothing, the journey does what a person
+would: it answers the advice that comes back, once); with
 `look_after` volee closes by itself only what is entirely over, and the Journal says each
 reason a person will meet, once: its branch is not in the base, its worktree holds a change.
 Nobody is stopped meanwhile. Once the person merged the branch and took the change back, the
@@ -19,6 +21,10 @@ import sqlite3
 import common as C
 import journey as J
 from common import launch, listed, new_worker
+
+
+# How volee says that a mission is not the quiet one it saw when it gave its advice.
+MOVED = "moved since volee saw the mission quiet"
 
 
 def run(j):
@@ -101,7 +107,34 @@ def run(j):
             ui.sees("closes it now", timeout=15), ui.screen())
     ui.show("the advice")
     ui.keys("y")
-    j.check("y: the mission is closed", j.wait(lambda: closed(first), 90, 1), journal(first))
+
+    def refused():
+        """What volee said when it did not close on the yes, the mission having moved meanwhile."""
+        return [said for kind, _, said in journal(first)
+                if kind == "advice" and "it was NOT done" in said and MOVED in said]
+    j.wait(lambda: closed(first) or refused(), 90, 1)
+    if not closed(first) and refused():
+        # volee judges again right before it closes. A hook of the agent that came between the
+        # advice and the yes (Claude Code tells that a session waits, about a minute after its
+        # turn) makes the mission one that moved: volee closes nothing, and says it proposes
+        # again. A person reads that and answers the advice that comes back: so does the
+        # journey, once. A second refusal is a failure.
+        j.say("the yes was not done, the mission having moved meanwhile: the journey waits for the "
+              "advice to come back and answers yes once more, once only. volee said: " + refused()[-1])
+        j.check("refused, volee says that nothing was stopped and that it proposes to close again",
+                "Nothing was stopped and nothing was removed" in refused()[-1]
+                and "proposes to close it again" in refused()[-1], refused()[-1])
+        j.check("refused, nothing was closed and its agent is still there",
+                not closed(first) and alive(first))
+        j.wait(lambda: "advice:" not in ui.screen(), 30, 1)
+        j.check("the advice comes back once the mission is quiet again",
+                ui.sees("advice:", "is finished", timeout=240), ui.screen()[:600])
+        ui.keys("!")
+        j.check("!: its window says again what the yes does",
+                ui.sees("closes it now", timeout=15), ui.screen())
+        ui.keys("y")
+        j.wait(lambda: closed(first) or len(refused()) > 1, 90, 1)
+    j.check("y: the mission is closed", closed(first), journal(first))
     j.check("and its agent was stopped, as the close by hand does",
             j.wait(lambda: not alive(first), 30, 1))
     j.wait(lambda: any(kind == "advice" for kind, _, _ in journal(first)), 15, 1)
