@@ -50,6 +50,11 @@ once. Rex only for a journey that opens a Rex session. The agents are `haiku` se
   the green journeys too;
 - `ctrl+c` lets each journey that plays remove what it made, and starts no other.
 
+`python3 journeys/gate_time.py <folder or log>` says where the time of a run went, from what it
+printed: the lanes, what is played alone, what was red in its lane and played again, the minutes a
+lane stood idle, and the journeys that cost most. `--checks <folder>` counts the checks of each
+journey, and `--against <folder>` names those whose number moved between two runs.
+
 Measured on 2026-12-28, on a Mac of ten cores: nineteen journeys, the three longest among them, passed
 in three lanes with the same number of checks as one by one, and each took about as long. 70 minutes
 of journeys took 24, `lead-report` alone being 22 of them, while other agents built volee beside, one
