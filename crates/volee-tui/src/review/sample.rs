@@ -3,8 +3,13 @@
 //! made up; nothing here was read from a repository.
 
 use volee_proto::change::{
-    ChangeTree, Counts, FileChange, FileDiff, Group, Hunk, Line, LineKind, Rest, Span, Status,
+    Anchor, ChangeTree, Counts, FileChange, FileDiff, Group, Hunk, Line, LineKind, Remark,
+    RemarkState, Remarks, Rest, Sending, Span, Status,
 };
+
+use std::fmt::Write as _;
+
+use super::{Answer, Asked};
 
 /// The commit the invented change starts from, and the one it ends at.
 const FROM: &str = "1d0f9aa4c2e17b5a9d3f6e8b0c4a7d1e5f9b2c6a";
@@ -378,4 +383,86 @@ pub(crate) fn mark(tree: &mut ChangeTree, read: impl Fn(&str) -> bool) {
         }
     }
     tree.counts.read = count;
+}
+
+/// Answers what the window asks about the remarks, as the daemon does, with
+/// `kept` as what it keeps. The text of the request is a stand-in: the real
+/// one is the daemon's.
+pub(crate) fn answer(kept: &mut Vec<Remark>, asked: &Asked) -> Answer {
+    let remarks = |kept: &[Remark]| Remarks {
+        ok: true,
+        remarks: kept.to_vec(),
+        note: None,
+    };
+    match asked {
+        Asked::Read(_) => Answer::Remarks(Ok(remarks(kept))),
+        Asked::Write(wrote) => {
+            match wrote.number {
+                Some(number) if wrote.text.is_empty() => kept.retain(|r| r.number != number),
+                Some(number) => {
+                    if let Some(remark) = kept.iter_mut().find(|r| r.number == number) {
+                        remark.text.clone_from(&wrote.text);
+                    }
+                }
+                None => kept.push(Remark {
+                    number: kept.iter().map(|r| r.number).max().unwrap_or(0) + 1,
+                    anchor: wrote.anchor.clone(),
+                    text: wrote.text.clone(),
+                    commit: wrote.commit.clone(),
+                    ..Remark::default()
+                }),
+            }
+            Answer::Remarks(Ok(remarks(kept)))
+        }
+        Asked::Send(send) => {
+            let drafts = kept.iter().filter(|r| r.state == RemarkState::Draft);
+            let mut text = String::new();
+            let mut count = 0_u32;
+            for draft in drafts {
+                count += 1;
+                let place = match &draft.anchor {
+                    Anchor::Line { path, line, .. } => format!("{path}:{line}"),
+                    Anchor::File { path } => format!("{path} (the whole file)"),
+                    Anchor::Change | Anchor::Unknown => "The whole change".to_owned(),
+                };
+                let _ = write!(text, "\n{}. {place}\n", draft.number);
+                if let Anchor::Line { quoted, .. } = &draft.anchor {
+                    let _ = writeln!(text, "   > {quoted}");
+                }
+                for line in draft.text.lines() {
+                    let _ = writeln!(text, "   {line}");
+                }
+            }
+            if count == 0 {
+                return Answer::Sending(Ok(Sending {
+                    message: Some("There is no remark to send.".to_owned()),
+                    remarks: kept.clone(),
+                    ..Sending::default()
+                }));
+            }
+            let many = if count == 1 { "remark" } else { "remarks" };
+            let text = format!(
+                "{count} {many} on your work.\nAnswer each one by its number when you are done \
+                 with it: what you did, or why you did not.\n{}",
+                text.trim_end()
+            );
+            let agreed = send.text.is_some();
+            if agreed {
+                for remark in kept.iter_mut() {
+                    if remark.state == RemarkState::Draft {
+                        remark.state = RemarkState::Sent;
+                    }
+                }
+            }
+            Answer::Sending(Ok(Sending {
+                ok: true,
+                sent: agreed,
+                text,
+                count,
+                remarks: kept.clone(),
+                message: agreed
+                    .then(|| "Fix request delivered (the sample has no agent).".to_owned()),
+            }))
+        }
+    }
 }

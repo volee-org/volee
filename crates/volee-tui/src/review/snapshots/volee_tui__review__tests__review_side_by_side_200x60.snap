@@ -61,4 +61,4 @@ expression: text
 ║                                            │                                                                                                                                                         ║
 ║                                            │                                                                                                                                                         ║
 ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
- REVIEW   tab next file   ] [ next, previous change   space read   t tree   u one column   T plain tree   ? keys   esc close
+ REVIEW   tab next file   ] [ next, previous change   space read   c remark   t tree   u one column   T plain tree   ? keys   esc close

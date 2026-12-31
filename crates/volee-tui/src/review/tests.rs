@@ -8,11 +8,13 @@ use ratatui::crossterm::event::{
 };
 use ratatui::layout::Rect;
 use ratatui::style::Modifier;
-use volee_proto::change::{Group, LineKind, MarkParams, Marked};
+use volee_proto::change::{
+    Anchor, Group, LineKind, MarkParams, Marked, Remark, RemarkState, Remarks, Sending, Side,
+};
 
 use super::diff::{self, Row};
 use super::tree::{self, Folds, Stop};
-use super::{Focus, TWO_COLUMNS, WIDE, sample};
+use super::{Answer, Asked, Focus, TWO_COLUMNS, WIDE, sample};
 use crate::act::{Call, Open, Reply};
 use crate::app::{App, Effect, Overlay};
 use crate::screen_tests::{app, screen};
@@ -21,6 +23,16 @@ const LARGE: (u16, u16) = (200, 60);
 const SMALL: (u16, u16) = (100, 30);
 /// The agent of the fixture whose work is finished.
 const DONE: &str = "docs-api";
+
+thread_local! {
+    /// What the daemon of a test keeps of the remarks.
+    static KEPT: std::cell::RefCell<Vec<Remark>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The remarks the daemon of this test keeps.
+fn kept() -> Vec<Remark> {
+    KEPT.with_borrow(Clone::clone)
+}
 
 /// Answers what the window asks, as the daemon would, until it asks nothing.
 fn serve(app: &mut App, mut effect: Option<Effect>) -> Option<Effect> {
@@ -44,6 +56,11 @@ fn serve(app: &mut App, mut effect: Option<Effect>) -> Option<Effect> {
                     note: None,
                 };
                 app.reply(Reply::ChangeMark(asked, Ok(marked)))
+            }
+            // The daemon keeps the remarks, and sends nothing in a test.
+            Call::Remarks(asked) => {
+                let answer = KEPT.with_borrow_mut(|kept| sample::answer(kept, &asked));
+                app.reply(Reply::Remarks(asked, Box::new(answer)))
             }
             // The closing words of the agent: the fixture has none.
             Call::Work(_) => None,
@@ -859,4 +876,416 @@ fn space_in_the_tree_marks_the_file_under_the_cursor() {
             Some("Choose a file: a folder is not marked read.")
         );
     }
+}
+
+/// The window on the gateway, its cursor on the first line that changed.
+fn on_a_change(size: (u16, u16)) -> App {
+    let mut app = on_the_gateway(size);
+    key(&mut app, KeyCode::Char(']'));
+    screen(&mut app, size.0, size.1);
+    app
+}
+
+/// What the window asks about the remarks.
+fn asked_remarks(effect: Option<Effect>) -> Asked {
+    let Some(Effect::Call(Call::Remarks(asked))) = effect else {
+        panic!("{effect:?}");
+    };
+    *asked
+}
+
+/// Writes a remark where the cursor is, and lets the daemon keep it.
+fn remark(app: &mut App, open: char, words: &str) {
+    assert_eq!(key(app, KeyCode::Char(open)), None);
+    assert!(app.review.writing.is_some(), "{open} opens the box");
+    keys(app, words);
+    key(app, KeyCode::Enter);
+}
+
+#[test]
+fn c_writes_a_remark_on_the_line_kept_as_a_draft_and_nothing_leaves() {
+    for size in [LARGE, SMALL] {
+        let mut app = on_a_change(size);
+        assert_eq!(press(&mut app, KeyCode::Char('c')), None);
+        let text = screen(&mut app, size.0, size.1);
+        assert!(
+            text.contains("New remark · packages/payments/src/gateway.ts:"),
+            "{text}"
+        );
+        assert!(text.contains("Nothing reaches the agent"), "{text}");
+        assert!(text.contains("↵ keep the draft"), "{text}");
+
+        // Every key is a letter of the remark: none closes or sends.
+        keys(&mut app, "Record it before the call? q s D");
+        assert_eq!(app.overlay, Some(Overlay::Review));
+        let text = screen(&mut app, size.0, size.1);
+        assert!(text.contains("Record it before the call? q s D▏"), "{text}");
+        if size == LARGE {
+            insta::assert_snapshot!("review_remark_200x60", text);
+        } else {
+            insta::assert_snapshot!("review_remark_100x30", text);
+        }
+
+        // Enter asks the daemon to keep it, and asks nothing else.
+        let Asked::Write(wrote) = asked_remarks(press(&mut app, KeyCode::Enter)) else {
+            panic!("a draft to keep");
+        };
+        assert_eq!(wrote.number, None);
+        assert_eq!(wrote.text, "Record it before the call? q s D");
+        assert_eq!(wrote.commit.as_deref(), Some(sample::tree().to.as_str()));
+        let Anchor::Line {
+            path, side, quoted, ..
+        } = &wrote.anchor
+        else {
+            panic!("{:?}", wrote.anchor);
+        };
+        assert_eq!(path.as_str(), sample::GATEWAY);
+        assert_ne!(*side, Side::Unknown);
+        assert!(quoted.chars().count() > 3, "{quoted}");
+        let asked = Some(Effect::Call(Call::Remarks(Box::new(Asked::Write(wrote)))));
+        // `serve` panics on any call it does not know: a fix request is one.
+        serve(&mut app, asked);
+        assert_eq!(kept().len(), 1);
+        assert_eq!(kept()[0].state, RemarkState::Draft);
+        let said = app.note.clone().unwrap_or_default();
+        assert!(
+            said.starts_with("Remark 1 kept as a draft. Nothing left"),
+            "{said}"
+        );
+
+        let text = screen(&mut app, size.0, size.1);
+        assert!(text.contains("1 remark to send"), "{text}");
+        assert!(text.contains("✎"), "{text}");
+        assert!(
+            super::keys(&app).contains("s send 1"),
+            "{}",
+            super::keys(&app)
+        );
+        KEPT.with_borrow_mut(Vec::clear);
+    }
+}
+
+#[test]
+fn the_remark_under_the_cursor_is_said_and_c_changes_it() {
+    let mut app = on_a_change(LARGE);
+    remark(&mut app, 'c', "first words");
+    // Away and back: the bottom line says the remark of the line.
+    key(&mut app, KeyCode::Down);
+    assert_eq!(app.note, None);
+    key(&mut app, KeyCode::Up);
+    let said = app.note.clone().unwrap_or_default();
+    assert!(said.starts_with("Remark 1, a draft: first words"), "{said}");
+
+    // `c` opens it again with its words; esc keeps what was added.
+    key(&mut app, KeyCode::Char('c'));
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(text.contains("Remark 1 · "), "{text}");
+    assert!(text.contains("first words▏"), "{text}");
+    keys(&mut app, ", and more");
+    key(&mut app, KeyCode::Esc);
+    assert_eq!(kept().len(), 1);
+    assert_eq!(kept()[0].text, "first words, and more");
+    assert_eq!(
+        app.overlay,
+        Some(Overlay::Review),
+        "esc closed the box only"
+    );
+
+    // Esc on an emptied box removes nothing; enter does.
+    key(&mut app, KeyCode::Char('c'));
+    for _ in 0.."first words, and more".len() {
+        key(&mut app, KeyCode::Backspace);
+    }
+    assert_eq!(key(&mut app, KeyCode::Esc), None);
+    assert_eq!(kept().len(), 1);
+    assert!(
+        app.note
+            .clone()
+            .unwrap_or_default()
+            .contains("stays as it was")
+    );
+    key(&mut app, KeyCode::Char('c'));
+    for _ in 0.."first words, and more".len() {
+        key(&mut app, KeyCode::Backspace);
+    }
+    key(&mut app, KeyCode::Enter);
+    assert_eq!(kept(), Vec::new());
+    assert_eq!(app.note.as_deref(), Some("Remark 1 removed."));
+    assert!(!screen(&mut app, LARGE.0, LARGE.1).contains("to send"));
+}
+
+#[test]
+fn a_remark_on_a_file_in_the_tree_and_on_the_whole_change() {
+    let mut app = on_the_gateway(LARGE);
+    key(&mut app, KeyCode::Char('t'));
+    remark(&mut app, 'c', "why here");
+    assert_eq!(
+        kept()[0].anchor,
+        Anchor::File {
+            path: sample::GATEWAY.to_owned()
+        }
+    );
+    remark(&mut app, 'C', "no test of a failure");
+    assert_eq!(kept()[1].anchor, Anchor::Change);
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(text.contains("2 remarks to send"), "{text}");
+    assert!(text.contains("REMARKS · 2"), "{text}");
+    assert!(text.contains("2 the whole change  draft"), "{text}");
+
+    // On a folder there is no file to remark on, and it is said.
+    key(&mut app, KeyCode::Left);
+    assert_eq!(key(&mut app, KeyCode::Char('c')), None);
+    assert_eq!(app.review.writing, None);
+    assert!(
+        app.note
+            .clone()
+            .unwrap_or_default()
+            .starts_with("Choose a file")
+    );
+}
+
+#[test]
+fn s_shows_what_leaves_word_for_word_and_asks_first() {
+    for size in [LARGE, SMALL] {
+        let mut app = on_a_change(size);
+        remark(&mut app, 'c', "Record it before the call?");
+        remark(&mut app, 'C', "No test of a failure.");
+
+        // `s` only asks the daemon what would leave.
+        let Asked::Send(dry) = asked_remarks(press(&mut app, KeyCode::Char('s'))) else {
+            panic!("what would leave");
+        };
+        assert_eq!(dry.text, None, "nothing is agreed yet");
+        let text = screen(&mut app, size.0, size.1);
+        assert!(
+            text.contains("asking the daemon what would leave"),
+            "{text}"
+        );
+        serve(
+            &mut app,
+            Some(Effect::Call(Call::Remarks(Box::new(Asked::Send(dry))))),
+        );
+        assert!(
+            kept()
+                .iter()
+                .all(|remark| remark.state == RemarkState::Draft)
+        );
+
+        let text = screen(&mut app, size.0, size.1);
+        assert!(text.contains("Send 2 remarks to"), "{text}");
+        assert!(text.contains("word for word:"), "{text}");
+        assert!(text.contains("2 remarks on your work."), "{text}");
+        assert!(text.contains("Record it before the call?"), "{text}");
+        assert!(text.contains("2. The whole change"), "{text}");
+        assert!(text.contains("▸ 1 Send both"), "{text}");
+        assert!(text.contains("Nothing leaves before your yes."), "{text}");
+        if size == LARGE {
+            insta::assert_snapshot!("review_send_200x60", text);
+        } else {
+            insta::assert_snapshot!("review_send_100x30", text);
+        }
+
+        // Not yet: by esc, by q, by the third choice. Nothing left.
+        for not_yet in ["esc", "q", "3"] {
+            match not_yet {
+                "esc" => assert_eq!(press(&mut app, KeyCode::Esc), None),
+                "q" => assert_eq!(press(&mut app, KeyCode::Char('q')), None),
+                _ => {
+                    assert_eq!(press(&mut app, KeyCode::Char('3')), None);
+                    assert_eq!(press(&mut app, KeyCode::Enter), None);
+                }
+            }
+            assert_eq!(
+                app.overlay,
+                Some(Overlay::Review),
+                "{not_yet} closed the window"
+            );
+            assert_eq!(
+                app.note.as_deref(),
+                Some("Not sent: 2 remarks stay drafts.")
+            );
+            assert!(
+                kept()
+                    .iter()
+                    .all(|remark| remark.state == RemarkState::Draft)
+            );
+            key(&mut app, KeyCode::Char('s'));
+        }
+
+        // Yes: the text that was shown goes back, and it is what leaves.
+        let Asked::Send(yes) = asked_remarks(press(&mut app, KeyCode::Enter)) else {
+            panic!("the send");
+        };
+        let agreed = yes.text.clone().unwrap_or_default();
+        assert!(agreed.starts_with("2 remarks on your work."), "{agreed}");
+        // While it leaves, no key does anything, and none closes the window.
+        assert_eq!(press(&mut app, KeyCode::Esc), None);
+        assert_eq!(press(&mut app, KeyCode::Enter), None);
+        assert_eq!(app.overlay, Some(Overlay::Review));
+        serve(
+            &mut app,
+            Some(Effect::Call(Call::Remarks(Box::new(Asked::Send(yes))))),
+        );
+        assert!(
+            kept()
+                .iter()
+                .all(|remark| remark.state == RemarkState::Sent)
+        );
+        let said = app.note.clone().unwrap_or_default();
+        assert!(
+            said.starts_with("2 remarks sent as one fix request."),
+            "{said}"
+        );
+        let text = screen(&mut app, size.0, size.1);
+        assert!(!text.contains("to send"), "{text}");
+
+        // Nothing is left to send, and `s` says so without asking.
+        assert_eq!(press(&mut app, KeyCode::Char('s')), None);
+        assert!(
+            app.note
+                .clone()
+                .unwrap_or_default()
+                .starts_with("There is no remark to send")
+        );
+        KEPT.with_borrow_mut(Vec::clear);
+    }
+}
+
+#[test]
+fn a_word_for_the_whole_change_first_then_the_send_is_asked_again() {
+    let mut app = on_a_change(LARGE);
+    remark(&mut app, 'c', "one");
+    key(&mut app, KeyCode::Char('s'));
+    key(&mut app, KeyCode::Char('2'));
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(text.contains("New remark · the whole change"), "{text}");
+    keys(&mut app, "and the whole");
+    // Kept, then asked again: the send shows both, and nothing left.
+    key(&mut app, KeyCode::Enter);
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(text.contains("Send 2 remarks to"), "{text}");
+    assert!(text.contains("and the whole"), "{text}");
+    assert!(
+        kept()
+            .iter()
+            .all(|remark| remark.state == RemarkState::Draft)
+    );
+}
+
+#[test]
+fn a_send_that_fails_leaves_the_drafts_and_says_so() {
+    let mut app = on_a_change(LARGE);
+    remark(&mut app, 'c', "one");
+    key(&mut app, KeyCode::Char('s'));
+    let Asked::Send(yes) = asked_remarks(press(&mut app, KeyCode::Enter)) else {
+        panic!("the send");
+    };
+    let failed = Sending {
+        ok: false,
+        sent: false,
+        remarks: kept(),
+        message: Some("Fix request NOT delivered: it went on. The remarks stay drafts.".to_owned()),
+        ..Sending::default()
+    };
+    let asked = Box::new(Asked::Send(yes.clone()));
+    app.reply(Reply::Remarks(asked, Box::new(Answer::Sending(Ok(failed)))));
+    assert_eq!(
+        app.note.as_deref(),
+        Some("Fix request NOT delivered: it went on. The remarks stay drafts.")
+    );
+    assert_eq!(app.review.drafts(), 1);
+    assert!(screen(&mut app, LARGE.0, LARGE.1).contains("1 remark to send"));
+
+    // The daemon did not answer: volee does not say that it left, nor that it did not.
+    key(&mut app, KeyCode::Char('s'));
+    press(&mut app, KeyCode::Enter);
+    let asked = Box::new(Asked::Send(yes));
+    let silent = Answer::Sending(Err("no answer in 180 s".to_owned()));
+    app.reply(Reply::Remarks(asked, Box::new(silent)));
+    let said = app.note.clone().unwrap_or_default();
+    assert!(
+        said.starts_with("volee does not know whether the remarks left"),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_remark_the_daemon_did_not_keep_comes_back_in_its_box() {
+    let mut app = on_a_change(LARGE);
+    key(&mut app, KeyCode::Char('c'));
+    keys(&mut app, "words not to lose");
+    let Asked::Write(wrote) = asked_remarks(press(&mut app, KeyCode::Enter)) else {
+        panic!("a draft to keep");
+    };
+    // One at a time: another box waits for the answer.
+    assert_eq!(press(&mut app, KeyCode::Char('C')), None);
+    assert!(app.note.clone().unwrap_or_default().contains("one moment"));
+    let refused = Remarks {
+        ok: false,
+        remarks: Vec::new(),
+        note: Some("refused: only the person writes and sends remarks".to_owned()),
+    };
+    let asked = Box::new(Asked::Write(wrote.clone()));
+    app.reply(Reply::Remarks(
+        asked,
+        Box::new(Answer::Remarks(Ok(refused))),
+    ));
+    assert!(
+        app.note
+            .clone()
+            .unwrap_or_default()
+            .starts_with("NOT kept: refused")
+    );
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(text.contains("words not to lose▏"), "{text}");
+
+    // The window was closed before the answer: the words are said, not lost.
+    let asked = asked_remarks(press(&mut app, KeyCode::Enter));
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(app.overlay, None);
+    let lost = Answer::Remarks(Err("the daemon is gone".to_owned()));
+    app.reply(Reply::Remarks(Box::new(asked), Box::new(lost)));
+    let said = app.note.clone().unwrap_or_default();
+    assert!(
+        said.contains("NOT kept") && said.contains("words not to lose"),
+        "{said}"
+    );
+}
+
+#[test]
+fn what_is_pasted_goes_into_the_remark_and_the_mouse_closes_nothing() {
+    let mut app = on_a_change(LARGE);
+    key(&mut app, KeyCode::Char('c'));
+    app.now += 2 * crate::act::GUARD_MS;
+    assert_eq!(app.paste("two\nlines\tq"), None);
+    assert_eq!(
+        app.review
+            .writing
+            .as_ref()
+            .map(|writing| writing.text.as_str()),
+        Some("two\nlines q")
+    );
+    // A click on the words that close the window, while the box is open.
+    let close = app.review.view.close;
+    mouse(
+        &mut app,
+        MouseEventKind::Down(MouseButton::Left),
+        close.x,
+        close.y,
+    );
+    assert_eq!(app.overlay, Some(Overlay::Review));
+    assert!(app.review.writing.is_some());
+}
+
+#[test]
+fn the_window_opened_again_shows_the_remarks_the_daemon_kept() {
+    let mut app = on_a_change(LARGE);
+    remark(&mut app, 'c', "kept across a close");
+    key(&mut app, KeyCode::Esc);
+    assert_eq!(app.overlay, None);
+    app.selected = Some(DONE.to_owned());
+    key(&mut app, KeyCode::Char('d'));
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(text.contains("1 remark to send"), "{text}");
 }

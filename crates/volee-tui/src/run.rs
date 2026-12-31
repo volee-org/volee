@@ -1377,6 +1377,27 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
                 let _ = sender.send(Message::Reply(Box::new(reply)));
                 return;
             }
+            Call::Remarks(asked) => {
+                use crate::review::{Answer, Asked};
+                use volee_proto::change::{RemarkWrite, RemarksRead, RemarksSend};
+                let answer = match &*asked {
+                    Asked::Read(params) => Answer::Remarks(
+                        blocking::call::<RemarksRead>(&socket, params.clone(), slow)
+                            .map_err(|error| error.to_string()),
+                    ),
+                    Asked::Write(params) => Answer::Remarks(
+                        blocking::call::<RemarkWrite>(&socket, params.clone(), slow)
+                            .map_err(|error| error.to_string()),
+                    ),
+                    Asked::Send(params) => Answer::Sending(
+                        blocking::call::<RemarksSend>(&socket, params.clone(), slow)
+                            .map_err(|error| error.to_string()),
+                    ),
+                };
+                let reply = Reply::Remarks(asked, Box::new(answer));
+                let _ = sender.send(Message::Reply(Box::new(reply)));
+                return;
+            }
             Call::ChangeMark(params) => {
                 let marked = blocking::call::<volee_proto::change::MarkRead>(
                     &socket,

@@ -6,12 +6,13 @@
 //! The window opens at once and says what it waits for: the tree is asked of
 //! the daemon when it opens (`change.tree`), and the diff of a file when that
 //! file is shown (`change.file`), one request at a time. Nothing here reads
-//! git. The one thing that outlives the window is what the person marked
-//! read: `space` asks the daemon to keep it (`change.mark`), and the tree
-//! comes back with it when the window is opened again.
+//! git. Two things outlive the window, and the daemon keeps both: what the
+//! person marked read (`space`, `change.mark`), which comes back with the
+//! tree, and their remarks ([`remarks`]), drafts until `s` sends them.
 
 mod diff;
 mod draw;
+mod remarks;
 pub(crate) mod sample;
 #[cfg(test)]
 mod tests;
@@ -31,6 +32,7 @@ use crate::act::{Call, Open};
 use crate::app::{App, Effect, Overlay};
 
 pub(crate) use draw::{draw, keys};
+pub(crate) use remarks::{Answer, Asked};
 use tree::Stop;
 
 /// From this many columns on, the tree stays beside the diff. Under it the
@@ -170,6 +172,19 @@ pub(crate) struct Window {
     help: bool,
     /// The files whose mark is being written by the daemon, by their path.
     marking: BTreeSet<String>,
+    /// The remarks of the person on this change: drafts, and those sent.
+    remarks: Vec<volee_proto::change::Remark>,
+    /// They were asked of the daemon.
+    remarks_asked: bool,
+    /// The daemon said what they are: none is not "not read yet".
+    remarks_read: bool,
+    /// A remark is being written, in its box.
+    writing: Option<remarks::Writing>,
+    /// One is on its way to the daemon: it comes back in its box if it is
+    /// not kept.
+    keeping: Option<remarks::Writing>,
+    /// Where the send of the drafts is: asked, shown, leaving.
+    send: Option<remarks::Send>,
     /// What the window answers to the last key: the bottom line takes it.
     said: Option<String>,
     view: View,
@@ -641,6 +656,13 @@ impl App {
             (!read).then(|| (file.path.clone(), 0))
         });
         let Some((path, offset)) = wanted else {
+            // The remarks once the first file is there, then the work.
+            if !std::mem::replace(&mut window.remarks_asked, true) {
+                let params = volee_proto::change::RemarksParams {
+                    session_id: window.session.clone(),
+                };
+                return Some(Effect::Call(Call::Remarks(Box::new(Asked::Read(params)))));
+            }
             if window.work.is_some() || std::mem::replace(&mut window.work_asked, true) {
                 return None;
             }
@@ -684,6 +706,13 @@ impl App {
             if matches!(key.code, KeyCode::Esc | KeyCode::Char('q' | '?')) {
                 return None;
             }
+        }
+        // A remark being written takes every key, and so does the send.
+        if window.writing.is_some() {
+            return window.remark_key(key);
+        }
+        if window.send.is_some() {
+            return window.send_key(key);
         }
         let tree = window.on_the_tree(width);
         let page = isize::try_from(usize::from(window.view.text.height).max(2) - 1).unwrap_or(1);
@@ -733,6 +762,10 @@ impl App {
                 }
             }
             KeyCode::Char('D') => return self.their_diff(),
+            KeyCode::Char('c') => window.remark(tree, false),
+            KeyCode::Char('C') => window.remark(tree, true),
+            // It asks first, always: nothing leaves on this key.
+            KeyCode::Char('s') => return window.ask_send(),
             KeyCode::Char(' ') => {
                 if let Some(mark) = window.mark(tree) {
                     return Some(Effect::Call(Call::ChangeMark(Box::new(mark))));
@@ -758,6 +791,11 @@ impl App {
             _ => {}
         }
         self.review.keep_in_sight();
+        // The remark of the line the cursor came to, when nothing else is said.
+        let window = &mut *self.review;
+        if window.said.is_none() && window.writing.is_none() {
+            window.said = window.remark_here().map(draw::remark_words);
+        }
         self.next_review()
     }
 
@@ -792,6 +830,11 @@ impl App {
         let window = &mut *self.review;
         let at = Position::new(mouse.column, mouse.row);
         let over_the_tree = window.view.tree.contains(at);
+        // A box is over the window: nothing under it takes the mouse, and
+        // no click closes what is being written.
+        if window.writing.is_some() || window.send.is_some() {
+            return None;
+        }
         match mouse.kind {
             MouseEventKind::ScrollUp | MouseEventKind::ScrollDown if !window.help => {
                 window.settle(width);

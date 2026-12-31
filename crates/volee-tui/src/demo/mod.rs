@@ -37,6 +37,8 @@ pub(crate) struct Demo {
     worktrees: Vec<WorktreeRow>,
     /// The files of the invented change that were marked read, by their path.
     read: std::collections::BTreeSet<String>,
+    /// The remarks written on it.
+    remarks: Vec<volee_proto::change::Remark>,
 }
 
 #[cfg(test)]
@@ -55,6 +57,7 @@ pub(crate) fn app(command: &str, now: i64) -> App {
         works: scene::works(),
         worktrees: scene::worktrees(),
         read: std::collections::BTreeSet::new(),
+        remarks: Vec::new(),
     }));
     app.take(scene::snapshot(now));
     app
@@ -507,6 +510,16 @@ impl App {
                     read.is_some_and(|read| read.contains(path))
                 });
                 self.reply(Reply::ChangeTree(asked.session_id, Ok(tree)))
+            }
+            // And the remarks: nothing leaves the demo.
+            Call::Remarks(asked) => {
+                let mut none = Vec::new();
+                let kept = self
+                    .demo
+                    .as_mut()
+                    .map_or(&mut none, |demo| &mut demo.remarks);
+                let answer = crate::review::sample::answer(kept, &asked);
+                self.reply(Reply::Remarks(asked, Box::new(answer)))
             }
             // The demo keeps the marks as the daemon would, for as long as it runs.
             Call::ChangeMark(asked) => {

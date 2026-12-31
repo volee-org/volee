@@ -581,6 +581,16 @@ impl App {
                 Deed::asked(format!("your fix request to {}", self.whose(session))).with_text(text)
             }
             Call::Risk(session, _) => Deed::asked(format!("the risk of {}", self.whose(session))),
+            Call::Remarks(asked) => match &**asked {
+                crate::review::Asked::Send(send) if send.text.is_some() => Deed::asked(format!(
+                    "your remarks to {}, as one fix request",
+                    self.whose(&send.session_id)
+                )),
+                asked => Deed::asked(format!(
+                    "a remark on the work of {}",
+                    self.whose(asked.session())
+                )),
+            },
             Call::ChangeMark(asked) => Deed::asked(format!(
                 "a file of {} marked read",
                 self.whose(&asked.session_id)

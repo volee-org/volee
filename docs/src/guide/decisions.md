@@ -212,6 +212,9 @@ and comes back. The decision is
 | `T` | Every file by its path, or the reading order |
 | `u` | The old and the new side by side, the words that changed marked; `u` again for one column |
 | `space` | Mark the file read, or take the mark away: the file under the cursor in the tree, else the one whose diff is shown |
+| `c` | Write a remark: on the line under the cursor of the diff, or on the file when the cursor is on no line or in the tree. On a line that has a draft, it opens that draft |
+| `C` | Write a remark on the whole change |
+| `s` | Send every draft as one fix request. It shows what leaves and asks first |
 | `↵` | Show a folded file, load the rest of a long diff, ask again for what was not read |
 | `D` | Your own [diff tool](interface.md#the-diff), in its popup; the review is there again when you quit it. Not shown when none is installed |
 | `?` | The keys |
@@ -229,6 +232,22 @@ the count. The marks are yours: an agent cannot set one. They are kept on this m
 one small file per branch in `reviews` of volee's [state directory](installation.md).
 volee removes that file thirty days after it last wrote it, once git proves that the
 branch is gone or merged, and never while a remark in it was not sent.
+
+A remark is written in a box: every key is a letter of it, `↵` keeps it and so does
+`esc`. It is a **draft**: volee keeps it with your marks and nothing reaches the agent.
+A line that has one shows `✎`, and so does its file in the tree; the first line counts
+them ("2 remarks to send"), the bottom line says the remark under the cursor, and from
+160 columns they are listed beside the diff. `c` on that line opens the draft again;
+`↵` on an emptied one removes it.
+
+`s` sends nothing by itself. It opens what would leave: one fix request with every
+draft, numbered, each with its file, its line and the line quoted, word for word as the
+agent will read it under the line by which volee says it comes from you. Then you
+choose: send, add a word for the whole change first, or not yet (`esc`). On your yes it
+leaves as a [fix request](#asking-for-a-fix) does, once, and only when it was delivered do
+the drafts become sent. When it could not be delivered they stay drafts and the bottom
+line says why. The agent is asked to answer each remark by its number. Remarks are
+yours as marks are: an agent can neither read your drafts, write one nor send them.
 
 The window follows the width of the screen. From 120 columns the tree stays beside the
 diff; under it the diff is alone, and `t` shows the tree in its place. Side by side

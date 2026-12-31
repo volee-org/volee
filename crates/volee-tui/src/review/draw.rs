@@ -10,12 +10,12 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use unicode_width::UnicodeWidthStr;
-use volee_proto::change::{FileChange, Line, LineKind, Status};
+use volee_proto::change::{FileChange, Line, LineKind, Remark, RemarkState, Status};
 
 use super::diff::{self, At, Row};
 use super::tree;
 use super::tree::Stop;
-use super::{Got, Read, TWO_COLUMNS, WIDE, Window};
+use super::{Got, Read, TWO_COLUMNS, WIDE, Window, remarks};
 use crate::app::App;
 use crate::draw::put;
 use crate::draw::windows::{foot, open_at, window as small_window, wrap};
@@ -378,7 +378,12 @@ fn file_row(buffer: &mut Buffer, at: Rect, window: &Window, place: usize, whole:
         fill(buffer, at.x + 1, at.y, at.width.saturating_sub(1), ground);
     }
     let counts = tree::counts(file.added, file.removed, file.binary);
-    let from = counts_at(buffer, end, at.y, &counts, folded);
+    let mut from = counts_at(buffer, end, at.y, &counts, folded);
+    // A remark is on it, or in it.
+    if window.remarked(&file.path) {
+        from = from.saturating_sub(2);
+        put(buffer, from, at.y, 1, "✎", fg(theme::YELLOW));
+    }
     // Read or not: a sign, and a colour with it. A folded file keeps its
     // own sign until it is read.
     let (mark, tone) = match (file.read, folded) {
@@ -729,8 +734,34 @@ fn diff_lines(window: &mut Window, buffer: &mut Buffer, room: Rect, here: bool) 
         if place == line {
             cursor(buffer, at.x, at.y, here);
         }
+        // A remark is on this line: the bottom line says it under the cursor.
+        let lines = match of {
+            Row::Line { at, .. } => [Some(*at), None],
+            Row::Pair { old, new, .. } => [*old, *new],
+            _ => [None, None],
+        };
+        let mut lines = lines.into_iter().flatten();
+        let remarked = lines.any(|on| {
+            line_of(read, on).is_some_and(|line| window.remark_on(&file.path, line).is_some())
+        });
+        if remarked {
+            put(buffer, at.x, at.y, 1, "✎", bold(theme::YELLOW));
+        }
     }
     (window.line, window.top) = (line, top);
+}
+
+/// What the bottom line says of the remark under the cursor.
+pub(super) fn remark_words(remark: &Remark) -> String {
+    let (state, then) = match remark.state {
+        RemarkState::Draft => ("a draft", "   c changes it, s sends the drafts"),
+        RemarkState::Sent => ("sent", ""),
+        RemarkState::Answered => ("answered", ""),
+        RemarkState::Closed => ("closed", ""),
+        RemarkState::Unknown => ("in a state this volee does not know", ""),
+    };
+    let text = remark.text.replace('\n', " ");
+    format!("Remark {}, {state}: {text}{then}", remark.number)
 }
 
 /// A title of the column of the work.
@@ -758,6 +789,39 @@ fn work_column(window: &Window, buffer: &mut Buffer, room: Rect) {
         }
         *y += 1;
     };
+    let count = window.remarks.len();
+    if count > 0 && title(buffer, room, &mut y, &format!("REMARKS · {count}")) {
+        let mut lines: Vec<String> = window
+            .remarks
+            .iter()
+            .map(|remark| {
+                let state = match remark.state {
+                    RemarkState::Draft => "draft",
+                    RemarkState::Sent => "sent",
+                    RemarkState::Answered => "answered",
+                    RemarkState::Closed => "closed",
+                    RemarkState::Unknown => "?",
+                };
+                let place = remarks::place(&remark.anchor);
+                // The end of a path is its name: it is what stays.
+                let most = wide.saturating_sub(state.len() + 6);
+                let skip = place.chars().count().saturating_sub(most);
+                let place: String = place.chars().skip(skip).collect();
+                format!("{} {place}  {state}", remark.number)
+            })
+            .collect();
+        let drafts = window.drafts();
+        lines.truncate(8);
+        if drafts > 0 {
+            // It asks first: what is written here is what the key starts.
+            lines.push(if drafts == 1 {
+                "s asks to send the draft".to_owned()
+            } else {
+                format!("s asks to send the {drafts} drafts")
+            });
+        }
+        write(buffer, &mut y, lines, 9, fg(theme::TEXT));
+    }
     let Some(work) = &window.work else {
         return;
     };
@@ -820,6 +884,12 @@ fn status(window: &Window, short: bool) -> (String, Style) {
             format!("{done} of {read} {files} read {bar}")
         }
     }];
+    // What waits for `s`, before what a short line would cut.
+    let drafts = window.drafts();
+    if drafts > 0 {
+        parts.push(format!("{} to send", remarks::counted(drafts)));
+    }
+    let first = parts.len();
     if counts.folded > 0 {
         parts.push(format!("{} folded", counts.folded));
     }
@@ -830,7 +900,7 @@ fn status(window: &Window, short: bool) -> (String, Style) {
     if short {
         // What the daemon has to say comes before the rest, which it would cut.
         if !tree.notes.is_empty() {
-            parts.truncate(1);
+            parts.truncate(first);
             parts.extend(tree.notes.iter().cloned());
         } else if edited > 0 {
             // The frame has the lines; what is not in the change is said here.
@@ -887,7 +957,7 @@ fn frame_words(app: &App, window: &Window, short: bool) -> String {
 
 /// The keys of the window, over it.
 fn help(buffer: &mut Buffer, area: Rect) {
-    const LINES: [&str; 14] = [
+    const LINES: [&str; 16] = [
         "tab  ⇧tab     the next file that is read, the one before",
         "] [           the next change, the one before; goes on in the next file",
         "↑ ↓  j k      one line; in the tree, one file",
@@ -897,6 +967,8 @@ fn help(buffer: &mut Buffer, area: Rect) {
         "T             every file by its path, or the reading order",
         "u             old and new side by side, or one column",
         "space         mark the file read, until it changes; again takes the mark away",
+        "c  C          a remark on this line, or on the file; C on the whole change",
+        "s             send every remark as one fix request: it shows it and asks first",
         "↵             show a folded file; load the rest of a long diff",
         "D             your own diff tool, when one is installed",
         "wheel         moves the column it is over",
@@ -939,6 +1011,7 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer, area: Rect) {
     if window.help {
         help(buffer, at);
     }
+    remarks::draw(&mut window, buffer, at);
     *app.review = window;
 }
 
@@ -996,7 +1069,8 @@ fn whole(app: &App, window: &mut Window, buffer: &mut Buffer, at: Rect, inside: 
     put(buffer, inside.x, top, inside.width, &rule, fg(theme::FAINT));
     let tree_wide = TREE.min(inside.width / 3);
     // The work comes beside the diff once the daemon read it.
-    let with_work = width >= TWO_COLUMNS && !window.two && window.work.is_some();
+    let beside = window.work.is_some() || !window.remarks.is_empty();
+    let with_work = width >= TWO_COLUMNS && !window.two && beside;
     let work_wide = if with_work { WORK } else { 0 };
     let between = |buffer: &mut Buffer, x: u16| {
         put(buffer, x, top, 1, "┬", fg(theme::FAINT));
@@ -1079,6 +1153,9 @@ pub(crate) fn keys(app: &App) -> String {
     if window.help {
         return "any key closes".to_owned();
     }
+    if let Some(keys) = remarks::keys(window) {
+        return keys;
+    }
     let tree_order = if window.plain {
         "T reading order"
     } else {
@@ -1105,6 +1182,7 @@ pub(crate) fn keys(app: &App) -> String {
     if on_the_tree {
         let mut keys = vec!["j k file", "↵ open"];
         keys.extend(space);
+        keys.extend(file.map(|_| "c remark"));
         keys.push("← → fold");
         // `T` works on a narrow screen too, and is in the keys of `?`.
         if wide {
@@ -1114,6 +1192,11 @@ pub(crate) fn keys(app: &App) -> String {
         return keys.join("   ");
     }
     // The long words where they fit beside the name of the window.
+    let drafts = window.drafts();
+    let send = (
+        format!("s send {}", remarks::counted(drafts)),
+        format!("s send {drafts}"),
+    );
     let line = |long: bool| {
         let mut keys = if long {
             vec!["tab next file", "] [ next, previous change"]
@@ -1121,6 +1204,10 @@ pub(crate) fn keys(app: &App) -> String {
             vec!["tab file", "] [ change"]
         };
         keys.extend(space);
+        keys.extend(file.map(|_| "c remark"));
+        if drafts > 0 {
+            keys.push(if long { &send.0 } else { &send.1 });
+        }
         keys.push("t tree");
         if app.width >= TWO_COLUMNS {
             keys.push(if window.side {

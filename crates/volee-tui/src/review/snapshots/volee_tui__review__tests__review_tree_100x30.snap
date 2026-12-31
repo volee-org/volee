@@ -31,4 +31,4 @@ expression: text
 ║▌   ○ M gateway.ts                       +16 −4 │                                                 ║
 ║    ○ R client.ts → stripe_client.ts      +3 −3 │                                                 ║
 ╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
- REVIEW   j k file   ↵ open   space read   ← → fold   t diff   ? keys   esc close
+ REVIEW   j k file   ↵ open   space read   c remark   ← → fold   t diff   ? keys   esc close

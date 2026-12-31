@@ -103,6 +103,9 @@ pub enum Call {
     ChangeFile(Box<volee_proto::change::FileParams>),
     /// Mark a file of a change read, or take that mark away (`change.mark`).
     ChangeMark(Box<volee_proto::change::MarkParams>),
+    /// The remarks of the person on a change: read them, write a draft, or
+    /// send the drafts (`change.remarks`, `change.remark`, `change.send`).
+    Remarks(Box<crate::review::Asked>),
     /// One message between agents, by its id.
     Message(String),
     /// What happened since a moment, for the film of the birds.
@@ -226,6 +229,8 @@ pub enum Reply {
         Box<volee_proto::change::MarkParams>,
         Result<volee_proto::change::Marked, String>,
     ),
+    /// What the daemon answered about the remarks of a change.
+    Remarks(Box<crate::review::Asked>, Box<crate::review::Answer>),
     /// The message of this id, alone on its page, or why it is not read.
     Message(String, Result<crate::talk::Page, String>),
     /// The film of the birds, or why there is none.
@@ -927,6 +932,11 @@ impl App {
         }
         if self.popup.is_some() {
             return self.popup_paste(pasted);
+        }
+        // A remark being written takes it, also over a conversation: it must
+        // never reach the agent's own prompt.
+        if self.asks.is_none() && self.review_paste(pasted) {
+            return None;
         }
         if self.asks.is_none() && self.live.is_some() {
             return self.live_paste(pasted);
@@ -1986,6 +1996,7 @@ impl App {
             Reply::ChangeTree(session, read) => return self.change_tree_read(&session, read),
             Reply::ChangeFile(asked, read) => return self.change_file_read(&asked, read),
             Reply::ChangeMark(asked, marked) => return self.change_marked(&asked, marked),
+            Reply::Remarks(asked, answer) => return self.remarks_answered(&asked, *answer),
             Reply::Message(id, read) => self.message_read(&id, read),
             Reply::Film(read) => self.filmed(read),
             Reply::Journal(entries) => {
