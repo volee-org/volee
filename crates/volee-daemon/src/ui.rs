@@ -1583,26 +1583,32 @@ pub(crate) async fn close_mission(
     Ok(Empty {})
 }
 
-/// What starts `session` again, read now: `None` when it runs, or when
-/// nothing is left to start.
-pub(crate) async fn startable(shared: &Arc<Shared>, session: String) -> Option<Start> {
-    let ui = Arc::clone(shared.ui.get()?);
-    let snapshot = ui.with_roles()?;
-    snapshot.updated_at?;
-    tokio::task::spawn_blocking(move || {
+/// What starts `session` again, read now, or why nothing does: its row and the reason are
+/// of one reading ([`crate::again::at_the_act`]).
+pub(crate) async fn startable(
+    shared: &Arc<Shared>,
+    session: String,
+) -> Result<Start, &'static str> {
+    let read = || {
+        let ui = Arc::clone(shared.ui.get()?);
+        let snapshot = ui.with_roles()?;
+        snapshot.updated_at?;
+        Some((ui, snapshot))
+    };
+    let Some((ui, snapshot)) = read() else {
+        return Err(crate::again::nothing_read());
+    };
+    let found = tokio::task::spawn_blocking(move || {
         let asked = crate::waits::asked_by(&snapshot.decisions, &snapshot.lapsed);
-        ui.sources
-            .again(
-                (&snapshot.agents, !snapshot.unread),
-                &snapshot.missions,
-                &asked,
-            )
-            .into_iter()
-            .map(|(start, _)| start)
-            .find(|start| start.agent.session_id == session)
-    })
-    .await
-    .ok()?
+        let whole = !snapshot.unread;
+        let rows = ui
+            .sources
+            .again((&snapshot.agents, whole), &snapshot.missions, &asked);
+        crate::again::at_the_act(rows, &snapshot.agents, &session)
+    });
+    found
+        .await
+        .unwrap_or_else(|_| Err(crate::again::nothing_read()))
 }
 
 pub(crate) fn reports_file(shared: &Arc<Shared>) -> Option<PathBuf> {

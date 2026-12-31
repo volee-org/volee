@@ -554,13 +554,53 @@ fn person_only(caller: &Caller) -> Result<(), String> {
     )
 }
 
-/// Why there is nothing to start again of the agent the screen shows as `seen`.
+/// What a claim says when nothing tells why a session has no row: it ended on purpose, its
+/// work landed, it was released, or it is not listed yet. Never that it has nothing left
+/// to do: that rule only keeps a row out of what is proposed, and refuses nobody.
+const NOT_NOW: &str =
+    "it cannot be resumed right now: look at the list again, and try again if it is there";
+
+/// Why there is nothing to start again of the agent that the reading with no row for it
+/// shows as `seen`.
 fn not_startable(seen: Option<&UiAgent>) -> &'static str {
     match seen {
-        Some(agent) if agent.unread => "git is still read for it: try again in a moment",
         Some(agent) if agent.alive => "it runs already",
-        _ => "it has nothing left to do",
+        Some(agent) if agent.unread => "git is still read for it: try again in a moment",
+        _ => NOT_NOW,
     }
+}
+
+/// What a claim says when volee has read nothing yet: nothing of what the agent has left.
+pub(crate) fn nothing_read() -> &'static str {
+    tracing::debug!(
+        why = NOT_NOW,
+        "no reading for a claim to start an agent again"
+    );
+    NOT_NOW
+}
+
+/// What starts `session` again by one reading, `rows` being what [`Scene::again`] says of
+/// `agents`: its row, or why it has none. Both are of that reading: a reason taken from an
+/// earlier one tells of an agent as it no longer is.
+pub(crate) fn at_the_act(
+    rows: Vec<(Start, bool)>,
+    agents: &[UiAgent],
+    session: &str,
+) -> Result<Start, &'static str> {
+    let mut starts = rows.into_iter().map(|(start, _)| start);
+    if let Some(start) = starts.find(|start| start.agent.session_id == session) {
+        return Ok(start);
+    }
+    let seen = agents.iter().find(|agent| agent.session_id == session);
+    let why = not_startable(seen);
+    tracing::debug!(
+        why,
+        listed = seen.is_some(),
+        alive = seen.is_some_and(|agent| agent.alive),
+        git_being_read = seen.is_some_and(|agent| agent.unread),
+        "a claim to start an agent again finds no row for it"
+    );
+    Err(why)
 }
 
 /// `again.claim`.
@@ -573,7 +613,7 @@ pub(crate) async fn claim(
         start: None,
         refused: Some(why),
     };
-    let (caller, seen) = caller_of(shared, peer, params.by).await;
+    let (caller, _) = caller_of(shared, peer, params.by).await;
     if let Err(why) = person_only(&caller) {
         return Ok(refused(why));
     }
@@ -583,19 +623,16 @@ pub(crate) async fn claim(
         return Ok(refused(why));
     }
     let start = crate::ui::startable(shared, params.session_id.clone()).await;
-    let mission = start.as_ref().and_then(|start| start.agent.mission.clone());
+    let mission = start.as_ref().ok();
+    let mission = mission.and_then(|start| start.agent.mission.clone());
     let closing = match (mission, crate::ui::launch_store(shared)) {
         (Some(mission), Ok(store)) => crate::missions::not_closing(&store, &mission).err(),
         _ => None,
     };
     let answer = match start {
-        Some(_) if closing.is_some() => refused(closing.unwrap_or_default()),
-        None => {
-            let mut agents = seen.agents.iter();
-            let seen = agents.find(|agent| agent.session_id == params.session_id);
-            refused(not_startable(seen).to_owned())
-        }
-        Some(start) => match &start.agent.hold {
+        Ok(_) if closing.is_some() => refused(closing.unwrap_or_default()),
+        Err(why) => refused(why.to_owned()),
+        Ok(start) => match &start.agent.hold {
             Some(Hold::Cannot(why)) => refused(why.clone()),
             Some(Hold::Ask(why)) if params.all => refused(why.clone()),
             _ => Claimed {

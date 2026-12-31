@@ -83,14 +83,39 @@ def run(j):
     one.keys("C-u")
     one.type(second.name)
     one.keys("Enter")
-    j.require("the name of the other lead is refused, with the reason",
-              one.sees("a lead is called {} already".format(second.name), timeout=20),
-              one.screen())
-    j.check("and what was typed is kept until it is closed",
-            one.sees("What you wrote is kept here until you close it.", second.name), one.screen())
-    one.show("refused")
-    j.check("nothing was named", called(j, first) is None, called(j, first))
+    # The first esc is pressed at once, on purpose: no look between the refusal and the key. An esc
+    # that comes within half a second of that window is not taken (it may have been meant for what
+    # was there before, and volee does not throw a text away on it), and nothing says so. Who sees
+    # the window still there presses again: so does the journey, on what the screen shows.
+    seen = []
+
+    def refused():
+        seen.append(one.screen())
+        return "a lead is called {} already".format(second.name) in seen[-1]
+    said = j.wait(refused, 20, 0.05)
     one.keys("Escape")
+    j.require("the name of the other lead is refused, with the reason", said, seen[-1])
+    j.check("and what was typed is kept until it is closed",
+            "What you wrote is kept here until you close it." in seen[-1]
+            and second.name in seen[-1], seen[-1])
+    j.say("----- refused")
+    j.say("\n".join(line.rstrip() for line in seen[-1].splitlines()))
+    j.say("-----")
+    kept = "What you wrote is kept here"
+    held = not one.lacks(kept, timeout=0.6)
+    presses = [1]
+
+    def closed():
+        if kept not in one.screen():
+            return True
+        one.keys("Escape")
+        presses.append(1)
+        return False
+    gone = j.wait(closed, 15, 0.7)
+    j.say("the esc pressed at once was {}; the window of the kept text closed after {} press(es) "
+          "in all".format("not taken, inside the half second" if held else "taken", len(presses)))
+    j.require("esc closes the window of the kept text", gone, one.screen())
+    j.check("nothing was named", called(j, first) is None, called(j, first))
     one.keys("Space", "a", "n")
     j.require("the field opens again", one.sees(TITLE, first.name), one.screen())
     one.keys("C-u")

@@ -75,6 +75,13 @@ What Claude Code does, measured with 2.1.358 on real sessions:
 - **What cannot go on says why:** the directory is gone (it is never made
   again), the conversation is not on disk, a session of the same name runs in
   the same directory. It is said, not tried.
+- **A yes that starts nothing says why by what volee reads then** (0.33.0). The
+  agent is read again at the yes: when it runs by then it is said to run already,
+  when git is being read for it the person is told to try again in a moment, and
+  when nothing says why, that it cannot be resumed right now. Until 0.33.0 the
+  reason came from a reading taken a moment before the one acted on, so an agent
+  volee still proposed could be told "it has nothing left to do", which no rule
+  had found: that rule only keeps a worker out of what is proposed.
 - **One client, one process.** The client claims the agent from the daemon,
   under the same lock as messages and reports, so that no resume of volee's
   meets another. It then asks Claude Code whether the session runs, and does
