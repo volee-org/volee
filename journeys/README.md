@@ -43,6 +43,9 @@ once. Rex only for a journey that opens a Rex session. The agents are `haiku` se
   the durations measured (copy those over `durations.json` when they moved much);
 - the journeys that measure the machine, or a time a person waits, run alone at the end (`ALONE`),
   and so does everything on a system without the fence, whose guard could not tell the lanes apart;
+- `stale-window` and `older-daemon` need a second, older volee: the runner builds it once while the
+  lanes play, with three compilers, and both play in a lane with it (they were alone at the end, and
+  the first one built it there);
 - a journey that fails in its lane is played again alone, in the sandbox repositories themselves.
   Red, it is a failure. Green, the summary counts it as « sensitive to lanes »: the journey may be, or
   volee may have a race that only a loaded machine shows. Both outputs stay, to be read;
