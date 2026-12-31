@@ -429,6 +429,7 @@ lane = os.environ.get(J.LANE)
 note("start {{}} {{:.2f}}".format(lane, time.time()))
 note("port {{}}".format(J.free_port()))
 note("sandbox " + J.SANDBOXES)
+note("older " + os.environ.get("VOLEE_JOURNEY_OLDER", "none"))
 print("output of", name, "lane", lane, flush=True)
 if name == "b":
     print(J.ACCOUNT + "429: a limit", flush=True)
@@ -485,7 +486,7 @@ def check_lanes(root):
           and J.read_text(os.path.join(copy, ".git", "info", "exclude")) == ".claude/worktrees/\n")
     check("the sandbox itself kept its worktree", len(git(origin, "worktree", "list").splitlines()) == 2)
 
-    def play(folder, names, alone=(), during=None):
+    def play(folder, names, alone=(), during=None, older=None):
         notes, out = os.path.join(work, folder), os.path.join(work, folder + "-out")
         os.makedirs(notes)
         os.makedirs(out)
@@ -493,7 +494,7 @@ def check_lanes(root):
         J.write_text(script, STAND_IN.format(here=R.HERE, notes=notes))
         said = []
         run = lanes.Lanes(2, lambda name: [sys.executable, script, name], out,
-                          say=lambda text, **_: said.append(text))
+                          say=lambda text, **_: said.append(text), older=older)
         jobs = [lanes.Job(name, 1) for name in names]
         helper = threading.Thread(target=during, args=(notes, run)) if during else None
         if helper:
@@ -526,6 +527,22 @@ def check_lanes(root):
     check("played again alone, it has the sandboxes themselves", notes_of(notes, "shaky", "sandbox")[-1] == J.SANDBOXES)
     check("red both times is a failure of the run", "FAIL red" in text and "failed again alone" in text and not passed)
     check("a run where only the lanes made one red passes", play("fine", ["a", "shaky"])[3])
+    def slow():
+        time.sleep(1.5)  # Longer than a stand-in plays.
+        return "/x/older"
+    built = lanes.Older(slow, say=lambda *_, **__: None)
+    notes, _, text, passed, _ = play("older", ["older-daemon", "a", "b"], older=built)
+    check("the older volee is built beside the lanes, and only the journeys that need it wait for it and get it",
+          passed and notes_of(notes, "older-daemon", "older") == ["/x/older"] and notes_of(notes, "a", "older") == ["none"]
+          and notes_of(notes, "older-daemon", "start")[0].split()[0] in ("1", "2") and built.seconds >= 1.5
+          and float(notes_of(notes, "a", "end")[0]) < float(notes_of(notes, "older-daemon", "start")[0].split()[1]),
+          (text, built.seconds))
+
+    def broken():
+        raise SystemExit("cargo build of the older copy failed")
+    _, _, text, passed, _ = play("no-older", ["older-daemon", "a"], older=lanes.Older(broken, say=lambda *_, **__: None))
+    check("when it cannot be built, the journey that needs it fails and the others play",
+          not passed and "FAIL older-daemon" in text and "PASS a" in text, text)
     _, _, text, passed, _ = play("taken", ["a", "taken"])
     check("not played in its lane for an address that was somebody's, green alone: played again, said, "
           "passed, and not counted as sensitive to lanes",

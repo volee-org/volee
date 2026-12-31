@@ -40,8 +40,9 @@ def version_of(binary):
     return found.group(1) if found else None
 
 
-def build_older(workdir):
-    """A copy of this tree with the version lowered, built in a cache that later runs reuse."""
+def build_older(workdir, jobs=None):
+    """A copy of this tree with the version lowered, built in a cache that later runs reuse. With
+    `jobs`, by that many compilers at once: for a build made while journeys play."""
     given = os.environ.get("VOLEE_JOURNEY_OLDER")
     if given:
         return os.path.abspath(given)
@@ -63,8 +64,8 @@ def build_older(workdir):
     J.write_text(manifest, lowered)
     target = os.path.join(tempfile.gettempdir(), "volee-journeys-older-target")
     env = dict(J.cargo_path(J.clean_environment()), CARGO_TARGET_DIR=target)
-    done = subprocess.run(["cargo", "build", "--release", "-p", "volee-cli"], cwd=source, env=env,
-                          check=False)
+    done = subprocess.run(["cargo", "build", "--release", "-p", "volee-cli"] + (["-j", str(jobs)] if jobs else []),
+                          cwd=source, env=env, check=False)
     if done.returncode != 0:
         raise SystemExit("cargo build of the older copy failed")
     return os.path.join(target, "release", "volee")

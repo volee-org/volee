@@ -16,6 +16,7 @@ import argparse
 import os
 import subprocess
 import sys
+import tempfile
 import time
 
 import journey as J
@@ -90,9 +91,12 @@ def main():
 
     names, left = chosen(args.only, args.short, os.environ.get("VOLEE_JOURNEY_UNFENCED") == "1")
     if args.lanes > 1:
+        def build_older():
+            import stale_window  # A journey: it reads its own arguments when it is one.
+            return stale_window.build_older(tempfile.mkdtemp(prefix="volee-older-"), lanes.BUILD_JOBS)
         passed = lanes.main(args.lanes, names, args.repeat, lambda name: [
             sys.executable, path_of(name), "--volee", binary, "--model", args.model],
-            [path_of(name) for name in names], needs_rex)
+            [path_of(name) for name in names], needs_rex, build_older)
         for name, why in left:
             print("NOT RUN {} ({})".format(name, why))
         sys.exit(0 if passed else 1)
