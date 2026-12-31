@@ -1828,6 +1828,61 @@ fn a_mission_where_somebody_works_is_not_said_finished() {
     assert_eq!(app.words(node, Status::Finished), "finished");
 }
 
+/// Seen in 0.32.0: Claude Code lists the turn of an agent that said it is stuck
+/// as ended with an error, and the card said failed, in red, of an agent that is
+/// alive and whose words are to read.
+#[test]
+fn an_agent_that_is_stuck_and_failed_is_shown_stuck() {
+    let mut app = app("login-times");
+    let mut next = app.snapshot.clone();
+    let card = next.missions.iter_mut().find(|m| m.name == "login-times");
+    let newest = (card.expect("the fixture has it").actions.iter_mut())
+        .filter(|a| a.state == Step::Done)
+        .max_by_key(|a| a.done_at)
+        .expect("one is done");
+    newest.stuck = true;
+    newest.result = Some("Tried to cache the query twice.\nSaw the same 2 s.".to_owned());
+    let session = app
+        .selected_agent()
+        .expect("it is selected")
+        .session_id
+        .clone();
+    let failed = |next: &mut volee_proto::ui::Snapshot| {
+        let agent = next.agents.iter_mut().find(|a| a.session_id == session);
+        agent.expect("it is listed").state = Some(volee_core::AgentState::Failed);
+    };
+    // Failed only: it is said so.
+    let mut only_failed = app.snapshot.clone();
+    failed(&mut only_failed);
+    app.take(only_failed);
+    let agent = app.selected_agent().expect("it is selected").clone();
+    assert_eq!(app.own_status(&agent), Status::Failed);
+    // Stuck and failed: stuck.
+    failed(&mut next);
+    app.take(next);
+    let agent = app.selected_agent().expect("it is selected").clone();
+    assert_eq!(app.own_status(&agent), Status::Stuck);
+    for shape in [Shape::Tree, Shape::List] {
+        app.put_shape(shape);
+        for (width, height) in SIZES {
+            let shown = screen(&mut app, width, height);
+            let line = shown
+                .lines()
+                .find(|l| l.contains("login-times") && l.contains("stuck"));
+            let line = line.unwrap_or_else(|| panic!("{shape:?} {width}: {shown}"));
+            assert!(
+                line.contains("! stuck") && !line.contains("failed"),
+                "{line}"
+            );
+        }
+    }
+    app.put_shape(Shape::Tree);
+    key(&mut app, KeyCode::Char('o'));
+    let shown = screen(&mut app, 190, 50);
+    assert!(shown.contains("Stuck, not done"), "{shown}");
+    assert!(!shown.contains("Ended with an error"), "{shown}");
+}
+
 #[test]
 fn a_stuck_action_is_said_so_and_what_takes_it_over_goes_to_a_fresh_agent() {
     let mut app = app("login-times");

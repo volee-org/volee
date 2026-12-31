@@ -865,6 +865,10 @@ impl App {
             // Kept alive so that nothing is done without it: the person says what it is.
             _ if agent.change.as_ref().is_some_and(Change::is_lost) => Status::Waiting,
             Some(AgentState::Working | AgentState::Launching) => Status::Working,
+            // Stuck wins over failed: an agent that said it is stuck ends its turn
+            // on what it tried, and Claude Code lists such last words as an error.
+            // It is alive and at rest, and what it said is to read.
+            Some(AgentState::Failed) if self.is_stuck(agent) => Status::Stuck,
             Some(AgentState::Failed) => Status::Failed,
             Some(AgentState::Stopped | AgentState::Lost) => Status::Gone,
             // The limit was reset and Claude Code waits for a key in its terminal:
