@@ -378,6 +378,14 @@ if __name__ == "__main__":
     J.main("my-journey", run, sandbox="alpha", description=__doc__)
 ```
 
+Two things a journey meets sooner or later. volee drops a key typed right after
+something arrived on the screen by itself (an advice line, a count that moved): it is
+meant to, and `sudden-changes` plays it. So before the first key on a screen an agent
+just changed, wait for it to be still: `ui.still()`. And the windows of one tmux session
+have one size: a second `j.interface(cols=100, rows=30)` keeps the size of the first, so
+resize the window you have (`j.tmux("resize-window", "-t", ui.window, "-x", "100", "-y",
+"30")`).
+
 What the harness gives (`journey.py`):
 
 | | |

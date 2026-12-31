@@ -57,6 +57,12 @@ def run(j):
         read = json.loads(J.read_text(os.path.join(reviews, files[0]))) if files else {}
         return names, read
 
+    def review(pane):
+        """`d`, once the screen is still: volee drops a key typed right after something
+        arrived on it (an advice, a count that moved), as it is meant to."""
+        pane.still()
+        pane.keys("d")
+
     def schema():
         database = os.path.join(j.state_dir, "volee.db")
         with sqlite3.connect("file:{}?mode=ro".format(database), uri=True) as db:
@@ -92,7 +98,7 @@ def run(j):
     # ---- 200x60: space marks, the tree and the first line say it
     ui = j.interface(cols=200, rows=60)
     j.require("the interface shows the finished agent", ui.sees(agent.name, timeout=30))
-    ui.keys("d")
+    review(ui)
     j.require("d opens the review window: four files to read, none read",
               ui.sees("Review", "4 files to read", "○ A test_app.py", "space read", timeout=20),
               ui.screen())
@@ -124,15 +130,19 @@ def run(j):
     ui.keys("Escape")
     j.require("esc closes the window", ui.lacks("in reading order") and ui.sees(agent.name),
               ui.screen())
-    ui.keys("d")
+    review(ui)
     j.require("opened again, the two files are still read",
               ui.sees("✓ A test_app.py", "✓ M app.py", "2 of 4 files read", timeout=20), ui.screen())
     ui.keys("Escape")
+    ui.keys("q")
     j.require("the daemon stops", j.stop_daemon())
     j.require("and starts again", j.start_daemon())
-    j.require("the interface finds the agent again", ui.sees(agent.name, "finished", timeout=40),
+    # An interface of its own for the new daemon: a key typed while the old one finds it
+    # again would be a key for nobody.
+    ui = j.interface(cols=200, rows=60)
+    j.require("a new interface finds the agent", ui.sees(agent.name, "finished", timeout=40),
               ui.screen())
-    ui.keys("d")
+    review(ui)
     j.require("after another daemon, they are still read",
               ui.sees("✓ A test_app.py", "✓ M app.py", "2 of 4 files read", timeout=30), ui.screen())
     ui.keys("Escape")
@@ -141,7 +151,7 @@ def run(j):
     # ---- a file that changes is to read again
     write("src/app.py", APP.replace("return 2\n", "return 200\n"))
     commit("fix: scale it more")
-    ui.keys("d")
+    review(ui)
     j.require("a commit that changes one of them makes its mark fall, and leaves the other",
               ui.sees("✓ A test_app.py", "○ M app.py", "1 of 4 files read", timeout=20),
               ui.screen())
@@ -160,7 +170,7 @@ def run(j):
     j.tmux("resize-window", "-t", small.window, "-x", "100", "-y", "30")
     time.sleep(0.8)
     j.require("the interface, at 100x30, shows the agent", small.sees(agent.name, timeout=30))
-    small.keys("d")
+    review(small)
     j.require("the window there says the same count, written short",
               small.sees("Review", "1 of 4 read", "space not read", timeout=20), small.screen())
     small.show("one file read at 100x30")
@@ -174,11 +184,11 @@ def run(j):
     small.keys("q")
     j.check("q closes the window", small.lacks("j k file") and small.sees(agent.name),
             small.screen())
-    other = j.interface()
+    other = j.interface(cols=200, rows=60)  # tmux gives a new window its first size back
     j.require("another interface shows the agent", other.sees(agent.name, timeout=30))
-    other.keys("d")
+    review(other)
     j.check("another interface finds the marks too: they are with the daemon",
-            other.sees("✓ M app.py", "2 of 4 read", timeout=20), other.screen())
+            other.sees("✓ M app.py", "2 of 4 files read", timeout=20), other.screen())
 
 
 if __name__ == "__main__":
