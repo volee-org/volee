@@ -131,9 +131,21 @@ One that failed in its lane and passed alone is « sensitive to lanes »: its tw
 the report of the release explains each one. It is never passed over: a race of volee looks just
 like it.
 
+One that is `NOT PLAYED` or `NOT PROVEN` is neither red nor green, and the runner plays it again
+alone, once: a session of it got an address that a dead session of yours had left
+(`address taken:`), or the automatic check of Claude Code stopped its agent
+(`stopped by the check:`). Green alone, it passed, and the report of the release names it; not
+played or not proven twice, the gate is not done and the journey is played once more
+([what a run says](journeys/README.md#several-at-a-time)).
+
 While the lanes play, the machine may build, one build at a time, with `CARGO_BUILD_JOBS=3` and three
-test threads. Nothing builds while the last journeys run alone: they measure the machine. No other
-journey, and no other agent on the test account, plays meanwhile.
+test threads. The runner itself builds one in the first minutes: the older volee that two journeys
+need, with three compilers, so that they play in a lane. Nothing builds while the last journeys run
+alone: they measure the machine. No other journey, and no other agent on the test account, plays
+meanwhile.
+
+`python3 journeys/gate_time.py <the folder of the run>` says where its time went, and with
+`--checks` and `--against` that no journey lost a check since the gate before.
 
 **What a failure means.** Every failed check is read, and rerun alone:
 
