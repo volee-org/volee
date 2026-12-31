@@ -79,6 +79,7 @@ Upgrading:
   ```
 
   The new session is then the lead, the old one is on its own, and the coordinator and its workers are under the new one; a report that waited for the lead is delivered to the new one at its next turn, where it is also told its role. Nothing is typed in any session and nobody is stopped or started. The order matters: between the second and the third command the mission has no lead, and is shown under `Without a lead`.
+- **After you resume several agents at once, the Journal may name one of them by the first eight characters of its session id** instead of its name (`resume f083e1d4: goes on where it was`), when the agent was already seen alive as the line was written. The resume itself is right and nothing is lost, and every later line names the agent. As in 0.32.0.
 - **Still as in 0.32.0**, and not looked at again in this version: the code that makes each of them did not change.
   - On a small screen (80x24), in the page good practice, the last sentence of two rows is cut, with a `…` that says so: the row of the work that is left and the row of the coordinator. Widen the window, or run `volee practice`.
   - The line of History still says `not proven to be in its base` for a worktree that was kept for another reason. Worktrees says the true reason.
