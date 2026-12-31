@@ -87,7 +87,10 @@ takes the disk is npm, and what is built: `target`, `.next`.
   answer too, and rings nobody.
 - **A failure is seen and the agent does not start.** The card has the reason and
   the last lines printed. The person tries again, starts it without, or gives it
-  up; its worktree then goes only when nothing was done in it. A folder is
+  up; its worktree then goes only when nothing was done in it. Given up, its
+  launch is closed and its action says so in one step, before the worktree is
+  looked at: who is above never reads that its agent is gone, and a daemon that
+  stops in between finds the action given up and the worktree left. A folder is
   prepared once: a mission's worktree is not prepared for each of its workers,
   and resuming an agent prepares nothing.
 - **Until it runs, its card is the agent.** The daemon makes it for one launch, so

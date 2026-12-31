@@ -33,7 +33,8 @@ pub(crate) use door::first_words;
 pub(crate) use facts::{EVERY as FACTS_EVERY, Looker, look};
 pub(crate) use keep::{Keeper, wait_for_an_agent, watch};
 pub(crate) use launched::{
-    Halves, asked_again, given_up, joined, launched_for, linked, not_started, opened, started, told,
+    Halves, asked_again, give_up, joined, launched_for, linked, not_started, opened, started,
+    taken_back, told,
 };
 pub(crate) use names::{Names, as_called, give, rename, resolve, resolve_role, resolve_some};
 pub(crate) use next::effort_of;

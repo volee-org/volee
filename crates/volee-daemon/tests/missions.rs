@@ -497,6 +497,28 @@ async fn start_reading(every: Duration) -> World {
 /// The same, which looks at who calls it with `callers`.
 #[allow(clippy::too_many_lines)] // One daemon, and what stands in for the rest.
 async fn start_called(every: Duration, callers: volee_mux::process::ReadLine) -> World {
+    start_on(every, callers, volee_mux::programs::read_machine).await
+}
+
+/// Whether [`slow_machine`] takes its time now.
+static SLOW: AtomicBool = AtomicBool::new(false);
+
+/// The programs of this machine, said late while [`SLOW`]: longer than a round of the
+/// missions.
+fn slow_machine() -> Result<Vec<volee_mux::programs::Program>, String> {
+    if SLOW.load(SeqCst) {
+        std::thread::sleep(Duration::from_secs(7));
+    }
+    volee_mux::programs::read_machine()
+}
+
+/// The same, which reads the programs of the machine with `programs`.
+#[allow(clippy::too_many_lines)] // One daemon, and what stands in for the rest.
+async fn start_on(
+    every: Duration,
+    callers: volee_mux::process::ReadLine,
+    programs: volee_mux::programs::ReadMachine,
+) -> World {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
     let paths = Paths::rooted(root.join("volee"));
@@ -560,7 +582,7 @@ async fn start_called(every: Duration, callers: volee_mux::process::ReadLine) ->
         },
         callers,
         agent_at: common::agent_at,
-        programs: volee_mux::programs::read_machine,
+        programs,
         ..EvidenceSources::default()
     };
     evidence.settings.review.enabled = false;
@@ -4504,6 +4526,102 @@ async fn gives_up_the_launch(world: &World, by_boss: bool) {
     let action = of(&card, 2);
     let why = action.nobody_has_it();
     assert!(why.is_some_and(|why| why.contains("given up")), "{card:?}");
+}
+
+/// A mission of "boss" that is only the launch of "cart", which could not start, with
+/// its worktree. The launch and the folder.
+async fn only_a_launch_that_could_not_start(world: &World) -> (String, PathBuf) {
+    let boss = world.lead("boss").await;
+    let given = {
+        let _by = common::run_by(boss);
+        let record = LaunchRecord {
+            parent: Some("boss".to_owned()),
+            ..world.worker("cart")
+        };
+        world.seat(record).await.unwrap()
+    };
+    let launch = given.id.clone();
+    let params = UnstartedParams {
+        launch: launch.clone(),
+        why: "no such program".to_owned(),
+    };
+    world.client.call::<PrepareUnstarted>(params).await.unwrap();
+    (launch, given.seat.unwrap().folder)
+}
+
+/// The worktree of a launch that is given up takes long to look at, longer than a round of
+/// the missions: its lead is told of no failure, and of nothing that waits in a mission
+/// that goes with it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_round_while_a_given_up_launch_is_tidied_tells_nobody() {
+    let world = start_on(Duration::from_millis(100), common::typed, slow_machine).await;
+    let (launch, folder) = only_a_launch_that_could_not_start(&world).await;
+    SLOW.store(true, SeqCst);
+    let asked = LaunchRef {
+        launch: launch.clone(),
+    };
+    // What a daemon that died while the worktree is looked at would find: the launch over,
+    // its action given up already, and the worktree left.
+    let meanwhile = async {
+        for _ in 0..TRIES {
+            let open = world.store.open_launches().unwrap();
+            let read = |body: &String| serde_json::from_str::<LaunchRecord>(body).ok();
+            let open: Vec<LaunchRecord> = open.iter().filter_map(read).collect();
+            if open.iter().all(|record| record.id != launch) {
+                let given_up = |a: &Action| {
+                    let why = a.missed.as_deref();
+                    a.agent.is_none() && why.is_some_and(|why| why.contains("given up"))
+                };
+                let actions = open.iter().flat_map(|record| &record.actions);
+                assert_eq!(actions.filter(|a| given_up(a)).count(), 1, "{open:#?}");
+                assert!(folder.is_dir());
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        panic!("the launch stays open");
+    };
+    let (said, ()) = tokio::join!(world.client.call::<PrepareAbandon>(asked), meanwhile);
+    let said = said.unwrap();
+    SLOW.store(false, SeqCst);
+    assert!(said.ok && said.message.contains("is removed"), "{said:?}");
+    assert!(!folder.exists());
+    let letters = world.store.letters(Some("boss"), 50).unwrap();
+    let wrong = letters
+        .iter()
+        .filter(|l| l.text.contains("did not start") || l.text.contains("waits: "));
+    assert_eq!(wrong.count(), 0, "{letters:#?}");
+    world
+        .snapshot(|s| s.missions.iter().all(|m| m.closed_on.is_some()))
+        .await;
+}
+
+/// The worktree of a launch that is given up holds a file nobody saved: the launch is
+/// given up all the same, the worktree stays and the answer says why, nothing is removed,
+/// and its lead reads once that the action waits.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_given_up_launch_leaves_a_worktree_that_holds_something() {
+    let world = start().await;
+    let (launch, folder) = only_a_launch_that_could_not_start(&world).await;
+    std::fs::write(folder.join("notes.txt"), "not saved").unwrap();
+    let said = world.client.call::<PrepareAbandon>(LaunchRef { launch });
+    let said = said.await.unwrap();
+    assert!(said.ok, "{said:?}");
+    assert!(
+        said.message
+            .contains("its worktree stays: it holds changes"),
+        "{said:?}"
+    );
+    assert!(folder.join("notes.txt").is_file());
+    assert!(world.branches().contains("mission/cart"));
+    let given_up = |m: &MissionCard| {
+        let action = of(m, 1);
+        let why = action.nobody_has_it();
+        why.is_some_and(|why| why.contains("given up"))
+    };
+    world.mission("cart", given_up).await;
+    told_that_it_waits(&world, true, "given up").await;
+    assert!(folder.join("notes.txt").is_file());
 }
 
 /// Who was told that its agent never came would launch another one: it reads that the
