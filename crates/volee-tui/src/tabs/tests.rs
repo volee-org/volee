@@ -218,8 +218,15 @@ fn a_tab_never_changes_the_view() {
         "{list}"
     );
     assert!(list.contains("search-spike"), "{list}");
-    // The overview stays the overview, with its row of tabs.
+    let why = |app: &App| app.can(crate::can::Do::Tab).unwrap_err();
+    assert!(why(&app).contains("v goes there"), "{}", why(&app));
     key(&mut app, KeyCode::Char('v'));
+    // Under a window, the way back is esc.
+    key(&mut app, KeyCode::Char('M'));
+    assert!(why(&app).contains("esc goes back"), "{}", why(&app));
+    key(&mut app, KeyCode::Esc);
+    assert_eq!(app.can(crate::can::Do::Tab), Ok(()));
+    // The overview stays the overview, with its row of tabs.
     key(&mut app, KeyCode::Char('-'));
     assert_eq!(app.level(), Level::Overview);
     key(&mut app, KeyCode::Char(']'));

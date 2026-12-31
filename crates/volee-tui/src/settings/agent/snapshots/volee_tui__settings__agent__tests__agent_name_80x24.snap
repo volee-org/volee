@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/settings/agent/tests.rs
+expression: "screen(&mut app, 80, 24)"
+---
+ VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
+ ╔═ checkout · settings ══════════════════════════════════════════════════════╗
+┏║  ◉ 1 waits  ·  mission checkout                               context 38%  ║┓
+┃║                                                                            ║┃
+┃║                          today                to apply                     ║┃
+┃║  ▸ name                  checkout             ↵ another name               ║┃
+┃║    model                 Opus 5.5             opus                         ║┃
+┃║    effort                high                 high                         ║┃
+┃║    permissions           auto (at launch)     auto                         ║┃
+┃║    the lead answers      yes (for all)        as for all                   ║┃
+┃║                                                                            ║┃
+┃║  name: what you and the commands call its mission. Its branch keeps the    ║┃
+┃║  old one.                                                                  ║┃
+┃║                                                                            ║┃
+┃║  Nothing to apply: choose with ← and →. Nothing changes before ↵.          ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║  ↑↓ line   ↵ another name   esc close                                      ║┃
+┗╚════════════════════════════════════════════════════════════════════════════╝┛
+ SETTINGS   esc close

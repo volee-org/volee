@@ -456,10 +456,10 @@ impl App {
                 Ok(())
             }
             Do::Tab => {
-                if !self.uncovered(Shape::Tree) {
+                if self.shape != Shape::Tree {
                     return no("The tabs are those of the tree: v goes there.");
                 }
-                if crate::act::draw::takes_view(self) {
+                if self.drawer().is_some() || crate::act::draw::takes_view(self) {
                     return no("esc goes back to the tree first.");
                 }
                 if self.has_tabs() {

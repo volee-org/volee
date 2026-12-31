@@ -1161,7 +1161,8 @@ is released or closed by itself.
 ## Another name for a mission
 
 A mission is named when it is opened, when the least is known of it. Select one of its
-agents and press `space a n`: type the new name (up to 40 letters, digits, `-`, `_`
+agents and press `space a n`, or press `↵` on the line `name` of [the settings of its
+coordinator](#the-settings-of-an-agent) (`S`): type the new name (up to 40 letters, digits, `-`, `_`
 or `.`), then `↵`. It is on every screen at once. A mission that prepares a version shows
 your name first, then its number.
 
@@ -1394,6 +1395,11 @@ Claude Code said it at its last turn. `(at launch)` and `(just set)` mean that i
 then, and that no turn ran with it yet; `(for all)` that it follows the settings of volee;
 `unknown` that nothing says it. `←` and `→` choose, and nothing changes before `↵`. If they
 could not be read, the window says why and `r` reads them again.
+
+On the coordinator of a mission, the window has one more line above the settings: `name`,
+the name of its mission. `↑` from the model reaches it, and `↵` there opens the field of
+[another name for a mission](#another-name-for-a-mission), the same as `space a n`. A
+name is no setting: it stops nobody and starts nobody.
 
 Claude Code takes these settings when a session starts, so volee stops the agent and
 starts it again on its conversation, a few seconds later. The window says beforehand:
