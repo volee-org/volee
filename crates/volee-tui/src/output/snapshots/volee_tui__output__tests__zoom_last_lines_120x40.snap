@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/output/tests.rs
 expression: drawn
 ---
- VOLEE   ◉ 1 waits for you  api-orders 12 min                                    ✓ 1 finished   3 at work · 2 missions
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                   ✓ 1 to review   3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━┓
 │ ▾ LEADS ──────────────── │┃                                      ▣ checkout  ◉                                       ┃
@@ -41,4 +41,4 @@ expression: drawn
 │ ctx      38%             │┃                                                                                          ┃
 │ where    a terminal      │┃                                                                                          ┃
 ╰ M answer  ↵ open  d diff ╯┗━ esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   ↵ open  v list  │ M Messages 2  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit
+ TREE   ↵ open  │ M Messages 1  R To review 1  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/review/tests.rs
 expression: text
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
+ VOLEE   ◉ 1 waits for you  api-orders                                               ✓ 1 to review
 ╔═ Review ══ docs-api ═════════════════════════════════════════════════════════════════ esc close ═╗
 ║ waiting for the daemon to read the change of docs-api…                                    t tree ║
 ║                                                                                                  ║

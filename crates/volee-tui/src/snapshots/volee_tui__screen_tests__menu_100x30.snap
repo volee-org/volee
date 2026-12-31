@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, width, height)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
+ VOLEE   ◉ 1 waits for you  api-orders                                               ✓ 1 to review
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  / ━━━━┓
 │ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗   ┃
@@ -10,17 +10,17 @@ expression: "screen(&mut app, width, height)"
 │                          │┃   ║ shop                                                         ║   ┃
 │ ▾ MISSIONS ───────────── │┃   ╚══════════════════════════════════════════════════════════════╝   ┃
 │   ▣ auth-refactor      ● │┃                                   ┃                                  ┃
-│   ▣ checkout           ◉ │┃  ┌─ ▣ auth-refactor ─ ● 7 min ─┐  ┃  ┌─ ▣ checkout ──── ◉ 1 waits ─┐ ┃
-│                          │┃  │ sh╔═ ␣ leader ═══════════════════════════════════════════════════╗┃
-│ ▾ ON THEIR OWN ───────── │┃  │ ct║                                                              ║┃
-│   ● nightly-deps       ● │┃  └───║  a agents…        lead, mission, link, end                   ║┃
-│   ○ try-ratatui        ○ │┃      ║  g git…           changes, review, fix, merge                ║┃
-│                          │┃      ║  o open           everything volee knows of it               ║┃
-│                          │┃     O║  u interface…     theme, sound, setup, demo                  ║┃
-╰─ ? keys ─────────────────╯┃     ╭║  , settings       of volee: who decides, sound (also ,)      ║┃
-╭─ api-orders ─────────────╮┃     ╎║  S its settings   of the selected agent (also S)             ║┃
-│ ◉ permission · 12 min    │┃     ╎║  k keys           every key of this screen (also ?)          ║┃
-│ Bash  pytest             │┃     ╰║  M Messages       who waits for you, and answering           ║┃
+│   ▣ checkout           ◉ │┃  ┌─ ▣╔═ ␣ leader ═══════════════════════════════════════════════════╗┃
+│                          │┃  │ sh║                                                              ║┃
+│ ▾ ON THEIR OWN ───────── │┃  │ ct║  a agents…        lead, mission, link, end                   ║┃
+│   ● nightly-deps       ● │┃  └───║  g git…           changes, review, fix, merge                ║┃
+│   ○ try-ratatui        ○ │┃      ║  o open           everything volee knows of it               ║┃
+│                          │┃      ║  u interface…     theme, sound, setup, demo                  ║┃
+│                          │┃     O║  , settings       of volee: who decides, sound (also ,)      ║┃
+╰─ ? keys ─────────────────╯┃     ╭║  S its settings   of the selected agent (also S)             ║┃
+╭─ api-orders ─────────────╮┃     ╎║  k keys           every key of this screen (also ?)          ║┃
+│ ◉ permission · 12 min    │┃     ╎║  M Messages       who waits for you, and answering           ║┃
+│ Bash  pytest             │┃     ╰║  R To review      the finished work, one line each           ║┃
 │ tests/orders -q          │┃     ╭║  J Journal        what happened, the newest first            ║┃
 │ Run the order tests      │┃     ╎║  W Worktrees      what each one weighs, and tidying          ║┃
 │ repo     shop-api        │┃     ╎║  H History        the closed missions, and their result      ║┃

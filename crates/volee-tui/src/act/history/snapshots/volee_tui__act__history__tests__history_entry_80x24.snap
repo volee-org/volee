@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/act/history/tests.rs
 expression: shown
 ---
- VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
+ VOLEE   ◉ 1 waits for you  api-orders                           ✓ 1 to review
  ◇ ╔═ cart, closed 2026-12-27 ══════════════════════════════════════════════╗
 ╔═ ║                                                                        ║ ═╗
 ║  ║  shop-web, shop-api · v1.4.0 #212 · by cart, web-cart, api-cart ·      ║  ║

@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/draw/table/tests.rs
 expression: "lines.join(\"\\n\")"
 ---
- VOLEE   ◉ 1 waits for you  api-orders              ◐ 1 opinion   ✓ 1 finished
+ VOLEE   ◉ 1 waits for you  api-orders             ◐ 1 opinion   ✓ 1 to review
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 14  waits for you 1  at work 9  finished 1  / ━━━━━━━━━━━┓
 ┃   NAME                      STATE           SINCE   WHAT IT DOES             ┃
@@ -25,4 +25,4 @@ expression: "lines.join(\"\\n\")"
 ┃ ▾ ON THEIR OWN                                                               ┃
 ┃ ├── nightly-deps            ● working       1 h                              ┃
 ┗━ s most urgent first ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- LIST   M Messages 3  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
+ LIST   M Messages 2  R To review 1  J Journal  │ ␣ menu  ? keys  q quit

@@ -1,0 +1,60 @@
+---
+source: crates/volee-tui/src/messages/finished_tests.rs
+expression: "screen(&mut app, size)"
+---
+ VOLEE   ◉ 3 wait for you  actions-daemon 4 min   birds-nests 21 min   volee-0-25-0 12 min                                                                      ✓ 2 to review   1 at work · 3 missions
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 1  finished 2  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                                  ╔═ ◆ LEAD lead ═════════════════════════════ ◉ 3 workers wait ═╗                                                  ┃
+│   ◆ lead                     ◉ │┃                                                  ║ missions 3  workers 4                                        ║                                                  ┃
+│                                │┃                                                  ║ work                                                         ║                                                  ┃
+│ ▾ MISSIONS ─────────────────── │┃                                                  ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                                  ┃
+│   ▣ birds-nests              ◉ │┃                                                  ║ Opus 5.5                                                     ║                                                  ┃
+│   ▣ shop-design              ○ │┃                                                  ╚══════════════════════════════════════════════════════════════╝                                                  ┃
+│   ▣ volee-0-25-0    ╔═ To review ═ M Messages ═ J Journal ═ W Worktrees ═ H History ═══════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
+│                     ║    2 to review · finished work holds nobody up                                                                                             M Messages 3  ║                     ┃
+│                     ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                     ┃
+│                     ║   FINISHED · 2 · nobody waits for an answer   │    ^>     absent-birds · worker of birds-nests                                                           ║                     ┃
+│                     ║  ▌  ^>   ✓ absent-birds                  6 h  │    AB     ✓ has finished · 6 h                                                                           ║                     ┃
+│                     ║  ▌  AB   1 commit is not in main              │           +32 −5 · 2 files · 1 commit                                                                    ║                     ┃
+│                     ║                                               │                                                                                                          ║                     ┃
+│                     ║     ^>   ✓ take-over                     9 d  │ Finished, nobody waits for an answer: 1 commit is not in main. Merge it, ask for a correction, keep it   ║                     ┃
+│                     ║     TO   1 commit is not in main              │ for later, or say you saw it.                                                                            ║ ━━━ ◉ permission ━┓ ┃
+│                     ║                                               │                                                                                                          ║                   ┃ ┃
+│                     ║                                               │    1 Merge it                                                                                            ║-25-0              ┃ ┃
+│                     ║                                               │      Its work opens first: there, m asks, then merges into main.                                         ║                   ┃ ┃
+│                     ║                                               │                                                                                                          ║%                  ┃ ┃
+│                     ║                                               │    2 Read the change                                                                                     ║                   ┃ ┃
+│                     ║                                               │      It opens here. Nothing changes.                                                                     ║wer · ↵ open ━━━━━━┛ ┃
+│                     ║                                               │                                                                                                          ║                     ┃
+│                     ║                                               │    3 Ask for a correction                                                                                ║                     ┃
+│                     ║                                               │      You write what is wrong, on the next screen.                                                        ║                     ┃
+│                     ║                                               │                                                                                                          ║                     ┃
+│                     ║                                               │    4 Keep it for later                                                                                   ║                     ┃
+│                     ║                                               │      It stays in this list.                                                                              ║                     ┃
+│                     ║                                               │                                                                                                          ║─────── ● working ─╮ ┃
+│                     ║                                               │    5 Seen: put it away                                                                                   ║                   │ ┃
+│                     ║                                               │      It leaves this list and the counts. Its worktree stays in Worktrees until its work is in main.      ║%                  │ ┃
+│                     ║                                               │                                                                                                          ║                   │ ┃
+│                     ║                                               │    i write to it                                                                                         ║───────────────────╯ ┃
+│                     ║                                               │                                                                                                          ║                     ┃
+│                     ║                                               │                                                                                                          ║                     ┃
+│                     ║                                               │                                                                                                          ║                     ┃
+╰─ ? keys ────────────║                                               │                                                                                                          ║                     ┃
+╭─ actions-daemon ────║                                               │                                                                                                          ║                     ┃
+│ ◉ permission · 4 min║                                               │                                                                                                          ║                     ┃
+│ Bash  git push origi║                                               │                                                                                                          ║                     ┃
+│ mission/volee-0-25-0║                                               │                                                                                                          ║                     ┃
+│ The tests on Linux o║                                               │                                                                                                          ║                     ┃
+│ there.              ║                                               │                                                                                                          ║                     ┃
+│ repo     volee      ║                                               │                                                                                                          ║                     ┃
+│ branch   actions-dae║                                               │                                                                                                          ║                     ┃
+│ mission  volee-0-25-║                                               │ ↵ opens its change. A digit chooses what to do with it.                                                  ║                     ┃
+│ role     worker     ╚═ 1-5 choose   ↑↓ next work   ↵ read the change   i write   d changes   o its conversation   tab between agents ══════════════════════════════════════════╝                     ┃
+│ model    Opus 5.5              │┃                                                                                                                                                                    ┃
+│ ctx      38%                   │┃                                                                                                                                                                    ┃
+│ where    a terminal            │┃                                                                                                                                                                    ┃
+│                                │┃                                                                                                                                                                    ┃
+│                                │┃                                                                                                                                                                    ┃
+│                                │┃                                                                                                                                                                    ┃
+╰ M answer  ↵ open  S settings ──╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TO REVIEW   esc back to the tree  │ M Messages 3  J Journal  W Worktrees  H History  │ ? keys

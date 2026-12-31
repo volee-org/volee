@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/settings/practice/tests.rs
 expression: "screen(&mut app, width, height)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
+ VOLEE   ◉ 1 waits for you  api-orders                           ✓ 1 to review
  ╔═ settings of volee ═ good practice ════════════════════════════════════════╗
 ┏║                                                                            ║┓
 ┃║  FOR EVERYTHING ─────────────────────────────────────────────────────────  ║┃

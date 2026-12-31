@@ -738,26 +738,24 @@ fn the_request_windows() {
 }
 
 #[test]
-fn the_cursor_of_messages_takes_the_place_of_a_line_that_left() {
+fn the_cursor_of_to_review_takes_the_place_of_a_line_that_left() {
     let mut snapshot = snapshot();
+    // A second finished work, so that one is left when the first is merged.
+    let docs = snapshot.agents.iter().find(|a| a.finished).unwrap();
+    let changes = docs.changes;
+    let other = snapshot
+        .agents
+        .iter_mut()
+        .find(|a| a.session_id == "try-ratatui");
+    let other = other.unwrap();
+    (other.finished, other.changes) = (true, changes);
     let mut app = app_with(snapshot.clone());
-    keys(&mut app, "M");
-    let before = app.messages();
+    keys(&mut app, "R");
+    let before = app.requests();
     assert!(before.len() > 1, "{before:?}");
     assert_eq!(app.selected.as_ref(), before.first());
-    let finished: Vec<String> = app
-        .column()
-        .1
-        .iter()
-        .map(|a| a.session_id.clone())
-        .collect();
-    let merged = finished.first().unwrap().clone();
-    for _ in &before {
-        if app.selected.as_ref() != Some(&merged) {
-            keys(&mut app, "n");
-        }
-    }
-    let at = before.iter().position(|id| *id == merged).unwrap();
+    let merged = before.first().unwrap().clone();
+    let at = 0;
     // Its work is read, then merged from the card: the card stays.
     screen(&mut app);
     app.now += READ_MS;
@@ -772,7 +770,7 @@ fn the_cursor_of_messages_takes_the_place_of_a_line_that_left() {
     app.take(snapshot);
     assert_eq!(app.selected.as_ref(), Some(&merged), "the card is open");
     key(&mut app, KeyCode::Esc);
-    let after = app.messages();
+    let after = app.requests();
     assert!(!after.contains(&merged));
     assert_eq!(app.selected.as_ref(), after.get(at.min(after.len() - 1)));
     assert!(screen(&mut app).contains('▌'), "a line is highlighted");
@@ -989,13 +987,23 @@ fn the_merge_confirmation_names_the_tip_read_at_m_not_the_one_on_screen() {
     );
 }
 
-/// `R` never asks for the level the rules already gave: it would change nothing,
-/// and the key would seem dead.
+/// `R` is To review from every screen: an open work gives it its place.
 #[test]
-fn r_moves_the_risk_up_from_what_is_shown() {
+fn r_leaves_an_open_work_for_to_review() {
+    let mut app = reading();
+    assert!(matches!(app.act.mode, Mode::Work(_)));
+    assert_eq!(keys(&mut app, "R"), None);
+    assert!(app.drawn(crate::drawer::Drawer::ToReview));
+    assert!(matches!(app.act.mode, Mode::None));
+}
+
+/// `K` never asks for the level the rules already gave: it would change nothing,
+/// and the key would seem dead. It was `R` until 0.33.0, which is To review now.
+#[test]
+fn k_moves_the_risk_up_from_what_is_shown() {
     let mut app = reading();
     assert_eq!(
-        keys(&mut app, "R"),
+        keys(&mut app, "K"),
         Some(Effect::Call(Call::Risk(
             "docs-api".to_owned(),
             Some("medium".to_owned())
@@ -1010,7 +1018,7 @@ fn r_moves_the_risk_up_from_what_is_shown() {
     });
     app.reply(Reply::Work(Box::new(raised)));
     assert_eq!(
-        keys(&mut app, "R"),
+        keys(&mut app, "K"),
         Some(Effect::Call(Call::Risk("docs-api".to_owned(), None)))
     );
 }
@@ -1033,7 +1041,7 @@ fn finished_work_keeps_its_keys_and_n_leaves_it_for_the_next_one() {
     assert_eq!(calls("r"), Some(Effect::Call(Call::Review(id()))));
     assert_eq!(calls("m"), Some(Effect::Call(Call::MergeRead(id()))));
     let risk = Call::Risk(id(), Some("medium".to_owned()));
-    assert_eq!(calls("R"), Some(Effect::Call(risk)));
+    assert_eq!(calls("K"), Some(Effect::Call(risk)));
     let mut app = opened();
     assert_eq!(keys(&mut app, "f"), None);
     assert!(matches!(app.act.mode, Mode::Fix { .. }));

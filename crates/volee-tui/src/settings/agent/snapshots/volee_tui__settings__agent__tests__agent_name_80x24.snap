@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/settings/agent/tests.rs
 expression: "screen(&mut app, 80, 24)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
+ VOLEE   ◉ 1 waits for you  api-orders                           ✓ 1 to review
  ╔═ checkout · settings ══════════════════════════════════════════════════════╗
 ┏║  ◉ 1 waits  ·  mission checkout                               context 38%  ║┓
 ┃║                                                                            ║┃

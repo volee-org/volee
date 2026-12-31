@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: shown
 ---
- VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
+ VOLEE   ◉ 1 waits for you  api-orders                           ✓ 1 to review
  ╔═ new mission ══════════════════════════════════════════════════════════════╗
 ┏║    what                                                                    ║┓
 ┃║    repositories +4  [ ] sandbox  [x] one  + a path                         ║┃

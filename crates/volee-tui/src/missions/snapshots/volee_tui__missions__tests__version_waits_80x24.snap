@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 finished
+ VOLEE   ✓ 1 to review
 ┏ Tree  List  v ━ all 7  waits for you 0  at work 3  finished 1  repo…  / ━━━━━┓
 ┃  volee 0.25.1 · Fixes after 0.25.0                    opened by lead, 03:00  ┃
 ┃  mission/volee-0.25.1  Not published yet.                      volee → main  ┃

@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/rows/tests.rs
 expression: "screen(&mut app, width, height)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                            ✓ 3 finished
+ VOLEE   ◉ 1 waits for you  api-orders                           ✓ 3 to review
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 10  waits for you 1  at work 3  finished 3  repo…  / ━━━━┓
 ┃   NAME                      STATE           SINCE   WHAT IT DOES             ┃
@@ -25,4 +25,4 @@ expression: "screen(&mut app, width, height)"
 ┃ ╰── try-ratatui             ○ idle          52 min  Try ratatui widgets on … ┃
 ┃                                                                              ┃
 ┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- LIST   M Messages 4  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
+ LIST   M Messages 1  R To review 3  J Journal  │ ␣ menu  ? keys  q quit

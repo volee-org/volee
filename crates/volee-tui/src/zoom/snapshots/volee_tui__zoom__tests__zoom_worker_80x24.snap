@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/zoom/tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ✓ 3 finished
+ VOLEE   ✓ 3 to review
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 15  waits for you 0  at work 7  finished 3  repo…  / ━━━━┓
 ┃                             ▣ mission-search  ●                              ┃
@@ -25,4 +25,4 @@ expression: "screen(&mut app, size)"
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┗━ esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   M Messages 3  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
+ TREE   M Messages  R To review 3  J Journal  │ ␣ menu  ? keys  q quit

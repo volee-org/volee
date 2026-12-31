@@ -100,6 +100,11 @@ fn allow() -> Decision {
 }
 
 pub(super) fn select(app: &mut App, session: &str) {
+    // A finished work is a line of To review, the rest of Messages.
+    let review = crate::drawer::Drawer::ToReview;
+    if app.window_of(session) == review && !app.drawn(review) {
+        app.open_drawer(review);
+    }
     app.come_to(Some(session.to_owned()));
     later(app, READ_MS);
 }
@@ -107,14 +112,19 @@ pub(super) fn select(app: &mut App, session: &str) {
 #[test]
 fn a_digit_chooses_and_enter_sends_then_goes_on() {
     let mut app = inbox(night());
-    assert_eq!(app.requests().len(), 5);
+    assert_eq!(app.requests().len(), 3);
+    assert_eq!(
+        app.to_review().len(),
+        2,
+        "the finished work is in its own window"
+    );
     select(&mut app, "volee-0-25-0");
     assert_eq!(digit(&mut app, '1'), None);
-    assert_eq!(app.requests().len(), 5, "nothing is sent");
+    assert_eq!(app.requests().len(), 3, "nothing is sent");
     assert!(!app.can_undo());
     assert_eq!(key(&mut app, KeyCode::Enter), None, "it can be taken back");
     assert!(app.can_undo());
-    assert_eq!(app.requests().len(), 4);
+    assert_eq!(app.requests().len(), 2);
     assert_eq!(app.selected.as_deref(), Some("volee-0-25-0"), "it is shown");
     next(&mut app);
     let item = app.inbox_item().unwrap();
@@ -225,6 +235,11 @@ fn no_key_but_enter_ever_sends() {
 #[test]
 fn enter_with_nothing_chosen_sends_nothing_and_says_so() {
     for (kind, mut app) in every_kind() {
+        // On a finished work `Enter` opens its change, which sends nothing either:
+        // `enter_with_nothing_chosen_opens_the_change_of_the_work_to_read`.
+        if kind == "to read" {
+            continue;
+        }
         let before = app.requests();
         for _ in 0..3 {
             assert_eq!(key(&mut app, KeyCode::Enter), None, "{kind}");
@@ -411,7 +426,7 @@ fn what_is_typed_as_a_request_arrives_answers_nothing() {
         assert_eq!(key(&mut app, code), None);
         assert_eq!(app.inbox_item().unwrap().chosen(), Chosen::Nothing);
     }
-    assert_eq!(app.requests().len(), 5);
+    assert_eq!(app.requests().len(), 3);
     nothing_left(&mut app);
 }
 
@@ -427,7 +442,7 @@ fn a_burst_of_keys_answers_one_request_only() {
         }
     }
     assert_eq!(app.on_their_way(), 1);
-    assert_eq!(app.requests().len(), 4);
+    assert_eq!(app.requests().len(), 2);
     let next = app.inbox_item();
     assert!(next.is_none_or(|item| item.chosen() == Chosen::Nothing));
     // The same when the change comes from the machine.

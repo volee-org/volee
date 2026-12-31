@@ -174,7 +174,7 @@ def rest_for_good(j, what, names, workers, timeout=300):
 # ---- the one screen, and the windows over it --------------------------------------
 
 # The key of each window: it opens it, and closes it when it is open.
-WINDOWS = {"Messages": "M", "Journal": "J", "Worktrees": "W"}
+WINDOWS = {"Messages": "M", "To review": "R", "Journal": "J", "Worktrees": "W"}
 
 
 def window(ui):

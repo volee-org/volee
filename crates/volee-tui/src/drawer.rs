@@ -38,8 +38,10 @@ impl Shape {
 /// A window over the tree or the list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Drawer {
-    /// What waits for the person, then what is to read.
+    /// What waits for the person.
     Messages,
+    /// The finished work, one line each.
+    ToReview,
     /// What was done, newest first.
     Journal,
     /// The worktrees of the known repositories.
@@ -50,8 +52,9 @@ pub enum Drawer {
 
 impl Drawer {
     /// In the order they are named everywhere.
-    pub(crate) const ALL: [Self; 4] = [
+    pub(crate) const ALL: [Self; 5] = [
         Self::Messages,
+        Self::ToReview,
         Self::Journal,
         Self::Worktrees,
         Self::History,
@@ -61,6 +64,7 @@ impl Drawer {
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Messages => "Messages",
+            Self::ToReview => "To review",
             Self::Journal => "Journal",
             Self::Worktrees => "Worktrees",
             Self::History => "History",
@@ -71,6 +75,7 @@ impl Drawer {
     pub(crate) fn key(self) -> char {
         match self {
             Self::Messages => 'M',
+            Self::ToReview => 'R',
             Self::Journal => 'J',
             Self::Worktrees => 'W',
             Self::History => 'H',
@@ -179,7 +184,7 @@ impl App {
             self.selected = first;
         }
         self.drawers.open = Some(drawer);
-        if drawer == Drawer::Messages {
+        if matches!(drawer, Drawer::Messages | Drawer::ToReview) {
             self.back_on_the_line();
         }
         self.opened = true;
@@ -271,18 +276,22 @@ impl App {
         }
     }
 
-    /// Who needs the person, in the order `n` goes: those that wait, those that
-    /// would like an opinion, those that left something to read. An opinion has
-    /// a line of its own.
+    /// Who needs the person, in the order `n` goes: those that wait, then those
+    /// that would like an opinion. An opinion has a line of its own. Finished work
+    /// holds nobody up: it is in To review, which `n` never walks.
     pub(crate) fn queue(&self) -> Vec<String> {
-        self.requests()
+        self.to_answer()
     }
 
     /// `n` and `N`: the next one of them or the one before, in Messages.
     fn next_waiting(&mut self, forward: bool) -> Option<Effect> {
         let queue = self.queue();
         let Some(last) = queue.len().checked_sub(1) else {
-            self.say("Nothing waits for you, and nothing is finished.".to_owned());
+            let key = Drawer::ToReview.key();
+            self.say(match self.to_review().len() {
+                0 => "Nothing waits for you, and nothing is to review.".to_owned(),
+                many => format!("Nothing waits for you. {key} has {many} to review."),
+            });
             return None;
         };
         let at = queue
@@ -305,8 +314,8 @@ impl App {
     }
 
     /// Selects the agent of `line` in the tree, and opens Messages on what it
-    /// asks. A `line` is a session, or an opinion, which is never selected in
-    /// the tree.
+    /// asks, or To review on what it finished. A `line` is a session, or an
+    /// opinion, which is never selected in the tree.
     pub(crate) fn go_to(&mut self, line: &str) -> Option<Effect> {
         if self.drawer().is_none()
             && let Some(session) = self.whose_line(line)
@@ -318,10 +327,11 @@ impl App {
             self.selected = Some(session);
             self.settle_zoom();
         }
-        let effect = if self.drawn(Drawer::Messages) && !self.talk.on {
+        let window = self.window_of(line);
+        let effect = if self.drawn(window) && !self.talking() {
             None
         } else {
-            self.open_drawer(Drawer::Messages)
+            self.open_drawer(window)
         };
         if let Some(line) = self.inbox_line(line) {
             self.come_to(Some(line));

@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 2 finished
+ VOLEE   ✓ 2 to review
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 2  finished 2  / ━━━━┓
 │ ▾ LEADS ──────────────── │┃  volee 0.25.1 · Fixes after 0.25.0            opened by lead, 03:00  ┃
 │   ◆ lead               ○ │┃  mission/volee-0.25.1  Ready to merge.                 volee → main  ┃
@@ -30,5 +30,5 @@ expression: shown
 │ changes  +84 −12 ↑2      │┃  a    One more fix first...                                          ┃
 │ mission  volee-0.25.1    │┃  esc  Wait                    the next fix joins this version        ┃
 │ role     mission         │┃  ↵ view the agent   o whole result   w write to it   esc back        ┃
-╰ M read  ↵ open  d diff ──╯┗━ S settings · o result · ↵ open · esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   ↵ open  │ M Messages 2  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+╰ R review  ↵ open  d diff ╯┗━ S settings · o result · ↵ open · esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   ↵ open  │ M Messages  R To review 2  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

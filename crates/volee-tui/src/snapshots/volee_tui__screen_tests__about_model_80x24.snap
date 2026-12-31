@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: by_model
 ---
- VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
+ VOLEE   ◉ 1 waits for you  api-orders                           ✓ 1 to review
  ◇ 2 ╔═ web-checkout ═════════════════════════════════════════════════════╗
 ┏ Tre║                                                                    ║━━━━┓
 ┃    ║  about      Rebuilds the checkout page                             ║    ┃

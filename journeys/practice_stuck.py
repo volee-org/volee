@@ -84,7 +84,7 @@ def run(j):
     j.check("the line of the mission says stuck", ui.sees("! stuck", timeout=30), ui.screen())
     row = [line for line in ui.screen().splitlines() if "! stuck" in line]
     j.check("and neither finished there nor in the count at the top",
-            row and "finished" not in row[0] and "1 finished" not in ui.screen().splitlines()[0],
+            row and "finished" not in row[0] and "to review" not in ui.screen().splitlines()[0],
             ui.screen()[:700])
     j.check("nor failed, whatever Claude Code calls the turn it ended on",
             row and "failed" not in row[0],

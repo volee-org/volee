@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: work
 ---
- VOLEE   ✓ 1 finished                                                                                                                                                 2 at work · 2 missions
+ VOLEE   ✓ 1 to review                                                                                                                                                2 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 2  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead-shop ═════════════════════════ ○ idle · 41 min ═╗                                             ┃
@@ -51,4 +51,4 @@ expression: work
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 ╰ ↵ open  S settings  o detail ──╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
- TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit
+ TREE   ↵ open  v list  / filter  │ M Messages  R To review 1  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

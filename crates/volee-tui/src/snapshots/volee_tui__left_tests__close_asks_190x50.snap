@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/left_tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 finished                                                                                                                                                 2 at work · 2 missions
+ VOLEE   ✓ 1 to review                                                                                                                                                2 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 2  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead-shop ═════════════════════════ ○ idle · 41 min ═╗                                             ┃

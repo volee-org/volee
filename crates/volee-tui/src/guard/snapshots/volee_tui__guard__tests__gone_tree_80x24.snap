@@ -2,10 +2,10 @@
 source: crates/volee-tui/src/guard/tests.rs
 expression: "sized(&mut app, width, height)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
+ VOLEE   ◉ 1 waits for you  api-orders                           ✓ 1 to review
  ◇ 2 without a role · L links them
-╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════ esc close ═╗
-║  ▌ For you  1 to answer · 1 finished     Between agents                      ║
+╔═ Messages ═ R To review ═ J Journal ═ W Worktrees ═ H History ═══ esc close ═╗
+║  ▌ For you  1 to answer · R 1 to review     Between agents                   ║
 ║  ──────────────────────────────────────────────────────────────────────────  ║
 ║                                                                              ║
 ║                                                                              ║
@@ -19,10 +19,10 @@ expression: "sized(&mut app, width, height)"
 ║  ║  esc close                                                             ║  ║
 ║  ║                                                                        ║  ║
 ║  ╚════════════════════════════════════════════════════════════════════════╝  ║
+║                                                                              ║
+║          TO ANSWER · 1                                                       ║
 ║            O>   ◉ api-orders                                  1 min          ║
 ║            AO   Bash: rm build                                               ║
 ║                                                                              ║
-║          FINISHED · 1 · nobody waits for an answer                           ║
-║          ↓ 1 more                                                            ║
 ╚══════════════════════════════════════════════════════════════════════════════╝
  KEPT   esc close

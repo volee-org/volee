@@ -50,9 +50,9 @@ def run(j):
             len(commits()) == 1 and git("diff", "--name-only", "main..." + branch).stdout.split()
             == ["trials/" + name])
     j.require("the agent finishes its turn", j.wait(agent.resting, 90, 1))
-    C.show(ui, "Messages")
-    j.require("Messages shows the finished work to read",
-              ui.sees("1 finished", agent.name, "+1 −0", timeout=30))
+    C.show(ui, "To review")
+    j.require("To review shows the finished work",
+              ui.sees("1 to review", agent.name, "+1 −0", timeout=30))
     C.back(ui)
     ui.keys("o")
     j.require("o opens the work: summary, files and the commit",
@@ -140,6 +140,7 @@ def run(j):
         # What a person does when it is stale: leave, read the work again, merge.
         ui.keys("Escape")
         ui.keys("Escape")
+        C.back(ui)  # The work closes on its line of To review.
         ui.keys("o")
         j.require("the work is read again", ui.sees("SUMMARY", "fix: add the second"))
         ui.keys("m")

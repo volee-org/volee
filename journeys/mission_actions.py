@@ -57,11 +57,11 @@ def run(j):
     session = launch(j, ui, name)
     j.require("volee lists its agent", j.wait(lambda: name in listed(j), 60), ui.screen())
     C.to_tree(ui)
-    j.require("the result is there to read", ui.sees("✓ 1 finished", timeout=180), shown())
+    j.require("the result is there to read", ui.sees("✓ 1 to review", timeout=180), shown())
     print(shown())
     screen = ui.screen()
     j.check("no branch is shown: it wrote nothing", "mission/" + name not in screen, screen)
-    sizes("the mission is one line", name, "✓ 1 finished")
+    sizes("the mission is one line", name, "✓ 1 to review")
 
     # ---- what came of it, and what comes next -----------------------------------------------
     j.require("the mission is selected", C.find(ui, name), ui.screen())

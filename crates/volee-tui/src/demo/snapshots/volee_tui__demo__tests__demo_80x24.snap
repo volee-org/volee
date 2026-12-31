@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/demo/tests.rs
 expression: "screen(&mut demo, width, height)"
 ---
- VOLEE   ◉ 2 wait for you  refunds-api   search-spike             ✓ 3 finished
+ VOLEE   ◉ 2 wait for you  refunds-api   search-spike            ✓ 3 to review
  DEMO · invented agents · no daemon, no Claude, no quota · q leaves
 ┏ Tree  List  v ━ all 9  waits for you 2  at work 3  finished 3  repo…  / ━━━━━┓
 ┃       ╔═ ◆ LEAD lead ═══════════════════════════ ● working · 24 min ═╗       ┃
@@ -25,4 +25,4 @@ expression: "screen(&mut demo, width, height)"
 ┃                                          ╎ Which search index should I… ╎    ┃
 ┃                                          ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯    ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- DEMO   M Messages 5  J Journal  W Worktrees  │ ␣ menu  ? keys  q leave
+ DEMO   M Messages 2  R To review 3  J Journal  │ ␣ menu  ? keys  q leave

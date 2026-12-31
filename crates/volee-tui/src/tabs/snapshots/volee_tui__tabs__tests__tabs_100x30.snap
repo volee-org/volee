@@ -31,4 +31,4 @@ expression: "screen(&mut app, 100, 30)"
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 ╰ ↵ open  S settings ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   ↵ open  ] lead  v list  │ M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
+ TREE   ↵ open  │ M Messages 1  R To review  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

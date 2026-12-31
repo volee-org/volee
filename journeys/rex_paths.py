@@ -104,8 +104,8 @@ def run(j):
     j.require("the worker finishes its turn", K.rest(j, work))
     base = git("rev-parse", "main").stdout.strip()
     K.clear_filter(ui)
-    C.show(ui, "Messages")
-    j.require("Messages shows the finished work to read", ui.sees("1 finished", timeout=40))
+    C.show(ui, "To review")
+    j.require("To review shows the finished work", ui.sees("1 to review", timeout=40))
     C.back(ui)
     j.require("the worker is selected", select(work))
     ui.keys("o")
@@ -140,6 +140,7 @@ def run(j):
     j.check("main got only the file under trials/",
             git("diff", "--name-only", base, "main").stdout.split() == ["trials/" + done_file])
     ui.keys("Escape")
+    C.back(ui)  # The work closes on To review, where it was opened.
 
     # ---- X on an agent in a Rex pane ---------------------------------------------------------
     bye = K.start_agent(j, "bye", rex=True, prompt=IDLE)

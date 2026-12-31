@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: tree
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
+ VOLEE   ◉ 1 waits for you  api-orders                                               ✓ 1 to review
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  / ━━━━┓
 │ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗   ┃
@@ -31,4 +31,4 @@ expression: tree
 │ model    Opus 5.5        │┃                                                                      ┃
 │ ctx      38%             │┃                                                                      ┃
 ╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
- TREE   ↵ open  │ M Messages 2  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+ TREE   ↵ open  │ M Messages 1  R To review 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

@@ -141,13 +141,20 @@ impl Inbox {
 }
 
 impl App {
-    /// Whether « For you » is what the screen shows.
+    /// Whether one of the two windows of what is for the person is open: what
+    /// waits for an answer (Messages), or the finished work (To review).
+    pub(crate) fn inbox_drawn(&self) -> bool {
+        matches!(self.drawer(), Some(Drawer::Messages | Drawer::ToReview))
+    }
+
+    /// Whether that window shows its lines, and not what agents told each other.
+    pub(crate) fn on_the_lines(&self) -> bool {
+        self.inbox_drawn() && !self.talking()
+    }
+
+    /// Whether « For you », or To review, is what the screen shows.
     pub(crate) fn on_the_inbox(&self) -> bool {
-        self.drawn(Drawer::Messages)
-            && !self.talk.on
-            && self.live.is_none()
-            && self.asks.is_none()
-            && self.popup.is_none()
+        self.on_the_lines() && self.live.is_none() && self.asks.is_none() && self.popup.is_none()
     }
 
     /// Whether the line of `session` left with the answer given here.
@@ -161,11 +168,18 @@ impl App {
         self.inbox.out.answered(id)
     }
 
-    /// The lines of « For you », in the order `n` goes: what waits for the
-    /// person, the actions nobody has, what they are asked an opinion on, what an
-    /// agent above was asked, what is to read. Each is the session of its agent, but
-    /// for an action and an opinion, which have a line of their own.
+    /// The lines of the window on screen: the finished work in To review, and
+    /// everywhere else what Messages has.
     pub(crate) fn requests(&self) -> Vec<String> {
+        if self.drawn(Drawer::ToReview) {
+            self.to_review()
+        } else {
+            self.to_answer()
+        }
+    }
+
+    /// What waits for an answer and what is only to read, each in its order.
+    fn sorted(&self) -> (Vec<String>, Vec<String>) {
         let mut waits = Vec::new();
         let mut to_read = Vec::new();
         let mut above = Vec::new();
@@ -181,8 +195,34 @@ impl App {
         let opinions = self.opinions.iter().map(items::opinion_line);
         waits.extend(opinions.filter(|line| !self.inbox.out.answered(line)));
         waits.append(&mut above);
-        waits.append(&mut to_read);
-        waits
+        (waits, to_read)
+    }
+
+    /// The lines of Messages, in the order `n` goes: what waits for the person,
+    /// the actions nobody has, what they are asked an opinion on, what an agent
+    /// above was asked. Each is the session of its agent, but for an action and
+    /// an opinion, which have a line of their own.
+    pub(crate) fn to_answer(&self) -> Vec<String> {
+        self.sorted().0
+    }
+
+    /// The lines of To review: the finished work, which holds nobody up. Each is
+    /// the session of its agent.
+    pub(crate) fn to_review(&self) -> Vec<String> {
+        self.sorted().1
+    }
+
+    /// The window that has `line`: To review for a finished work, Messages for
+    /// the rest, and for what is in neither.
+    pub(crate) fn window_of(&self, line: &str) -> Drawer {
+        let asked = self.to_answer();
+        let finished = self.to_review();
+        let has = |lines: &[String]| lines.iter().any(|one| one == line);
+        if !has(&asked) && has(&finished) {
+            Drawer::ToReview
+        } else {
+            Drawer::Messages
+        }
     }
 
     /// The line of `id`: itself, or that of the action its mission has nobody for,
@@ -265,11 +305,11 @@ impl App {
     /// A key of Messages; `None` when the rest of the interface takes it.
     #[allow(clippy::option_option)] // As every key handler here.
     pub(crate) fn inbox_key(&mut self, key: KeyEvent) -> Option<Option<Effect>> {
-        if !self.drawn(Drawer::Messages) || self.act.mode != Mode::None {
+        if !self.inbox_drawn() || self.act.mode != Mode::None {
             return None;
         }
         let plain = (key.modifiers - KeyModifiers::SHIFT).is_empty();
-        if self.talk.on {
+        if self.talking() {
             if self.talk.picking.is_none()
                 && plain
                 && matches!(key.code, KeyCode::Tab | KeyCode::BackTab)
@@ -282,6 +322,10 @@ impl App {
             return None;
         }
         match key.code {
+            // To review has one part.
+            KeyCode::Tab | KeyCode::BackTab if plain && self.drawn(Drawer::ToReview) => {
+                return Some(None);
+            }
             KeyCode::Tab | KeyCode::BackTab if plain => return Some(self.turn_to(true)),
             KeyCode::Esc | KeyCode::Char('q') if plain => {
                 self.close_drawer();
@@ -299,12 +343,17 @@ impl App {
             KeyCode::Up | KeyCode::Down | KeyCode::Enter | KeyCode::Char('j' | 'k' | '1'..='9')
         );
         if plain && self.inbox_item().is_none() {
+            let nothing = if self.drawn(Drawer::ToReview) {
+                "Nothing here is to review."
+            } else {
+                "Nothing here waits for an answer."
+            };
             if chooses {
-                self.say("Nothing here waits for an answer.".to_owned());
+                self.say(nothing.to_owned());
                 return Some(None);
             }
             if key.code == KeyCode::Char('i') {
-                self.say("Nothing here waits for an answer.".to_owned());
+                self.say(nothing.to_owned());
                 self.hold_the_sentence();
                 return Some(None);
             }
@@ -315,17 +364,15 @@ impl App {
     /// The keys of the bottom border in `width` columns: only those that do
     /// something now, the least useful ones left out first.
     pub(crate) fn message_keys(&self, width: u16) -> Option<String> {
-        let free = self.drawn(Drawer::Messages)
-            && self.overlay.is_none()
-            && !self.filtering
-            && self.setup.is_none();
+        let free =
+            self.inbox_drawn() && self.overlay.is_none() && !self.filtering && self.setup.is_none();
         if !free {
             return None;
         }
         if self.conversing() {
             return Some(fitted(self.conversation_keys(), width));
         }
-        if self.talk.on {
+        if self.talking() {
             return Some(fitted(self.story_keys(), width));
         }
         let mut keys = self.box_keys();
@@ -378,16 +425,23 @@ impl App {
         } else {
             let many = item.choices.len().min(9);
             let from = item.first;
+            let review = self.drawn(Drawer::ToReview);
             match many {
                 0 => {}
                 1 => key(1, &format!("{from} choose")),
+                _ if review => key(1, &format!("{from}-{} choose", from + many - 1)),
                 _ => key(1, &format!("↑↓ {from}-{} choose", from + many - 1)),
+            }
+            if review && self.requests().len() > 1 {
+                key(2, "↑↓ next work");
             }
             if item.several() {
                 key(3, "space tick");
             }
             if item.chosen() != Chosen::Nothing {
                 key(0, &format!("↵ {}", self.verb(&item)));
+            } else if review && item.kind == Kind::ToRead {
+                key(0, "↵ read the change");
             }
             if item.tabs.len() > 1 {
                 key(4, "h l questions");
@@ -419,7 +473,8 @@ impl App {
         if !over && self.context_of(&item).is_some() {
             key(6, "c context");
         }
-        if self.lines_here().len() > 1 {
+        // In To review the arrows go to the next work, and `n` to who waits.
+        if !self.drawn(Drawer::ToReview) && self.lines_here().len() > 1 {
             key(4, "n next, it comes back");
         }
         if agent.is_some_and(Self::has_a_screen) {
@@ -459,7 +514,7 @@ impl App {
     /// What a click at `at` does; `None` when it is on nothing of this screen.
     pub(crate) fn inbox_hit(&self, at: Position) -> Option<Click> {
         let free = matches!(self.act.mode, Mode::None | Mode::Words(_)) || self.conversing();
-        let shown = self.drawn(Drawer::Messages) || self.asks.is_some();
+        let shown = self.inbox_drawn() || self.asks.is_some();
         if !shown || !free || self.overlay.is_some() {
             return None;
         }

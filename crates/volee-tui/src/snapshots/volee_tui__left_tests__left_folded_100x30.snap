@@ -31,4 +31,4 @@ expression: "screen(&mut app, width, height)"
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 ╰ ↵ open  S settings ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
- TREE   ↵ open  v list  │ M Messages  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+ TREE   ↵ open  v list  │ M Messages  R To review  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

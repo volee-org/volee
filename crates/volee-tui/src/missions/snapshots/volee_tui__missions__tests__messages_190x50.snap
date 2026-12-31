@@ -2,53 +2,53 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 finished                                                                                                                                                 3 at work · 4 missions
+ VOLEE   ✓ 1 to review                                                                                                                                                3 at work · 4 missions
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃   NAME              STATE         SINCE   WHAT IT DOES                                   REPOSITORY CHANGES         BRANCH                CTX  MODEL     ┃
 │   ◆ lead                     ○ │┃ ▾ ◆ lead            ○ idle        5 min   missions 4  workers 2                          shop                       main                  38%  Opus 5.5  ┃
 │                                │┃ ├── ▣ login-times   ✓ finished    6 min   How long does a login last? · 1 done · 3 next  shop-web                                         38%  Opus 5.5  ┃
-│ ▾ MISSIONS ────╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗ 38%  Opus 5.5  ┃
-│▸  ▣ checkout-sl║  ▌ For you  1 finished     Between agents                                                                                            tab the other part  ║                ┃
+│ ▾ MISSIONS ────╔═ Messages ═ R To review ═ J Journal ═ W Worktrees ═ H History ═══════════════════════════════════════════════════════════════════════════════ esc close ═╗ 38%  Opus 5.5  ┃
+│▸  ▣ checkout-sl║  ▌ For you  nothing waits · R 1 to review     Between agents                                                                         tab the other part  ║                ┃
 │   ▣ volee 0.25.║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║ 38%  Opus 5.5  ┃
-│   ▣ login-times║   FINISHED · 1 · nobody waits for an answer   │    ^>     login-times · mission · shop-web                                                               ║                ┃
-│   ▣ search-cart║  ▌  ^>   ✓ login-times                 6 min  │    LT     ✓ has finished · 6 min                                                                         ║ 38%  Opus 5.5  ┃
-│                ║  ▌  LT   said what came of an action          │                                                                                                          ║ 38%  Opus 5.5  ┃
-│                ║                                               │                                                                                                          ║                ┃
-│                ║                                               │ Finished, nobody waits for an answer: it said what came of « How long does a login last? ». Read it,     ║                ┃
-│                ║                                               │ keep it for later, or say you saw it.                                                                    ║                ┃
-│                ║                                               │                                                                                                          ║                ┃
-│                ║                                               │    1 Read the result                                                                                     ║                ┃
-│                ║                                               │      It opens here.                                                                                      ║                ┃
-│                ║                                               │                                                                                                          ║                ┃
-│                ║                                               │    2 Keep it for later                                                                                   ║                ┃
-│                ║                                               │      It stays in this list.                                                                              ║                ┃
-│                ║                                               │                                                                                                          ║                ┃
-│                ║                                               │    3 Seen: put it away                                                                                   ║                ┃
-│                ║                                               │      It leaves this list and the counts. The mission keeps the result.                                   ║                ┃
-│                ║                                               │                                                                                                          ║                ┃
-│                ║                                               │    i write to it                                                                                         ║                ┃
-│                ║                                               │                                                                                                          ║                ┃
-│                ║                                               │                                                                                                          ║                ┃
-│                ║                                               │                                                                                                          ║                ┃
-│                ║                                               │                                                                                                          ║                ┃
-│                ║                                               │                                                                                                          ║                ┃
-│                ║                                               │                                                                                                          ║                ┃
-╰─ ? keys ───────║                                               │                                                                                                          ║                ┃
-╭─ checkout-slow ║                                               │                                                                                                          ║                ┃
-│ ● working · 4 m║                                               │                                                                                                          ║                ┃
-│ repo     shop-a║                                               │                                                                                                          ║                ┃
-│ branch   missio║                                               │                                                                                                          ║                ┃
-│ changes  +36 −8║                                               │                                                                                                          ║                ┃
-│ mission  checko║                                               │                                                                                                          ║                ┃
-│ role     missio║                                               │                                                                                                          ║                ┃
-│ model    Opus 5║                                               │                                                                                                          ║                ┃
-│ ctx      38%   ║                                               │                                                                                                          ║                ┃
-│ where    a term║                                               │                                                                                                          ║                ┃
-│ ◇ product reads║                                               │                                                                                                          ║                ┃
-│                ║                                               │ This just came: read it first.                                                                           ║                ┃
-│                ╚═ ↑↓ 1-3 choose   i write   o its conversation   tab between agents ══════════════════════════════════════════════════════════════════════════════════════╝                ┃
+│   ▣ login-times║                                                                                                                                                          ║                ┃
+│   ▣ search-cart║                                                                                                                                                          ║ 38%  Opus 5.5  ┃
+│                ║                                                                                                                                                          ║ 38%  Opus 5.5  ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                          •>                •>                •>                                                          ║                ┃
+│                ║                                                          CS                V0                I                                                           ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                    checkout-slow         jumps             index                                                         ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ║                                                                  Nobody waits for you.                                                                   ║                ┃
+│                ║                                                                      3 agents work.                                                                      ║                ┃
+│                ║                                              You can look away: this window fills when an agent needs you.                                               ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+╰─ ? keys ───────║                                                                                                                                                          ║                ┃
+╭─ checkout-slow ║                                                                                                                                                          ║                ┃
+│ ● working · 4 m║                                                                                                                                                          ║                ┃
+│ repo     shop-a║                                                                                                                                                          ║                ┃
+│ branch   missio║                                                                                                                                                          ║                ┃
+│ changes  +36 −8║                                                                                                                                                          ║                ┃
+│ mission  checko║                                                                                                                                                          ║                ┃
+│ role     missio║                                                                                                                                                          ║                ┃
+│ model    Opus 5║                                                                                                                                                          ║                ┃
+│ ctx      38%   ║                                                                                                                                                          ║                ┃
+│ where    a term║                                                                                                                                                          ║                ┃
+│ ◇ product reads║                                                                                                                                                          ║                ┃
+│                ║                                                                                                                                                          ║                ┃
+│                ╚═ tab between agents ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝                ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 ╰ ↵ open  S settings  d diff ────╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- MESSAGES   esc back to the tree  │ J Journal  W Worktrees  H History  │ ? keys
+ MESSAGES   esc back to the tree  │ R To review 1  J Journal  W Worktrees  H History  │ ? keys

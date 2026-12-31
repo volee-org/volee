@@ -25,4 +25,4 @@ expression: shown
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   v list  │ M Messages  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
+ TREE   M Messages  R To review  J Journal  │ ␣ menu  ? keys  q quit

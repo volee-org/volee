@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/rows/tests.rs
 expression: "screen(&mut app, width, height)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 3 finished
+ VOLEE   ◉ 1 waits for you  api-orders                                               ✓ 3 to review
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 10  waits for you 1  at work 3  finished 3  / ━━━┓
 │ ▾ LEADS ──────────────── │┃   NAME                         STATE           SINCE                 ┃
@@ -30,5 +30,5 @@ expression: "screen(&mut app, width, height)"
 │ where    a terminal      │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
-╰ M read  ↵ open  d diff ──╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- LIST   ↵ open  │ M Messages 4  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+╰ R review  ↵ open  d diff ╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ LIST   ↵ open  │ M Messages 1  R To review 3  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

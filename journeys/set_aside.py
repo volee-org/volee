@@ -72,9 +72,9 @@ def run(j):
         return C.find(ui, who, timeout=30)
 
     def there_to_read(who):
-        """Its line in the list says finished, and the top line counts what is to read."""
+        """Its line in the list says finished, and the top line counts what is to review."""
         return j.wait(lambda: any(who[:12] in line and "finished" in line for line in C.view(ui))
-                      and re.search(r"✓ \d+ finished", ui.screen()), 30)
+                      and re.search(r"✓ \d+ to review", ui.screen()), 30)
 
     def said(who):
         return card(j, who)["actions"][0]["state"]

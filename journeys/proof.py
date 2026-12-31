@@ -68,9 +68,9 @@ def run(j):
             proof(tested))
     listed = j.volee("ls").stdout
     j.check("volee ls says it beside the state", ", tested on this result" in listed, listed)
-    C.show(ui, "Messages")
-    j.require("Messages shows the finished work to read",
-              ui.sees("FINISHED", tested.name, timeout=30))
+    C.show(ui, "To review")
+    j.require("To review shows the finished work",
+              ui.sees("1 to review", tested.name, timeout=30))
     C.back(ui)
     ui.keys("o")
     j.check("o: the window of finished work has the proof, said as seen and never run",
@@ -110,8 +110,10 @@ def run(j):
     j.say("volee ls:\n" + listed)
     j.check("the first is still said tested: the others changed nothing of it",
             proof(tested).get("key") == "tested", proof(tested))
-    C.show(ui, "Messages")
-    ui.show("Messages, three finished works")
+    C.show(ui, "To review")
+    j.check("To review counts the three finished works", ui.sees("3 to review", timeout=30),
+            ui.screen())
+    ui.show("To review, three finished works")
     C.back(ui)
     j.check("q quits", C.quits(ui))
 

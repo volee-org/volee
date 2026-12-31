@@ -4,7 +4,7 @@ expression: text
 ---
  VOLEE   no session open
 
-    ╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════ esc close ═╗
+    ╔═ Messages ═ R To review ═ J Journal ═ W Worktrees ═ H History ═══════════════ esc close ═╗
     ║  ▌ For you  nothing waits     Between agents                         tab the other part  ║
     ║  ──────────────────────────────────────────────────────────────────────────────────────  ║
     ║                                                                                          ║
@@ -31,4 +31,4 @@ expression: text
     ║                                                                                          ║
     ╚═ tab between agents ═════════════════════════════════════════════════════════════════════╝
 
- MESSAGES   esc back to the tree  │ J Journal  W Worktrees  H History  │ ? keys
+ MESSAGES   esc back to the tree  │ R To review  J Journal  W Worktrees  H History  │ ? keys

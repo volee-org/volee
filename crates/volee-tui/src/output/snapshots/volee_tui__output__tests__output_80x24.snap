@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/output/tests.rs
 expression: "screen(&mut app, width, height)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
+ VOLEE   ◉ 1 waits for you  api-orders                           ✓ 1 to review
  ◇╔═  launched by api-orders  ═══════════════════════════════════════════════╗
 ┏ ║                                                                          ║━┓
 ┃ ║    gate.sh  ● 30 min                                                     ║ ┃

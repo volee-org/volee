@@ -78,7 +78,7 @@ struct Entry {
 /// Draws Messages in `area`: its two parts, then the one on screen.
 pub(crate) fn draw(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let area = header::tabs(app, buffer, area);
-    if app.talk.on {
+    if app.talking() {
         let open = match &app.act.mode {
             Mode::Message { message, .. } => Some(message.clone()),
             _ => None,
@@ -367,8 +367,14 @@ pub(crate) fn line_of_the_list(app: &mut App, buffer: &mut Buffer, area: Rect) {
 fn strip(app: &mut App, buffer: &mut Buffer, area: Rect, entries: &[Entry]) {
     let on = entries.iter().position(|entry| entry.on).unwrap_or(0);
     let several = app.lines_here().len() > 1;
+    // In To review the arrows go to the next work: `n` goes to who waits.
+    let next = if app.drawn(crate::drawer::Drawer::ToReview) {
+        "↓"
+    } else {
+        "n"
+    };
     let key = [
-        span("n", bold(theme::LAVENDER)),
+        span(next, bold(theme::LAVENDER)),
         span(" next", fg(theme::DIM)),
     ];
     let end = if several {
@@ -425,7 +431,10 @@ fn nothing(app: &App, buffer: &mut Buffer, area: Rect) {
         .map(|agent| (agent.session_id.clone(), App::name(agent)))
         .collect();
     let answered = app.inbox.out.last().next().is_some();
-    let title = if answered {
+    let review = app.drawn(crate::drawer::Drawer::ToReview);
+    let title = if review {
+        "Nothing is to review."
+    } else if answered {
         "You have answered everything."
     } else {
         "Nobody waits for you."
@@ -434,7 +443,11 @@ fn nothing(app: &App, buffer: &mut Buffer, area: Rect) {
         0 => "No agent works now.".to_owned(),
         n => format!("{}.", many(n, "agent works", "agents work")),
     };
-    let sounds = "You can look away: this window fills when an agent needs you.";
+    let sounds = if review {
+        "Finished work comes here, one line each: it holds nobody up."
+    } else {
+        "You can look away: this window fills when an agent needs you."
+    };
     let words = [
         (title, bold(theme::GREEN)),
         (under.as_str(), fg(theme::TEXT)),

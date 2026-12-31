@@ -599,7 +599,7 @@ fn in_worktrees(snapshot: &Snapshot) -> Vec<InWorktree<'_>> {
 
 /// What a digit says on the tree and on the list: short, it has the bottom line
 /// of the smallest screen.
-const DIGIT: &str = "No list here. M Messages, J Journal, W Worktrees, H History.";
+const DIGIT: &str = "No list here. M Messages, R To review, J Journal, W Worktrees, H History.";
 
 /// How long an ended subagent stays on screen.
 pub(crate) const SUBAGENT_LINGER_MS: i64 = 5 * 60_000;
@@ -676,8 +676,7 @@ impl App {
             .is_some_and(|id| self.decision(id).is_some());
         // Under a conversation too: closing it comes back to that line, for as
         // long as it is one.
-        let on_a_line = self.drawn(Drawer::Messages)
-            && !self.talk.on
+        let on_a_line = self.on_the_lines()
             && self
                 .selected
                 .as_ref()
@@ -1481,7 +1480,7 @@ impl App {
                     .filter(|item| !item.context)
                     .map(|item| item.id)
                     .collect(),
-                (Some(Drawer::Messages), _) => self.requests(),
+                (Some(Drawer::Messages | Drawer::ToReview), _) => self.requests(),
                 (None, Shape::Tree) => self.on_the_canvas(),
                 _ => Vec::new(),
             },

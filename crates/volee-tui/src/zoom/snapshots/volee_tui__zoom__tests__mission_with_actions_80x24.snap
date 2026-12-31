@@ -25,4 +25,4 @@ expression: "screen(&mut app, size)"
 ┃ │ │ 11 commits delivered to the mission, 2 not delivered yet.              │ ┃
 ┃ │ │ ◇ subagent: reads the page of the orders                         2 min │ ┃
 ┗━ S settings · o detail · ↵ open · esc back ━━ ▾ 3 more · 1 waits ━━━━━━━━━━━━┛
- TREE   M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
+ TREE   M Messages 1  R To review  J Journal  │ ␣ menu  ? keys  q quit

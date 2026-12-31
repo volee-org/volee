@@ -218,6 +218,9 @@ fn work_already_finished_is_marked_without_a_frame_until_opened() {
     assert_eq!(corner(&unread, "docs-api"), theme::GREEN.into());
     assert_eq!(app.frame(), None);
     app.key(KeyEvent::new(KeyCode::Char('o'), KeyModifiers::NONE));
+    // The work closes on its line of To review, which closes on the tree.
+    app.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+    assert!(app.drawn(crate::drawer::Drawer::ToReview));
     app.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
     let read = frame_of(&mut app, NOW + 100);
     assert_ne!(corner(&read, "docs-api"), theme::GREEN.into());

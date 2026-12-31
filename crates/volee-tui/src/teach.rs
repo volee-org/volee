@@ -68,7 +68,7 @@ fn start(width: usize) -> Vec<String> {
     lines.push(String::new());
     // On one line at 80 columns: the box has no room for two there.
     lines.extend(windows::wrap(
-        "M, J, W, H open Messages, Journal, Worktrees, History; esc closes.",
+        "M Messages, R To review, J Journal, W Worktrees, H History; esc closes.",
         width.min(84),
     ));
     lines

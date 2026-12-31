@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/demo/tests.rs
 expression: "screen(&mut demo, width, height)"
 ---
- VOLEE   ◉ 2 wait for you  refunds-api 2 min   search-spike 4 min                                                                                      ✓ 3 finished   3 at work · 4 missions
+ VOLEE   ◉ 2 wait for you  refunds-api 2 min   search-spike 4 min                                                                                     ✓ 3 to review   3 at work · 4 missions
  DEMO · invented agents · no daemon, no Claude, no quota · q leaves
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 9  waits for you 2  at work 3  finished 3  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead ═══════════════════════════ ● working · 24 min ═╗                                             ┃
@@ -51,4 +51,4 @@ expression: "screen(&mut demo, width, height)"
 │ ctx      48%                   │┃                                                                                                                                                          ┃
 │ where    a terminal            │┃                                                                                                                                                          ┃
 ╰ M answer  ↵ open  d diff ──────╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- DEMO   ↵ open  v list  / filter  │ M Messages 5  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q leave
+ DEMO   ↵ open  v list  / filter  │ M Messages 2  R To review 3  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q leave

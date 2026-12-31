@@ -710,6 +710,9 @@ fn enter(app: &App, item: &Item, width: usize) -> Vec<Line> {
             "Tick one answer or several: nothing leaves without ↵."
         } else if item.choices.is_empty() {
             "Write your answer: nothing leaves without ↵."
+        } else if item.kind == Kind::ToRead {
+            // In To review the arrows go from one work to the next.
+            "↵ opens its change. A digit chooses what to do with it."
         } else {
             "Choose with ↓ or a digit: nothing leaves without ↵."
         });

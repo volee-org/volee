@@ -1,4 +1,4 @@
-//! Finished work in « For you »: nobody waits for an answer, each line says why
+//! Finished work in To review: nobody waits for an answer, each line says why
 //! it is there and what can be done, and the person says when they saw it.
 
 use ratatui::crossterm::event::KeyCode;
@@ -8,7 +8,9 @@ use volee_proto::ui::Snapshot;
 
 use super::night::night;
 use super::tests::{SIZES, USUAL, answer, inbox, key, later, screen, select};
-use crate::app::App;
+use crate::act::Call;
+use crate::app::{App, Effect, Overlay};
+use crate::drawer::Drawer;
 
 const DONE: &str = "absent-birds";
 const OTHER: &str = "take-over";
@@ -59,7 +61,8 @@ fn the_heading_says_that_nobody_waits_and_each_line_why_it_is_there() {
         ] {
             assert!(shown.contains(choice), "{size:?} {choice}: {shown}");
         }
-        assert!(shown.contains("2 finished"), "{size:?}: {shown}");
+        assert!(shown.contains("2 to review"), "{size:?}: {shown}");
+        assert!(shown.contains("To review"), "{size:?}: {shown}");
     }
 }
 
@@ -74,7 +77,7 @@ fn seen_takes_it_out_of_the_list_and_of_every_count_until_its_work_changes() {
     for size in SIZES {
         let shown = screen(&mut app, size);
         assert!(
-            shown.contains("1 finished") && !shown.contains("2 finished"),
+            shown.contains("1 to review") && !shown.contains("2 to review"),
             "{size:?}: {shown}"
         );
     }
@@ -120,6 +123,120 @@ fn the_bottom_says_what_enter_does_with_each_choice() {
         later(&mut app, crate::act::GUARD_MS);
         let shown = screen(&mut app, USUAL);
         assert!(shown.contains(&format!("↵ {verb}")), "{verb}: {shown}");
+    }
+}
+
+/// A question holds an agent up, finished work holds nobody: two windows.
+#[test]
+fn to_review_has_the_finished_work_and_messages_has_none_of_it() {
+    let mut app = inbox(night());
+    let shown = screen(&mut app, USUAL);
+    assert!(shown.contains("R 2 to review"), "where it went: {shown}");
+    assert!(!shown.contains("FINISHED"), "{shown}");
+    assert_eq!(app.requests(), app.to_answer());
+    let finished = |line: &String| line == DONE || line == OTHER;
+    assert!(!app.requests().iter().any(finished));
+    assert_eq!(key(&mut app, KeyCode::Char('R')), None);
+    assert!(app.drawn(Drawer::ToReview));
+    assert_eq!(app.requests(), [DONE, OTHER]);
+    assert_eq!(app.line_here(), Some(DONE));
+    let shown = screen(&mut app, USUAL);
+    for words in ["To review", "2 to review", "FINISHED · 2", "M Messages 3"] {
+        assert!(shown.contains(words), "{words}: {shown}");
+    }
+    assert!(
+        !shown.contains("Between agents"),
+        "it has one part: {shown}"
+    );
+    // Its key closes it, as the key of every window does.
+    key(&mut app, KeyCode::Char('R'));
+    assert_eq!(app.drawer(), None);
+}
+
+#[test]
+fn the_arrows_walk_the_finished_work_and_n_goes_back_to_what_waits() {
+    let mut app = on(night());
+    assert!(app.drawn(Drawer::ToReview));
+    key(&mut app, KeyCode::Down);
+    assert_eq!(app.line_here(), Some(OTHER));
+    key(&mut app, KeyCode::Char('j'));
+    assert_eq!(app.line_here(), Some(OTHER), "the list ends there");
+    key(&mut app, KeyCode::Char('k'));
+    assert_eq!(app.line_here(), Some(DONE));
+    let keys = screen(&mut app, USUAL);
+    assert!(keys.contains("↑↓ next work"), "{keys}");
+    // `n` is for who waits: it leaves the finished work for Messages.
+    key(&mut app, KeyCode::Char('n'));
+    assert!(app.drawn(Drawer::Messages));
+    let on = app.selected.clone().unwrap();
+    assert!(app.to_answer().contains(&on), "{on}");
+    for _ in 0..6 {
+        key(&mut app, KeyCode::Char('n'));
+        assert!(app.drawn(Drawer::Messages));
+        assert!(!app.to_review().contains(&app.selected.clone().unwrap()));
+    }
+}
+
+#[test]
+fn enter_with_nothing_chosen_opens_the_change_of_the_work_to_read() {
+    let mut app = on(night());
+    let shown = screen(&mut app, USUAL);
+    assert!(shown.contains("↵ read the change"), "{shown}");
+    let effect = key(&mut app, KeyCode::Enter);
+    assert_eq!(app.overlay, Some(Overlay::Review));
+    assert!(
+        matches!(&effect, Some(Effect::Call(Call::ChangeTree(asked))) if asked.session_id == DONE),
+        "{effect:?}"
+    );
+    // Closing it comes back to the same line of the same window.
+    key(&mut app, KeyCode::Esc);
+    assert_eq!(app.overlay, None);
+    assert!(app.drawn(Drawer::ToReview));
+    assert_eq!(app.line_here(), Some(DONE));
+}
+
+#[test]
+fn o_on_a_finished_agent_opens_its_work_in_to_review() {
+    let mut app = inbox(night());
+    key(&mut app, KeyCode::Esc);
+    assert_eq!(app.drawer(), None);
+    app.selected = Some(OTHER.to_owned());
+    screen(&mut app, USUAL);
+    let effect = key(&mut app, KeyCode::Char('o'));
+    assert_eq!(effect, Some(Effect::Call(Call::Work(OTHER.to_owned()))));
+    assert!(app.drawn(Drawer::ToReview), "{:?}", app.drawer());
+    assert!(matches!(&app.act.mode, crate::act::Mode::Work(on) if on == OTHER));
+    // Closing the work leaves its line of To review, not the tree.
+    key(&mut app, KeyCode::Esc);
+    assert!(app.drawn(Drawer::ToReview));
+    assert_eq!(app.line_here(), Some(OTHER));
+}
+
+#[test]
+fn with_nothing_finished_to_review_says_so_and_names_messages() {
+    let mut machine = night();
+    for agent in &mut machine.agents {
+        agent.finished = false;
+    }
+    let mut app = inbox(machine);
+    assert_eq!(app.to_review(), [""; 0]);
+    key(&mut app, KeyCode::Char('R'));
+    for size in SIZES {
+        let shown = screen(&mut app, size);
+        assert!(shown.contains("Nothing is to review."), "{size:?}: {shown}");
+        assert!(!shown.contains("to review 0"), "{size:?}: {shown}");
+    }
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    let said = app.note.clone().unwrap_or_default();
+    assert_eq!(said, "Nothing here is to review.");
+}
+
+#[test]
+fn to_review_at_every_size() {
+    for size in SIZES {
+        let mut app = on(night());
+        let name = format!("to_review_{}x{}", size.0, size.1);
+        insta::assert_snapshot!(name, screen(&mut app, size));
     }
 }
 

@@ -2,9 +2,9 @@
 source: crates/volee-tui/src/act/lists/tests.rs
 expression: shown
 ---
- VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
+ VOLEE   ◉ 1 waits for you  api-orders                           ✓ 1 to review
  ◇ 2 without a role · L links them
-╔═ Journal ═ M Messages ═ W Worktrees ═ H History ═════════════════ esc close ═╗
+╔═ Journal ═ M Messages ═ R To review ═ W Worktrees ═ H History ═══ esc close ═╗
 ║  40 entries                                                            ▾ 26  ║
 ║    ✓ <1 m    merge    feat/checkout-wit… Entry 0: the work was read whole,…  ║
 ║    ✓ 7 min   answer   feat/checkout-wit… Entry 1: the work was read whole,…  ║
@@ -25,4 +25,4 @@ expression: shown
 ║  Entry 2: the work was read whole, then its commits went into main, one      ║
 ║  after the other, and the branch stays until the mission is closed. …        ║
 ╚═ ↵ all of it   / filter   j k choose   g G ends ═════════════════════════════╝
- JOURNAL   esc back to the tree  │ M Messages 2  W Worktrees  │ ? keys
+ JOURNAL   M Messages 1  R To review 1  W Worktrees  │ ? keys

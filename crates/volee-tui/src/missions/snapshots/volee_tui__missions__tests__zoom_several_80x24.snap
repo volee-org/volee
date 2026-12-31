@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 finished
+ VOLEE   ✓ 1 to review
 ┏ Tree  List  v ━ all 7  waits for you 0  at work 3  finished 1  repo…  / ━━━━━┓
 ┃  search-cart · Search inside the cart                  asked by lead, 07:40  ┃
 ┃  mission/search-cart                                        shop-api → main  ┃
@@ -25,4 +25,4 @@ expression: shown
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┗━ esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
+ TREE   M Messages  R To review 1  J Journal  │ ␣ menu  ? keys  q quit

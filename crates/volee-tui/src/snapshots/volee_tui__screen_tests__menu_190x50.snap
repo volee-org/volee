@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, width, height)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                          ✓ 1 finished   3 at work · 2 missions
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                         ✓ 1 to review   3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗                                             ┃
@@ -30,17 +30,17 @@ expression: "screen(&mut app, width, height)"
 │                                │┃                                                                                                                     ┊                                    ┃
 │                                │┃                                                                                                                     ┊ ╭─ docs-api ──────── ✓ finished ─╮ ┃
 │                                │┃                                                                                                                     •┈│ +40 −0 ↑1                      │ ┃
-│                                │┃    On their own ──────────────────────────────────────────────────────────                                          ┊ │ Documents the orders endpoints │ ┃
-│                                │┃    ╭╌ nightly-deps ╌╌╌╌╌ ● working ╌╮   ╭╌ try-ratatui ╌╌╌╌╌╌╌╌╌ ○ idle ╌╮               ╔═ ␣ leader ═══════════════════════════════════════════════════╗┃
-│                                │┃    ╎ deps                           ╎   ╎ Try ratatui widgets on a       ╎               ║                                                              ║┃
-│                                │┃    ╎ ctx ▰▰▰▱▱▱▱▱ 38%               ╎   ╎ scratch project                ╎               ║  a agents…        lead, mission, link, end                   ║┃
-│                                │┃    ╎ Opus 5.5                       ╎   ╎ main                           ╎               ║  g git…           changes, review, fix, merge                ║┃
-│                                │┃    ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯   ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯               ║  o open           everything volee knows of it               ║┃
-╰─ ? keys ───────────────────────╯┃                                                                                          ║  u interface…     theme, sound, setup, demo                  ║┃
-╭─ api-orders ───────────────────╮┃                                                                                          ║  , settings       of volee: who decides, sound (also ,)      ║┃
-│ ◉ permission · 12 min          │┃                                                                                          ║  S its settings   of the selected agent (also S)             ║┃
-│ Bash  pytest tests/orders -q   │┃                                                                                          ║  k keys           every key of this screen (also ?)          ║┃
-│ Run the order tests            │┃                                                                                          ║  M Messages       who waits for you, and answering           ║┃
+│                                │┃    On their own ──────────────────────────────────────────────────────────               ╔═ ␣ leader ═══════════════════════════════════════════════════╗┃
+│                                │┃    ╭╌ nightly-deps ╌╌╌╌╌ ● working ╌╮   ╭╌ try-ratatui ╌╌╌╌╌╌╌╌╌ ○ idle ╌╮               ║                                                              ║┃
+│                                │┃    ╎ deps                           ╎   ╎ Try ratatui widgets on a       ╎               ║  a agents…        lead, mission, link, end                   ║┃
+│                                │┃    ╎ ctx ▰▰▰▱▱▱▱▱ 38%               ╎   ╎ scratch project                ╎               ║  g git…           changes, review, fix, merge                ║┃
+│                                │┃    ╎ Opus 5.5                       ╎   ╎ main                           ╎               ║  o open           everything volee knows of it               ║┃
+│                                │┃    ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯   ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯               ║  u interface…     theme, sound, setup, demo                  ║┃
+╰─ ? keys ───────────────────────╯┃                                                                                          ║  , settings       of volee: who decides, sound (also ,)      ║┃
+╭─ api-orders ───────────────────╮┃                                                                                          ║  S its settings   of the selected agent (also S)             ║┃
+│ ◉ permission · 12 min          │┃                                                                                          ║  k keys           every key of this screen (also ?)          ║┃
+│ Bash  pytest tests/orders -q   │┃                                                                                          ║  M Messages       who waits for you, and answering           ║┃
+│ Run the order tests            │┃                                                                                          ║  R To review      the finished work, one line each           ║┃
 │ repo     shop-api              │┃                                                                                          ║  J Journal        what happened, the newest first            ║┃
 │ branch   feat/orders           │┃                                                                                          ║  W Worktrees      what each one weighs, and tidying          ║┃
 │ changes  +212 −18 ↑3           │┃                                                                                          ║  H History        the closed missions, and their result      ║┃

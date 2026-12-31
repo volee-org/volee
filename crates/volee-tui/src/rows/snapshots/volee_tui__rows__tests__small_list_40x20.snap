@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/rows/tests.rs
 expression: "screen(&mut app, width, height)"
 ---
- VOLEE   ✓ 3 finished
+ VOLEE   ✓ 3 to review
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 15  / ━━━━━━━━━━━┓
 ┃   NAME          STATE         SINCE  ┃
@@ -21,4 +21,4 @@ expression: "screen(&mut app, width, height)"
 ┃ │ ├─▾ resul…age ✓ finished    6 min  ┃
 ┃ │ │ ├── reads … ◇ runs        2 min  ┃
 ┗━ s most urgent first ━━ ▾ 8 more ━━━━┛
- LIST   M Messages 3  J Journal
+ LIST   M Messages  R To review 3  │

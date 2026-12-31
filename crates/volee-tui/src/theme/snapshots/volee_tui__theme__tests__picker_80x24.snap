@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/theme/tests.rs
 expression: "text(&cells(&mut app, 80, 24))"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
+ VOLEE   ◉ 1 waits for you  api-orders                           ✓ 1 to review
  ◇ 2 without╔═ theme ══════════════════════════════════════════════╗
 ┏ Tree  List║                                                      ║o…  / ━━━━━┓
 ┃       ╔═ ◆║  ▸ Follow the terminal ✓                             ║s ═╗       ┃

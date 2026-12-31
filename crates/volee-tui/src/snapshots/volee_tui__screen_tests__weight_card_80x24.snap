@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: card
 ---
- VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
+ VOLEE   ◉ 1 waits for you  api-orders                           ✓ 1 to review
  ◇ 2 ╔═ nightly-deps ═════════════════════════════════════════════════════╗
 ┏ Tre║  role       on its own · no lead or mission is tied to it          ║━━━━┓
 ┃    ║  state      ● working 1 h                                          ║    ┃

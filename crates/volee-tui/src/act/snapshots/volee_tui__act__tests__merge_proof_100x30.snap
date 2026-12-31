@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/act/tests.rs
 expression: asked
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
+ VOLEE   ◉ 1 waits for you  api-orders                                               ✓ 1 to review
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏━ ▸ finished · docs-api · docs/orders → main ━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ──────────────── │┃  SUMMARY                                                             ┃
@@ -29,6 +29,6 @@ expression: asked
 │ model    Haiku 4.5       │┃                                                                      ┃
 │ ctx      38%             │┃                                                                      ┃
 │ where    a terminal      │┃                                                                      ┃
-│                          │┃  d diff  r review  f fix  m merge  R risk  ↵ view  esc close         ┃
-╰ M read  ↵ open  d diff ──╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+│                          │┃  d diff  r review  f fix  m merge  K risk  ↵ view  esc close         ┃
+╰ R review  ↵ open  d diff ╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  CONFIRM   y yes   esc no

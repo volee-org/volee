@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/settings/tests.rs
 expression: "screen(app, width, height)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders 12 min                                    ✓ 1 finished   3 at work · 2 missions
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                   ✓ 1 to review   3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━┓
 │ ▾ LEADS ──────────────── │┃             ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗             ┃
@@ -19,7 +19,7 @@ expression: "screen(app, width, height)"
 │     ║      a question                 Glass               default │                                            ║   │ ┃
 │     ║  ▸   a permission             ‹ Ping ›          chosen here │                                            ║───┘ ┃
 │     ║      an opinion                 none                default │                                            ║n ━┓ ┃
-│     ║      finished work              none                default │                                            ║   ┃ ┃
+│     ║      work to review             none                default │                                            ║   ┃ ┃
 │     ║    system notification          when unseen         default │                                            ║8% ┃ ┃
 │     ║    remind me after              30 min              default │                                            ║━━━┛ ┃
 │     ║    quiet hours                  none                default │                                            ║min  ┃

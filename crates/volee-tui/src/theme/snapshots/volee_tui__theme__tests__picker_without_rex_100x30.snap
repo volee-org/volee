@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/theme/tests.rs
 expression: "text(&cells(&mut app, 100, 30))"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
+ VOLEE   ◉ 1 waits for you  api-orders                                               ✓ 1 to review
  ◇ 2 without a role · L links them
 ╭─ RAIL ──────────────╔═ theme ══════════════════════════════════════════════╗3  finished 1  / ━━━━┓
 │ ▾ LEADS ────────────║                                                      ║ 1 worker waits ═╗   ┃

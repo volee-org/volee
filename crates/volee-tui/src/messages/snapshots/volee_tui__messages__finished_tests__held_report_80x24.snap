@@ -2,11 +2,11 @@
 source: crates/volee-tui/src/messages/finished_tests.rs
 expression: shown
 ---
- VOLEE   ◉ 3 wait for you  actions-daemon   birds-nests   +1      ✓ 2 finished
-╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════ esc close ═╗
-║  ▌ For you  3 to answer · 2 finished     Between agents                      ║
+ VOLEE   ◉ 3 wait for you  actions-daemon   birds-nests   +1     ✓ 2 to review
+╔═ To review ═ M Messages ═ J Journal ═ W Worktrees ═ H History ═══ esc close ═╗
+║    2 to review · finished work holds nobody up                 M Messages 3  ║
 ║  ──────────────────────────────────────────────────────────────────────────  ║
-║   ◉   ◉   ◉   ✓ absent-birds   ✓                                     n next  ║
+║   ✓ absent-birds   ✓                                                 ↓ next  ║
 ║                                                                              ║
 ║     ^>     absent-birds · worker of birds-nests                              ║
 ║     AB     ✓ has finished · 6 h                                              ║
@@ -23,6 +23,6 @@ expression: shown
 ║     i write to it                                                            ║
 ║                                                                              ║
 ║                                                                              ║
-║  Choose with ↓ or a digit: nothing leaves without ↵.                         ║
-╚═ ↑↓ 1-5 choose   i write   d changes   n next, it comes back ════════════════╝
- MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys
+║  ↵ opens its change. A digit chooses what to do with it.                     ║
+╚═ 1-5 choose   ↑↓ next work   ↵ read the change   i write   d changes ════════╝
+ TO REVIEW   M Messages 3  J Journal  W Worktrees  │ ? keys

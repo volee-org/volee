@@ -25,4 +25,4 @@ expression: "screen(&mut app, width, height)"
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- LIST   M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
+ LIST   M Messages 1  R To review  J Journal  │ ␣ menu  ? keys  q quit

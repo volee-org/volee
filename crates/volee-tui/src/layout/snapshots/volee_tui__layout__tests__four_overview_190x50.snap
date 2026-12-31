@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/layout/tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ✓ 1 finished                                                                                                                                                 7 at work · 4 missions
+ VOLEE   ✓ 1 to review                                                                                                                                                7 at work · 4 missions
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 12  waits for you 0  at work 7  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                                                     ◆ lead-shop  ●                                                                       ┃
 │   ◆ lead-shop                ● │┃                               ┌──────────────────────┬──────────────────────┼──────────────────────────┬────────────────────────┐                        ┃
@@ -51,4 +51,4 @@ expression: "screen(&mut app, size)"
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 ╰ ↵ open  S settings  o detail ──╯┗━ + cards · S settings · o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit
+ TREE   ↵ open  v list  / filter  │ M Messages  R To review 1  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

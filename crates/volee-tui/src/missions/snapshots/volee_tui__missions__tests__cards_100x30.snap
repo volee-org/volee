@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 finished
+ VOLEE   ✓ 1 to review
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 4  waits for you 0  at work 2  finished 1  / ━━━━┓
 │ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead ═══════════════════════════════ ○ idle · 5 min ═╗   ┃
 │   ◆ lead               ○ │┃   ║ missions 3  workers 0                                        ║   ┃
@@ -30,5 +30,5 @@ expression: shown
 │ the password changes: a  │┃                                      ┃ Opus 5.5                    ┃ ┃
 │ stolen cookie lives      │┃                                      ┗━ + zoom · S settings ━━━━━━━┛ ┃
 │ … M shows the whole of … │┃                                                                      ┃
-╰ M read  ↵ open  o result ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   ↵ open  │ M Messages 1  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+╰ R review  ↵ open ────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   ↵ open  │ M Messages  R To review 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

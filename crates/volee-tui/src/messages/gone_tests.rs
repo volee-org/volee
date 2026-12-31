@@ -51,6 +51,7 @@ fn on_the_work() -> App {
     let mut now = night();
     now.missions = vec![mission(false)];
     let mut app = inbox(now);
+    app.open_drawer(crate::drawer::Drawer::ToReview);
     app.come_to(Some(DONE.to_owned()));
     screen(&mut app, USUAL);
     app.now += 1_000;
@@ -95,11 +96,21 @@ fn note(app: &App) -> &str {
 
 /// As it was seen in the demo, on 60 columns.
 #[test]
-fn a_merge_from_messages_is_not_said_to_be_gone() {
+fn a_merge_from_to_review_is_not_said_to_be_gone() {
     let mut app = crate::demo::app("volee", crate::fixture::NOW);
     let size = (60, 26);
     screen(&mut app, size);
-    for c in "Mnn1\nmy".chars() {
+    app.key(KeyCode::Char('R').into());
+    screen(&mut app, size);
+    for _ in 0..3 {
+        if app.inbox_item().is_some_and(|item| item.name == "docs-fix") {
+            break;
+        }
+        app.now += 1_000;
+        app.key(KeyCode::Char('j').into());
+        screen(&mut app, size);
+    }
+    for c in "1\nmy".chars() {
         app.now += 1_000;
         let code = if c == '\n' {
             KeyCode::Enter

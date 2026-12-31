@@ -17,7 +17,6 @@ use super::items::{Item, Kind, opinion_line};
 use crate::act::Call;
 use crate::act::draw::honest;
 use crate::app::{App, Effect};
-use crate::drawer::Drawer;
 
 /// How long an answer can be taken back.
 pub(crate) const UNDO_MS: i64 = 5_000;
@@ -401,7 +400,7 @@ impl App {
     /// How often the screen moves by itself while an answer waits to leave.
     pub(super) fn outbox_pace(&self) -> Option<u64> {
         if !self.inbox.out.answers.is_empty() {
-            if self.drawn(Drawer::Messages) || self.asks.is_some() || self.live.is_some() {
+            if self.inbox_drawn() || self.asks.is_some() || self.live.is_some() {
                 return Some(200);
             }
             // The last line only counts the seconds: once each, and when one leaves.
@@ -414,7 +413,7 @@ impl App {
             return Some(500);
         }
         // The bird of an answer that just arrived is glad for a moment.
-        let shown = self.drawn(Drawer::Messages) || self.asks.is_some();
+        let shown = self.inbox_drawn() || self.asks.is_some();
         (shown && !self.inbox.out.given.is_empty()).then_some(1_000)
     }
 }

@@ -56,8 +56,8 @@ def run(j):
     j.require("it finishes its turn", j.wait(agent.resting, 90, 1))
     j.require("nothing is left uncommitted",
               not j.run(["git", "-C", tree, "status", "--porcelain"], env=j.person).stdout.strip())
-    C.show(ui, "Messages")
-    j.require("Messages shows the finished work", ui.sees("1 finished", agent.name, timeout=30))
+    C.show(ui, "To review")
+    j.require("To review shows the finished work", ui.sees("1 to review", agent.name, timeout=30))
     C.back(ui)
     ui.keys("o")
     j.require("o opens the work", ui.sees("SUMMARY", "COMMITS", name))

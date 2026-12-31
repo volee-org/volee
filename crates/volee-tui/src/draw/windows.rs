@@ -496,7 +496,11 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  M  J  W  H   Messages, Journal, Worktrees, History: open, close",
+            "  M  R         Messages: who waits. To review: finished work",
+            text,
+        ),
+        (
+            "  J  W  H      Journal, Worktrees, History: open, close",
             text,
         ),
         (
@@ -559,10 +563,14 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
         ),
         ("FINISHED WORK", head),
         (
+            "  R  ↑↓  ↵     To review: the next work; ↵ reads its change",
+            text,
+        ),
+        (
             "  o d r        read it, open the diff, ask for a review",
             text,
         ),
-        ("  f m R        ask for a fix, merge, set the risk", text),
+        ("  f m K        ask for a fix, merge, set the risk", text),
         ("WHAT AN AGENT LAUNCHED", head),
         (
             "  O            what it launched, and what the one chosen writes",

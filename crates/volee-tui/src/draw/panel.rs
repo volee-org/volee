@@ -515,6 +515,9 @@ pub(super) fn under(app: &mut App, buffer: &mut Buffer, area: Rect) {
     }
     let verb = if status.waits_for_you() {
         "M answer"
+    } else if waits && app.window_of(&agent.session_id) == crate::drawer::Drawer::ToReview {
+        // Finished work holds nobody up: it has a window of its own.
+        "R review"
     } else if waits {
         "M read"
     } else {

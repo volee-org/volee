@@ -92,9 +92,17 @@ here with the reason, ready to send again. An opinion is never a permission, wha
 
 ## Finished work
 
-Finished work is in Messages under what waits for you, under the heading
-**Finished · nobody waits for an answer**: nothing there is a question, and no agent is held
-up by it. Each line says why it is there (`2 commits are not in main`, or that the agent said
+Finished work has a window of its own, **To review** (`R`, from every screen): a question
+holds an agent up, finished work holds nobody. So there are two windows and two counts. The
+top line says who waits for you, in red, and how much is to review, quietly; the bottom line
+names `M Messages` and `R To review` with their counts, and the frame of each window names
+the key of the other. Messages says on its first line how much To review has. `n` and `N`
+go to what waits and never to finished work: in To review, `↑` and `↓` go from one work to
+the next, a digit chooses what to do with it, and `↵` with nothing chosen opens
+[its change](#reading-the-change). `o` on a finished agent, in the tree or the list, opens
+its work over To review: `esc` comes back to its line there.
+
+Its heading is **Finished · nobody waits for an answer**. Each line says why it is there (`2 commits are not in main`, or that the agent said
 what came of an action), and the request beside it says what you can do: merge it, read the
 change, ask for a correction, keep it for later, or say that you saw it.
 
@@ -102,7 +110,8 @@ change, ask for a correction, keep it for later, or say that you saw it.
 the birds), and nothing is sent to anybody. Its worktree stays in
 [Worktrees](interface.md#the-windows) as long as nothing proves that its work is in its base,
 and work that changes afterwards (one more commit) is new again. volee keeps the mark with
-how you arranged the views, on this machine. **Keep it for later** leaves it where it is.
+how you arranged the views, on this machine. **Keep it for later** leaves it where it is,
+and goes to the next work.
 The count of the top line is therefore what you did not see yet.
 
 Until you merge it, tidy its worktree or say you saw it, finished work stays there whether
@@ -146,7 +155,7 @@ it cannot be read, the screen shows what git and the hooks know.
 | `r` | Ask for the AI review |
 | `f` | Write a fix request |
 | `m`, then `y` | Merge: on the open work `m` asks at once; from a Messages line the first `m` opens the work (and says so), the next one asks |
-| `R` | Raise the risk by hand one level (low, medium, high), then back to the rules' own; kept until the next commit |
+| `K` | Raise the risk by hand one level (low, medium, high), then back to the rules' own; kept until the next commit |
 | `e`, `E` | Open the selected file, or the whole worktree, in your editor |
 | `↵` | View the agent |
 | `j` `k`, `esc` | Move, scroll; close |

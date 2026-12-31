@@ -51,4 +51,4 @@ expression: shown
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 ╰ S settings  d diff  o detail ──╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- LIST   v tree  / filter  │ M Messages  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit
+ LIST   v tree  / filter  │ M Messages  R To review  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

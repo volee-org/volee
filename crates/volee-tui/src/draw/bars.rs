@@ -105,7 +105,7 @@ fn who(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let aside: &[String] = if read_first { &[] } else { &to_read };
     let mut right = counts(app, area.width, names.len(), aside);
     let head = match names.len() {
-        0 if read_first => format!("✓ {} finished", to_read.len()),
+        0 if read_first => format!("✓ {} to review", to_read.len()),
         0 => nobody(app),
         1 => "◉ 1 waits for you".to_owned(),
         many => format!("◉ {many} wait for you"),
@@ -122,8 +122,15 @@ fn who(app: &mut App, buffer: &mut Buffer, area: Rect) {
         size(name.width()).min(20) + if names.len() > 1 { 6 } else { 0 }
     });
     let least = size(head.width()) + 2 + least;
+    // Two counts, always: who waits, and what is to review. The other counts
+    // give their place first, the last one first.
+    let review = to_read.first().cloned().map(Press::Request);
     while x + least + wide(&right) > area.right() && right.len() > 1 {
-        right.pop();
+        let goes = |part: &Part| review.is_none() || part.press != review;
+        match right.iter().rposition(goes) {
+            Some(at) => drop(right.remove(at)),
+            None => break,
+        }
     }
     let end = area.right().saturating_sub(wide(&right).max(1));
     let room = end.saturating_sub(x);
@@ -198,7 +205,7 @@ fn counts(app: &App, width: u16, waiting: usize, to_read: &[String]) -> Vec<Part
     }
     if let Some(first) = to_read.first() {
         parts.push(Part::new(
-            format!("✓ {} finished", to_read.len()),
+            format!("✓ {} to review", to_read.len()),
             bold(theme::GREEN),
             Some(Press::Request(first.clone())),
         ));
@@ -413,8 +420,13 @@ fn hints(app: &App) -> [Vec<Hint>; 3] {
             drawer.name(),
             Press::Drawer(drawer),
         );
-        if drawer == Drawer::Messages && !queue.is_empty() {
-            hint.count = format!(" {}", queue.len());
+        let count = match drawer {
+            Drawer::Messages => queue.len(),
+            Drawer::ToReview => app.to_review().len(),
+            _ => 0,
+        };
+        if count > 0 {
+            hint.count = format!(" {count}");
         }
         hint
     });
@@ -434,8 +446,8 @@ fn hints(app: &App) -> [Vec<Hint>; 3] {
 }
 
 /// Takes out of `groups` what has no room, the least useful first: how the tree is shown
-/// and the settings, which the menu has too, then what acts on the selection. The windows
-/// never leave but History, nor the first `kept` of what comes before them.
+/// and the settings, which the menu has too, then what acts on the selection. Messages
+/// and To review never leave, nor the first `kept` of what comes before the windows.
 fn trim(groups: &mut [Vec<Hint>; 3], room: u16, kept: usize) {
     let one_of = |hint: &Hint, keys: &str| match hint.press {
         Some(Press::Key(KeyCode::Char(key))) => keys.contains(key),
@@ -459,10 +471,18 @@ fn trim(groups: &mut [Vec<Hint>; 3], room: u16, kept: usize) {
     for group in groups.iter_mut() {
         group.retain(|hint| !one_of(hint, goes));
     }
+    // The two windows that count something never leave. Worktrees then the
+    // Journal do, before the menu, the keys and `q`: the menu has them.
+    let quiet = |hint: &Hint| {
+        let window = Some(Press::Drawer(Drawer::Worktrees));
+        hint.press == window || hint.press == Some(Press::Drawer(Drawer::Journal))
+    };
     while across(groups) > room {
-        let [here, _, ends] = &mut *groups;
+        let [here, windows, ends] = &mut *groups;
         let gone = if here.len() > kept {
             here.pop()
+        } else if let Some(at) = windows.iter().rposition(quiet) {
+            Some(windows.remove(at))
         } else if ends.len() + kept > 1 {
             ends.pop()
         } else {
@@ -476,7 +496,7 @@ fn trim(groups: &mut [Vec<Hint>; 3], room: u16, kept: usize) {
 
 /// While Messages is closed, the answer that did not leave yet.
 fn leaving(app: &App, room: u16) -> Option<Hint> {
-    if app.drawn(Drawer::Messages) {
+    if app.inbox_drawn() {
         return None;
     }
     Some(Hint {
@@ -630,7 +650,14 @@ pub(super) fn bottom(app: &mut App, buffer: &mut Buffer, area: Rect) {
         groups[1].retain(|hint| hint.press != Some(Press::Drawer(Drawer::History)));
     }
     // What can still be taken back comes first, and the windows stay.
-    let room = (end + 4).saturating_sub(x + across(&groups[1..2]) + 4);
+    // Its room is what Messages and To review leave: the other windows give theirs.
+    let stays = |press: &Option<Press>| {
+        let counts = [Drawer::Messages, Drawer::ToReview].map(Press::Drawer);
+        press.as_ref().is_some_and(|press| counts.contains(press))
+    };
+    let staying = groups[1].iter().filter(|hint| stays(&hint.press));
+    let staying = 2 + staying.map(|hint| hint.width() + 2).sum::<u16>();
+    let room = (end + 4).saturating_sub(x + staying + 4);
     let leaving = leaving(app, room);
     let kept = usize::from(leaving.is_some());
     // Without the rail, where the last message is is said here.
@@ -640,9 +667,10 @@ pub(super) fn bottom(app: &mut App, buffer: &mut Buffer, area: Rect) {
         .and_then(|agent| crate::write::news(agent, app.now));
     let news = news.map(|letter| (format!("✉ {}", letter.words()), crate::write::color(letter)));
     if news.is_some() {
-        // The windows stay, whatever is said.
+        // The two windows that count something stay, whatever is said.
         groups[0].clear();
         groups[2].clear();
+        groups[1].retain(|hint| stays(&hint.press));
     }
     if let Some(hint) = leaving {
         groups[0].insert(0, hint);

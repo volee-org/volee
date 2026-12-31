@@ -298,6 +298,12 @@ pub(crate) const ROOT: &[Entry] = &[
         Act::Open(Drawer::Messages),
     ),
     go(
+        'R',
+        "To review",
+        "the finished work, one line each",
+        Act::Open(Drawer::ToReview),
+    ),
+    go(
         'J',
         "Journal",
         "what happened, the newest first",

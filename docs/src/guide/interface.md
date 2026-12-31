@@ -31,9 +31,10 @@ as it was ([ADR 0071](../adr/0071-the-tree-is-the-only-screen.md)).
 - **The tree**, or [the list](#all-as-a-list) of the same agents: `v` goes from one to the
   other. The rail, the filter and the selected agent stay the same. On the frame,
   [what the filter shows](#the-filter), with how many there are of each.
-- **The bottom line** names the windows, `M`, `J`, `W` and `H`, with how many things
-  Messages has for you, then the settings (`,`) when there is room, the menu, the help
-  and `q`.
+- **The bottom line** names the windows, `M`, `R`, `J`, `W` and `H`, with how many things
+  wait for you in Messages and how much finished work is in To review, then the settings
+  (`,`) when there is room, the menu, the help and `q`. Where the line is short, Worktrees
+  then the Journal give their place: the menu and the frame of each window still name them.
 
 A click selects, the wheel scrolls, and a drag [copies a text](#the-mouse). An agent at
 rest whose work was merged says `merged` instead of `idle`.
@@ -100,7 +101,8 @@ See [the decision](../adr/0029-stale-window-warning.md).
 
 | Key | Window | Holds |
 | --- | --- | --- |
-| `M` | **Messages** | Two parts, `tab` goes from one to the other: [For you](decisions.md#for-you), what waits for you and the finished work to read; and [Between agents](#between-agents), what the agents wrote to one another. It opens on the request of the selected agent, or on the first |
+| `M` | **Messages** | Two parts, `tab` goes from one to the other: [For you](decisions.md#for-you), what waits for you; and [Between agents](#between-agents), what the agents wrote to one another. It opens on the request of the selected agent, or on the first |
+| `R` | **To review** | [The finished work](decisions.md#finished-work), one line each: it holds nobody up, so it has a window and a count of its own. `↑` and `↓` go from one work to the next, `↵` opens [its change](decisions.md#reading-the-change), a digit chooses what to do with it, and `n` goes back to who waits. `o` on a finished agent opens its work over this window, and `esc` comes back to its line. Until 0.33.0 finished work was the last group of Messages, `n` walked through it, and `R` raised the risk of an open work, which is `K` now; what an agent launched is on `O` |
 | `J` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals and the closing of a mission (not yet ending an agent). A column says who did it: `auto` for volee by itself, `you` for what you asked, `agent` for a mission an agent closed because you asked it, `lead` for a question the lead answered for you ([`lead.answers`](configuration.md#lead)), nothing for a [setting](configuration.md): its line says from where it was changed |
 | `W` | **Worktrees** | The worktrees of your repositories |
 | `H` | **History** | The missions that are closed, the newest first, one line each: the day, the name, the project, the version or the pull request, who did it, and the line left when it was closed. `/` filters, `↵` opens all that was kept of it (what it was for, each action and what came of it, what was said when it was closed), `y` copies its link. A mission closed by an earlier volee has only its day, its name and its line |
@@ -124,8 +126,8 @@ Everywhere:
 | `s` | In the list, [another order](#all-as-a-list): most urgent first, latest first, by name |
 | `]`, `[` | In the tree, [the tab of the next lead](#one-tab-per-lead), of the one before |
 | `1` to `9` | In the tree, the tab of that number. In Messages and the lists, the line of that number |
-| `n`, `N` | The next, the previous agent that waits for you, then those that would like your opinion, then what is to read: from the tree, the list or a window. In a conversation read only, `n` opens what waits elsewhere |
-| `M`, `J`, `W`, `H` | [The windows](#the-three-windows) |
+| `n`, `N` | The next, the previous agent that waits for you, then those that would like your opinion: from the tree, the list or a window. They do not walk the finished work, which holds nobody up: `R` has it. In a conversation read only, `n` opens what waits elsewhere |
+| `M`, `R`, `J`, `W`, `H` | [The windows](#the-three-windows) |
 | `tab`, `shift+tab` | The rail, then the tree; under 100 columns, open or close the rail panel |
 | `esc` | Close the window; on the tree, remove the filter |
 | `/` | [Filter](#the-filter) |
@@ -133,7 +135,7 @@ Everywhere:
 | `↵` | [Open the agent's conversation](#the-live-view), to read it |
 | `i` | Open it to write |
 | `p`, `shift+enter` | [In your multiplexer](multiplexers.md#in-the-multiplexer-p-or-shiftenter): go to its pane, else open a tab on it |
-| `o` | Open: the request, in Messages, the finished work, or the agent's card, which starts with a line on what the agent is for |
+| `o` | Open: the request, in Messages, the finished work, in To review, or the agent's card, which starts with a line on what the agent is for |
 | `b` | [The birds](birds.md): the same agents in a great oak |
 | `!` | [The advice](#an-advice) the row under the top line says, with its answers |
 | `U` | Lets go the next action of a mission that waits while whole test runs share the machine |

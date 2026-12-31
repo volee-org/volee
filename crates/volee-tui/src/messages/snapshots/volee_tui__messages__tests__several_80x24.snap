@@ -2,11 +2,11 @@
 source: crates/volee-tui/src/messages/tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ◉ 3 wait for you  actions-daemon   birds-nests   +1      ✓ 2 finished
-╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════ esc close ═╗
-║  ▌ For you  3 to answer · 2 finished     Between agents                      ║
+ VOLEE   ◉ 3 wait for you  actions-daemon   birds-nests   +1     ✓ 2 to review
+╔═ Messages ═ R To review ═ J Journal ═ W Worktrees ═ H History ═══ esc close ═╗
+║  ▌ For you  3 to answer · R 2 to review     Between agents                   ║
 ║  ──────────────────────────────────────────────────────────────────────────  ║
-║   ◉   ◉ birds-nests   ◉   ✓   ✓                                      n next  ║
+║   ◉   ◉ birds-nests   ◉                                              n next  ║
 ║                                                                              ║
 ║     O>     birds-nests · mission · volee                                     ║
 ║     BN     ◉ asks you a question · 21 min                                    ║
@@ -25,4 +25,4 @@ expression: "screen(&mut app, size)"
 ║                                                                              ║
 ║   ↵ Keep, and go on   “One”                                                  ║
 ╚═ ↑↓ 1-2 choose   space tick   ↵ keep   h l questions   i write ══════════════╝
- MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys
+ MESSAGES   R To review 2  J Journal  W Worktrees  │ ? keys

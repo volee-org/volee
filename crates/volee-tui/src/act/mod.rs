@@ -759,6 +759,10 @@ impl App {
         if self.status(agent) != Status::Finished {
             return None;
         }
+        // Its work opens in To review, on its line: `esc` comes back there.
+        if !inbox && self.to_review().contains(&selected) {
+            self.go_to(&selected);
+        }
         Some(Some(self.open_work(selected)))
     }
 
@@ -1326,7 +1330,7 @@ impl App {
                     }
                 }
             }
-            'R' => {
+            'K' => {
                 let risk = self.act.work.as_ref().and_then(|w| w.risk.clone())?;
                 // The next level up from what is shown, high to low; a level
                 // the rules already gave is no change, so it is never the one
@@ -1373,7 +1377,7 @@ impl App {
             'f' => Do::Fix,
             'm' => Do::Merge,
             'e' | 'E' => Do::Edit,
-            'R' => Do::Risk,
+            'K' => Do::Risk,
             'w' => Do::Write,
             'x' => Do::NotWaiting,
             _ => return None,
@@ -2068,7 +2072,7 @@ impl App {
             // The snapshot has its lines.
             Drawer::History => None,
             Drawer::Worktrees => self.read_worktrees(),
-            Drawer::Messages => {
+            Drawer::Messages | Drawer::ToReview => {
                 self.talk.on = false;
                 self.inbox.read_again();
                 let on = self.selected.as_deref().and_then(|id| self.inbox_line(id));

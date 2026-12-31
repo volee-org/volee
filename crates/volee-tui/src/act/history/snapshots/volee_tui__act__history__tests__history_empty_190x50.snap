@@ -2,12 +2,12 @@
 source: crates/volee-tui/src/act/history/tests.rs
 expression: shown
 ---
- VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                          ✓ 1 finished   3 at work · 2 missions
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                         ✓ 1 to review   3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗                                             ┃
 │   ◆ lead-shop                ◉ │┃                                             ║ missions 2  workers 3                                        ║                                             ┃
-│                ╔═ History ═ M Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                ┃
+│                ╔═ History ═ M Messages ═ R To review ═ J Journal ═ W Worktrees ═══════════════════════════════════════════════════════════════════════════════ esc close ═╗                ┃
 │ ▾ MISSIONS ────║                                                                                                                                                          ║                ┃
 │   ▣ auth-refact║    No mission was closed yet. One that is leaves the tree and comes here.                                                                                ║                ┃
 │   ▣ checkout   ║                                                                                                                                                          ║                ┃
@@ -51,4 +51,4 @@ expression: shown
 │ where    a terminal            │┃                                                                                                                                                          ┃
 │ ◇ cart totals                  │┃                                                                                                                                                          ┃
 ╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
- HISTORY   esc back to the tree  │ M Messages 2  J Journal  W Worktrees  │ ? keys
+ HISTORY   esc back to the tree  │ M Messages 1  R To review 1  J Journal  W Worktrees  │ ? keys

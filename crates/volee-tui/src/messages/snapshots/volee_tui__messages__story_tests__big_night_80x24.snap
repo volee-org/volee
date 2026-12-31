@@ -2,9 +2,9 @@
 source: crates/volee-tui/src/messages/story_tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ◉ 3 wait for you  actions-daemon   birds-nests   +1      ✓ 2 finished
-╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════ esc close ═╗
-║    For you  3 to answer · 2 finished   ▌ Between agents  216 messages        ║
+ VOLEE   ◉ 3 wait for you  actions-daemon   birds-nests   +1     ✓ 2 to review
+╔═ Messages ═ R To review ═ J Journal ═ W Worktrees ═ H History ═══ esc close ═╗
+║    For you  3 to answer · R 2 to review   ▌ Between agents  216 messages     ║
 ║  ──────────────────────────────────────────────────────────────────────────  ║
 ║    All 216   volee-0-25-0 72   birds-nests 72   shop-design 72    / filter   ║
 ║                                                                              ║
@@ -25,4 +25,4 @@ expression: "screen(&mut app, size)"
 ║     06:58 ●  80x24: nothing to fix                           3 messages ▸    ║
 ║   ▌ 07:05 ●  Menu: nothing to fix                            3 messages ▸    ║
 ╚═ ↑↓ choose   ↵ unfold   i write to review-daemon   / filter   tab for you ═══╝
- MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys
+ MESSAGES   R To review 2  J Journal  W Worktrees  │ ? keys

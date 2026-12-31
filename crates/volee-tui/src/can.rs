@@ -747,7 +747,7 @@ mod tests {
                 "y allow",
                 "M opens the requests of its agents.",
             ),
-            ("web-checkout", "R", "R risk", "set on the open work"),
+            ("web-checkout", "K", "K risk", "set on the open work"),
         ] {
             let mut app = app(who);
             app.now += crate::act::GUARD_MS;
@@ -896,7 +896,7 @@ mod tests {
         ('f', &["f fix"], Do::Fix),
         ('m', &["m merge"], Do::Merge),
         ('e', &["e/E edit"], Do::Edit),
-        ('R', &["R risk"], Do::Risk),
+        ('K', &["K risk"], Do::Risk),
         ('L', &["L Link"], Do::Link),
         ('w', &["w Write", "w write"], Do::Write),
         ('x', &["x not waiting"], Do::NotWaiting),
@@ -1044,7 +1044,7 @@ mod tests {
         let mut app = app("try-ratatui");
         press(&mut app, "?");
         screen(&mut app);
-        press(&mut app, "jjj");
+        press(&mut app, "jjjjj");
         let shown = screen(&mut app);
         assert!(shown.contains("diff") && shown.contains("merge"), "{shown}");
     }

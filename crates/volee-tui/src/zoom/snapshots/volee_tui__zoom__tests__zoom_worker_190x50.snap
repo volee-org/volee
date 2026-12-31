@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/zoom/tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ✓ 3 finished                                                                                                                                                 7 at work · 3 missions
+ VOLEE   ✓ 3 to review                                                                                                                                                7 at work · 3 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 15  waits for you 0  at work 7  finished 3  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                                                   ▣ mission-search  ●                                                                    ┃
@@ -51,4 +51,4 @@ expression: "screen(&mut app, size)"
 │ ◇ reads part 2 of typo-tolera… │┃                                                                                                                                                          ┃
 │ ◇ reads part 4 of typo-tolera… │┃                                                                                                                                                          ┃
 ╰ ↵ open  S settings  d diff ────╯┗━ esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   ↵ open  v list  / filter  │ M Messages 3  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit
+ TREE   ↵ open  v list  / filter  │ M Messages  R To review 3  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit
