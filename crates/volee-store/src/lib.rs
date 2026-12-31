@@ -16,6 +16,8 @@ mod launches;
 mod letters;
 mod migrations;
 mod notes;
+#[cfg(test)]
+mod plans;
 mod plumages;
 mod preparations;
 mod questions;

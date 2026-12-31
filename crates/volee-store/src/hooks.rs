@@ -62,6 +62,12 @@ fn read(row: &rusqlite::Row<'_>) -> rusqlite::Result<HookEvent> {
     })
 }
 
+/// The events of one session after a number, oldest first. It is asked for
+/// each session at each build of what the interfaces show: it is kept
+/// prepared, and it must stay so (see `Store::configure`).
+pub(crate) const OF_A_SESSION_AFTER: &str = "SELECT seq, received_at, event, session_id, cwd, payload FROM hook_events \
+     WHERE session_id = ?1 AND seq > ?2 ORDER BY seq ASC";
+
 impl Store {
     /// Stores a hook event and returns its sequence number.
     pub fn append_hook_event(&self, event: &NewHookEvent) -> Result<i64, StoreError> {
@@ -225,10 +231,7 @@ impl Store {
         after: i64,
         mut take: impl FnMut(HookEvent),
     ) -> Result<(), StoreError> {
-        let mut statement = self.connection.prepare_cached(
-            "SELECT seq, received_at, event, session_id, cwd, payload FROM hook_events \
-             WHERE session_id = ?1 AND seq > ?2 ORDER BY seq ASC",
-        )?;
+        let mut statement = self.connection.prepare_cached(OF_A_SESSION_AFTER)?;
         let mut rows = statement.query(params![session_id, after])?;
         while let Some(row) = rows.next()? {
             take(read(row)?);
@@ -249,6 +252,44 @@ mod tests {
             cwd: Some("/work/alpha".into()),
             payload: format!("{{\"hook_event_name\":\"{name}\"}}"),
         }
+    }
+
+    #[test]
+    fn the_hooks_of_a_session_are_read_without_preparing_the_query_again() {
+        use rusqlite::StatementStatus;
+        let store = Store::open_in_memory().unwrap();
+        for at in 1..=40 {
+            let session = format!("s{}", at % 4);
+            store
+                .append_hook_event(&event("Stop", Some(&session), at))
+                .unwrap();
+        }
+        // As the daemon asks: each session in turn, from another number, and
+        // an event stored between two readings.
+        let mut seen = 0;
+        for turn in 0..12 {
+            let session = format!("s{}", turn % 4);
+            store
+                .append_hook_event(&event("Stop", Some(&session), 100 + turn))
+                .unwrap();
+            store
+                .each_hook_event(&session, turn, |_| seen += 1)
+                .unwrap();
+        }
+        assert_eq!(seen, 123);
+        let statement = store.connection.prepare_cached(OF_A_SESSION_AFTER).unwrap();
+        assert_eq!(statement.get_status(StatementStatus::RePrepare), 0);
+        // And it still reads through the index of the sessions.
+        drop(statement);
+        let plan: String = store
+            .connection
+            .query_row(
+                &format!("EXPLAIN QUERY PLAN {OF_A_SESSION_AFTER}"),
+                params!["s1", 0],
+                |row| row.get(3),
+            )
+            .unwrap();
+        assert!(plan.contains("hook_events_session"), "{plan}");
     }
 
     #[test]

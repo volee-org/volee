@@ -242,5 +242,12 @@ of each agent ([ADR 0033](../adr/0033-agent-description.md)), and caches (merged
 branches, pull requests). A newer volee upgrades it the first time it opens it,
 and an older one then refuses it ([going back](../guide/installation.md#going-back-to-an-older-version)). A database written by volee 0.18 is left untouched.
 
+The store asks SQLite for its stable planner: a statement keeps the plan it was
+prepared with, whatever is bound to it. Without it, a statement that reads
+through an index covering part of the rows (the hook events of one session) was
+parsed and planned again at each call. It is a setting of the connection:
+nothing in the file changes, and a test plans every statement of the store with
+and without it and fails when a plan differs.
+
 The hook token is in `hook-token` beside it, readable by you only, and the logs
 are in `logs/`.
