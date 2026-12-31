@@ -432,12 +432,13 @@ def count_table(counted, wide=96):
 SAMPLED = WORK - 4
 # Where a thread waits and does nothing: what ends there is left out. A `read` too, which waits
 # for a program the daemon started: the time to read a file is not in the table.
-WAITS = ("__psynch_cvwait", "__psynch_mutexwait", "kevent", "mach_msg", "__ulock_wait",
-         "__semwait_signal", "__workq_kernreturn", "__select", "poll", "__wait4", "waitpid",
-         "read", "__read_nocancel", "__accept", "__recvfrom", "nanosleep")
+WAITS = ("__psynch_cvwait", "__psynch_mutexwait", "kevent", "kevent64", "mach_msg",
+         "mach_msg2_trap", "__ulock_wait", "__semwait_signal", "semaphore_wait_trap",
+         "semaphore_timedwait_trap", "__workq_kernreturn", "__select", "poll", "__wait4",
+         "waitpid", "read", "__read_nocancel", "__accept", "__recvfrom", "nanosleep")
 PROGRAMS = ("daemon", "interface")
 _NODE = re.compile(r"^(\s+[+!:| ]*?)(\d+) (.+?)  \(in ([^)]+)\)")
-_THREAD = re.compile(r"^\s+\d+ Thread_")
+_THREAD = re.compile(r"^\s+(\d+) Thread_")
 _HASH = re.compile(r"::h[0-9a-f]{16}$")
 
 
@@ -454,10 +455,12 @@ def sampling(bench, path):
 
 
 def on_processor(text):
-    """`(samples, {(function, library): samples})` of what `sample` wrote: for each function, the
-    samples taken while it, or something it called, was doing something. A sample that ends where
-    a thread waits (`WAITS`) is left out, and a function that calls itself is counted once."""
-    total, within, stack = 0, collections.Counter(), []
+    """`(ms a second, {(function, library): ms a second})` of what `sample` wrote: for each
+    function, how long it, or something it called, was doing something. A sample that ends where
+    a thread waits (`WAITS`) is left out, and a function that calls itself is counted once. A
+    busy system takes fewer samples than it was asked: a second is as many samples as the thread
+    that lived the whole time has, over `SAMPLED`."""
+    total, within, stack, most = 0, collections.Counter(), [], 0
 
     def leave():
         nonlocal total
@@ -474,7 +477,8 @@ def on_processor(text):
             graph = True
         elif graph and (line.startswith("Total number in stack") or not line.strip()):
             break
-        elif graph and _THREAD.match(line):
+        elif graph and (thread := _THREAD.match(line)):
+            most = max(most, int(thread[1]))
             while stack:
                 leave()
         elif graph and (node := _NODE.match(line)):
@@ -486,13 +490,15 @@ def on_processor(text):
             stack.append([depth, (_HASH.sub("", node[3]), node[4]), samples, 0])
     while stack:
         leave()
-    return total, dict(within)
+    second = (most / SAMPLED) or 1.0
+    return total * 1000 / second / SAMPLED, {
+        name: samples * 1000 / second / SAMPLED for name, samples in within.items()}
 
 
 def sample_table(path, most=40, wide=96):
     """For the daemon then the interface, the functions of volee in which this one spends the
-    most more than the one before, in ms a second (a sample is a millisecond), from the files
-    `sampling` wrote under `path`."""
+    most more than the one before, in ms a second, from the files `sampling` wrote under
+    `path`."""
     lines = []
     for who in PROGRAMS:
         sides = []
@@ -504,8 +510,8 @@ def sample_table(path, most=40, wide=96):
             who), "{:<{}}{:>9}{:>9}{:>9}".format("", wide, "before", "this one", "more")]
         # Each binary has its own name: a function of volee is in the library named as it.
         ours = {name for name, library in set(was) | set(now) if library.startswith("volee")}
-        both = {name: (sum(v for (n, _), v in was.items() if n == name) / SAMPLED,
-                       sum(v for (n, _), v in now.items() if n == name) / SAMPLED)
+        both = {name: (sum(v for (n, _), v in was.items() if n == name),
+                       sum(v for (n, _), v in now.items() if n == name))
                 for name in ours}
         rows = sorted(both.items(), key=lambda row: (row[1][0] - row[1][1], row[0]))
         for name, (before, after) in rows[:most]:
@@ -513,8 +519,10 @@ def sample_table(path, most=40, wide=96):
                 name if len(name) <= wide else name[:wide - 3] + "...", wide, before, after,
                 after - before))
         lines.append("{:<{}}{:>9.1f}{:>9.1f}{:>+9.1f}".format(
-            "all of it", wide, was_all / SAMPLED, now_all / SAMPLED,
-            (now_all - was_all) / SAMPLED))
+            "all of it", wide, was_all, now_all, now_all - was_all))
+        if not any(name != "???" for name in ours):
+            lines.append("no function of volee has a name: these binaries were built stripped "
+                         "(build them with CARGO_PROFILE_RELEASE_STRIP=false)")
     return lines
 
 

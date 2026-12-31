@@ -35,6 +35,17 @@ Total number in stack (recursive counted multiple, when >=5):
 """
 
 
+# The same program, sampled half as often.
+HALF = "\n".join(
+    __import__("re").sub(r"^(\s+[+! ]*)(\d+) ", lambda m: m[1] + str(int(m[2]) // 2) + " ", line)
+    for line in SAMPLE.splitlines())
+
+
+def rounded(sampled):
+    total, within = sampled
+    return round(total), {name: round(ms) for name, ms in within.items()}
+
+
 def added_together():
     measures = {"work daemon cpu": ([10.0, 12.0], [9.0, 10.0]),
                 "work children cpu": ([100.0, 100.0], [50.0, 50.0])}
@@ -146,9 +157,12 @@ def main():
          signal_alone() == ([], True)),
         ("a sample counts where a program does something, once for a function that calls "
          "itself, and nothing where it waits",
-         perf.on_processor(SAMPLE) == (70, {
-             ("start", "dyld"): 70, ("main", "volee-a"): 70, ("snapshot", "volee-a"): 60,
-             ("sort", "volee-a"): 40, ("memmove", "libsystem"): 10})),
+         rounded(perf.on_processor(SAMPLE)) == (700, {
+             ("start", "dyld"): 700, ("main", "volee-a"): 700, ("snapshot", "volee-a"): 600,
+             ("sort", "volee-a"): 400, ("memmove", "libsystem"): 100})),
+        ("a sample taken on a busy machine, which has half the samples, says the same times",
+         rounded(perf.on_processor(SAMPLE.replace("every 1 millisecond", "slowly")))
+         == rounded(perf.on_processor(HALF))),
         # `load` is replaced in these checks: a loop that wrote over its argument `who` ended a
         # real measure on an error that none of them saw.
         ("no function of the measure writes over one of its arguments in a loop",
