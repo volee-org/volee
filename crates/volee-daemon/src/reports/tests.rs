@@ -889,6 +889,7 @@ fn waiting(file: &mut File, parent: &str, at: i64, what: What) -> String {
         quiet: None,
         quiet_at: None,
         still_said: false,
+        spent: false,
     });
     id
 }
@@ -944,7 +945,7 @@ fn a_gone_parent_or_a_day_of_waiting_is_said_not_delivered() {
 }
 
 #[test]
-fn three_missed_wakes_make_it_not_delivered_and_the_view_says_why() {
+fn three_missed_wakes_are_said_not_delivered_and_the_view_says_why() {
     let mut file = File::default();
     let id = waiting(&mut file, "coord", NOW, What::Ended);
     for _ in 0..ATTEMPTS {
@@ -954,10 +955,251 @@ fn three_missed_wakes_make_it_not_delivered_and_the_view_says_why() {
         );
         file.missed(std::slice::from_ref(&id), "the session has no socket");
     }
+    // Whoever counts on that parent is told that volee did not reach it.
     let view = file.view("coord", NOW).expect("a report");
     assert_eq!(view.state, NoticeState::NotDelivered);
     assert_eq!(view.why.as_deref(), Some("the session has no socket"));
+    assert_eq!(view.waiting, 1, "and it still waits for it");
     assert!(file.view("lead", NOW).is_none());
+}
+
+#[test]
+fn a_report_three_wakes_could_not_carry_is_told_at_the_next_turn_not_dropped() {
+    let mut file = File::default();
+    let id = waiting(&mut file, "coord", NOW, What::Ended);
+    let rests = HashMap::from([("coord".to_owned(), Parent::Rests)]);
+    let mut last = Vec::new();
+    for _ in 0..ATTEMPTS {
+        last = file.missed(std::slice::from_ref(&id), "the session has no socket");
+    }
+    // Said once, when the last try failed: the Journal and the lead above hear.
+    assert_eq!(last.len(), 1);
+    assert_eq!(file.missed(std::slice::from_ref(&id), "again"), Vec::new());
+    let report = &file.reports[0];
+    assert_eq!(report.state, NoticeState::Waiting, "it is kept");
+    assert!(report.waits_unwoken());
+    assert!(unwoken_words(report).contains("reads it at its next turn"));
+    // No wake leaves for it alone any more, a minute later or an hour later.
+    let later = NOW + 60 * 60_000;
+    assert_eq!(file.plan(&rests, true, later), Vec::new());
+    // What waited for it to be read goes on.
+    assert!(!file.unread("coord", NOW - 1));
+    // A turn the parent does by itself reads it: its hook carries it.
+    let (text, taken) = file
+        .clone()
+        .take("coord", "UserPromptSubmit", "volee", later)
+        .expect("told later");
+    assert!(text.contains("ended its turn (r1)"), "{text}");
+    assert_eq!(taken.len(), 1);
+    // It leaves with another report that wakes, in the same letter.
+    let mut with = file.clone();
+    let other = waiting(&mut with, "coord", later, What::Failed);
+    let steps = with.plan(&rests, true, later + GROUP_MS);
+    assert_eq!(
+        steps,
+        [Step::Wake {
+            parent: "coord".to_owned(),
+            ids: vec![id.clone(), other],
+        }]
+    );
+    // The person sends it now: it is tried again.
+    assert_eq!(file.urge("coord"), 1);
+    assert!(!file.reports[0].waits_unwoken());
+    assert!(matches!(
+        file.plan(&rests, true, later).as_slice(),
+        [Step::Wake { .. }]
+    ));
+    // After a day it is given up, as any report, and said.
+    let steps = with.plan(&rests, true, NOW + WAITS_MS);
+    assert!(matches!(&steps[..], [Step::GiveUp { why, .. }, ..] if why.contains("24 hours")));
+}
+
+/// `count` reports of `what` on `child`, for "coord", one a second from `from`.
+fn many(file: &mut File, child: &str, what: What, from: i64, count: i64) -> Vec<String> {
+    (0..count)
+        .map(|n| {
+            let id = waiting(file, "coord", from + n * 1_000, what);
+            let report = file.reports.last_mut().unwrap();
+            report.child = child.to_owned();
+            report.child_name = Some(child.to_owned());
+            report.text = format!(
+                "The worker \"{child}\" ended its turn ({id}). branch {child}-work: +1 \u{2212}0 \
+                 in 1 files, 1 commit. Its last words: \"done with step {n}\""
+            );
+            id
+        })
+        .collect()
+}
+
+fn waiting_ids(file: &File) -> Vec<&str> {
+    let waits = |r: &&Report| r.state == NoticeState::Waiting;
+    file.reports
+        .iter()
+        .filter(waits)
+        .map(|r| r.id.as_str())
+        .collect()
+}
+
+#[test]
+fn the_newest_report_of_each_agent_stays_whatever_the_limit() {
+    let mut file = File::default();
+    // Five agents, one report each, and a limit of two: nothing is set aside.
+    for child in ["a", "b", "c", "d", "e"] {
+        many(&mut file, child, What::Ended, NOW, 1);
+    }
+    assert_eq!(file.over_limit(2, NOW), Vec::new());
+    assert_eq!(waiting_ids(&file).len(), 5);
+    // One of them says more: only what it said before goes, the oldest first.
+    let more = many(&mut file, "a", What::Ended, NOW + 10_000, 3);
+    let aside = file.over_limit(2, NOW + 20_000);
+    let gone: Vec<&str> = aside.iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(gone, ["r1", more[0].as_str(), more[1].as_str()]);
+    let newest = more[2].as_str();
+    assert_eq!(waiting_ids(&file), ["r2", "r3", "r4", "r5", newest]);
+    assert!(aside.iter().all(|r| r.state == NoticeState::NotDelivered));
+    assert_eq!(file.reports.len(), 5, "what is set aside leaves the file");
+    // Nothing more to set aside: every agent has one, though five wait.
+    assert_eq!(file.over_limit(2, NOW + 20_000), Vec::new());
+    // Under the limit nothing moves at all.
+    let mut few = File::default();
+    many(&mut few, "a", What::Ended, NOW, 3);
+    assert_eq!(few.over_limit(3, NOW), Vec::new());
+    assert_eq!(few.over_limit(WAITING_PER_PARENT, NOW), Vec::new());
+}
+
+#[test]
+fn a_question_or_a_failure_never_goes_over_the_limit() {
+    let mut file = File::default();
+    let kinds = [
+        What::Failed,
+        What::Question,
+        What::QuestionToLead,
+        What::Permission,
+        What::Wrote,
+        What::Unheard,
+        What::Quota,
+    ];
+    for what in kinds {
+        many(&mut file, "a", what, NOW, 3);
+    }
+    let all = waiting_ids(&file).len();
+    assert_eq!(file.over_limit(1, NOW + 60_000), Vec::new());
+    assert_eq!(waiting_ids(&file).len(), all);
+    // Plain ends of turns among them go, and only they: all but the last one.
+    let ended = many(&mut file, "a", What::Ended, NOW + 10_000, 4);
+    let rests = many(&mut file, "a", What::MissionRests, NOW + 20_000, 1);
+    let aside = file.over_limit(1, NOW + 60_000);
+    let gone: Vec<&str> = aside.iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(gone, ended.iter().map(String::as_str).collect::<Vec<_>>());
+    assert_eq!(waiting_ids(&file).len(), all + 1);
+    assert!(waiting_ids(&file).contains(&rests[0].as_str()));
+    // One a wake carries now is not taken from it.
+    let mut flying = File::default();
+    let ids = many(&mut flying, "a", What::Ended, NOW, 3);
+    flying.sending(&ids[..1], NOW + 5_000);
+    let aside = flying.over_limit(1, NOW + 6_000);
+    assert_eq!(aside.len(), 1);
+    assert_eq!(aside[0].id, ids[1]);
+}
+
+#[test]
+fn what_goes_over_the_limit_is_in_the_journal_with_its_agent_its_words_and_its_branch() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(FILE);
+    let store = Mutex::new(volee_store::Store::open(&dir.path().join("db")).unwrap());
+    let most = i64::try_from(WAITING_PER_PARENT).unwrap();
+    update(&path, |file| {
+        file.started_at = Some(0);
+        many(file, "api", What::Ended, NOW, most + 2);
+        ((), true)
+    })
+    .unwrap();
+    let mut whole = Snapshot::default();
+    let kept = keep(
+        &path,
+        &store,
+        &mut whole,
+        HashMap::new(),
+        Vec::new(),
+        true,
+        NOW + 100_000,
+    );
+    assert_eq!(kept.over.len(), 2);
+    // What the round writes in the Journal for each of them.
+    let first = kept.over.iter().find(|r| r.id == "r1").unwrap();
+    let (agent, line) = journal_line(first, &over_words(first));
+    assert_eq!(agent, "api", "its agent");
+    assert!(line.contains("branch api-work"), "{line}");
+    assert!(line.contains("done with step 0"), "{line}");
+    assert!(line.contains("set aside, and not handed over"), "{line}");
+    // It left the file, where nothing failed: the Journal keeps it.
+    let left = read(&path);
+    assert_eq!(left.reports.len(), WAITING_PER_PARENT);
+    assert!(left.reports.iter().all(|r| r.state == NoticeState::Waiting));
+    assert!(
+        left.may_have_told("api", NOW),
+        "and what it told is not asked again"
+    );
+    // And the next letter of that parent says so, once.
+    let (text, _) = update(&path, |file| {
+        let taken = file.take("coord", "UserPromptSubmit", "volee", NOW + 200_000);
+        (taken, true)
+    })
+    .unwrap()
+    .expect("a letter");
+    assert!(
+        text.contains("2 older reports are not in this letter"),
+        "{text}"
+    );
+    assert!(text.contains("(api)"), "{text}");
+    assert!(read(&path).over.is_empty());
+    let none = letter(&[], None, "volee");
+    assert!(!none.contains("older report"));
+}
+
+#[test]
+fn the_reports_are_read_once_and_written_once_a_round_and_not_at_all_when_nothing_changes() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(FILE);
+    let reads = || counted(&path).0;
+    let writes = || counted(&path).1;
+    update(&path, |file| {
+        waiting(file, "coord", NOW, What::Ended);
+        ((), true)
+    })
+    .unwrap();
+    // Many looks, by a round and by the hooks of a parent: the file is not read
+    // again, and nothing is written.
+    let (read_before, written_before) = (reads(), writes());
+    for _ in 0..20 {
+        assert_eq!(read(&path).reports.len(), 1);
+        update(&path, |file| ((), file.hold_back("nobody", NOW))).unwrap();
+        update_later(&path, |file| (file.plan(&HashMap::new(), true, NOW), false));
+        flush(&path).unwrap();
+    }
+    assert_eq!((reads(), writes()), (read_before, written_before));
+    // What a round changes in several steps is one write, when it ends.
+    {
+        let _written = Written(&path);
+        for at in 1..=3 {
+            update_later(&path, |file| {
+                waiting(file, "coord", NOW + at, What::Ended);
+                ((), true)
+            });
+        }
+        assert_eq!(writes(), written_before, "not before the round ends");
+        assert_eq!(read(&path).reports.len(), 4, "but whoever asks sees it");
+    }
+    assert_eq!(writes(), written_before + 1);
+    let on_disk: File = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert_eq!(on_disk.reports.len(), 4, "whole and current");
+    // Somebody else writes the file: it is read again, once.
+    let mut theirs = on_disk;
+    theirs.reports.truncate(2);
+    std::fs::write(&path, serde_json::to_string(&theirs).unwrap()).unwrap();
+    assert_eq!(read(&path).reports.len(), 2);
+    assert_eq!(read(&path).reports.len(), 2);
+    assert_eq!(reads(), read_before + 1);
 }
 
 #[test]
@@ -1176,11 +1418,13 @@ fn a_report_its_resting_parent_never_read_goes_again() {
         assert_eq!(lost.reports[0].state, NoticeState::Waiting);
         lost.delivered(&[back[0].id.clone()], "socket", at);
     }
-    // Then it is given up, and what waited for it to be read goes on.
+    // Then no wake carries it any more: it is kept for the next turn of its
+    // parent, and what waited for it to be read goes on.
     assert!(lost.unread("coord", NOW - 1));
     let (back, given_up) = lost.unread_again(&sign(NOW - 1), at + DEAD_MS);
     assert_eq!((back.len(), given_up.len()), (0, 1));
-    assert_eq!(lost.reports[0].state, NoticeState::NotDelivered);
+    assert_eq!(lost.reports[0].state, NoticeState::Waiting);
+    assert!(lost.reports[0].waits_unwoken());
     assert!(
         given_up[0]
             .why
@@ -1188,6 +1432,12 @@ fn a_report_its_resting_parent_never_read_goes_again() {
             .is_some_and(|w| w.contains("never read"))
     );
     assert!(!lost.unread("coord", NOW - 1));
+    let rests = HashMap::from([("coord".to_owned(), Parent::Rests)]);
+    assert_eq!(lost.plan(&rests, true, at + 10 * DEAD_MS), Vec::new());
+    let read_later = lost
+        .clone()
+        .take("coord", "PreToolUse", "volee", at + 10 * DEAD_MS);
+    assert_eq!(read_later.map(|(_, taken)| taken.len()), Some(1));
     assert_eq!(
         escalate(&given_up, &coordinator_tree(60_000, 30_000), NOW).len(),
         1
@@ -1485,15 +1735,24 @@ fn a_file_that_cannot_be_written_changes_nothing_and_says_so() {
         ((), true)
     });
     assert!(written.is_err());
+    assert_eq!(read(&path), File::default(), "nothing changed");
+    // What a round keeps is not lost with the write: the next round writes it.
     let ended = Ended {
         ids: vec!["r1".to_owned()],
         done: Ok("socket".to_owned()),
         at: NOW,
     };
-    assert!(
-        ended.save(&path).is_err(),
-        "kept in memory for the next round"
-    );
+    update_later(&path, |file| {
+        waiting(file, "coord", NOW, What::Ended);
+        ((), true)
+    });
+    ended.save(&path);
+    assert!(flush(&path).is_err(), "kept in memory for the next round");
+    assert_eq!(read(&path).reports[0].state, NoticeState::Delivered);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    flush(&path).unwrap();
+    let on_disk: File = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert_eq!(on_disk.reports[0].state, NoticeState::Delivered);
 }
 
 #[test]
@@ -1778,7 +2037,7 @@ fn what_is_found_while_the_parent_is_cleared_is_for_the_one_that_goes_on() {
         )
     };
     let write = |whole: &mut Snapshot, events: Vec<Event>| {
-        keep(&path, &store, whole, HashMap::new(), events, true, NOW).unwrap()
+        keep(&path, &store, whole, HashMap::new(), events, true, NOW)
     };
     let mut whole = mission_tree(rested("api", "coord", 60_000));
     write(&mut whole, Vec::new());

@@ -354,9 +354,11 @@ fn gather(
     Ok((messages, extra > 0))
 }
 
-/// A report volee handed over, or could not. One that waits has not left.
+/// A report volee handed over, or could not. One that waits has not left; one no
+/// wake could carry failed to leave, until a turn of its parent reads it.
 fn of_volee(report: &Report, people: &People<'_>) -> Option<AgentMessage> {
     let state = match report.state {
+        NoticeState::Waiting if report.waits_unwoken() => Delivery::Failed,
         NoticeState::Waiting => return None,
         NoticeState::Delivered => Delivery::Delivered,
         NoticeState::NotDelivered => Delivery::Failed,

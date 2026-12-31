@@ -165,13 +165,17 @@ snapshot: a worker that ended its turn (its `Stop` settled, no background task
 left), failed, or waits on a question or a permission makes a report for the
 session above it, and a coordinator that rests after all its workers makes one
 for its lead. Reports wait in `child-reports.json` of the state directory, with
-the key of each event already said. The hook server hands every waiting report
+the key of each event already said: the daemon holds them in memory, reads the
+file again only when another program wrote it, and writes it whole, once a round
+at most. Fifty wait for one parent at most; what goes over is in the Journal and
+in that parent's next letter. The hook server hands every waiting report
 to the parent's next `UserPromptSubmit`, `PreToolUse` or `PostToolUse` (not
 `SessionStart`: Claude Code restarts a resting session when it updates, and
 nothing reads it then; nor the `PreToolUse` of a question, read only with its
 answer, which `PostToolUse` carries); a parent at rest is woken through the fix request's two paths
 (its socket, or `claude --bg --resume`), at most once a minute, and the
-delivery is confirmed by its transcript. Each step is a `report` line of the
+delivery is confirmed by its transcript. A report three wakes could not carry
+is kept for the next turn of its parent. Each step is a `report` line of the
 journal.
 
 ## Messages between agents

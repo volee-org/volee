@@ -106,6 +106,11 @@ const ENDED_KEPT_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 pub(crate) const DEAD_MS: i64 = 60_000;
 /// How many reports are kept, delivered or not, as history.
 const KEPT_REPORTS: usize = 400;
+/// How many reports wait for one parent at most. Over it, the oldest plain ones (a
+/// turn that ended, a mission that rests) are set aside and said: never a question,
+/// a failure or a message, and never the newest report of an agent. Set here, and
+/// not a setting: it bounds the file, and changes nothing below it.
+pub(crate) const WAITING_PER_PARENT: usize = 50;
 /// The longest quote of a child's last words.
 const QUOTE: usize = 300;
 
@@ -145,6 +150,14 @@ impl What {
     /// is no quota spends what is left of it, and can do nothing.
     pub(crate) const fn wakes(self) -> bool {
         !matches!(self, Self::Permission | Self::QuestionToLead | Self::Quota)
+    }
+
+    /// Whether a report of this kind only tells: one of them may be set aside when
+    /// too many wait for one parent ([`WAITING_PER_PARENT`]), when the agent it is
+    /// about said more since. A question, a failure, a message, a permission, a
+    /// stop by the quota and a report nobody could be told are never set aside.
+    pub(crate) const fn only_tells(self) -> bool {
+        matches!(self, Self::Ended | Self::MissionRests)
     }
 
     /// Whether a report of this kind asks its parent anything, as a rule: there
@@ -193,10 +206,22 @@ impl Report {
     fn in_flight(&self, now: i64) -> bool {
         self.sending_until.is_some_and(|until| now < until)
     }
+
+    /// Whether volee could not hand it over, and it waits for a turn its parent
+    /// does by itself: no wake carries it any more, and it is not dropped.
+    pub(crate) fn waits_unwoken(&self) -> bool {
+        self.state == NoticeState::Waiting && self.spent
+    }
+
+    /// Whether it is worth a wake by itself.
+    fn would_wake(&self) -> bool {
+        (self.what.wakes() || self.urged) && !self.spent
+    }
 }
 
 /// One report.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(clippy::struct_excessive_bools)] // Each is a fact of its own, as the file says it.
 pub(crate) struct Report {
     pub(crate) id: String,
     /// The event it is about, to say it again if it was taken back.
@@ -252,6 +277,21 @@ pub(crate) struct Report {
     /// The Journal said that it still waits after a day, once.
     #[serde(default)]
     pub(crate) still_said: bool,
+    /// The wakes that could carry it were all tried ([`ATTEMPTS`]): it waits for
+    /// the next turn of its parent, whose hook carries it, or for the person to
+    /// send it. A volee before 0.33 does not read it, and wakes again.
+    #[serde(default)]
+    pub(crate) spent: bool,
+}
+
+/// The reports that were set aside because too many waited for one parent, since
+/// its last letter: the next one says so.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Over {
+    /// How many.
+    pub(crate) count: usize,
+    /// The agents they were about, by name.
+    pub(crate) of: BTreeSet<String>,
 }
 
 const fn yes() -> bool {
@@ -343,6 +383,10 @@ pub(crate) struct File {
     /// before, nothing here says any more whether it was reported.
     #[serde(default)]
     pub(crate) let_go_at: Option<i64>,
+    /// What was set aside over [`WAITING_PER_PARENT`] and not said yet in a
+    /// letter, by parent. A volee before 0.33 does not write it.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) over: BTreeMap<String, Over>,
 }
 
 /// What a parent is now, as far as waking goes.
@@ -1214,7 +1258,18 @@ pub(crate) fn events(
 pub(crate) const LETTER: &str = "From volee, a report on the agents under you.";
 
 /// The words a parent reads, for these reports.
+#[cfg(test)]
 pub(crate) fn letter(reports: &[&Report], nonce: Option<&str>, program: &str) -> String {
+    letter_with(reports, None, nonce, program)
+}
+
+/// [`letter`], which also says what was set aside since the last one.
+fn letter_with(
+    reports: &[&Report],
+    over: Option<&Over>,
+    nonce: Option<&str>,
+    program: &str,
+) -> String {
     let mut text = format!(
         "{LETTER} volee wrote it: neither the person nor another agent typed it, and it needs no \
          answer to volee.\n"
@@ -1223,6 +1278,19 @@ pub(crate) fn letter(reports: &[&Report], nonce: Option<&str>, program: &str) ->
         text.push_str("- ");
         text.push_str(&report.text);
         text.push('\n');
+    }
+    if let Some(over) = over.filter(|over| over.count > 0) {
+        let of: Vec<&str> = over.of.iter().map(String::as_str).collect();
+        let _ = writeln!(
+            text,
+            "- {} older report{} not in this letter: more than {WAITING_PER_PARENT} waited for \
+             you. Each told the end of a turn of an agent that said more since ({}), and what \
+             it said last is above. The Journal of volee keeps each of them, with its agent, its \
+             branch and its last words.",
+            over.count,
+            if over.count == 1 { " is" } else { "s are" },
+            of.join(", ")
+        );
     }
     let _ = write!(
         text,
@@ -1270,7 +1338,9 @@ impl File {
             .iter()
             .filter(|r| r.parent == parent && r.what.wakes())
             .any(|r| match r.state {
-                NoticeState::Waiting => true,
+                // One no wake carries any more is read nobody knows when: what
+                // waits for it to be read goes on.
+                NoticeState::Waiting => !r.spent,
                 NoticeState::Delivered => r.delivered_at.is_some_and(|at| at >= ended),
                 NoticeState::NotDelivered => false,
             })
@@ -1458,6 +1528,12 @@ impl File {
             moved |= ways.lead(&mut report.parent);
             moved |= ways.lead(&mut report.child);
         }
+        for (session, over) in ways.take(&mut self.over) {
+            moved = true;
+            let now = self.over.entry(ways.end(&session).to_owned()).or_default();
+            now.count += over.count;
+            now.of.extend(over.of);
+        }
         let woken = ways.take(&mut self.wakes);
         moved |= !woken.is_empty();
         for (session, at) in woken {
@@ -1552,7 +1628,8 @@ impl File {
     /// Puts back the reports that were handed over and that their parent, at
     /// rest, never read: it gave no sign of a turn since. `signs` holds the
     /// last sign of each parent at rest. Returns them, then those that were
-    /// handed over often enough and are given up.
+    /// handed over often enough: no wake carries them any more, and they wait
+    /// for a turn their parent does by itself ([`Report::waits_unwoken`]).
     pub(crate) fn unread_again(
         &mut self,
         signs: &HashMap<String, i64>,
@@ -1576,8 +1653,10 @@ impl File {
             {
                 report.delivered_at = None;
                 report.via = None;
+                report.state = NoticeState::Waiting;
                 if report.tries >= ATTEMPTS {
-                    report.state = NoticeState::NotDelivered;
+                    // Not dropped: the next turn its parent does by itself reads it.
+                    report.spent = true;
                     report.why = Some(format!(
                         "handed over {} times, and never read",
                         report.tries + 1
@@ -1585,7 +1664,6 @@ impl File {
                     lost.push(report.clone());
                     continue;
                 }
-                report.state = NoticeState::Waiting;
                 report.tries += 1;
                 report.why = Some("handed over, and never read".to_owned());
                 back.push(report.clone());
@@ -1653,6 +1731,7 @@ impl File {
                 quiet: None,
                 quiet_at: None,
                 still_said: false,
+                spent: false,
                 id: format!("r{}", self.counter),
                 key: event.key.clone(),
                 parent: event.parent,
@@ -1696,6 +1775,72 @@ impl File {
         added
     }
 
+    /// Sets aside what waits over `most` for one parent, the oldest first, and
+    /// returns it: only a report that only tells ([`What::only_tells`]), that no
+    /// wake carries now, and that is not the newest of the agent it is about. So
+    /// more than `most` may wait: questions, failures, and one report an agent.
+    /// What is set aside leaves the file, since nothing failed and nobody waits
+    /// for it: whoever calls says it in the Journal, and it is counted here for
+    /// the next letter of that parent. Its event stays said.
+    pub(crate) fn over_limit(&mut self, most: usize, now: i64) -> Vec<Report> {
+        let mut waits: BTreeMap<&str, usize> = BTreeMap::new();
+        // The newest report that waits, by parent and by agent.
+        let mut newest: HashMap<(&str, &str), i64> = HashMap::new();
+        for report in &self.reports {
+            if report.state != NoticeState::Waiting {
+                continue;
+            }
+            *waits.entry(&report.parent).or_default() += 1;
+            let at = newest
+                .entry((&report.parent, &report.child))
+                .or_insert(i64::MIN);
+            *at = report.created_at.max(*at);
+        }
+        let mut extra: BTreeMap<String, usize> = waits
+            .into_iter()
+            .filter(|(_, count)| *count > most)
+            .map(|(parent, count)| (parent.to_owned(), count - most))
+            .collect();
+        if extra.is_empty() {
+            return Vec::new();
+        }
+        let newest: HashMap<(String, String), i64> = newest
+            .into_iter()
+            .map(|((parent, child), at)| ((parent.to_owned(), child.to_owned()), at))
+            .collect();
+        let mut aside = Vec::new();
+        let (over, let_go_at) = (&mut self.over, &mut self.let_go_at);
+        // In the order they were made: the oldest first.
+        self.reports.retain_mut(|report| {
+            let Some(left) = extra.get_mut(&report.parent).filter(|left| **left > 0) else {
+                return true;
+            };
+            let last = newest.get(&(report.parent.clone(), report.child.clone()));
+            if report.state != NoticeState::Waiting
+                || !report.what.only_tells()
+                || report.in_flight(now)
+                || last.is_none_or(|at| report.created_at >= *at)
+            {
+                return true;
+            }
+            *left -= 1;
+            report.state = NoticeState::NotDelivered;
+            report.quiet = None;
+            report.why = Some(format!(
+                "more than {most} reports waited for its parent, and its agent said more since"
+            ));
+            let over = over.entry(report.parent.clone()).or_default();
+            over.count += 1;
+            let name = report.child_name.clone();
+            over.of
+                .insert(name.unwrap_or_else(|| report.child.chars().take(8).collect()));
+            *let_go_at = (*let_go_at).max(Some(report.created_at));
+            aside.push(report.clone());
+            false
+        });
+        aside
+    }
+
     fn waiting_for(&self, parent: &str) -> Vec<&Report> {
         self.reports
             .iter()
@@ -1709,7 +1854,7 @@ impl File {
         let wakers = self
             .reports
             .iter()
-            .filter(|r| r.parent == parent && self.ready(r, now) && (r.what.wakes() || r.urged));
+            .filter(|r| r.parent == parent && self.ready(r, now) && r.would_wake());
         let oldest = wakers.clone().map(|r| r.created_at).min()?;
         let needed = wakers.clone().any(|r| r.asks || r.urged);
         match quiet::judge(&quiet.weighs(parent), needed, oldest, now) {
@@ -1763,9 +1908,12 @@ impl File {
     pub(crate) fn urge(&mut self, parent: &str) -> usize {
         let mut freed = 0;
         for report in &mut self.reports {
-            if report.parent == parent && report.state == NoticeState::Waiting && !report.urged {
+            let waits = report.parent == parent && report.state == NoticeState::Waiting;
+            // One no wake carried is tried again: the person asks.
+            if waits && (!report.urged || report.spent) {
                 report.urged = true;
                 report.quiet = None;
+                (report.spent, report.tries) = (false, 0);
                 freed += 1;
             }
         }
@@ -1830,7 +1978,8 @@ impl File {
                         .to_owned(),
                 }),
                 Parent::Rests | Parent::Stopped => {
-                    if !wake || !fresh.iter().any(|r| r.what.wakes() || r.urged) {
+                    // One that no wake could carry leaves with the others, never alone.
+                    if !wake || !fresh.iter().any(|r| r.would_wake()) {
                         continue;
                     }
                     if does && self.quiet_of(parent, quiet, now).is_some() {
@@ -1861,7 +2010,7 @@ impl File {
             .filter(|r| ids.contains(&r.id) && self.ready(r, now))
             .cloned()
             .collect();
-        if !left.iter().any(|r| r.what.wakes() || r.urged) {
+        if !left.iter().any(Report::would_wake) {
             return Vec::new();
         }
         self.wakes.insert(parent.to_owned(), now);
@@ -1879,7 +2028,8 @@ impl File {
         }
     }
 
-    /// Marks these reports delivered.
+    /// Marks these reports delivered: the letter that carried them also said what
+    /// was set aside for their parent.
     pub(crate) fn delivered(&mut self, ids: &[String], via: &str, now: i64) {
         for report in &mut self.reports {
             if ids.contains(&report.id) && report.state == NoticeState::Waiting {
@@ -1889,23 +2039,29 @@ impl File {
                 report.why = None;
                 report.sending_until = None;
                 report.quiet = None;
+                self.over.remove(&report.parent);
             }
         }
     }
 
-    /// A wake that did not deliver: tried again in a minute, given up after
-    /// [`ATTEMPTS`].
-    pub(crate) fn missed(&mut self, ids: &[String], why: &str) {
+    /// A wake that did not deliver: tried again in a minute, [`ATTEMPTS`] times.
+    /// Then no wake carries it any more, and it is not dropped: it waits for a
+    /// turn its parent does by itself ([`Report::waits_unwoken`]). Returns those
+    /// this was the last try of.
+    pub(crate) fn missed(&mut self, ids: &[String], why: &str) -> Vec<Report> {
+        let mut last = Vec::new();
         for report in &mut self.reports {
             if ids.contains(&report.id) && report.state == NoticeState::Waiting {
                 report.tries += 1;
                 report.why = Some(why.to_owned());
                 report.sending_until = None;
-                if report.tries >= ATTEMPTS {
-                    report.state = NoticeState::NotDelivered;
+                if report.tries >= ATTEMPTS && !report.spent {
+                    report.spent = true;
+                    last.push(report.clone());
                 }
             }
         }
+        last
     }
 
     /// Marks these reports as never delivered.
@@ -1955,7 +2111,7 @@ impl File {
             return None;
         }
         let refs: Vec<&Report> = waiting.iter().collect();
-        let text = letter(&refs, None, program);
+        let text = letter_with(&refs, self.over.get(parent), None, program);
         let ids: Vec<String> = waiting.iter().map(|r| r.id.clone()).collect();
         self.delivered(&ids, &format!("hook {hook}"), now);
         Some((text, waiting))
@@ -1980,6 +2136,9 @@ impl File {
         let newest = self.reports.iter().rev().find(|r| r.parent == parent)?;
         let waiting = self.waiting_for(parent).len();
         let late = now - newest.created_at >= WAITS_MS && newest.quiet.is_none();
+        // One volee could not hand over did not reach its parent, though it is
+        // kept for its next turn: whoever counts on that parent must know.
+        let late = late || newest.spent;
         let state = if newest.state == NoticeState::Waiting && late {
             NoticeState::NotDelivered
         } else {
@@ -1997,16 +2156,97 @@ impl File {
     }
 }
 
-static LOCK: Mutex<()> = Mutex::new(());
+/// What tells that a file is still the one volee read or wrote last: nobody else
+/// wrote it since.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Stamp {
+    modified: Option<std::time::SystemTime>,
+    len: u64,
+    /// Each write of volee makes a new file (written beside, then renamed).
+    inode: u64,
+}
 
-fn read_file(path: &Path) -> File {
-    let mut file: File = std::fs::read_to_string(path)
+impl Stamp {
+    fn of(path: &Path) -> Option<Self> {
+        let found = std::fs::metadata(path).ok()?;
+        #[cfg(unix)]
+        let inode = std::os::unix::fs::MetadataExt::ino(&found);
+        #[cfg(not(unix))]
+        let inode = 0;
+        Some(Self {
+            modified: found.modified().ok(),
+            len: found.len(),
+            inode,
+        })
+    }
+}
+
+/// The reports of one file, as volee holds them: read and parsed once, then again
+/// only when somebody else wrote the file.
+struct InMemory {
+    /// The file these were read from or written to; `None` when there is none yet.
+    stamp: Option<Stamp>,
+    file: File,
+    /// Changed by a round, and not written yet: [`flush`] writes it.
+    unwritten: bool,
+}
+
+/// The files held, by path, and the lock of every reading and change: one path in
+/// a daemon.
+static HELD: Mutex<BTreeMap<PathBuf, InMemory>> = Mutex::new(BTreeMap::new());
+
+/// How often each file was read and parsed, and written, by this process: what a
+/// test counts.
+#[cfg(test)]
+static COUNTED: Mutex<BTreeMap<PathBuf, (usize, usize)>> = Mutex::new(BTreeMap::new());
+
+#[cfg(test)]
+fn counted(path: &Path) -> (usize, usize) {
+    let all = COUNTED.lock().unwrap_or_else(PoisonError::into_inner);
+    all.get(path).copied().unwrap_or_default()
+}
+
+#[cfg(test)]
+fn count(path: &Path, add: impl FnOnce(&mut (usize, usize))) {
+    let mut all = COUNTED.lock().unwrap_or_else(PoisonError::into_inner);
+    add(all.entry(path.to_owned()).or_default());
+}
+
+fn parse(path: &Path) -> File {
+    #[cfg(test)]
+    count(path, |(reads, _)| *reads += 1);
+    std::fs::read_to_string(path)
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default();
+        .unwrap_or_default()
+}
+
+/// The reports of `path` as they are now: those held when the file did not change
+/// since, else the file read again. What a round changed and did not write yet
+/// yields to a file somebody else wrote meanwhile, which only a test does.
+fn held<'a>(all: &'a mut BTreeMap<PathBuf, InMemory>, path: &Path) -> &'a mut InMemory {
+    // Before it is read: one written right after is seen at the next look.
+    let stamp = Stamp::of(path);
+    let known = all.get(path).is_some_and(|kept| kept.stamp == stamp);
+    if !known {
+        if all.get(path).is_some_and(|kept| kept.unwritten) {
+            tracing::warn!("the reports file was written by another: what waited is read again");
+        }
+        let fresh = InMemory {
+            stamp,
+            file: parse(path),
+            unwritten: false,
+        };
+        all.insert(path.to_owned(), fresh);
+    }
+    let kept = all.entry(path.to_owned()).or_insert_with(|| InMemory {
+        stamp: None,
+        file: File::default(),
+        unwritten: false,
+    });
     let now = now_ms();
     // The programs are read only while something is being closed.
-    if file.waits_for_a_client(now)
+    if kept.file.waits_for_a_client(now)
         && let Some(rows) = volee_mux::process::list(false)
     {
         let now_is = |pid| {
@@ -2016,12 +2256,14 @@ fn read_file(path: &Path) -> File {
                 start: row.start.clone(),
             })
         };
-        file.let_go(now_is, now);
+        kept.file.let_go(now_is, now);
     }
-    file
+    kept
 }
 
 fn write_file(path: &Path, file: &File) -> std::io::Result<()> {
+    #[cfg(test)]
+    count(path, |(_, writes)| *writes += 1);
     let temporary = path.with_extension("json.tmp");
     let text = serde_json::to_string_pretty(file).map_err(std::io::Error::other)?;
     std::fs::write(&temporary, text)?;
@@ -2031,30 +2273,74 @@ fn write_file(path: &Path, file: &File) -> std::io::Result<()> {
 /// Whether the last write failed: said once, not at each round on a full disk.
 static FAILING: AtomicBool = AtomicBool::new(false);
 
-/// Reads the file, lets `change` change it, and writes it back when it says
-/// so, under the lock.
+/// Writes what is held of `path`, whole, and remembers the file it made.
+fn write_held(path: &Path, kept: &mut InMemory) -> std::io::Result<()> {
+    if let Err(error) = write_file(path, &kept.file) {
+        if !FAILING.swap(true, Ordering::Relaxed) {
+            tracing::warn!(%error, "cannot write the reports to parents: none leaves");
+        }
+        return Err(error);
+    }
+    FAILING.store(false, Ordering::Relaxed);
+    kept.stamp = Stamp::of(path);
+    kept.unwritten = false;
+    Ok(())
+}
+
+/// Lets `change` change the reports, and writes the file when it says so, under
+/// the lock, before it returns: what a hook hands over is marked first. The file
+/// is written whole, with what a round had not written yet.
 ///
 /// # Errors
 ///
-/// When it could not be written: nothing changed, and nothing that depends on
-/// the change may be done.
+/// When it could not be written: nothing changed, the file is read again at the
+/// next look, and nothing that depends on the change may be done.
 pub(crate) fn update<T>(
     path: &Path,
     change: impl FnOnce(&mut File) -> (T, bool),
 ) -> std::io::Result<T> {
-    let _guard = LOCK.lock().unwrap_or_else(PoisonError::into_inner);
-    let mut file = read_file(path);
-    let (out, changed) = change(&mut file);
-    if changed {
-        if let Err(error) = write_file(path, &file) {
-            if !FAILING.swap(true, Ordering::Relaxed) {
-                tracing::warn!(%error, "cannot write the reports to parents: none leaves");
-            }
-            return Err(error);
-        }
-        FAILING.store(false, Ordering::Relaxed);
+    let mut all = HELD.lock().unwrap_or_else(PoisonError::into_inner);
+    let kept = held(&mut all, path);
+    let (out, changed) = change(&mut kept.file);
+    if changed && let Err(error) = write_held(path, kept) {
+        all.remove(path);
+        return Err(error);
     }
     Ok(out)
+}
+
+/// As [`update`], for a round of the watcher: what it changes is held, and
+/// written once by [`flush`], at the end of the round or before a wake leaves.
+fn update_later<T>(path: &Path, change: impl FnOnce(&mut File) -> (T, bool)) -> T {
+    let mut all = HELD.lock().unwrap_or_else(PoisonError::into_inner);
+    let kept = held(&mut all, path);
+    let (out, changed) = change(&mut kept.file);
+    kept.unwritten |= changed;
+    out
+}
+
+/// Writes what a round changed, when it changed something: one write, of the
+/// whole file. Nothing is written when nothing changed.
+///
+/// # Errors
+///
+/// When it could not be written: it stays held, and the next round tries again.
+fn flush(path: &Path) -> std::io::Result<()> {
+    let mut all = HELD.lock().unwrap_or_else(PoisonError::into_inner);
+    match all.get_mut(path) {
+        Some(kept) if kept.unwritten => write_held(path, kept),
+        _ => Ok(()),
+    }
+}
+
+/// Writes what a round changed when the round is over, however it ends.
+struct Written<'a>(&'a Path);
+
+impl Drop for Written<'_> {
+    fn drop(&mut self) {
+        // Said once by `write_held`, and tried again by the next round.
+        let _ = flush(self.0);
+    }
 }
 
 /// Puts in the key of an event, which names its sessions between colons, those
@@ -2113,10 +2399,11 @@ pub(crate) fn forget_old(path: &Path, before: i64) -> std::io::Result<usize> {
     })
 }
 
-/// The file, read under the lock.
+/// The reports as they are now, under the lock: with what a round changed and
+/// has not written yet.
 pub(crate) fn read(path: &Path) -> File {
-    let _guard = LOCK.lock().unwrap_or_else(PoisonError::into_inner);
-    read_file(path)
+    let mut all = HELD.lock().unwrap_or_else(PoisonError::into_inner);
+    held(&mut all, path).file.clone()
 }
 
 /// The volee command a parent can run: the one the person named
@@ -2344,8 +2631,6 @@ const ADVICE_EVERY_MS: i64 = 24 * 60 * 60 * 1000;
 struct Memory {
     /// The last wake of each parent.
     wakes: HashMap<String, i64>,
-    /// How a wake ended, not written yet.
-    unsaved: Vec<Ended>,
     /// When the advice of the quiet reports was last said, by parent.
     advised: HashMap<String, i64>,
 }
@@ -2360,22 +2645,20 @@ struct Ended {
 }
 
 impl Ended {
-    /// Writes it in the file; returns the reports it gave up.
-    fn save(&self, path: &Path) -> std::io::Result<Vec<Report>> {
-        update(path, |file| {
-            match &self.done {
+    /// Keeps it with the reports, which the round writes; returns those no wake
+    /// carries any more.
+    fn save(&self, path: &Path) -> Vec<Report> {
+        update_later(path, |file| {
+            let unwoken = match &self.done {
                 // The turn it started may already have ended: its beginning
                 // counts.
-                Ok(via) => file.delivered(&self.ids, via, self.at),
+                Ok(via) => {
+                    file.delivered(&self.ids, via, self.at);
+                    Vec::new()
+                }
                 Err(why) => file.missed(&self.ids, why),
-            }
-            let lost = file
-                .reports
-                .iter()
-                .filter(|r| self.ids.contains(&r.id) && r.state == NoticeState::NotDelivered)
-                .cloned()
-                .collect();
-            (lost, true)
+            };
+            (unwoken, true)
         })
     }
 }
@@ -2558,13 +2841,16 @@ struct Kept {
     taken: Vec<Report>,
     /// Handed over, and read by nobody.
     back: Vec<Report>,
-    lost: Vec<Report>,
+    /// Handed over too often: no wake carries them any more.
+    unwoken: Vec<Report>,
+    /// Set aside: too many waited for their parent.
+    over: Vec<Report>,
 }
 
-/// Writes what was found in `whole`. An agent may have gone on in another
-/// session since (ADR 0063), with its reports: where it is now is read with the
-/// file held, so that nothing is written for the one before. `store` is the one
-/// of the reports: nobody waits for the file with it.
+/// Keeps what was found in `whole`, for the round to write. An agent may have
+/// gone on in another session since (ADR 0063), with its reports: where it is now
+/// is read with the reports held, so that nothing is kept for the one before.
+/// `store` is the one of the reports: nobody waits for the file with it.
 fn keep(
     path: &Path,
     store: &Mutex<volee_store::Store>,
@@ -2573,8 +2859,8 @@ fn keep(
     found: Vec<Event>,
     wake: bool,
     now: i64,
-) -> std::io::Result<Kept> {
-    update(path, |file| {
+) -> Kept {
+    update_later(path, |file| {
         let ways = ways_of(store);
         ways.on(whole);
         let signs = signs.into_iter().map(|(mut session, at)| {
@@ -2582,17 +2868,19 @@ fn keep(
             (session, at)
         });
         let before = file.clone();
-        let (back, lost) = file.unread_again(&signs.collect(), now);
+        let (back, unwoken) = file.unread_again(&signs.collect(), now);
         file.started_at.get_or_insert(now);
         file.forget(whole, now);
         let taken = file.withdraw(whole, now);
         let added = file.record(on_their_way(&ways, found), wake, now);
+        let over = file.over_limit(WAITING_PER_PARENT, now);
         let changed = *file != before;
         let kept = Kept {
             added,
             taken,
             back,
-            lost,
+            unwoken,
+            over,
         };
         (kept, changed)
     })
@@ -2624,15 +2912,15 @@ fn round(
         snapshot
     };
     let snapshot = &as_now(snapshot);
-    // How the last wakes ended comes first: without it they would go again.
-    let mut unheard: Vec<Report> = Vec::new();
-    while let Some(ended) = memory.unsaved.first() {
-        match ended.save(path) {
-            Ok(lost) => unheard.extend(lost),
-            Err(_) => return,
-        }
-        memory.unsaved.remove(0);
+    // What the round before could not write comes first: how its wakes ended is
+    // in it, and without it they would go again.
+    if flush(path).is_err() {
+        return;
     }
+    // One write for the round, and none when it changes nothing; a wake adds one,
+    // of its mark, before it leaves.
+    let _written = Written(path);
+    let mut unheard: Vec<Report> = Vec::new();
     let (mut whole, stops, with_workers, launches) = {
         let store = store.lock().unwrap_or_else(PoisonError::into_inner);
         let launches: Vec<LaunchRecord> = store
@@ -2702,26 +2990,21 @@ fn round(
         .filter(|a| at_rest(a.state.as_ref()))
         .filter_map(|a| Some((a.session_id.clone(), stops.get(&a.session_id)?.sign()?)))
         .collect();
-    let Ok(Kept {
+    let Kept {
         added,
         taken,
         back,
-        lost,
-    }) = keep(path, store, &mut whole, signs, found, wake, now)
-    else {
-        return;
-    };
-    for report in &lost {
-        let why = report.why.as_deref().unwrap_or("never read");
-        note(
-            actions,
-            report,
-            now,
-            false,
-            &format!("not delivered: {why}"),
-        );
+        unwoken,
+        over,
+    } = keep(path, store, &mut whole, signs, found, wake, now);
+    for report in &unwoken {
+        note(actions, report, now, false, &unwoken_words(report));
     }
-    unheard.extend(lost);
+    unheard.extend(unwoken);
+    for report in &over {
+        // Nothing failed: its agent said more since, and that waits.
+        note(actions, report, now, true, &over_words(report));
+    }
     for report in &back {
         note(
             actions,
@@ -2754,8 +3037,7 @@ fn round(
         .keys()
         .map(|parent| (parent.clone(), mode_of(practices, snapshot, parent)))
         .collect();
-    let (held, still) =
-        update(path, |file| file.mark_quiet(&parents, wake, &quiet, now)).unwrap_or_default();
+    let (held, still) = update_later(path, |file| file.mark_quiet(&parents, wake, &quiet, now));
     for report in &still {
         let parent = report.parent_name.as_deref().unwrap_or(&report.parent);
         let said = format!(
@@ -2779,7 +3061,7 @@ fn round(
     for step in file.plan_quiet(&parents, wake, &quiet, now, pace.group_ms()) {
         match step {
             Step::GiveUp { ids, why } => {
-                let Ok(gone) = update(path, |file| {
+                let gone = update_later(path, |file| {
                     file.give_up(&ids, &why);
                     let gone: Vec<Report> = file
                         .reports
@@ -2788,9 +3070,7 @@ fn round(
                         .cloned()
                         .collect();
                     (gone, true)
-                }) else {
-                    break;
-                };
+                });
                 for report in &gone {
                     note(
                         actions,
@@ -2833,15 +3113,18 @@ fn round(
                         let last = memory.advised.get(&parent).copied().unwrap_or(i64::MIN);
                         now.saturating_sub(last) >= ADVICE_EVERY_MS
                     });
-                let Ok((taken, reports)) = update(path, |file| {
+                // Written before it returns, with what the round kept so far: no
+                // wake without its mark on the disk, or a daemon that stops while
+                // the wake is on its way would send it again.
+                let Ok((taken, reports, over)) = update(path, |file| {
                     let mut fresh = fresh.clone();
                     ways_of(store).on(&mut fresh);
                     let taken = file.withdraw(&fresh, now);
                     let reports = file.depart(&parent, &ids, now);
                     let changed = !taken.is_empty() || !reports.is_empty();
-                    ((taken, reports), changed)
+                    let over = file.over.get(&parent).cloned();
+                    ((taken, reports, over), changed)
                 }) else {
-                    // No wake without its mark: it would leave at each round.
                     break;
                 };
                 for report in &taken {
@@ -2858,7 +3141,8 @@ fn round(
                 let ended = Ended {
                     ids: reports.iter().map(|r| r.id.clone()).collect(),
                     done: actions.deliver_report(handle, &subject, working, |nonce| {
-                        letter(&reports.iter().collect::<Vec<_>>(), Some(nonce), program)
+                        let reports: Vec<&Report> = reports.iter().collect();
+                        letter_with(&reports, over.as_ref(), Some(nonce), program)
                     }),
                     at: now,
                 };
@@ -2870,24 +3154,42 @@ fn round(
                     };
                     note(actions, report, after, ok, &said);
                 }
-                let Ok(lost) = ended.save(path) else {
-                    memory.unsaved.push(ended);
-                    break;
-                };
-                unheard.extend(lost);
+                let unwoken = ended.save(path);
+                for report in &unwoken {
+                    note(actions, report, after, false, &unwoken_words(report));
+                }
+                unheard.extend(unwoken);
             }
         }
     }
     let up = escalate(&unheard, &whole, now);
-    let added = update(path, |file| {
+    let added = update_later(path, |file| {
         let added = file.record(on_their_way(&ways_of(store), up), wake, now);
         let changed = !added.is_empty();
         (added, changed)
-    })
-    .unwrap_or_default();
+    });
     for report in &added {
         note(actions, report, now, true, "waits for a turn of its parent");
     }
+}
+
+/// What the Journal says of a report set aside over [`WAITING_PER_PARENT`]: all
+/// of it, since its agent, its branch and its last words are read there only.
+fn over_words(report: &Report) -> String {
+    format!(
+        "set aside, and not handed over: more than {WAITING_PER_PARENT} reports waited for its \
+         parent, and its agent said more since. It said: {}",
+        report.text
+    )
+}
+
+/// What the Journal says of a report no wake carries any more.
+fn unwoken_words(report: &Report) -> String {
+    let why = report.why.as_deref().unwrap_or("never read");
+    format!(
+        "not handed over after {ATTEMPTS} tries ({why}): no wake carries it any more, and its \
+         parent reads it at its next turn"
+    )
 }
 
 /// What a parent whose session does not run is. `seen` is the snapshot's word on
@@ -3024,21 +3326,29 @@ pub(crate) fn note(
     ok: bool,
     said: &str,
 ) {
-    let parent = report
-        .parent_name
-        .clone()
-        .unwrap_or_else(|| report.parent.chars().take(8).collect());
-    let message = format!("report to {parent}: {}, {said}", report.summary);
+    let (agent, message) = journal_line(report, said);
     actions.note(&volee_store::NewJournalEntry {
         at,
         repo: "",
-        branch: report.child_name.as_deref().unwrap_or(&report.child),
+        branch: agent,
         tip: "",
         kind: "report",
         ok,
         automatic: true,
         message: &message,
     });
+}
+
+/// The Journal line of a report: the agent it is about, where the Journal names
+/// a branch, and its words.
+fn journal_line<'a>(report: &'a Report, said: &str) -> (&'a str, String) {
+    let parent = report
+        .parent_name
+        .clone()
+        .unwrap_or_else(|| report.parent.chars().take(8).collect());
+    let message = format!("report to {parent}: {}, {said}", report.summary);
+    let agent = report.child_name.as_deref().unwrap_or(&report.child);
+    (agent, message)
 }
 
 #[cfg(test)]

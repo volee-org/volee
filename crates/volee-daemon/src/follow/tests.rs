@@ -457,7 +457,7 @@ fn a_report_on_its_way_is_not_said_twice_nor_lost() {
         })
         .unwrap()
     };
-    let missed = after(|file, ids| file.missed(ids, "no sign of it"));
+    let missed = after(|file, ids| drop(file.missed(ids, "no sign of it")));
     assert_eq!((missed.parent.as_str(), missed.sending_until), ("b", None));
     let arrived = after(|file, ids| file.delivered(ids, "socket", T + 1100));
     assert_eq!(arrived.state, NoticeState::Delivered);
