@@ -133,6 +133,11 @@ reach the screen, `volee ls --json`, the size of the database. It runs before ea
 ([RELEASING.md](../RELEASING.md)), which keeps its measures in `perf-results/`. `--hours` plays a week
 of work instead, to see what memory follows: the agents, or the time.
 
+At work, the processor time is judged on three lines: the daemon and its programs together must be
+under the version before; the daemon alone and the interface alone may be a tenth over it, or, when
+more, 1 % of one core over with 4 agents and 3 % with 40. Instructions that are worse are said in the
+table as a signal and fail nothing ([`perf-results/0.33.0.md`](perf-results/0.33.0.md) says why).
+
 It also says how late a state reaches the interface, with 12 then 40 agents (`--late`: only that).
 
 To measure something else than the tree, add a line to `SCENES` in `perf.py`: a function that opens it

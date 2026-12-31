@@ -14,6 +14,24 @@ import perfkit
 GIVEN = {"load hooks": 100, "load pictures": 4, "load bytes": 9000.0, "stored events": 120}
 
 
+def added_together():
+    measures = {"work daemon cpu": ([10.0, 12.0], [9.0, 10.0]),
+                "work children cpu": ([100.0, 100.0], [50.0, 50.0])}
+    perf.together(measures)
+    return measures[perf.TOGETHER]
+
+
+def signal_alone():
+    """What `compare` calls worse when only the instructions of the daemon doubled, and whether the
+    table says that they did."""
+    turns = iter([100.0, 200.0] * 2)
+    with mock.patch.object(perf, "load", lambda *_, **__: (dict(
+            GIVEN, **{"work daemon instructions": next(turns)}), 0.0)):
+        runs, worse = perf.compare(("old", "new"), (4,), None, None, lambda _: None)
+    lines = perf.table(runs, worse)
+    return worse[4], any("worse, a signal" in line and "instructions" in line for line in lines)
+
+
 def written_over(module):
     """`(function, argument)` for each argument a function of `module` gives to a loop as its
     variable: what the caller passed is lost from there on."""
@@ -87,6 +105,24 @@ def main():
              "pid, command):", "310.0 7 builder", "and as it ended:", "12.0 8 other"]),
         ("the heaviest programs of the machine are read, ten at most",
          0 < len(perfkit.heaviest()) <= 10),
+        ("the daemon and its programs are added turn by turn",
+         added_together() == ([110.0, 112.0], [59.0, 60.0])),
+        ("together they must be under the version before: as much is not under",
+         [perf.judge(perf.TOGETHER, [100.0], [now], 40)[1] for now in (99.9, 100.0, 100.1)]
+         == [False, True, True]),
+        ("alone, the daemon or the interface may be a tenth over, or a little of one core",
+         [perf.judge(name, [was], [now], size)[1] for name, was, now, size in (
+             ("work daemon cpu", 95.2, 106.1, 40),       # +11 %, 1.1 % of a core: allowed at 40
+             ("work interface cpu", 12.1, 14.5, 4),      # +20 %, 0.24 % of a core
+             ("work interface cpu", 100.0, 109.0, 4),    # under a tenth
+             ("work daemon cpu", 100.0, 135.0, 40),      # +35 %, 3.5 % of a core
+             ("work interface cpu", 50.0, 61.0, 4))]     # +22 %, 1.1 % of a core with 4 agents
+         == [False, False, False, True, True]),
+        ("the little of one core allowed goes from 1 % with 4 agents to 3 % with 40",
+         [round(perf.alone_least(size), 2) for size in (2, 4, 16, 40, 100)]
+         == [10.0, 10.0, 16.67, 30.0, 30.0]),
+        ("instructions that are worse are a signal: printed, and they fail nothing",
+         signal_alone() == ([], True)),
         # `load` is replaced in these checks: a loop that wrote over its argument `who` ended a
         # real measure on an error that none of them saw.
         ("no function of the measure writes over one of its arguments in a loop",

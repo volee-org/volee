@@ -76,6 +76,8 @@ MEASURES = {
     "work daemon cpu": Measure("daemon at work, processor", "ms/s", 0.25, 5.0),
     "work daemon instructions": Measure("daemon at work, instructions", "M/s", 0.10, 10),
     "work children cpu": Measure("programs the daemon runs, processor", "ms/s", 0.25, 20.0),
+    # The two lines above, added: judged by `judge` on its own rule, under the one before.
+    "work together cpu": Measure("the daemon and its programs, processor", "ms/s", 0.0, 0.0),
     "work interface cpu": Measure("interface at work, processor", "ms/s", 0.25, 5.0),
     "work interface instructions": Measure("interface at work, instructions", "M/s", 0.10, 10),
     "work written": Measure("interface at work, written", "B/s", 0.10, 500),
@@ -103,6 +105,29 @@ MEASURES = {
     "rest listings": Measure("claude agents, asked at rest", "/min", 0.30, 6.0),
     "work listings": Measure("claude agents, asked at work", "/min", 0.30, 15.0),
 }
+
+
+# The condition of a release, made precise on 2026-12-31 for the final run of 0.33.0 and judged
+# here so that nobody reads it after the fact:
+# 1. the daemon and its programs together, processor time at work: under the version before, at
+#    every size, with no margin (`TOGETHER`);
+# 2. the daemon alone and the interface alone, processor time at work (`ALONE`): at most
+#    `ALONE_MORE` over the version before, or, when over, at most `alone_least` more;
+# 3. the instructions, and how often `claude agents` is asked in the eight seconds of the rest, are
+#    signals (`SIGNALS`): one that is worse is printed with its figure and fails nothing. The
+#    listings at rest are counted over a minute by `--count --rest 60`;
+# 4. everything else, the delays on the screen first, as it was judged before.
+TOGETHER = "work together cpu"
+ALONE = ("work daemon cpu", "work interface cpu")
+ALONE_MORE = 0.10
+SIGNALS = ("work daemon instructions", "work interface instructions", "rest listings")
+
+
+def alone_least(size):
+    """How much more of the processor, in ms/s, the daemon alone or the interface alone may use
+    at work with `size` agents when it is more than `ALONE_MORE` over: 1 % of one core with 4
+    agents, 3 % with 40, a straight line between the two and no more beyond them."""
+    return 10.0 + 20.0 * (min(max(size, 4), 40) - 4) / 36
 
 
 # ---- what is on screen while it is measured -----------------------------------------------------
@@ -518,14 +543,28 @@ def same_load(runs):
                     size, MEASURES[name].what, before, after))
 
 
-def judge(name, before, after):
-    """`(change, worse)` of one measure, from the turns of each binary."""
+def judge(name, before, after, size=None):
+    """`(change, worse)` of one measure with `size` agents, from the turns of each binary. The
+    lines of the condition of a release (`TOGETHER`, `ALONE`) are judged on their means alone: a
+    turn that happens to be better excuses nothing."""
     was, now = statistics.fmean(before), statistics.fmean(after)
     change = (now - was) / was if was else (0.0 if now == was else float("inf"))
+    if name == TOGETHER:
+        return change, now >= was
+    if name in ALONE and size is not None:
+        return change, change > ALONE_MORE and now - was > alone_least(size)
     more, least = MEASURES[name].more, MEASURES[name].least
     worse = (more is not None and change > more and now - was > least
              and min(after) > max(before))
     return change, worse
+
+
+def together(measures):
+    """Adds to the `measures` of one size the daemon and its programs together, turn by turn."""
+    parts = [measures.get(name) for name in ("work daemon cpu", "work children cpu")]
+    if all(parts):
+        measures[TOGETHER] = tuple([own + programs for own, programs in zip(*sides)]
+                                   for sides in zip(*parts))
 
 
 def compare(binaries, sizes, scene, work, say=print, budget=BUDGET):
@@ -545,7 +584,9 @@ def compare(binaries, sizes, scene, work, say=print, budget=BUDGET):
                                                       time.time() - clock))
 
     def worse(size):
-        return [name for name, sides in runs[size].items() if judge(name, *sides)[1]]
+        together(runs[size])
+        return [name for name, sides in runs[size].items()
+                if name not in SIGNALS and judge(name, *sides, size)[1]]
 
     for _ in range(2):
         for size in sizes:
@@ -565,11 +606,13 @@ def table(runs, worse):
             size, " " * (43 - len(str(size))), "before", "this one", "change", "spread")]
         for name, (before, after) in measures.items():
             measure = MEASURES[name]
-            change, _ = judge(name, before, after)
+            change, is_worse = judge(name, before, after, size)
+            mark = "  WORSE" if name in worse[size] else ""
+            if is_worse and name in SIGNALS:
+                mark = "  worse, a signal: it fails nothing"
             lines.append("{:<44}{:<7}{:>12.1f}{:>12.1f}{:>+9.0%}{:>9.0%}{}".format(
                 measure.what, measure.unit, statistics.fmean(before), statistics.fmean(after),
-                change, max(apart(before), apart(after)),
-                "  WORSE" if name in worse[size] else ""))
+                change, max(apart(before), apart(after)), mark))
     return lines
 
 
