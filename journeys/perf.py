@@ -30,6 +30,10 @@ seconds, and a short window says little of a rate.
 least squares rises by `MEMORY_RISE_MOST` MB for a thousand events at most (`rises`). A memory that
 grows does not depend on how busy the machine is, as a processor time does.
 
+When others used too much of the machine while a window was measured, it says who: the ten
+heaviest programs as that window began and as it ended, as the system names them. Those lines name
+programs of the machine that ran it: they stay in the output and go to no file that git keeps.
+
 Exit status: 0 not worse, 1 worse (with `--hours`: the memory rose by more than allowed), 2 the
 machine was too busy to conclude, 3 it did not run to its end.
 """
@@ -132,6 +136,8 @@ class Window:
     def __init__(self, bench):
         self.bench, self.pids = bench, (bench.daemon.pid, bench.interface)
         self.memory = ([], [])
+        # Who uses the machine as the window begins and as it ends: asked outside of it.
+        self.heaviest = [perfkit.heaviest()]
         self.first = self._look()
 
     def _look(self):
@@ -145,6 +151,7 @@ class Window:
 
     def end(self):
         now, uses, written, machine, mine, asked = self._look()
+        self.heaviest.append(perfkit.heaviest())
         clock, before, was_written, was_machine, was_mine, was_asked = self.first
         seconds = now - clock
         rate = [{key: None if use[key] is None else (use[key] - was[key]) / seconds
@@ -154,7 +161,8 @@ class Window:
         return {"daemon": rate[0], "interface": rate[1], "memory": [use["memory"] for use in uses],
                 "peak": [use["peak"] for use in uses],
                 "listings": 60 * (asked - was_asked) / seconds,
-                "written": (written - was_written) / seconds, "others": max(0.0, others)}
+                "written": (written - was_written) / seconds, "others": max(0.0, others),
+                "heaviest": tuple(self.heaviest)}
 
 
 class Drawings(threading.Thread):
@@ -237,7 +245,7 @@ def shown(bench, wanted=2):
     raise RuntimeError("no agent shows what it does:\n" + bench.screen())
 
 
-def load(binary, count, scene, work, calls=None, rest_for=REST):
+def load(binary, count, scene, work, calls=None, rest_for=REST, who=None):
     """Everything measured on `binary` with `count` agents, by the names of `MEASURES`. With
     `calls`, a dictionary, the programs its daemon started are counted too and left there:
     `{"rest": {kind: times a second}, "work": ...}`.
@@ -330,6 +338,9 @@ def load(binary, count, scene, work, calls=None, rest_for=REST):
         looks = [value for _, value in window.memory[place]]
         found[who + " memory end"] = statistics.median(looks[len(looks) // 2:])
         found[who + " memory slope"] = slope(window.memory[place])
+    if who is not None:
+        who.extend((name, one["others"]) + one["heaviest"]
+                   for name, one in (("at rest", rest), ("at work", worked)))
     return found, max(rest["others"], worked["others"])
 
 
@@ -405,9 +416,10 @@ def one_change(bench, agent, number):
     return at, agent.session, "working" if agent.busy else "idle"
 
 
-def lateness(binary, count):
+def lateness(binary, count, who=None):
     """The seconds from each change of a state to the snapshot that says it to an interface, and
-    what others used of the machine. Drawing it takes a few hundredths of a second more."""
+    what others used of the machine. Drawing it takes a few hundredths of a second more. `who`, a
+    list, is given who used the machine, as `load` gives it."""
     # Repositories of its own: the changes stay in them.
     with perfkit.Work() as work, perfkit.Bench(binary, work) as bench:
         bench.start_daemon()
@@ -423,7 +435,10 @@ def lateness(binary, count):
             # Five of them: each is left alone long enough for its change to be seen.
             changes.append(one_change(bench, bench.agents[1 + number % 5], number))
         time.sleep(5)
-        others = window.end()["others"]
+        ended = window.end()
+        others = ended["others"]
+        if who is not None:
+            who.append(("as states change", others) + ended["heaviest"])
     waited = []
     for at, session, state in changes:
         shown = (when - at for when, states in seen if when > at and states.get(session) == state)
@@ -436,9 +451,12 @@ def is_late(binary, say):
     late = False
     for count in LATE_SIZES:
         for again in (False, True):
-            waited, others = lateness(binary, count)
+            who = []
+            waited, others = lateness(binary, count, who)
             if max(waited) <= LATE or others <= OTHERS:
                 break
+            for line in who_had_it(who):
+                say(line)
             if again:
                 raise TooBusy
         say("a state is shown, {} agents: median {:.2f} s, slowest {:.2f} s of {} ({} over 1 s){}"
@@ -454,14 +472,34 @@ class TooBusy(Exception):
     """Something else uses the machine: nothing can be said."""
 
 
+def who_had_it(who):
+    """The lines that name who had the machine in each window others used too much of: the
+    heaviest programs as it began and as it ended, as the system says them. `who` is what `load`
+    leaves: `(window, part others used, programs at the start, programs at the end)`."""
+    lines = []
+    for window, others, began, ended in who:
+        if others <= OTHERS:
+            continue
+        lines.append("    {}, others used {:.0%}. The heaviest programs as it began (percent of "
+                     "one core, pid, command):".format(window, others))
+        lines.extend("      " + one for one in began)
+        lines.append("    and as it ended:")
+        lines.extend("      " + one for one in ended)
+    return lines
+
+
 def quiet_load(binary, count, scene, work, say):
-    """`load`, done again once when something else used the machine meanwhile."""
+    """`load`, done again once when something else used the machine meanwhile. Each time, it says
+    who had the machine."""
     for again in (False, True):
-        found, others = load(binary, count, scene, work)
+        who = []
+        found, others = load(binary, count, scene, work, who=who)
         if others <= OTHERS:
             return found
         say("  others used {:.0%} of the machine: {}".format(
             others, "measured again" if not again else "too much to conclude"))
+        for line in who_had_it(who):
+            say(line)
     raise TooBusy
 
 

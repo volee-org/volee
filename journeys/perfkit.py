@@ -72,6 +72,20 @@ def usage(pid):
             "peak": None}
 
 
+def heaviest(most=10):
+    """The `most` programs that use the processor most right now, one line each: percent of one
+    core, pid and command, cut short. It is what the system says of the last seconds and no
+    measure: it names who to look at when a window was not quiet. The lines name programs of this
+    machine: they go to the output of a run, never to a file that git keeps."""
+    order = ["-r"] if sys.platform == "darwin" else ["--sort=-pcpu"]
+    try:
+        told = subprocess.run(["ps", "-axo", "pcpu=,pid=,command="] + order, capture_output=True,
+                              text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return [" ".join(line.split())[:110] for line in told.splitlines()[:most]]
+
+
 def machine_seconds():
     """Seconds of processor the whole machine used since it started, all cores together."""
     if sys.platform == "darwin":

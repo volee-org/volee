@@ -15,7 +15,7 @@ GIVEN = {"load hooks": 100, "load pictures": 4, "load bytes": 9000.0, "stored ev
 def compared(loads, budget=perf.BUDGET, given=None):
     """`compare` on one size, with the memory each load of (before, this one) in turn gives."""
     memory, hooks = iter(loads), iter(given or [GIVEN["load hooks"]] * len(loads))
-    with mock.patch.object(perf, "load", lambda *_: (dict(
+    with mock.patch.object(perf, "load", lambda *_, **__: (dict(
             GIVEN, **{"daemon memory end": next(memory), "load hooks": next(hooks)}), 0.0)):
         runs, worse = perf.compare(("old", "new"), (4,), None, None, lambda _: None, budget)
     return len(runs[4]["daemon memory end"][0]), worse[4]
@@ -63,8 +63,16 @@ def main():
          perf.count_table({4: ({"work": {"git a": 1.0, "/bin/ps b": 2.0}},
                                {"work": {"git a": 3.0, "/bin/ps b": 2.0}})})[3].split()
          == ["git", "a", "1.00", "3.00", "+2.00"]),
+        ("a window that was not quiet names who had the machine, a quiet one names nobody",
+         [line.strip() for line in perf.who_had_it([
+             ("at rest", 0.10, ["9.0 1 calm"], ["9.0 1 calm"]),
+             ("at work", 0.44, ["310.0 7 builder"], ["12.0 8 other"])])]
+         == ["at work, others used 44%. The heaviest programs as it began (percent of one core, "
+             "pid, command):", "310.0 7 builder", "and as it ended:", "12.0 8 other"]),
+        ("the heaviest programs of the machine are read, ten at most",
+         0 < len(perfkit.heaviest()) <= 10),
     ]
-    with mock.patch.object(perf, "load", lambda *_: ({}, 0.9)):
+    with mock.patch.object(perf, "load", lambda *_, **__: ({}, 0.9)):
         try:
             perf.compare(("old", "new"), (4,), None, None, lambda _: None)
             checks.append(("a busy machine concludes nothing", False))
