@@ -52,6 +52,13 @@ def main():
          == perfkit.kind(["git", "-C", "/tmp/volee-perf-work-zz/project11-of-3-0", "diff",
                           "--numstat", "main...0c88c9389"])
          == "git -C <folder> diff --numstat main...<commit>"),
+        ("the rise of the memory is the fitted line of the second half, not its two ends",
+         abs(perf.rises([(n * 1000, 30.0 - n) for n in range(10)]
+                        + [(10_000 + n * 1000, 20.0 + (5.0 if n == 9 else 0.01 * n))
+                           for n in range(10)]) - 0.2778) < 0.001),
+        ("a memory that rises by more than allowed is said missed, one under it held",
+         (perf.memory_held(0.0201)[0], perf.memory_held(0.02)[0], perf.memory_held(-0.04)[0],
+          "MISSED" in perf.memory_held(0.21)[1]) == (False, True, True, True)),
         ("the calls of each kind are added by program, the most added first",
          perf.count_table({4: ({"work": {"git a": 1.0, "/bin/ps b": 2.0}},
                                {"work": {"git a": 3.0, "/bin/ps b": 2.0}})})[3].split()

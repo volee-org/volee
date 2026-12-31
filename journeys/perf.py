@@ -24,8 +24,12 @@ while their commits make volee read git.
 second each daemon starts each kind of program (`git`, `ps`, `claude`), by its arguments. When the
 programs the daemon runs cost more, it says which call was added.
 
-Exit status: 0 not worse, 1 worse, 2 the machine was too busy to conclude, 3 it did not run to its
-end.
+`--hours` judges the memory of the daemon only: over the second half of its samples, the line of
+least squares rises by `MEMORY_RISE_MOST` MB for a thousand events at most (`rises`). A memory that
+grows does not depend on how busy the machine is, as a processor time does.
+
+Exit status: 0 not worse, 1 worse (with `--hours`: the memory rose by more than allowed), 2 the
+machine was too busy to conclude, 3 it did not run to its end.
 """
 import argparse
 import collections
@@ -557,11 +561,32 @@ def save(name, runs, worse, binaries, scene):
 
 # ---- a week of work -----------------------------------------------------------------------------
 
+# The most the memory of the daemon may rise while hooks come, in MB for a thousand events, over the
+# second half of a run (`rises`). Fixed before the runs of 0.33.0, for its long steady run of
+# 200000 events: a run over it fails, and is said as it is.
+MEMORY_RISE_MOST = 0.02
+
+
+def rises(points):
+    """How much `[(events, MB), ...]` rises for a thousand events over its second half: the line of
+    least squares through the samples of that half, so that one sample decides nothing."""
+    second = points[len(points) // 2:]
+    return slope(second) * 1000 / 60
+
+
+def memory_held(rise, most=MEMORY_RISE_MOST):
+    """The line that judges the memory of the daemon, and whether it holds."""
+    held = rise <= most
+    return held, "memory of the daemon: {:+.4f} MB for a thousand events, {:.2f} at most: {}".format(
+        rise, most, "held" if held else "MISSED")
+
+
 def week(binary, hours, events, count, steady, out, parts=1):
     """As many hooks as a week of work, faster, with what a week does beside them: sessions that
     end and begin, `/clear`, missions opened and closed. `steady` leaves only the hooks: what grows
     then does not come from the number of sessions. One line of `out` for each sample. Between two
-    of its `parts` it rests until it is told to go on: the same daemon, so nothing is lost."""
+    of its `parts` it rests until it is told to go on: the same daemon, so nothing is lost. Says
+    whether the memory of the daemon held (`MEMORY_RISE_MOST`)."""
     rng = random.Random(7)
     with perfkit.Work() as work, perfkit.Bench(binary, work) as bench:
         bench.start_daemon()
@@ -597,12 +622,15 @@ def week(binary, hours, events, count, steady, out, parts=1):
             if posted < events and posted * parts // events > rested:
                 rested = posted * parts // events
                 began += rest(bench, out)
-        second = points[len(points) // 2:]
         for place, who in ((1, "daemon"), (2, "interface")):
-            print("{}: {:+.2f} MB for a thousand events over the second half".format(
-                who, slope([(p[0], p[place]) for p in second]) * 1000 / 60), file=out)
+            print("{}: {:+.4f} MB for a thousand events over the second half ({} samples)".format(
+                who, rises([(p[0], p[place]) for p in points]), len(points) - len(points) // 2),
+                file=out)
+        held, said = memory_held(rises([(p[0], p[1]) for p in points]))
+        print(said, file=out, flush=True)
         for who, pid in (("daemon", bench.daemon.pid), ("interface", bench.interface)):
             print("\n{}, by the system:\n{}".format(who, regions(pid)), file=out, flush=True)
+        return held
 
 
 def rest(bench, out):
@@ -695,9 +723,9 @@ def main():
     J.as_the_person()
     after = os.path.abspath(args.volee) if args.volee else J.build()
     if args.hours:
-        week(after, args.hours, args.events, (args.agents or [16])[0], args.steady, sys.stdout,
-             args.parts)
-        return 0
+        held = week(after, args.hours, args.events, (args.agents or [16])[0], args.steady,
+                    sys.stdout, args.parts)
+        return 0 if held else 1
     say = lambda line: print(line, flush=True)
     began = time.time()
     try:
