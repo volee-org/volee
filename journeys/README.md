@@ -53,6 +53,12 @@ once. Rex only for a journey that opens a Rex session. The agents are `haiku` se
   the green journeys too;
 - a journey that was `NOT PLAYED` is neither red nor green, and is played again alone: the address
   of one of its sessions was taken (below), and it was not green. Not played twice, the run does not pass;
+- a journey that was `NOT PROVEN` is neither red nor green either, and is played again alone, once:
+  the automatic check of Claude Code (the classifier of its auto mode) refused a call of its agent,
+  which then stopped, so what was asked of it could not be proven. The journey says the call and
+  ends within seconds (`Journey.wait_unless_checked`, exit status 95); it never gets round that
+  check and never changes a permission mode to pass. `rename-mission` does so. Not proven twice,
+  the run does not pass;
 - `ctrl+c` lets each journey that plays remove what it made, and starts no other.
 
 `python3 journeys/gate_time.py <folder or log>` says where the time of a run went, from what it

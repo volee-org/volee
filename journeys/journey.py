@@ -72,6 +72,17 @@ ACCOUNT = "the test account answered: "
 TAKEN = "address taken: "
 TAKEN_TRIES = 3
 NOT_PLAYED = 96
+# What a run says when the automatic check of Claude Code (the classifier of its auto mode) refused
+# a call of an agent of the journey, which then stopped: what was asked of it cannot be proven.
+CHECKED = "stopped by the check: "
+NOT_PROVEN = 95
+# Neither red nor green: the exit status of such a run, and the word of the runner for it. It is
+# played again once.
+NEITHER = {NOT_PLAYED: "NOT PLAYED", NOT_PROVEN: "NOT PROVEN"}
+# How a refusal of that check begins, in what comes back from the call.
+REFUSAL = "denied by the Claude Code auto mode classifier"
+# An agent that a refusal stopped stays so this long before the journey says it.
+REFUSED_FOR = 10
 TAKEN_VARIABLE = "VJ_ADDRESS_TAKEN"
 
 # Variables that say which session, pane or terminal a process belongs to, or where
@@ -809,6 +820,50 @@ class RexPane(Terminal):
         return self._rex("capture").returncode == 0
 
 
+def transcript(claude_config, session_id):
+    """The entries of the transcript of a session of the run, oldest first."""
+    found = glob.glob(os.path.join(claude_config, "projects", "*", session_id + ".jsonl"))
+    entries = []
+    for path in found[:1]:
+        with open(path, encoding="utf-8", errors="replace") as file:
+            for line in file:
+                try:
+                    entries.append(json.loads(line))
+                except json.JSONDecodeError:
+                    pass  # The line being written.
+    return entries
+
+
+def tool_calls(entries, name=None):
+    """Every tool called in the entries of a transcript, with what came back: dictionaries with
+    `name`, `input`, `result` (text, None while it waits) and `error`."""
+    calls, by_id = [], {}
+    for entry in entries:
+        content = (entry.get("message") or {}).get("content")
+        for block in content if isinstance(content, list) else []:
+            if block.get("type") == "tool_use":
+                if block.get("id") in by_id:
+                    continue  # The transcript can write one call twice.
+                call = {"name": block.get("name"), "input": block.get("input") or {},
+                        "result": None, "error": False}
+                by_id[block.get("id")] = call
+                calls.append(call)
+            elif block.get("type") == "tool_result" and block.get("tool_use_id") in by_id:
+                call = by_id[block["tool_use_id"]]
+                result = block.get("content")
+                if isinstance(result, list):
+                    result = "\n".join(part.get("text", "") for part in result)
+                call["result"] = result or ""
+                call["error"] = bool(block.get("is_error"))
+    return [call for call in calls if name is None or call["name"] == name]
+
+
+def refused(calls):
+    """Those of the calls that the automatic check of Claude Code refused: what the agent wanted
+    to do never ran, and nothing of volee had a say."""
+    return [call for call in calls if call["error"] and REFUSAL in (call["result"] or "")]
+
+
 class Agent:
     """A real Claude Code session the journey started by hand, in a window of its own."""
 
@@ -826,40 +881,12 @@ class Agent:
     def transcript(self):
         """The entries of its transcript, oldest first: what reached the agent and
         what it did, whatever it says about it."""
-        found = glob.glob(os.path.join(self.journey.claude_config, "projects", "*",
-                                       self.session_id + ".jsonl"))
-        entries = []
-        for path in found[:1]:
-            with open(path, encoding="utf-8", errors="replace") as file:
-                for line in file:
-                    try:
-                        entries.append(json.loads(line))
-                    except json.JSONDecodeError:
-                        pass  # The line being written.
-        return entries
+        return transcript(self.journey.claude_config, self.session_id)
 
     def tool_calls(self, name=None):
         """Every tool the agent called, with what came back: dictionaries with `name`,
         `input`, `result` (text, None while it waits) and `error`."""
-        calls, by_id = [], {}
-        for entry in self.transcript():
-            content = (entry.get("message") or {}).get("content")
-            for block in content if isinstance(content, list) else []:
-                if block.get("type") == "tool_use":
-                    if block.get("id") in by_id:
-                        continue  # The transcript can write one call twice.
-                    call = {"name": block.get("name"), "input": block.get("input") or {},
-                            "result": None, "error": False}
-                    by_id[block.get("id")] = call
-                    calls.append(call)
-                elif block.get("type") == "tool_result" and block.get("tool_use_id") in by_id:
-                    call = by_id[block["tool_use_id"]]
-                    result = block.get("content")
-                    if isinstance(result, list):
-                        result = "\n".join(part.get("text", "") for part in result)
-                    call["result"] = result or ""
-                    call["error"] = bool(block.get("is_error"))
-        return [call for call in calls if name is None or call["name"] == name]
+        return tool_calls(self.transcript(), name)
 
     def prompts(self):
         """The texts that reached the agent as the person's turns."""
@@ -1347,6 +1374,34 @@ class Journey:
                 return None
             time.sleep(every)
 
+    def wait_unless_checked(self, ready, timeout, every, session_id, halted):
+        """`wait`, for what an agent in the auto mode has to do. When the automatic check of
+        Claude Code refused a call of that session, and the agent then stays `halted` (at rest, or
+        asking the person) for `REFUSED_FOR` seconds without `ready`, nothing more will come: the
+        journey ends there, NOT PROVEN, neither red nor green, in place of waiting to its last
+        second for a red that says nothing of volee. The journey never gets round that check and
+        never changes a permission mode to pass: it is played again."""
+        since = [None]
+
+        def look():
+            value = ready()
+            if value:
+                return value
+            calls = refused(tool_calls(transcript(self.claude_config, session_id)))
+            if not (calls and halted()):
+                since[0] = None
+            elif since[0] is None:
+                since[0] = time.time()
+            elif time.time() - since[0] >= REFUSED_FOR:
+                last = calls[-1]
+                raise Checked("the automatic check of Claude Code refused {} of the agent ({}: {}), "
+                              "which then stopped".format(
+                                  "a call" if len(calls) == 1 else "{} calls".format(len(calls)),
+                                  last["name"], " ".join(str(last["input"].get("command") or
+                                                             sorted(last["input"])).split())[:160]))
+            return None
+        return self.wait(look, timeout, every)
+
     def still(self, read, quiet=2, timeout=30):
         """Polls `read` until it has returned the same for `quiet` seconds; returns
         it, or None when it never came to rest."""
@@ -1762,6 +1817,11 @@ class AddressTaken(SystemExit):
     """A session the harness starts could not have an address of its own: see `Journey.agent`."""
 
 
+class Checked(SystemExit):
+    """The automatic check of Claude Code stopped an agent of the journey: see
+    `Journey.wait_unless_checked`."""
+
+
 # What a line of a run begins with when it says how long the journey waited before a check.
 WAITED = "waited: "
 
@@ -1787,12 +1847,16 @@ def verdict(name, results, seconds, stopped=None, taken=()):
     checks of its cleaning passed, and they prove nothing of volee, so they are not counted.
     `taken` are the addresses of its sessions that were somebody's (`Addresses`): a run that is
     green proved all it had to, and one that is not was NOT PLAYED, neither red nor green, for what
-    volee wrote to such a session could not arrive. It is to play again."""
+    volee wrote to such a session could not arrive. It is to play again. So is one that the automatic
+    check of Claude Code stopped (`Checked`): NOT PROVEN."""
     failed = [what for what, passed in results if not passed]
     not_played = isinstance(stopped, AddressTaken) or bool(taken and (failed or stopped is not None))
     if not_played:
         lines = ["{}: NOT PLAYED, {}{}".format(name, TAKEN, stopped if isinstance(stopped, AddressTaken)
                                                else ", ".join(taken))]
+    elif isinstance(stopped, Checked) and not failed:
+        # A check that failed before stays red: that refusal had no part in it.
+        return ["{}: NOT PROVEN, {}{}".format(name, CHECKED, stopped)], NOT_PROVEN
     elif stopped is not None:
         lines = ["{}: NOT RUN to its end, nothing is proven: {}".format(name, stopped)]
     else:

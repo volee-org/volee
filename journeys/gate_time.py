@@ -28,7 +28,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 HEAD = re.compile(r"^(\d+) journeys, (\d+) lanes; what each says is in (\S+)")
-ENDED = re.compile(r"^  (PASS|FAIL)\s+(\S+)\s+(?:lane (\d+)|alone)(?:, (\d+) s|: .*)$")
+ENDED = re.compile(r"^  (PASS|FAIL|NOT PLAYED|NOT PROVEN)\s+(\S+)\s+(?:lane (\d+)|alone)(?:, (\d+) s|: .*)$")
 WHOLE = re.compile(r"^(\d+) min in all, for (\d+) min of journeys; the load of the machine went up to (\d+)")
 CLOCK = re.compile(r"^(.+?) (start|end) (\d\d):(\d\d):(\d\d)$")
 BUILT = re.compile(r"Finished `release` profile .* in (?:(\d+)m )?(\d+)s")

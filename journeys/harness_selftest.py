@@ -441,6 +441,7 @@ except KeyboardInterrupt:
     sys.exit(1)
 note("end {{:.2f}}".format(time.time()))
 sys.exit(J.NOT_PLAYED if name == "nowhere" or name == "taken" and lane
+         else J.NOT_PROVEN if name == "refused" or name == "checked" and lane
          else 1 if name == "red" or name == "shaky" and lane else 0)
 """
 
@@ -552,6 +553,19 @@ def check_lanes(root):
     check("not played twice is neither green nor red: the run does not pass, and says NOT PLAYED",
           not passed and "NOT PLAYED nowhere" in text and "FAIL" not in text
           and "an address was taken again alone" in text, text)
+
+    notes, _, text, passed, _ = play("checked", ["a", "checked"])
+    check("not proven in its lane, the check of Claude Code having stopped its agent, green alone: played "
+          "again once, said, passed, and not counted as sensitive to lanes",
+          passed and "PASS checked" in text and len(notes_of(notes, "checked", "start")) == 2
+          and "it was not proven, the check of Claude Code having stopped its agent, and it passed alone" in text
+          and "1 had an agent that the check of Claude Code stopped (checked)" in text
+          and "sensitive to lanes" not in text and "address" not in text, text)
+    notes, _, text, passed, _ = play("refused", ["a", "refused"])
+    check("not proven twice is neither green nor red: the run does not pass, and says NOT PROVEN",
+          not passed and "NOT PROVEN refused" in text and "FAIL" not in text
+          and len(notes_of(notes, "refused", "start")) == 2
+          and "the check of Claude Code stopped its agent again alone" in text, text)
 
     def interrupt(notes, run):
         wait_for(lambda: all(notes_of(notes, name, "sandbox") for name in ("sleeps",)), 20)
@@ -725,6 +739,65 @@ def check_addresses(root):
                     J.WAITED + "these 2 are 97 s of 160"] and J.waits([(101, "quick")], 100, 102) == [], lines)
     check("without a taken address, red is red and what cannot run is not run",
           J.verdict("x", [("b", False)], 1)[1] == 1 and J.verdict("x", [("a", True)], 1, SystemExit("no"))[1] == 1)
+    check_checked(root)
+
+
+class Waiter:
+    """What `Journey.wait_unless_checked` needs of a journey: its folder of Claude Code and `wait`."""
+    wait = J.Journey.wait
+    wait_unless_checked = J.Journey.wait_unless_checked
+
+    def __init__(self, claude_config):
+        self.claude_config = claude_config
+
+
+def check_checked(root):
+    """An agent that the automatic check of Claude Code stopped: the journey says so within
+    seconds, not proven, and one that went on after a refusal is waited for as before."""
+    config = os.path.join(root, "checked-config")
+    os.makedirs(os.path.join(config, "projects", "p"))
+
+    def write(session, results):
+        entries = []
+        for number, (result, error) in enumerate(results):
+            entries.append({"type": "assistant", "message": {"content": [
+                {"type": "tool_use", "id": "t{}".format(number), "name": "Bash",
+                 "input": {"command": "volee done   'two is there' --action m/2"}}]}})
+            entries.append({"type": "user", "message": {"content": [
+                {"type": "tool_result", "tool_use_id": "t{}".format(number), "is_error": error,
+                 "content": [{"type": "text", "text": result}]}]}})
+        J.write_text(os.path.join(config, "projects", "p", session + ".jsonl"),
+                     "".join(json.dumps(entry) + "\n" for entry in entries))
+    no = "Permission for this action was denied by the Claude Code auto mode classifier. Reason: [x]."
+    write("stopped", [("ok", False), (no, True)])
+    write("fine", [("exit 1", True), ("a line that says " + no, False)])
+    write("went-on", [(no, True)])
+    waiter, old = Waiter(config), J.REFUSED_FOR
+    J.REFUSED_FOR = 0.4
+    try:
+        started, stopped = time.time(), None
+        try:
+            waiter.wait_unless_checked(lambda: False, 20, 0.1, "stopped", lambda: True)
+        except J.Checked as checked:
+            stopped = checked
+        lines, status = J.verdict("x", [("a", True)], 1, stopped)
+        check("an agent that the check of Claude Code refused and that then stopped: the journey ends "
+              "within seconds, not proven, neither red nor green, and says the call",
+              stopped is not None and time.time() - started < 5 and status == J.NOT_PROVEN and len(lines) == 1
+              and lines[0].startswith("x: NOT PROVEN, " + J.CHECKED + "the automatic check of Claude Code refused "
+                                      "a call of the agent (Bash: volee done 'two is there' --action m/2)"),
+              (lines, time.time() - started))
+        check("a check that failed before stays red, whatever the automatic check refused later",
+              J.verdict("x", [("a", False)], 1, stopped)[1] == 1)
+        check("a call that failed by itself, or whose answer only quotes such a refusal, is none: the wait "
+              "goes to its end", waiter.wait_unless_checked(lambda: False, 1, 0.1, "fine", lambda: True) is None
+              and waiter.wait_unless_checked(lambda: False, 1, 0.1, "nobody", lambda: True) is None)
+        check("a refused agent that still works is waited for, and what it then does counts",
+              waiter.wait_unless_checked(lambda: False, 1, 0.1, "went-on", lambda: False) is None
+              and waiter.wait_unless_checked(lambda: time.time() - started > 0 and "done", 5, 0.1, "stopped",
+                                             lambda: True) == "done")
+    finally:
+        J.REFUSED_FOR = old
 
 
 def check_lanes_apart(root):

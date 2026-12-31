@@ -10,6 +10,11 @@ One agent (haiku) in a mission of its own. The person renames it in the interfac
 - It is closed by its new name, and has it in the closed ones.
 Proved by `volee mission show --json`, `volee ls`, git and the disk, never by an agent's words.
 
+The agent works in the auto mode of Claude Code, as every agent volee starts. When the automatic
+check of that mode refuses the call by which it says an action done, and the agent then stops,
+the journey ends there, NOT PROVEN (`Journey.wait_unless_checked`): neither red nor green, and
+played again once by the runner. It never gets round that check.
+
     python3 journeys/rename_mission.py
 """
 import json
@@ -34,6 +39,11 @@ def rests(j, name):
     return j.wait(lambda: state(listed(j).get(name)) in REST, 240, 1)
 
 
+def halted(j, name):
+    """Whether the agent is at rest, asks the person or ended: nothing more comes from it alone."""
+    return state(listed(j).get(name)) in REST + ("needs-input", "failed", "stopped")
+
+
 def rename(j, *names):
     done = j.volee("mission", "rename", *names)
     return done.returncode == 0, done.stdout + done.stderr
@@ -55,7 +65,8 @@ def run(j):
     session = listed(j)[first]["session_id"]
     j.ids.append(session)
     j._write_allowed()
-    j.require("its action is done", j.wait(lambda: asked(j, first) == ["done"], 300, 2), card(j, first))
+    j.require("its action is done", j.wait_unless_checked(
+        lambda: asked(j, first) == ["done"], 300, 2, session, lambda: halted(j, first)), card(j, first))
     j.require("it rests", rests(j, first), listed(j).get(first))
     was = card(j, first)
 
@@ -99,7 +110,8 @@ def run(j):
     done = j.volee("mission", "ask", first, "Add the line `two` at the end of trials/{}.txt and "
                    "commit only that file. Nothing else.".format(first))
     j.require("one more is asked under the first name", done.returncode == 0, done.stdout + done.stderr)
-    j.require("it is done too", j.wait(lambda: asked(j, second) == ["done", "done"], 300, 2),
+    j.require("it is done too", j.wait_unless_checked(
+        lambda: asked(j, second) == ["done", "done"], 300, 2, session, lambda: halted(j, first)),
               card(j, second))
     j.check("by the same agent", listed(j)[first]["session_id"] == session
             and "two" in git("show", "mission/{0}:trials/{0}.txt".format(first)).stdout,
