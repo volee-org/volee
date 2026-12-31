@@ -312,6 +312,46 @@ mod tests {
         assert!(unknown.contains("cannot tell who asks"), "{unknown}");
     }
 
+    /// One file is changed at a time ([`kept::writing`]) and written whole
+    /// beside itself: two interfaces that mark, or one that marks while the
+    /// other writes a remark, lose nothing.
+    #[test]
+    fn what_is_written_at_the_same_moment_is_all_kept() {
+        let (_dir, target) = work();
+        let state = tempfile::tempdir().unwrap();
+        let place = Place::of(state.path(), &target.repo_root, &target.branch);
+        let before = tree(&target, &place);
+        std::thread::scope(|scope| {
+            for path in ["lib.rs", "new.rs"] {
+                let asked = asks(&before, path, true);
+                let (place, target) = (&place, &target);
+                scope.spawn(move || {
+                    for now in 0..8 {
+                        assert!(mark_in(place, target, &asked, now).ok);
+                    }
+                });
+            }
+            scope.spawn(|| {
+                for now in 0..8 {
+                    let _writing = kept::writing();
+                    let mut open = place.open(now).unwrap();
+                    let anchor = volee_core::change::Anchor::Change;
+                    open.kept
+                        .remark(None, &anchor, "a word", None, now)
+                        .unwrap();
+                    place.write(&open.file, &mut open.kept, now).unwrap();
+                }
+            });
+        });
+        let (_, Found::Read(kept)) = place.find() else {
+            panic!("the file of the branch is read");
+        };
+        let mut paths: Vec<String> = kept.marks().into_iter().map(|mark| mark.path).collect();
+        paths.sort();
+        assert_eq!(paths, ["lib.rs", "new.rs"]);
+        assert_eq!(kept.remarks().len(), 8);
+    }
+
     #[test]
     fn a_file_marked_read_stays_read_until_it_changes() {
         let (dir, target) = work();
