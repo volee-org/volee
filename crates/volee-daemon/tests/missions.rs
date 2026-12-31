@@ -10,7 +10,7 @@ mod common;
 use std::io::{BufRead as _, Write as _};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -3333,6 +3333,63 @@ async fn an_agent_started_again_meanwhile_keeps_its_worktree_and_its_mission() {
     assert!(gone.ok, "{gone:?}");
     let said = world.client.call::<RecordsCloseMission>(close()).await;
     said.unwrap();
+}
+
+/// Whether [`said_late`] holds whoever asks, and how many times it was asked.
+static CALLER_HELD: AtomicBool = AtomicBool::new(false);
+static CALLERS_ASKED: AtomicUsize = AtomicUsize::new(0);
+
+/// Who calls, said only once [`CALLER_HELD`] is lifted, and within ten seconds: a claim
+/// reads it between its first look at the agents and the one it acts on.
+fn said_late(pid: u32) -> Option<volee_mux::process::Line> {
+    CALLERS_ASKED.fetch_add(1, SeqCst);
+    for _ in 0..1000 {
+        if !CALLER_HELD.load(SeqCst) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    common::typed(pid)
+}
+
+/// It was proposed, the yes comes, and it changes between the two looks of that one claim:
+/// why it is not started is said by the look that finds no row for it. The look before,
+/// where it was neither running nor being read, said "it has nothing left to do" of an
+/// agent volee proposed to resume.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_claim_that_finds_no_row_says_why_by_the_look_it_acts_on() {
+    let world = start_called(Duration::from_millis(100), said_late).await;
+    let pid = common::a_process();
+    let given = world.launched("back", None, pid).await;
+    let folder = given.seat.unwrap().folder;
+    let dir = world.projects.join("any");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("back.jsonl"), "{}\n").unwrap();
+    world.hook("back", "UserPromptSubmit").await;
+    world.list("back", &folder, AgentState::Stopped, pid);
+    let offered = |s: &Snapshot| s.again.iter().any(|a| a.session_id == "back");
+    world.snapshot(offered).await;
+    // The claim looks once, then waits for who calls: held there.
+    let asked = CALLERS_ASKED.load(SeqCst);
+    CALLER_HELD.store(true, SeqCst);
+    let claim = ClaimParams {
+        session_id: "back".to_owned(),
+        ..ClaimParams::default()
+    };
+    let between = async {
+        while CALLERS_ASKED.load(SeqCst) == asked {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        // Other hands started it meanwhile.
+        world.list("back", &folder, AgentState::Idle, pid);
+        let runs = |a: &UiAgent| a.session_id == "back" && a.alive;
+        world.snapshot(|s| s.agents.iter().any(runs)).await;
+        CALLER_HELD.store(false, SeqCst);
+    };
+    let (said, ()) = tokio::join!(world.client.call::<AgainClaim>(claim), between);
+    let said = said.unwrap();
+    assert_eq!(said.start, None, "{said:?}");
+    assert_eq!(said.refused.as_deref(), Some("it runs already"), "{said:?}");
 }
 
 /// It is stopped, and somebody has it in hand to start it again: nothing of it runs,

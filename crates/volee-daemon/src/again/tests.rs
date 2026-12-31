@@ -384,9 +384,41 @@ fn one_that_is_not_started_again_says_why() {
     };
     let why = not_startable(Some(&unread));
     assert!(why.contains("git is still read") && why.contains("try again"));
+    // It runs, whatever git still reads of it: trying again would say the same.
+    let both = UiAgent {
+        unread: true,
+        ..world.agent("s-api", true)
+    };
+    assert_eq!(not_startable(Some(&both)), "it runs already");
+    // Nothing says why: never that it has nothing left to do, which refuses nobody.
     let over = world.agent("s-api", false);
-    assert_eq!(not_startable(Some(&over)), "it has nothing left to do");
-    assert_eq!(not_startable(None), "it has nothing left to do");
+    for why in [not_startable(Some(&over)), not_startable(None)] {
+        assert!(why.contains("cannot be resumed right now"), "{why}");
+        assert!(!why.contains("nothing left"), "{why}");
+    }
+}
+
+/// It was proposed, and git is read again for its folder when the yes comes: the reading
+/// that has no row for it says so, and not the one of before, where nothing was read.
+#[test]
+fn a_claim_says_why_by_the_reading_that_has_no_row() {
+    let mut world = World::new();
+    world.agents = vec![world.agent("s-api", false)];
+    let rows = world.scene(false);
+    let start = at_the_act(rows, &world.agents, "s-api");
+    assert_eq!(
+        start.map(|start| start.agent.session_id),
+        Ok("s-api".to_owned())
+    );
+    world.agents[0].unread = true;
+    let rows = world.scene(false);
+    let why = at_the_act(rows, &world.agents, "s-api").unwrap_err();
+    assert!(
+        why.contains("git is still read") && why.contains("try again"),
+        "{why}"
+    );
+    // No reading at all: nothing is said of what it has left.
+    assert!(nothing_read().contains("cannot be resumed right now"));
 }
 
 #[test]
