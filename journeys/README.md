@@ -48,12 +48,16 @@ once. Rex only for a journey that opens a Rex session. The agents are `haiku` se
   volee may have a race that only a loaded machine shows. Both outputs stay, to be read;
 - the errors the test account answered (a limit, an overload, a retry) are named in the summary, for
   the green journeys too;
+- a journey that was `NOT PLAYED` is neither red nor green, and is played again alone: the address
+  of one of its sessions was taken (below), and it was not green. Not played twice, the run does not pass;
 - `ctrl+c` lets each journey that plays remove what it made, and starts no other.
 
 `python3 journeys/gate_time.py <folder or log>` says where the time of a run went, from what it
 printed: the lanes, what is played alone, what was red in its lane and played again, the minutes a
 lane stood idle, and the journeys that cost most. `--checks <folder>` counts the checks of each
-journey, and `--against <folder>` names those whose number moved between two runs.
+journey, and `--against <folder>` names those whose number moved between two runs. Each journey
+ends with its longest waits before a check (`waited: 90 s before: ...`), and `--waits <folder>` lists
+those of a whole run.
 
 Measured on 2026-12-28, on a Mac of ten cores: nineteen journeys, the three longest among them, passed
 in three lanes with the same number of checks as one by one, and each took about as long. 70 minutes
@@ -263,6 +267,18 @@ automatic review off. Nothing of yours is read into it:
   starts no agent. `home_closed.py` asks the same of a real session, and the self-test tries each way
   with the rule and without it. Not closed: whether a path exists and its size, the rest of `/tmp`
   by whole path, `/Applications`, and what `ps` shows.
+- **A session of a run is called at `/tmp/cc-socks/<pid>.sock`**, where volee looks for it, and its
+  socket is in the folder of the run: the harness gives it that address, with a mark the fence knows
+  ours by. A session of yours that ended without removing its socket left a file of that name, and
+  the system gives its number to another process sooner or later: on a machine with 1447 such files,
+  about one session of a run in seventy. The harness removes nothing of yours, so that session has
+  no address and what volee writes to it by its socket cannot arrive (seen on 2026-12-30:
+  `/tmp/cc-socks/55665.sock` of 12-15 under a lead that `lead-report` restarted, and
+  `/tmp/cc-socks/15047.sock` of 12-15 under the worker of `practice-share`; both journeys were red
+  in their lane for that alone). A session the harness starts itself (`j.agent`) is not started on
+  such a number: the shim says so and starts nothing, and the harness tries again, three times at
+  most. For one that volee or Claude Code starts, the journey says `address taken:` at once and
+  goes on: green, it proved all it had to; not green, it is `NOT PLAYED`, with exit status 96.
 - Nothing is compiled inside the fence: without `--volee`, the build comes before it.
 - The sessions a journey starts read the sandbox's settings, volee's hooks and the run's own
   account file, never `~/.claude/settings.json`. The hooks are in a file of the run, given with `--settings`.

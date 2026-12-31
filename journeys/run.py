@@ -96,7 +96,7 @@ def main():
         for name, why in left:
             print("NOT RUN {} ({})".format(name, why))
         sys.exit(0 if passed else 1)
-    results = []
+    results, not_played = [], set()  # Not played: the address of a session was somebody's.
     for turn in range(1, args.repeat + 1):
         for name in names:
             print("\n===== {} (run {}/{})".format(name, turn, args.repeat), flush=True)
@@ -105,10 +105,13 @@ def main():
             started = time.time()
             done = subprocess.run(command + (["--keep"] if args.keep else []), check=False)
             results.append((turn, name, done.returncode == 0, time.time() - started))
+            if done.returncode == J.NOT_PLAYED:
+                not_played.add((turn, name))
 
     print("\n===== summary")
     for turn, name, passed, seconds in results:
-        print("{} {} (run {}, {:.0f} s)".format("PASS" if passed else "FAIL", name, turn, seconds))
+        print("{} {} (run {}, {:.0f} s)".format(
+            "PASS" if passed else "NOT PLAYED" if (turn, name) in not_played else "FAIL", name, turn, seconds))
     for name, why in left:
         print("NOT RUN {} ({})".format(name, why))
     sys.exit(0 if all(passed for _, _, passed, _ in results) else 1)

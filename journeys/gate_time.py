@@ -5,6 +5,7 @@ plays nothing, and reads only.
     python3 journeys/gate_time.py --top 10 <folder>         the journeys that cost most
     python3 journeys/gate_time.py --sleeps                  the fixed sleeps written in each journey
     python3 journeys/gate_time.py --checks <folder> [...]   the checks and the seconds of each journey
+    python3 journeys/gate_time.py --waits <folder> [...]    the longest waits before a check, of all journeys
 
 `--checks` reads the folders where a run with lanes keeps what each journey said
 (`target/journeys/<date>/`): how many checks each made, how many passed, in how many seconds. Given
@@ -32,6 +33,7 @@ WHOLE = re.compile(r"^(\d+) min in all, for (\d+) min of journeys; the load of t
 CLOCK = re.compile(r"^(.+?) (start|end) (\d\d):(\d\d):(\d\d)$")
 BUILT = re.compile(r"Finished `release` profile .* in (?:(\d+)m )?(\d+)s")
 SLEEP = re.compile(r"time\.sleep\((\d+(?:\.\d+)?)\)")
+WAITED = re.compile(r"^waited: (\d+) s before: (.*)$")
 CHECKS = re.compile(r"^(\S+): (\d+)/(\d+) checks passed in (\d+) s")
 
 Play = collections.namedtuple("Play", "name passed lane seconds")
@@ -221,6 +223,26 @@ def checks(folders):
     return found
 
 
+def waits(folders, most=40, say=print):
+    """The longest waits before a check, as each journey said them at its end (`journey.waits`)."""
+    found, whole = [], 0
+    for folder in folders:
+        for path in sorted(glob.glob(os.path.join(folder, "*.log"))):
+            with open(path, encoding="utf-8", errors="replace") as file:
+                for line in file:
+                    told = WAITED.match(line)
+                    if told:
+                        found.append((int(told.group(1)), os.path.basename(path)[:-len(".log")], told.group(2)))
+                    told = CHECKS.match(line)
+                    if told:
+                        whole += int(told.group(4))
+    said = sum(seconds for seconds, _, _ in found)
+    say("\nthe {} longest waits before a check; all those said add up to {:.1f} min of {:.1f} min of journeys:".format(
+        min(most, len(found)), said / 60, whole / 60))
+    for seconds, name, what in sorted(found, reverse=True)[:most]:
+        say("  {:>4} s  {:<24} {}".format(seconds, name, what[:100]))
+
+
 def compare(before, after, say=print):
     """Prints the checks and the seconds of each journey, and returns whether no journey that is in
     both made fewer checks, or was red, after."""
@@ -248,12 +270,15 @@ def main():
     parser.add_argument("--top", type=int, default=10, metavar="N", help="how many of the costliest to name")
     parser.add_argument("--sleeps", action="store_true", help="the fixed sleeps written in the journeys")
     parser.add_argument("--checks", nargs="+", metavar="FOLDER", help="the checks of each journey in these folders")
+    parser.add_argument("--waits", nargs="+", metavar="FOLDER", help="the longest waits before a check, in these folders")
     parser.add_argument("--against", nargs="+", metavar="FOLDER", help="with --checks: the folders of a later run")
     args = parser.parse_args()
-    if not args.paths and not args.sleeps and not args.checks:
-        parser.error("a gate folder, a log, --checks or --sleeps")
+    if not args.paths and not args.sleeps and not args.checks and not args.waits:
+        parser.error("a gate folder, a log, --checks, --waits or --sleeps")
     if args.against and not args.checks:
         parser.error("--against compares with --checks")
+    if args.waits:
+        waits(args.waits)
     if args.checks:
         same = compare(checks(args.checks), checks(args.against) if args.against else None)
         if not same:

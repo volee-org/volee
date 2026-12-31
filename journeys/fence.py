@@ -163,16 +163,25 @@ def try_canary():
         return True
 
 
-def witness(folder):
+def witness(path):
     """Outside: a file of the person's home that anybody may read, whose name goes to the run. What
-    cannot read it inside is refused by the system, and not for want of a file."""
-    path = os.path.join(folder, "witness")
-    os.makedirs(folder, mode=0o700, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as file:
-        file.write(WORDS)
-    with open(path, encoding="utf-8") as file:
-        if file.read() != WORDS:
-            raise SystemExit("the witness {} cannot be read back: nothing was run".format(path))
+    cannot read it inside is refused by the system, and not for want of a file. Several runs may
+    ask for the same one at the same moment: it is put there in one step, never emptied first."""
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+
+    def said():
+        try:
+            with open(path, encoding="utf-8") as file:
+                return file.read()
+        except OSError:
+            return None
+    if said() != WORDS:
+        staged = "{}.{}.{}".format(path, os.getpid(), threading.get_ident())
+        with open(staged, "w", encoding="utf-8") as file:
+            file.write(WORDS)
+        os.replace(staged, path)
+    if said() != WORDS:
+        raise SystemExit("the witness {} cannot be read back: nothing was run".format(path))
     return path
 
 

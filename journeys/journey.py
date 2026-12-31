@@ -66,6 +66,13 @@ DEFAULT_HOOK_PORT = 47835
 LANE = "VOLEE_JOURNEY_LANE"
 # What a line of a run begins with when the test account gave an error in place of a turn.
 ACCOUNT = "the test account answered: "
+# What a line begins with when the address of a session of the run was somebody's (see `Addresses`),
+# how many times the harness starts a session of its own again to have another, the exit status
+# of a journey that was not played for that, and the variable that tells the shim where to say it.
+TAKEN = "address taken: "
+TAKEN_TRIES = 3
+NOT_PLAYED = 96
+TAKEN_VARIABLE = "VJ_ADDRESS_TAKEN"
 
 # Variables that say which session, pane or terminal a process belongs to, or where
 # volee keeps its files. A journey started from inside an agent or a multiplexer must
@@ -75,8 +82,9 @@ ACCOUNT = "the test account answered: "
 # the environment of that one call. Never printed, logged, or written to a proof.
 TOKEN_DIR = os.path.join(REAL_HOME, ".local", "state", "volee-journeys")
 TOKEN_FILE = os.path.join(TOKEN_DIR, "claude-oauth-token")
-# In the person's home, and closed to the run: see `fence.witness`.
-WITNESS = os.path.join(TOKEN_DIR, "witness")
+# In the person's home, and closed to the run: see `fence.witness`. One for each lane: a journey of
+# another lane never writes the file this one reads back.
+WITNESS = os.path.join(TOKEN_DIR, "witness" + "".join("-" + lane for lane in [os.environ.get(LANE)] if lane))
 # Claude Code's background daemon of an account: /tmp/cc-daemon-<uid>/<sha256(config dir)[:8]>.
 DAEMON_ROOT = "/tmp/cc-daemon-" + str(os.getuid())
 
@@ -182,7 +190,7 @@ SHIM = r'''#!/usr/bin/env python3
 import json, os, subprocess, sys
 REAL, ALLOWED, RUN_ROOT = {real!r}, {allowed!r}, {run_root!r}
 REAL_DIR, TOKEN_FILE, HOME = {real_dir!r}, {token_file!r}, {home!r}
-WITNESS, CLOSED = {witness!r}, {closed!r}
+WITNESS, CLOSED, SOCKETS = {witness!r}, {closed!r}, {sockets!r}
 def refuse(why):
     sys.stderr.write("journeys shim: refused: " + why + "\n")
     sys.exit(97)
@@ -228,6 +236,15 @@ env = {{name: value for name, value in os.environ.items() if not name.startswith
 env.update(CLAUDE_CODE_OAUTH_TOKEN=token, HOME=HOME, DISABLE_UPDATES="1", DISABLE_AUTOUPDATER="1",
            CLAUDE_CODE_TMPDIR=os.path.join(RUN_ROOT, "claude"))
 args = sys.argv[1:]
+# A session started here has the number of this process, and volee calls it at SOCKETS/<pid>.sock.
+# When a session that ended left a socket of that name, the harness cannot give ours that address:
+# asked by the harness, say so and start nothing, for it to try again with another number.
+taken = env.pop("VJ_ADDRESS_TAKEN", None)
+if taken and os.path.lexists(os.path.join(SOCKETS, str(os.getpid()) + ".sock")):
+    with open(taken, "w", encoding="utf-8") as file:
+        file.write(os.path.join(SOCKETS, str(os.getpid()) + ".sock"))
+    sys.stderr.write("journeys shim: the address of this process is taken: no session was started\n")
+    sys.exit(98)
 if os.environ.get("VJ_PROOF"):  # What a session could do, asked by the run without a model.
     os.execve("/bin/sh", ["/bin/sh", "-c", os.environ["VJ_PROOF"]], env)
 if args[:1] != ["agents"] or "--json" not in args or os.environ.get("VJ_UNFILTERED"):
@@ -246,14 +263,16 @@ print(json.dumps([session for session in json.loads(done.stdout or b"[]") if our
 '''
 
 
-def render_shim(path, real, allowed, run_root, home, token_file=None, real_dir=None, witness=None, closed=None):
+def render_shim(path, real, allowed, run_root, home, token_file=None, real_dir=None, witness=None, closed=None,
+                sockets=None):
     """Writes the shim to `path`: it runs `real` (a claude program) for a run whose files are
     under `run_root` and whose home is `home`, once the file `witness` and the names in `closed` are
     refused to it."""
     write_text(path, SHIM.format(real=real, allowed=allowed, run_root=os.path.realpath(run_root),
                                  real_dir=real_dir or CLAUDE_DIR,
                                  token_file=token_file or TOKEN_FILE, home=home,
-                                 witness=witness or WITNESS, closed=[REAL_HOME] if closed is None else closed))
+                                 witness=witness or WITNESS, closed=[REAL_HOME] if closed is None else closed,
+                                 sockets=sockets or SOCKETS))
     os.chmod(path, 0o755)
 
 
@@ -420,10 +439,18 @@ class Addresses:
     """volee calls a session at the fixed address `/tmp/cc-socks/<pid>.sock`, and the sockets of the
     run are in a folder of its own. While a session of the run lasts, its socket has that address
     too, with the mode the fence knows ours by (`fence.Protected.marked`): those of the person, 0600,
-    stay closed, and the names in there cannot be listed."""
+    stay closed, and the names in there cannot be listed.
 
-    def __init__(self, folder):
+    An address may be somebody's already: a session that ended without removing its socket left a
+    file of that name, and the number of its process is now one of ours. That file is the person's:
+    nothing is done to it, the socket of the run gets no address, and `taken(name, address)` is
+    told once."""
+
+    def __init__(self, folder, addresses=SOCKETS, taken=None):
         self.folder = folder
+        self.addresses = addresses
+        self.taken = {}
+        self.told = taken
         self.made = {}
         self.over = threading.Event()
         self.thread = threading.Thread(target=self._keep, daemon=True)
@@ -438,7 +465,7 @@ class Addresses:
             for name in set(self.made) - there:
                 self._remove(name)
             for name in there:
-                own, address = os.path.join(self.folder, name), os.path.join(SOCKETS, name)
+                own, address = os.path.join(self.folder, name), os.path.join(self.addresses, name)
                 try:
                     if name in self.made:
                         now = os.stat(own)
@@ -449,14 +476,29 @@ class Addresses:
                         continue
                     if os.stat(own).st_mode & 0o777 != 0o600:
                         continue  # Claude Code is still making it.
+                    if self._somebodys(name, own, address):
+                        continue
                     os.chmod(own, 0o700)
                     os.link(own, address)
                     self.made[name] = os.stat(address).st_ino
                 except OSError:  # Gone already, or somebody's address.
                     continue
 
+    def _somebodys(self, name, own, address):
+        """Whether the address of our socket `own` is a file that is not ours. Said once."""
+        try:
+            if os.lstat(address).st_ino == os.stat(own).st_ino:
+                return False
+        except OSError:
+            return False  # No file there: the address is free.
+        if name not in self.taken:
+            self.taken[name] = address
+            if self.told:
+                self.told(name, address)
+        return True
+
     def _remove(self, name):
-        address, made = os.path.join(SOCKETS, name), self.made.pop(name)
+        address, made = os.path.join(self.addresses, name), self.made.pop(name)
         try:
             if os.stat(address).st_ino == made:
                 os.remove(address)
@@ -995,6 +1037,7 @@ class Journey:
         self.prefix = "vj-" + self.id
         self.workdir = os.path.realpath(tempfile.mkdtemp(prefix="vj-", dir="/tmp"))
         self.results = []
+        self.clock = []  # When each check was made: see `waits`.
         self.first_failure_shown = False
         self.agents = []
         self.panes = []  # The Rex ones; tmux is asked for its windows.
@@ -1014,7 +1057,9 @@ class Journey:
         self.person["PATH"] = real_tools(self.person.get("PATH", os.defpath))
         for name in ("tmp", "claude"):  # The second is for Claude Code: see the shim.
             os.makedirs(os.path.join(self.workdir, name), mode=0o700)
-        self.addresses = Addresses(os.path.join(self.workdir, "claude", "cc-socks"))
+        # The addresses of sessions of the run that were somebody's: see `verdict`.
+        self.taken = []
+        self.addresses = Addresses(os.path.join(self.workdir, "claude", "cc-socks"), taken=self.address_taken)
         self.binary = os.path.abspath(binary)
         self.port = free_port()
         self.config_dir = os.path.join(self.workdir, "config")
@@ -1213,9 +1258,18 @@ class Journey:
     def say(self, text):
         print(text, flush=True)
 
+    def address_taken(self, name, address):
+        """A session of the run that the harness did not start itself has a process number whose
+        address is somebody's: it cannot be started again from here."""
+        self.taken.append(address)
+        self.say("{}{} is the socket of a session that ended, not of this run, and a session of this run "
+                 "has the process {}: what volee writes to it by its socket cannot arrive. Nothing was "
+                 "done to that file.".format(TAKEN, address, name[:-len(".sock")]))
+
     def check(self, what, passed, seen=""):
         """Records one check and says how it went. Returns whether it passed."""
         self.results.append((what, bool(passed)))
+        self.clock.append((time.time(), what))
         self.say(("PASS " if passed else "FAIL ") + what + (": " + str(seen) if seen else ""))
         if not passed and not self.first_failure_shown:
             self.first_failure_shown = True
@@ -1460,8 +1514,24 @@ class Journey:
         command += list(extra)
         if prompt:
             command += ["--", prompt]
-        pane = self.window(command, name=label)
-        agent = Agent(self, name, session_id, pane)
+        # The session has the number of the process that starts it. When that number is the name
+        # of a socket somebody left, the shim starts nothing and says so: another try, another number.
+        for attempt in range(1, TAKEN_TRIES + 1):
+            said = os.path.join(self.workdir, "taken", "{}-{}".format(session_id, attempt))
+            os.makedirs(os.path.dirname(said), exist_ok=True)
+            pane = self.window(["env", "{}={}".format(TAKEN_VARIABLE, said)] + command, name=label)
+            agent = Agent(self, name, session_id, pane)
+            self.wait(lambda: os.path.exists(said) or agent.listed(), 60, 1)
+            if not os.path.exists(said):
+                break
+            self.say("{}{} is the socket of a session that ended, not of this run, and the process that "
+                     "started {} had its number: no session was started (try {} of {}). Nothing was done "
+                     "to that file.".format(TAKEN, read_text(said), name, attempt, TAKEN_TRIES))
+            # A server whose only window ended is gone.
+            self.tmux_started = self.tmux_started and self.tmux("has-session", "-t", "j").returncode == 0
+        else:
+            raise AddressTaken("{} was started {} times, each time by a process whose address in {} is "
+                               "somebody's".format(name, TAKEN_TRIES, SOCKETS))
         self.agents.append(agent)
         if not self.wait(agent.listed, 60, 1):
             pane.show("the session that did not start")
@@ -1688,17 +1758,48 @@ def as_the_person():
     os.close(master)
 
 
-def verdict(name, results, seconds, stopped=None):
+class AddressTaken(SystemExit):
+    """A session the harness starts could not have an address of its own: see `Journey.agent`."""
+
+
+# What a line of a run begins with when it says how long the journey waited before a check.
+WAITED = "waited: "
+
+
+def waits(clock, started, ended, most=8, least=5):
+    """Where the time of a journey went, from when each of its checks was made (`clock`): the
+    longest waits before a check, as lines. A check that follows another at once waited for nothing;
+    one that comes 90 s later is where to look. Nothing is judged."""
+    gaps, last = [], started
+    for at, what in clock:
+        gaps.append((at - last, what))
+        last = at
+    long = sorted((gap for gap in gaps if gap[0] >= least), reverse=True)[:most]
+    lines = ["{}{:.0f} s before: {}".format(WAITED, seconds, what[:110]) for seconds, what in long]
+    if lines:
+        lines.append("{}these {} are {:.0f} s of {:.0f}".format(
+            WAITED, len(long), sum(seconds for seconds, _ in long), ended - started))
+    return lines
+
+
+def verdict(name, results, seconds, stopped=None, taken=()):
     """What a run says at its end, and its exit status. `stopped` is why it could not go on: the
-    checks of its cleaning passed, and they prove nothing of volee, so they are not counted."""
+    checks of its cleaning passed, and they prove nothing of volee, so they are not counted.
+    `taken` are the addresses of its sessions that were somebody's (`Addresses`): a run that is
+    green proved all it had to, and one that is not was NOT PLAYED, neither red nor green, for what
+    volee wrote to such a session could not arrive. It is to play again."""
     failed = [what for what, passed in results if not passed]
-    if stopped is not None:
+    not_played = isinstance(stopped, AddressTaken) or bool(taken and (failed or stopped is not None))
+    if not_played:
+        lines = ["{}: NOT PLAYED, {}{}".format(name, TAKEN, stopped if isinstance(stopped, AddressTaken)
+                                               else ", ".join(taken))]
+    elif stopped is not None:
         lines = ["{}: NOT RUN to its end, nothing is proven: {}".format(name, stopped)]
     else:
         lines = ["{}: {}/{} checks passed in {:.0f} s".format(
             name, len(results) - len(failed), len(results), seconds)]
     return (lines + ["failed: " + what for what in failed],
-            1 if failed or not results or stopped is not None else 0)
+            NOT_PLAYED if not_played else 1 if failed or not results or stopped is not None else 0)
 
 
 def play(journey, run, sandbox=None, keep=False):
@@ -1762,7 +1863,7 @@ def main(name, run, sandbox=None, description=None, rex=False, lists_tmp=False):
         # Nothing is built inside: neither the sources nor cargo can be read. The last word wins.
         binary = os.path.abspath(args.volee) if args.volee else build()
         PROTECTED.readable.append(os.path.realpath(binary))
-        fence.witness(TOKEN_DIR)
+        fence.witness(WITNESS)
         os.environ[DOORS] = os.pathsep.join(doors())
         sys.stdout.flush()
         # From a folder that is open: Python does not start in one it cannot read.
@@ -1790,8 +1891,8 @@ def main(name, run, sandbox=None, description=None, rex=False, lists_tmp=False):
                       GIT_CONFIG_GLOBAL=os.path.join(journey.home, ".gitconfig"))
     started = time.time()
     stopped = play(journey, run, sandbox, args.keep)
-    lines, status = verdict(name, journey.results, time.time() - started, stopped)
-    for line in lines:
+    lines, status = verdict(name, journey.results, time.time() - started, stopped, journey.taken)
+    for line in waits(journey.clock, started, time.time()) + lines:
         journey.say(line)
     sys.exit(status)
 

@@ -60,7 +60,8 @@ ALONE = {
 }
 
 Job = collections.namedtuple("Job", "name turn")
-Played = collections.namedtuple("Played", "job passed seconds lane log")
+# `taken`: it was not played, the address of one of its sessions being somebody's (`J.NOT_PLAYED`).
+Played = collections.namedtuple("Played", "job passed seconds lane log taken", defaults=(False,))
 
 
 def durations():
@@ -143,8 +144,9 @@ class Lanes:
                 status = child.wait()
             seconds = time.time() - started
             self.say("  {}   {:<26} {}, {:.0f} s".format(
-                "PASS" if status == 0 else "FAIL", job.name, where, seconds), flush=True)
-            return Played(job, status == 0, seconds, lane, log)
+                "PASS" if status == 0 else "NOT PLAYED" if status == J.NOT_PLAYED else "FAIL",
+                job.name, where, seconds), flush=True)
+            return Played(job, status == 0, seconds, lane, log, status == J.NOT_PLAYED)
         finally:
             with self.lock:
                 self.children.pop(job, None)
@@ -217,7 +219,9 @@ class Lanes:
             self._wait(threads)
             played = list(self.played)
             played += self._alone(last)
-            again = self._alone([one.job for one in played if one.lane and not one.passed], again=True)
+            # Red in its lane, or not played anywhere for an address that was somebody's: once more.
+            again = self._alone([one.job for one in played if not one.passed and (one.lane or one.taken)],
+                                again=True)
             second = {one.job: one for one in again}
             return [(one, second.get(one.job)) for one in played]
         finally:
@@ -228,23 +232,30 @@ class Lanes:
 
 def summary(jobs, results, stopped, times=None):
     """The lines of the end, and whether everything passed. The last ones are those to act on."""
-    lines, passed, seen, sensitive, account = [], not stopped, set(), [], []
+    lines, passed, seen, sensitive, account, taken = [], not stopped, set(), [], [], []
     for one, again in results:
         seen.add(one.job)
         good = one.passed or bool(again and again.passed)
         passed = passed and good
         where = "lane {}".format(one.lane) if one.lane else "alone"
-        line = "{} {} (run {}, {:.0f} s, {})".format("PASS" if good else "FAIL", one.job.name,
-                                                     one.job.turn, one.seconds, where)
-        if again and again.passed:
+        # Neither red nor green: no play of it went to its end with addresses of its own.
+        never = not good and (again or one).taken
+        line = "{} {} (run {}, {:.0f} s, {})".format("PASS" if good else "NOT PLAYED" if never else "FAIL",
+                                                     one.job.name, one.job.turn, one.seconds, where)
+        if one.taken or (again and again.taken):
+            taken.append(one.job.name)
+        if again and again.passed and not one.taken:
             sensitive.append(one.job.name)
         for log in (one.log, again and again.log):
             told = [text for text in (J.read_text(log) or "").splitlines() if J.ACCOUNT in text] if log else []
             if told:
                 account.append("{} ({}): {}".format(one.job.name, len(told), told[0].strip()))
         if again:
-            line += (": sensitive to lanes, it failed in its lane and passed alone in {:.0f} s"
-                     if again.passed else ": failed again alone, in {:.0f} s").format(again.seconds)
+            line += (": it was not played, an address being taken, and it passed alone in {:.0f} s"
+                     if again.passed and one.taken
+                     else ": sensitive to lanes, it failed in its lane and passed alone in {:.0f} s" if again.passed
+                     else ": an address was taken again alone, after {:.0f} s" if again.taken
+                     else ": failed again alone, in {:.0f} s").format(again.seconds)
         lines.append(line)
         lines += ["     " + log for log in ([one.log] if not one.passed else [])
                   + ([again.log] if again else []) if log]
@@ -257,6 +268,9 @@ def summary(jobs, results, stopped, times=None):
     if account:
         lines += ["errors of the test account, in {} journeys:".format(len(account))]
         lines += ["     " + what for what in account]
+    if taken:
+        lines.append("{} met an address that was somebody's ({}): see `{}` in their output".format(
+            len(taken), ", ".join(taken), J.TAKEN.strip()))
     if sensitive:
         lines.append("{} sensitive to lanes: read their output before you release ({})".format(
             len(sensitive), ", ".join(sensitive)))

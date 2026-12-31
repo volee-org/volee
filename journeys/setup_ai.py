@@ -135,36 +135,35 @@ def run(j):
                      if " propose" in c["input"].get("command", "") and c["result"]
                      and not c["error"]), None)
 
-    told = []
+    told = []  # When the person said what they want.
+
+    def say(words):
+        told.append(time.time())
+        window.type(words.format(sandbox))
+        window.keys("Enter")
 
     def answer():
         """What a person does: picks the first (recommended) choice of a question the
-        session asks, or says once which repository matters."""
+        session asks, or says which repository matters, and says it again to a session that
+        was sent away and rests without a proposal: it would never ask again by itself."""
         screen = window.screen()
-        if "Do you want to proceed" in screen and not told:
+        if "Do you want to proceed" in screen and len(told) < 4:
             # It wants to look at a folder of the machine, outside the sandbox: a person who
             # only means the sandbox says no, and says where to look.
             window.keys("Escape")
-            told.append(1)
-            window.type("Do not look anywhere else. Only the repository {} matters. One task "
-                        "at a time, no automatic review. Ask nothing more: propose only the "
-                        "project with volee propose, then stop.".format(sandbox))
-            window.keys("Enter")
+            say("Do not look anywhere else. Only the repository {} matters. One task "
+                "at a time, no automatic review. Ask nothing more: propose only the "
+                "project with volee propose, then stop.")
         elif "space to toggle" in screen or ("esc to cancel" in screen and "enter to select" not in screen):
             # A multiple choice, or any other question the session asks: a person who has
             # nothing to tick sends it away, and the session goes on.
             window.keys("Escape")
         elif "enter to select" in screen:
-            if "beta" not in screen and "Dépôt" not in screen and "epositor" not in screen:
-                window.keys("Enter")
-            else:
-                window.keys("Enter")
-        elif agent.resting() and not told:
-            told.append(1)
-            window.type("Only the repository {} matters. One task at a time, no automatic "
-                        "review. Ask nothing more: hand over only that project with volee propose, then "
-                        "stop.".format(sandbox))
             window.keys("Enter")
+        elif agent.resting() and (not told or (len(told) < 4 and time.time() - told[-1] > 20)):
+            say("Only the repository {} matters. One task at a time, no automatic "
+                "review. Ask nothing more: hand over only that project with volee propose, then "
+                "stop.")
         return proposal()
     j.require("it waits for the person or asks", j.wait(
         lambda: "enter to select" in window.screen() or "Do you want to proceed" in window.screen()

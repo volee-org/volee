@@ -23,6 +23,14 @@ import common as C
 import journey as J
 from common import listed, state
 
+# How the report on a worker whose turn ended begins, after its name: the one line volee keeps of
+# it, and the words the coordinator reads after `The worker "..." of the mission "..." `. A model
+# that ends on words volee reads as a wait, or as a question to the one above, ended its turn too.
+ENDED = {"ended its turn": "ended its turn",
+         "waits for the person, in words": "waits for the person, in words:",
+         "says that it waits for the person": "says that it waits for the person:",
+         "asks you something": "asks you, in words:"}
+
 REPORT = "From volee, a report"
 
 
@@ -194,7 +202,7 @@ def run(j):
 
     def told_and_rested():
         report = report_of(j, mission)
-        return (report.get("summary") == asker.name + " ended its turn"
+        return (report.get("summary") in [asker.name + " " + how for how in ENDED]
                 and report.get("waiting") == 0 and report.get("state") == "delivered"
                 and state(listed(j).get(mission)) in ("idle", "done"))
     j.check("the coordinator hears that the asker ended, and rests",
@@ -210,13 +218,13 @@ def run(j):
 
     def ended(name):
         """How many times the coordinator was told that `name` ended its turn."""
-        said = 'The worker "{}" of the mission "{}" ended its turn'.format(name, mission)
-        said = json.dumps(said)[1:-1]
+        who = 'The worker "{}" of the mission "{}" '.format(name, mission)
         # In a turn that wakes it or in the answer of a hook, and nowhere else: Claude
         # Code also writes the requests it sends, with their history.
         told = [e for e in coordinator.transcript() if e.get("type") == "user"
                 or (e.get("attachment") or {}).get("type") == "hook_additional_context"]
-        return sum(json.dumps(e, ensure_ascii=False).count(said) for e in told)
+        return sum(json.dumps(e, ensure_ascii=False).count(json.dumps(who + how)[1:-1])
+                   for e in told for how in ENDED.values())
 
     def turns_ended(name):
         """How many turns of `name` ended, as its hooks told the daemon."""
