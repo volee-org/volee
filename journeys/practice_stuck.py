@@ -21,6 +21,12 @@ import common as C
 import journey as J
 from common import launch, listed, new_worker, state
 
+# The words of `volee ls` for an agent that ended its turn and rests. Claude Code may call the
+# turn of an agent that said it is stuck `failed`, with no error of the account: it ended on what
+# it tried twice. That word is Claude Code's own, passed through; an agent that works has none
+# of the three.
+RESTS = ("idle", "done", "failed")
+
 TRIED = "Tried to round the total twice."
 SAW = "Saw the tax still off by one cent."
 
@@ -71,7 +77,7 @@ def run(j):
             said and "noted as stuck, not done" in str(said[-1]["result"]), said)
     j.check("its lines are kept with the action", SAW in shown(), shown())
     j.require("the agent rests", j.wait(
-        lambda: state(listed(j).get(name)) in ("idle", "done"), 240, 2),
+        lambda: state(listed(j).get(name)) in RESTS, 240, 2),
         state(listed(j).get(name)))
 
     # ---- where an action is shown ------------------------------------------------------------
@@ -80,6 +86,9 @@ def run(j):
     j.check("and neither finished there nor in the count at the top",
             row and "finished" not in row[0] and "1 finished" not in ui.screen().splitlines()[0],
             ui.screen()[:700])
+    j.check("nor failed, whatever Claude Code calls the turn it ended on",
+            row and "failed" not in row[0],
+            ("volee ls says " + state(listed(j).get(name)), row or ui.screen()[:700]))
     ui.show("the stuck mission in the Tree")
     j.require("the mission is selected", C.find(ui, name), ui.screen())
     ui.keys("Escape")
@@ -197,7 +206,7 @@ def run(j):
         30, 1), journal())
     j.say("Journal, the second mission: {}".format(journal()))
     j.require("the second agent rests", j.wait(
-        lambda: state(listed(j).get(other_name)) in ("idle", "done"), 240, 2),
+        lambda: state(listed(j).get(other_name)) in RESTS, 240, 2),
         state(listed(j).get(other_name)))
     j.still(lambda: ours() != before, quiet=30, timeout=35)
     j.check("no advice is said for it, at its rest",
