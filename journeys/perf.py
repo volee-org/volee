@@ -22,7 +22,9 @@ while their commits make volee read git.
 
 `--count` judges nothing and needs no quiet machine: under the same load, it says how many times a
 second each daemon starts each kind of program (`git`, `ps`, `claude`), by its arguments. When the
-programs the daemon runs cost more, it says which call was added.
+programs the daemon runs cost more, it says which call was added. `--rest N` makes it count N
+seconds of rest, not eight: what a daemon starts as its agents come to rest falls in the first
+seconds, and a short window says little of a rate.
 
 `--hours` judges the memory of the daemon only: over the second half of its samples, the line of
 least squares rises by `MEMORY_RISE_MOST` MB for a thousand events at most (`rises`). A memory that
@@ -235,7 +237,7 @@ def shown(bench, wanted=2):
     raise RuntimeError("no agent shows what it does:\n" + bench.screen())
 
 
-def load(binary, count, scene, work, calls=None):
+def load(binary, count, scene, work, calls=None, rest_for=REST):
     """Everything measured on `binary` with `count` agents, by the names of `MEASURES`. With
     `calls`, a dictionary, the programs its daemon started are counted too and left there:
     `{"rest": {kind: times a second}, "work": ...}`.
@@ -253,7 +255,7 @@ def load(binary, count, scene, work, calls=None):
         scene.opens(bench)
         time.sleep(1)
         window, began = Window(bench), time.time()
-        time.sleep(REST)
+        time.sleep(rest_for)
         rest = window.end()
         if calls is not None:
             calls["rest"] = by_second(bench, began)
@@ -339,13 +341,14 @@ def by_second(bench, began):
     return {kind: times / (now - began) for kind, times in bench.called(began, now).items()}
 
 
-def count(binaries, sizes, scene, work, say=print):
-    """`{size: (calls before, calls of this one)}`: one load of each, which judges nothing."""
+def count(binaries, sizes, scene, work, say=print, rest=REST):
+    """`{size: (calls before, calls of this one)}`: one load of each, which judges nothing. `rest`
+    is how many seconds of rest are counted."""
     counted = {}
     for size in sizes:
         counted[size] = ({}, {})
         for side, binary in enumerate(binaries):
-            load(binary, size, scene, work, counted[size][side])
+            load(binary, size, scene, work, counted[size][side], rest)
             say("  {:>3} agents, {}: counted".format(size, ("before", "this one")[side]))
     return counted
 
@@ -707,6 +710,9 @@ def main():
                         help="only how late --volee shows a state")
     parser.add_argument("--count", action="store_true",
                         help="only which programs each daemon starts, by their arguments")
+    parser.add_argument("--rest", type=int, default=REST, metavar="SECONDS",
+                        help="with --count: count that many seconds of rest (default {})".format(
+                            REST))
     parser.add_argument("--agents", type=int, action="append", metavar="N",
                         help="one size only (repeatable; default 4, 16 and 40)")
     parser.add_argument("--scene", choices=sorted(SCENES), default="tree")
@@ -735,7 +741,8 @@ def main():
         print("before: {}, this one: {}".format(*map(version, binaries)), flush=True)
         if args.count:
             with perfkit.Work() as work:
-                counted = count(binaries, args.agents or SIZES, SCENES[args.scene], work, say)
+                counted = count(binaries, args.agents or SIZES, SCENES[args.scene], work, say,
+                                args.rest)
             print("\n".join(count_table(counted)))
             return 0
         with perfkit.Work() as work:
