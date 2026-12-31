@@ -58,9 +58,9 @@ async fn a_renamed_lead_keeps_all_it_has() {
     // The person does.
     let said = rename(&world, "boss", "billing").await;
     assert!(said.ok, "{said:?}");
-    assert!(
-        said.message.starts_with("renamed from boss to billing"),
-        "{said:?}"
+    assert_eq!(
+        said.message,
+        "renamed from boss to billing: boss still finds it, as every name it had"
     );
     let lead = lead_called(&world, "boss", "billing").await;
     assert_eq!(lead.name.as_deref(), Some("boss"), "its first name stays");

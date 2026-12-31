@@ -224,10 +224,9 @@ pub(crate) async fn rename(
     }
     crate::ui::launches_changed(shared);
     shown_as(shared, &session, &wanted).await;
+    // Short: an interface says it on one line. Its session keeps its own name.
     let stays = match launched.filter(|launched| *launched != wanted) {
-        Some(launched) => format!(
-            ". Its session keeps the name {launched}, which still means it, as every name it had"
-        ),
+        Some(launched) => format!(": {launched} still finds it, as every name it had"),
         None => String::new(),
     };
     Ok(Answer {
