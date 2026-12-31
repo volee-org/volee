@@ -167,6 +167,25 @@ agents:
 
 Each case has its test, and each fails before the change.
 
+#### A first step, in 0.33.0
+
+The count was made (`python3 journeys/perf.py --before <0.31.0> --volee <0.32.0> --count`, which
+writes one line for each program a daemon starts): with 40 agents at work, `git status` was run
+26 times a second by 0.31.0 and 58 times by 0.32.0, and it was nearly all of what the daemon
+starts. Each reading asked every folder once in both; 0.32.0 reads git beside the listing, so
+each listing got its reading, every 0.7 s where 0.31.0 made one every 1.25 s.
+
+So the reading that follows a listing no longer asks a folder that answered less than two
+seconds ago, while nothing shows that it moved: no listing shows one of its agents moving or
+coming to rest since, and git keeps nothing new of it (its `HEAD` and the log of it, its index,
+the refs of its base: read without a process, as the full facts already are). A commit, a
+checkout, a file added and a merge into the base are seen at once as before; a file that is
+edited and not added shows two seconds later at most.
+
+This holds nothing for an act, nor for whoever asks for the agents now: both have every folder
+asked, and an act still rests on an answer asked after it (11). Only the readings the daemon
+makes by itself hold an answer. The folders of the others every five seconds is still not done.
+
 ## Consequences
 
 - A merge that is held says why, and goes by itself once the reason is gone.

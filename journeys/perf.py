@@ -4,6 +4,7 @@
     python3 journeys/perf.py --before old --volee new --save 1.2.3   # and keep what was measured
     python3 journeys/perf.py --volee path --spread                   # one binary against itself
     python3 journeys/perf.py --volee path --hours 0.5                # a week of work in half an hour
+    python3 journeys/perf.py --before old --volee new --count        # which programs each daemon starts
 
 It calls no model and needs no account: the agents do not exist (see `fakeclaude.py`). Before each
 version (RELEASING.md), never in CI.
@@ -18,6 +19,10 @@ size: provisional. What looks worse is measured once more before it is said.
 Then it says how late a state is shown (`--late`: only that). This one alone is judged there, on
 time: each change of a few agents among 12, then 40, reaches the interface within `LATE` seconds,
 while their commits make volee read git.
+
+`--count` judges nothing and needs no quiet machine: under the same load, it says how many times a
+second each daemon starts each kind of program (`git`, `ps`, `claude`), by its arguments. When the
+programs the daemon runs cost more, it says which call was added.
 
 Exit status: 0 not worse, 1 worse, 2 the machine was too busy to conclude, 3 it did not run to its
 end.
@@ -226,24 +231,28 @@ def shown(bench, wanted=2):
     raise RuntimeError("no agent shows what it does:\n" + bench.screen())
 
 
-def load(binary, count, scene, work):
-    """Everything measured on `binary` with `count` agents, by the names of `MEASURES`.
+def load(binary, count, scene, work, calls=None):
+    """Everything measured on `binary` with `count` agents, by the names of `MEASURES`. With
+    `calls`, a dictionary, the programs its daemon started are counted too and left there:
+    `{"rest": {kind: times a second}, "work": ...}`.
 
     The work is the same for any binary: every agent does it, on the scene as it was opened, and
     nothing in it depends on what a binary shows. The time from a hook to the screen is taken
     after, with what volee knows of an agent open, which shows its last command in any version:
     what that sends and opens is in no other measure."""
     rng, found = random.Random(count), {}
-    with perfkit.Bench(binary, work) as bench:
+    with perfkit.Bench(binary, work, counted=calls is not None) as bench:
         bench.start_daemon()
         bench.people(count)
         bench.start_interface()
         ready(bench)
         scene.opens(bench)
         time.sleep(1)
-        window = Window(bench)
+        window, began = Window(bench), time.time()
         time.sleep(REST)
         rest = window.end()
+        if calls is not None:
+            calls["rest"] = by_second(bench, began)
 
         working(bench, bench.agents)
         planned = work_plan(bench, bench.agents, WORK, rng)
@@ -258,6 +267,8 @@ def load(binary, count, scene, work):
         playing.join()
         drawn = drawings.end() / (time.time() - began)
         worked = window.end()
+        if calls is not None:
+            calls["work"] = by_second(bench, began)
         if len(waits) != len(planned):
             raise RuntimeError("{} hooks of {} were answered".format(len(waits), len(planned)))
 
@@ -314,6 +325,57 @@ def load(binary, count, scene, work):
         found[who + " memory end"] = statistics.median(looks[len(looks) // 2:])
         found[who + " memory slope"] = slope(window.memory[place])
     return found, max(rest["others"], worked["others"])
+
+
+# ---- which programs the daemon starts -----------------------------------------------------------
+
+def by_second(bench, began):
+    """`{kind: times a second}` of the programs the daemon started since `began`."""
+    now = time.time()
+    return {kind: times / (now - began) for kind, times in bench.called(began, now).items()}
+
+
+def count(binaries, sizes, scene, work, say=print):
+    """`{size: (calls before, calls of this one)}`: one load of each, which judges nothing."""
+    counted = {}
+    for size in sizes:
+        counted[size] = ({}, {})
+        for side, binary in enumerate(binaries):
+            load(binary, size, scene, work, counted[size][side])
+            say("  {:>3} agents, {}: counted".format(size, ("before", "this one")[side]))
+    return counted
+
+
+def program(kind):
+    return os.path.basename(kind.split(" ", 1)[0])
+
+
+def count_table(counted, wide=96):
+    """The calls of each size, at work then at rest: each kind and each program, a second, the
+    kinds that this one starts the most more than before first."""
+    lines = []
+    for size, sides in counted.items():
+        for when in ("work", "rest"):
+            before, after = (side.get(when, {}) for side in sides)
+            lines += ["", "{} agents, at {}: programs the daemon starts, a second".format(
+                size, when), "{:<{}}{:>9}{:>9}{:>9}".format("", wide, "before", "this one",
+                                                            "more")]
+            kinds = sorted(set(before) | set(after),
+                           key=lambda kind: (before.get(kind, 0) - after.get(kind, 0), kind))
+            totals = collections.defaultdict(lambda: [0.0, 0.0])
+            for kind in kinds:
+                was, now = before.get(kind, 0.0), after.get(kind, 0.0)
+                totals[program(kind)][0] += was
+                totals[program(kind)][1] += now
+                lines.append("{:<{}}{:>9.2f}{:>9.2f}{:>+9.2f}".format(
+                    kind if len(kind) <= wide else kind[:wide - 3] + "...", wide, was, now,
+                    now - was))
+            totals["every program"] = [sum(before.values()), sum(after.values())]
+            for name, (was, now) in totals.items():
+                lines.append("{:<{}}{:>9.2f}{:>9.2f}{:>+9.2f}".format(
+                    "all of " + name if name != "every program" else name, wide, was, now,
+                    now - was))
+    return lines
 
 
 # ---- how late a state is shown ------------------------------------------------------------------
@@ -615,6 +677,8 @@ def main():
                         help="compare --volee with itself: how far two runs are from each other")
     parser.add_argument("--late", action="store_true",
                         help="only how late --volee shows a state")
+    parser.add_argument("--count", action="store_true",
+                        help="only which programs each daemon starts, by their arguments")
     parser.add_argument("--agents", type=int, action="append", metavar="N",
                         help="one size only (repeatable; default 4, 16 and 40)")
     parser.add_argument("--scene", choices=sorted(SCENES), default="tree")
@@ -641,6 +705,11 @@ def main():
             return 1 if is_late(after, say) else 0
         binaries = (after if args.spread else os.path.abspath(args.before), after)
         print("before: {}, this one: {}".format(*map(version, binaries)), flush=True)
+        if args.count:
+            with perfkit.Work() as work:
+                counted = count(binaries, args.agents or SIZES, SCENES[args.scene], work, say)
+            print("\n".join(count_table(counted)))
+            return 0
         with perfkit.Work() as work:
             runs, worse = compare(binaries, args.agents or SIZES, SCENES[args.scene], work,
                                   say=say)

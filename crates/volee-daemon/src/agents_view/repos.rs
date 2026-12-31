@@ -19,6 +19,14 @@
 //!   its folder read at once.
 //! - An act waits for one answer asked after it ([`Call`]), not for a moment when git does
 //!   nothing: its questions are asked next, whatever the run or the rest of the repository.
+//! - What was just answered is not asked again. While agents work, their hooks bring a
+//!   listing more than once a second, and nothing a listing shows changed in most folders:
+//!   a folder that answered less than [`FRESH`] ago is asked again only when one of those
+//!   it is asked for moved in a listing since, came to rest, when what git keeps of it
+//!   moved (a commit, a checkout, its index, its base: read without a process), or when
+//!   somebody acts there. So only a file that is edited and not added shows later.
+//!   Counted in 0.32.0 with 40 agents at work: one `git status` for each folder at each
+//!   listing was 58 commands a second, twice what 0.31.0 ran.
 
 use std::collections::{HashMap, HashSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -40,6 +48,11 @@ const AT_ONCE: usize = 4;
 
 /// How long a question keeps the place of its repository.
 const GIVES_UP: Duration = Duration::from_secs(2);
+
+/// How long the answer of a folder holds while nobody it is asked for moved and git keeps
+/// nothing new of it: what an agent at work edits, and does not commit, shows that much
+/// later at most.
+const FRESH: Duration = Duration::from_secs(2);
 
 /// How long a silent repository is left alone, the first time and at most.
 const FIRST_RETRY: Duration = Duration::from_secs(5);
@@ -70,6 +83,9 @@ struct For {
     sessions: Vec<String>,
     /// The listing the last of them came to rest in, 0 when none did.
     rested: u64,
+    /// The listing the last of them moved in, 0 when none is known to have. `None` when
+    /// the reading does not say: the question is asked at each listing.
+    moved: Option<u64>,
 }
 
 type Asks = Vec<(Question, For)>;
@@ -98,6 +114,16 @@ impl Wanted {
             let its = whom.sessions.iter();
             let its = its.filter_map(|session| sessions.get(session.as_str()));
             whom.rested = its.copied().max().unwrap_or_default();
+        }
+    }
+
+    /// Notes the listing in which each of these sessions last moved: a folder nobody moved
+    /// in since its answer is not asked again at once ([`FRESH`]).
+    pub(super) fn moved(&mut self, sessions: &HashMap<String, u64>) {
+        for (_, whom) in self.0.values_mut().flatten() {
+            let its = whom.sessions.iter();
+            let its = its.filter_map(|session| sessions.get(session));
+            whom.moved = Some(its.copied().max().unwrap_or_default());
         }
     }
 
@@ -358,14 +384,43 @@ impl Repo {
         })
     }
 
-    /// Whether `question` is to be asked after the listing `count`.
-    fn is_due(&self, question: &Question, count: u64, now: Instant) -> bool {
+    /// Whether `question` is to be asked after the listing `count`, for `whom`. `fresh`
+    /// is how long an answer holds while none of them moved.
+    fn is_due(
+        &self,
+        (question, whom): &(Question, For),
+        count: u64,
+        now: Instant,
+        fresh: Duration,
+    ) -> bool {
         let Some(answer) = self.answers.get(question) else {
             return true;
         };
         let rest = self.rests.filter(|rest| rest.until > now);
         let rests = rest.is_some_and(|rest| answer.asked >= rest.since);
-        self.urged.contains(question) || answer.of < count && !rests
+        // git answered a moment ago, and neither a listing nor what git keeps of the
+        // folder shows a thing since.
+        let holds = answer.said.is_ok()
+            && whom.moved.is_some_and(|moved| moved <= answer.of)
+            && now.saturating_duration_since(answer.asked) < fresh
+            && self.is_still(question);
+        self.urged.contains(question) || answer.of < count && !rests && !holds
+    }
+
+    /// Whether nothing git keeps of the folder of `question` moved since its facts were
+    /// read ([`CachedFacts::still`]). In doubt it did: no facts are kept, or a run reads
+    /// there now.
+    fn is_still(&self, question: &Question) -> bool {
+        let Question::Work(folder) = question else {
+            return false;
+        };
+        let (Some(top), Ok(cache)) = (super::git_root(folder), self.cache.try_lock()) else {
+            return false;
+        };
+        cache
+            .facts
+            .get(folder)
+            .is_some_and(|facts| facts.still(&top))
     }
 
     /// Has the folder of whoever came to rest since it was read asked first.
@@ -416,6 +471,8 @@ pub(super) struct Repos {
     /// Counts the runs that ended after the reading that started them.
     late: watch::Sender<u64>,
     gives_up: Duration,
+    /// How long an answer holds while nobody it is asked for moved ([`FRESH`]).
+    fresh: Duration,
     /// What ends the commands that run when volee stops: these threads are nobody's.
     leash: Arc<Leash>,
     /// How many acts wait for a reading now.
@@ -438,6 +495,7 @@ impl Default for Repos {
             ended: Condvar::new(),
             late: watch::channel(0).0,
             gives_up: GIVES_UP,
+            fresh: FRESH,
             leash: Arc::default(),
             acts: AtomicUsize::new(0),
         }
@@ -760,7 +818,8 @@ impl Reading {
             }
             return None;
         }
-        asks.retain(|(question, _)| repo.is_due(question, self.count, now));
+        let fresh = self.repos.fresh;
+        asks.retain(|ask| repo.is_due(ask, self.count, now, fresh));
         asks.sort_by_key(|(question, _)| !repo.urged.contains(question));
         if let Some(run) = &mut repo.run {
             for ask in asks {
@@ -1057,6 +1116,19 @@ mod tests {
             Self::waiting(stopped, A_MOMENT)
         }
 
+        /// A bench where an answer holds for `fresh` while nobody moved. A reading waits
+        /// for git as long as it takes: no repository rests for having been slow, which
+        /// would hold its questions back too.
+        fn holding(fresh: Duration) -> Self {
+            let mut bench = Self::new(Duration::from_secs(60));
+            bench.repos = Arc::new(Repos {
+                gives_up: Duration::from_secs(60),
+                fresh,
+                ..Repos::default()
+            });
+            bench
+        }
+
         /// The same; a reading waits `gives_up` for each question.
         fn waiting(stopped: Duration, gives_up: Duration) -> Self {
             let dir = tempfile::tempdir().unwrap();
@@ -1164,12 +1236,37 @@ mod tests {
             count: u64,
             rested: &HashMap<&str, u64>,
         ) -> HashMap<Question, Answer> {
+            self.read_as(folders, count, rested, None)
+        }
+
+        /// The same, as the daemon reads: each session is known to have `moved` last in
+        /// that listing, or in none.
+        fn read_moved(
+            &self,
+            folders: &[PathBuf],
+            count: u64,
+            moved: &[(&str, u64)],
+        ) -> HashMap<Question, Answer> {
+            let moved = moved.iter().map(|(name, at)| ((*name).to_owned(), *at));
+            self.read_as(folders, count, &HashMap::new(), Some(&moved.collect()))
+        }
+
+        fn read_as(
+            &self,
+            folders: &[PathBuf],
+            count: u64,
+            rested: &HashMap<&str, u64>,
+            moved: Option<&HashMap<String, u64>>,
+        ) -> HashMap<Question, Answer> {
             let mut wanted = Wanted::default();
             for folder in folders {
                 let whose = folder.file_name().unwrap().to_str().unwrap();
                 wanted.add(Question::Work(folder.clone()), whose, false);
             }
             wanted.rested(rested);
+            if let Some(moved) = moved {
+                wanted.moved(moved);
+            }
             let bases = Arc::default();
             let found = self.repos.read(&self.sources, &bases, &wanted, count);
             self.repos.keep(&wanted);
@@ -1311,6 +1408,93 @@ mod tests {
         bench.let_go("cart");
         let found = bench.settle(&folders, &folders[1..], 5);
         assert_eq!(of(&found, &folders[1]), Some(Ok(5)));
+    }
+
+    /// Counted in 0.32.0: while agents work a listing comes more than once a second,
+    /// and each one had every folder asked again.
+    #[test]
+    fn what_was_just_answered_is_not_asked_again_while_nobody_moved_there() {
+        let bench = Bench::holding(Duration::from_secs(3600));
+        let shop = bench.repo("shop");
+        let folders = [shop.clone(), bench.worktree(&shop, "cart")];
+        let read = |count, rested: &[(&str, u64)], moved: &[(&str, u64)]| {
+            let rested: HashMap<&str, u64> = rested.iter().copied().collect();
+            let moved = moved.iter().map(|(name, at)| ((*name).to_owned(), *at));
+            let moved: HashMap<String, u64> = moved.collect();
+            let once = || bench.read_as(&folders, count, &rested, Some(&moved));
+            Bench::until("git answered", || {
+                once();
+                !bench.runs(&shop)
+            });
+            let found = once();
+            // The listing each answer was asked after.
+            (of(&found, &shop), of(&found, &folders[1]))
+        };
+        assert_eq!(read(1, &[], &[]), (Some(Ok(1)), Some(Ok(1))));
+        let asked = (bench.asked(&shop), bench.asked(&folders[1]));
+        // Other listings, in which neither did a thing: what git said is still given,
+        // and git is asked nothing.
+        assert_eq!(read(2, &[], &[]), (Some(Ok(1)), Some(Ok(1))));
+        let still = [("shop", 1), ("cart", 1)];
+        assert_eq!(read(3, &[], &still), (Some(Ok(1)), Some(Ok(1))));
+        assert_eq!((bench.asked(&shop), bench.asked(&folders[1])), asked);
+        // One of them moved in a listing since its answer: its folder is asked, alone.
+        let moved = [("shop", 1), ("cart", 4)];
+        assert_eq!(read(4, &[], &moved), (Some(Ok(1)), Some(Ok(4))));
+        // The other came to rest: asked at once, as ever.
+        let rests = [("shop", 5), ("cart", 4)];
+        assert_eq!(read(5, &[("shop", 5)], &rests), (Some(Ok(5)), Some(Ok(4))));
+        // A commit, with nobody moving in any listing: git keeps something new of that
+        // folder, which is asked at once. The other one still holds.
+        let commit = ["commit", "-q", "--allow-empty", "-m", "more"];
+        super::super::tests::git(&folders[1], &commit);
+        assert_eq!(read(6, &[], &rests), (Some(Ok(5)), Some(Ok(6))));
+    }
+
+    /// ADR 0083: an act rests on an answer asked after it. What holds an answer for the
+    /// listings holds nothing for an act.
+    #[test]
+    fn an_act_reads_again_what_was_just_answered() {
+        let bench = Bench::holding(Duration::from_secs(3600));
+        let shop = [bench.repo("shop")];
+        let still = [("shop", 1)];
+        Bench::until("git answered", || {
+            let found = bench.read_moved(&shop, 1, &still);
+            of(&found, &shop[0]) == Some(Ok(1))
+        });
+        let once = bench.asked(&shop[0]);
+        // The next listings ask nothing: the answer holds.
+        let found = bench.read_moved(&shop, 2, &still);
+        assert_eq!(of(&found, &shop[0]), Some(Ok(1)));
+        assert_eq!(bench.asked(&shop[0]), once);
+        // An act comes: git is asked again, and the act rests on that answer only.
+        let call = Call {
+            at: Instant::now(),
+            listed: 2,
+        };
+        let _acting = bench.repos.acting();
+        let mut said = HashMap::new();
+        Bench::until("the act has its answer", || {
+            if bench.repos.urge(&shop, call, &said) {
+                said = bench.read_moved(&shop, 2, &still);
+            }
+            bench.repos.is_settled(&shop, call, &said)
+        });
+        let answer = &said[&Question::Work(shop[0].clone())];
+        assert!(answer.asked >= call.at, "asked after the act came");
+        assert!(bench.asked(&shop[0]) > once, "git was asked again");
+    }
+
+    #[test]
+    fn an_answer_that_is_old_is_asked_again_though_nobody_moved() {
+        let bench = Bench::holding(Duration::ZERO);
+        let shop = [bench.repo("shop")];
+        for count in 1..4 {
+            Bench::until("git answered", || {
+                let found = bench.read_moved(&shop, count, &[("shop", 1)]);
+                of(&found, &shop[0]) == Some(Ok(count))
+            });
+        }
     }
 
     #[test]
@@ -1695,7 +1879,8 @@ mod tests {
                 moved: HashMap::from([("lead".to_owned(), 1)]),
                 ..Answers::default()
             };
-            let cards = super::super::read_cards(&listing, &sources, &mut memory, &bench.repos);
+            let cards =
+                super::super::read_cards(&listing, &sources, &mut memory, &bench.repos, false);
             let finished = cards.unwrap()[0].finished_work;
             let behind = memory.behind.contains("lead");
             assert_eq!(memory.still.contains("lead"), behind && finished);

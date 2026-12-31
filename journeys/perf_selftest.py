@@ -5,14 +5,28 @@ from unittest import mock
 
 import fakeclaude
 import perf
+import perfkit
 
 
-def compared(loads, budget=perf.BUDGET):
+# What every load was given: `compare` refuses turns that were not given the same.
+GIVEN = {"load hooks": 100, "load pictures": 4, "load bytes": 9000.0, "stored events": 120}
+
+
+def compared(loads, budget=perf.BUDGET, given=None):
     """`compare` on one size, with the memory each load of (before, this one) in turn gives."""
-    given = iter(loads)
-    with mock.patch.object(perf, "load", lambda *_: ({"daemon memory end": next(given)}, 0.0)):
+    memory, hooks = iter(loads), iter(given or [GIVEN["load hooks"]] * len(loads))
+    with mock.patch.object(perf, "load", lambda *_: (dict(
+            GIVEN, **{"daemon memory end": next(memory), "load hooks": next(hooks)}), 0.0)):
         runs, worse = perf.compare(("old", "new"), (4,), None, None, lambda _: None, budget)
     return len(runs[4]["daemon memory end"][0]), worse[4]
+
+
+def another_load():
+    try:
+        compared([30, 30, 31, 31], given=[100, 100, 100, 101])
+    except perf.NotTheSameLoad:
+        return True
+    return False
 
 
 def main():
@@ -29,8 +43,19 @@ def main():
          == (3, ["daemon memory end"])),
         ("and is not said when that turn denies it", compared([30, 50, 30, 50, 30, 29])
          == (3, [])),
+        ("two binaries that were not given the same work are not compared", another_load()),
         ("a random load is the same for both",
          fakeclaude.tool_call(random.Random(5), 1) == fakeclaude.tool_call(random.Random(5), 1)),
+        ("two calls that differ by the folder, the commit and a number are one kind",
+         perfkit.kind(["git", "-C", "/private/tmp/volee-perf-work-ab12/project3-of-3-1", "diff",
+                       "--numstat", "main...260050a8a9b53b9c00b3b170bdbd8ae5304e3195"])
+         == perfkit.kind(["git", "-C", "/tmp/volee-perf-work-zz/project11-of-3-0", "diff",
+                          "--numstat", "main...0c88c9389"])
+         == "git -C <folder> diff --numstat main...<commit>"),
+        ("the calls of each kind are added by program, the most added first",
+         perf.count_table({4: ({"work": {"git a": 1.0, "/bin/ps b": 2.0}},
+                               {"work": {"git a": 3.0, "/bin/ps b": 2.0}})})[3].split()
+         == ["git", "a", "1.00", "3.00", "+2.00"]),
     ]
     with mock.patch.object(perf, "load", lambda *_: ({}, 0.9)):
         try:

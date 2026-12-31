@@ -40,7 +40,11 @@ Each session is joined to two other sources
 
 A session outside a repository is never given a git command. For one inside,
 each reading runs one cheap `git status`; the full facts are read again when
-the branch, the commit, the index or the base moved, or after a minute.
+the branch, the commit, the index or the base moved, or after a minute. A
+reading the daemon makes by itself after a listing skips the folder that
+answered less than two seconds ago, while no listing shows its agent moving and
+git keeps nothing new of it; a reading somebody asks for, and an act, skip none
+([ADR 0083](../adr/0083-an-act-reads-again-before-it-acts.md)).
 
 A listing that fails or changes shape keeps the previous agents and says why.
 A directory git cannot read gives an agent without git facts.

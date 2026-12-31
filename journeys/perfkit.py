@@ -3,11 +3,13 @@
 `Bench` is one daemon in a home, a state directory, a socket and a hook port of its own, with the
 agents of `fakeclaude.py` in real git worktrees. No model is called and no account is read.
 """
+import collections
 import concurrent.futures
 import ctypes
 import http.client
 import json
 import os
+import re
 import shutil
 import signal
 import socket
@@ -84,6 +86,127 @@ def machine_seconds():
     return (sum(numbers) - numbers[3] - numbers[4]) / os.sysconf("SC_CLK_TCK")
 
 
+# ---- which programs a daemon starts -------------------------------------------------------------
+
+# Loaded into the daemon, it writes one line for each program the daemon starts: the millisecond,
+# then its words. A relay on the PATH would not do: `ps` is asked by its whole path, `/bin/ps`.
+# A program looked up in the PATH is tried in each of its folders, by a start of the first kind
+# from inside the second: `inside` has it said once.
+RELAY = r"""
+#include <fcntl.h>
+#include <spawn.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/time.h>
+#include <unistd.h>
+
+static __thread int inside;
+
+static void say(char *const argv[]) {
+    const char *path = getenv("VOLEE_PERF_CALLS");
+    char line[2048], digits[24];
+    size_t at = 0;
+    int count = 0;
+    struct timeval now;
+    if (!path || !argv || inside) return;
+    gettimeofday(&now, NULL);
+    long long ms = (long long)now.tv_sec * 1000 + now.tv_usec / 1000;
+    do { digits[count++] = '0' + ms % 10; ms /= 10; } while (ms);
+    while (count) line[at++] = digits[--count];
+    for (int i = 0; argv[i] && at < sizeof line - 2; i++) {
+        line[at++] = '\x1f';
+        for (const char *c = argv[i]; *c && at < sizeof line - 2; c++)
+            line[at++] = (*c == '\n' || *c == '\x1f') ? ' ' : *c;
+    }
+    line[at++] = '\n';
+    int file = open(path, O_WRONLY | O_APPEND | O_CREAT, 0600);
+    if (file >= 0) { (void)!write(file, line, at); close(file); }
+}
+
+/* The programs it starts must not load the relay themselves: a system program refuses it and
+   ends, and what they start is not what the daemon starts. `kept` is `envp` without it. */
+#define MOST 2048
+static const char LOADS[] = "DYLD_INSERT_LIBRARIES=";
+
+static char *const *without(char *const envp[], char *kept[MOST]) {
+    int count = 0;
+    if (!envp) return envp;
+    for (int i = 0; envp[i]; i++) {
+        if (count == MOST - 1) return envp;
+        if (strncmp(envp[i], LOADS, sizeof LOADS - 1) != 0) kept[count++] = envp[i];
+    }
+    kept[count] = NULL;
+    return kept;
+}
+
+static int spawn(pid_t *pid, const char *path, const posix_spawn_file_actions_t *acts,
+                 const posix_spawnattr_t *attr, char *const argv[], char *const envp[]) {
+    char *kept[MOST];
+    say(argv);
+    return posix_spawn(pid, path, acts, attr, argv, without(envp, kept));
+}
+
+static int spawnp(pid_t *pid, const char *file, const posix_spawn_file_actions_t *acts,
+                  const posix_spawnattr_t *attr, char *const argv[], char *const envp[]) {
+    char *kept[MOST];
+    say(argv);
+    inside = 1;
+    int said = posix_spawnp(pid, file, acts, attr, argv, without(envp, kept));
+    inside = 0;
+    return said;
+}
+
+static int exec(const char *path, char *const argv[], char *const envp[]) {
+    char *kept[MOST];
+    say(argv);
+    return execve(path, argv, without(envp, kept));
+}
+
+/* Only ever in a process that is about to be another program: its own environment may change. */
+static int execp(const char *file, char *const argv[]) {
+    say(argv);
+    unsetenv("DYLD_INSERT_LIBRARIES");
+    inside = 1;
+    int said = execvp(file, argv);
+    inside = 0;
+    return said;
+}
+
+#define INSTEAD(mine, theirs) \
+    __attribute__((used, section("__DATA,__interpose"))) \
+    static const void *const instead_##theirs[2] = {(const void *)mine, (const void *)theirs};
+INSTEAD(spawn, posix_spawn)
+INSTEAD(spawnp, posix_spawnp)
+INSTEAD(exec, execve)
+INSTEAD(execp, execvp)
+"""
+
+_FOLDER = re.compile(r"(/private)?/tmp/volee-perf[^\s:=,]*")
+_SESSION = re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b")
+_COMMIT = re.compile(r"\b[0-9a-f]{7,40}\b")
+
+
+def kind(words):
+    """One call without what changes from one to the next: the folder, the session, the commit and
+    the numbers. Two calls of the same kind ask the same thing of another agent."""
+    said = _FOLDER.sub("<folder>", " ".join(words))
+    said = _COMMIT.sub("<commit>", _SESSION.sub("<session>", said))
+    return re.sub(r"\d+", "N", said)
+
+
+def calls(path, since, until):
+    """How many times each kind of program was started between two moments, from what the relay
+    wrote at `path`."""
+    found = collections.Counter()
+    if os.path.exists(path):
+        with open(path, errors="replace") as file:
+            for line in file:
+                at, _, words = line.rstrip("\n").partition("\x1f")
+                if at.isdigit() and since <= int(at) / 1000 < until:
+                    found[kind(words.split("\x1f"))] += 1
+    return found
+
+
 # ---- where agents work --------------------------------------------------------------------------
 
 def environment(root):
@@ -110,6 +233,16 @@ class Work:
 
     def __exit__(self, *_):
         shutil.rmtree(self.root, ignore_errors=True)
+
+    def relay(self):
+        """The library that notes each program a daemon starts, built once."""
+        if sys.platform != "darwin":
+            raise RuntimeError("the programs a daemon starts are counted only on macOS")
+        path = os.path.join(self.root, "relay.dylib")
+        if not os.path.exists(path):
+            J.write_text(path + ".c", RELAY)
+            subprocess.run(["cc", "-O1", "-dynamiclib", "-o", path, path + ".c"], check=True)
+        return path
 
     def git(self, cwd, *words):
         done = subprocess.run(["git", *words], env=environment(self.root), cwd=cwd,
@@ -143,10 +276,11 @@ class Work:
 # ---- one volee ----------------------------------------------------------------------------------
 
 class Bench:
-    """One volee, from an empty home to its end. Used with `with`."""
+    """One volee, from an empty home to its end. Used with `with`. `counted` notes each program
+    its daemon starts (`called`), and only its daemon."""
 
-    def __init__(self, binary, work, seed=1):
-        self.binary, self.work = binary, work
+    def __init__(self, binary, work, seed=1, counted=False):
+        self.binary, self.work, self.counted = binary, work, counted
         # Short: the path of a socket has at most 104 characters.
         self.root = tempfile.mkdtemp(prefix="volee-perf-", dir="/tmp")
         self.port = J.free_port()
@@ -156,6 +290,7 @@ class Bench:
         self.state = os.path.join(self.root, "state")
         self.database = os.path.join(self.state, "volee.db")
         self.output = os.path.join(self.root, "written")
+        self.calls = os.path.join(self.root, "calls")
         self.tmux_name = os.path.basename(self.root)
         self.env = dict(environment(self.root),
                         CLAUDE_CONFIG_DIR=os.path.join(self.root, "claude"),
@@ -206,8 +341,11 @@ class Bench:
                               text=True, check=False).stdout.strip()
 
     def start_daemon(self):
+        env = self.env
+        if self.counted:
+            env = dict(env, DYLD_INSERT_LIBRARIES=self.work.relay(), VOLEE_PERF_CALLS=self.calls)
         with open(os.path.join(self.root, "daemon.log"), "a") as log:
-            self.daemon = subprocess.Popen([self.binary, "daemon", "run"], env=self.env,
+            self.daemon = subprocess.Popen([self.binary, "daemon", "run"], env=env,
                                            cwd=self.root, stdout=log, stderr=log)
         until = time.time() + 20
         while time.time() < until and self.daemon.poll() is None:
@@ -233,6 +371,10 @@ class Bench:
 
     def screen(self):
         return self.tmux("capture-pane", "-p", "-t", "perf")
+
+    def called(self, since, until):
+        """`{kind: times}` of the programs the daemon started between two moments."""
+        return calls(self.calls, since, until)
 
     def written(self):
         return os.path.getsize(self.output) if os.path.exists(self.output) else 0
