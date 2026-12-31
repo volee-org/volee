@@ -227,20 +227,31 @@ def work_plan(bench, agents, seconds, rng):
     return sorted(planned, key=lambda one: one[0])
 
 
+# What a window volee opens by itself says of the key that sets it aside: the question it asks
+# once of what it does by itself, since 0.32.0. A person answers it once; left open, it is drawn
+# over the tree at each frame of the measure, and only in the version that asks it.
+ASIDE = "esc not now"
+
+
 def ready(bench):
     """Waits until the interface shows agents and nothing moved for longer than the daemon takes
     to ask again who is there: what git says of the last folders comes with a later answer, and
-    would be drawn in the window that measures the rest."""
+    would be drawn in the window that measures the rest. A window volee opened by itself over
+    the tree (`ASIDE`) is set aside first, as a person does once."""
     until, last, still = time.time() + 60, None, 0
     while time.time() < until:
         screen = re.sub(r"\d+", "", bench.screen())
         still = still + 1 if screen == last else 0
-        if "agent-" in screen and still >= 7:
+        if ASIDE in screen:
+            bench.tmux("send-keys", "-t", "perf", "Escape")
+            still = 0
+        elif "agent-" in screen and still >= 7:
             return
         last = screen
         time.sleep(1)
-    if last is None or "agent-" not in last:
-        raise RuntimeError("the interface shows no agent:\n" + bench.screen())
+    if last is None or "agent-" not in last or ASIDE in last:
+        raise RuntimeError("the interface shows no agent, or a window stays over them:\n"
+                           + bench.screen())
 
 
 def working(bench, agents):

@@ -46,6 +46,23 @@ def rounded(sampled):
     return round(total), {name: round(ms) for name, ms in within.items()}
 
 
+def set_aside(screens):
+    """How many times `ready` typed the key that sets a window aside, on an interface that shows
+    `screens` one after the other."""
+    shown, typed = iter(screens), []
+
+    class Bench:
+        def screen(self):
+            return next(shown)
+
+        def tmux(self, *words):
+            typed.append(words)
+
+    with mock.patch.object(perf.time, "sleep", lambda _: None):
+        perf.ready(Bench())
+    return sum(words[-1] == "Escape" for words in typed)
+
+
 def added_together():
     measures = {"work daemon cpu": ([10.0, 12.0], [9.0, 10.0]),
                 "work children cpu": ([100.0, 100.0], [50.0, 50.0])}
@@ -163,6 +180,10 @@ def main():
         ("a sample taken on a busy machine, which has half the samples, says the same times",
          rounded(perf.on_processor(SAMPLE.replace("every 1 millisecond", "slowly")))
          == rounded(perf.on_processor(HALF))),
+        ("a window volee opened by itself over the tree is set aside before anything is "
+         "measured, and nothing is typed when there is none",
+         (set_aside(["agent-1 " + perf.ASIDE] * 2 + ["agent-1"] * 9),
+          set_aside(["agent-1"] * 9)) == (2, 0)),
         # `load` is replaced in these checks: a loop that wrote over its argument `who` ended a
         # real measure on an error that none of them saw.
         ("no function of the measure writes over one of its arguments in a loop",
