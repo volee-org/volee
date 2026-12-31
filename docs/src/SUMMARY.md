@@ -9,6 +9,7 @@
 - [Getting started](guide/getting-started.md)
 - [Concepts](guide/concepts.md)
 - [The interface](guide/interface.md)
+- [Every shortcut](guide/shortcuts.md)
 - [The birds](guide/birds.md)
 - [Decisions and finished work](guide/decisions.md)
 - [Multiplexers](guide/multiplexers.md)
