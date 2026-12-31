@@ -270,11 +270,12 @@ def shown(bench, wanted=2):
     raise RuntimeError("no agent shows what it does:\n" + bench.screen())
 
 
-def load(binary, count, scene, work, calls=None, rest_for=REST, had_it=None):
+def load(binary, count, scene, work, calls=None, rest_for=REST, had_it=None, sampled=None):
     """Everything measured on `binary` with `count` agents, by the names of `MEASURES`. With
     `calls`, a dictionary, the programs its daemon started are counted too and left there:
     `{"rest": {kind: times a second}, "work": ...}`. With `had_it`, a list, who had the machine in
-    each window is left there, for `who_had_it`.
+    each window is left there, for `who_had_it`. With `sampled`, the start of a path, the system
+    samples the daemon and the interface while they work (`sampling`): such a load judges nothing.
 
     The work is the same for any binary: every agent does it, on the scene as it was opened, and
     nothing in it depends on what a binary shows. The time from a hook to the screen is taken
@@ -299,12 +300,15 @@ def load(binary, count, scene, work, calls=None, rest_for=REST, had_it=None):
         waits = []
         window, drawings, began = Window(bench), Drawings(bench), time.time()
         drawings.start()
+        samples = sampling(bench, sampled) if sampled else []
         playing = threading.Thread(target=lambda: waits.extend(bench.play(planned)))
         playing.start()
         while playing.is_alive():
             window.sample()
             time.sleep(rng.uniform(0.5, 0.9))
         playing.join()
+        for sample in samples:
+            sample.wait(timeout=120)
         drawn = drawings.end() / (time.time() - began)
         worked = window.end()
         if calls is not None:
@@ -420,6 +424,107 @@ def count_table(counted, wide=96):
                     "all of " + name if name != "every program" else name, wide, was, now,
                     now - was))
     return lines
+
+
+# ---- where the time goes ------------------------------------------------------------------------
+
+# How long the system samples a program at work, in seconds: within the work, which lasts `WORK`.
+SAMPLED = WORK - 4
+# Where a thread waits and does nothing: what ends there is left out. A `read` too, which waits
+# for a program the daemon started: the time to read a file is not in the table.
+WAITS = ("__psynch_cvwait", "__psynch_mutexwait", "kevent", "mach_msg", "__ulock_wait",
+         "__semwait_signal", "__workq_kernreturn", "__select", "poll", "__wait4", "waitpid",
+         "read", "__read_nocancel", "__accept", "__recvfrom", "nanosleep")
+PROGRAMS = ("daemon", "interface")
+_NODE = re.compile(r"^(\s+[+!:| ]*?)(\d+) (.+?)  \(in ([^)]+)\)")
+_THREAD = re.compile(r"^\s+\d+ Thread_")
+_HASH = re.compile(r"::h[0-9a-f]{16}$")
+
+
+def sampling(bench, path):
+    """Has the system sample the daemon and the interface for `SAMPLED` seconds, a thousand times
+    a second, into `<path>-daemon.txt` and `<path>-interface.txt` (macOS only). Returns the two
+    programs that do it."""
+    if not os.path.exists("/usr/bin/sample"):
+        raise RuntimeError("--sample needs /usr/bin/sample, which only macOS has")
+    return [subprocess.Popen(["/usr/bin/sample", str(pid), str(SAMPLED), "-file",
+                              "{}-{}.txt".format(path, who)],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            for who, pid in zip(PROGRAMS, (bench.daemon.pid, bench.interface))]
+
+
+def on_processor(text):
+    """`(samples, {(function, library): samples})` of what `sample` wrote: for each function, the
+    samples taken while it, or something it called, was doing something. A sample that ends where
+    a thread waits (`WAITS`) is left out, and a function that calls itself is counted once."""
+    total, within, stack = 0, collections.Counter(), []
+
+    def leave():
+        nonlocal total
+        _, name, samples, below = stack.pop()
+        own = samples - below
+        if own > 0 and name[0] not in WAITS:
+            total += own
+            for one in {name} | {above[1] for above in stack}:
+                within[one] += own
+
+    graph = False
+    for line in text.splitlines():
+        if line.startswith("Call graph:"):
+            graph = True
+        elif graph and (line.startswith("Total number in stack") or not line.strip()):
+            break
+        elif graph and _THREAD.match(line):
+            while stack:
+                leave()
+        elif graph and (node := _NODE.match(line)):
+            depth, samples = len(node[1]), int(node[2])
+            while stack and stack[-1][0] >= depth:
+                leave()
+            if stack:
+                stack[-1][3] += samples
+            stack.append([depth, (_HASH.sub("", node[3]), node[4]), samples, 0])
+    while stack:
+        leave()
+    return total, dict(within)
+
+
+def sample_table(path, most=40, wide=96):
+    """For the daemon then the interface, the functions of volee in which this one spends the
+    most more than the one before, in ms a second (a sample is a millisecond), from the files
+    `sampling` wrote under `path`."""
+    lines = []
+    for who in PROGRAMS:
+        sides = []
+        for side in ("before", "this-one"):
+            with open("{}-{}-{}.txt".format(path, side, who), errors="replace") as file:
+                sides.append(on_processor(file.read()))
+        (was_all, was), (now_all, now) = sides
+        lines += ["", "{}, 40 agents at work: where it is on the processor, ms a second".format(
+            who), "{:<{}}{:>9}{:>9}{:>9}".format("", wide, "before", "this one", "more")]
+        # Each binary has its own name: a function of volee is in the library named as it.
+        ours = {name for name, library in set(was) | set(now) if library.startswith("volee")}
+        both = {name: (sum(v for (n, _), v in was.items() if n == name) / SAMPLED,
+                       sum(v for (n, _), v in now.items() if n == name) / SAMPLED)
+                for name in ours}
+        rows = sorted(both.items(), key=lambda row: (row[1][0] - row[1][1], row[0]))
+        for name, (before, after) in rows[:most]:
+            lines.append("{:<{}}{:>9.1f}{:>9.1f}{:>+9.1f}".format(
+                name if len(name) <= wide else name[:wide - 3] + "...", wide, before, after,
+                after - before))
+        lines.append("{:<{}}{:>9.1f}{:>9.1f}{:>+9.1f}".format(
+            "all of it", wide, was_all / SAMPLED, now_all / SAMPLED,
+            (now_all - was_all) / SAMPLED))
+    return lines
+
+
+def sample(binaries, size, scene, work, path, say=print):
+    """One load of each binary with `size` agents, sampled while it works. Judges nothing: a
+    program that is sampled is slower."""
+    for side, binary in zip(("before", "this-one"), binaries):
+        load(binary, size, scene, work, sampled="{}-{}".format(path, side))
+        say("  {:>3} agents, {}: sampled".format(size, side.replace("-", " ")))
+    return sample_table(path)
 
 
 # ---- how late a state is shown ------------------------------------------------------------------
@@ -795,6 +900,9 @@ def main():
     parser.add_argument("--rest", type=int, default=REST, metavar="SECONDS",
                         help="with --count: count that many seconds of rest (default {})".format(
                             REST))
+    parser.add_argument("--sample", metavar="PATH",
+                        help="only where each daemon and each interface is on the processor at "
+                             "work with 40 agents (macOS): the samples are kept as PATH-*.txt")
     parser.add_argument("--agents", type=int, action="append", metavar="N",
                         help="one size only (repeatable; default 4, 16 and 40)")
     parser.add_argument("--scene", choices=sorted(SCENES), default="tree")
@@ -826,6 +934,12 @@ def main():
                 counted = count(binaries, args.agents or SIZES, SCENES[args.scene], work, say,
                                 args.rest)
             print("\n".join(count_table(counted)))
+            return 0
+        if args.sample:
+            with perfkit.Work() as work:
+                lines = sample(binaries, (args.agents or [40])[0], SCENES[args.scene], work,
+                               os.path.abspath(args.sample), say)
+            print("\n".join(lines))
             return 0
         with perfkit.Work() as work:
             runs, worse = compare(binaries, args.agents or SIZES, SCENES[args.scene], work,

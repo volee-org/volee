@@ -14,6 +14,27 @@ import perfkit
 GIVEN = {"load hooks": 100, "load pictures": 4, "load bytes": 9000.0, "stored events": 120}
 
 
+# What `sample` writes, in short: a thread that works (10 in `main` itself, 20 in `snapshot`
+# itself, 40 in `sort`, which calls itself, 10 of them in `memmove`) and waits for 30, and a
+# thread that only waits.
+SAMPLE = """Analysis of sampling volee (pid 1) every 1 millisecond
+Call graph:
+    100 Thread_1   DispatchQueue_1: com.apple.main-thread  (serial)
+    + 100 start  (in dyld) + 6076  [0x1]
+    +   100 main::h0123456789abcdef  (in volee-a) + 36  [0x2]
+    +     60 snapshot::h0123456789abcdef  (in volee-a) + 8  [0x3]
+    +     ! 40 sort::hfedcba9876543210  (in volee-a) + 8  [0x4]
+    +     !   30 sort::hfedcba9876543210  (in volee-a) + 12  [0x5]
+    +     !     10 memmove  (in libsystem) + 4  [0x6]
+    +     30 __psynch_cvwait  (in libsystem) + 8  [0x7]
+    50 Thread_2: tokio-runtime-worker
+    + 50 thread_start  (in libsystem) + 8  [0x8]
+    +   50 kevent  (in libsystem) + 8  [0x9]
+
+Total number in stack (recursive counted multiple, when >=5):
+"""
+
+
 def added_together():
     measures = {"work daemon cpu": ([10.0, 12.0], [9.0, 10.0]),
                 "work children cpu": ([100.0, 100.0], [50.0, 50.0])}
@@ -123,6 +144,11 @@ def main():
          == [10.0, 10.0, 16.67, 30.0, 30.0]),
         ("instructions that are worse are a signal: printed, and they fail nothing",
          signal_alone() == ([], True)),
+        ("a sample counts where a program does something, once for a function that calls "
+         "itself, and nothing where it waits",
+         perf.on_processor(SAMPLE) == (70, {
+             ("start", "dyld"): 70, ("main", "volee-a"): 70, ("snapshot", "volee-a"): 60,
+             ("sort", "volee-a"): 40, ("memmove", "libsystem"): 10})),
         # `load` is replaced in these checks: a loop that wrote over its argument `who` ended a
         # real measure on an error that none of them saw.
         ("no function of the measure writes over one of its arguments in a loop",
