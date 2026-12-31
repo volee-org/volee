@@ -224,20 +224,89 @@ def _until(ui, what, there, timeout):
         ui.journey.require(what, False, ui.screen())
 
 
+def told(ui):
+    """Whether the word volee says once an act is over is on the screen: `esc close`."""
+    return foot(ui) == "SEE"
+
+
+def report(ui):
+    """The lines of what volee says once an act is over, in the window that waits for esc, or []."""
+    lines = ui.screen().splitlines()
+    for at in range(len(lines) - 1, -1, -1):
+        where = lines[at].find("esc close")
+        side = lines[at].rfind("║", 0, where) if where >= 0 else -1
+        top = next((up for up in range(at - 1, -1, -1) if lines[up][side:side + 1] == "╔"), None)
+        if side < 0 or top is None:
+            continue
+
+        def words(line):
+            end = line.find("║", side + 1)
+            return line[side + 1:end if end > 0 else len(line)].strip()
+        return [words(line) for line in lines[top + 1:at] if line[side:side + 1] == "║" and words(line)]
+    return []
+
+
+# How long the screen has not moved when a report is read and closed: volee drops a key typed
+# right after a sudden change of the screen, on purpose.
+READ = 0.6
+
+
+def _held(ui, there, timeout):
+    """Waits for `there`, and holds when volee says meanwhile what an act did. Such a report comes
+    when the act is over, which may be after the next key of the journey; it has the keys and
+    covers what is waited for. A person reads it and closes it: so does this, once the screen is
+    still, and the journey says which report it closed, by its first line. Returns `there` when it
+    came, `closed` right after a report was closed (the key of the caller may have gone to it:
+    the caller looks again), None when the time is over."""
+    end = time.monotonic() + timeout
+    while True:
+        ui.journey.wait(lambda: there() or told(ui), max(0, end - time.monotonic()))
+        if there():
+            return "there"
+        if not told(ui):
+            return None
+        ui.still(quiet=READ, timeout=max(READ, min(5, end - time.monotonic())))
+        if not told(ui):
+            continue
+        lines = report(ui)
+        ui.journey.say("closed a report that came over the screen, to go on: {}".format(
+            lines[0] if lines else "(its words could not be read)"))
+        ui.keys("Escape")
+        ui.journey.wait(lambda: not told(ui), 5)
+        return "closed"
+
+
+def _reach(ui, what, there, timeout, key=None, press=lambda: True):
+    """Waits for `there` within `timeout`, closing the reports that come over it (`_held`); the
+    journey ends if it does not come. With `key`, presses it first, and again after a report that
+    may have taken it, as long as `press()` says it is still to press."""
+    end = time.monotonic() + timeout
+    while not there():
+        if told(ui):
+            _held(ui, there, max(0, end - time.monotonic()))
+            continue
+        if key and press():
+            ui.keys(key)
+        if _held(ui, there, max(0, end - time.monotonic())) != "closed" or time.monotonic() >= end:
+            break
+    if not there():
+        ui.journey.require(what, False, ui.screen())
+
+
 def show(ui, name, timeout=15):
-    """Opens a window by its key, unless it is open, and waits until it is there. The journey
-    ends if it does not come: nothing after it would mean anything."""
-    if window(ui) != name:
-        ui.keys(WINDOWS[name])
-        _until(ui, "{} opens {}".format(WINDOWS[name], name), lambda: window(ui) == name, timeout)
+    """Opens a window by its key, unless it is open, and waits until it is there with nothing
+    over it. The journey ends if it does not come: nothing after it would mean anything."""
+    _reach(ui, "{} opens {}".format(WINDOWS[name], name),
+           lambda: window(ui) == name and not told(ui), timeout,
+           key=WINDOWS[name], press=lambda: window(ui) != name)
 
 
 def back(ui, timeout=15):
     """Closes the window that is open, if one is, and waits for what is under it."""
     name = window(ui)
     if name:
-        ui.keys(WINDOWS[name])
-        _until(ui, "{} closes {}".format(WINDOWS[name], name), lambda: window(ui) is None, timeout)
+        _reach(ui, "{} closes {}".format(WINDOWS[name], name), lambda: window(ui) is None, timeout,
+               key=WINDOWS[name], press=lambda: window(ui) == name)
 
 
 def again(ui, name, timeout=15):
@@ -246,23 +315,24 @@ def again(ui, name, timeout=15):
     show(ui, name, timeout)
 
 
-def told(ui):
-    """Whether the word volee says once an act is over is on the screen: `esc close`."""
-    return foot(ui) == "SEE"
-
-
 def _turn(ui, wanted, timeout):
     back(ui, timeout)
+    # What volee says of an act may come after the esc of the journey, and after its v too: a
+    # person reads it, and closes it (`_held`).
+    _reach(ui, "the tree or the list is on the screen", lambda: bool(shape(ui)), timeout)
+    _reach(ui, "v gives the " + wanted, lambda: shape(ui) == wanted, timeout,
+           key="v", press=lambda: shape(ui) not in (None, wanted))
 
-    def clear():
-        # That word may come after the esc of the journey: a person reads it, and closes it.
-        if told(ui):
-            ui.keys("Escape")
-        return shape(ui)
-    _until(ui, "the tree or the list is on the screen", clear, timeout)
-    if shape(ui) != wanted:
-        ui.keys("v")
-        _until(ui, "v gives the " + wanted, lambda: shape(ui) == wanted, timeout)
+
+def clock(ui, what, timeout=60):
+    """Says in the output how long after now what volee says of an act came on the screen:
+    `what` is the key just typed. The seconds, or None when nothing came. Nothing is judged."""
+    typed = time.monotonic()
+    came = ui.journey.wait(lambda: told(ui), timeout, 0.1)
+    seconds = time.monotonic() - typed
+    ui.journey.say("clock: {}: {}".format(what, "its report was on the screen {:.1f} s later".format(seconds)
+                                          if came else "no report in {:.0f} s".format(seconds)))
+    return seconds if came else None
 
 
 def to_tree(ui, timeout=15):
@@ -331,7 +401,16 @@ def panel(ui, label):
 
 def find(ui, name, timeout=15):
     """Finds the agent `name` with the filter of the list, and selects it. Whether it is the
-    one selected: the filter also keeps who is above it, and stays until esc."""
+    one selected: the filter also keeps who is above it, and stays until esc. A report that came
+    over the list meanwhile took the keys: it is closed, said, and the search is made once more."""
+    found = _find(ui, name, timeout)
+    if not found and told(ui):
+        _held(ui, lambda: False, 5)
+        found = _find(ui, name, timeout)
+    return found
+
+
+def _find(ui, name, timeout):
     to_list(ui, timeout)
     ui.keys("Escape", "/")
     ui.type(name)
@@ -363,7 +442,10 @@ def quits(ui):
     for _ in range(4):
         if shape(ui):
             break
-        ui.keys("Escape", pause=0.6)
+        if told(ui):  # Said in the output, as every report a helper closes.
+            _held(ui, lambda: False, 5)
+        else:
+            ui.keys("Escape", pause=0.6)
     time.sleep(1)  # The q that closed a window, pressed twice, leaves nothing.
     ui.keys("q")
     return ui.sees("volee-ended 0")

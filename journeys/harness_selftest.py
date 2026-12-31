@@ -803,6 +803,104 @@ def check_checked(root):
         J.REFUSED_FOR = old
 
 
+class Screen:
+    """A stand-in for the interface of volee, as the helpers of `common` read it: the tree or the
+    list, a window over it, and what volee says of an act (`esc close`), which comes when the test
+    says: right after a key, over what that key did, or right before it, taking it."""
+    wait = J.Journey.wait
+    framed = False
+
+    def __init__(self, shape="list", window=None, after=None, before=None):
+        self.shape, self.window, self.told = shape, window, False
+        self.after, self.before = after, before
+        self.typed, self.said, self.failed = [], [], []
+        self.journey = self
+
+    def screen(self):
+        lines = [" VOLEE   ✓ nothing waits for you", "┃ ▣ a mission of the stand-in" + " " * 40 + "┃"]
+        if self.window:
+            lines.append("  ╔═ {} ═ M Messages ═════╗".format(self.window))
+        if self.told:
+            lines += ["  ║     ╔═ close ═══════════════════════════╗", "  ║     ║                                   ║",
+                      "  ║     ║  Closed the mission vj-x-m.       ║", "  ║     ║  Removed the worktree of: vj-x-m. ║",
+                      "  ║     ║                                   ║", "  ║     ║  esc close                        ║",
+                      "  ║     ╚═══════════════════════════════════╝"]
+        return "\n".join(lines + [" SEE   esc close" if self.told else " {}   ? keys".format(self.shape.upper())])
+
+    def keys(self, *names, pause=0):
+        for name in names:
+            self.typed.append(name)
+            if self.before == name:  # It came first and has the keys: this one is lost.
+                self.before, self.told = None, True
+            elif self.told:
+                self.told = name != "Escape"
+            elif name == "v":
+                self.shape = "tree" if self.shape == "list" else "list"
+            elif name in common.WINDOWS.values():
+                mine = next(title for title, key in common.WINDOWS.items() if key == name)
+                self.window = None if self.window == mine else mine
+            if self.after == name:
+                self.after, self.told = None, True
+
+    def still(self, quiet=2, timeout=30):
+        return self.screen()
+
+    def say(self, text):
+        self.said.append(text)
+
+    def require(self, what, passed, seen=""):
+        if not passed:
+            self.failed.append(what)
+            raise J.Stop()
+
+
+def check_reports():
+    """What volee says once an act is over comes when the act is over: after the next key of a
+    journey as well as before. The helpers that turn the screen hold either way, close it as a
+    person does, and say so."""
+    closed = "closed a report that came over the screen, to go on: Closed the mission vj-x-m."
+    plain = Screen()
+    common.to_tree(plain)
+    check("with no report, v is pressed once and nothing is said", plain.typed == ["v"] and plain.said == [])
+    late = Screen(after="v")
+    common.to_tree(late)
+    check("a report that comes over the tree after v is closed, said by its first line, and the tree is there",
+          late.typed == ["v", "Escape"] and late.said == [closed] and common.shape(late) == "tree",
+          (late.typed, late.said))
+    first = Screen(before="v")
+    common.to_tree(first)
+    check("a report that takes the v is closed and said, and v is pressed again, once",
+          first.typed == ["v", "Escape", "v"] and first.said == [closed] and common.shape(first) == "tree",
+          (first.typed, first.said))
+    over = Screen(shape="tree", window="Journal", after="J")
+    common.to_tree(over)
+    check("a report that comes as a window closes: closed and said, and no key more than that",
+          over.typed == ["J", "Escape"] and over.said == [closed] and common.shape(over) == "tree",
+          (over.typed, over.said))
+    opened = Screen(shape="tree", before="M")
+    common.show(opened, "Messages")
+    check("a window whose key a report took is asked for again, and is open with nothing over it",
+          opened.typed == ["M", "Escape", "M"] and opened.said == [closed] and common.window(opened) == "Messages",
+          (opened.typed, opened.said))
+    stuck = Screen()
+    stuck.keys = lambda *names, pause=0: stuck.typed.extend(names)  # Nothing answers.
+    started, ended = time.time(), False
+    try:
+        common.to_tree(stuck, timeout=1)
+    except J.Stop:
+        ended = True
+    check("a tree that never comes still ends the journey, within its time",
+          ended and stuck.failed == ["v gives the tree"] and time.time() - started < 5 and stuck.typed == ["v"],
+          (stuck.failed, stuck.typed, time.time() - started))
+    told = Screen(shape="tree")
+    told.told = True
+    started = time.monotonic()
+    seconds = common.clock(told, "the yes to the close")
+    check("the clock says when the report of an act came on the screen", seconds is not None and seconds < 1
+          and told.said and told.said[0].startswith("clock: the yes to the close: its report was on the screen 0."),
+          told.said)
+
+
 def check_lanes_apart(root):
     """A journey of a lane works in its own copies of the sandboxes, and finds no other."""
     if not fence.available():
@@ -1222,6 +1320,7 @@ def main():
     check_witness(os.path.realpath(root))
     check_addresses(os.path.realpath(root))
     check_lanes_apart(os.path.realpath(root))
+    check_reports()
     check_home_closed(os.path.realpath(root))
     check_interruptions()
     check_parts(tempfile.mkdtemp(dir=root))
