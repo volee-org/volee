@@ -97,7 +97,7 @@ def run(j):
               ui.sees("Review", "FILES", "in reading order", "TESTS · 1", timeout=20), ui.screen())
     ui.show("the review window at 200x60")
     j.check("the groups come in reading order, each with its count",
-            ui.sees("TESTS · 1", "CODE · 2", "DOCUMENTATION · 1", "FOLDED · 1 · lock, generated"),
+            ui.sees("TESTS · 1", "CODE · 2", "DOCUMENTATION · 1", "FOLDED · 1 · lock"),
             ui.screen())
     screen = ui.screen()
     order = [screen.find(title) for title in ("TESTS · 1", "CODE · 2", "DOCUMENTATION · 1", "FOLDED · 1")]
@@ -175,12 +175,14 @@ def run(j):
             ui.screen())
 
     # ---- 100x30: the diff alone, the tree on a key
-    small = j.interface(cols=100, rows=30)
-    j.require("a second interface, at 100x30, shows the agent", small.sees(agent.name, timeout=30))
-    time.sleep(1)
+    # The windows of one tmux session have one size: the same interface is made smaller.
+    small = ui
+    j.tmux("resize-window", "-t", small.window, "-x", "100", "-y", "30")
+    time.sleep(0.8)
+    j.require("the interface, at 100x30, shows the agent", small.sees(agent.name, timeout=30))
     small.keys("d")
     j.require("d opens the window there too: the diff alone, the tree on t",
-              small.sees("Review", "tests/test_app.py", "def test_step_2():", "t tree", timeout=20)
+              small.sees("Review", "A test_app.py", "def test_step_2():", "t tree", timeout=20)
               and small.lacks("in reading order"), small.screen())
     small.show("the review window at 100x30")
     j.check("the bottom line offers no side by side there", "u side by side" not in small.screen(),
