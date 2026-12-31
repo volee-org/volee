@@ -769,6 +769,32 @@ pub struct RenameParams {
     pub by: Option<String>,
 }
 
+/// Gives a lead another name to show: only the person, an agent is refused. Its
+/// session, its role, its missions, its messages and its links keep what they have,
+/// and every name it had still means it. On the session of a coordinator, it is its
+/// mission that is renamed, as [`MissionRename`] does.
+#[derive(Debug, Clone, Copy)]
+pub struct LeadRename;
+
+impl Method for LeadRename {
+    const NAME: &'static str = "lead.rename";
+    type Params = LeadRenameParams;
+    type Output = Answer;
+}
+
+/// Parameters of [`LeadRename`]. The answer says in one line why nothing was done:
+/// `a lead is called billing already: choose another name`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LeadRenameParams {
+    /// The lead: the id of its session, the start of that id, or any of its names.
+    pub session_id: String,
+    /// The new name.
+    pub name: String,
+    /// The session of the agent that asks, as it says: it is refused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+}
+
 /// How long a name may be.
 pub const LONGEST_NAME: usize = 40;
 
@@ -789,7 +815,8 @@ pub fn check_name(name: &str) -> Result<(), String> {
     })
 }
 
-/// What came of [`MissionDone`], [`MissionFix`], [`MissionAct`] or [`MissionRename`].
+/// What came of [`MissionDone`], [`MissionFix`], [`MissionAct`], [`MissionRename`] or
+/// [`LeadRename`].
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Answer {
     /// Whether it was done.
@@ -836,6 +863,20 @@ pub struct NewAgent {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_rename_of_a_lead_is_asked_with_its_session_and_a_name() {
+        assert_eq!(LeadRename::NAME, "lead.rename");
+        let asked: LeadRenameParams =
+            serde_json::from_str(r#"{"session_id":"aaaaaaaa-1","name":"billing"}"#).unwrap();
+        assert_eq!(asked.session_id, "aaaaaaaa-1");
+        assert_eq!(asked.name, "billing");
+        assert_eq!(asked.by, None);
+        assert_eq!(
+            serde_json::to_string(&asked).unwrap(),
+            r#"{"session_id":"aaaaaaaa-1","name":"billing"}"#
+        );
+    }
 
     #[test]
     fn nobody_has_an_action_whose_new_agent_never_came() {

@@ -118,19 +118,18 @@ pub fn called<'a>(missions: &'a [MissionCard], name: &'a str) -> &'a str {
 /// The name of an agent as people read it.
 #[must_use]
 pub fn display_name(agent: &UiAgent) -> String {
-    agent
-        .name
-        .clone()
-        .unwrap_or_else(|| agent.session_id.chars().take(8).collect())
+    let called = agent.called().map(str::to_owned);
+    called.unwrap_or_else(|| agent.session_id.chars().take(8).collect())
 }
 
-/// The agents `who` means: of that id or that name, else the ones whose session
-/// Claude Code calls so now, else the ones whose id starts so.
+/// The agents `who` means: of that id or that name (the one it has now, the one it
+/// was launched with, one the person gave it in between), else the ones whose
+/// session Claude Code calls so now, else the ones whose id starts so.
 #[must_use]
 pub fn agents_named<'a>(agents: &'a [UiAgent], who: &str) -> Vec<&'a UiAgent> {
     let all = |is: &dyn Fn(&UiAgent) -> bool| agents.iter().filter(|a| is(a)).collect::<Vec<_>>();
     let tries: [&dyn Fn(&UiAgent) -> bool; 3] = [
-        &|a| a.session_id == who || a.name.as_deref() == Some(who),
+        &|a| a.session_id == who || a.is_called(who),
         &|a| a.session_name.as_deref() == Some(who),
         &|a| !who.is_empty() && a.session_id.starts_with(who),
     ];
@@ -392,6 +391,31 @@ mod tests {
         assert_eq!(
             each_named(&agents_named(&agents, "both")),
             "till (bbbbbbbb), docs (cccccccc)"
+        );
+    }
+
+    #[test]
+    fn a_lead_the_person_renamed_answers_to_every_name_it_had_and_shows_the_last() {
+        let lead = UiAgent {
+            shown: Some("billing".to_owned()),
+            before: vec!["money".to_owned()],
+            ..agent("aaaaaaaa-1", "lead-1")
+        };
+        let agents = [lead, agent("bbbbbbbb-1", "cart")];
+        let found = |who: &str| -> Vec<&str> {
+            let found = agents_named(&agents, who).into_iter();
+            found.map(|a| a.session_id.as_str()).collect()
+        };
+        for name in ["billing", "money", "lead-1", "aaaa"] {
+            assert_eq!(found(name), ["aaaaaaaa-1"], "{name}");
+        }
+        assert_eq!(found("cart"), ["bbbbbbbb-1"]);
+        assert_eq!(display_name(&agents[0]), "billing");
+        assert_eq!(agents[0].called(), Some("billing"));
+        assert_eq!(display_name(&agents[1]), "cart");
+        assert_eq!(
+            each_named(&agents_named(&agents, "money")),
+            "billing (aaaaaaaa)"
         );
     }
 
