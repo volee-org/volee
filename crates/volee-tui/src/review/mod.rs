@@ -701,11 +701,10 @@ impl App {
         let window = &mut *self.review;
         window.said = None;
         window.settle(width);
+        // Any key closes the keys and does nothing else: a key pressed to leave
+        // them never marks a file, writes a remark or sends.
         if std::mem::take(&mut window.help) {
-            // Any key closes the keys; the two that close a window do only that.
-            if matches!(key.code, KeyCode::Esc | KeyCode::Char('q' | '?')) {
-                return None;
-            }
+            return None;
         }
         // A remark being written takes every key, and so does the send.
         if window.writing.is_some() {

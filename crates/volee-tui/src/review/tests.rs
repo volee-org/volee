@@ -692,6 +692,43 @@ fn asked_mark(effect: Option<Effect>) -> MarkParams {
     }
 }
 
+/// A key pressed to leave the keys of the window only closes them: it asks
+/// the daemon nothing and changes nothing in what is read.
+#[test]
+fn a_key_over_the_keys_of_the_window_only_closes_them() {
+    for code in [
+        KeyCode::Char(' '),
+        KeyCode::Char('c'),
+        KeyCode::Char('C'),
+        KeyCode::Char('s'),
+        KeyCode::Char('u'),
+        KeyCode::Char('T'),
+        KeyCode::Char('t'),
+        KeyCode::Char('D'),
+        KeyCode::Char(']'),
+        KeyCode::Char('j'),
+        KeyCode::Tab,
+        KeyCode::Enter,
+        KeyCode::Esc,
+        KeyCode::Char('q'),
+        KeyCode::Char('?'),
+    ] {
+        let mut app = on_the_gateway(LARGE);
+        let before = screen(&mut app, LARGE.0, LARGE.1);
+        assert_eq!(press(&mut app, KeyCode::Char('?')), None);
+        let help = screen(&mut app, LARGE.0, LARGE.1);
+        assert!(help.contains("keys of the review"), "{help}");
+        assert!(help.contains("← →  h l"), "{help}");
+        assert!(help.contains("g G  home end"), "{help}");
+
+        assert_eq!(press(&mut app, code), None, "{code:?} asked something");
+        // The window is there as it was: not closed, nothing marked or moved.
+        let after = screen(&mut app, LARGE.0, LARGE.1);
+        assert!(after.contains("Review"), "{code:?} closed the window");
+        assert_eq!(after, before, "{code:?} did more than close the keys");
+    }
+}
+
 #[test]
 fn space_marks_the_file_read_at_once_and_the_daemon_keeps_it() {
     let mut app = on_the_gateway(LARGE);
