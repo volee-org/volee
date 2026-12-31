@@ -7017,3 +7017,7 @@ async fn looked_after_a_coordinator_still_waits_for_a_yes_in_this_version() {
 /// The work that is left, handed over to another mission (ADR 0085).
 #[path = "missions/hand_over.rs"]
 mod hand_over;
+
+/// A lead is given another name (ADR 0087).
+#[path = "missions/lead_names.rs"]
+mod lead_names;

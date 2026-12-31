@@ -562,6 +562,7 @@ async fn fresh(command: OneAgent) -> anyhow::Result<()> {
         OneAgent::Tune(args) => tune(args).await,
         OneAgent::Note { words } => cmd::fresh::note(&words).await,
         OneAgent::Fresh { lead, back } => cmd::fresh::run(&lead, back).await,
+        OneAgent::Rename { lead, name } => cmd::work::rename_lead(lead, name).await,
     }
 }
 
@@ -603,6 +604,16 @@ enum OneAgent {
         /// Go back to its earlier conversation, which is read again in full.
         #[arg(long)]
         back: bool,
+    },
+    /// Give a lead another name to show: only you. Its session, its role, its
+    /// missions, its messages and its links stay as they are, and every name it
+    /// had still means it. The name it was launched with takes the other one
+    /// away. On a coordinator, it is its mission that gets the name.
+    Rename {
+        /// The lead, by any of its names or the start of its session id.
+        lead: String,
+        /// The new name: up to 40 letters, digits, `-`, `_` or `.`.
+        name: String,
     },
 }
 

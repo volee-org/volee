@@ -482,6 +482,7 @@ it is gone: only you can, and
 ```sh
 volee fresh <lead> [--back]
 volee note "<words>"
+volee rename <lead> <new name>
 ```
 
 `volee fresh` gives a lead that has grown heavy a fresh conversation, with the same name,
@@ -494,6 +495,15 @@ them first, which is one more turn of that conversation; it does not when the ca
 lead is cold, and says so. The earlier
 conversation is stopped, never removed, and `--back` goes back to it. For a lead in a
 terminal of yours, volee only prepares the summary and says to type `/clear` there.
+
+`volee rename` gives a lead another name to show
+([ADR 0087](../adr/0087-a-lead-is-shown-with-another-name.md)). Only you can: an agent
+that types it is refused. Its session, its role, its missions, its messages and its
+links stay as they are, and every name it had still means it, in `volee tell` and in
+every other command. Claude Code goes on calling its session by the first name. A name
+another agent has or had is refused in one line, and nothing changes; giving the lead
+the name it was launched with takes the other one away. For a coordinator, it is its
+mission that gets the name, as `volee mission rename` does.
 
 `volee note` is for a lead, not for you: when volee asks, it keeps what you decided, in a file of volee's
 state directory that only that lead and you can read. Typed by anybody else, it is

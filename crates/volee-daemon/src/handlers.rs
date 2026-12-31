@@ -121,6 +121,10 @@ pub(crate) async fn dispatch(
             let params = parse::<volee_proto::work::MissionRename>(params)?;
             respond(missions::rename(shared, peer, params).await)
         }
+        volee_proto::work::LeadRename::NAME => {
+            let params = parse::<volee_proto::work::LeadRename>(params)?;
+            respond(crate::lead_names::rename(shared, peer, params).await)
+        }
         volee_proto::trees::LiveLooking::NAME => {
             let params = parse::<volee_proto::trees::LiveLooking>(params)?;
             respond(Ok(crate::release::looking(shared, params)))

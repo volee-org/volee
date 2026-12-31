@@ -950,6 +950,23 @@ impl LaunchStore {
         crate::missions::give(&store, mission, shown, at)
     }
 
+    /// Says on `agents` what the person called each lead since, as it is written
+    /// now (ADR 0087).
+    pub(crate) fn mark_leads(&self, agents: &mut [UiAgent]) -> Result<(), String> {
+        let store = self.0.store().ok_or(NO_RECORDS)?;
+        let names = crate::lead_names::Names::read(&store)?;
+        if !names.is_empty() {
+            names.mark(&crate::follow::Ways::read(&store), agents);
+        }
+        Ok(())
+    }
+
+    /// Calls the lead that has `session` by another name from now on.
+    pub(crate) fn name_lead(&self, session: &str, shown: &str) -> Result<(), String> {
+        let store = self.0.store().ok_or(NO_RECORDS)?;
+        crate::lead_names::Names::give(&store, session, shown, crate::acts::now_ms())
+    }
+
     /// The message left with `key`.
     pub(crate) fn letter_of(&self, key: &str) -> Result<Option<volee_store::StoredLetter>, String> {
         self.with(|store| store.letter_of(key))
@@ -2022,6 +2039,18 @@ impl Sources {
         }
     }
 
+    /// Says what the person called each lead since (ADR 0087).
+    fn mark_leads(&self, agents: &mut [UiAgent]) {
+        let Some(store) = self.store() else {
+            return;
+        };
+        match crate::lead_names::Names::read(&store) {
+            Ok(names) if names.is_empty() => {}
+            Ok(names) => names.mark(&crate::follow::Ways::read(&store), agents),
+            Err(why) => tracing::warn!(why, "the leads show the name they were launched with"),
+        }
+    }
+
     /// Says which agents are left ended.
     fn mark_ended(&self, agents: &mut [UiAgent]) {
         if let Some(reports) = self.reports() {
@@ -2264,6 +2293,7 @@ impl Sources {
             }
         }
         self.mark_names(&mut missions);
+        self.mark_leads(&mut agents);
         self.former_leads(&launches, &mut agents);
         // What was left is its worktree: once that went, so does its line, though
         // Claude Code may still list the session.

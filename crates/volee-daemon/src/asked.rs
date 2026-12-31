@@ -63,6 +63,7 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         work::MissionFix::NAME => ToItsEnd("a fix"),
         work::MissionAct::NAME => ToItsEnd("a change of a mission"),
         work::MissionRename::NAME => ToItsEnd("another name for a mission"),
+        work::LeadRename::NAME => ToItsEnd("another name for a lead"),
         volee_proto::grow::MissionGrow::NAME => ToItsEnd("a coordinator above a mission"),
         volee_proto::grow::MissionGrowBack::NAME => ToItsEnd("taking a coordinator back"),
         volee_proto::hand::MissionHandOver::NAME => ToItsEnd("handing an agent over"),
