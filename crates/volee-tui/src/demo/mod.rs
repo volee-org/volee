@@ -496,6 +496,17 @@ impl App {
                 let read = scene::output(self.now, asked.from.is_some());
                 self.reply(Reply::Output(asked.session, asked.id, Ok(read)))
             }
+            // Every finished work of the demo is read as the same invented change.
+            Call::ChangeTree(asked) => {
+                let tree = Box::new(crate::review::sample::tree());
+                self.reply(Reply::ChangeTree(asked.session_id, Ok(tree)))
+            }
+            Call::ChangeFile(asked) => {
+                let read = crate::review::sample::diff(&asked.path, asked.offset)
+                    .map(Box::new)
+                    .ok_or_else(|| "The demo has no such file.".to_owned());
+                self.reply(Reply::ChangeFile(asked, read))
+            }
             Call::Past(name, closed_at) => {
                 let closed = self.snapshot.missions.iter();
                 let mut closed =

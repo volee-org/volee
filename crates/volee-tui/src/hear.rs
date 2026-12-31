@@ -70,6 +70,7 @@ impl App {
     /// The window of what was said meanwhile, once the hands are free. Called
     /// after every key.
     pub(crate) fn catch_up(&mut self) {
+        self.back_to_the_review();
         if self.hands_full() {
             return;
         }

@@ -11,7 +11,7 @@ use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot};
 
 use super::trees::Group;
 use super::{Call, GUARD_MS, Mode, Open, Reply, WORK_PACE_MS};
-use crate::app::{App, Effect};
+use crate::app::{App, Effect, Overlay};
 use crate::draw::draw;
 use crate::end::Target as EndTarget;
 use crate::fixture::{NOW, snapshot};
@@ -585,11 +585,20 @@ fn a_fix_request_is_typed_and_sent() {
 #[test]
 fn the_diff_and_the_editors_are_asked_for() {
     let mut app = reading();
+    // On finished work `d` opens the review window; their own tool is on `D` there.
     assert!(matches!(
         keys(&mut app, "d"),
+        Some(Effect::Call(Call::ChangeTree(_)))
+    ));
+    assert_eq!(app.overlay, Some(Overlay::Review));
+    app.review.tool = true;
+    assert!(matches!(
+        keys(&mut app, "D"),
         Some(Effect::Open(Open::Diff { base, branch: Some(branch), .. }))
             if base == "main" && branch == "docs/orders"
     ));
+    keys(&mut app, "q");
+    assert_eq!(app.overlay, None);
     app.act.settings.editors = vec![volee_proto::act::EditorInfo {
         name: "nvim".to_owned(),
         run_in: volee_proto::act::RunIn::Pane,
@@ -1016,7 +1025,11 @@ fn finished_work_keeps_its_keys_and_n_leaves_it_for_the_next_one() {
     };
     let id = || "docs-api".to_owned();
     let calls = |typed: &str| keys(&mut opened(), typed);
-    assert!(matches!(calls("d"), Some(Effect::Open(Open::Diff { .. }))));
+    // `d` reads the change in the review window, which asks for its tree.
+    assert!(matches!(
+        calls("d"),
+        Some(Effect::Call(Call::ChangeTree(asked))) if asked.session_id == id()
+    ));
     assert_eq!(calls("r"), Some(Effect::Call(Call::Review(id()))));
     assert_eq!(calls("m"), Some(Effect::Call(Call::MergeRead(id()))));
     let risk = Call::Risk(id(), Some("medium".to_owned()));

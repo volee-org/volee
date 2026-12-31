@@ -317,6 +317,7 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
         }
         Some(Overlay::Link(form)) => crate::link::draw(&form, buffer, area),
         Some(Overlay::Output) => crate::output::draw(app, buffer, area),
+        Some(Overlay::Review) => crate::review::draw(app, buffer, area),
         Some(Overlay::Diff(choice)) => crate::act::diff::draw(&choice, buffer, area),
         Some(Overlay::Leader(path)) => crate::leader::draw(app, &path, buffer, area),
         None => {}

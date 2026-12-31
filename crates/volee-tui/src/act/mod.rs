@@ -97,6 +97,10 @@ pub enum Call {
     Tails(volee_proto::output::TailsParams),
     /// What a command an agent launched writes, since the last reading.
     Output(volee_proto::output::OutputParams),
+    /// The tree of the change of an agent, for the review window.
+    ChangeTree(volee_proto::change::TreeParams),
+    /// The diff of one file of that change.
+    ChangeFile(Box<volee_proto::change::FileParams>),
     /// One message between agents, by its id.
     Message(String),
     /// What happened since a moment, for the film of the birds.
@@ -208,6 +212,13 @@ pub enum Reply {
     Tails(Result<volee_proto::output::Tails, String>),
     /// What a command writes: the session, its id, and what was read or why not.
     Output(String, String, Result<volee_proto::output::Output, String>),
+    /// The tree of the change of this session, or why it is not read.
+    ChangeTree(String, Result<Box<volee_proto::change::ChangeTree>, String>),
+    /// The diff of the file that was asked, or why it is not read.
+    ChangeFile(
+        Box<volee_proto::change::FileParams>,
+        Result<Box<volee_proto::change::FileDiff>, String>,
+    ),
     /// The message of this id, alone on its page, or why it is not read.
     Message(String, Result<crate::talk::Page, String>),
     /// The film of the birds, or why there is none.
@@ -1255,7 +1266,10 @@ impl App {
         let finished = self.finished_selection().is_some();
         let session = agent.session_id.clone();
         match c {
-            // On the work screen, the base the work was read against.
+            // Finished work is read in the review window (ADR 0086); the
+            // person's own diff tool is on `D` there.
+            'd' if finished => self.open_review(&session),
+            // Work still going on: their tool, with what is not committed.
             'd' => Some(Effect::Open(Open::Diff {
                 dir: agent.cwd.clone(),
                 base: self.work_base().or(agent.base.as_deref())?.to_owned(),
@@ -1925,6 +1939,7 @@ impl App {
                 return self.acted(title, &acted, text.filter(|_| !acted.ok));
             }
             Reply::Work(work) => {
+                self.review_work(&work);
                 // Replies to two reads can arrive in either order: an older
                 // read never replaces a newer one of the same session.
                 let older = self.act.work.as_ref().is_some_and(|held| {
@@ -1957,6 +1972,8 @@ impl App {
             Reply::Between(read) => self.talked(read),
             Reply::Tails(read) => self.tails_read(read),
             Reply::Output(session, id, read) => self.output_read(&session, &id, read),
+            Reply::ChangeTree(session, read) => return self.change_tree_read(&session, read),
+            Reply::ChangeFile(asked, read) => return self.change_file_read(&asked, read),
             Reply::Message(id, read) => self.message_read(&id, read),
             Reply::Film(read) => self.filmed(read),
             Reply::Journal(entries) => {

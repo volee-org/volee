@@ -24,7 +24,8 @@ const WINDOWS: [(&str, &str, &str); 12] = [
     ("projects", "docs-fix", "P"),
     ("ignore", "docs-fix", "Z"),
     ("end", "docs-fix", " ak"),
-    ("diff", "docs-fix", "d"),
+    // An agent still at work: on finished work `d` opens the review, a screen of its own.
+    ("diff", "refunds-web", "d"),
 ];
 
 fn drawn(app: &mut App, width: u16, height: u16) -> Buffer {

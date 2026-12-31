@@ -545,6 +545,7 @@ fn mode(app: &App) -> (String, Color) {
         (_, Some(Overlay::Diff(_))) => ("DIFF", theme::YELLOW),
         (_, Some(Overlay::Update(_))) => ("UPDATE", theme::YELLOW),
         (_, Some(Overlay::Output)) => ("OUTPUT", theme::YELLOW),
+        (_, Some(Overlay::Review)) => ("REVIEW", theme::MAUVE),
         _ if app.filtering => ("FILTER", theme::YELLOW),
         _ => {
             if let Some((mode, color, _)) = acting {
@@ -611,6 +612,12 @@ pub(super) fn bottom(app: &mut App, buffer: &mut Buffer, area: Rect) {
             &name.unwrap_or_default(),
             fg(theme::TEXT),
         ) + 2;
+    }
+    if app.overlay == Some(Overlay::Review) {
+        // Its keys depend on the width of the screen and on where the cursor is.
+        let keys = crate::review::keys(app);
+        super::windows::keys(buffer, x, y, end.saturating_sub(x), &keys);
+        return;
     }
     if let Some(keys) = over(app) {
         super::windows::keys(buffer, x, y, end.saturating_sub(x), keys);

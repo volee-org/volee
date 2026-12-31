@@ -323,6 +323,8 @@ pub enum Overlay {
     Diff(Box<crate::act::diff::Choice>),
     /// What the agent launched, and what the one chosen writes (ADR 0074).
     Output,
+    /// The work of an agent, read as a pull request is read (ADR 0086).
+    Review,
 }
 
 /// What `see` found, to tell the person.
@@ -513,6 +515,8 @@ pub struct App {
     pub(crate) last: Box<crate::output::Last>,
     /// The window of what an agent launched.
     pub(crate) output: Box<crate::output::Shown>,
+    /// The review window: the change of an agent, its tree and its diffs.
+    pub(crate) review: Box<crate::review::Window>,
     /// The first tab of Messages.
     pub(crate) inbox: crate::messages::Inbox,
     /// What was under the button when it went down: the click is for that,
@@ -2273,6 +2277,9 @@ impl App {
             let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
             return self.output_key(key.code, ctrl);
         }
+        if self.overlay == Some(Overlay::Review) {
+            return self.review_key(key);
+        }
         if matches!(self.overlay, Some(Overlay::New(_))) {
             return self.form_key(key.code);
         }
@@ -2523,6 +2530,11 @@ impl App {
         if self.asks.is_some() {
             let effect = self.asks_mouse(mouse);
             self.arm();
+            return self.played(effect);
+        }
+        // Over the tree or over a conversation: the review takes the mouse.
+        if self.overlay == Some(Overlay::Review) {
+            let effect = self.review_mouse(mouse);
             return self.played(effect);
         }
         if self.live.is_some() {

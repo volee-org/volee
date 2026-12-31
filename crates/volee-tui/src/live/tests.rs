@@ -1470,9 +1470,20 @@ fn f_gives_the_whole_screen_and_it_is_remembered() {
 #[test]
 fn the_mode_is_told_by_a_label_a_color_and_the_cursor() {
     for (width, height) in [(80, 24), (100, 30), (190, 50)] {
+        // Boxed: two interfaces side by side are a large array on the stack.
         for (mut app, label, color, writes) in [
-            (reading(60, 12), " NORMAL ", crate::theme::MAUVE, false),
-            (viewing(60, 12), " INSERT ", crate::theme::GREEN, true),
+            (
+                Box::new(reading(60, 12)),
+                " NORMAL ",
+                crate::theme::MAUVE,
+                false,
+            ),
+            (
+                Box::new(viewing(60, 12)),
+                " INSERT ",
+                crate::theme::GREEN,
+                true,
+            ),
         ] {
             let shown = screen(&mut app, width, height);
             let labels = shown.matches(label).count();

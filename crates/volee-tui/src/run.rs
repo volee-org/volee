@@ -1359,6 +1359,24 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
                 let _ = sender.send(Message::Reply(Box::new(reply)));
                 return;
             }
+            Call::ChangeTree(params) => {
+                let session = params.session_id.clone();
+                let read = blocking::call::<volee_proto::change::Tree>(&socket, params, slow)
+                    .map(Box::new)
+                    .map_err(|error| error.to_string());
+                let reply = Reply::ChangeTree(session, read);
+                let _ = sender.send(Message::Reply(Box::new(reply)));
+                return;
+            }
+            Call::ChangeFile(params) => {
+                let read =
+                    blocking::call::<volee_proto::change::File>(&socket, (*params).clone(), slow)
+                        .map(Box::new)
+                        .map_err(|error| error.to_string());
+                let reply = Reply::ChangeFile(params, read);
+                let _ = sender.send(Message::Reply(Box::new(reply)));
+                return;
+            }
             Call::Message(id) => {
                 let read = between(&socket, None, Some(id.clone()), slow);
                 let _ = sender.send(Message::Reply(Box::new(Reply::Message(id, read))));

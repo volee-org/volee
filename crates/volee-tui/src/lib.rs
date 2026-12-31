@@ -61,6 +61,7 @@ mod popup;
 mod portrait;
 mod prepare;
 pub mod release;
+mod review;
 mod rows;
 mod run;
 mod saver;

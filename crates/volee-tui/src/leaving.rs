@@ -536,6 +536,7 @@ impl App {
 
     /// What the person did when they asked for this; `None` for a read. Every
     /// request is named, so that a new one has to say which it is.
+    #[allow(clippy::too_many_lines)] // One arm per request.
     pub(crate) fn deed(&self, call: &Call) -> Option<Deed> {
         let folder = |path: &std::path::Path| {
             let name = path.file_name().unwrap_or(path.as_os_str());
@@ -550,6 +551,8 @@ impl App {
             | Call::Past(..)
             | Call::Between(_)
             | Call::Output(_)
+            | Call::ChangeTree(_)
+            | Call::ChangeFile(_)
             | Call::Tails(_)
             | Call::Message(_)
             | Call::Film(_)
