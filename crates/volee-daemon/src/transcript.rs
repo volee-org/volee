@@ -449,27 +449,40 @@ pub(crate) struct Meta {
     pub(crate) cache_lifetime: Option<u32>,
 }
 
-/// How much of the end of a transcript is read for [`meta`]: a reply is a
-/// few kilobytes, a tool result can be much larger.
+/// How much of the end of a transcript is read for [`meta`]: a reply is a few
+/// kilobytes, and the first tail holds the last ones. The second is read only
+/// when the first holds no reply at all: a tool result can be much larger.
 const META_TAILS: [u64; 2] = [128 * 1024, 4 * 1024 * 1024];
 
 /// The model and context of the session at `path`, when its last replies can
-/// be read.
-pub(crate) fn meta(path: &Path) -> Option<Meta> {
+/// be read. Once a reply says its usage nothing more is read, whatever it says of
+/// the cache: when none of the replies in that tail wrote to it, the kind of the
+/// cache is the one `before` had, what was read of this transcript the last time.
+/// A conversation keeps the kind of its cache, and reading megabytes at each
+/// change to find it again costs more than it tells.
+pub(crate) fn meta(path: &Path, before: Option<&Meta>) -> Option<Meta> {
     let mut file = std::fs::File::open(path).ok()?;
     let size = file.metadata().ok()?.len();
-    let mut found = None;
     for tail in META_TAILS {
         file.seek(SeekFrom::Start(size.saturating_sub(tail))).ok()?;
         let mut bytes = Vec::new();
         (&mut file).take(tail).read_to_end(&mut bytes).ok()?;
-        found = meta_of(&bytes).or(found);
-        // The reply is there with the kind of its cache, or there is no more to read.
-        let whole = found.as_ref().is_some_and(|m| m.cache_lifetime.is_some());
-        if whole || tail >= size {
+        if let Some(found) = meta_of(&bytes) {
+            return Some(with_known_cache(found, before));
+        }
+        if tail >= size {
             break;
         }
     }
+    None
+}
+
+/// `found` with the kind of cache that was known `before`, when what was read
+/// now does not say it.
+fn with_known_cache(mut found: Meta, before: Option<&Meta>) -> Meta {
+    found.cache_lifetime = found
+        .cache_lifetime
+        .or_else(|| before.and_then(|meta| meta.cache_lifetime));
     found
 }
 
@@ -1530,6 +1543,82 @@ mod tests {
         assert_eq!(life(&[reply(false, 10, none)]), None);
         let both = r#""ephemeral_1h_input_tokens":5,"ephemeral_5m_input_tokens":5"#;
         assert_eq!(life(&[reply(false, 10, both)]), Some(300));
+    }
+
+    /// One reply of the main thread: what it read, and what it wrote to the cache.
+    fn usage_line(read: u64, written: &str) -> String {
+        format!(
+            r#"{{"type":"assistant","timestamp":"2026-01-02T03:04:05Z","message":{{"model":"claude-opus-5-5","usage":{{"input_tokens":3,"cache_read_input_tokens":{read},"cache_creation":{{{written}}}}}}}}}"#
+        )
+    }
+
+    /// A transcript: a reply that wrote to the cache for an hour, then `between`
+    /// bytes of what a tool gave back, then `last`.
+    fn long_transcript(between: usize, last: &[String]) -> (tempfile::TempDir, PathBuf) {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("s.jsonl");
+        let hour = r#""ephemeral_1h_input_tokens":900,"ephemeral_5m_input_tokens":0"#;
+        let result = format!(
+            r#"{{"type":"user","message":{{"content":"{}"}}}}"#,
+            "x".repeat(between)
+        );
+        let mut lines = vec![usage_line(10, hour), result];
+        lines.extend(last.iter().cloned());
+        std::fs::write(&path, lines.join("\n")).unwrap();
+        (dir, path)
+    }
+
+    const WROTE_NOTHING: &str = r#""ephemeral_1h_input_tokens":0,"ephemeral_5m_input_tokens":0"#;
+
+    /// Measured in 0.32.0: a reply that wrote nothing to the cache had the last
+    /// four megabytes read at each change, to find an older one that did.
+    #[test]
+    fn a_transcript_is_read_no_further_once_its_usage_is_there() {
+        let far = usize::try_from(META_TAILS[0]).unwrap() + 1024;
+        let (_dir, path) = long_transcript(far, &[usage_line(70_000, WROTE_NOTHING)]);
+        let found = meta(&path, None).unwrap();
+        // The write of an hour is further than the first tail: it was not looked for.
+        assert_eq!((found.context_tokens, found.cache_lifetime), (70_003, None));
+    }
+
+    #[test]
+    fn the_last_kind_of_cache_known_is_kept_when_a_reply_does_not_say_it() {
+        let far = usize::try_from(META_TAILS[0]).unwrap() + 1024;
+        let (_dir, path) = long_transcript(far, &[usage_line(70_000, WROTE_NOTHING)]);
+        let before = Meta {
+            model: "Opus 5.5".to_owned(),
+            context_tokens: 60_000,
+            answered_at: None,
+            cache_lifetime: Some(3_600),
+        };
+        let found = meta(&path, Some(&before)).unwrap();
+        assert_eq!(
+            (found.context_tokens, found.cache_lifetime),
+            (70_003, Some(3_600))
+        );
+        // What a reply says now wins over what was known.
+        let five = r#""ephemeral_1h_input_tokens":0,"ephemeral_5m_input_tokens":40"#;
+        let (_dir, path) = long_transcript(far, &[usage_line(70_000, five)]);
+        assert_eq!(
+            meta(&path, Some(&before)).unwrap().cache_lifetime,
+            Some(300)
+        );
+    }
+
+    /// A tool result larger than the first tail hides the last reply: only then
+    /// is more of the file read.
+    #[test]
+    fn a_tail_with_no_reply_at_all_is_read_further() {
+        let (_dir, path) = long_transcript(16, &[]);
+        let bytes = std::fs::read(&path).unwrap();
+        let far = "x".repeat(usize::try_from(META_TAILS[0]).unwrap() + 1024);
+        let after = format!(r#"{{"type":"user","message":{{"content":"{far}"}}}}"#);
+        std::fs::write(&path, [bytes, after.into_bytes()].join(&b'\n')).unwrap();
+        let found = meta(&path, None).unwrap();
+        assert_eq!(
+            (found.context_tokens, found.cache_lifetime),
+            (13, Some(3_600))
+        );
     }
 
     #[test]

@@ -2919,8 +2919,8 @@ impl Sources {
         if stamp != entry.stamp {
             entry.stamp = stamp;
             // A reply that scrolled out of the tail does not erase what was
-            // known.
-            entry.meta = transcript::meta(&entry.path).or(entry.meta);
+            // known, nor does one that says nothing of the cache erase its kind.
+            entry.meta = transcript::meta(&entry.path, entry.meta.as_ref()).or(entry.meta);
             entry.cut = transcript::cut_at(&entry.path);
         }
         let meta = entry.meta.clone();
