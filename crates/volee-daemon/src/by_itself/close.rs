@@ -414,7 +414,7 @@ impl Service {
                     looked.runs = Some(left_to_end(child));
                 }
                 Came::Offer(would) => {
-                    practices.offer(offer_close(&mission, program, &looked.key, would));
+                    practices.offer(offer_close(&mission, program, (&looked.key, after), would));
                 }
             }
             self.keep_looked(&mission.name, looked);
@@ -483,8 +483,28 @@ pub(super) fn ready(mission: &Finished) -> String {
     said.join(". ")
 }
 
-/// The advice of a finished mission: its yes closes it, or it says why it stays.
-fn offer_close(mission: &Finished, program: &Path, key: &str, would: Said) -> Offer {
+/// What the person can do once their yes to the close of `mission` was refused, whatever
+/// the reason: a close that is refused changed nothing, volee looks at the mission again
+/// as before, and their own close asks them what to keep. `after` is how long a mission
+/// stays quiet before volee proposes to close it.
+pub(super) fn refused(mission: &Finished, after: i64) -> String {
+    format!(
+        "Nothing was stopped and nothing was removed: volee proposes to close it again once \
+         the mission has been quiet for {} and nothing holds it, and you can close it \
+         yourself now (space a c, or `volee mission close {}`)",
+        crate::waits::old::lasted(after),
+        mission.name,
+    )
+}
+
+/// The advice of a finished mission: its yes closes it, or it says why it stays. `after`:
+/// see [`refused`].
+fn offer_close(
+    mission: &Finished,
+    program: &Path,
+    (key, after): (&str, i64),
+    would: Said,
+) -> Offer {
     let (judged, program) = (mission.clone(), program.to_path_buf());
     let (seen, why, event, yes) = match would {
         Ok(report) => (
@@ -498,7 +518,8 @@ fn offer_close(mission: &Finished, program: &Path, key: &str, would: Said) -> Of
                     match run(&program, &judged, true, false) {
                         Ran::Said(report) => report
                             .map(|lines| lines.join(" "))
-                            .map_err(|why| why.join(" ")),
+                            // Told to whoever just answered yes: what comes next.
+                            .map_err(|why| format!("{}. {}", why.join(" "), refused(&judged, after))),
                         Ran::StillRuns(child) => {
                             left_to_end(child);
                             Err("the close is not over yet: it goes on, and was not cut".to_owned())
@@ -652,6 +673,36 @@ mod tests {
     }
 
     const AFTER: i64 = 10 * 60_000;
+
+    /// The person answered yes and the close refused, for one that moved meanwhile as
+    /// for any reason: they are told that nothing changed and what they can do.
+    #[test]
+    fn a_yes_that_was_refused_says_what_comes_next() {
+        let said = refused(&mission(), AFTER);
+        assert_eq!(
+            said,
+            "Nothing was stopped and nothing was removed: volee proposes to close it again \
+             once the mission has been quiet for 10 min and nothing holds it, and you can \
+             close it yourself now (space a c, or `volee mission close refunds-1`)"
+        );
+        // The delay is said as it is set.
+        assert!(refused(&mission(), 20_000).contains("quiet for 20 s"));
+        // The yes of the advice says it after the reason of the close itself.
+        let program = Path::new("/nowhere/volee");
+        let offer = offer_close(
+            &mission(),
+            program,
+            ("refunds@0/false", AFTER),
+            Ok(Vec::new()),
+        );
+        let (_, yes) = offer.yes.unwrap();
+        let why = yes().unwrap_err();
+        assert!(
+            why.starts_with("volee could not run its own close"),
+            "{why}"
+        );
+        assert!(why.ends_with(&format!(". {said}")), "{why}");
+    }
 
     /// A close that answers `dry` to "what would you do" and `real` when it is
     /// run, and the runs that were asked of it: whether it stops who rests, and
