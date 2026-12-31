@@ -4,6 +4,7 @@
     python3 journeys/perf.py --before old --volee new --save 1.2.3   # and keep what was measured
     python3 journeys/perf.py --volee path --spread                   # one binary against itself
     python3 journeys/perf.py --volee path --hours 0.5                # a week of work in half an hour
+    python3 journeys/perf.py --before old --volee new --count        # which programs each daemon starts
 
 It calls no model and needs no account: the agents do not exist (see `fakeclaude.py`). Before each
 version (RELEASING.md), never in CI.
@@ -19,8 +20,22 @@ Then it says how late a state is shown (`--late`: only that). This one alone is 
 time: each change of a few agents among 12, then 40, reaches the interface within `LATE` seconds,
 while their commits make volee read git.
 
-Exit status: 0 not worse, 1 worse, 2 the machine was too busy to conclude, 3 it did not run to its
-end.
+`--count` judges nothing and needs no quiet machine: under the same load, it says how many times a
+second each daemon starts each kind of program (`git`, `ps`, `claude`), by its arguments. When the
+programs the daemon runs cost more, it says which call was added. `--rest N` makes it count N
+seconds of rest, not eight: what a daemon starts as its agents come to rest falls in the first
+seconds, and a short window says little of a rate.
+
+`--hours` judges the memory of the daemon only: over the second half of its samples, the line of
+least squares rises by `MEMORY_RISE_MOST` MB for a thousand events at most (`rises`). A memory that
+grows does not depend on how busy the machine is, as a processor time does.
+
+When others used too much of the machine while a window was measured, it says who: the ten
+heaviest programs as that window began and as it ended, as the system names them. Those lines name
+programs of the machine that ran it: they stay in the output and go to no file that git keeps.
+
+Exit status: 0 not worse, 1 worse (with `--hours`: the memory rose by more than allowed), 2 the
+machine was too busy to conclude, 3 it did not run to its end.
 """
 import argparse
 import collections
@@ -61,6 +76,8 @@ MEASURES = {
     "work daemon cpu": Measure("daemon at work, processor", "ms/s", 0.25, 5.0),
     "work daemon instructions": Measure("daemon at work, instructions", "M/s", 0.10, 10),
     "work children cpu": Measure("programs the daemon runs, processor", "ms/s", 0.25, 20.0),
+    # The two lines above, added: judged by `judge` on its own rule, under the one before.
+    "work together cpu": Measure("the daemon and its programs, processor", "ms/s", 0.0, 0.0),
     "work interface cpu": Measure("interface at work, processor", "ms/s", 0.25, 5.0),
     "work interface instructions": Measure("interface at work, instructions", "M/s", 0.10, 10),
     "work written": Measure("interface at work, written", "B/s", 0.10, 500),
@@ -88,6 +105,29 @@ MEASURES = {
     "rest listings": Measure("claude agents, asked at rest", "/min", 0.30, 6.0),
     "work listings": Measure("claude agents, asked at work", "/min", 0.30, 15.0),
 }
+
+
+# The condition of a release, made precise on 2026-12-31 for the final run of 0.33.0 and judged
+# here so that nobody reads it after the fact:
+# 1. the daemon and its programs together, processor time at work: under the version before, at
+#    every size, with no margin (`TOGETHER`);
+# 2. the daemon alone and the interface alone, processor time at work (`ALONE`): at most
+#    `ALONE_MORE` over the version before, or, when over, at most `alone_least` more;
+# 3. the instructions, and how often `claude agents` is asked in the eight seconds of the rest, are
+#    signals (`SIGNALS`): one that is worse is printed with its figure and fails nothing. The
+#    listings at rest are counted over a minute by `--count --rest 60`;
+# 4. everything else, the delays on the screen first, as it was judged before.
+TOGETHER = "work together cpu"
+ALONE = ("work daemon cpu", "work interface cpu")
+ALONE_MORE = 0.10
+SIGNALS = ("work daemon instructions", "work interface instructions", "rest listings")
+
+
+def alone_least(size):
+    """How much more of the processor, in ms/s, the daemon alone or the interface alone may use
+    at work with `size` agents when it is more than `ALONE_MORE` over: 1 % of one core with 4
+    agents, 3 % with 40, a straight line between the two and no more beyond them."""
+    return 10.0 + 20.0 * (min(max(size, 4), 40) - 4) / 36
 
 
 # ---- what is on screen while it is measured -----------------------------------------------------
@@ -121,6 +161,8 @@ class Window:
     def __init__(self, bench):
         self.bench, self.pids = bench, (bench.daemon.pid, bench.interface)
         self.memory = ([], [])
+        # Who uses the machine as the window begins and as it ends: asked outside of it.
+        self.heaviest = [perfkit.heaviest()]
         self.first = self._look()
 
     def _look(self):
@@ -134,6 +176,7 @@ class Window:
 
     def end(self):
         now, uses, written, machine, mine, asked = self._look()
+        self.heaviest.append(perfkit.heaviest())
         clock, before, was_written, was_machine, was_mine, was_asked = self.first
         seconds = now - clock
         rate = [{key: None if use[key] is None else (use[key] - was[key]) / seconds
@@ -143,7 +186,8 @@ class Window:
         return {"daemon": rate[0], "interface": rate[1], "memory": [use["memory"] for use in uses],
                 "peak": [use["peak"] for use in uses],
                 "listings": 60 * (asked - was_asked) / seconds,
-                "written": (written - was_written) / seconds, "others": max(0.0, others)}
+                "written": (written - was_written) / seconds, "others": max(0.0, others),
+                "heaviest": tuple(self.heaviest)}
 
 
 class Drawings(threading.Thread):
@@ -183,20 +227,31 @@ def work_plan(bench, agents, seconds, rng):
     return sorted(planned, key=lambda one: one[0])
 
 
+# What a window volee opens by itself says of the key that sets it aside: the question it asks
+# once of what it does by itself, since 0.32.0. A person answers it once; left open, it is drawn
+# over the tree at each frame of the measure, and only in the version that asks it.
+ASIDE = "esc not now"
+
+
 def ready(bench):
     """Waits until the interface shows agents and nothing moved for longer than the daemon takes
     to ask again who is there: what git says of the last folders comes with a later answer, and
-    would be drawn in the window that measures the rest."""
+    would be drawn in the window that measures the rest. A window volee opened by itself over
+    the tree (`ASIDE`) is set aside first, as a person does once."""
     until, last, still = time.time() + 60, None, 0
     while time.time() < until:
         screen = re.sub(r"\d+", "", bench.screen())
         still = still + 1 if screen == last else 0
-        if "agent-" in screen and still >= 7:
+        if ASIDE in screen:
+            bench.tmux("send-keys", "-t", "perf", "Escape")
+            still = 0
+        elif "agent-" in screen and still >= 7:
             return
         last = screen
         time.sleep(1)
-    if last is None or "agent-" not in last:
-        raise RuntimeError("the interface shows no agent:\n" + bench.screen())
+    if last is None or "agent-" not in last or ASIDE in last:
+        raise RuntimeError("the interface shows no agent, or a window stays over them:\n"
+                           + bench.screen())
 
 
 def working(bench, agents):
@@ -226,38 +281,49 @@ def shown(bench, wanted=2):
     raise RuntimeError("no agent shows what it does:\n" + bench.screen())
 
 
-def load(binary, count, scene, work):
-    """Everything measured on `binary` with `count` agents, by the names of `MEASURES`.
+def load(binary, count, scene, work, calls=None, rest_for=REST, had_it=None, sampled=None):
+    """Everything measured on `binary` with `count` agents, by the names of `MEASURES`. With
+    `calls`, a dictionary, the programs its daemon started are counted too and left there:
+    `{"rest": {kind: times a second}, "work": ...}`. With `had_it`, a list, who had the machine in
+    each window is left there, for `who_had_it`. With `sampled`, the start of a path, the system
+    samples the daemon and the interface while they work (`sampling`): such a load judges nothing.
 
     The work is the same for any binary: every agent does it, on the scene as it was opened, and
     nothing in it depends on what a binary shows. The time from a hook to the screen is taken
     after, with what volee knows of an agent open, which shows its last command in any version:
     what that sends and opens is in no other measure."""
     rng, found = random.Random(count), {}
-    with perfkit.Bench(binary, work) as bench:
+    with perfkit.Bench(binary, work, counted=calls is not None) as bench:
         bench.start_daemon()
         bench.people(count)
         bench.start_interface()
         ready(bench)
         scene.opens(bench)
         time.sleep(1)
-        window = Window(bench)
-        time.sleep(REST)
+        window, began = Window(bench), time.time()
+        time.sleep(rest_for)
         rest = window.end()
+        if calls is not None:
+            calls["rest"] = by_second(bench, began)
 
         working(bench, bench.agents)
         planned = work_plan(bench, bench.agents, WORK, rng)
         waits = []
         window, drawings, began = Window(bench), Drawings(bench), time.time()
         drawings.start()
+        samples = sampling(bench, sampled) if sampled else []
         playing = threading.Thread(target=lambda: waits.extend(bench.play(planned)))
         playing.start()
         while playing.is_alive():
             window.sample()
             time.sleep(rng.uniform(0.5, 0.9))
         playing.join()
+        for sample in samples:
+            sample.wait(timeout=120)
         drawn = drawings.end() / (time.time() - began)
         worked = window.end()
+        if calls is not None:
+            calls["work"] = by_second(bench, began)
         if len(waits) != len(planned):
             raise RuntimeError("{} hooks of {} were answered".format(len(waits), len(planned)))
 
@@ -313,7 +379,202 @@ def load(binary, count, scene, work):
         looks = [value for _, value in window.memory[place]]
         found[who + " memory end"] = statistics.median(looks[len(looks) // 2:])
         found[who + " memory slope"] = slope(window.memory[place])
+    if had_it is not None:
+        had_it.extend((name, one["others"]) + one["heaviest"]
+                   for name, one in (("at rest", rest), ("at work", worked)))
     return found, max(rest["others"], worked["others"])
+
+
+# ---- which programs the daemon starts -----------------------------------------------------------
+
+def by_second(bench, began):
+    """`{kind: times a second}` of the programs the daemon started since `began`."""
+    now = time.time()
+    return {kind: times / (now - began) for kind, times in bench.called(began, now).items()}
+
+
+def count(binaries, sizes, scene, work, say=print, rest=REST):
+    """`{size: (calls before, calls of this one)}`: one load of each, which judges nothing. `rest`
+    is how many seconds of rest are counted."""
+    counted = {}
+    for size in sizes:
+        counted[size] = ({}, {})
+        for side, binary in enumerate(binaries):
+            load(binary, size, scene, work, counted[size][side], rest)
+            say("  {:>3} agents, {}: counted".format(size, ("before", "this one")[side]))
+    return counted
+
+
+def program(kind):
+    return os.path.basename(kind.split(" ", 1)[0])
+
+
+def count_table(counted, wide=96):
+    """The calls of each size, at work then at rest: each kind and each program, a second, the
+    kinds that this one starts the most more than before first."""
+    lines = []
+    for size, sides in counted.items():
+        for when in ("work", "rest"):
+            before, after = (side.get(when, {}) for side in sides)
+            lines += ["", "{} agents, at {}: programs the daemon starts, a second".format(
+                size, when), "{:<{}}{:>9}{:>9}{:>9}".format("", wide, "before", "this one",
+                                                            "more")]
+            kinds = sorted(set(before) | set(after),
+                           key=lambda kind: (before.get(kind, 0) - after.get(kind, 0), kind))
+            totals = collections.defaultdict(lambda: [0.0, 0.0])
+            for kind in kinds:
+                was, now = before.get(kind, 0.0), after.get(kind, 0.0)
+                totals[program(kind)][0] += was
+                totals[program(kind)][1] += now
+                lines.append("{:<{}}{:>9.2f}{:>9.2f}{:>+9.2f}".format(
+                    kind if len(kind) <= wide else kind[:wide - 3] + "...", wide, was, now,
+                    now - was))
+            totals["every program"] = [sum(before.values()), sum(after.values())]
+            for name, (was, now) in totals.items():
+                lines.append("{:<{}}{:>9.2f}{:>9.2f}{:>+9.2f}".format(
+                    "all of " + name if name != "every program" else name, wide, was, now,
+                    now - was))
+    return lines
+
+
+# ---- where the time goes ------------------------------------------------------------------------
+
+# How long the system samples a program at work, in seconds: within the work, which lasts `WORK`.
+SAMPLED = WORK - 4
+# Where a thread waits and does nothing: what ends there is left out. A `read` too, which waits
+# for a program the daemon started: the time to read a file is not in the table.
+WAITS = ("__psynch_cvwait", "__psynch_mutexwait", "kevent", "kevent64", "mach_msg",
+         "mach_msg2_trap", "__ulock_wait", "__semwait_signal", "semaphore_wait_trap",
+         "semaphore_timedwait_trap", "__workq_kernreturn", "__select", "poll", "__wait4",
+         "waitpid", "read", "__read_nocancel", "__accept", "__recvfrom", "nanosleep")
+PROGRAMS = ("daemon", "interface")
+_NODE = re.compile(r"^(\s+[+!:| ]*?)(\d+) (.+?)  \(in ([^)]+)\)")
+_THREAD = re.compile(r"^\s+(\d+) Thread_")
+_HASH = re.compile(r"::h[0-9a-f]{16}$")
+
+
+def sampling(bench, path):
+    """Has the system sample the daemon and the interface for `SAMPLED` seconds, a thousand times
+    a second, into `<path>-daemon.txt` and `<path>-interface.txt` (macOS only). Returns the two
+    programs that do it."""
+    if not os.path.exists("/usr/bin/sample"):
+        raise RuntimeError("--sample needs /usr/bin/sample, which only macOS has")
+    return [subprocess.Popen(["/usr/bin/sample", str(pid), str(SAMPLED), "-file",
+                              "{}-{}.txt".format(path, who)],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            for who, pid in zip(PROGRAMS, (bench.daemon.pid, bench.interface))]
+
+
+def on_processor(text):
+    """`(ms a second, {(function, library): ms a second})` of what `sample` wrote: for each
+    function, how long it, or something it called, was doing something. A sample that ends where
+    a thread waits (`WAITS`) is left out, and a function that calls itself is counted once. A
+    busy system takes fewer samples than it was asked: a second is as many samples as the thread
+    that lived the whole time has, over `SAMPLED`."""
+    total, within, stack, most = 0, collections.Counter(), [], 0
+
+    def leave():
+        nonlocal total
+        _, name, samples, below = stack.pop()
+        own = samples - below
+        if own > 0 and name[0] not in WAITS:
+            total += own
+            for one in {name} | {above[1] for above in stack}:
+                within[one] += own
+
+    graph = False
+    for line in text.splitlines():
+        if line.startswith("Call graph:"):
+            graph = True
+        elif graph and (line.startswith("Total number in stack") or not line.strip()):
+            break
+        elif graph and (thread := _THREAD.match(line)):
+            most = max(most, int(thread[1]))
+            while stack:
+                leave()
+        elif graph and (node := _NODE.match(line)):
+            depth, samples = len(node[1]), int(node[2])
+            while stack and stack[-1][0] >= depth:
+                leave()
+            if stack:
+                stack[-1][3] += samples
+            stack.append([depth, (_HASH.sub("", node[3]), node[4]), samples, 0])
+    while stack:
+        leave()
+    second = (most / SAMPLED) or 1.0
+    return total * 1000 / second / SAMPLED, {
+        name: samples * 1000 / second / SAMPLED for name, samples in within.items()}
+
+
+# In a name as Rust writes it in a binary (`_R...`): a reference to an earlier part of the
+# name, the hash of a crate, or a word with its length before it.
+_PART = re.compile(r"B[0-9a-zA-Z]*_|s[0-9a-zA-Z]{0,13}_|(\d+)")
+
+
+def plain(name):
+    """The path of a function of Rust, read from its name in a binary:
+    `volee_daemon::digest::Digests::advance`. That name holds the hash of each crate, which
+    changes with every build: two versions never give the same one to the same function. Any
+    other name is given back as it is."""
+    if not name.startswith("_R"):
+        return name
+    words, at = [], 2
+    while at < len(name):
+        part = _PART.match(name, at)
+        if not part:
+            at += 1
+        elif part[1] is None:
+            at = part.end()
+        else:
+            start = part.end() + (name[part.end():part.end() + 1] == "_")
+            if int(part[1]):
+                words.append(name[start:start + int(part[1])])
+            at = start + int(part[1])
+    return "::".join(words) or name
+
+
+def sample_table(path, most=40, wide=96):
+    """For the daemon then the interface, the functions of volee in which this one spends the
+    most more than the one before, in ms a second, from the files `sampling` wrote under
+    `path`. Functions are compared by their path (`plain`): the closures and the copies of one
+    function share it, and the longest of them is kept, since each already counts what it
+    calls."""
+    lines = []
+    for who in PROGRAMS:
+        sides = []
+        for side in ("before", "this-one"):
+            with open("{}-{}-{}.txt".format(path, side, who), errors="replace") as file:
+                sides.append(on_processor(file.read()))
+        (was_all, was), (now_all, now) = sides
+        lines += ["", "{}, 40 agents at work: where it is on the processor, ms a second".format(
+            who), "{:<{}}{:>9}{:>9}{:>9}".format("", wide, "before", "this one", "more")]
+        # Each binary has its own name: a function of volee is in the library named as it.
+        ours = {plain(name) for name, library in set(was) | set(now)
+                if library.startswith("volee")}
+        both = {name: tuple(max((v for (n, library), v in side.items()
+                                 if library.startswith("volee") and plain(n) == name),
+                                default=0.0) for side in (was, now))
+                for name in ours}
+        rows = sorted(both.items(), key=lambda row: (row[1][0] - row[1][1], row[0]))
+        for name, (before, after) in rows[:most]:
+            lines.append("{:<{}}{:>9.1f}{:>9.1f}{:>+9.1f}".format(
+                name if len(name) <= wide else name[:wide - 3] + "...", wide, before, after,
+                after - before))
+        lines.append("{:<{}}{:>9.1f}{:>9.1f}{:>+9.1f}".format(
+            "all of it", wide, was_all, now_all, now_all - was_all))
+        if not any(name != "???" for name in ours):
+            lines.append("no function of volee has a name: these binaries were built stripped "
+                         "(build them with CARGO_PROFILE_RELEASE_STRIP=false)")
+    return lines
+
+
+def sample(binaries, size, scene, work, path, say=print):
+    """One load of each binary with `size` agents, sampled while it works. Judges nothing: a
+    program that is sampled is slower."""
+    for side, binary in zip(("before", "this-one"), binaries):
+        load(binary, size, scene, work, sampled="{}-{}".format(path, side))
+        say("  {:>3} agents, {}: sampled".format(size, side.replace("-", " ")))
+    return sample_table(path)
 
 
 # ---- how late a state is shown ------------------------------------------------------------------
@@ -336,9 +597,10 @@ def one_change(bench, agent, number):
     return at, agent.session, "working" if agent.busy else "idle"
 
 
-def lateness(binary, count):
+def lateness(binary, count, who=None):
     """The seconds from each change of a state to the snapshot that says it to an interface, and
-    what others used of the machine. Drawing it takes a few hundredths of a second more."""
+    what others used of the machine. Drawing it takes a few hundredths of a second more. `who`, a
+    list, is given who used the machine, as `load` gives it."""
     # Repositories of its own: the changes stay in them.
     with perfkit.Work() as work, perfkit.Bench(binary, work) as bench:
         bench.start_daemon()
@@ -354,7 +616,10 @@ def lateness(binary, count):
             # Five of them: each is left alone long enough for its change to be seen.
             changes.append(one_change(bench, bench.agents[1 + number % 5], number))
         time.sleep(5)
-        others = window.end()["others"]
+        ended = window.end()
+        others = ended["others"]
+        if who is not None:
+            who.append(("as states change", others) + ended["heaviest"])
     waited = []
     for at, session, state in changes:
         shown = (when - at for when, states in seen if when > at and states.get(session) == state)
@@ -367,9 +632,12 @@ def is_late(binary, say):
     late = False
     for count in LATE_SIZES:
         for again in (False, True):
-            waited, others = lateness(binary, count)
+            who = []
+            waited, others = lateness(binary, count, who)
             if max(waited) <= LATE or others <= OTHERS:
                 break
+            for line in who_had_it(who):
+                say(line)
             if again:
                 raise TooBusy
         say("a state is shown, {} agents: median {:.2f} s, slowest {:.2f} s of {} ({} over 1 s){}"
@@ -385,14 +653,34 @@ class TooBusy(Exception):
     """Something else uses the machine: nothing can be said."""
 
 
+def who_had_it(who):
+    """The lines that name who had the machine in each window others used too much of: the
+    heaviest programs as it began and as it ended, as the system says them. `who` is what `load`
+    leaves: `(window, part others used, programs at the start, programs at the end)`."""
+    lines = []
+    for window, others, began, ended in who:
+        if others <= OTHERS:
+            continue
+        lines.append("    {}, others used {:.0%}. The heaviest programs as it began (percent of "
+                     "one core, pid, command):".format(window, others))
+        lines.extend("      " + one for one in began)
+        lines.append("    and as it ended:")
+        lines.extend("      " + one for one in ended)
+    return lines
+
+
 def quiet_load(binary, count, scene, work, say):
-    """`load`, done again once when something else used the machine meanwhile."""
+    """`load`, done again once when something else used the machine meanwhile. Each time, it says
+    who had the machine."""
     for again in (False, True):
-        found, others = load(binary, count, scene, work)
+        who = []
+        found, others = load(binary, count, scene, work, had_it=who)
         if others <= OTHERS:
             return found
         say("  others used {:.0%} of the machine: {}".format(
             others, "measured again" if not again else "too much to conclude"))
+        for line in who_had_it(who):
+            say(line)
     raise TooBusy
 
 
@@ -410,14 +698,28 @@ def same_load(runs):
                     size, MEASURES[name].what, before, after))
 
 
-def judge(name, before, after):
-    """`(change, worse)` of one measure, from the turns of each binary."""
+def judge(name, before, after, size=None):
+    """`(change, worse)` of one measure with `size` agents, from the turns of each binary. The
+    lines of the condition of a release (`TOGETHER`, `ALONE`) are judged on their means alone: a
+    turn that happens to be better excuses nothing."""
     was, now = statistics.fmean(before), statistics.fmean(after)
     change = (now - was) / was if was else (0.0 if now == was else float("inf"))
+    if name == TOGETHER:
+        return change, now >= was
+    if name in ALONE and size is not None:
+        return change, change > ALONE_MORE and now - was > alone_least(size)
     more, least = MEASURES[name].more, MEASURES[name].least
     worse = (more is not None and change > more and now - was > least
              and min(after) > max(before))
     return change, worse
+
+
+def together(measures):
+    """Adds to the `measures` of one size the daemon and its programs together, turn by turn."""
+    parts = [measures.get(name) for name in ("work daemon cpu", "work children cpu")]
+    if all(parts):
+        measures[TOGETHER] = tuple([own + programs for own, programs in zip(*sides)]
+                                   for sides in zip(*parts))
 
 
 def compare(binaries, sizes, scene, work, say=print, budget=BUDGET):
@@ -437,7 +739,9 @@ def compare(binaries, sizes, scene, work, say=print, budget=BUDGET):
                                                       time.time() - clock))
 
     def worse(size):
-        return [name for name, sides in runs[size].items() if judge(name, *sides)[1]]
+        together(runs[size])
+        return [name for name, sides in runs[size].items()
+                if name not in SIGNALS and judge(name, *sides, size)[1]]
 
     for _ in range(2):
         for size in sizes:
@@ -457,11 +761,13 @@ def table(runs, worse):
             size, " " * (43 - len(str(size))), "before", "this one", "change", "spread")]
         for name, (before, after) in measures.items():
             measure = MEASURES[name]
-            change, _ = judge(name, before, after)
+            change, is_worse = judge(name, before, after, size)
+            mark = "  WORSE" if name in worse[size] else ""
+            if is_worse and name in SIGNALS:
+                mark = "  worse, a signal: it fails nothing"
             lines.append("{:<44}{:<7}{:>12.1f}{:>12.1f}{:>+9.0%}{:>9.0%}{}".format(
                 measure.what, measure.unit, statistics.fmean(before), statistics.fmean(after),
-                change, max(apart(before), apart(after)),
-                "  WORSE" if name in worse[size] else ""))
+                change, max(apart(before), apart(after)), mark))
     return lines
 
 
@@ -495,11 +801,32 @@ def save(name, runs, worse, binaries, scene):
 
 # ---- a week of work -----------------------------------------------------------------------------
 
+# The most the memory of the daemon may rise while hooks come, in MB for a thousand events, over the
+# second half of a run (`rises`). Fixed before the runs of 0.33.0, for its long steady run of
+# 200000 events: a run over it fails, and is said as it is.
+MEMORY_RISE_MOST = 0.02
+
+
+def rises(points):
+    """How much `[(events, MB), ...]` rises for a thousand events over its second half: the line of
+    least squares through the samples of that half, so that one sample decides nothing."""
+    second = points[len(points) // 2:]
+    return slope(second) * 1000 / 60
+
+
+def memory_held(rise, most=MEMORY_RISE_MOST):
+    """The line that judges the memory of the daemon, and whether it holds."""
+    held = rise <= most
+    return held, "memory of the daemon: {:+.4f} MB for a thousand events, {:.2f} at most: {}".format(
+        rise, most, "held" if held else "MISSED")
+
+
 def week(binary, hours, events, count, steady, out, parts=1):
     """As many hooks as a week of work, faster, with what a week does beside them: sessions that
     end and begin, `/clear`, missions opened and closed. `steady` leaves only the hooks: what grows
     then does not come from the number of sessions. One line of `out` for each sample. Between two
-    of its `parts` it rests until it is told to go on: the same daemon, so nothing is lost."""
+    of its `parts` it rests until it is told to go on: the same daemon, so nothing is lost. Says
+    whether the memory of the daemon held (`MEMORY_RISE_MOST`)."""
     rng = random.Random(7)
     with perfkit.Work() as work, perfkit.Bench(binary, work) as bench:
         bench.start_daemon()
@@ -535,12 +862,15 @@ def week(binary, hours, events, count, steady, out, parts=1):
             if posted < events and posted * parts // events > rested:
                 rested = posted * parts // events
                 began += rest(bench, out)
-        second = points[len(points) // 2:]
         for place, who in ((1, "daemon"), (2, "interface")):
-            print("{}: {:+.2f} MB for a thousand events over the second half".format(
-                who, slope([(p[0], p[place]) for p in second]) * 1000 / 60), file=out)
+            print("{}: {:+.4f} MB for a thousand events over the second half ({} samples)".format(
+                who, rises([(p[0], p[place]) for p in points]), len(points) - len(points) // 2),
+                file=out)
+        held, said = memory_held(rises([(p[0], p[1]) for p in points]))
+        print(said, file=out, flush=True)
         for who, pid in (("daemon", bench.daemon.pid), ("interface", bench.interface)):
             print("\n{}, by the system:\n{}".format(who, regions(pid)), file=out, flush=True)
+        return held
 
 
 def rest(bench, out):
@@ -615,6 +945,14 @@ def main():
                         help="compare --volee with itself: how far two runs are from each other")
     parser.add_argument("--late", action="store_true",
                         help="only how late --volee shows a state")
+    parser.add_argument("--count", action="store_true",
+                        help="only which programs each daemon starts, by their arguments")
+    parser.add_argument("--rest", type=int, default=REST, metavar="SECONDS",
+                        help="with --count: count that many seconds of rest (default {})".format(
+                            REST))
+    parser.add_argument("--sample", metavar="PATH",
+                        help="only where each daemon and each interface is on the processor at "
+                             "work with 40 agents (macOS): the samples are kept as PATH-*.txt")
     parser.add_argument("--agents", type=int, action="append", metavar="N",
                         help="one size only (repeatable; default 4, 16 and 40)")
     parser.add_argument("--scene", choices=sorted(SCENES), default="tree")
@@ -631,9 +969,9 @@ def main():
     J.as_the_person()
     after = os.path.abspath(args.volee) if args.volee else J.build()
     if args.hours:
-        week(after, args.hours, args.events, (args.agents or [16])[0], args.steady, sys.stdout,
-             args.parts)
-        return 0
+        held = week(after, args.hours, args.events, (args.agents or [16])[0], args.steady,
+                    sys.stdout, args.parts)
+        return 0 if held else 1
     say = lambda line: print(line, flush=True)
     began = time.time()
     try:
@@ -641,6 +979,18 @@ def main():
             return 1 if is_late(after, say) else 0
         binaries = (after if args.spread else os.path.abspath(args.before), after)
         print("before: {}, this one: {}".format(*map(version, binaries)), flush=True)
+        if args.count:
+            with perfkit.Work() as work:
+                counted = count(binaries, args.agents or SIZES, SCENES[args.scene], work, say,
+                                args.rest)
+            print("\n".join(count_table(counted)))
+            return 0
+        if args.sample:
+            with perfkit.Work() as work:
+                lines = sample(binaries, (args.agents or [40])[0], SCENES[args.scene], work,
+                               os.path.abspath(args.sample), say)
+            print("\n".join(lines))
+            return 0
         with perfkit.Work() as work:
             runs, worse = compare(binaries, args.agents or SIZES, SCENES[args.scene], work,
                                   say=say)

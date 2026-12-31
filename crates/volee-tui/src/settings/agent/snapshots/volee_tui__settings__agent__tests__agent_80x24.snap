@@ -2,8 +2,8 @@
 source: crates/volee-tui/src/settings/agent/tests.rs
 expression: "screen(&mut app, 80, 24)"
 ---
- VOLEE   ✓ 1 finished
- ╔═ settings of volee ═ settings of api-orders ═══════════════════════════════╗
+ VOLEE   ✓ 1 to review
+ ╔═ api-orders · settings ════════════════════════════════════════════════════╗
 ┏║  ○ idle  ·  mission checkout                                  context 38%  ║┓
 ┃║                                                                            ║┃
 ┃║                          today                to apply                     ║┃
@@ -23,6 +23,6 @@ expression: "screen(&mut app, 80, 24)"
 ┃║                                                                            ║┃
 ┃║                                                                            ║┃
 ┃║                                                                            ║┃
-┃║  ↑↓ line   ←→ choose   ↵ apply   r put back   tab volee   esc close        ║┃
+┃║  ↑↓ line   ←→ choose   ↵ apply   r put back   esc close                    ║┃
 ┗╚════════════════════════════════════════════════════════════════════════════╝┛
  SETTINGS   esc close

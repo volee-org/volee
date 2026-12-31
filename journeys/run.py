@@ -16,6 +16,7 @@ import argparse
 import os
 import subprocess
 import sys
+import tempfile
 import time
 
 import journey as J
@@ -29,8 +30,8 @@ JOURNEYS = ["cli", "home-closed", "first-run", "permission", "question", "questi
             "themes-cli", "help-quality", "go-to-pane",
             "end-agent-rex", "themes-rex",
             "animations",
-            "proof",
-            "agent-registry", "launch", "mission", "one-mission", "under-way", "closed-while-alive", "mission-branch", "mission-actions", "worktrees", "prepare", "free-room", "many-worktrees", "closed-left", "close-decisions", "set-aside", "lead-sets-aside", "permission-keys", "symlink-path", "mission-dialog", "end-lead", "duplicates", "between-agents", "messages-screen", "merge-checks", "practice-merge", "practice-old-waits", "practice-stuck", "practice-share", "own-instructions", "practice-close", "practice-hand-over", "setup-ai", "setup-tui-ai", "never-trusted", "setup-read-refusal", "setup-read-refusal-nomux", "setup-end-nomux", "lead-first-turn", "lead-first-turn-nomux", "link-role", "link-role-nomux", "no-multiplexer", "no-multiplexer-rex", "multiplexer-tmux", "multiplexer-tuios", "multiplexer-herdr", "typing-first", "command-hooks", "legacy-hooks", "ignore", "sound", "waits-in-text", "cut-answer", "quiet-hours", "description", "drones", "shown", "requests-over-view", "all-tree", "tree-zoom", "sudden-changes", "mouse-select", "mouse-multiplexers", "write-to-agent", "who-calls", "who-is-the-person", "birds", "birds-by-themselves", "resume", "clear-keeps-role", "same-name", "settings", "tune-change", "tune-cut", "tune-window", "rename-mission"]
+            "proof", "review-cli", "review-window", "review-read", "review-remarks",
+            "agent-registry", "launch", "mission", "one-mission", "under-way", "closed-while-alive", "mission-branch", "mission-actions", "worktrees", "prepare", "free-room", "many-worktrees", "closed-left", "close-decisions", "set-aside", "lead-sets-aside", "permission-keys", "symlink-path", "mission-dialog", "end-lead", "duplicates", "between-agents", "messages-screen", "merge-checks", "practice-merge", "practice-old-waits", "practice-stuck", "practice-share", "own-instructions", "practice-close", "practice-hand-over", "setup-ai", "setup-tui-ai", "never-trusted", "setup-read-refusal", "setup-read-refusal-nomux", "setup-end-nomux", "lead-first-turn", "lead-first-turn-nomux", "link-role", "link-role-nomux", "no-multiplexer", "no-multiplexer-rex", "multiplexer-tmux", "multiplexer-tuios", "multiplexer-herdr", "typing-first", "command-hooks", "legacy-hooks", "ignore", "sound", "waits-in-text", "cut-answer", "quiet-hours", "description", "drones", "shown", "requests-over-view", "all-tree", "tree-zoom", "tabs", "rename-lead", "to-review", "sudden-changes", "mouse-select", "mouse-multiplexers", "write-to-agent", "who-calls", "who-is-the-person", "birds", "birds-by-themselves", "resume", "clear-keeps-role", "same-name", "settings", "tune-change", "tune-cut", "tune-window", "rename-mission"]
 
 # What nobody can do without: volee starts and updates, a decision reaches the agent, work is
 # launched, seen, merged and closed, and an agent hears of the one under it.
@@ -90,13 +91,16 @@ def main():
 
     names, left = chosen(args.only, args.short, os.environ.get("VOLEE_JOURNEY_UNFENCED") == "1")
     if args.lanes > 1:
+        def build_older():
+            import stale_window  # A journey: it reads its own arguments when it is one.
+            return stale_window.build_older(tempfile.mkdtemp(prefix="volee-older-"), lanes.BUILD_JOBS)
         passed = lanes.main(args.lanes, names, args.repeat, lambda name: [
             sys.executable, path_of(name), "--volee", binary, "--model", args.model],
-            [path_of(name) for name in names], needs_rex)
+            [path_of(name) for name in names], needs_rex, build_older)
         for name, why in left:
             print("NOT RUN {} ({})".format(name, why))
         sys.exit(0 if passed else 1)
-    results = []
+    results, not_played = [], {}  # Neither red nor green (`J.NEITHER`), and the word for it.
     for turn in range(1, args.repeat + 1):
         for name in names:
             print("\n===== {} (run {}/{})".format(name, turn, args.repeat), flush=True)
@@ -105,10 +109,13 @@ def main():
             started = time.time()
             done = subprocess.run(command + (["--keep"] if args.keep else []), check=False)
             results.append((turn, name, done.returncode == 0, time.time() - started))
+            if done.returncode in J.NEITHER:
+                not_played[(turn, name)] = J.NEITHER[done.returncode]
 
     print("\n===== summary")
     for turn, name, passed, seconds in results:
-        print("{} {} (run {}, {:.0f} s)".format("PASS" if passed else "FAIL", name, turn, seconds))
+        print("{} {} (run {}, {:.0f} s)".format(
+            "PASS" if passed else not_played.get((turn, name), "FAIL"), name, turn, seconds))
     for name, why in left:
         print("NOT RUN {} ({})".format(name, why))
     sys.exit(0 if all(passed for _, _, passed, _ in results) else 1)

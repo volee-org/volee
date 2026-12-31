@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/zoom/tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ✓ 3 finished
+ VOLEE   ✓ 3 to review
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 15  waits for you 0  at work 7  finished 3  / ━━━┓
 │ ▾ LEADS ──────────────── │┃                         ▣ mission-search  ●                          ┃
@@ -18,7 +18,7 @@ expression: "screen(&mut app, size)"
 │   ○ try-ratatui        ○ │┃ ┃ ✓ subagent: reads part 1 of typo-tolerance     2 min · 1 min ago ┃ ┃
 │                          │┃ ┃ ✓ subagent: reads part 3 of typo-tolerance     2 min · 3 min ago ┃ ┃
 ╰─ ? keys ─────────────────╯┃ ┃ ✓ subagent: reads part 5 of typo-tolerance     2 min · 5 min ago ┃ ┃
-╭─ typo-tolerance ─────────╮┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
+╭─ typo-tolerance ─────────╮┃ ┗━ S settings · o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
 │ ● working · 10 min       │┃                                                                      ┃
 │ repo     shop-search     │┃                                                                      ┃
 │ branch   feat/typo-tole… │┃                                                                      ┃
@@ -30,5 +30,5 @@ expression: "screen(&mut app, size)"
 │ where    a terminal      │┃                                                                      ┃
 │ ◇ reads part 0 of typo-… │┃                                                                      ┃
 │ ◇ reads part 2 of typo-… │┃                                                                      ┃
-╰ ↵ open  d diff ──────────╯┗━ esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   ↵ open  │ M Messages 3  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+╰ ↵ open  S settings ──────╯┗━ esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   ↵ open  │ M Messages  R To review 3  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

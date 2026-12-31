@@ -323,6 +323,8 @@ pub enum Overlay {
     Diff(Box<crate::act::diff::Choice>),
     /// What the agent launched, and what the one chosen writes (ADR 0074).
     Output,
+    /// The work of an agent, read as a pull request is read (ADR 0086).
+    Review,
 }
 
 /// What `see` found, to tell the person.
@@ -513,6 +515,8 @@ pub struct App {
     pub(crate) last: Box<crate::output::Last>,
     /// The window of what an agent launched.
     pub(crate) output: Box<crate::output::Shown>,
+    /// The review window: the change of an agent, its tree and its diffs.
+    pub(crate) review: Box<crate::review::Window>,
     /// The first tab of Messages.
     pub(crate) inbox: crate::messages::Inbox,
     /// What was under the button when it went down: the click is for that,
@@ -566,6 +570,8 @@ pub struct App {
     pub sound: crate::chime::Setup,
     /// The settings asked of the daemon.
     pub(crate) changing: crate::settings::Changing,
+    /// The tab of the tree that is shown, when there are several leads.
+    pub(crate) tabs: Box<crate::tabs::Kept>,
 }
 
 /// Who runs where, on which branch, and what git says of it.
@@ -593,7 +599,9 @@ fn in_worktrees(snapshot: &Snapshot) -> Vec<InWorktree<'_>> {
 
 /// What a digit says on the tree and on the list: short, it has the bottom line
 /// of the smallest screen.
-const DIGIT: &str = "No list here. M Messages, J Journal, W Worktrees, H History.";
+/// What a digit says in a list, which has no line of that number.
+const IN_A_LIST: &str = "A digit chooses nothing in this list: ↑↓ move, ↵ opens.";
+const DIGIT: &str = "No list here. M Messages, R To review, J Journal, W Worktrees, H History.";
 
 /// How long an ended subagent stays on screen.
 pub(crate) const SUBAGENT_LINGER_MS: i64 = 5 * 60_000;
@@ -670,8 +678,7 @@ impl App {
             .is_some_and(|id| self.decision(id).is_some());
         // Under a conversation too: closing it comes back to that line, for as
         // long as it is one.
-        let on_a_line = self.drawn(Drawer::Messages)
-            && !self.talk.on
+        let on_a_line = self.on_the_lines()
             && self
                 .selected
                 .as_ref()
@@ -726,6 +733,13 @@ impl App {
     /// one takes it, of those `around` it first.
     fn keep_a_selection(&mut self, around: &[String]) {
         if self.selected_agent().is_some_and(|a| self.stands(a)) {
+            return;
+        }
+        // A filter that shows nobody under the tab shown leaves that tab shown:
+        // the tree says which ones have somebody.
+        if self.selected_agent().is_some_and(|a| self.listed(a))
+            && self.nobody_under_the_tab().is_some()
+        {
             return;
         }
         // The heading of a section, while the keys are in the rail.
@@ -865,6 +879,10 @@ impl App {
             // Kept alive so that nothing is done without it: the person says what it is.
             _ if agent.change.as_ref().is_some_and(Change::is_lost) => Status::Waiting,
             Some(AgentState::Working | AgentState::Launching) => Status::Working,
+            // Stuck wins over failed: an agent that said it is stuck ends its turn
+            // on what it tried, and Claude Code lists such last words as an error.
+            // It is alive and at rest, and what it said is to read.
+            Some(AgentState::Failed) if self.is_stuck(agent) => Status::Stuck,
             Some(AgentState::Failed) => Status::Failed,
             Some(AgentState::Stopped | AgentState::Lost) => Status::Gone,
             // The limit was reset and Claude Code waits for a key in its terminal:
@@ -988,11 +1006,17 @@ impl App {
                 .any(|a| self.own_status(a).waits_for_you())
     }
 
+    /// What an agent is called on every screen: the name the person gave it
+    /// since, else the one it was launched with, else the start of its id.
     pub(crate) fn name(agent: &UiAgent) -> String {
-        agent
-            .name
-            .clone()
-            .unwrap_or_else(|| agent.session_id.chars().take(8).collect())
+        let called = agent.called().map(str::to_owned);
+        called.unwrap_or_else(|| agent.session_id.chars().take(8).collect())
+    }
+
+    /// The selected lead, which `space a n` gives another name.
+    pub(crate) fn lead_to_name(&self) -> Option<&UiAgent> {
+        let agent = self.selected_agent()?;
+        (agent.place == Place::Lead).then_some(agent)
     }
 
     /// Keeps a listed agent selected as the filter is typed: the one that has
@@ -1002,8 +1026,16 @@ impl App {
             crate::sift::Filter::Word(word) => word.to_lowercase(),
             _ => String::new(),
         };
-        let listed = self.urgent();
-        let named = |a: &&&UiAgent| Self::name(a).to_lowercase() == wanted;
+        // Under the tab shown: a filter never changes the tab.
+        let mut listed = self.urgent();
+        let tabs = crate::tabs::Tabs::of(self);
+        listed.retain(|a| tabs.has(self, a));
+        // By the name it has now, or by one it had: each still means it.
+        let named = |a: &&&UiAgent| {
+            let names = [Self::name(a)].into_iter().chain(a.name.clone());
+            let mut names = names.chain(a.before.iter().cloned());
+            names.any(|name| name.to_lowercase() == wanted)
+        };
         let kept = self.selected_agent().is_some_and(|a| self.shown(a));
         let next = listed
             .iter()
@@ -1384,7 +1416,12 @@ impl App {
             .iter()
             .filter(|a| self.section_of(a) == Some(section) && self.stands(a))
             .collect();
-        agents.sort_by_key(|a| (Self::name(a), a.session_id.clone()));
+        if section == Section::Leads {
+            // As they were launched: the order of their tabs.
+            agents.sort_by_cached_key(|a| crate::tabs::as_launched(a));
+        } else {
+            agents.sort_by_key(|a| (Self::name(a), a.session_id.clone()));
+        }
         agents
     }
 
@@ -1445,7 +1482,7 @@ impl App {
                     .filter(|item| !item.context)
                     .map(|item| item.id)
                     .collect(),
-                (Some(Drawer::Messages), _) => self.requests(),
+                (Some(Drawer::Messages | Drawer::ToReview), _) => self.requests(),
                 (None, Shape::Tree) => self.on_the_canvas(),
                 _ => Vec::new(),
             },
@@ -1768,6 +1805,11 @@ impl App {
             Act::Again => self.open_again(),
             Act::CloseMission => return self.close_key(),
             Act::Rename => {
+                if let Some(lead) = self.lead_to_name() {
+                    let session = lead.session_id.clone();
+                    self.ask_lead_name(&session);
+                    return None;
+                }
                 let mission = self.selected_mission()?.to_owned();
                 self.ask_name(&mission);
             }
@@ -1780,6 +1822,7 @@ impl App {
             Act::Card => self.overlay = Some(Overlay::Card),
             Act::Setup => return self.open_setup(),
             Act::Settings => self.open_settings(),
+            Act::Tune => return self.open_agent_settings(),
             Act::Theme => self.choose_theme(),
             Act::Sound => self.choose_sound(),
             Act::Birds => self.choose_wait(),
@@ -2235,6 +2278,9 @@ impl App {
             let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
             return self.output_key(key.code, ctrl);
         }
+        if self.overlay == Some(Overlay::Review) {
+            return self.review_key(key);
+        }
         if matches!(self.overlay, Some(Overlay::New(_))) {
             return self.form_key(key.code);
         }
@@ -2341,6 +2387,7 @@ impl App {
             },
             KeyCode::Char(' ') => self.overlay = Some(Overlay::Leader(Vec::new())),
             code if crate::gestures::SETTINGS.is(code) => self.open_settings(),
+            code if crate::gestures::TUNE.is(code) => return self.tune_key(),
             code if crate::gestures::LINK.is(code) => match self.can_press(Do::Link) {
                 Ok(()) => self.open_link(),
                 Err(why) => self.say(why),
@@ -2349,7 +2396,23 @@ impl App {
                 Ok(()) => self.overlay = Some(Overlay::Card),
                 Err(why) => self.say(why),
             },
-            KeyCode::Char('0'..='9') => self.say(DIGIT.to_owned()),
+            // The tab of that number, in the tree that has tabs.
+            KeyCode::Char(digit @ '1'..='9') if self.uncovered(Shape::Tree) && self.has_tabs() => {
+                self.number_tab(digit.to_digit(10).map_or(0, |n| n as usize));
+            }
+            KeyCode::Char('0'..='9') => {
+                let in_a_list = matches!(
+                    self.drawer(),
+                    Some(Drawer::Journal | Drawer::Worktrees | Drawer::History)
+                );
+                self.say(if in_a_list { IN_A_LIST } else { DIGIT }.to_owned());
+            }
+            code if crate::gestures::NEXT_TAB.is(code) || crate::gestures::TAB_BEFORE.is(code) => {
+                match self.can_press(Do::Tab) {
+                    Ok(()) => self.step_tab(crate::gestures::NEXT_TAB.is(code)),
+                    Err(why) => self.say(why),
+                }
+            }
             KeyCode::Char('v') if self.drawer().is_none() => self.turn_over(),
             KeyCode::Up | KeyCode::Char('k') => self.arrow(KeyCode::Up),
             KeyCode::Down | KeyCode::Char('j') => self.arrow(KeyCode::Down),
@@ -2474,6 +2537,11 @@ impl App {
         if self.asks.is_some() {
             let effect = self.asks_mouse(mouse);
             self.arm();
+            return self.played(effect);
+        }
+        // Over the tree or over a conversation: the review takes the mouse.
+        if self.overlay == Some(Overlay::Review) {
+            let effect = self.review_mouse(mouse);
             return self.played(effect);
         }
         if self.live.is_some() {

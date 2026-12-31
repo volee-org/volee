@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 2 finished                                                                                                                                                 2 at work · 4 missions
+ VOLEE   ✓ 2 to review                                                                                                                                                2 at work · 4 missions
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 2  finished 2  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃  volee 0.25.1 · Fixes after 0.25.0                                                                                                opened by lead, 03:00  ┃
 │   ◆ lead                     ○ │┃  mission/volee-0.25.1  Ready to merge.                                                                                                     volee → main  ┃
@@ -50,5 +50,5 @@ expression: shown
 │ where    a terminal            │┃  a    One more fix first...                                                                                                                              ┃
 │                                │┃  esc  Wait                    the next fix joins this version                                                                                            ┃
 │                                │┃  ↵ view the agent   w write to it   esc back                                                                                                             ┃
-╰ M read  ↵ open  d diff ────────╯┗━ o result · ↵ open · esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ R review  ↵ open  d diff ──────╯┗━ S settings · o result · ↵ open · esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  CONFIRM   y yes   esc no

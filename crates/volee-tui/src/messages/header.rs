@@ -8,6 +8,7 @@ use super::items::Kind;
 use super::spans::{Span, fill, high_ground, span, width, write, write_right};
 use crate::app::App;
 use crate::draw::put;
+use crate::drawer::Drawer;
 use crate::theme::{self, bold, fg};
 
 /// `n` of something, in words.
@@ -15,17 +16,16 @@ pub(crate) fn many(n: usize, one: &str, several: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { several })
 }
 
-/// What « For you » holds: what waits, the actions nobody has, the opinions, what is
-/// finished.
+/// What « For you » holds: what waits, the actions nobody has, the opinions. The
+/// finished work left it: one faint word says where it is, and its key.
 fn counts(app: &App) -> Vec<Span> {
-    let (mut waits, mut nobodys, mut opinions, mut to_read) = (0, 0, 0, 0);
-    for line in app.requests() {
+    let (mut waits, mut nobodys, mut opinions) = (0, 0, 0);
+    for line in app.to_answer() {
         match app.item(&line).map(|item| item.kind) {
-            Some(Kind::ToRead) => to_read += 1,
             Some(Kind::Unassigned) => nobodys += 1,
             Some(Kind::Opinion) => opinions += 1,
             // Seen in the list: it calls nobody.
-            Some(Kind::AsksAbove) | None => {}
+            Some(Kind::AsksAbove | Kind::ToRead) | None => {}
             Some(_) => waits += 1,
         }
     }
@@ -44,13 +44,58 @@ fn counts(app: &App) -> Vec<Span> {
     if opinions > 0 {
         add(many(opinions, "opinion", "opinions"), bold(theme::YELLOW));
     }
-    if to_read > 0 {
-        add(format!("{to_read} finished"), fg(theme::GREEN));
-    }
     if spans.is_empty() {
         spans.push(span("  nothing waits", fg(theme::GREEN)));
     }
+    let to_review = app.to_review().len();
+    if to_review > 0 {
+        let key = Drawer::ToReview.key();
+        let words = format!(" · {key} {to_review} to review");
+        spans.push(span(words, fg(theme::DIM)));
+    }
     spans
+}
+
+/// The first line of To review: how much is there, and, at the right end, the
+/// window that has what waits, with its key.
+fn review(app: &App, buffer: &mut Buffer, area: Rect) -> Rect {
+    let finished = app.to_review().len();
+    let head = match finished {
+        0 => span("  nothing to review", fg(theme::GREEN)),
+        n => span(format!("  {n} to review"), bold(theme::GREEN)),
+    };
+    let quiet = span(" · finished work holds nobody up", fg(theme::DIM));
+    let left = [head, quiet];
+    let waits = app.queue().len();
+    let messages = Drawer::Messages;
+    let mut right = vec![span(messages.key().to_string(), bold(theme::LAVENDER))];
+    right.push(match waits {
+        0 => span(format!(" {}", messages.name()), fg(theme::DIM)),
+        n => span(format!(" {} {n}", messages.name()), bold(theme::RED)),
+    });
+    // With no room for both, the count alone.
+    let fits = width(&left) + width(&right) + 2 <= usize::from(area.width);
+    let shown = if fits { &left[..] } else { &left[..1] };
+    write(buffer, area.x, area.y, area.right(), shown);
+    if fits {
+        write_right(buffer, area.right(), area.y, &right);
+    }
+    under(buffer, area)
+}
+
+/// The line under the first one; returns the room left.
+fn under(buffer: &mut Buffer, area: Rect) -> Rect {
+    let rule = "─".repeat(usize::from(area.width));
+    if area.height > 1 {
+        let y = area.y + 1;
+        put(buffer, area.x, y, area.width, &rule, fg(theme::FAINT));
+    }
+    let taken = 2.min(area.height);
+    Rect {
+        y: area.y + taken,
+        height: area.height - taken,
+        ..area
+    }
 }
 
 /// What « Between agents » holds.
@@ -72,6 +117,9 @@ fn between(app: &App) -> Vec<Span> {
 
 /// Draws the two parts and the line under them; returns the room left.
 pub(crate) fn tabs(app: &mut App, buffer: &mut Buffer, area: Rect) -> Rect {
+    if app.drawn(Drawer::ToReview) {
+        return review(app, buffer, area);
+    }
     let on = app.talk.on;
     let mut parts = [
         ("For you", counts(app), false),
@@ -116,21 +164,5 @@ pub(crate) fn tabs(app: &mut App, buffer: &mut Buffer, area: Rect) -> Rect {
     if x + used <= area.right() {
         write_right(buffer, area.right(), area.y, &key);
     }
-    let rule = "─".repeat(usize::from(area.width));
-    if area.height > 1 {
-        put(
-            buffer,
-            area.x,
-            area.y + 1,
-            area.width,
-            &rule,
-            fg(theme::FAINT),
-        );
-    }
-    let taken = 2.min(area.height);
-    Rect {
-        y: area.y + taken,
-        height: area.height - taken,
-        ..area
-    }
+    under(buffer, area)
 }

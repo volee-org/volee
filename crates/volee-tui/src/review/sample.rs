@@ -1,0 +1,468 @@
+//! An invented change, for the demo and for the tests of the window: the
+//! refunds of the mock-ups of volee 0.33.0. Every name, file and number is
+//! made up; nothing here was read from a repository.
+
+use volee_proto::change::{
+    Anchor, ChangeTree, Counts, FileChange, FileDiff, Group, Hunk, Line, LineKind, Remark,
+    RemarkState, Remarks, Rest, Sending, Span, Status,
+};
+
+use std::fmt::Write as _;
+
+use super::{Answer, Asked};
+
+/// The commit the invented change starts from, and the one it ends at.
+const FROM: &str = "1d0f9aa4c2e17b5a9d3f6e8b0c4a7d1e5f9b2c6a";
+const TO: &str = "4f1c2ab7d9e03a6c5b8f1d4e7a0c3b6d9e2f5a8c";
+
+/// The file whose diff is written whole.
+pub(crate) const GATEWAY: &str = "packages/payments/src/gateway.ts";
+/// A file whose diff is longer than what is loaded at once.
+pub(crate) const LONG: &str = "packages/api/openapi.yaml";
+
+fn file(path: &str, status: Status, added: u32, removed: u32, group: Group) -> FileChange {
+    FileChange {
+        path: path.to_owned(),
+        status,
+        added: Some(added),
+        removed: Some(removed),
+        group,
+        old_object: (status != Status::Added).then(|| format!("{:040x}", path.len())),
+        new_object: (status != Status::Deleted).then(|| format!("{:040x}", path.len() + 1)),
+        ..FileChange::default()
+    }
+}
+
+/// The tree of the invented change, in reading order.
+pub(crate) fn tree() -> ChangeTree {
+    use Group::{Code, Configuration, Generated, Interfaces, Lock, Tests};
+    use Status::{Added, Deleted, Modified, Renamed};
+    let mut files = vec![
+        file(
+            "packages/api/tests/orders/order_page.test.ts",
+            Modified,
+            12,
+            2,
+            Tests,
+        ),
+        file(
+            "packages/api/tests/refunds/create_refund.test.ts",
+            Added,
+            84,
+            0,
+            Tests,
+        ),
+        file(LONG, Modified, 46, 0, Interfaces),
+        file(
+            "packages/db/migrations/0042_refunds.sql",
+            Added,
+            31,
+            0,
+            Interfaces,
+        ),
+        file(
+            "packages/api/src/orders/legacy_refund.ts",
+            Deleted,
+            0,
+            57,
+            Code,
+        ),
+        file("packages/api/src/orders/order.ts", Modified, 18, 6, Code),
+        file("packages/api/src/refunds/policy.ts", Added, 41, 0, Code),
+        file("packages/api/src/refunds/service.ts", Added, 96, 0, Code),
+        file("packages/api/src/routes.ts", Modified, 14, 1, Code),
+        file(GATEWAY, Modified, 16, 4, Code),
+        file(
+            "packages/payments/src/stripe_client.ts",
+            Renamed,
+            3,
+            3,
+            Code,
+        ),
+        file(
+            "packages/payments/package.json",
+            Modified,
+            2,
+            1,
+            Configuration,
+        ),
+        file("bun.lock", Modified, 38, 12, Lock),
+        file(
+            "packages/api/src/generated/client.ts",
+            Modified,
+            212,
+            40,
+            Generated,
+        ),
+    ];
+    for file in &mut files {
+        match file.group {
+            Lock => file.reason = Some("lock file".to_owned()),
+            Generated => file.reason = Some("linguist-generated in .gitattributes".to_owned()),
+            _ => {}
+        }
+        if file.status == Renamed {
+            file.old_path = Some("packages/payments/src/client.ts".to_owned());
+            file.similarity = Some(94);
+        }
+    }
+    let sum = |count: fn(&FileChange) -> Option<u32>| {
+        files
+            .iter()
+            .map(|file| count(file).unwrap_or(0))
+            .sum::<u32>()
+    };
+    let counts = Counts {
+        files: 14,
+        added: sum(|file| file.added),
+        removed: sum(|file| file.removed),
+        folded: 2,
+        ..Counts::default()
+    };
+    ChangeTree {
+        base: "main".to_owned(),
+        from: FROM.to_owned(),
+        to: TO.to_owned(),
+        files,
+        counts,
+        ..ChangeTree::default()
+    }
+}
+
+/// Where `words` are in `text`, in bytes.
+fn spans(text: &str, words: &[&str]) -> Vec<Span> {
+    let found = words.iter().filter_map(|word| {
+        let start = u32::try_from(text.find(word)?).ok()?;
+        let end = start + u32::try_from(word.len()).ok()?;
+        Some(Span { start, end })
+    });
+    found.collect()
+}
+
+fn same(old: u32, new: u32, text: &str) -> Line {
+    Line {
+        kind: LineKind::Context,
+        old: Some(old),
+        new: Some(new),
+        text: text.to_owned(),
+        ..Line::default()
+    }
+}
+
+fn removed(old: u32, text: &str, facing: Option<u32>, words: &[&str]) -> Line {
+    Line {
+        kind: LineKind::Removed,
+        old: Some(old),
+        text: text.to_owned(),
+        changed: spans(text, words),
+        facing,
+        ..Line::default()
+    }
+}
+
+fn added(new: u32, text: &str, facing: Option<u32>, words: &[&str]) -> Line {
+    Line {
+        kind: LineKind::Added,
+        new: Some(new),
+        text: text.to_owned(),
+        changed: spans(text, words),
+        facing,
+        ..Line::default()
+    }
+}
+
+/// A hunk of `lines`, which says where it is from its first and last lines.
+fn hunk(section: &str, lines: Vec<Line>) -> Hunk {
+    let count = |side: fn(&Line) -> Option<u32>| {
+        u32::try_from(lines.iter().filter(|line| side(line).is_some()).count()).unwrap_or(0)
+    };
+    let first = |side: fn(&Line) -> Option<u32>| lines.iter().find_map(side).unwrap_or(0);
+    Hunk {
+        old_start: first(|line| line.old),
+        old_lines: count(|line| line.old),
+        new_start: first(|line| line.new),
+        new_lines: count(|line| line.new),
+        section: Some(section.to_owned()),
+        lines,
+        continued: false,
+    }
+}
+
+/// The diff of the gateway: two hunks, words that changed, lines that face
+/// each other and lines that face nothing.
+fn gateway() -> Vec<Hunk> {
+    let class = "export class PaymentGateway {";
+    let refund = [
+        "  async refund(orderId: string, amount: Money, reason: RefundReason): Promise<Refund> {",
+        "    const order = await this.orders.find(orderId);",
+        "    if (amount.cents > order.captured.cents) {",
+        "      throw new RefundTooLarge(order.id, amount);",
+        "    }",
+        "    const refund = await this.client.refund(order.paymentId, amount);",
+        "    await this.ledger.record(\"refund\", order.id, amount);",
+        "    return refund;",
+        "  }",
+        "",
+    ];
+    let mut first = vec![
+        same(
+            38,
+            38,
+            "  async capture(orderId: string, amount: Money): Promise<Capture> {",
+        ),
+        same(39, 39, "    const order = await this.orders.find(orderId);"),
+        removed(
+            40,
+            "    return this.client.capture(order.paymentId, amount);",
+            Some(40),
+            &["return this.client"],
+        ),
+        added(
+            40,
+            "    const capture = await this.client.capture(order.paymentId, amount);",
+            Some(40),
+            &["const capture = await"],
+        ),
+        added(
+            41,
+            "    await this.ledger.record(\"capture\", order.id, amount);",
+            None,
+            &[],
+        ),
+        added(42, "    return capture;", None, &[]),
+        same(41, 43, "  }"),
+        same(42, 44, ""),
+    ];
+    first.extend(
+        (45..)
+            .zip(refund)
+            .map(|(new, text)| added(new, text, None, &[])),
+    );
+    first.push(same(
+        43,
+        55,
+        "  async void(orderId: string): Promise<void> {",
+    ));
+    let second = vec![
+        same(
+            71,
+            83,
+            "  private async retry<T>(call: () => Promise<T>): Promise<T> {",
+        ),
+        removed(
+            72,
+            "    for (let attempt = 0; attempt < 3; attempt++) {",
+            Some(84),
+            &["3"],
+        ),
+        added(
+            84,
+            "    for (let attempt = 0; attempt < this.retries; attempt++) {",
+            Some(72),
+            &["this.retries"],
+        ),
+        same(73, 85, "      try {"),
+        same(74, 86, "        return await call();"),
+        same(75, 87, "      } catch (error) {"),
+        removed(
+            76,
+            "        if (!isTransient(error)) throw error;",
+            Some(88),
+            &[],
+        ),
+        added(
+            88,
+            "        if (!isTransient(error) || attempt === this.retries - 1) throw error;",
+            Some(76),
+            &[" || attempt === this.retries - 1"],
+        ),
+        added(89, "        await sleep(backoff(attempt));", None, &[]),
+        same(77, 90, "      }"),
+        same(78, 91, "    }"),
+        removed(79, "    throw new Error(\"unreachable\");", None, &[]),
+        same(80, 92, "  }"),
+    ];
+    vec![hunk(class, first), hunk(class, second)]
+}
+
+/// Lines that look like code, for the files nobody wrote: `count` of them,
+/// all added or all removed.
+fn invented(count: u32, gone: bool) -> Vec<Hunk> {
+    const LINES: [&str; 8] = [
+        "export async function handle(request: Request): Promise<Response> {",
+        "  const input = await parse(request);",
+        "  if (!input.ok) {",
+        "    return invalid(input.errors);",
+        "  }",
+        "  const result = await run(input.value);",
+        "  return json(result);",
+        "}",
+    ];
+    let lines = (1..=count).zip(LINES.iter().cycle()).map(|(number, text)| {
+        if gone {
+            removed(number, text, None, &[])
+        } else {
+            added(number, text, None, &[])
+        }
+    });
+    vec![hunk("", lines.collect())]
+}
+
+/// A small change in the middle of a file, with `added` lines in the place
+/// of `removed` ones.
+fn small(added_lines: u32, removed_lines: u32) -> Vec<Hunk> {
+    let mut lines = vec![
+        same(10, 10, "import { z } from \"zod\";"),
+        same(11, 11, ""),
+        same(12, 12, "export const schema = z.object({"),
+    ];
+    for at in 0..removed_lines {
+        let text = format!("  field{at}: z.string(),");
+        let facing = (at < added_lines).then_some(13 + at);
+        lines.push(removed(13 + at, &text, facing, &["string"]));
+    }
+    for at in 0..added_lines {
+        let text = format!("  field{at}: z.string().min(1),");
+        let facing = (at < removed_lines).then_some(13 + at);
+        lines.push(added(13 + at, &text, facing, &["string().min(1)"]));
+    }
+    lines.push(same(13 + removed_lines, 13 + added_lines, "});"));
+    vec![hunk("", lines)]
+}
+
+/// How many lines of the long file are given at once.
+const PART: u32 = 30;
+
+/// The diff of one file of the invented change, from the line `offset`; the
+/// long one comes in two parts.
+pub(crate) fn diff(path: &str, offset: u32) -> Option<FileDiff> {
+    let tree = tree();
+    let file = tree.files.iter().find(|file| file.path == path)?.clone();
+    let (added_lines, removed_lines) = (file.added.unwrap_or(0), file.removed.unwrap_or(0));
+    let mut hunks = match (path, file.status) {
+        (GATEWAY, _) => gateway(),
+        (_, Status::Added) => invented(added_lines, false),
+        (_, Status::Deleted) => invented(removed_lines, true),
+        _ => small(added_lines, removed_lines),
+    };
+    let lines = u32::try_from(hunks.iter().map(|hunk| hunk.lines.len()).sum::<usize>()).ok()?;
+    let mut rest = None;
+    if path == LONG {
+        // One hunk, cut after its first lines.
+        let all = std::mem::take(&mut hunks[0].lines);
+        let from = usize::try_from(offset).ok()?.min(all.len());
+        let to = (from + usize::try_from(PART).ok()?).min(all.len());
+        hunks[0].lines = all[from..to].to_vec();
+        hunks[0].continued = offset > 0;
+        let left = u32::try_from(all.len() - to).ok()?;
+        rest = (left > 0).then(|| Rest {
+            offset: u32::try_from(to).unwrap_or(u32::MAX),
+            lines: left,
+        });
+    }
+    Some(FileDiff {
+        file,
+        from: tree.from,
+        to: tree.to,
+        hunks,
+        offset,
+        lines,
+        rest,
+        ..FileDiff::default()
+    })
+}
+
+/// Says in `tree` which files are read, as the daemon does: `read` answers
+/// for a path.
+pub(crate) fn mark(tree: &mut ChangeTree, read: impl Fn(&str) -> bool) {
+    let mut count = 0;
+    for file in &mut tree.files {
+        file.read = read(&file.path);
+        if file.read && !file.group.folded() {
+            count += 1;
+        }
+    }
+    tree.counts.read = count;
+}
+
+/// Answers what the window asks about the remarks, as the daemon does, with
+/// `kept` as what it keeps. The text of the request is a stand-in: the real
+/// one is the daemon's.
+pub(crate) fn answer(kept: &mut Vec<Remark>, asked: &Asked) -> Answer {
+    let remarks = |kept: &[Remark]| Remarks {
+        ok: true,
+        remarks: kept.to_vec(),
+        note: None,
+    };
+    match asked {
+        Asked::Read(_) => Answer::Remarks(Ok(remarks(kept))),
+        Asked::Write(wrote) => {
+            match wrote.number {
+                Some(number) if wrote.text.is_empty() => kept.retain(|r| r.number != number),
+                Some(number) => {
+                    if let Some(remark) = kept.iter_mut().find(|r| r.number == number) {
+                        remark.text.clone_from(&wrote.text);
+                    }
+                }
+                None => kept.push(Remark {
+                    number: kept.iter().map(|r| r.number).max().unwrap_or(0) + 1,
+                    anchor: wrote.anchor.clone(),
+                    text: wrote.text.clone(),
+                    commit: wrote.commit.clone(),
+                    ..Remark::default()
+                }),
+            }
+            Answer::Remarks(Ok(remarks(kept)))
+        }
+        Asked::Send(send) => {
+            let drafts = kept.iter().filter(|r| r.state == RemarkState::Draft);
+            let mut text = String::new();
+            let mut count = 0_u32;
+            for draft in drafts {
+                count += 1;
+                let place = match &draft.anchor {
+                    Anchor::Line { path, line, .. } => format!("{path}:{line}"),
+                    Anchor::File { path } => format!("{path} (the whole file)"),
+                    Anchor::Change | Anchor::Unknown => "The whole change".to_owned(),
+                };
+                let _ = write!(text, "\n{}. {place}\n", draft.number);
+                if let Anchor::Line { quoted, .. } = &draft.anchor {
+                    let _ = writeln!(text, "   > {quoted}");
+                }
+                for line in draft.text.lines() {
+                    let _ = writeln!(text, "   {line}");
+                }
+            }
+            if count == 0 {
+                return Answer::Sending(Ok(Sending {
+                    message: Some("There is no remark to send.".to_owned()),
+                    remarks: kept.clone(),
+                    ..Sending::default()
+                }));
+            }
+            let many = if count == 1 { "remark" } else { "remarks" };
+            let text = format!(
+                "{count} {many} on your work.\nAnswer each one by its number when you are done \
+                 with it: what you did, or why you did not.\n{}",
+                text.trim_end()
+            );
+            let agreed = send.text.is_some();
+            if agreed {
+                for remark in kept.iter_mut() {
+                    if remark.state == RemarkState::Draft {
+                        remark.state = RemarkState::Sent;
+                    }
+                }
+            }
+            Answer::Sending(Ok(Sending {
+                ok: true,
+                sent: agreed,
+                text,
+                count,
+                remarks: kept.clone(),
+                message: agreed
+                    .then(|| "Fix request delivered (the sample has no agent).".to_owned()),
+            }))
+        }
+    }
+}

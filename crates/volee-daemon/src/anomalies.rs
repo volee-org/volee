@@ -338,6 +338,10 @@ fn stuck(snapshot: &Snapshot, report: &Report, now: i64) -> Option<Anomaly> {
     let what = match report.state {
         NoticeState::NotDelivered if age < RECENT_MS => "was not delivered",
         NoticeState::Waiting if age >= WAITS_MS => "still waits",
+        // Kept for the next turn of its parent, which no wake starts any more.
+        NoticeState::Waiting if report.waits_unwoken() && age < RECENT_MS => {
+            "could not be handed over, and waits for its next turn"
+        }
         _ => return None,
     };
     let parent = snapshot

@@ -2,8 +2,8 @@
 source: crates/volee-tui/src/settings/tests.rs
 expression: "screen(app, width, height)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
- ╔═ settings of volee ═ settings of api-orders ═══════════════════════════════╗
+ VOLEE   ◉ 1 waits for you  api-orders                           ✓ 1 to review
+ ╔═ settings of volee ════════════════════════════════════════════════════════╗
 ┏║                                                                            ║┓
 ┃║    reports                      wake                              default  ║┃
 ┃║  TELLING YOU ────────────────────────────────────────────────────────────  ║┃
@@ -12,7 +12,7 @@ expression: "screen(app, width, height)"
 ┃║      a question                 Glass                             default  ║┃
 ┃║  ▸   a permission             ‹ Ping ›                        chosen here  ║┃
 ┃║      an opinion                 none                              default  ║┃
-┃║      finished work              none                              default  ║┃
+┃║      work to review             none                              default  ║┃
 ┃║    system notification          when unseen                       default  ║┃
 ┃║    remind me after              30 min                            default  ║┃
 ┃║────────────────────────────────────────────────────────────── ▴ ▾ 5 more ──║┃
@@ -23,6 +23,6 @@ expression: "screen(app, width, height)"
 ┃║                                                                            ║┃
 ┃║                                                                            ║┃
 ┃║                                                                            ║┃
-┃║  ↑↓ line   ←→ change   r default   p hear it   tab next   esc close        ║┃
+┃║  ↑↓ line   ←→ change   r default   p hear it   esc close                   ║┃
 ┗╚════════════════════════════════════════════════════════════════════════════╝┛
  SETTINGS   esc close

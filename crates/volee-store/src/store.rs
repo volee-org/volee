@@ -7,6 +7,7 @@ use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use rusqlite::config::DbConfig;
 use rusqlite::{Connection, OpenFlags};
 
 use crate::error::StoreError;
@@ -59,6 +60,15 @@ impl Store {
             connection.pragma_update(None, "synchronous", "NORMAL")?;
         }
         connection.pragma_update(None, "foreign_keys", true)?;
+        // SQLite's stable planner: a statement keeps the plan it was prepared
+        // with, whatever is bound to it. Without it, SQLite looks at the bound
+        // values to know whether an index that covers part of the rows may be
+        // used, and parses and plans the statement again each time one is
+        // bound: the hooks of a session, asked at each build of what the
+        // interfaces show, were a kept statement prepared again at every call.
+        // It holds for every statement: `plans` checks that none changes its
+        // plan.
+        connection.set_db_config(DbConfig::SQLITE_DBCONFIG_ENABLE_QPSG, true)?;
         migrations::run(&mut connection)?;
         Ok(Self { connection })
     }

@@ -1,0 +1,64 @@
+---
+source: crates/volee-tui/src/review/tests.rs
+expression: text
+---
+ VOLEE   ◉ 1 waits for you  api-orders 13 min                                                                                                                   ✓ 1 to review   3 at work · 2 missions
+╔═ Review ══ docs-api · mission checkout · shop-docs · docs/orders → main · +613 −126 ═════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗
+║ 12 files to read · 2 remarks to send · 2 folded                                                                                                                                                      ║
+║────────────────────────────────────────────┬────────────────────────────────────────────────────────────────────────────────────────────────────────────────┬────────────────────────────────────────║
+║ FILES  in reading order · T plain tree     │ M packages/payments/src/gateway.ts   +16 −4                                      file 10 of 12 · change 2 of 5 │ REMARKS · 2                            ║
+║                                            │                                                                                                                │ 1 /payments/src/gateway.ts:45  draft   ║
+║ TESTS · 2                                  │ @@ -38,6 +38,18 @@ export class PaymentGateway {                                                               │ 2 the whole change  draft              ║
+║  ▾ packages/api/tests/orders/              │  38  38     async capture(orderId: string, amount: Money): Promise<Capture> {                                  │ s asks to send the 2 drafts            ║
+║    ○ M order_page.test.ts           +12 −2 │  39  39       const order = await this.orders.find(orderId);                                                   │                                        ║
+║  ▾ packages/api/tests/refunds/             │  40     −     return this.client.capture(order.paymentId, amount);                                             │                                        ║
+║    ○ A create_refund.test.ts           +84 │      40 +     const capture = await this.client.capture(order.paymentId, amount);                              │                                        ║
+║                                            │      41 +     await this.ledger.record("capture", order.id, amount);                                           │                                        ║
+║ INTERFACES AND DATA · 2                    │      42 +     return capture;                                                                                  │                                        ║
+║  ▾ packages/api/                           │  41  43     }                                                                                                  │                                        ║
+║    ○ M openapi.yaml                    +46 │  42  44                                                                                                        │                                        ║
+║  ▾ packages/db/migrations/                 │✎     45 +   async refund(orderId: string, amount: Money, reason: RefundReason): Promise<Refund> {              │                                        ║
+║    ○ A 0042_refunds.sql                +31 │      46 +     const order = await this.orders.find(orderId);                                                   │                                        ║
+║                                            │      47 +     if (amount.cents > order.captured.cents) {                                                       │                                        ║
+║ CODE · 7                                   │╔═ Send 2 remarks to docs-api as one fix request ══════════════════════════════════════════════════════════╗    │                                        ║
+║  ▾ packages/api/src/orders/                │║                                                                                                          ║    │                                        ║
+║    ○ D legacy_refund.ts                −57 │║  Under the line by which volee says it comes from you, docs-api reads, word for word:                    ║    │                                        ║
+║    ○ M order.ts                     +18 −6 │║                                                                                                          ║    │                                        ║
+║  ▾ packages/api/src/refunds/               │║  2 remarks on your work.                                                                                 ║    │                                        ║
+║    ○ A policy.ts                       +41 │║  Answer each one by its number when you are done with it: what you did, or why you did not.              ║    │                                        ║
+║    ○ A service.ts                      +96 │║                                                                                                          ║    │                                        ║
+║  ▾ packages/api/src/                       │║  1. packages/payments/src/gateway.ts:45                                                                  ║    │                                        ║
+║    ○ M routes.ts                    +14 −1 │║     >   async refund(orderId: string, amount: Money, reason: RefundReason): Promise<Refund> {            ║    │                                        ║
+║  ▾ packages/payments/src/                  │║     Record it before the call?                                                                           ║    │                                        ║
+║▌   ○ M gateway.ts                 ✎ +16 −4 │║                                                                                                          ║    │                                        ║
+║    ○ R client.ts → stripe_client.ts  +3 −3 │║  2. The whole change                                                                                     ║    │                                        ║
+║                                            │║     No test of a failure.                                                                                ║    │                                        ║
+║ CONFIGURATION · 1                          │║                                                                                                          ║    │                                        ║
+║  ▾ packages/payments/                      │║  It leaves as one fix request, once. Nothing leaves before your yes.                                     ║    │                                        ║
+║    ○ M package.json                  +2 −1 │║                                                                                                          ║    │                                        ║
+║                                            │║  ▸ 1 Send both                                                                                           ║    │                                        ║
+║ FOLDED · 2 · lock, generated               │║    2 Add a word for the whole change first                                                               ║    │                                        ║
+║    ▸ M bun.lock                    +38 −12 │║    3 Not yet                                                                                             ║    │                                        ║
+║    ▸ M packages/api/src/generate… +212 −40 │║                                                                                                          ║    │                                        ║
+║                                            │║  ↵ send both   1-3 choose   esc not yet                                                                  ║    │                                        ║
+║                                            │║                                                                                                          ║    │                                        ║
+║                                            │╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝    │                                        ║
+║                                            │                                                                                                                │                                        ║
+║                                            │                                                                                                                │                                        ║
+║                                            │                                                                                                                │                                        ║
+║                                            │                                                                                                                │                                        ║
+║                                            │                                                                                                                │                                        ║
+║                                            │                                                                                                                │                                        ║
+║                                            │                                                                                                                │                                        ║
+║                                            │                                                                                                                │                                        ║
+║                                            │                                                                                                                │                                        ║
+║                                            │                                                                                                                │                                        ║
+║                                            │                                                                                                                │                                        ║
+║                                            │                                                                                                                │                                        ║
+║                                            │                                                                                                                │                                        ║
+║                                            │                                                                                                                │                                        ║
+║                                            │                                                                                                                │                                        ║
+║                                            │                                                                                                                │                                        ║
+║                                            │                                                                                                                │                                        ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW   ↵ does what is chosen   1-3 choose   esc not yet

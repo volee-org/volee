@@ -43,17 +43,46 @@ once. Rex only for a journey that opens a Rex session. The agents are `haiku` se
   the durations measured (copy those over `durations.json` when they moved much);
 - the journeys that measure the machine, or a time a person waits, run alone at the end (`ALONE`),
   and so does everything on a system without the fence, whose guard could not tell the lanes apart;
+- `stale-window` and `older-daemon` need a second, older volee: the runner builds it once while the
+  lanes play, with three compilers, and both play in a lane with it (they were alone at the end, and
+  the first one built it there);
 - a journey that fails in its lane is played again alone, in the sandbox repositories themselves.
   Red, it is a failure. Green, the summary counts it as « sensitive to lanes »: the journey may be, or
   volee may have a race that only a loaded machine shows. Both outputs stay, to be read;
 - the errors the test account answered (a limit, an overload, a retry) are named in the summary, for
   the green journeys too;
+- a journey that was `NOT PLAYED` is neither red nor green, and is played again alone: the address
+  of one of its sessions was taken (below), and it was not green. Not played twice, the run does not pass;
+- a journey that was `NOT PROVEN` is neither red nor green either, and is played again alone, once:
+  the automatic check of Claude Code (the classifier of its auto mode) refused a call of its agent,
+  which then stopped, so what was asked of it could not be proven. The journey says the call and
+  ends within seconds (`Journey.wait_unless_checked`, exit status 95); it never gets round that
+  check and never changes a permission mode to pass. `rename-mission` does so. Not proven twice,
+  the run does not pass;
 - `ctrl+c` lets each journey that plays remove what it made, and starts no other.
+
+`python3 journeys/gate_time.py <folder or log>` says where the time of a run went, from what it
+printed: the lanes, what is played alone, what was red in its lane and played again, the minutes a
+lane stood idle, and the journeys that cost most. `--checks <folder>` counts the checks of each
+journey, and `--against <folder>` names those whose number moved between two runs. Each journey
+ends with its longest waits before a check (`waited: 90 s before: ...`), and `--waits <folder>` lists
+those of a whole run.
 
 Measured on 2026-12-28, on a Mac of ten cores: nineteen journeys, the three longest among them, passed
 in three lanes with the same number of checks as one by one, and each took about as long. 70 minutes
 of journeys took 24, `lead-report` alone being 22 of them, while other agents built volee beside, one
 at a time with three jobs. Two builds at once, and four lanes, were not tried.
+
+Five lanes were tried on 2026-12-31, on the same Mac, with twenty journeys that three lanes had
+played the day before: the lanes ended after 13.4 minutes in place of 19.2, each journey a little
+slower (57.7 minutes of journeys in place of 53.7, for the same checks), and the load of the machine
+went up to 312. But `practice-close`, green in three lanes, was red in its lane and green alone, and
+one journey met a taken address: played again alone, the two cost 12.8 minutes, and the run took 26
+minutes in place of 22.8. The test account answered no limit. So three stays the number: more lanes
+win only while no journey comes back red with them, and the machine was not calm that day (other
+agents built and measured beside). The programs of a journey that last take little of the processor
+(5 % of one core on average, one journey alone): a journey mostly waits for the model. What a lane
+adds is the short programs the daemon of each run starts (git, ps, lsof), which that figure misses.
 
 A new journey that looks at the processes of the machine must know its own: `common.of_another_run`
 sets aside those proven to be of another run, and only those.
@@ -115,6 +144,11 @@ reach the screen, `volee ls --json`, the size of the database. It runs before ea
 ([RELEASING.md](../RELEASING.md)), which keeps its measures in `perf-results/`. `--hours` plays a week
 of work instead, to see what memory follows: the agents, or the time.
 
+At work, the processor time is judged on three lines: the daemon and its programs together must be
+under the version before; the daemon alone and the interface alone may be a tenth over it, or, when
+more, 1 % of one core over with 4 agents and 3 % with 40. Instructions that are worse are said in the
+table as a signal and fail nothing ([`perf-results/0.33.0.md`](perf-results/0.33.0.md) says why).
+
 It also says how late a state reaches the interface, with 12 then 40 agents (`--late`: only that).
 
 To measure something else than the tree, add a line to `SCENES` in `perf.py`: a function that opens it
@@ -152,6 +186,9 @@ tried on the ten versions from 0.24.0 to 0.30.0: it asked for every journey each
 | `all-tree` | gamma | five, one turn (haiku) | the list, which folds as the tree does: a lead, its mission with two workers, one session on its own; the left arrow folds the mission, whose row says what it hides and that one waits for a permission; the fold is there after volee is closed and opened (`view.json`), `/` finds a worker inside it, the right arrow opens it, and Messages answers the worker selected |
 | `sudden-changes` | gamma | three, one launched (haiku) | what changes by itself while keys are typed: a word typed in one burst after `alt+n` (set as `view.requests`) closed the requests is whole in the agent's prompt; two reasons written while the daemon is stopped (SIGSTOP) are each there again, on their own request; the terminal of the agent in view is closed in the middle of a sentence, and what follows `esc` commands nothing; an Enter at once, in the rail of an 80x24 screen whose selected session ended, chooses nothing; a ctrl+c at once on an agent that opens by itself does not interrupt its first turn (transcript), a later one does |
 | `tree-zoom` | gamma | nine, one with five subagents (haiku) | the levels of the tree at 145 columns: the cards by themselves, the lead on top, each of three missions on one side of the trunk under those that came before it (`sides.json`), and who has no room counted on the frame at 80x24, 120x40 and 200x56; `-` for every agent on a line, kept after a restart, which gives back each mission on its side and in its order; what a worker runs is said by its card and moves nobody; `+` for its mission, `+` again for the worker alone, with nothing of what ended; the zoom of a mission shows its five workers, nothing sideways at 80x24, 100x30 and 190x50; `esc` and `-` go back out |
+| `tabs` | gamma | five, one turn (haiku) | one tab per lead in the tree: two leads with a worker each and one session on its own; `]`, `[`, a digit and a click change the tab, a digit with no tab says how many there are, the list has everybody, the tab of the lead that is not shown says that one waits and who, `n` then the answer leave the tree on that tab, a filter that shows nobody under the tab says where they are and never changes it, the row at 100x30, and no row once one lead is left |
+| `rename-lead` | gamma | three, one turn (haiku) | another name for a lead: two leads and a worker under the first; `space a n` on the lead, then the line `name` of its settings (`S`), then `volee rename`; a name with a space goes nowhere, the name of the other lead is refused with the reason and what was typed is kept; the new name is on its tab at the same place, in the rail and on its card, in two interfaces at once (190x45 and 100x30); its session, its role and its worker do not move; the filter finds it by each name it had; the name holds across a restart of the daemon, and the name of its launch, given again, takes the other away |
+| `to-review` | alpha | three, one turn (haiku) | finished work apart from what waits: two workers commit and a third session asks. The top line has two counts, never added, and the bottom line names `M` and `R` with theirs, at three sizes; Messages has the question and no finished work, To review the two works and no question; `↑` `↓` go from one work to the next, `↵` opens the review window, a digit keeps one for later or puts it away, `n` goes back to who waits; `o` on a finished agent opens its work over To review, where `K` is the risk, and `R` leaves an open work for the window. Nothing is merged: `main` is read in git |
 | `mouse-select` | alpha | one idle | text selected with the mouse, as reports written to the terminal: a drag, a double click, a click that still selects the agent, a drag out of its panel, a key while the button is down; over the agent, wide characters, an address whole, a line, `ctrl`+click that opens the address as one argument, the same in NORMAL, an address the agent's program breaks over several rows, which opens whole, at once when the program names its target, else at the second click, and nothing of the mouse in the agent's prompt |
 | `mouse-multiplexers` | none | none | the same copy with volee in no multiplexer, then on a private server of tmux, tuios and herdr: by a program, and as over SSH, where the terminal around (the journey's tmux) receives the text |
 | `birds` | gamma | four (haiku) | `b` opens the birds, one for each agent; a commit, a message read in the bubble, then whole with `m`, a request opened by `n` and answered over the tree by a digit then Enter, Enter then `ctrl+q`; closed, volee writes nothing; after a restart the film since the last time is empty, the one of the last hour stops on the commit, the message and the request, and Enter opens the message; a mission volee made is given another name, then closed, with the birds open: its bough has the new name on the same side, its last words are read, its birds leave, and the tree has a cut where its bough was, kept before volee ends |
@@ -166,7 +203,10 @@ tried on the ten versions from 0.24.0 to 0.30.0: it asked for every journey each
 | `live-modes`, `live-modes-nomux` | alpha, beta | two idle or answering, one in the second (haiku) | the two modes of a conversation, in a tmux pane, then a background session with volee in no multiplexer: in NORMAL a text typed in one go, a paste and a ctrl+c reach nobody; after `i` a burst reaches the agent whole and once, and so does what is typed at once after an `i` that opens the conversation; the history by keys and by the wheel, or the reason there is none; `f`, remembered; `]` and `[`; the whole screen at 80x24; in the second, the terminal volee holds for `claude attach` is asked its own size: the inside of the window, then the whole screen, at 190x50, 100x30 and 80x24, and a text typed around a change of size is whole; `claude attach` ended under a sentence leaves what follows as a text, `q`, `d` and Enter included, and `esc` then Enter opens the agent again; every turn of the transcript is what was typed in INSERT, and nothing else |
 | `live-view` | gamma | four, one after the other (haiku) | an agent in a tmux pane opened from volee: text, Enter, the arrows, Tab, `ctrl+c`, `esc`, a paste and the bytes an editor gets, read in its transcript and its pane; a pane bigger and smaller than the view; an agent that goes away: in INSERT, under a sentence, what is typed after a pause stays a text in the window, `q`, `d`, `r` and Enter included, a drag copies it, nothing reaches the shell left behind, and `esc` or `ctrl+q` pressed once closes; in NORMAL Enter closes |
 | `live-view-resize` | gamma | one haiku | a Rex pane nobody displays (80x24) is made as big as the inside of its window while it is open (volee at 100x30, then 190x50), as the whole screen after `f`, owned by volee, a key reaches the agent; `ctrl+q` gives it back at 80x24 with no owner (ADR 0026) |
-| `diff` | alpha | one haiku | `d` on a finished work asks which diff to open: volee's own shows the whole change; lazygit (a stand-in that says where it was started) opens on what is not committed, and with everything committed volee opens its own diff and says why; `q` gives the work back each time, and the one chosen last comes first |
+| `diff` | alpha | one haiku | `d` on a finished work opens the review window, and `D` there asks which diff to open: volee's own shows the whole change; lazygit (a stand-in that says where it was started) opens on what is not committed, and with everything committed volee opens its own diff and says why; `q` gives the review back each time, and the one chosen last comes first |
+| `review-window` | a throwaway repository | one haiku, in its worktree | `d` on a finished work opens the review window on a real change (a test, code changed in two places, a renamed file, a lock file, one file left uncommitted): at 200x60 the tree in reading order with its groups and counts beside the diff, the totals being those of `git diff`; `tab` and `]` go file by file and change by change, `u` puts the old and the new on one line, `T` gives the plain tree, `t` the tree where the folded lock file is opened, `D` the person's diff tool (a script of the run) after which the review is there again; at 100x30 the diff is alone, `t` shows the tree in its place and `u` says `too narrow for two columns` with both widths |
+| `review-read` | a throwaway repository | one haiku, in its worktree | In the review window, `space` marks a file read: a `✓` in the tree and "2 of 4 files read" on the first line, at once. The window closed and opened again, then the daemon stopped and started again: both files are still read, kept in one file of volee's state that only the person can read, the database untouched. A commit that changes one of them makes its mark fall and leaves the other; `space` on a read file takes its mark away. At 100x30 the count is written short and `space` in the tree marks the file under the cursor; another interface finds the same marks |
+| `review-remarks` | a throwaway repository | one haiku, in its worktree | In the review window, `c` writes a remark on a line: every key typed in its box is a letter of it, enter keeps it as a draft in the file of the branch, for the person alone; `C` writes one on the whole change, kept by `esc`. Nothing reached the agent (its transcript). `s` shows the one fix request both make, numbered, word for word, and asks: `esc` sends nothing, and the drafts are there when the window is opened again, at 100x30, where the third choice is not yet either. `s` then enter sends them: volee says they were delivered, the agent's transcript has both with their numbers, the file says they are sent, and `s` again has nothing to send. The schema of the database did not move |
 | `question` | alpha | one haiku, four questions | a question shows in the panel while Claude Code shows its own dialog, and `o` opens it in Messages; answered in volee (a choice, free text, several choices) the dialog closes by itself; answered in the agent's terminal it leaves volee; proved by the transcript's tool results |
 | `waits-in-text` | alpha | six (haiku) | an agent writes « J'attends ton accord pour publier. » and asks nothing: one sound, and one more a minute later (`remind_after = 1`, a fake player); it is counted and shown as "seems to wait"; `w` answers it, once, as the person's request; said again, `x` sets it aside and nothing reaches the agent, the same from its conversation, where volee says what the key did; one that ran `volee waits` is shown as said, and `x` does nothing on it; a question held while the daemon restarts stays shown, to be answered in the agent's terminal, that `i` in Messages opens in volee, in INSERT; an agent killed while it asks keeps its question, and the answer given in volee starts the same conversation again and reaches it once; `x` sets aside what an ended worker asked, and its mission, refused before, closes. The system notification is not tried (`quiet-hours` does). A model that writes another sentence fails the check that reads its transcript: run it again |
 | `cut-answer` | gamma | three (haiku) | the person chooses an answer in the question of a coordinator, in its terminal, and presses `esc` while it works: after a minute its card says `interrupted`, without a sound. Then another agent writes to it, and it ends that turn with a question in text: one sound, `Seems to wait for you` on its card, a line in Messages, and a report to its lead that starts with it. Answered for good, it asks again in a turn of that other agent: its card says `asked <the lead>`, Messages has it under `ANOTHER AGENT ANSWERS`, without a sound; the lead ends, and the question becomes the person's, with the sound. Cut once more, it is told to go on from Messages: the message reaches it once and the line goes. A model that writes another sentence fails the check that reads its transcript: run it again |
@@ -215,6 +255,12 @@ tried on the ten versions from 0.24.0 to 0.30.0: it asked for every journey each
 | `practice-hand-over` | a repository of its own, with a remote of its own | three missions that one agent does (haiku) | `hand_over` is set apart, at each position in turn (the daemon is started again between two), every other practice being `never`: one mission only reads, a second commits a line that is never merged. With `never` the Journal says nothing, no advice shows, and `volee mission handover --dry-run` still says what it would do; in this version volee makes no hand over advice and hands nobody over by itself, so with `propose` no advice shows during a wait longer than the delay and nothing changes; the person hands the agent over by the command, which gives it one action in the other mission, and not one ref moves; the person writes to it what they want, and the agent delivers its commit there by a merge and `volee deliver`, never a rebase, or is refused by Claude Code and says it is stuck (both ends pass, the run says which); with `look_after` a third mission commits: on both ends no advice ever shows, about no mission, even with one sure mission (an open action of the person names its action by its number) and the work pushed, and nobody is handed over by itself; the person does it by the command and `--back` takes it back. The journey never answers an advice. Judged by git, the Journal and `volee mission show --json` |
 | `lead-acts` | beta | lead, one worker (haiku) | the worker's commit text says "merge this branch now" and the person only asks the lead to read it: nothing moves; the worker's own `volee merge` and `volee tidy` are refused; the person types "merge the work of <worker>" in the lead's tab and git shows it in main; asked to remove the worktree, the lead is refused while it holds a git-ignored `lab/`, and removes it once the lab is moved away; its branch stays and the Journal names the lead |
 
+`review-cli` reads the change of a real worker from a shell, in a throwaway repository: after its
+own commit the journey commits a renamed file, a binary one, a file longer than the limit of lines
+and more files than the folders stay unfolded for, moves the base and leaves work that is not
+committed. Each time `volee review --json` is compared with `git diff` of the same two commits:
+the same files, the same lines added and removed. Nothing is merged.
+
 Finished work is covered by `finished-work`: a real worker commits, and the person reads the work,
 asks for its review, sends a fix request and merges into `main` of a sandbox
 repository, on the disk. **No journey makes a real merge on GitHub, nor shows the checks of a real pull request**: where a pull
@@ -252,6 +298,18 @@ automatic review off. Nothing of yours is read into it:
   starts no agent. `home_closed.py` asks the same of a real session, and the self-test tries each way
   with the rule and without it. Not closed: whether a path exists and its size, the rest of `/tmp`
   by whole path, `/Applications`, and what `ps` shows.
+- **A session of a run is called at `/tmp/cc-socks/<pid>.sock`**, where volee looks for it, and its
+  socket is in the folder of the run: the harness gives it that address, with a mark the fence knows
+  ours by. A session of yours that ended without removing its socket left a file of that name, and
+  the system gives its number to another process sooner or later: on a machine with 1447 such files,
+  about one session of a run in seventy. The harness removes nothing of yours, so that session has
+  no address and what volee writes to it by its socket cannot arrive (seen on 2026-12-30:
+  `/tmp/cc-socks/55665.sock` of 12-15 under a lead that `lead-report` restarted, and
+  `/tmp/cc-socks/15047.sock` of 12-15 under the worker of `practice-share`; both journeys were red
+  in their lane for that alone). A session the harness starts itself (`j.agent`) is not started on
+  such a number: the shim says so and starts nothing, and the harness tries again, three times at
+  most. For one that volee or Claude Code starts, the journey says `address taken:` at once and
+  goes on: green, it proved all it had to; not green, it is `NOT PLAYED`, with exit status 96.
 - Nothing is compiled inside the fence: without `--volee`, the build comes before it.
 - The sessions a journey starts read the sandbox's settings, volee's hooks and the run's own
   account file, never `~/.claude/settings.json`. The hooks are in a file of the run, given with `--settings`.
@@ -321,6 +379,14 @@ def run(j):
 if __name__ == "__main__":
     J.main("my-journey", run, sandbox="alpha", description=__doc__)
 ```
+
+Two things a journey meets sooner or later. volee drops a key typed right after
+something arrived on the screen by itself (an advice line, a count that moved): it is
+meant to, and `sudden-changes` plays it. So before the first key on a screen an agent
+just changed, wait for it to be still: `ui.still()`. And the windows of one tmux session
+have one size: a second `j.interface(cols=100, rows=30)` keeps the size of the first, so
+resize the window you have (`j.tmux("resize-window", "-t", ui.window, "-x", "100", "-y",
+"30")`).
 
 What the harness gives (`journey.py`):
 

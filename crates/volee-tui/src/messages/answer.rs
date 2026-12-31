@@ -191,9 +191,27 @@ impl App {
             .iter()
             .skip(self.inbox.place)
             .find(waits)
-            .or_else(|| lines.iter().find(waits))
-            .or_else(|| lines.first());
-        next.cloned()
+            .or_else(|| lines.iter().find(waits));
+        // In To review nothing waits: the work after this one, then the first.
+        let here = |line: &String| Some(line) == self.selected.as_ref();
+        let after = lines.iter().position(here).and_then(|at| lines.get(at + 1));
+        let after = after.filter(|_| self.drawn(Drawer::ToReview));
+        next.or(after).or_else(|| lines.first()).cloned()
+    }
+
+    /// The line after the one in front of the person, or the one before: where the
+    /// list ends it stays.
+    fn step_line(&mut self, forward: bool) {
+        let lines = self.requests();
+        let here = |line: &String| Some(line) == self.selected.as_ref();
+        let next = match (lines.iter().position(here), forward) {
+            (Some(at), true) => at + 1,
+            (Some(at), false) => at.saturating_sub(1),
+            (None, _) => 0,
+        };
+        if let Some(line) = lines.get(next) {
+            self.come_to(Some(line.clone()));
+        }
     }
 
     #[allow(clippy::option_option)] // As every key handler here.
@@ -212,7 +230,11 @@ impl App {
             self.say("Here is the request again.".to_owned());
             return Some(None);
         }
+        let review = self.drawn(Drawer::ToReview);
         match code {
+            // In To review the arrows walk the finished work: its choices have digits.
+            KeyCode::Up | KeyCode::Char('k') if review => self.step_line(false),
+            KeyCode::Down | KeyCode::Char('j') if review => self.step_line(true),
             KeyCode::Up | KeyCode::Char('k') => self.step_choice(item, false),
             KeyCode::Down | KeyCode::Char('j') => self.step_choice(item, true),
             KeyCode::Char(c @ '1'..='9') => self.digit(item, usize::from(c as u8 - b'0')),
@@ -389,6 +411,10 @@ impl App {
             return None;
         }
         let at = match item.chosen() {
+            // On a finished work, with nothing chosen: its change, to read.
+            Chosen::Nothing if item.kind == Kind::ToRead && self.drawn(Drawer::ToReview) => {
+                return self.open_review(&item.session.clone());
+            }
             Chosen::Nothing => {
                 let words = if item.several() {
                     "Tick an answer first: space or a digit. ↵ alone sends nothing."
@@ -411,10 +437,7 @@ impl App {
             Go::Later => {
                 let next = self.after_answer();
                 self.come_to(next);
-                self.mention(format!(
-                    "Kept for later: {} stays under what is finished.",
-                    item.name
-                ));
+                self.mention(format!("Kept for later: {} stays in To review.", item.name));
                 None
             }
             Go::Seen => {
@@ -787,12 +810,12 @@ impl App {
     fn has_the_requests(&self) -> bool {
         let covered = self.live.is_some() || self.aviary.on;
         let place = !covered && !matches!(self.act.mode, Mode::Work(_) | Mode::Next(_));
-        self.asks.is_some() || self.drawn(Drawer::Messages) && place
+        self.asks.is_some() || self.inbox_drawn() && place
     }
 
     /// To call before the window closes, or gives its place to another one.
     pub(crate) fn note_the_line(&mut self) {
-        if self.drawn(Drawer::Messages) && !self.talk.on {
+        if self.on_the_lines() {
             let under = self.drawers.selected_under().map(str::to_owned);
             self.inbox.was_on = self.selected.clone().map(|line| (line, under));
         }

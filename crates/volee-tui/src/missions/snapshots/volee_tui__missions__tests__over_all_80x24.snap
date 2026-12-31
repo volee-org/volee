@@ -10,14 +10,14 @@ expression: shown
 ┃  │ shop-web                        │     ┃ shop-api, shop-web              ┃ ┃
 ┃  │ ctx ▰▰▰▱▱▱▱▱ 38%                │     ┗━ space a c close · + zoom ━━━━━━┛ ┃
 ┃  └─────────────────────────────────┘      ┊                                  ┃
-┃                                           ┊ ╭─ box ─────────── ◌ to close ─╮ ┃
-┃                                           •┈│ shop-web                     │ ┃
-┃                                           ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%             │ ┃
-┃                                           ┊ │ Opus 5.5                     │ ┃
-┃                                           ┊ ╰──────────────────────────────╯ ┃
-┃                                           ┊                                  ┃
-┃                                           ┊ ╭─ index ───────── ◌ to close ─╮ ┃
-┃                                           •┈│ ctx ▰▰▰▱▱▱▱▱ 38%             │ ┃
+┃╔═ not now ══════════════════════════════════════════════════════════════════╗┃
+┃║                                                                            ║┃
+┃║  No list here. M Messages, R To review, J Journal, W Worktrees, H          ║┃
+┃║  History.                                                                  ║┃
+┃║                                                                            ║┃
+┃║  esc close                                                                 ║┃
+┃║                                                                            ║┃
+┃╚════════════════════════════════════════════════════════════════════════════╝┃
 ┃                                             │ Opus 5.5                     │ ┃
 ┃                                             ╰──────────────────────────────╯ ┃
 ┃                                                                              ┃
@@ -25,4 +25,4 @@ expression: shown
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   No list here. M Messages, J Journal, W Worktrees, H History.
+ SEE   esc close

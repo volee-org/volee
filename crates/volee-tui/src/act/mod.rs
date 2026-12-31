@@ -97,6 +97,15 @@ pub enum Call {
     Tails(volee_proto::output::TailsParams),
     /// What a command an agent launched writes, since the last reading.
     Output(volee_proto::output::OutputParams),
+    /// The tree of the change of an agent, for the review window.
+    ChangeTree(volee_proto::change::TreeParams),
+    /// The diff of one file of that change.
+    ChangeFile(Box<volee_proto::change::FileParams>),
+    /// Mark a file of a change read, or take that mark away (`change.mark`).
+    ChangeMark(Box<volee_proto::change::MarkParams>),
+    /// The remarks of the person on a change: read them, write a draft, or
+    /// send the drafts (`change.remarks`, `change.remark`, `change.send`).
+    Remarks(Box<crate::review::Asked>),
     /// One message between agents, by its id.
     Message(String),
     /// What happened since a moment, for the film of the birds.
@@ -144,6 +153,8 @@ pub enum Call {
     Act(Box<volee_proto::work::ActParams>),
     /// Give a mission another name.
     Rename(Box<volee_proto::work::RenameParams>),
+    /// Give a lead another name.
+    RenameLead(Box<volee_proto::work::LeadRenameParams>),
 }
 
 /// A text on its way, given back if it is refused.
@@ -206,6 +217,20 @@ pub enum Reply {
     Tails(Result<volee_proto::output::Tails, String>),
     /// What a command writes: the session, its id, and what was read or why not.
     Output(String, String, Result<volee_proto::output::Output, String>),
+    /// The tree of the change of this session, or why it is not read.
+    ChangeTree(String, Result<Box<volee_proto::change::ChangeTree>, String>),
+    /// The diff of the file that was asked, or why it is not read.
+    ChangeFile(
+        Box<volee_proto::change::FileParams>,
+        Result<Box<volee_proto::change::FileDiff>, String>,
+    ),
+    /// What came of the mark that was asked, or why the daemon did not answer.
+    ChangeMark(
+        Box<volee_proto::change::MarkParams>,
+        Result<volee_proto::change::Marked, String>,
+    ),
+    /// What the daemon answered about the remarks of a change.
+    Remarks(Box<crate::review::Asked>, Box<crate::review::Answer>),
     /// The message of this id, alone on its page, or why it is not read.
     Message(String, Result<crate::talk::Page, String>),
     /// The film of the birds, or why there is none.
@@ -228,6 +253,11 @@ pub enum Reply {
     /// What came of another name for a mission, with that name.
     Renamed(
         Box<volee_proto::work::RenameParams>,
+        Box<volee_proto::work::Answer>,
+    ),
+    /// What came of another name for a lead, with that name.
+    LeadRenamed(
+        Box<volee_proto::work::LeadRenameParams>,
         Box<volee_proto::work::Answer>,
     ),
     /// A call failed.
@@ -734,6 +764,10 @@ impl App {
         if self.status(agent) != Status::Finished {
             return None;
         }
+        // Its work opens in To review, on its line: `esc` comes back there.
+        if !inbox && self.to_review().contains(&selected) {
+            self.go_to(&selected);
+        }
         Some(Some(self.open_work(selected)))
     }
 
@@ -898,6 +932,11 @@ impl App {
         }
         if self.popup.is_some() {
             return self.popup_paste(pasted);
+        }
+        // A remark being written takes it, also over a conversation: it must
+        // never reach the agent's own prompt.
+        if self.asks.is_none() && self.review_paste(pasted) {
+            return None;
         }
         if self.asks.is_none() && self.live.is_some() {
             return self.live_paste(pasted);
@@ -1158,7 +1197,7 @@ impl App {
         None
     }
 
-    /// `X`: end the selected agent. Where it runs is looked up first; the
+    /// `space a k`: end the selected agent. Where it runs is looked up first; the
     /// confirmation comes with the answer.
     pub(crate) fn end_key(&mut self) -> Option<Effect> {
         let session = self.selected_agent()?.session_id.clone();
@@ -1241,14 +1280,17 @@ impl App {
         Some((file.path.clone(), line))
     }
 
-    /// `d`, `r`, `f`, `m`, `e`, `E`, `R` on an agent, once [`App::can`] said
+    /// `d`, `r`, `f`, `m`, `e`, `E`, `K` on an agent, once [`App::can`] said
     /// that it can be done.
     pub(crate) fn work_key(&mut self, c: char) -> Option<Effect> {
         let agent = self.acted_on()?.clone();
         let finished = self.finished_selection().is_some();
         let session = agent.session_id.clone();
         match c {
-            // On the work screen, the base the work was read against.
+            // Finished work is read in the review window (ADR 0086); the
+            // person's own diff tool is on `D` there.
+            'd' if finished => self.open_review(&session),
+            // Work still going on: their tool, with what is not committed.
             'd' => Some(Effect::Open(Open::Diff {
                 dir: agent.cwd.clone(),
                 base: self.work_base().or(agent.base.as_deref())?.to_owned(),
@@ -1298,7 +1340,7 @@ impl App {
                     }
                 }
             }
-            'R' => {
+            'K' => {
                 let risk = self.act.work.as_ref().and_then(|w| w.risk.clone())?;
                 // The next level up from what is shown, high to low; a level
                 // the rules already gave is no change, so it is never the one
@@ -1334,7 +1376,7 @@ impl App {
             }
             return Some(None);
         }
-        // What the agent launched, as in output: `R` is kept for the risk and a review.
+        // What the agent launched, as in output: `R` is To review.
         if c == 'O' {
             return Some(self.open_output(None));
         }
@@ -1345,7 +1387,7 @@ impl App {
             'f' => Do::Fix,
             'm' => Do::Merge,
             'e' | 'E' => Do::Edit,
-            'R' => Do::Risk,
+            'K' => Do::Risk,
             'w' => Do::Write,
             'x' => Do::NotWaiting,
             _ => return None,
@@ -1918,6 +1960,7 @@ impl App {
                 return self.acted(title, &acted, text.filter(|_| !acted.ok));
             }
             Reply::Work(work) => {
+                self.review_work(&work);
                 // Replies to two reads can arrive in either order: an older
                 // read never replaces a newer one of the same session.
                 let older = self.act.work.as_ref().is_some_and(|held| {
@@ -1950,6 +1993,10 @@ impl App {
             Reply::Between(read) => self.talked(read),
             Reply::Tails(read) => self.tails_read(read),
             Reply::Output(session, id, read) => self.output_read(&session, &id, read),
+            Reply::ChangeTree(session, read) => return self.change_tree_read(&session, read),
+            Reply::ChangeFile(asked, read) => return self.change_file_read(&asked, read),
+            Reply::ChangeMark(asked, marked) => return self.change_marked(&asked, marked),
+            Reply::Remarks(asked, answer) => return self.remarks_answered(&asked, *answer),
             Reply::Message(id, read) => self.message_read(&id, read),
             Reply::Film(read) => self.filmed(read),
             Reply::Journal(entries) => {
@@ -2000,6 +2047,7 @@ impl App {
             Reply::Settings(settings) => self.act.settings = settings,
             Reply::Changed(asked, answer) => return self.change_answered(&asked, *answer),
             Reply::Renamed(asked, answer) => self.name_answered(&asked, *answer),
+            Reply::LeadRenamed(asked, answer) => self.lead_name_answered(&asked, *answer),
             Reply::Failed(why) => {
                 self.act.busy = None;
                 self.acted_on_nothing();
@@ -2035,7 +2083,7 @@ impl App {
             // The snapshot has its lines.
             Drawer::History => None,
             Drawer::Worktrees => self.read_worktrees(),
-            Drawer::Messages => {
+            Drawer::Messages | Drawer::ToReview => {
                 self.talk.on = false;
                 self.inbox.read_again();
                 let on = self.selected.as_deref().and_then(|id| self.inbox_line(id));

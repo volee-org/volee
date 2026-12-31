@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/motion/tests.rs
 expression: text(&buffer)
 ---
- VOLEE   ✓ 1 finished                                                                                                                                                 4 at work · 2 missions
+ VOLEE   ✓ 1 to review                                                                                                                                                4 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 4  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead-shop ═════════════════════════ ○ idle · 41 min ═╗                                             ┃
@@ -23,7 +23,7 @@ expression: text(&buffer)
 │                                │┃                                       │ Opus 5.5                         │     │ 1 finished · 2 working           │ ┊ ┃ feat/orders                    ┃ ┃
 │                                │┃                                       └──────────────────────────────────┘     │ shop-api, shop-docs, shop-web    │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
 │                                │┃                                                                                │ ctx ▰▰▰▱▱▱▱▱ 38%                 │ ┊ ┃ Opus 5.5                       ┃ ┃
-│                                │┃                                                                                │ Opus 5.5                         │ ┊ ┗━ + zoom · o detail · ↵ open ━━━┛ ┃
+│                                │┃                                                                                │ Opus 5.5                         │ ┊ ┗━ + zoom · S settings ━━━━━━━━━━┛ ┃
 │                                │┃                                                                                └──────────────────────────────────┘ •   ◇ cart totals             2 min  ┃
 │                                │┃                                                                                                                     ┊   ◉ watch the build         4 min  ┃
 │                                │┃                                                                                                                     ┊   ▷ cargo test --workspace  5 min  ┃
@@ -50,5 +50,5 @@ expression: text(&buffer)
 │ ◇ cart totals                  │┃                                                                                                                                                          ┃
 │ ▷ cargo test --workspace       │┃                                                                                                                                                          ┃
 │ ◎ watch the build              │┃                                                                                                                                                          ┃
-╰ ↵ open  d diff  o detail ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
- TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit
+╰ ↵ open  S settings  d diff ────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ TREE   ↵ open  v list  / filter  │ M Messages  R To review 1  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

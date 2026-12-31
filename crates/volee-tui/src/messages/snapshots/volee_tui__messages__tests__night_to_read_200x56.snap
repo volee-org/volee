@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/messages/tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ◉ 2 wait for you  actions-daemon 4 min   birds-nests 21 min                                                               ◐ shop-design: your opinion   ✓ 2 finished   1 at work · 3 missions
+ VOLEE   ◉ 2 wait for you  actions-daemon 4 min   birds-nests 21 min                                                              ◐ shop-design: your opinion   ✓ 2 to review   1 at work · 3 missions
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 1  finished 2  opinion 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                                  ╔═ ◆ LEAD lead ═════════════════════════════ ◉ 3 workers wait ═╗                                                  ┃
 │   ◆ lead                   ◐ ◉ │┃                                                  ║ missions 3  workers 4                                        ║                                                  ┃
@@ -10,30 +10,30 @@ expression: "screen(&mut app, size)"
 │ ▾ MISSIONS ─────────────────── │┃                                                  ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                                  ┃
 │   ▣ birds-nests              ◉ │┃                                                  ║ Opus 5.5                                                     ║                                                  ┃
 │   ▣ shop-design            ◐ ○ │┃                                                  ╚══════════════════════════════════════════════════════════════╝                                                  ┃
-│   ▣ volee-0-25-0    ╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
-│                     ║  ▌ For you  2 to answer · 1 opinion · 2 finished     Between agents                                                                  tab the other part  ║                     ┃
+│   ▣ volee-0-25-0    ╔═ To review ═ M Messages ═ J Journal ═ W Worktrees ═ H History ═══════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
+│                     ║    2 to review · finished work holds nobody up                                                                                             M Messages 3  ║                     ┃
 │                     ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                     ┃
-│                     ║   TO ANSWER · 2                               │    ^>     absent-birds · worker of birds-nests                                                           ║                     ┃
-│                     ║     O>   ◉ actions-daemon              4 min  │    AB     ✓ has finished · 6 h                                                                           ║                     ┃
-│                     ║     AD   git push origin…                     │           +32 −5 · 2 files · 1 commit                                                                    ║                     ┃
+│                     ║   FINISHED · 2 · nobody waits for an answer   │    ^>     absent-birds · worker of birds-nests                                                           ║                     ┃
+│                     ║  ▌  ^>   ✓ absent-birds                  6 h  │    AB     ✓ has finished · 6 h                                                                           ║                     ┃
+│                     ║  ▌  AB   +32 −5 · 2 files                     │           +32 −5 · 2 files · 1 commit                                                                    ║                     ┃
 │                     ║                                               │                                                                                                          ║                     ┃
-│                     ║     O>   ◉ birds-nests                21 min  │ Finished, nobody waits for an answer: 1 commit is not in main. Merge it, ask for a correction, keep it   ║                     ┃
-│                     ║     BN   Do I keep "The great oak" for the…   │ for later, or say you saw it.                                                                            ║ ━━━ ◉ permission ━┓ ┃
+│                     ║     ^>   ✓ take-over                     9 d  │ Finished, nobody waits for an answer: 1 commit is not in main. Merge it, ask for a correction, keep it   ║                     ┃
+│                     ║     TO   +128 −0 · 1 file                     │ for later, or say you saw it.                                                                            ║ ━━━ ◉ permission ━┓ ┃
 │                     ║                                               │                                                                                                          ║                   ┃ ┃
-│                     ║   YOUR OPINION · 1                            │    1 Merge it                                                                                            ║-25-0              ┃ ┃
-│                     ║     ->   ◐ shop-design                10 min  │      Its work opens first: there, m asks, then merges into main.                                         ║                   ┃ ┃
-│                     ║     SD   The cover of the page                │                                                                                                          ║%                  ┃ ┃
+│                     ║   ANSWERED                                    │    1 Merge it                                                                                            ║-25-0              ┃ ┃
+│                     ║     O>   ◷ volee-0-25-0                  3 s  │      Its work opens first: there, m asks, then merges into main.                                         ║                   ┃ ┃
+│                     ║     V0   Yes, publish. The 7 go into 0.26.0   │                                                                                                          ║%                  ┃ ┃
 │                     ║                                               │    2 Read the change                                                                                     ║                   ┃ ┃
-│                     ║   FINISHED · 2 · nobody waits for an answer   │      It opens here. Nothing changes.                                                                     ║wer · ↵ open ━━━━━━┛ ┃
-│                     ║  ▌  ^>   ✓ absent-birds                  6 h  │                                                                                                          ║                     ┃
-│                     ║  ▌  AB   1 commit is not in main              │    3 Ask for a correction                                                                                ║                     ┃
+│                     ║                                               │      It opens here. Nothing changes.                                                                     ║wer · ↵ open ━━━━━━┛ ┃
+│                     ║                                               │                                                                                                          ║                     ┃
+│                     ║                                               │    3 Ask for a correction                                                                                ║                     ┃
 │                     ║                                               │      You write what is wrong, on the next screen.                                                        ║                     ┃
-│                     ║     ^>   ✓ take-over                     9 d  │                                                                                                          ║                     ┃
-│                     ║     TO   1 commit is not in main              │    4 Keep it for later                                                                                   ║                     ┃
+│                     ║                                               │                                                                                                          ║                     ┃
+│                     ║                                               │    4 Keep it for later                                                                                   ║                     ┃
 │                     ║                                               │      It stays in this list.                                                                              ║                     ┃
-│                     ║   ANSWERED                                    │                                                                                                          ║─────── ● working ─╮ ┃
-│                     ║     O>   ◷ volee-0-25-0                  3 s  │    5 Seen: put it away                                                                                   ║                   │ ┃
-│                     ║     V0   Yes, publish. The 7 go into 0.26.0   │      It leaves this list and the counts. Its worktree stays in Worktrees until its work is in main.      ║%                  │ ┃
+│                     ║                                               │                                                                                                          ║─────── ● working ─╮ ┃
+│                     ║                                               │    5 Seen: put it away                                                                                   ║                   │ ┃
+│                     ║                                               │      It leaves this list and the counts. Its worktree stays in Worktrees until its work is in main.      ║%                  │ ┃
 │                     ║                                               │                                                                                                          ║                   │ ┃
 │                     ║                                               │    i write to it                                                                                         ║───────────────────╯ ┃
 │                     ║                                               │                                                                                                          ║                     ┃
@@ -48,13 +48,13 @@ expression: "screen(&mut app, size)"
 │ there.              ║                                               │                                                                                                          ║                     ┃
 │ repo     volee      ║                                               │                                                                                                          ║                     ┃
 │ branch   actions-dae║                                               │                                                                                                          ║                     ┃
-│ mission  volee-0-25-║                                               │ Choose with ↓ or a digit: nothing leaves without ↵.                                                      ║                     ┃
-│ role     worker     ╚═ ↑↓ 1-5 choose   i write   u undo   d changes   n next, it comes back   o its conversation   tab between agents ═════════════════════════════════════════╝                     ┃
+│ mission  volee-0-25-║                                               │ ↵ opens its changes, as d does. A digit chooses what to do with it.                                      ║                     ┃
+│ role     worker     ╚═ 1-5 choose   ↑↓ next work   ↵ changes   m merge   i write   u undo   d changes   o its conversation ════════════════════════════════════════════════════╝                     ┃
 │ model    Opus 5.5              │┃                                                                                                                                                                    ┃
 │ ctx      38%                   │┃                                                                                                                                                                    ┃
 │ where    a terminal            │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃
-╰ M answer  ↵ open ──────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- MESSAGES   esc back to the tree  │ J Journal  W Worktrees  H History  │ ? keys
+╰ M answer  ↵ open  S settings ──╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TO REVIEW   esc back to the tree  │ M Messages 3  J Journal  W Worktrees  H History  │ ? keys

@@ -58,7 +58,10 @@ pub(super) fn words(key: &str) -> Option<Words> {
         "sound.question" => ("a question", "The sound of a question that waits for you."),
         "sound.permission" => ("a permission", "The sound of a tool that waits for your yes."),
         "sound.opinion" => ("an opinion", "The sound of an agent that would like to know what you think, and goes on. It is heard once, with no reminder."),
-        "sound.finished" => ("finished work", "The sound of work to read."),
+        "sound.finished" => (
+            "work to review",
+            "The sound of finished work, which is in To review.",
+        ),
         "sound.remind_after" => ("remind me after", "What still waits for you is heard once more after this time, and only once. Other times: volee config set sound.remind_after 45"),
         "sound.quiet_hours" => ("quiet hours", "Neither sound nor notification in these hours. What waits stays on screen, and calls you once at their end. Other hours: volee config set sound.quiet_hours 21:30-07:45"),
         "notifications" => ("system notification", "A notification of your system for what waits for you. \"when unseen\": no volee is in front of you, open or not. \"when closed\": none is open."),
@@ -104,12 +107,18 @@ pub(super) fn is_heard(key: &str) -> bool {
 impl App {
     /// `,`: opens the window, on its first line.
     pub(crate) fn open_settings(&mut self) {
+        self.open_settings_saying(None);
+    }
+
+    /// The same, with a line said in it.
+    pub(super) fn open_settings_saying(&mut self, said: Option<String>) {
         if self.snapshot.settings.is_empty() {
             self.say("the settings come from the daemon, which has not said them".to_owned());
             return;
         }
         self.overlay = Some(Overlay::Settings(Window {
             own: Box::new(super::own::read(self.changing.folder.as_deref())),
+            said: said.map(|said| (false, said)),
             ..Window::default()
         }));
     }
@@ -184,9 +193,8 @@ impl App {
                 self.open_practice();
                 return None;
             }
-            KeyCode::Tab if self.live.is_some() || self.acted_on().is_some() => {
-                return self.open_agent_settings();
-            }
+            // Where 0.32 had the settings of the agent.
+            KeyCode::Tab => window.said = self.settings_moved().map(|said| (false, said)),
             KeyCode::Up | KeyCode::Char('k') => window.at = (window.at + count - 1) % count,
             KeyCode::Down | KeyCode::Char('j') => window.at = (window.at + 1) % count,
             _ if on_own => return self.own_key(window, code),

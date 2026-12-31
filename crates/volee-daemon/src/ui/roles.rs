@@ -57,7 +57,9 @@ pub(super) fn lead_of(reference: &str, agents: &[UiAgent]) -> Option<String> {
 }
 
 /// The one listed session `reference` names: its id, the start of its id or
-/// its name; an error says why when it names none or several.
+/// its name; an error says why when it names none or several. A name that an
+/// agent took with it into another session means that one, and not the session it
+/// left (ADR 0063).
 pub(super) fn session_of(reference: &str, agents: &[UiAgent]) -> Result<String, String> {
     match volee_proto::mission::agents_named(agents, reference).as_slice() {
         [one] => Ok(one.session_id.clone()),
@@ -574,6 +576,29 @@ mod tests {
         assert_eq!(session_of("ade", &agents).unwrap(), "ade456");
         assert!(session_of("a", &agents).unwrap_err().contains("2 sessions"));
         assert!(session_of("zzz", &agents).is_err());
+    }
+
+    #[test]
+    fn a_name_means_the_session_that_has_the_role_now_after_the_way_back() {
+        // ADR 0080: the person went back from a fresh lead. Both conversations are
+        // listed with the name of the lead; the role is in the earlier one again.
+        let back = UiAgent {
+            earlier: vec![volee_proto::ui::Earlier {
+                session: "fresh789".to_owned(),
+                pid: None,
+            }],
+            ..agent("old123", "boss", Place::Lead)
+        };
+        let agents = vec![back, agent("fresh789", "boss", Place::Own)];
+        assert_eq!(session_of("boss", &agents).unwrap(), "old123");
+        assert_eq!(session_of("fresh789", &agents).unwrap(), "fresh789");
+        // Two sessions of one name that nothing ties: refused, as before.
+        let twins = vec![
+            agent("old123", "boss", Place::Lead),
+            agent("fresh789", "boss", Place::Own),
+        ];
+        let refused = session_of("boss", &twins).unwrap_err();
+        assert!(refused.contains("boss names 2 sessions"), "{refused}");
     }
 
     #[test]

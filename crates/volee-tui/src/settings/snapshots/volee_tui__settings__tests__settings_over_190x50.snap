@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/settings/tests.rs
 expression: "screen(app, width, height)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                          ✓ 1 finished   3 at work · 2 missions
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                         ✓ 1 to review   3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗                                             ┃
@@ -10,7 +10,7 @@ expression: "screen(app, width, height)"
 │                                │┃                                             ║ shop                                                         ║                                             ┃
 │ ▾ MISSIONS ─────────────────── │┃                                             ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                             ┃
 │   ▣ auth-refactor            ⠋ │┃                                             ║ Opus 5.5                                                     ║                                             ┃
-│   ▣ checkout              ╔═ settings of volee ═ settings of api-orders ═══════════════════════════════════════════════════════════════════════════════════════╗                           ┃
+│   ▣ checkout              ╔═ settings of volee ════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗                           ┃
 │                           ║                                                                   │                                                                ║                           ┃
 │ ▾ ON THEIR OWN ───────────║  WHO DECIDES ──────────────────────────────────────────────────── │ the lead answers for me                                        ║                           ┃
 │   ⠋ nightly-deps          ║  ▸ the lead answers for me    ‹ off ›                 chosen here │                                                                ║                           ┃
@@ -23,7 +23,7 @@ expression: "screen(app, width, height)"
 │                           ║      a question                 Glass                     default │ 12  lead = { answers = true },                                 ║ the orders API behind … ┃ ┃
 │                           ║      a permission               Ping                  chosen here │                                                                ║rders                    ┃ ┃
 │                           ║      an opinion                 none                      default │ It can never accept the permission of a tool, change this      ║▰▱▱▱▱▱ 38%               ┃ ┃
-│                           ║      finished work              none                      default │ setting, or answer for the agent of another lead.              ║m · M answer · ↵ open ━━━┛ ┃
+│                           ║      work to review             none                      default │ setting, or answer for the agent of another lead.              ║m · M answer · ↵ open ━━━┛ ┃
 │                           ║    system notification          when unseen               default │                                                                ║ totals             2 min  ┃
 │                           ║    remind me after              30 min                    default │ No agent that volee knows can turn it on. Written by a         ║h the build         4 min  ┃
 │                           ║    quiet hours                  none                      default │ program, it counts in config.lua only, and the Journal says    ║o test --workspace  5 min  ┃
@@ -42,7 +42,7 @@ expression: "screen(app, width, height)"
 │ Bash  pytest tests/orders ║                                                                   │                                                                ║heckout ───── ⠋ working ─╮ ┃
 │ Run the order tests       ║                                                                   │                                                                ║s CartPage.tsx           │ ┃
 │ repo     shop-api         ║  ✓ the lead answers for me: off                                                                                                    ║ ↑1                      │ ┃
-│ branch   feat/orders      ║  ↑↓ line   ←→ change   r config.lua   e open it   tab next   esc close                                                             ║ds the checkout page     │ ┃
+│ branch   feat/orders      ║  ↑↓ line   ←→ change   r config.lua   e open it   esc close                                                                        ║ds the checkout page     │ ┃
 │ changes  +212 −18 ↑3      ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝heckout                  │ ┃
 │ mission  checkout              │┃                                                                                                                       │ ctx ▰▰▱▱▱▱▱▱ 22%               │ ┃
 │ role     worker                │┃                                                                                                                       │ Opus 5.5                       │ ┃

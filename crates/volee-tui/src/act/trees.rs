@@ -181,8 +181,10 @@ impl App {
     /// missions have says nothing.
     fn mission_by_name(&self, row: &WorktreeRow) -> Option<String> {
         row.agents.iter().find_map(|name| {
-            let named =
-                |agent: &&volee_proto::ui::UiAgent| agent.alive && Self::name(agent) == *name;
+            // A worktree names its agent as its session is called.
+            let named = |agent: &&volee_proto::ui::UiAgent| {
+                agent.alive && (Self::name(agent) == *name || agent.is_called(name))
+            };
             let mut found = self.snapshot.agents.iter().filter(named);
             let mission = found.next()?.mission.as_ref()?;
             found

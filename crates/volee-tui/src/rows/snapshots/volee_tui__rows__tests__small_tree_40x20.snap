@@ -2,12 +2,12 @@
 source: crates/volee-tui/src/rows/tests.rs
 expression: "screen(&mut app, width, height)"
 ---
- VOLEE   ✓ 3 finished
+ VOLEE   ✓ 3 to review
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 15  / ━━━━━━━━━━━┓
 ┃ ╔═ ◆ LEAD lead-shop ═══ ● working ═╗ ┃
 ┃ ║ missions 3  workers 9        38% ║ ┃
-┃ ╚═ + zoom · o detail · ↵ open ═════╝ ┃
+┃ ╚═ + zoom · S settings · o detail ═╝ ┃
 ┃  ┌─ ▣ mi… ─ ● ─┐  ┃  ┌─ ▣ mi… ─ ● ─┐ ┃
 ┃  │ Coordinate… │┈┈┃┈┈│ Coordinate… │ ┃
 ┃  └─────────────┘  ┃  └─────────────┘ ┃
@@ -21,4 +21,4 @@ expression: "screen(&mut app, width, height)"
 ┃  │ shop-api │┈•   ┃   •┈│ shop-api │ ┃
 ┃  ╰──────────╯     ┃     ╰──────────╯ ┃
 ┗━ - overview ━━ ▾ 6 more ━━━━━━━━━━━━━┛
- TREE   M Messages 3  J Journal
+ TREE   M Messages  R To review 3  │

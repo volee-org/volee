@@ -2,8 +2,8 @@
 source: crates/volee-tui/src/settings/tests.rs
 expression: "screen(app, width, height)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
- ╔═ settings of volee ═ settings of api-orders ═══════════════════════════════╗
+ VOLEE   ◉ 1 waits for you  api-orders                           ✓ 1 to review
+ ╔═ settings of volee ════════════════════════════════════════════════════════╗
 ┏║                                                                            ║┓
 ┃║  WHO DECIDES ────────────────────────────────────────────────────────────  ║┃
 ┃║  ▸ the lead answers for me    ‹ off ›                         chosen here  ║┃
@@ -23,6 +23,6 @@ expression: "screen(app, width, height)"
 ┃║  No agent that volee knows can turn it on. Written by a program, it        ║┃
 ┃║  counts in config.lua only, and the Journal says so.                       ║┃
 ┃║  ✓ the lead answers for me: off                                            ║┃
-┃║  ↑↓ line   ←→ change   r config.lua   e open it   tab next   esc close     ║┃
+┃║  ↑↓ line   ←→ change   r config.lua   e open it   esc close                ║┃
 ┗╚════════════════════════════════════════════════════════════════════════════╝┛
  SETTINGS   esc close

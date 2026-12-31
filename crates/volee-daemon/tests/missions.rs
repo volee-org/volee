@@ -10,7 +10,7 @@ mod common;
 use std::io::{BufRead as _, Write as _};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -497,6 +497,28 @@ async fn start_reading(every: Duration) -> World {
 /// The same, which looks at who calls it with `callers`.
 #[allow(clippy::too_many_lines)] // One daemon, and what stands in for the rest.
 async fn start_called(every: Duration, callers: volee_mux::process::ReadLine) -> World {
+    start_on(every, callers, volee_mux::programs::read_machine).await
+}
+
+/// Whether [`slow_machine`] takes its time now.
+static SLOW: AtomicBool = AtomicBool::new(false);
+
+/// The programs of this machine, said late while [`SLOW`]: longer than a round of the
+/// missions.
+fn slow_machine() -> Result<Vec<volee_mux::programs::Program>, String> {
+    if SLOW.load(SeqCst) {
+        std::thread::sleep(Duration::from_secs(7));
+    }
+    volee_mux::programs::read_machine()
+}
+
+/// The same, which reads the programs of the machine with `programs`.
+#[allow(clippy::too_many_lines)] // One daemon, and what stands in for the rest.
+async fn start_on(
+    every: Duration,
+    callers: volee_mux::process::ReadLine,
+    programs: volee_mux::programs::ReadMachine,
+) -> World {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
     let paths = Paths::rooted(root.join("volee"));
@@ -560,7 +582,7 @@ async fn start_called(every: Duration, callers: volee_mux::process::ReadLine) ->
         },
         callers,
         agent_at: common::agent_at,
-        programs: volee_mux::programs::read_machine,
+        programs,
         ..EvidenceSources::default()
     };
     evidence.settings.review.enabled = false;
@@ -3313,6 +3335,63 @@ async fn an_agent_started_again_meanwhile_keeps_its_worktree_and_its_mission() {
     said.unwrap();
 }
 
+/// Whether [`said_late`] holds whoever asks, and how many times it was asked.
+static CALLER_HELD: AtomicBool = AtomicBool::new(false);
+static CALLERS_ASKED: AtomicUsize = AtomicUsize::new(0);
+
+/// Who calls, said only once [`CALLER_HELD`] is lifted, and within ten seconds: a claim
+/// reads it between its first look at the agents and the one it acts on.
+fn said_late(pid: u32) -> Option<volee_mux::process::Line> {
+    CALLERS_ASKED.fetch_add(1, SeqCst);
+    for _ in 0..1000 {
+        if !CALLER_HELD.load(SeqCst) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    common::typed(pid)
+}
+
+/// It was proposed, the yes comes, and it changes between the two looks of that one claim:
+/// why it is not started is said by the look that finds no row for it. The look before,
+/// where it was neither running nor being read, said "it has nothing left to do" of an
+/// agent volee proposed to resume.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_claim_that_finds_no_row_says_why_by_the_look_it_acts_on() {
+    let world = start_called(Duration::from_millis(100), said_late).await;
+    let pid = common::a_process();
+    let given = world.launched("back", None, pid).await;
+    let folder = given.seat.unwrap().folder;
+    let dir = world.projects.join("any");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("back.jsonl"), "{}\n").unwrap();
+    world.hook("back", "UserPromptSubmit").await;
+    world.list("back", &folder, AgentState::Stopped, pid);
+    let offered = |s: &Snapshot| s.again.iter().any(|a| a.session_id == "back");
+    world.snapshot(offered).await;
+    // The claim looks once, then waits for who calls: held there.
+    let asked = CALLERS_ASKED.load(SeqCst);
+    CALLER_HELD.store(true, SeqCst);
+    let claim = ClaimParams {
+        session_id: "back".to_owned(),
+        ..ClaimParams::default()
+    };
+    let between = async {
+        while CALLERS_ASKED.load(SeqCst) == asked {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        // Other hands started it meanwhile.
+        world.list("back", &folder, AgentState::Idle, pid);
+        let runs = |a: &UiAgent| a.session_id == "back" && a.alive;
+        world.snapshot(|s| s.agents.iter().any(runs)).await;
+        CALLER_HELD.store(false, SeqCst);
+    };
+    let (said, ()) = tokio::join!(world.client.call::<AgainClaim>(claim), between);
+    let said = said.unwrap();
+    assert_eq!(said.start, None, "{said:?}");
+    assert_eq!(said.refused.as_deref(), Some("it runs already"), "{said:?}");
+}
+
 /// It is stopped, and somebody has it in hand to start it again: nothing of it runs,
 /// and neither its worktree nor its mission goes. An earlier client, which does not say
 /// whom it leaves, is told that too.
@@ -4284,12 +4363,15 @@ async fn a_launch_that_fails_at_once_keeps_its_request() {
 /// A mission under "boss" with two agents at work: "cart" on the action 1, and "b", which
 /// was launched for the action 2. The folder of each.
 async fn two_at_work(world: &World) -> [PathBuf; 2] {
+    two_at_work_as(world, common::a_process()).await
+}
+
+/// The same, "cart" being the process `pid`.
+async fn two_at_work_as(world: &World, pid: u32) -> [PathBuf; 2] {
     let boss = world.lead("boss").await;
     let first = {
         let _by = common::run_by(boss);
-        world
-            .launched("cart", Some("boss"), common::a_process())
-            .await
+        world.launched("cart", Some("boss"), pid).await
     };
     assert!(world.act("cart", ask("More")).await.ok);
     let agent = world.act("cart", at_once(2)).await.launch.unwrap();
@@ -4375,7 +4457,12 @@ async fn who_stopped_an_agent_is_not_told_what_waits() {
 
 /// "cart" is stopped, by its lead or by the person, before it reads the action 3.
 async fn stopped_before_it_reads(world: &World, by_boss: bool) {
-    let [folder, _] = two_at_work(world).await;
+    // "cart" is the process whose socket is written on, and gives no sign of what it
+    // reads: the action 3 is handed over to it and stays unread for as long as this takes.
+    // With no socket, the daemon resumes the session itself after a few seconds, fails,
+    // and tells the lead so before anybody stopped anything: true, and not this story.
+    world.deaf.store(true, SeqCst);
+    let [folder, _] = two_at_work_as(world, world.process.id()).await;
     assert!(world.done("Done", &[], Some(("cart", 1))).await.ok);
     assert!(world.act("cart", ask("Then the tax")).await.ok);
     let card = world.mission("cart", |m| of(m, 3).on_its_way()).await;
@@ -4504,6 +4591,102 @@ async fn gives_up_the_launch(world: &World, by_boss: bool) {
     let action = of(&card, 2);
     let why = action.nobody_has_it();
     assert!(why.is_some_and(|why| why.contains("given up")), "{card:?}");
+}
+
+/// A mission of "boss" that is only the launch of "cart", which could not start, with
+/// its worktree. The launch and the folder.
+async fn only_a_launch_that_could_not_start(world: &World) -> (String, PathBuf) {
+    let boss = world.lead("boss").await;
+    let given = {
+        let _by = common::run_by(boss);
+        let record = LaunchRecord {
+            parent: Some("boss".to_owned()),
+            ..world.worker("cart")
+        };
+        world.seat(record).await.unwrap()
+    };
+    let launch = given.id.clone();
+    let params = UnstartedParams {
+        launch: launch.clone(),
+        why: "no such program".to_owned(),
+    };
+    world.client.call::<PrepareUnstarted>(params).await.unwrap();
+    (launch, given.seat.unwrap().folder)
+}
+
+/// The worktree of a launch that is given up takes long to look at, longer than a round of
+/// the missions: its lead is told of no failure, and of nothing that waits in a mission
+/// that goes with it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_round_while_a_given_up_launch_is_tidied_tells_nobody() {
+    let world = start_on(Duration::from_millis(100), common::typed, slow_machine).await;
+    let (launch, folder) = only_a_launch_that_could_not_start(&world).await;
+    SLOW.store(true, SeqCst);
+    let asked = LaunchRef {
+        launch: launch.clone(),
+    };
+    // What a daemon that died while the worktree is looked at would find: the launch over,
+    // its action given up already, and the worktree left.
+    let meanwhile = async {
+        for _ in 0..TRIES {
+            let open = world.store.open_launches().unwrap();
+            let read = |body: &String| serde_json::from_str::<LaunchRecord>(body).ok();
+            let open: Vec<LaunchRecord> = open.iter().filter_map(read).collect();
+            if open.iter().all(|record| record.id != launch) {
+                let given_up = |a: &Action| {
+                    let why = a.missed.as_deref();
+                    a.agent.is_none() && why.is_some_and(|why| why.contains("given up"))
+                };
+                let actions = open.iter().flat_map(|record| &record.actions);
+                assert_eq!(actions.filter(|a| given_up(a)).count(), 1, "{open:#?}");
+                assert!(folder.is_dir());
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        panic!("the launch stays open");
+    };
+    let (said, ()) = tokio::join!(world.client.call::<PrepareAbandon>(asked), meanwhile);
+    let said = said.unwrap();
+    SLOW.store(false, SeqCst);
+    assert!(said.ok && said.message.contains("is removed"), "{said:?}");
+    assert!(!folder.exists());
+    let letters = world.store.letters(Some("boss"), 50).unwrap();
+    let wrong = letters
+        .iter()
+        .filter(|l| l.text.contains("did not start") || l.text.contains("waits: "));
+    assert_eq!(wrong.count(), 0, "{letters:#?}");
+    world
+        .snapshot(|s| s.missions.iter().all(|m| m.closed_on.is_some()))
+        .await;
+}
+
+/// The worktree of a launch that is given up holds a file nobody saved: the launch is
+/// given up all the same, the worktree stays and the answer says why, nothing is removed,
+/// and its lead reads once that the action waits.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_given_up_launch_leaves_a_worktree_that_holds_something() {
+    let world = start().await;
+    let (launch, folder) = only_a_launch_that_could_not_start(&world).await;
+    std::fs::write(folder.join("notes.txt"), "not saved").unwrap();
+    let said = world.client.call::<PrepareAbandon>(LaunchRef { launch });
+    let said = said.await.unwrap();
+    assert!(said.ok, "{said:?}");
+    assert!(
+        said.message
+            .contains("its worktree stays: it holds changes"),
+        "{said:?}"
+    );
+    assert!(folder.join("notes.txt").is_file());
+    assert!(world.branches().contains("mission/cart"));
+    let given_up = |m: &MissionCard| {
+        let action = of(m, 1);
+        let why = action.nobody_has_it();
+        why.is_some_and(|why| why.contains("given up"))
+    };
+    world.mission("cart", given_up).await;
+    told_that_it_waits(&world, true, "given up").await;
+    assert!(folder.join("notes.txt").is_file());
 }
 
 /// Who was told that its agent never came would launch another one: it reads that the
@@ -7017,3 +7200,7 @@ async fn looked_after_a_coordinator_still_waits_for_a_yes_in_this_version() {
 /// The work that is left, handed over to another mission (ADR 0085).
 #[path = "missions/hand_over.rs"]
 mod hand_over;
+
+/// A lead is given another name (ADR 0087).
+#[path = "missions/lead_names.rs"]
+mod lead_names;

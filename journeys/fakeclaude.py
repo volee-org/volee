@@ -126,9 +126,12 @@ class Agent:
                 "message": {"role": kind, "content": [{"type": "text",
                                                        "text": _words(self.rng, size)}]}}
         if kind == "assistant":
+            # As Claude Code 2.1.358 writes it: the kind of each write to the cache is said.
             line["message"].update(model="claude-opus-5-6", usage={
-                "input_tokens": 2, "cache_read_input_tokens": 20_000 + 700 * self.steps,
-                "cache_creation_input_tokens": 500, "output_tokens": 300})
+                "input_tokens": 2, "cache_creation_input_tokens": 500,
+                "cache_read_input_tokens": 20_000 + 700 * self.steps, "output_tokens": 300,
+                "cache_creation": {"ephemeral_5m_input_tokens": 0,
+                                   "ephemeral_1h_input_tokens": 500}})
         with open(self.transcript, "a") as file:
             file.write(json.dumps(line) + "\n")
 

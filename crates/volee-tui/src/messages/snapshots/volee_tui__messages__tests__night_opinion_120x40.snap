@@ -2,10 +2,10 @@
 source: crates/volee-tui/src/messages/tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ◉ 2 wait for you  actions-daemon 4 min   +1               ◐ 1 opinion   ✓ 2 finished   1 at work · 3 missions
+ VOLEE   ◉ 2 wait for you  actions-daemon 4 min   +1              ◐ 1 opinion   ✓ 2 to review   1 at work · 3 missions
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 1  finished 2  opinion 1  repo…  / ━━━━━━┓
-│ ▾ ╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════════════════════════ esc close ═╗   ┃
-│   ║  ▌ For you  2 to answer · 1 opinion · 2 finished     Between agents                      tab the other part  ║   ┃
+│ ▾ ╔═ Messages ═ R To review ═ J Journal ═ W Worktrees ═ H History ═══════════════════════════════════ esc close ═╗   ┃
+│   ║  ▌ For you  2 to answer · 1 opinion · R 2 to review     Between agents                   tab the other part  ║   ┃
 │   ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────  ║   ┃
 │ ▾ ║   TO ANSWER · 2                     │    ->     shop-design · mission · shop                                 ║   ┃
 │   ║     O>   ◉ actions-daemon    4 min  │    SD     ◐ asks your opinion, and goes on · 10 min                    ║   ┃
@@ -18,17 +18,17 @@ expression: "screen(&mut app, size)"
 │   ║  ▌  ->   ◐ shop-design      10 min  │    1 The oak                                                           ║ │ ┃
 │   ║  ▌  SD   The cover of the page      │                                                                        ║─┘ ┃
 │   ║                                     │    2 The birch                                                         ║━┓ ┃
-│   ║   FINISHED · 2                      │                                                                        ║ ┃ ┃
-│   ║   nobody waits for an answer        │    i answer in your own words                                          ║ ┃ ┃
-│   ║     ^>   ✓ absent-birds        6 h  │                                                                        ║ ┃ ┃
-│   ║     AB   1 commit is not in main    │                                                                        ║ ┃ ┃
+│   ║   ANSWERED                          │                                                                        ║ ┃ ┃
+│   ║     O>   ◷ volee-0-25-0        4 s  │    i answer in your own words                                          ║ ┃ ┃
+│   ║     V0   Yes, publish. The 7 go…    │                                                                        ║ ┃ ┃
+│   ║                                     │                                                                        ║ ┃ ┃
 │   ║                                     │                                                                        ║━┛ ┃
-│   ║     ^>   ✓ take-over           9 d  │                                                                        ║─╮ ┃
-│   ║     TO   1 commit is not in main    │                                                                        ║ │ ┃
+│   ║                                     │                                                                        ║─╮ ┃
 │   ║                                     │                                                                        ║ │ ┃
-╰─ ?║   ANSWERED                          │                                                                        ║ │ ┃
-╭─ a║     O>   ◷ volee-0-25-0        4 s  │                                                                        ║─╯ ┃
-│ ◉ ║     V0   Yes, publish. The 7 go…    │                                                                        ║   ┃
+│   ║                                     │                                                                        ║ │ ┃
+╰─ ?║                                     │                                                                        ║ │ ┃
+╭─ a║                                     │                                                                        ║─╯ ┃
+│ ◉ ║                                     │                                                                        ║   ┃
 │ Ba║                                     │                                                                        ║   ┃
 │ mi║                                     │                                                                        ║   ┃
 │ Th║                                     │                                                                        ║   ┃
@@ -41,4 +41,4 @@ expression: "screen(&mut app, size)"
 │ ct║                                     │ Choose with ↓ or a digit: nothing leaves without ↵.                    ║   ┃
 │ wh╚═ ↑↓ 1-2 choose   i write   u undo   e see what it shows   x set aside   n next, it comes back ═══════════════╝   ┃
 ╰ M answer  ↵ open ────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- MESSAGES   esc back to the tree  │ J Journal  W Worktrees  H History  │ ? keys
+ MESSAGES   esc back to the tree  │ R To review 2  J Journal  W Worktrees  H History  │ ? keys

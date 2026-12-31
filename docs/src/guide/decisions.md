@@ -66,9 +66,9 @@ without asking one, is in [the interface](interface.md#a-question-volee-no-longe
 
 ## For you
 
-`M` opens Messages on what is for you, in three groups: what **waits for you** (`◉`),
-those that ask **your opinion** (`◐`), and what is **finished** (`✓`), where nobody
-waits for an answer. A fourth one,
+`M` opens Messages on what is for you, in two groups: what **waits for you** (`◉`) and
+those that ask **your opinion** (`◐`). What is **finished** (`✓`), where nobody waits
+for an answer, is in [To review](#finished-work) (`R`). A third group,
 **another agent answers**, shows the questions an agent wrote to the one above it:
 nothing is asked of you, and one of them joins what waits for you when nobody answers
 it in five minutes, or as soon as the one above has stopped. The chosen one is
@@ -92,17 +92,32 @@ here with the reason, ready to send again. An opinion is never a permission, wha
 
 ## Finished work
 
-Finished work is in Messages under what waits for you, under the heading
-**Finished · nobody waits for an answer**: nothing there is a question, and no agent is held
-up by it. Each line says why it is there (`2 commits are not in main`, or that the agent said
-what came of an action), and the request beside it says what you can do: merge it, read the
-change, ask for a correction, keep it for later, or say that you saw it.
+Finished work has a window of its own, **To review** (`R`, from the tree, the list, a
+window and an open work): a question
+holds an agent up, finished work holds nobody. So there are two windows and two counts. The
+top line says who waits for you, in red, and how much is to review, quietly; the bottom line
+names `M Messages` and `R To review` with their counts, and the frame of each window names
+the key of the other. Messages says on its first line how much To review has. `n` and `N`
+go to what waits and never to finished work: in To review, `↑` and `↓` go from one work to
+the next, a digit chooses what to do with it, and `↵` with nothing chosen opens
+[its change](#reading-the-change). `o` on a finished agent, in the tree or the list, opens
+its work over To review: `esc` comes back to its line there.
+
+Its heading is **Finished · nobody waits for an answer**. Each line says, under the name of
+the agent, the size of its change and the proof of its check (`+32 −5 · 2 files · tested on
+this result`); where the list is narrow the files leave first, then the long words (`+32 −5
+· tested`), and the proof is said only when volee knows it. Work that only said what came of
+an action says that instead. The request beside it says how many commits are not in its
+base, and what you can do: merge it, read the change, ask for a correction, keep it for
+later, or say that you saw it. `m` on a line opens the work first; the next `m` asks, then
+merges.
 
 **Seen** puts it away: it leaves this list and every count (the top line, the tree, the list,
 the birds), and nothing is sent to anybody. Its worktree stays in
 [Worktrees](interface.md#the-windows) as long as nothing proves that its work is in its base,
 and work that changes afterwards (one more commit) is new again. volee keeps the mark with
-how you arranged the views, on this machine. **Keep it for later** leaves it where it is.
+how you arranged the views, on this machine. **Keep it for later** leaves it where it is,
+and goes to the next work.
 The count of the top line is therefore what you did not see yet.
 
 Until you merge it, tidy its worktree or say you saw it, finished work stays there whether
@@ -142,14 +157,116 @@ it cannot be read, the screen shows what git and the hooks know.
 
 | Key | Effect |
 | --- | --- |
-| `d` | The diff, in a [popup](interface.md#the-diff) |
+| `d` | [Read the change](#reading-the-change), as a pull request is read |
 | `r` | Ask for the AI review |
 | `f` | Write a fix request |
-| `m`, then `y` | Merge: on the open work `m` asks at once; from a Messages line the first `m` opens the work (and says so), the next one asks |
-| `R` | Raise the risk by hand one level (low, medium, high), then back to the rules' own; kept until the next commit |
+| `m`, then `y` | Merge: on the open work `m` asks at once; from a line of To review the first `m` opens the work (and says so), the next one asks |
+| `K` | Raise the risk by hand one level (low, medium, high), then back to the rules' own; kept until the next commit |
 | `e`, `E` | Open the selected file, or the whole worktree, in your editor |
 | `↵` | View the agent |
 | `j` `k`, `esc` | Move, scroll; close |
+
+### Reading the change
+
+`d` on finished work opens the **review**: the files of the change on the left, the
+diff of one file beside them, drawn by volee. It opens at once and says what it waits
+for; the daemon reads the commits of the branch against its base, and nothing else.
+Files that are edited and not committed are not in the change, and the first line
+says how many there are.
+
+```text
+╔═ Review ══ refunds · shop · feat/refunds → main · 1 commit · +2673 −62 ══════════════════════════════════ esc close ═╗
+║ 10 files to read · 1 folded · 1 file edited and not committed: not in this change                                    ║
+║───────────────────────────────────────┬──────────────────────────────────────────────────────────────────────────────║
+║ FILES  in reading order · T plain tree│ M packages/payments/src/gateway.ts   +14 −4     file 8 of 10 · change 1 of 4 ║
+║                                       │                                                                              ║
+║    A create_refund.test.ts        +84 │ @@ -3,7 +3,17 @@ export class PaymentGateway {                               ║
+║                                       │   3   3                                                                      ║
+║ INTERFACES AND DATA · 2               │   4   4     async capture(orderId: string, amount: Money): Promise<Capture> {║
+║  ▾ packages/api/                      │   5   5       const order = await this.orders.find(orderId);                 ║
+║    M openapi.yaml            +2401 −1 │▌  6     −     return this.client.capture(order.paymentId, amount);           ║
+║  ▾ packages/db/migrations/            │       6 +     const capture = await this.client.capture(order.paymentId, amo…║
+║    A 0042_refunds.sql             +31 │       7 +     await this.ledger.record("capture", order.id, amount);         ║
+║                                       │       8 +     return capture;                                                ║
+║ CODE · 6                              │       9 +   }                                                                ║
+║  ▾ packages/api/src/orders/           │      10 +                                                                    ║
+║    D legacy_refund.ts             −57 │      11 +   async refund(orderId: string, amount: Money): Promise<Refund> {  ║
+║  ▾ packages/api/src/refunds/          │      12 +     const order = await this.orders.find(orderId);                 ║
+║    A policy.ts                    +41 │      13 +     if (amount.cents > order.captured.cents) {                     ║
+║    A service.ts                   +96 │      14 +       throw new RefundTooLarge(order.id, amount);                  ║
+║  ▾ packages/api/src/                  │      15 +     }                                                              ║
+║    M routes.ts                     +1 │      16 +     return this.client.refund(order.paymentId, amount);            ║
+║  ▾ packages/payments/src/             │   7  17     }                                                                ║
+║▌   M gateway.ts                +14 −4 │   8  18                                                                      ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW   tab next file   ] [ next, previous change   t tree   T plain tree   ? keys   esc close
+```
+
+The files come in the order a change is best read in: the tests first, then the
+interfaces and the data, the code, the documentation and the configuration. Lock files
+and generated files are folded at the end, one line each, and are not on the way of
+`tab`; `↵` on one shows its diff all the same. `T` gives every file by its path instead,
+and comes back. The decision is
+[ADR 0086](../adr/0086-the-work-is-read-as-a-pull-request.md).
+
+| Key | Effect |
+| --- | --- |
+| `tab`, `shift+tab` | The next file that is read, the one before |
+| `]` `[` | The next change, the one before; at the end of a file it goes on in the next |
+| `j` `k`, the arrows, page up and down, `g` `G`, `home` `end` | Move in the diff |
+| `t` | The tree: `j` `k` choose a file, `↵` opens it, `←` `→` (or `h` `l`) fold and unfold a folder, `t` comes back |
+| `T` | Every file by its path, or the reading order |
+| `u` | The old and the new side by side, the words that changed marked; `u` again for one column |
+| `space` | Mark the file read, or take the mark away: the file under the cursor in the tree, else the one whose diff is shown |
+| `c` | Write a remark: on the line under the cursor of the diff, or on the file when the cursor is on no line or in the tree. On a line that has a draft, it opens that draft |
+| `C` | Write a remark on the whole change |
+| `s` | Send every draft as one fix request. It shows what leaves and asks first |
+| `↵` | Show a folded file, load the rest of a long diff, ask again for what was not read |
+| `D` | Your own [diff tool](interface.md#the-diff), in its popup; the review is there again when you quit it. Not shown when none is installed |
+| `?` | The keys |
+| `esc`, `q` | Close |
+
+The wheel moves the column it is over. A click on a file shows it, a click on a line
+puts the cursor there, and a click on `esc close` closes.
+
+A file you marked read has a `✓` in the tree, the others a `○`, and the first line
+counts them: "3 of 12 files read". The mark is about the two contents you read, so it
+stays when you close the window, when volee restarts and when the agent goes on in
+another conversation, and it falls by itself when the agent commits something else in
+that file, or edits it without committing. Folded files can be marked too and are not in
+the count. The marks are yours: an agent cannot set one. They are kept on this machine,
+one small file per branch in `reviews` of volee's [state directory](installation.md).
+volee removes that file thirty days after it last wrote it, once git proves that the
+branch is gone or merged, and never while a remark in it was not sent.
+
+A remark is written in a box: every key is a letter of it, `↵` keeps it and so does
+`esc`. It is a **draft**: volee keeps it with your marks and nothing reaches the agent.
+A line that has one shows `✎`, and so does its file in the tree; the first line counts
+them ("2 remarks to send"), the bottom line says the remark under the cursor, and from
+160 columns they are listed beside the diff. `c` on that line opens the draft again;
+`↵` on an emptied one removes it.
+
+`s` sends nothing by itself. It opens what would leave: one fix request with every
+draft, numbered, each with its file, its line and the line quoted, word for word as the
+agent will read it under the line by which volee says it comes from you. Then you
+choose: send, add a word for the whole change first, or not yet (`esc`). On your yes it
+leaves as a [fix request](#asking-for-a-fix) does, once, and only when it was delivered do
+the drafts become sent. When it could not be delivered they stay drafts and the bottom
+line says why. The agent is asked to answer each remark by its number. Remarks are
+yours as marks are: an agent can neither read your drafts, write one nor send them.
+
+The window follows the width of the screen. From 120 columns the tree stays beside the
+diff; under it the diff is alone, and `t` shows the tree in its place. Side by side
+needs 160 columns: under that `u` changes nothing and says `too narrow for two columns`,
+with both numbers. From 160 columns the closing words of the agent, what it left open
+and its commits are written at the right, and they give their place to the second
+column.
+
+Added and removed lines have their sign, `+` and `−`, as well as their color, and the
+words that changed are bold: the diff reads the same on a screen with no color.
+
+On an agent still at work, `d` opens your diff tool as before: what it did is not
+committed yet, so there is no change to read.
 
 ### The proof
 

@@ -93,6 +93,10 @@ enum Command {
         #[arg(long)]
         dry_run: bool,
     },
+    /// Read the change of an agent's branch as a pull request shows it: the
+    /// tree of its files in reading order, with its groups and its counts;
+    /// with --file, the diff of one of them. It only reads.
+    Review(cmd::review::Asked),
     /// Remove a worktree whose work landed, as `c` then `y` does in Worktrees.
     /// Its branch stays. An agent is refused, unless it is a lead, for the
     /// worktree of an agent under it.
@@ -558,6 +562,7 @@ async fn fresh(command: OneAgent) -> anyhow::Result<()> {
         OneAgent::Tune(args) => tune(args).await,
         OneAgent::Note { words } => cmd::fresh::note(&words).await,
         OneAgent::Fresh { lead, back } => cmd::fresh::run(&lead, back).await,
+        OneAgent::Rename { lead, name } => cmd::work::rename_lead(lead, name).await,
     }
 }
 
@@ -599,6 +604,16 @@ enum OneAgent {
         /// Go back to its earlier conversation, which is read again in full.
         #[arg(long)]
         back: bool,
+    },
+    /// Give a lead another name to show: only you. Its session, its role, its
+    /// missions, its messages and its links stay as they are, and every name it
+    /// had still means it. The name it was launched with takes the other one
+    /// away. On a coordinator, it is its mission that gets the name.
+    Rename {
+        /// The lead, by any of its names or the start of its session id.
+        lead: String,
+        /// The new name: up to 40 letters, digits, `-`, `_` or `.`.
+        name: String,
     },
 }
 
@@ -1217,6 +1232,7 @@ fn main() -> ExitCode {
         Command::Sound(SoundCommand::Test { kind }) => report(cmd::sound::test(kind.as_deref())),
         Command::Sound(SoundCommand::Set { key, value }) => report(cmd::sound::set(&key, &value)),
         Command::One(command) => block_on(fresh(command)),
+        Command::Review(asked) => block_on(cmd::review::run(asked)),
         command => async_main(command),
     }
 }
@@ -1343,6 +1359,7 @@ async fn daemon(what: DaemonCommand) -> anyhow::Result<()> {
     }
 }
 
+#[allow(clippy::too_many_lines)] // One arm per command.
 fn async_main(command: Command) -> ExitCode {
     block_on(async {
         match command {
@@ -1441,6 +1458,7 @@ fn async_main(command: Command) -> ExitCode {
             | Command::Sound(_)
             | Command::Practice { .. }
             | Command::Instructions { .. }
+            | Command::Review(_)
             | Command::Events { .. }
             | Command::One(_) => unreachable!("these commands run without the async runtime"),
         }
@@ -1633,6 +1651,31 @@ mod tests {
 
     fn parse(args: &[&str]) -> Command {
         Cli::try_parse_from(args).unwrap().command.unwrap()
+    }
+
+    #[test]
+    fn review_reads_a_tree_or_one_file() {
+        let Command::Review(tree) = parse(&["volee", "review", "invoices", "--all"]) else {
+            panic!("not a review");
+        };
+        assert_eq!(
+            (tree.agent.as_str(), tree.file, tree.all, tree.offset),
+            ("invoices", None, true, 0)
+        );
+        let one = [
+            "volee", "review", "invoices", "--file", "src/a.rs", "--json", "--offset", "2000",
+            "--lines", "0",
+        ];
+        let Command::Review(file) = parse(&one) else {
+            panic!("not a review");
+        };
+        assert_eq!(
+            (file.file.as_deref(), file.json, file.offset, file.lines),
+            (Some("src/a.rs"), true, 2000, Some(0))
+        );
+        // What only means something for one file.
+        assert!(Cli::try_parse_from(["volee", "review", "a", "--offset", "3"]).is_err());
+        assert!(Cli::try_parse_from(["volee", "review", "a", "--file", "x", "--all"]).is_err());
     }
 
     #[test]

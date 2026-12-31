@@ -1,0 +1,64 @@
+---
+source: crates/volee-tui/src/review/tests.rs
+expression: text
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                                   ✓ 1 to review   3 at work · 2 missions
+╔═ Review ══ docs-api · mission checkout · shop-docs · docs/orders → main · +613 −126 ═════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗
+║ 12 files to read · 2 folded                                                                                                                                                                          ║
+║────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────║
+║ FILES  in reading order · T plain tree     │ M packages/payments/src/gateway.ts   +16 −4                                                                               file 10 of 12 · change 2 of 5 ║
+║                                            │                                                                                                                                                         ║
+║ TESTS · 2                                  │ @@ -38,6 +38,18 @@ export class PaymentGateway {                                                                                                        ║
+║  ▾ packages/api/tests/orders/              │  38  38     async capture(orderId: string, amount: Money): Promise<Capture> {                                                                           ║
+║    ○ M order_page.test.ts           +12 −2 │  39  39       const order = await this.orders.find(orderId);                                                                                            ║
+║  ▾ packages/api/tests/refunds/             │  40     −     return this.client.capture(order.paymentId, amount);                                                                                      ║
+║    ○ A create_refund.test.ts           +84 │      40 +     const capture = await this.client.capture(order.paymentId, amount);                                                                       ║
+║                                            │      41 +     await this.ledger.record("capture", order.id, amount);                                                                                    ║
+║ INTERFACES AND DATA · 2                    │      42 +     return capture;                                                                                                                           ║
+║  ▾ packages/api/                           │  41  43     }                                                                                                                                           ║
+║    ○ M openapi.yaml                    +46 │  42  44                                                                                                                                                 ║
+║  ▾ packages/db/migrations/                 │▌     45 +   async refund(orderId: string, amount: Money, reason: RefundReason): Promise<Refund> {                                                       ║
+║    ○ A 0042_refunds.sql                +31 │      46 +     const order = await this.orders.find(orderId);                                                                                            ║
+║                                            │      47 +     if (amount.cents > order.captured.cents) {                                                                                                ║
+║ CODE · 7                                   │      48 +       throw new RefundTooLarge(order.id, amount);                                                                                             ║
+║  ▾ packages/api/src/orders/                │      49 +     }                                                                                                                                         ║
+║    ○ D legacy_refund.ts                −57 │      50 +     const refund = await this.client.refund(order.paymentId, amount);                                                                         ║
+║    ○ M order.ts                     +18 −6 │      51 +     await this.ledger.record("refund", order.id, amount);                                                                                     ║
+║  ▾ packages/api/src/refunds/               │      52 +     return refund;                                                                                                                            ║
+║    ○ A policy.ts                       +41 │      53 +   }                                                                                                                                           ║
+║    ○ A service.ts                      +96 │    ╔═ New remark · packages/payments/src/gateway.ts:45 ═══════════════════════════════════════════════╗                                                 ║
+║  ▾ packages/api/src/                       │  43║                                                                                                  ║                                                 ║
+║    ○ M routes.ts                    +14 −1 │ @@ ║  >   async refund(orderId: string, amount: Money, reason: RefundReason): Promise<Refund> {       ║                                                 ║
+║  ▾ packages/payments/src/                  │  71║                                                                                                  ║                                                 ║
+║▌   ○ M gateway.ts                   +16 −4 │  72║  Record it before the call? q s D▏                                                               ║                                                 ║
+║    ○ R client.ts → stripe_client.ts  +3 −3 │    ║                                                                                                  ║                                                 ║
+║                                            │  73║  It is kept as a draft. Nothing reaches the agent until you send every remark together, with s.  ║                                                 ║
+║ CONFIGURATION · 1                          │  74║                                                                                                  ║                                                 ║
+║  ▾ packages/payments/                      │  75║  ↵ keep the draft   esc back, the draft stays                                                    ║                                                 ║
+║    ○ M package.json                  +2 −1 │  76║                                                                                                  ║                                                 ║
+║                                            │    ╚══════════════════════════════════════════════════════════════════════════════════════════════════╝                                                 ║
+║ FOLDED · 2 · lock, generated               │      89 +         await sleep(backoff(attempt));                                                                                                        ║
+║    ▸ M bun.lock                    +38 −12 │  77  90         }                                                                                                                                       ║
+║    ▸ M packages/api/src/generate… +212 −40 │  78  91       }                                                                                                                                         ║
+║                                            │  79     −     throw new Error("unreachable");                                                                                                           ║
+║                                            │  80  92     }                                                                                                                                           ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW   ↵ keep the draft   esc back, the draft stays

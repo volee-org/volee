@@ -1071,14 +1071,16 @@ pub(crate) async fn abandon(
         })
         .await?
     };
-    crate::ui::close_record(
-        shared,
-        peer,
-        volee_proto::records::CloseParams {
-            id: params.launch.clone(),
-        },
-    )
-    .await?;
+    // Closed, and its action given up, before the worktree is looked at: a round of the
+    // missions that came after the close alone told its lead "it is gone".
+    let in_a_mission = record.kind == volee_proto::ui::Place::Worker && record.mission.is_some();
+    let only = if in_a_mission {
+        crate::missions::give_up(shared, record.clone(), caller.clone()).await?
+    } else {
+        let id = params.launch.clone();
+        crate::ui::close_record(shared, peer, volee_proto::records::CloseParams { id }).await?;
+        None
+    };
     all.forget(|view| view.launch == params.launch);
     let name = record.name.clone();
     let said = blocking(move || {
@@ -1089,7 +1091,9 @@ pub(crate) async fn abandon(
         acted(true, format!("{name} is given up; {what}."))
     })
     .await?;
-    crate::missions::given_up(shared, record, Some(caller)).await?;
+    if let Some(only) = only {
+        crate::missions::taken_back(shared, record, caller, only).await?;
+    }
     Ok(said)
 }
 

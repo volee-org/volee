@@ -13,7 +13,7 @@ expression: shown
 │                          │┃ ┃ cart-tests waits for you: Which currency do the refunds use?     ┃ ┃
 │                          │┃ ┃ cart-api works, cart-web works.                                  ┃ ┃
 │                          │┃ ┃ Not published yet.                                               ┃ ┃
-│                          │┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
+│                          │┃ ┗━ S settings · o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
 │                          │┃ ┌─────────────────────────────────┤                                  ┃
 │                          │┃ │ ╭─ cart-api ─────────────────────────────────────────────────────╮ ┃
 ╰─ ? keys ─────────────────╯┃ │ │ ● working · 12 min                                             │ ┃
@@ -30,5 +30,5 @@ expression: shown
 │                          │┃ │ │ Does its part: cart-tests                                      │ ┃
 │                          │┃ │ │ Last said: The refunds are tested in euros only.               │ ┃
 │                          │┃ │ │ Waits for you: Which currency do the refunds use?              │ ┃
-╰ ↵ open  o detail ────────╯┗━ esc back ━━ ▾ 2 more · 1 waits ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   ↵ open  │ M Messages 1  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+╰ ↵ open  S settings ──────╯┗━ esc back ━━ ▾ 2 more · 1 waits ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   ↵ open  │ M Messages 1  R To review  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

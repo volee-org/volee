@@ -17,7 +17,7 @@ pub(crate) struct Row {
 
 /// Whether the line is a mission that is over: it left the tree of its lead,
 /// and is drawn beside the others that are to close.
-fn apart(app: &App, agent: &UiAgent) -> bool {
+pub(crate) fn apart(app: &App, agent: &UiAgent) -> bool {
     app.to_close(agent) && app.mission_shown(agent).is_some()
 }
 
@@ -137,8 +137,9 @@ fn heads(app: &App, agent: &UiAgent) -> bool {
     app.is_mission(agent) || !children(app, agent).is_empty()
 }
 
-/// The top of every tree on screen: the leads, the missions with nobody above
-/// them, then the sessions on their own; or one group alone.
+/// The top of every tree on screen: the leads, as they were launched, the
+/// missions with nobody above them, then the sessions on their own; or one group
+/// alone. With a tab per lead, only what the tab shown has.
 pub(crate) fn roots(app: &App) -> Vec<&UiAgent> {
     if let Some(group) = group(app) {
         return group.agents;
@@ -154,8 +155,12 @@ pub(crate) fn roots(app: &App) -> Vec<&UiAgent> {
         _ if !a.background => 3,
         _ => 4,
     };
-    roots.sort_by_cached_key(|a| (kind(a), App::name(a), a.session_id.clone()));
-    roots
+    roots.sort_by_cached_key(|a| {
+        // The leads in the order of their tabs, which is that of the rail.
+        let launched = (a.place == Place::Lead).then(|| crate::tabs::as_launched(a));
+        (kind(a), launched, App::name(a), a.session_id.clone())
+    });
+    crate::tabs::only_shown(app, roots)
 }
 
 /// Who the trunk carries.

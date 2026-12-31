@@ -5,7 +5,7 @@ window at four sizes: one answer, several, the person's own words, a refusal. An
 taken back after four seconds, another one leaves by itself after five. A request arrives
 under a key held down, one is answered in the agent's terminal while the person writes, two
 come one after the other, and volee is left while an answer waits. The second one commits, and
-its finished work is read, then merged, from the same window. The first then writes to the third, and `i` in
+its finished work is read, then merged, from To review. The first then writes to the third, and `i` in
 their conversation writes to it. What an agent received is read in its transcript and in the
 sandbox, never in what it says.
 
@@ -216,12 +216,12 @@ def run(j):
     j.require("the maker committed", j.wait(
         lambda: j.sandbox.git("log", "--format=%s", "main.." + branch).stdout.strip(), 120, 1))
     main = j.sandbox.head()
-    for _ in range(5):
-        if ui.sees("1 Merge it", "2 Read the change", timeout=8):
-            break
-        ui.keys("Enter" if " ↵ Next " in ui.screen() else "n")
-    j.require("its work is to read, in the same window", ui.card("1 Merge it", "2 Read the change"),
-              ui.screen())
+    # Finished work holds nobody up: it is not in Messages, which says where it is.
+    j.check("Messages has no finished work, and names the window that has it",
+            ui.sees("1 to review", timeout=60) and ui.lacks("1 Merge it", timeout=2), ui.screen())
+    C.show(ui, "To review")
+    j.require("its work is in To review, with what can be done with it",
+              ui.card("1 Merge it", "2 Read the change"), ui.screen())
     at_every_size("finished work")
     ui.keys("2")
     time.sleep(1)
@@ -230,7 +230,8 @@ def run(j):
     j.check("Enter reads it", ui.sees("SUMMARY", "feat: add the first line"), ui.screen())
     time.sleep(1)
     ui.keys("Escape")
-    j.require("esc comes back to Messages", ui.card("1 Merge it"), ui.screen())
+    j.require("esc comes back to To review", C.window(ui) == "To review" and ui.card("1 Merge it"),
+              ui.screen())
     ui.keys("1", "Enter")
     j.check("a merge opens the work first, and says so", ui.sees("SUMMARY", "press m again to merge it"),
             ui.screen())
@@ -243,9 +244,9 @@ def run(j):
     j.check("esc merges nothing", j.sandbox.head() == main)
     if C.window(ui) is None:
         ui.keys("Escape")
-    C.show(ui, "Messages")
+    C.show(ui, "To review")
 
-    # ---- the same merge, to its end: its line leaves Messages by the act of the person -----------------------
+    # ---- the same merge, to its end: its line leaves To review by the act of the person ----------------------
     j.require("the work is still to read", ui.card("1 Merge it"), ui.screen())
     tip = j.sandbox.git("rev-parse", branch).stdout.strip()
     ui.keys("1", "Enter")
@@ -269,13 +270,14 @@ def run(j):
     j.check("and never that the request is gone", gone is None, gone)
     j.check("main has the work", j.sandbox.head() != main and j.sandbox.git(
         "merge-base", "--is-ancestor", tip, "main").returncode == 0)
-    ui.show("after the merge from Messages")
+    ui.show("after the merge from To review")
     for _ in range(3):
         if ui.lacks("SUMMARY", timeout=2):
             break
         ui.keys("Escape", pause=1)
-    C.show(ui, "Messages")
+    C.show(ui, "To review")
     j.check("it is no more to merge there", ui.lacks("1 Merge it"), ui.screen())
+    C.show(ui, "Messages")
 
     # ---- between agents ----------------------------------------------------------------------------------------
     ask(SEND.format(other.name))

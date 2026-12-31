@@ -317,7 +317,7 @@ pub(super) fn said(ok: bool, message: &str) -> Result<()> {
 }
 
 /// The agent of that name or session id, else the only one whose id starts so.
-fn session(agents: &[UiAgent], who: &str) -> Result<String> {
+pub(super) fn session(agents: &[UiAgent], who: &str) -> Result<String> {
     match agents_named(agents, who).as_slice() {
         [one] => Ok(one.session_id.clone()),
         [] => bail!("no listed agent is named or numbered {}", printable(who)),

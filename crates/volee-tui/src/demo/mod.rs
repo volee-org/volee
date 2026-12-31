@@ -35,6 +35,10 @@ pub(crate) struct Demo {
     journal: Vec<JournalLine>,
     works: BTreeMap<String, WorkView>,
     worktrees: Vec<WorktreeRow>,
+    /// The files of the invented change that were marked read, by their path.
+    read: std::collections::BTreeSet<String>,
+    /// The remarks written on it.
+    remarks: Vec<volee_proto::change::Remark>,
 }
 
 #[cfg(test)]
@@ -52,6 +56,8 @@ pub(crate) fn app(command: &str, now: i64) -> App {
         journal: scene::journal(now),
         works: scene::works(),
         worktrees: scene::worktrees(),
+        read: std::collections::BTreeSet::new(),
+        remarks: Vec::new(),
     }));
     app.take(scene::snapshot(now));
     app
@@ -496,6 +502,51 @@ impl App {
                 let read = scene::output(self.now, asked.from.is_some());
                 self.reply(Reply::Output(asked.session, asked.id, Ok(read)))
             }
+            // Every finished work of the demo is read as the same invented change.
+            Call::ChangeTree(asked) => {
+                let mut tree = Box::new(crate::review::sample::tree());
+                let read = self.demo.as_ref().map(|demo| &demo.read);
+                crate::review::sample::mark(&mut tree, |path| {
+                    read.is_some_and(|read| read.contains(path))
+                });
+                self.reply(Reply::ChangeTree(asked.session_id, Ok(tree)))
+            }
+            // And the remarks: nothing leaves the demo.
+            Call::Remarks(asked) => {
+                let mut none = Vec::new();
+                let kept = self
+                    .demo
+                    .as_mut()
+                    .map_or(&mut none, |demo| &mut demo.remarks);
+                let answer = crate::review::sample::answer(kept, &asked);
+                self.reply(Reply::Remarks(asked, Box::new(answer)))
+            }
+            // The demo keeps the marks as the daemon would, for as long as it runs.
+            Call::ChangeMark(asked) => {
+                let mut read = 0;
+                if let Some(demo) = &mut self.demo {
+                    if asked.read {
+                        demo.read.insert(asked.path.clone());
+                    } else {
+                        demo.read.remove(&asked.path);
+                    }
+                    let mut tree = crate::review::sample::tree();
+                    crate::review::sample::mark(&mut tree, |path| demo.read.contains(path));
+                    read = tree.counts.read;
+                }
+                let marked = volee_proto::change::Marked {
+                    ok: true,
+                    read,
+                    note: None,
+                };
+                self.reply(Reply::ChangeMark(asked, Ok(marked)))
+            }
+            Call::ChangeFile(asked) => {
+                let read = crate::review::sample::diff(&asked.path, asked.offset)
+                    .map(Box::new)
+                    .ok_or_else(|| "The demo has no such file.".to_owned());
+                self.reply(Reply::ChangeFile(asked, read))
+            }
             Call::Past(name, closed_at) => {
                 let closed = self.snapshot.missions.iter();
                 let mut closed =
@@ -548,6 +599,14 @@ impl App {
                     answer = work::rename(snapshot, &asked);
                 });
                 self.reply(Reply::Renamed(asked, Box::new(answer)))
+                    .or(moved)
+            }
+            Call::RenameLead(asked) => {
+                let mut answer = volee_proto::work::Answer::default();
+                let moved = self.changed(|snapshot, _| {
+                    answer = work::rename_lead(snapshot, &asked);
+                });
+                self.reply(Reply::LeadRenamed(asked, Box::new(answer)))
                     .or(moved)
             }
             Call::Ignore(_) | Call::Restore(_) => {

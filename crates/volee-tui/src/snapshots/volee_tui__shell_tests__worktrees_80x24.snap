@@ -2,9 +2,9 @@
 source: crates/volee-tui/src/shell_tests.rs
 expression: shown
 ---
- VOLEE   ◉ 3 wait for you  try-ratatui   api-orders   +1          ✓ 1 finished
+ VOLEE   ◉ 3 wait for you  try-ratatui   api-orders   +1         ✓ 1 to review
  ◇ 2 without a role · L links them
-╔═ Worktrees ═ M Messages ═ J Journal ═ H History ═════════════════ esc close ═╗
+╔═ Worktrees ═ M Messages ═ R To review ═ J Journal ═ H History ═══ esc close ═╗
 ║                                                                              ║
 ║    reading the worktrees…                                                    ║
 ║                                                                              ║
@@ -25,4 +25,4 @@ expression: shown
 ║                                                                              ║
 ║                                                                              ║
 ╚══════════════════════════════════════════════════════════════════════════════╝
- WORKTREES   esc back to the tree  │ M Messages 4  J Journal  │ ? keys
+ WORKTREES   M Messages 3  R To review 1  J Journal  │ ? keys

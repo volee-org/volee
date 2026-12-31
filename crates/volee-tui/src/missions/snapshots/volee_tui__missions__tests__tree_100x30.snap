@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 finished
+ VOLEE   ✓ 1 to review
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  finished 1  / ━━━━┓
 │ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead ═══════════════════════════════ ○ idle · 5 min ═╗   ┃
 │   ◆ lead               ○ │┃   ║ missions 4  workers 2                                        ║   ┃
@@ -13,7 +13,7 @@ expression: shown
 │   ▣ login-times 3 next ○ │┃  ┏━ ▣ checkout-slow ━ ● 4 min ━┓  ┃  ┌─ ▣ search-cart ─ ● working ─┐ ┃
 │   ▣ search-cart        ● │┃  ┃ Why is the checkout slow?   ┃┈┈┃┈┈│ Search inside the cart      │ ┃
 │                          │┃  ┃ +36 −8 ↑1               38% ┃  ┃  │ 2 doing                     │ ┃
-│                          │┃  ┗━ + zoom · o result ━━━━━━━━━┛  ┃  │ shop-api, shop-web          │ ┃
+│                          │┃  ┗━ + zoom · S settings ━━━━━━━┛  ┃  │ shop-api, shop-web          │ ┃
 │                          │┃    ◇ product reads        1 min   ┃  └─────────────────────────────┘ ┃
 │                          │┃                                   ┃   ┊ ╭─ box ─── ○ idle · 3 min ─╮ ┃
 ╰─ ? keys ─────────────────╯┃  ┌─ ▣ volee 0.25.1 ─ ● 12 min ─┐  ┃   •┈│ shop-web                 │ ┃
@@ -30,5 +30,5 @@ expression: shown
 │ ◇ product reads          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
-╰ ↵ open  d diff ──────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   ↵ open  │ M Messages 1  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+╰ ↵ open  S settings ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   ↵ open  │ M Messages  R To review 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

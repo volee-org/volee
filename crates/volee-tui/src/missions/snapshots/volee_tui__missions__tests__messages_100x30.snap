@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 finished
+ VOLEE   ✓ 1 to review
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  finished 1  / ━━━━┓
-│ ▾ ╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════ esc close ═╗   ┃
-│   ║  ▌ For you  1 finished     Between agents                            tab the other part  ║   ┃
+│ ▾ ╔═ Messages ═ R To review ═ J Journal ═ W Worktrees ═ H History ═══════════════ esc close ═╗   ┃
+│   ║  ▌ For you  nothing waits · R 1 to review     Between agents         tab the other part  ║   ┃
 │   ║  ──────────────────────────────────────────────────────────────────────────────────────  ║s… ┃
-│ ▾ ║   ✓ login-times                                                                          ║?  ┃
+│ ▾ ║                                                                                          ║?  ┃
 │▸  ║                                                                                          ║   ┃
-│   ║     ^>     login-times · mission · shop-web                                              ║   ┃
-│   ║     LT     ✓ has finished · 6 min                                                        ║   ┃
 │   ║                                                                                          ║   ┃
 │   ║                                                                                          ║   ┃
-│   ║  Finished, nobody waits for an answer: it said what came of « How long does a login      ║   ┃
-│   ║  last? ». Read it, keep it for later, or say you saw it.                                 ║   ┃
 │   ║                                                                                          ║   ┃
-╰─ ?║     1 Read the result                                                                    ║   ┃
-╭─ c║       It opens here.                                                                     ║   ┃
+│   ║                                                                                          ║   ┃
+│   ║                          •>                •>                •>                          ║   ┃
+│   ║                          CS                V0                I                           ║   ┃
+│   ║                                                                                          ║   ┃
+╰─ ?║                                                                                          ║   ┃
+╭─ c║                    checkout-slow         jumps             index                         ║   ┃
 │ ● ║                                                                                          ║   ┃
-│ re║     2 Keep it for later                                                                  ║   ┃
-│ br║       It stays in this list.                                                             ║   ┃
-│ ch║                                                                                          ║   ┃
-│ mi║     3 Seen: put it away                                                                  ║   ┃
-│ ro║       It leaves this list and the counts. The mission keeps the result.                  ║   ┃
+│ re║                                  Nobody waits for you.                                   ║   ┃
+│ br║                                      3 agents work.                                      ║   ┃
+│ ch║              You can look away: this window fills when an agent needs you.               ║   ┃
+│ mi║                                                                                          ║   ┃
+│ ro║                                                                                          ║   ┃
 │ mo║                                                                                          ║   ┃
-│ ct║     i write to it                                                                        ║   ┃
+│ ct║                                                                                          ║   ┃
 │ wh║                                                                                          ║   ┃
 │ ◇ ║                                                                                          ║   ┃
-│   ║  This just came: read it first.                                                          ║   ┃
-│   ╚═ ↑↓ 1-3 choose   i write   o its conversation   tab between agents ══════════════════════╝   ┃
-╰ ↵ open  d diff ──────────╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- MESSAGES   esc back to the tree  │ J Journal  W Worktrees  H History  │ ? keys
+│   ║                                                                                          ║   ┃
+│   ╚═ tab between agents ═════════════════════════════════════════════════════════════════════╝   ┃
+╰ ↵ open  S settings ──────╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ MESSAGES   esc back to the tree  │ R To review 1  J Journal  W Worktrees  H History  │ ? keys

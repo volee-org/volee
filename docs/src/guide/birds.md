@@ -124,6 +124,7 @@ who it is and why until you choose again.
 | `x` | What it is drawn with: chosen by volee, octants, half blocks, words |
 | `r` | [The film](#the-film) |
 | `,` | [The settings](interface.md#settings) of volee, over the tree; closing them shows the birds as they are, and plays nothing again |
+| `S` | [The settings of the selected agent](interface.md#the-settings-of-an-agent), over the tree |
 | `?` | These keys, and what a bird says |
 | `u` | Takes back the last answer you gave, while it did not leave: the bottom line says for how long |
 | `b`, `q`, `esc` | Back to what was there: a window they were opened over is as you left it |

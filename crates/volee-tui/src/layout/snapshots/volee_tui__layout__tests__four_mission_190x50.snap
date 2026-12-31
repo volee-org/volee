@@ -2,12 +2,12 @@
 source: crates/volee-tui/src/layout/tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ✓ 1 finished                                                                                                                                                 7 at work · 4 missions
+ VOLEE   ✓ 1 to review                                                                                                                                                7 at work · 4 missions
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 12  waits for you 0  at work 7  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                           ┏━ mission-search ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓                           ┃
 │   ◆ lead-shop                ● │┃                           ┃ ● 2 at work                                                                                      ┃                           ┃
 │                                │┃                           ┃ Coordinates search                                                                               ┃                           ┃
-│ ▾ MISSIONS ─────────────────── │┃                           ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                           ┃
+│ ▾ MISSIONS ─────────────────── │┃                           ┗━ S settings · o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                           ┃
 │   ▣ mission-billing          ● │┃                         ┌───────────────────────────────────────────────────┼─────────────────────────────────────────────────┐                          ┃
 │   ▣ mission-docs             ○ │┃ ╭─ index ───────────────────────────────────────╮  ╭─ results-page ────────────────────────────────╮  ╭─ typo-tolerance ──────────────────────────────╮  ┃
 │   ▣ mission-mobile           ● │┃ │ ● working · 2 min                             │  │ ✓ finished · 6 min                            │  │ ● working · 10 min                            │  ┃
@@ -50,5 +50,5 @@ expression: "screen(&mut app, size)"
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
-╰ ↵ open  o detail ──────────────╯┗━ esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit
+╰ ↵ open  S settings  o detail ──╯┗━ esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   ↵ open  v list  / filter  │ M Messages  R To review 1  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

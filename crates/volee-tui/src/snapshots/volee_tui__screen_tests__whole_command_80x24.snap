@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut long, 80, 24)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
+ VOLEE   ◉ 1 waits for you  api-orders                           ✓ 1 to review
  ╔═ new mission ══════════════════════════════════════════════════════════════╗
 ┏║  WILL RUN  opens here, in volee: a Claude background session               ║┓
 ┃║                                                                            ║┃

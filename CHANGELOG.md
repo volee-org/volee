@@ -7,6 +7,84 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 It is generated from the commit history with [git-cliff](https://git-cliff.org):
 see [RELEASING.md](RELEASING.md).
 
+## [0.33.0] - 2026-12-31
+
+The work of an agent is now read as a pull request: a window with the tree of the change beside its diff, where you mark the files you have read and write remarks that leave together as one fix request, shown to you before it goes. Finished work has a window of its own, To review, apart from what waits for an answer. With several leads the tree shows one at a time, with a tab for each. And volee costs less while your agents work than 0.31.0 did, where 0.32.0 cost about twice as much.
+
+Upgrading:
+
+- **The database does not change**: 0.33.0 reads and writes the database of 0.32.0 as it is, and 0.32.0 opens it afterwards. Going back to 0.32.0 needs no copy of the state. Three things to know if you do: a report that 0.33.0 had stopped waking the agent above for, after three wakes that did not carry it, is one a 0.32.0 started again wakes it for once more; a lead you gave another name is shown with the name of its launch again; and the files you marked read and your remarks stay where they are, unread by 0.32.0.
+- **Restart the daemon, then quit and run volee again in every window**: `volee daemon stop && volee daemon start`. Your agents keep running. An open window says `STALE` until you do.
+- **`config.lua` has no new key.**
+- **The marks and the remarks of a review are kept beside the database**: one small file per branch in `reviews` of volee's state directory, for you alone to read (the folder and its files are closed to other accounts). A file is removed thirty days after it was last written, once its branch is gone or merged, and never while it holds a remark you did not send.
+- **volee costs less while your agents work**: measured against 0.31.0 with the interface open, all agents at work. The daemon and the programs it runs (git, ps and the like) take together 49 ms of processor per second against 103 with 4 agents, 146 against 336 with 16, and 317 against 525 with 40: 40% to 57% less than 0.31.0, where 0.32.0 took up to twice what 0.31.0 did. The interface costs what it did in 0.31.0. No delay on the screen was measured worse: the median from a hook to the screen is 105 ms against 106 with 4 agents, 107 against 90 with 16, inside what two runs of one binary differ by, and 58 against 69 with 40. What it asks in return: a file edited by hand in the folder of an agent at rest, and not added to git, shows up to ten seconds later. A commit, a checkout, a file added and a merge are seen at once, as before.
+
+### What changed in your hands
+
+- **`d` on finished work opens the review window**, where 0.32.0 opened your own diff tool. That tool is `D` inside the window, when one is installed. On an agent still at work, `d` opens it as before.
+- **`R` is To review**, from every screen, and `R` again closes it. It was the risk raised by hand in an open work: that is `K` now.
+- **Finished work left Messages**. `M` keeps what waits for an answer and says on its first line how much To review has. The top line has two counts that are never added: who waits, then `N to review` (it said `finished`). `n` and `N` go to what waits and no longer walk through finished work.
+- **`o` on a finished agent** opens its work over To review, on its line, and `esc` comes back to that line.
+- **The settings of an agent are `S`**, where 0.32.0 had `,` then `tab` twice: one line there says where they went. `,` is the settings of volee and good practice only, everywhere, a conversation included.
+- **`]` and `[` change the tab of the tree**, and `1` to `9` go straight to one, once you have two leads or more.
+- **The sound of finished work** is the line `work to review` of the Settings. Its key of `config.lua` is still `sound.finished`.
+
+### Added
+
+- **tui**: Read the work of an agent as a pull request (ADR 0086). `d` on finished work, or `enter` on its line of To review, opens the review window: the tree of the change in reading order, by groups with their counts, generated files folded, beside the diff of the selected file, drawn by volee. `tab` goes from file to file, `]` and `[` from change to change, `T` gives the plain tree by path, and `u` puts the old and the new side by side with the words that changed marked (from 160 columns; under it the window stays in one column and says so). The wheel and a click work too, and `?` lists its keys
+- **tui**: Mark a file read with `space` in the review window. A sign beside each file says whether it is read and the first line counts them (`3 of 12 files read`). A file stays read until it changes, and is still read when you close the window and open it again
+- **tui**: Write remarks in the review window: `c` on the line under the cursor, or on the file from the tree, `C` on the whole change. Each is kept as a draft, and nothing leaves. `s` shows the one numbered fix request your drafts make, word for word, and asks: send, add a word for the whole change first, or not yet. Nothing leaves before your yes, and a request that could not be delivered leaves your remarks as drafts and says so
+- **tui**: Give finished work a window of its own, To review (`R`): one line per work, with the size of its change and whether its check passed on it (`+32 −5 · 2 files · tested on this result`, or `changed since the test` when the branch moved since). The arrows go from one work to the next, a digit chooses what to do with it, and `m` merges from there, after asking
+- **tui**: Show one lead at a time in the tree, with a tab per lead, once you have two or more: each tab says its number, the name of the lead and what matters most under it (who waits, finished work, how many are at work). `]` and `[` go to the next and the one before, `1` to `9` straight to one, and a click shows it. A tab hides agents and nothing else: the list has everybody, and a tab where somebody waits is never left out
+- **tui**: Give the settings of an agent a window and a key of their own: `S` on the selected agent, a lead and a coordinator as a worker, and `S` in its conversation (in NORMAL). The cards, the panel and the menu (`space S`) name the key
+- **cli**: Give a lead another name with `volee rename <lead> <new name>`, with the line `name` of its settings (`S`) or with `space a n`. Every screen then prints that name, and every name it had still finds it. Its session, its missions, its messages and its worktree do not move. A name that a lead or an agent has or had is refused in one line. Only you rename, never an agent. On a coordinator, the same renames its mission (ADR 0087)
+- **docs**: A page of every shortcut in the guide, one table per place where the keys work, in the words the interface draws, with the keys that moved since 0.32.0 first
+
+### Changed
+
+- **daemon**: Ask git no more often than 0.31.0 did while agents work, where 0.32.0 asked twice as often: a folder that answered less than two seconds ago is not asked again while nothing shows its agent moving and git keeps nothing new of it
+- **daemon**: Ask git every ten seconds, not five, about a folder all of whose agents rest
+- **daemon**: Stop listing every program of the machine at each look at a lead: it is asked last, and only of a lead that has grown heavy
+- **daemon**: Stop reading the last 4 MB of a long conversation at each change of it: the reading ends at the first reply that says its usage
+- **store**: Keep the plan of the query that reads the hooks of a session: SQLite made it again at almost every call
+
+### Fixed
+
+- **tui**: Show an agent that says it is stuck as stuck: its card said `failed`, in red, and hid that it had said why it stopped
+- **daemon**: Keep a report that three wakes could not carry: it is no longer given up in silence. The next turn of the agent above reads it, as does `volee report now`, and meanwhile its row, Messages, the Journal and `volee anomalies` say that it did not arrive. The reports that wait for one agent are bounded at fifty: over it the oldest that only tell are set aside, each said in the Journal, and never a question, a failure, a message or a permission
+- **proto**: Write to a lead by its name after you went back to its earlier conversation: `volee tell` was refused for a moment because two sessions bore the name
+- **daemon**: Say what comes next when your yes to the close of a mission is refused: that nothing was stopped or removed, that volee proposes it again once the mission is quiet, and how to close it yourself now
+- **daemon**: Tell no lead that an agent is gone when its launch was given up: it could start again what had just been given up
+- **tui**: Make every label of a key say what the key does there. No key changes; labels, sentences and the help do, and the help gains keys that acted and were missing. Right after a sudden change of the screen, `R` and `H` open their window as `M`, `J` and `W` do
+- **tui**: In History, as in the Journal, a letter of an agent no longer acts on an agent you do not see: it says to go back to the agents first
+- **daemon**: Say the real reason when your yes to resume an agent does not start it: it runs already, or git is still being read for it and you try again in a moment. volee no longer says `it has nothing left to do` of an agent it still proposes to resume. Nothing was lost before either: the agent stayed in the list and `A` resumed it; the sentence was wrong
+
+### Known defects
+
+- **`esc` pressed within half a second of a refused name does nothing, and says nothing.** When the field of a new name refuses what you wrote, wait a moment and press `esc` again.
+- **The answers of an agent to your remarks are not shown in the review window.** The fix request asks it to answer each remark by its number, in its own words: you read the answers in its conversation.
+- **The line of a work in To review does not say the files you read nor your remarks.** The review window says both.
+- **The mouse has no gesture for the read mark nor for a remark**: `space`, `c` and `C` only.
+- **`ctrl+u` and `ctrl+d` do not scroll the window of what an agent launched** (`O`). Page up and down, `u` and `d` do.
+- **A daemon that stops while a launch is being given up leaves its worktree listed in Worktrees**, with no word that it was left. Nothing in it is removed.
+- **The memory of the daemon still rises a little**: about 10 bytes an event (0.0107 MB for a thousand events, measured over 200000 events), under the bound this version was held to (0.02).
+- **The seven journeys that open panes in Rex were not played by the release gate**: they run outside the fence that protects your own Claude Code. Since 0.32.0 no file of the adapters of the multiplexers nor of the live view changed.
+- **`volee answer <name>` and `volee tell <name>` are refused when two different agents bear that name** and nothing ties them, for example a worker of today and one of a closed mission that ended long ago. The refusal lists both with their short ids: the same command with the start of the id goes through. What this version repairs is the name of one agent that went on in another conversation.
+- **A lead whose question you closed with `esc`, then moved to the background, may not keep its role.** When you close the question of a lead with `esc` and then send its conversation to the background (the left arrow), Claude Code may hand the conversation to a program that was ready. volee then cannot prove that the new session is the same agent, since a turn you cut has no end to compare, and in doubt it moves no role: the session in the background is shown as nobody's, the old one is still shown as the lead, and what is under it stays under the old one. Nothing is started and nothing is lost, and volee does not say it on the screen yet. It does not happen when you answer the question, or let the lead end its turn before the left arrow. To give the role back by hand, take the ids of the two sessions from `volee ls` (their first 8 characters are enough; both bear the same name, so give the ids, not the name) and run, in this order, with the last line once per mission that was under the old session:
+
+  ```sh
+  volee link <new session> lead
+  volee link <old session> alone
+  volee link <coordinator> mission <name of the mission> --lead <new session>
+  ```
+
+  The new session is then the lead, the old one is on its own, and the coordinator and its workers are under the new one; a report that waited for the lead is delivered to the new one at its next turn, where it is also told its role. Nothing is typed in any session and nobody is stopped or started. The order matters: between the second and the third command the mission has no lead, and is shown under `Without a lead`.
+- **After you resume several agents at once, the Journal may name one of them by the first eight characters of its session id** instead of its name (`resume f083e1d4: goes on where it was`), when the agent was already seen alive as the line was written. The resume itself is right and nothing is lost, and every later line names the agent. As in 0.32.0.
+- **Still as in 0.32.0**, and not looked at again in this version: the code that makes each of them did not change.
+  - On a small screen (80x24), in the page good practice, the last sentence of two rows is cut, with a `…` that says so: the row of the work that is left and the row of the coordinator. Widen the window, or run `volee practice`.
+  - The line of History still says `not proven to be in its base` for a worktree that was kept for another reason. Worktrees says the true reason.
+  - An advice can come one to two minutes late when nothing moves on the screen.
+
 ## [0.32.0] - 2026-12-30
 
 volee now looks after good practice with your agents: what Claude Code's own documentation recommends, done or proposed at a calm moment, and only where you chose so. Closed missions get a page of their own, each role has instructions you can read and complete, and the guided start is fenced. Some of what this version brings is held back on purpose: it is off, or it asks first, and each says why.
@@ -1547,6 +1625,7 @@ volee v0.1.0
 - Mark the interface, messaging and views milestones done ([#52](https://github.com/volee-org/volee/pull/52))
 - Start the daemon in the first step of the guide, and say what tidy removes ([#56](https://github.com/volee-org/volee/pull/56))
 
+[0.33.0]: https://github.com/volee-org/volee/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/volee-org/volee/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/volee-org/volee/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/volee-org/volee/compare/v0.29.0...v0.30.0

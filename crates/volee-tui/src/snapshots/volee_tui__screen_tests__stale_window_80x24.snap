@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: shown
 ---
- VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
+ VOLEE   ◉ 1 waits for you  api-orders                           ✓ 1 to review
   STALE  old window 0.20.1 · now 0.21.0. Press q, then run volee again.
 ┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  / ━━━━━┓
 ┃       ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗       ┃
@@ -25,4 +25,4 @@ expression: shown
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
- TREE   M Messages 2  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
+ TREE   M Messages 1  R To review 1  J Journal  │ ␣ menu  ? keys  q quit

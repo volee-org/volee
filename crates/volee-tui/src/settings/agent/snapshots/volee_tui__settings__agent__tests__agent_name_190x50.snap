@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/settings/agent/tests.rs
+expression: "screen(&mut app, 190, 50)"
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                         ✓ 1 to review   3 at work · 2 missions
+ ◇ 2 without a role · L links them
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗                                             ┃
+│   ◆ lead-shop                ◉ │┃                                             ║ missions 2  workers 3                                        ║                                             ┃
+│                                │┃                                             ║ shop                                                         ║                                             ┃
+│ ▾ MISSIONS ─────────────────── │┃                                             ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                             ┃
+│   ▣ auth-refactor            ● │┃                                             ║ Opus 5.5                                                     ║                                             ┃
+│▸  ▣ checkout                 ◉ │┃                                             ╚══════════════════════════════════════════════════════════════╝                                             ┃
+│                                │┃                                                                             ┃                                                                            ┃
+│ ▾ ON THEIR OWN ─────────────── │┃                                                                             ┃                                                                            ┃
+│   ● nightly-deps             ● │┃                                                                             ┃                                                                            ┃
+│   ○ try-ratatui              ○ │┃        ╔═ checkout · settings ════════════════════════════════════════════════════════════════════════════════╗                                          ┃
+│                                │┃        ║                                                                                                      ║                                          ┃
+│                                │┃        ║  ◉ 1 waits  ·  mission checkout                                                         context 38%  ║                                          ┃
+│                                │┃        ║                                                                                                      ║s ━┓   ╭─ api-orders ─ ▷1 ◉ permission ─╮ ┃
+│                                │┃        ║                          today                to apply                                               ║   ┃┈•┈│ Bash: pytest tests/orders -q   │ ┃
+│                                │┃        ║  ▸ name                  checkout             ↵ another name                                         ║   ┃ ┊ │ +212 −18 ↑3                    │ ┃
+│                                │┃        ║    model                 Opus 5.5             opus                                                   ║ng ┃ ┊ │ Builds the orders API behind … │ ┃
+│                                │┃        ║    effort                high                 high                                                   ║   ┃ ┊ │ feat/orders                    │ ┃
+│                                │┃        ║    permissions           auto (at launch)     auto                                                   ║   ┃ ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
+│                                │┃        ║    the lead answers      yes (for all)        as for all                                             ║   ┃ ┊ ╰────────────────────────────────╯ ┃
+│                                │┃        ║                                                                                                      ║l ━┛ ┊   ◇ cart totals             2 min  ┃
+│                                │┃        ║  name: what you and the commands call its mission. Its branch keeps the old one.                     ║     ┊   ◎ watch the build         4 min  ┃
+│                                │┃        ║                                                                                                      ║     ┊   ▷ cargo test --workspace  5 min  ┃
+│                                │┃        ║  Nothing to apply: choose with ← and →. Nothing changes before ↵.                                    ║     ┊                                    ┃
+│                                │┃        ║                                                                                                      ║     ┊ ╭─ docs-api ──────── ✓ finished ─╮ ┃
+│                                │┃        ║                                                                                                      ║     •┈│ +40 −0 ↑1                      │ ┃
+│                                │┃    On t║                                                                                                      ║     ┊ │ Documents the orders endpoints │ ┃
+│                                │┃    ╭╌ n║                                                                                                      ║     ┊ │ docs/orders                    │ ┃
+│                                │┃    ╎ de║                                                                                                      ║     ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
+│                                │┃    ╎ ct║                                                                                                      ║     ┊ │ Haiku 4.5                      │ ┃
+│                                │┃    ╎ Op║                                                                                                      ║     ┊ ╰────────────────────────────────╯ ┃
+│                                │┃    ╰╌╌╌║                                                                                                      ║     ┊                                    ┃
+╰─ ? keys ───────────────────────╯┃        ║                                                                                                      ║     ┊                                    ┃
+╭─ checkout ─────────────────────╮┃        ║                                                                                                      ║     ┊                                    ┃
+│ ◉ 1 waits · 12 min             │┃        ║  ↑↓ line   ↵ another name   esc close                                                                ║     ┊                                    ┃
+│ repo     shop                  │┃        ╚══════════════════════════════════════════════════════════════════════════════════════════════════════╝     ┊ ╭─ web-checkout ───── ● working ─╮ ┃
+│ branch   main                  │┃                                                                                                                     •┈│ changes CartPage.tsx           │ ┃
+│ mission  checkout              │┃                                                                                                                       │ +96 −4 ↑1                      │ ┃
+│ role     mission               │┃                                                                                                                       │ Rebuilds the checkout page     │ ┃
+│ model    Opus 5.5              │┃                                                                                                                       │ feat/checkout                  │ ┃
+│ ctx      38%                   │┃                                                                                                                       │ ctx ▰▰▱▱▱▱▱▱ 22%               │ ┃
+│ where    a terminal            │┃                                                                                                                       │ Opus 5.5                       │ ┃
+│                                │┃                                                                                                                       ╰────────────────────────────────╯ ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+╰ ↵ open  S settings  o detail ──╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ SETTINGS   esc close

@@ -25,4 +25,4 @@ expression: shown
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- LIST   v tree  │ M Messages  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
+ LIST   M Messages  R To review  J Journal  │ ␣ menu  ? keys  q quit

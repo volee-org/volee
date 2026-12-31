@@ -190,12 +190,9 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
     } else {
         (134, 34)
     };
-    let agent = (app.acted_on())
-        .map(|agent| format!("settings of {}", volee_proto::mission::display_name(agent)));
     let practice = (app.snapshot.practice.known).then_some(super::practice::TAB);
     let tabs: Vec<&str> = (["settings of volee"].into_iter())
         .chain(practice)
-        .chain(agent.as_deref())
         .collect();
     let whole = frame(buffer, area, size, &tabs, 0);
     // The colors are what is being chosen there.
@@ -246,7 +243,7 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
         if window.own.shown().is_some() {
             line.extend(["←→ another file", "e open it"]);
         }
-        if agent.is_some() || practice.is_some() {
+        if practice.is_some() {
             line.push("tab next");
         }
         line.push("esc close");
@@ -258,7 +255,7 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
         let asked = app.snapshot.still_asked();
         let asked = asked.filter(|_| current.key == ANSWERS);
         detail(buffer, room, current, asked, beside);
-        foot(buffer, whole, current, agent.is_some(), practice.is_some());
+        foot(buffer, whole, current, practice.is_some());
     }
     if let Some((kept, text)) = &window.said {
         let color = if *kept { theme::GREEN } else { theme::YELLOW };
@@ -501,7 +498,7 @@ fn asks(buffer: &mut Buffer, room: Rect, setting: &Setting, beside: bool) {
 }
 
 /// The keys that do something on this line.
-fn foot(buffer: &mut Buffer, whole: Rect, setting: &Setting, agent: bool, practice: bool) {
+fn foot(buffer: &mut Buffer, whole: Rect, setting: &Setting, practice: bool) {
     let mut line = vec!["↑↓ line"];
     if setting.refused.is_none() {
         line.push("←→ change");
@@ -519,7 +516,7 @@ fn foot(buffer: &mut Buffer, whole: Rect, setting: &Setting, agent: bool, practi
     if is_heard(&setting.key) {
         line.push("p hear it");
     }
-    if agent || practice {
+    if practice {
         line.push("tab next");
     }
     line.push("esc close");

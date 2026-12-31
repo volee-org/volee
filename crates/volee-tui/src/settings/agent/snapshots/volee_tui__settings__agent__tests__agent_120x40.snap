@@ -2,14 +2,14 @@
 source: crates/volee-tui/src/settings/agent/tests.rs
 expression: "screen(&mut app, 120, 40)"
 ---
- VOLEE   ✓ 1 finished                                                                           3 at work · 2 missions
+ VOLEE   ✓ 1 to review                                                                          3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 3  finished 1  repo…  mission…  / ━━━━━━━┓
 │ ▾ LEADS ──────────────── │┃             ╔═ ◆ LEAD lead-shop ═════════════════════════ ○ idle · 41 min ═╗             ┃
 │   ◆ lead-shop          ○ │┃             ║ missions 2  workers 3                                        ║             ┃
 │                          │┃             ║ shop                                                         ║             ┃
 │ ▾ MISSIONS ───────────── │┃             ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║             ┃
-│   ▣ au╔═ settings of volee ═ settings of api-orders ═════════════════════════════════════════════════════════╗       ┃
+│   ▣ au╔═ api-orders · settings ══════════════════════════════════════════════════════════════════════════════╗       ┃
 │   ▣ ch║                                                                                                      ║       ┃
 │       ║  ○ idle  ·  mission checkout                                                            context 38%  ║       ┃
 │ ▾ ON T║                                                                                                      ║ork ─┐ ┃
@@ -23,7 +23,7 @@ expression: "screen(&mut app, 120, 40)"
 │       ║                                                                                                      ║he … ┃ ┃
 │       ║  WHAT ↵ DOES                                                                                         ║     ┃ ┃
 │       ║  › It stops, and starts again at once.                                                               ║     ┃ ┃
-│       ║  ! Lost: what is typed in its prompt and not sent.                                                   ║━━━━━┛ ┃
+│       ║  ! Lost: what is typed in its prompt and not sent.                                                   ║l ━━━┛ ┃
 │       ║  $ Cost: another model reads about 270 000 tokens once without its cache.                            ║min ─╮ ┃
 │       ║  · It goes on in a copy of its conversation; the old one stays, stopped.                             ║     │ ┃
 ╰─ ? key║  ✓ Kept: its conversation, name, mission, branch and waiting messages.                               ║     │ ┃
@@ -33,12 +33,12 @@ expression: "screen(&mut app, 120, 40)"
 │ branch║                                                                                                      ║min ─╮ ┃
 │ change║                                                                                                      ║     │ ┃
 │ missio║                                                                                                      ║ 22% │ ┃
-│ role  ║  ↑↓ line   ←→ choose   ↵ apply   r put back   tab volee   esc close                                  ║     │ ┃
+│ role  ║  ↑↓ line   ←→ choose   ↵ apply   r put back   esc close                                              ║     │ ┃
 │ model ╚══════════════════════════════════════════════════════════════════════════════════════════════════════╝     │ ┃
 │ ctx      38%             │┃                                                   ╰────────────────────────────────────╯ ┃
 │ where    a terminal      │┃                                                                                          ┃
 │                          │┃                                                                                          ┃
 │                          │┃                                                                                          ┃
 │                          │┃                                                                                          ┃
-╰ ↵ open  d diff ──────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+╰ ↵ open  S settings ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  SETTINGS   esc close

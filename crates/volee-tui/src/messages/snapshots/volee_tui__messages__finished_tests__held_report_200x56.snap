@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/messages/finished_tests.rs
 expression: shown
 ---
- VOLEE   ◉ 3 wait for you  actions-daemon 4 min   birds-nests 21 min   volee-0-25-0 12 min                                                                       ✓ 2 finished   1 at work · 3 missions
+ VOLEE   ◉ 3 wait for you  actions-daemon 4 min   birds-nests 21 min   volee-0-25-0 12 min                                                                      ✓ 2 to review   1 at work · 3 missions
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 1  finished 2  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                                  ╔═ ◆ LEAD lead ═════════════════════════════ ◉ 3 workers wait ═╗                                                  ┃
 │   ◆ lead                     ◉ │┃                                                  ║ missions 3  workers 4                                        ║                                                  ┃
@@ -10,30 +10,30 @@ expression: shown
 │ ▾ MISSIONS ─────────────────── │┃                                                  ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                                  ┃
 │   ▣ birds-nests              ◉ │┃                                                  ║ Opus 5.5                                                     ║                                                  ┃
 │   ▣ shop-design              ○ │┃                                                  ╚══════════════════════════════════════════════════════════════╝                                                  ┃
-│   ▣ volee-0-25-0    ╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
-│                     ║  ▌ For you  3 to answer · 2 finished     Between agents                                                                              tab the other part  ║                     ┃
+│   ▣ volee-0-25-0    ╔═ To review ═ M Messages ═ J Journal ═ W Worktrees ═ H History ═══════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
+│                     ║    2 to review · finished work holds nobody up                                                                                             M Messages 3  ║                     ┃
 │                     ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                     ┃
-│                     ║   TO ANSWER · 3                               │    ^>     absent-birds · worker of birds-nests                                                           ║                     ┃
-│                     ║     O>   ◉ actions-daemon              4 min  │    AB     ✓ has finished · 6 h                                                                           ║                     ┃
-│                     ║     AD   git push origin…                     │           +32 −5 · 2 files · 1 commit                                                                    ║                     ┃
+│                     ║   FINISHED · 2 · nobody waits for an answer   │    ^>     absent-birds · worker of birds-nests                                                           ║                     ┃
+│                     ║  ▌  ^>   ✓ absent-birds                  6 h  │    AB     ✓ has finished · 6 h                                                                           ║                     ┃
+│                     ║  ▌  AB   +32 −5 · 2 files                     │           +32 −5 · 2 files · 1 commit                                                                    ║                     ┃
 │                     ║                                               │                                                                                                          ║                     ┃
-│                     ║     O>   ◉ birds-nests                21 min  │ Finished, nobody waits for an answer: 1 commit is not in main. Merge it, ask for a correction, keep it   ║                     ┃
-│                     ║     BN   Do I keep "The great oak" for the…   │ for later, or say you saw it.                                                                            ║ ━━━ ◉ permission ━┓ ┃
+│                     ║     ^>   ✓ take-over                     9 d  │ Finished, nobody waits for an answer: 1 commit is not in main. Merge it, ask for a correction, keep it   ║                     ┃
+│                     ║     TO   +128 −0 · 1 file                     │ for later, or say you saw it.                                                                            ║ ━━━ ◉ permission ━┓ ┃
 │                     ║                                               │                                                                                                          ║                   ┃ ┃
-│                     ║     O>   ◉ volee-0-25-0               12 min  │    1 Merge it                                                                                            ║-25-0              ┃ ┃
-│                     ║     V0   Do I publish 0.25.0?                 │      Its work opens first: there, m asks, then merges into main.                                         ║                   ┃ ┃
-│                     ║                                               │                                                                                                          ║%                  ┃ ┃
-│                     ║   FINISHED · 2 · nobody waits for an answer   │    2 Read the change                                                                                     ║                   ┃ ┃
-│                     ║  ▌  ^>   ✓ absent-birds                  6 h  │      It opens here. Nothing changes.                                                                     ║wer · ↵ open ━━━━━━┛ ┃
-│                     ║  ▌  AB   1 commit is not in main              │                                                                                                          ║                     ┃
+│                     ║   ⏸ 2 reports for take-over held: it asks     │    1 Merge it                                                                                            ║-25-0              ┃ ┃
+│                     ║   nothing and the cache of its parent is      │      Its work opens first: there, m asks, then merges into main.                                         ║                   ┃ ┃
+│                     ║   cold; it goes with the next turn of its     │                                                                                                          ║%                  ┃ ┃
+│                     ║   parent · ␣ a h on it sends now              │    2 Read the change                                                                                     ║                   ┃ ┃
+│                     ║                                               │      It opens here. Nothing changes.                                                                     ║wer · ↵ open ━━━━━━┛ ┃
+│                     ║                                               │                                                                                                          ║                     ┃
 │                     ║                                               │    3 Ask for a correction                                                                                ║                     ┃
-│                     ║     ^>   ✓ take-over                     9 d  │      You write what is wrong, on the next screen.                                                        ║                     ┃
-│                     ║     TO   1 commit is not in main              │                                                                                                          ║                     ┃
+│                     ║                                               │      You write what is wrong, on the next screen.                                                        ║                     ┃
+│                     ║                                               │                                                                                                          ║                     ┃
 │                     ║                                               │    4 Keep it for later                                                                                   ║                     ┃
-│                     ║   ⏸ 2 reports for take-over held: it asks     │      It stays in this list.                                                                              ║                     ┃
-│                     ║   nothing and the cache of its parent is      │                                                                                                          ║─────── ● working ─╮ ┃
-│                     ║   cold; it goes with the next turn of its     │    5 Seen: put it away                                                                                   ║                   │ ┃
-│                     ║   parent · ␣ a h on it sends now              │      It leaves this list and the counts. Its worktree stays in Worktrees until its work is in main.      ║%                  │ ┃
+│                     ║                                               │      It stays in this list.                                                                              ║                     ┃
+│                     ║                                               │                                                                                                          ║─────── ● working ─╮ ┃
+│                     ║                                               │    5 Seen: put it away                                                                                   ║                   │ ┃
+│                     ║                                               │      It leaves this list and the counts. Its worktree stays in Worktrees until its work is in main.      ║%                  │ ┃
 │                     ║                                               │                                                                                                          ║                   │ ┃
 │                     ║                                               │    i write to it                                                                                         ║───────────────────╯ ┃
 │                     ║                                               │                                                                                                          ║                     ┃
@@ -48,13 +48,13 @@ expression: shown
 │ there.              ║                                               │                                                                                                          ║                     ┃
 │ repo     volee      ║                                               │                                                                                                          ║                     ┃
 │ branch   actions-dae║                                               │                                                                                                          ║                     ┃
-│ mission  volee-0-25-║                                               │ Choose with ↓ or a digit: nothing leaves without ↵.                                                      ║                     ┃
-│ role     worker     ╚═ ↑↓ 1-5 choose   i write   d changes   n next, it comes back   o its conversation   tab between agents ══════════════════════════════════════════════════╝                     ┃
+│ mission  volee-0-25-║                                               │ ↵ opens its changes, as d does. A digit chooses what to do with it.                                      ║                     ┃
+│ role     worker     ╚═ 1-5 choose   ↑↓ next work   ↵ changes   m merge   i write   d changes   o its conversation ═════════════════════════════════════════════════════════════╝                     ┃
 │ model    Opus 5.5              │┃                                                                                                                                                                    ┃
 │ ctx      38%                   │┃                                                                                                                                                                    ┃
 │ where    a terminal            │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃
-╰ M answer  ↵ open ──────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- MESSAGES   esc back to the tree  │ J Journal  W Worktrees  H History  │ ? keys
+╰ M answer  ↵ open  S settings ──╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TO REVIEW   esc back to the tree  │ M Messages 3  J Journal  W Worktrees  H History  │ ? keys

@@ -579,64 +579,66 @@ pub(crate) async fn not_started(
     crate::ui::close_record(shared, peer, CloseParams { id: params.id }).await
 }
 
-/// The launch of `worker`, which never came, was closed. A mission that was only
-/// that is taken back with it; else what it was started for waits again. `by`
-/// gave it up: nothing failed.
-pub(crate) async fn given_up(
+/// The actions of a mission that was only one launch, given up: its lead is not told
+/// that they wait while its worktree is looked at, since the mission may go with it.
+pub(crate) struct Only(Vec<u32>);
+
+/// `by` gives up the launch of `worker`, which never came: nothing failed. The launch is
+/// closed and what it was started for says "given up" and waits again, as one fact (see
+/// [`left`]): the worktree is removed after, and a daemon that dies before that finds
+/// the action given up and the worktree left. A mission that was only that launch is
+/// not taken back here, for its worktree may hold something: [`taken_back`] looks, once
+/// it was removed or kept. `None` when the mission is more than that launch.
+pub(crate) async fn give_up(
     shared: &Arc<Shared>,
     worker: LaunchRecord,
-    by: Option<Caller>,
-) -> Result<(), DaemonError> {
-    left(shared, worker, by, false).await
+    by: Caller,
+) -> Result<Option<Only>, DaemonError> {
+    left(shared, worker, Some(by), false).await
 }
 
-/// [`given_up`], which first closes the launch itself when `closes`: nothing then sees
-/// it closed with its action still on its way to it.
-async fn left(
+/// The end of [`give_up`], once the worktree of `worker` was removed or kept: a mission
+/// that was only its launch is taken back with it. One that holds something stays, and
+/// the next round of the daemon tells who did not give it up that its action waits.
+pub(crate) async fn taken_back(
     shared: &Arc<Shared>,
     worker: LaunchRecord,
-    by: Option<Caller>,
-    closes: bool,
+    by: Caller,
+    Only(quiet): Only,
 ) -> Result<(), DaemonError> {
-    let (Place::Worker, Some(name)) = (worker.kind, worker.mission) else {
+    let Some(name) = worker.mission else {
         return Ok(());
     };
     let (store, machine) = (crate::ui::launch_store(shared)?, shared.programs);
-    let now = crate::acts::now_ms();
     blocking(move || {
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
-        if closes {
-            store.close(&worker.id)?;
-        }
         let launches = store.open()?;
         let Some(mission) = record_of(&launches, &name) else {
             return Ok(());
         };
-        let its = |a: &Action| a.agent.as_ref() == Some(&worker.id);
-        if mission.actions.iter().any(its)
+        // Somebody took it, or asked for more, while the worktree was looked at: it is a
+        // mission as any other.
+        let waits = |a: &Action| a.agent.is_none() && a.state == Step::Next;
+        let still = quiet
+            .iter()
+            .all(|id| mission.actions.iter().any(|a| a.id == *id && waits(a)));
+        if still
             && is_only(mission, &worker.id, &launches)
             && crate::trees::take_back(mission, machine)
         {
             return store.close(&mission.id);
         }
+        let told = who_is_told(mission);
+        if matches!(&by, Caller::Agent(by) if told == Some(by.as_str())) {
+            return Ok(());
+        }
         store
             .rewrite(&mission.id, |record| {
-                put_back(record, &worker.id, |a| worker.action == Some(a.id));
-                let Some(by) = &by else {
-                    return;
+                let given_up = |a: &&mut Action| {
+                    quiet.contains(&a.id) && a.missed.as_deref() == Some(GIVEN_UP)
                 };
-                let told = who_is_told(record);
-                let knows = matches!(by, Caller::Agent(by) if told == Some(by.as_str()));
-                let its = |a: &&mut Action| {
-                    let nobody = a.agent.is_none() && a.missed.is_some();
-                    nobody && worker.action == Some(a.id)
-                };
-                for action in record.actions.iter_mut().filter(its) {
-                    action.missed = Some(GIVEN_UP.to_owned());
-                    if knows {
-                        // Else the next round of the daemon tells them.
-                        (action.lost_at, action.nobody_at) = (action.started_at, Some(now));
-                    }
+                for action in record.actions.iter_mut().filter(given_up) {
+                    (action.lost_at, action.nobody_at) = (None, None);
                 }
             })
             .map(|_| ())
@@ -645,4 +647,71 @@ async fn left(
     .map_err(DaemonError::Unavailable)?;
     crate::ui::launches_changed(shared);
     Ok(())
+}
+
+/// Closes the launch of `worker`, which never came, and puts what it was started for
+/// back, as one fact under the lock of the round: a round of the missions that came
+/// between the two found an action on its way to a launch that is over, and said of it
+/// "it is gone" for good. `by` gave it up: nothing failed. A mission that was only that
+/// launch is taken back with it when `takes_back`; else it stays and its actions are
+/// given, for [`taken_back`].
+async fn left(
+    shared: &Arc<Shared>,
+    worker: LaunchRecord,
+    by: Option<Caller>,
+    takes_back: bool,
+) -> Result<Option<Only>, DaemonError> {
+    let (Place::Worker, Some(name)) = (worker.kind, worker.mission) else {
+        return Ok(None);
+    };
+    let (store, machine) = (crate::ui::launch_store(shared)?, shared.programs);
+    let now = crate::acts::now_ms();
+    let only = blocking(move || {
+        let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
+        let launches = store.open()?;
+        let Some(mission) = record_of(&launches, &name) else {
+            return store.close(&worker.id).map(|()| None);
+        };
+        let its = |a: &Action| a.agent.as_ref() == Some(&worker.id);
+        let only = mission.actions.iter().any(its) && is_only(mission, &worker.id, &launches);
+        if only && takes_back {
+            store.close(&worker.id)?;
+            if crate::trees::take_back(mission, machine) {
+                store.close(&mission.id)?;
+                return Ok(None);
+            }
+        }
+        let mut quiet = Vec::new();
+        store.rewrite(&mission.id, |record| {
+            put_back(record, &worker.id, |a| worker.action == Some(a.id));
+            let Some(by) = &by else {
+                return;
+            };
+            let told = who_is_told(record);
+            let knows = matches!(by, Caller::Agent(by) if told == Some(by.as_str()));
+            let its = |a: &&mut Action| {
+                let nobody = a.agent.is_none() && a.missed.is_some();
+                nobody && worker.action == Some(a.id)
+            };
+            for action in record.actions.iter_mut().filter(its) {
+                action.missed = Some(GIVEN_UP.to_owned());
+                // Else the next round of the daemon tells them: not of a mission that
+                // may go with its worktree, which `taken_back` settles.
+                if knows || only {
+                    (action.lost_at, action.nobody_at) = (action.started_at, Some(now));
+                }
+                if only {
+                    quiet.push(action.id);
+                }
+            }
+        })?;
+        // The note first: a daemon that dies here finds a launch to give up again, and
+        // never one that is over with its action still on its way to it.
+        store.close(&worker.id)?;
+        Ok(only.then_some(Only(quiet)))
+    })
+    .await?
+    .map_err(DaemonError::Unavailable)?;
+    crate::ui::launches_changed(shared);
+    Ok(only)
 }

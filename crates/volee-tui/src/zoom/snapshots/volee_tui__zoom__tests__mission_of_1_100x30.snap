@@ -10,7 +10,7 @@ expression: shown
 │ ▾ MISSIONS ───────────── │┃ ┃ Make the cart of 0.27.0 fast on a slow network.                  ┃ ┃
 │▸  ▣ cart               ● │┃ ┃ Last said: The two halves work together. The page of the orders  ┃ ┃
 │                          │┃ ┃ comes next, once cart-tests knows the currency.                  ┃ ┃
-│                          │┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
+│                          │┃ ┗━ S settings · o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
 │                          │┃                                   │                                  ┃
 │                          │┃ ╭─ cart-api ───────────────────────────────────────────────────────╮ ┃
 │                          │┃ │ ● working · 12 min                                               │ ┃
@@ -30,5 +30,5 @@ expression: shown
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
-╰ ↵ open  o detail ────────╯┗━ esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   ↵ open  v list  │ M Messages  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+╰ ↵ open  S settings ──────╯┗━ esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   ↵ open  v list  │ M Messages  R To review  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

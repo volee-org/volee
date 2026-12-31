@@ -1,0 +1,44 @@
+---
+source: crates/volee-tui/src/messages/finished_tests.rs
+expression: "screen(&mut app, size)"
+---
+ VOLEE   ◉ 3 wait for you  actions-daemon 4 min   birds-nests 21 min   volee-0-25-0 12 min               ✓ 2 to review
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 1  finished 2  repo…  mission…  / ━━━━━━━┓
+│ ▾ ╔═ To review ═ M Messages ═ J Journal ═ W Worktrees ═ H History ═══════════════════════════════════ esc close ═╗   ┃
+│   ║    2 to review · finished work holds nobody up                                                 M Messages 3  ║   ┃
+│   ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────  ║   ┃
+│ ▾ ║   FINISHED · 2                      │    ^>     absent-birds · worker of birds-nests                         ║   ┃
+│   ║   nobody waits for an answer        │    AB     ✓ has finished · 6 h                                         ║   ┃
+│   ║  ▌  ^>   ✓ absent-birds        6 h  │           +32 −5 · 2 files · 1 commit                                  ║   ┃
+│   ║  ▌  AB   +32 −5 · 2 files           │                                                                        ║   ┃
+│   ║                                     │ Finished, nobody waits for an answer: 1 commit is not in main. Merge   ║─┐ ┃
+│   ║     ^>   ✓ take-over           9 d  │ it, ask for a correction, keep it for later, or say you saw it.        ║ │ ┃
+│   ║     TO   +128 −0 · 1 file           │                                                                        ║ │ ┃
+│   ║                                     │    1 Merge it                                                          ║ │ ┃
+│   ║                                     │      Its work opens first: there, m asks, then merges into main.       ║ │ ┃
+│   ║                                     │                                                                        ║─┘ ┃
+│   ║                                     │    2 Read the change                                                   ║━┓ ┃
+│   ║                                     │      It opens here. Nothing changes.                                   ║ ┃ ┃
+│   ║                                     │                                                                        ║ ┃ ┃
+│   ║                                     │    3 Ask for a correction                                              ║ ┃ ┃
+│   ║                                     │      You write what is wrong, on the next screen.                      ║ ┃ ┃
+│   ║                                     │                                                                        ║━┛ ┃
+│   ║                                     │    4 Keep it for later                                                 ║─╮ ┃
+│   ║                                     │      It stays in this list.                                            ║ │ ┃
+│   ║                                     │                                                                        ║ │ ┃
+╰─ ?║                                     │    5 Seen: put it away                                                 ║ │ ┃
+╭─ a║                                     │      It leaves this list and the counts. Its worktree stays in         ║─╯ ┃
+│ ◉ ║                                     │      Worktrees until its work is in main.                              ║   ┃
+│ Ba║                                     │                                                                        ║   ┃
+│ mi║                                     │    i write to it                                                       ║   ┃
+│ Th║                                     │                                                                        ║   ┃
+│ ru║                                     │                                                                        ║   ┃
+│ re║                                     │                                                                        ║   ┃
+│ br║                                     │                                                                        ║   ┃
+│ mi║                                     │                                                                        ║   ┃
+│ ro║                                     │                                                                        ║   ┃
+│ mo║                                     │                                                                        ║   ┃
+│ ct║                                     │ ↵ opens its changes, as d does. A digit chooses what to do with it.    ║   ┃
+│ wh╚═ 1-5 choose   ↑↓ next work   ↵ changes   m merge   i write   d changes   o its conversation ═════════════════╝   ┃
+╰ M answer  ↵ open ────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TO REVIEW   esc back to the tree  │ M Messages 3  J Journal  W Worktrees  H History  │ ? keys

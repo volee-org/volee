@@ -4,7 +4,7 @@ expression: shown
 ---
  VOLEE   ✓ nothing waits for you
  ◇ 2 without a role · L links them
-╔═ Worktrees ═ M Messages ═ J Journal ═ H History ═════════════════════════════════════ esc close ═╗
+╔═ Worktrees ═ M Messages ═ R To review ═ J Journal ═ H History ═══════════════════════ esc close ═╗
 ║  1 worktree                                                                                      ║
 ║    ▾ left by checkout                                                                            ║
 ║      shop-web                                                                                    ║
@@ -31,4 +31,4 @@ expression: shown
 ║  against main                                                                                    ║
 ║  no proof that its work landed                                                                   ║
 ╚═ ↵ all of it   d diff   s set aside   p prepare   / filter ══════════════════════════════════════╝
- WORKTREES   esc back to the tree  │ M Messages  J Journal  H History  │ ? keys
+ WORKTREES   esc back to the tree  │ M Messages  R To review  J Journal  H History  │ ? keys

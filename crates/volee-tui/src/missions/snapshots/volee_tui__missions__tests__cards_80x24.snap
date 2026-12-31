@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 finished
+ VOLEE   ✓ 1 to review
 ┏ Tree  List  v ━ all 4  waits for you 0  at work 2  finished 1  repo…  / ━━━━━┓
 ┃       ╔═ ◆ LEAD lead ═══════════════════════════════ ○ idle · 5 min ═╗       ┃
 ┃       ║ missions 3  workers 0                                        ║       ┃
@@ -23,6 +23,6 @@ expression: shown
 ┃                                          ┃ 1 done · 3 next                 ┃ ┃
 ┃                                          ┃ shop-web                        ┃ ┃
 ┃                                          ┃ ctx ▰▰▰▱▱▱▱▱ 38%                ┃ ┃
-┃                                          ┗━ + zoom · o result · ↵ open ━━━━┛ ┃
+┃                                          ┗━ + zoom · S settings ━━━━━━━━━━━┛ ┃
 ┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
+ TREE   M Messages  R To review 1  J Journal  │ ␣ menu  ? keys  q quit

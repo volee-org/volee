@@ -2,13 +2,13 @@
 source: crates/volee-tui/src/guard/tests.rs
 expression: "sized(&mut app, width, height)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                          ✓ 1 finished   3 at work · 2 missions
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                         ✓ 1 to review   3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗                                             ┃
 │   ◆ lead-shop                ◉ │┃                                             ║ missions 2  workers 3                                        ║                                             ┃
-│                ╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                ┃
-│ ▾ MISSIONS ────║  ▌ For you  1 to answer · 1 finished     Between agents                                                                              tab the other part  ║                ┃
+│                ╔═ Messages ═ R To review ═ J Journal ═ W Worktrees ═ H History ═══════════════════════════════════════════════════════════════════════════════ esc close ═╗                ┃
+│ ▾ MISSIONS ────║  ▌ For you  1 to answer · R 1 to review     Between agents                                                                           tab the other part  ║                ┃
 │   ▣ auth-refact║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                ┃
 │   ▣ checkout   ║                                                                                                                                                          ║                ┃
 │                ║                                                                                                                                                          ║                ┃
@@ -20,8 +20,8 @@ expression: "sized(&mut app, width, height)"
 │                ║                                                                                                                                                          ║◉ permission ─╮ ┃
 │                ║                                                                                                                                                          ║              │ ┃
 │                ║                                                                                                                                                          ║              │ ┃
-│                ║                                                          •>                •>                •>                                                          ║ API behind … │ ┃
-│                ║                                                          WC                AR                ND                                                          ║              │ ┃
+│                ║                                                                                                                                                          ║ API behind … │ ┃
+│                ║                                                          •>                •>                •>                                                          ║              │ ┃
 │                ║                             ╔═ gone ═══════════════════════════════════════════════════════════════════════════════════════╗                             ║              │ ┃
 │                ║                             ║                                                                                              ║                             ║──────────────╯ ┃
 │                ║                             ║  That request is gone: it was answered elsewhere, or volee holds it no more. Nothing was     ║                             ║         2 min  ┃
@@ -40,15 +40,15 @@ expression: "sized(&mut app, width, height)"
 ╭─ web-checkout ─║                                                                                                                                                          ║                ┃
 │ ● working · 3 m║                                                                                                                                                          ║                ┃
 │ repo     shop-w║                                                                                                                                                          ║━━ ● working ━┓ ┃
-│ branch   feat/c║                                                TO ANSWER · 1                                                                                             ║tsx           ┃ ┃
-│ changes  +96 −4║                                                  O>   ◉ api-orders                                  1 min                                                ║              ┃ ┃
-│ mission  checko║                                                  AO   Bash: rm build                                                                                     ║kout page     ┃ ┃
-│ role     worker║                                                                                                                                                          ║              ┃ ┃
-│ model    Opus 5║                                                FINISHED · 1 · nobody waits for an answer                                                                 ║              ┃ ┃
-│ ctx      22%   ║                                                ↓ 1 more                                                                                                  ║              ┃ ┃
-│ where    a term╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝l · ↵ open ━━━┛ ┃
+│ branch   feat/c║                                                                                                                                                          ║tsx           ┃ ┃
+│ changes  +96 −4║                                                                                                                                                          ║              ┃ ┃
+│ mission  checko║                                                TO ANSWER · 1                                                                                             ║kout page     ┃ ┃
+│ role     worker║                                                  O>   ◉ api-orders                                  1 min                                                ║              ┃ ┃
+│ model    Opus 5║                                                  AO   Bash: rm build                                                                                     ║              ┃ ┃
+│ ctx      22%   ║                                                                                                                                                          ║              ┃ ┃
+│ where    a term╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝ngs ━━━━━━━━━━┛ ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
-╰ ↵ open  d diff  o detail ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+╰ ↵ open  S settings  d diff ────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  KEPT   esc close

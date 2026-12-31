@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
- VOLEE   ✓ 1 finished
+ VOLEE   ✓ 1 to review
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 3  finished 1  / ━━━━┓
 │ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead-shop ═════════════════════════ ○ idle · 41 min ═╗   ┃
@@ -21,7 +21,7 @@ expression: "screen(&mut app, 100, 30)"
 ╭─ do║  esc close                                                                             ║ ━┓ ┃
 │ ✓ f║                                                                                        ║% ┃ ┃
 │ 2 f╚════════════════════════════════════════════════════════════════════════════════════════╝… ┃ ┃
-│ repo     shop-docs       │┃     ╭╌ nightly-deps ╌╌╌ ● 1 h ╌╮      ┊ ┗━ + zoom · o read ━━━━━━━━┛ ┃
+│ repo     shop-docs       │┃     ╭╌ nightly-deps ╌╌╌ ● 1 h ╌╮      ┊ ┗━ + zoom · S settings ━━━━┛ ┃
 │ branch   docs/orders     │┃     ╎ deps                     ╎      ┊ ╭─ web-checkout ─ ◌ ended ─╮ ┃
 │ changes  +40 −0 ↑1       │┃     ╎ ctx ▰▰▰▱▱▱▱▱ 38%         ╎      •┈│ Last did: changes CartP… │ ┃
 │ mission  checkout        │┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯        │ +96 −4 ↑1            22% │ ┃
@@ -30,5 +30,5 @@ expression: "screen(&mut app, 100, 30)"
 │ ctx      38%             │┃                                                                      ┃
 │ where    a terminal      │┃                                                                      ┃
 │                          │┃                                                                      ┃
-╰ M read  ↵ open  d diff ──╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+╰ R review  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  SEE   esc close

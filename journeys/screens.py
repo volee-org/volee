@@ -99,8 +99,11 @@ def run(j):
     # w is allowed, commits and finishes: its work waits to be read.
     j.require("Allow is chosen, then sent", C.answer(ui, "1"), ui.screen())
     j.require("w finishes", j.wait(lambda: w.resting(), 120, 1))
-    j.check("Messages: nothing waits, w's finished work is to read",
-            C.nobody_waits(ui, 30) and ui.sees("1 finished", "FINISHED"), ui.screen())
+    j.check("nothing waits, and w's finished work is counted to review",
+            C.nobody_waits(ui, 30) and ui.sees("1 to review"), ui.screen())
+    C.show(ui, "To review")
+    j.check("To review has it, in a window of its own", ui.sees("1 to review", "FINISHED"),
+            ui.screen())
     branch = "worktree-" + j.prefix + "-w"
     j.check("git agrees: w committed the trial file on its branch",
             j.sandbox.git("diff", "--name-only", "main..." + branch).stdout.split()
@@ -119,7 +122,7 @@ def run(j):
     newest = next(line for line in text.splitlines() if "Allowed: mkdir" in line)
     j.check("the cursor is on the newest line", "▸" in newest.partition("║")[2], newest.strip()[:80])
     C.show(ui, "Messages")
-    j.check("back in Messages the same state shows", ui.sees("1 finished"))
+    j.check("back in Messages the same state shows", ui.sees("1 to review"))
     j.check("q quits", C.quits(ui))
 
 

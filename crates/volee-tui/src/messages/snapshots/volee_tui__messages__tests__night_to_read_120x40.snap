@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/messages/tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ◉ 2 wait for you  actions-daemon 4 min   +1               ◐ 1 opinion   ✓ 2 finished   1 at work · 3 missions
+ VOLEE   ◉ 2 wait for you  actions-daemon 4 min   +1              ◐ 1 opinion   ✓ 2 to review   1 at work · 3 missions
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 1  finished 2  opinion 1  repo…  / ━━━━━━┓
-│ ▾ ╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════════════════════════ esc close ═╗   ┃
-│   ║  ▌ For you  2 to answer · 1 opinion · 2 finished     Between agents                      tab the other part  ║   ┃
+│ ▾ ╔═ To review ═ M Messages ═ J Journal ═ W Worktrees ═ H History ═══════════════════════════════════ esc close ═╗   ┃
+│   ║    2 to review · finished work holds nobody up                                                 M Messages 3  ║   ┃
 │   ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────  ║   ┃
-│ ▾ ║   TO ANSWER · 2                     │    ^>     absent-birds · worker of birds-nests                         ║   ┃
-│   ║     O>   ◉ actions-daemon    4 min  │    AB     ✓ has finished · 6 h                                         ║   ┃
-│   ║     AD   git push origin…           │           +32 −5 · 2 files · 1 commit                                  ║   ┃
-│   ║                                     │                                                                        ║   ┃
-│   ║     O>   ◉ birds-nests      21 min  │ Finished, nobody waits for an answer: 1 commit is not in main. Merge   ║─┐ ┃
-│   ║     BN   Do I keep "The great…      │ it, ask for a correction, keep it for later, or say you saw it.        ║ │ ┃
-│   ║                                     │                                                                        ║ │ ┃
-│   ║   YOUR OPINION · 1                  │    1 Merge it                                                          ║ │ ┃
-│   ║     ->   ◐ shop-design      10 min  │      Its work opens first: there, m asks, then merges into main.       ║ │ ┃
-│   ║     SD   The cover of the page      │                                                                        ║─┘ ┃
-│   ║                                     │    2 Read the change                                                   ║━┓ ┃
-│   ║   FINISHED · 2                      │      It opens here. Nothing changes.                                   ║ ┃ ┃
-│   ║   nobody waits for an answer        │                                                                        ║ ┃ ┃
-│   ║  ▌  ^>   ✓ absent-birds        6 h  │    3 Ask for a correction                                              ║ ┃ ┃
-│   ║  ▌  AB   1 commit is not in main    │      You write what is wrong, on the next screen.                      ║ ┃ ┃
+│ ▾ ║   FINISHED · 2                      │    ^>     absent-birds · worker of birds-nests                         ║   ┃
+│   ║   nobody waits for an answer        │    AB     ✓ has finished · 6 h                                         ║   ┃
+│   ║  ▌  ^>   ✓ absent-birds        6 h  │           +32 −5 · 2 files · 1 commit                                  ║   ┃
+│   ║  ▌  AB   +32 −5 · 2 files           │                                                                        ║   ┃
+│   ║                                     │ Finished, nobody waits for an answer: 1 commit is not in main. Merge   ║─┐ ┃
+│   ║     ^>   ✓ take-over           9 d  │ it, ask for a correction, keep it for later, or say you saw it.        ║ │ ┃
+│   ║     TO   +128 −0 · 1 file           │                                                                        ║ │ ┃
+│   ║                                     │    1 Merge it                                                          ║ │ ┃
+│   ║   ANSWERED                          │      Its work opens first: there, m asks, then merges into main.       ║ │ ┃
+│   ║     O>   ◷ volee-0-25-0        3 s  │                                                                        ║─┘ ┃
+│   ║     V0   Yes, publish. The 7 go…    │    2 Read the change                                                   ║━┓ ┃
+│   ║                                     │      It opens here. Nothing changes.                                   ║ ┃ ┃
+│   ║                                     │                                                                        ║ ┃ ┃
+│   ║                                     │    3 Ask for a correction                                              ║ ┃ ┃
+│   ║                                     │      You write what is wrong, on the next screen.                      ║ ┃ ┃
 │   ║                                     │                                                                        ║━┛ ┃
-│   ║     ^>   ✓ take-over           9 d  │    4 Keep it for later                                                 ║─╮ ┃
-│   ║     TO   1 commit is not in main    │      It stays in this list.                                            ║ │ ┃
+│   ║                                     │    4 Keep it for later                                                 ║─╮ ┃
+│   ║                                     │      It stays in this list.                                            ║ │ ┃
 │   ║                                     │                                                                        ║ │ ┃
-╰─ ?║   ANSWERED                          │    5 Seen: put it away                                                 ║ │ ┃
-╭─ a║     O>   ◷ volee-0-25-0        3 s  │      It leaves this list and the counts. Its worktree stays in         ║─╯ ┃
-│ ◉ ║     V0   Yes, publish. The 7 go…    │      Worktrees until its work is in main.                              ║   ┃
+╰─ ?║                                     │    5 Seen: put it away                                                 ║ │ ┃
+╭─ a║                                     │      It leaves this list and the counts. Its worktree stays in         ║─╯ ┃
+│ ◉ ║                                     │      Worktrees until its work is in main.                              ║   ┃
 │ Ba║                                     │                                                                        ║   ┃
 │ mi║                                     │    i write to it                                                       ║   ┃
 │ Th║                                     │                                                                        ║   ┃
@@ -38,7 +38,7 @@ expression: "screen(&mut app, size)"
 │ mi║                                     │                                                                        ║   ┃
 │ ro║                                     │                                                                        ║   ┃
 │ mo║                                     │                                                                        ║   ┃
-│ ct║                                     │ Choose with ↓ or a digit: nothing leaves without ↵.                    ║   ┃
-│ wh╚═ ↑↓ 1-5 choose   i write   u undo   d changes   n next, it comes back   o its conversation ══════════════════╝   ┃
+│ ct║                                     │ ↵ opens its changes, as d does. A digit chooses what to do with it.    ║   ┃
+│ wh╚═ 1-5 choose   ↑↓ next work   ↵ changes   m merge   i write   u undo   d changes   o its conversation ════════╝   ┃
 ╰ M answer  ↵ open ────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- MESSAGES   esc back to the tree  │ J Journal  W Worktrees  H History  │ ? keys
+ TO REVIEW   esc back to the tree  │ M Messages 3  J Journal  W Worktrees  H History  │ ? keys

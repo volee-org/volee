@@ -31,9 +31,10 @@ as it was ([ADR 0071](../adr/0071-the-tree-is-the-only-screen.md)).
 - **The tree**, or [the list](#all-as-a-list) of the same agents: `v` goes from one to the
   other. The rail, the filter and the selected agent stay the same. On the frame,
   [what the filter shows](#the-filter), with how many there are of each.
-- **The bottom line** names the windows, `M`, `J`, `W` and `H`, with how many things
-  Messages has for you, then the settings (`,`) when there is room, the menu, the help
-  and `q`.
+- **The bottom line** names the windows, `M`, `R`, `J`, `W` and `H`, with how many things
+  wait for you in Messages and how much finished work is in To review, then the settings
+  (`,`) when there is room, the menu, the help and `q`. Where the line is short, Worktrees
+  then the Journal give their place: the menu and the frame of each window still name them.
 
 A click selects, the wheel scrolls, and a drag [copies a text](#the-mouse). An agent at
 rest whose work was merged says `merged` instead of `idle`.
@@ -96,11 +97,12 @@ read (no daemon, a program that does not answer) is never taken for a
 difference. A lost daemon is said first (`daemon unreachable since ...`).
 See [the decision](../adr/0029-stale-window-warning.md).
 
-## The three windows
+## The windows
 
 | Key | Window | Holds |
 | --- | --- | --- |
-| `M` | **Messages** | Two parts, `tab` goes from one to the other: [For you](decisions.md#for-you), what waits for you and the finished work to read; and [Between agents](#between-agents), what the agents wrote to one another. It opens on the request of the selected agent, or on the first |
+| `M` | **Messages** | Two parts, `tab` goes from one to the other: [For you](decisions.md#for-you), what waits for you; and [Between agents](#between-agents), what the agents wrote to one another. It opens on the request of the selected agent, or on the first |
+| `R` | **To review** | [The finished work](decisions.md#finished-work), one line each: it holds nobody up, so it has a window and a count of its own. `↑` and `↓` go from one work to the next, `↵` opens [its change](decisions.md#reading-the-change), a digit chooses what to do with it, and `n` goes back to who waits. `o` on a finished agent opens its work over this window, and `esc` comes back to its line. Until 0.33.0 finished work was the last group of Messages, `n` walked through it, and `R` raised the risk of an open work, which is `K` now; what an agent launched is on `O` |
 | `J` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals and the closing of a mission (not yet ending an agent). A column says who did it: `auto` for volee by itself, `you` for what you asked, `agent` for a mission an agent closed because you asked it, `lead` for a question the lead answered for you ([`lead.answers`](configuration.md#lead)), nothing for a [setting](configuration.md): its line says from where it was changed |
 | `W` | **Worktrees** | The worktrees of your repositories |
 | `H` | **History** | The missions that are closed, the newest first, one line each: the day, the name, the project, the version or the pull request, who did it, and the line left when it was closed. `/` filters, `↵` opens all that was kept of it (what it was for, each action and what came of it, what was said when it was closed), `y` copies its link. A mission closed by an earlier volee has only its day, its name and its line |
@@ -114,6 +116,8 @@ With no agent yet, the tree shows how volee fits together, and `space u d` opens
 
 ## Keys
 
+Every key of every window, by the place where it works: [every shortcut](shortcuts.md).
+
 Everywhere:
 
 | Key | Effect |
@@ -122,8 +126,10 @@ Everywhere:
 | `g`, `G` | First, last |
 | `v` | The tree as a list, and back |
 | `s` | In the list, [another order](#all-as-a-list): most urgent first, latest first, by name |
-| `n`, `N` | The next, the previous agent that waits for you, then those that would like your opinion, then what is to read: from the tree, the list or a window. In a conversation read only, `n` opens what waits elsewhere |
-| `M`, `J`, `W`, `H` | [The windows](#the-three-windows) |
+| `]`, `[` | In the tree, [the tab of the next lead](#one-tab-per-lead), of the one before |
+| `1` to `9` | In the tree, the tab of that number. In Messages and To review, the answer or the choice of that number. In Journal, Worktrees and History, nothing |
+| `n`, `N` | The next, the previous agent that waits for you, then those that would like your opinion: from the tree, the list or a window. They do not walk the finished work, which holds nobody up: `R` has it. In a conversation read only, `n` opens what waits elsewhere |
+| `M`, `R`, `J`, `W`, `H` | [The windows](#the-windows) |
 | `tab`, `shift+tab` | The rail, then the tree; under 100 columns, open or close the rail panel |
 | `esc` | Close the window; on the tree, remove the filter |
 | `/` | [Filter](#the-filter) |
@@ -131,7 +137,7 @@ Everywhere:
 | `↵` | [Open the agent's conversation](#the-live-view), to read it |
 | `i` | Open it to write |
 | `p`, `shift+enter` | [In your multiplexer](multiplexers.md#in-the-multiplexer-p-or-shiftenter): go to its pane, else open a tab on it |
-| `o` | Open: the request, in Messages, the finished work, or the agent's card, which starts with a line on what the agent is for |
+| `o` | Open: the request, in Messages, the finished work, in To review, or the agent's card, which starts with a line on what the agent is for |
 | `b` | [The birds](birds.md): the same agents in a great oak |
 | `!` | [The advice](#an-advice) the row under the top line says, with its answers |
 | `U` | Lets go the next action of a mission that waits while whole test runs share the machine |
@@ -139,7 +145,8 @@ Everywhere:
 | `x` | It does not wait for me: sets aside a wait volee [only guessed](#an-agent-that-waits-in-its-words), or what an agent asked before its session ended |
 | `L` | [Link](#roles-and-linking) the selected session to a lead or a mission |
 | `space` | [The menu](#the-menu): everything that creates, ranks, closes or ends |
-| `,` | [The settings](#settings) |
+| `,` | [The settings](#settings) of volee, and good practice |
+| `S` | [The settings of the selected agent](#the-settings-of-an-agent), in a window of its own |
 | `Z` | [Ignore the project](getting-started.md#ignoring-a-project) of the selected agent |
 | `P` | The projects screen: `Z` ignore, `z` take back |
 | `?` | Help |
@@ -312,6 +319,49 @@ are bold and the screen behind is faint.
 
 The decision is [ADR 0060](../adr/0060-one-frame-for-every-window.md).
 
+## One tab per lead
+
+With two leads or more, the tree shows one lead at a time. The first line inside its frame is a row
+of tabs: one per lead, in the order you launched them, then `on their own` for the missions and the
+sessions that have no lead. With one lead, or none, there is no row and the tree shows everybody.
+
+```text
+ 1  lead · ⠧ 3 at work   2  billing · ◉ 1 waits · invoice-pdf   3  on their own · ○ at rest
+```
+
+A tab says its number, the name of the lead, and the one thing that matters most under it: who
+waits for you (in red, with the first that asks), else finished work to read, else how many are at
+work, else that they rest. The tab shown is a block of the colour of the frame.
+
+| Key | Effect |
+| --- | --- |
+| `]`, `[` | The next tab, the one before. It turns around at the ends |
+| `1` to `9` | Straight to the tab of that number |
+| A click on a tab | Shows it |
+
+The tab shown is always the one of the selected agent. So a click in the rail, an arrow of the
+rail, or closing the request `n` took you to, shows the tab of that agent. Coming back to a tab
+finds who was selected there.
+
+What a tab changes, and what it does not:
+
+- It hides agents, nothing else. The view you chose stays: the cards or the overview. A zoom is on
+  one agent and has no row: from a zoom, `]` goes back to the cards, on the next tab. The list (`v`)
+  has no tabs and lists everybody.
+- The top line, the rail, Messages and the bottom line still speak of everybody. The counts on the
+  frame of the tree (`all 3  waits for you 0`) are those of the tab shown.
+- A tab never moves: its number stays the same. The rail lists its leads in the same order.
+- A filter never changes the tab. When it shows nobody under the tab shown, the tree says how many
+  it shows under the others: "The filter shows nobody under lead: 2 under billing." When it shows
+  some here and more elsewhere, the frame says so: `3 more outside this tab · v lists all`.
+- When the lead of the tab shown ends, or its tab closes, the next one is shown and the selection
+  goes there.
+
+When the row has no room, it says less, the whole row at once: first not who asks, then a sign and a
+number (`◉1`, `⠧3`), then the other names cut (`mobi…`), then `own`. After that the tabs farthest
+from the one shown go behind a count at the end of the row (`+3 ›`, which a click or `]` reaches).
+The tab shown and a tab where somebody waits are never cut and never left out.
+
 ## Closer, or the whole tree
 
 The Tree has three levels, and is a tree at each of them. The keys that can act are on its lower edge.
@@ -375,7 +425,7 @@ is not shown among its lines: its code is said beside the state. A command the
 agent waited for that failed is listed however short it was.
 
 `v` or `V` selects in the text from the keyboard, as in Vim: `h j k l`, `w b e`,
-`0 $`, `g G` and `ctrl+u` `ctrl+d` move, `o` goes to the other end, `y` copies and
+`0 $` and `g G` move, `o` goes to the other end, `y` copies and
 `esc` leaves the selection. What arrives meanwhile is counted and moves nothing.
 Zoomed on an agent, a click on a line of its card that is about something it
 launched opens the window on that one.
@@ -421,7 +471,7 @@ and their agents light up. Select an agent, and its way up to its lead does.
 
 On a lead, the zoom shows all its missions, each on a card with what it is for, how far it
 is and who works there, those that wait for you first; `+` on one of them goes into it. The
-selected card says its own keys on its lower edge (`+ zoom · o detail · ↵ open`), and the frame
+selected card says its own keys on its lower edge (`+ zoom · S settings · o detail`), and the frame
 says them where there is no card; one that would do nothing is not there. For every agent on
 one line, see [the list](#all-as-a-list).
 
@@ -500,7 +550,7 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space a u` | Unlink it: back to *on its own* |
 | `space a h` | Send now the [reports volee holds](#reports-that-ask-nothing) for the selected agent |
 | `space a t` | Tell it the role that waits, now |
-| `space a n` | [Give the mission another name](#another-name-for-a-mission) |
+| `space a n` | [Give the mission another name](#another-name-for-a-mission), or [the selected lead](#another-name-for-a-lead) |
 | `space a c` | [Close the mission](#closing-a-mission) of the selected agent |
 | `space a z` | Put away what is over: [every mission that is to close](#the-missions-that-are-over), or [work nobody took](#work-nobody-took) |
 | `space a k` | [End the selected agent](#ending-an-agent) |
@@ -508,13 +558,14 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space o` | Open: everything volee knows of the agent |
 | `space u s`, `u t`, `u n`, `u b`, `u d` | [Setup](getting-started.md#the-first-run), [themes](#themes), [sound](#sound), [when the birds come](birds.md#by-themselves), demo |
 | `space k` | All the keys of the screen (also `?`) |
-| `space ,` | [The settings](#settings) (also `,`) |
-| `space M`, `space J`, `space W`, `space H` | Messages, Journal, Worktrees, History |
+| `space ,` | [The settings](#settings) of volee (also `,`) |
+| `space S` | [The settings of the selected agent](#the-settings-of-an-agent) (also `S`) |
+| `space M`, `space R`, `space J`, `space W`, `space H` | Messages, To review, Journal, Worktrees, History |
 | `space v`, `space /` | Tree or list, filter |
 | `space q` | Quit |
 
-`a` alone is *allow always* on a permission, and nothing else: a key never has
-two meanings. The table is one list in the code (`crates/volee-tui/src/leader.rs`),
+In one place a key means one thing: `a` after `space` is the group of the agents,
+and elsewhere what the window it is pressed in says. The table is one list in the code (`crates/volee-tui/src/leader.rs`),
 and the screens that name a sequence read it there.
 See [ADR 0025](../adr/0025-roles-and-the-space-menu.md).
 
@@ -816,8 +867,8 @@ when it says that `ctrl` was held; when it does not, volee says to use
 An agent's conversation opens in a window over volee: its screen as it is now, and
 two modes, as in Vim. `↵` opens it in **NORMAL**, where the keys are volee's and
 none reaches the agent. `i` opens it in **INSERT**, where every key is the
-agent's. Among the requests that wait, `a` allows a permission always, and only `i`
-opens in INSERT.
+agent's. Among the requests that wait, `a` chooses *allow always* on a permission,
+which `↵` then sends, and only `i` opens in INSERT.
 
 | In NORMAL | What it does |
 | --- | --- |
@@ -827,7 +878,8 @@ opens in INSERT.
 | `n` | [What waits for you](#what-waits-for-you-while-you-are-in-an-agent) |
 | `d` | The [diff](#the-diff) |
 | `x` | It does not wait for me: sets aside what volee [only guessed](#an-agent-that-waits-in-its-words), as in the tree |
-| `,` | [Its settings](#the-settings-of-an-agent), over its conversation |
+| `S` | [Its settings](#the-settings-of-an-agent), over its conversation |
+| `,` | [The settings](#settings) of volee, as everywhere |
 | `]` `[` | The next and the previous agent that has a screen, those a filter hides too |
 | `f` | The whole screen, or the window again; volee remembers which |
 | `q`, `esc` | Close |
@@ -843,7 +895,7 @@ The bottom border gives the keys that do something now, and the last line of the
 says in words whose they are:
 
 ```text
-╚═ i write   j k scroll back   d diff   esc back to volee   ? all keys ═══════════════════════╝
+╚═ i write   j k scroll back   d diff   S settings   esc back to volee   ? all keys ══════════╝
   NORMAL   reading api-orders: your keys are volee's
 
 ╚═ ctrl+q stop writing   esc interrupts the agent   ctrl+q again closes ══════════════════════╝
@@ -962,7 +1014,12 @@ The decision is [ADR 0040](../adr/0040-requests-over-the-live-view.md).
 
 ## The diff
 
-`d` opens the diff in a popup over volee, with or without a multiplexer: about
+On finished work, `d` opens the [review](decisions.md#reading-the-change): the
+change read as a pull request, drawn by volee. Your own diff tool is on `D`
+there. Everywhere else (an agent still at work, a worktree) `d` opens that tool
+directly, as described here.
+
+It opens in a popup over volee, with or without a multiplexer: about
 nine tenths of the screen, all of it on a small one. When
 [lazygit](https://github.com/jesseduffield/lazygit) is installed, volee asks
 which one to open, and the one opened last comes first:
@@ -1113,7 +1170,8 @@ is released or closed by itself.
 ## Another name for a mission
 
 A mission is named when it is opened, when the least is known of it. Select one of its
-agents and press `space a n`: type the new name (up to 40 letters, digits, `-`, `_`
+agents and press `space a n`, or press `↵` on the line `name` of [the settings of its
+coordinator](#the-settings-of-an-agent) (`S`): type the new name (up to 40 letters, digits, `-`, `_`
 or `.`), then `↵`. It is on every screen at once. A mission that prepares a version shows
 your name first, then its number.
 
@@ -1128,6 +1186,22 @@ Your lead may do the same with `volee mission rename <name> <new name>`, for the
 missions under it; its coordinator and its workers may not. A closed mission is named with that
 command. The Journal says who did it
 ([ADR 0068](../adr/0068-a-mission-has-another-name.md)).
+
+## Another name for a lead
+
+A lead is named when it is launched, often `lead`, and a second one makes that name say
+little. Select it and press `space a n`, or press `↵` on the line `name` of [its
+settings](#the-settings-of-an-agent) (`S`): type the new name (the same letters as for a
+mission, up to 40), then `↵`. Its tab, the rail, its card and Messages say it at once.
+
+Nothing else moves: its session, its role, its missions and its messages stay, and its
+tab keeps its place. The name it was launched with, and any it had in between, still
+find it, in a command and in the filter (`/`). A name another lead has or had is refused,
+with the reason: "a lead is called billing already: choose another name". What you typed
+is kept in a window until you close it.
+
+Only you give a lead another name: an agent that asks is refused. From a terminal, it is
+`volee rename <lead> <new name>`.
 
 ## A mission that grows
 
@@ -1263,7 +1337,7 @@ that mission left is looked at, by the same rules.
 
 A closed mission leaves the screen of the work in progress: nothing of it is on
 the rail, in the tree, in the list, in the counts or in what is to read. It has one
-line in [**History**](#the-three-windows) (`H`), with its result.
+line in [**History**](#the-windows) (`H`), with its result.
 
 Nothing is lost. A stopped worker whose work is not proven to have landed, and the
 stopped coordinator with it, are in **Worktrees** (`W`) under **left by** and the
@@ -1336,12 +1410,22 @@ branch is delivered.
 
 ## The settings of an agent
 
-Select it, press `,` then `tab` twice, or press `,` in its conversation (in NORMAL): its model, its effort, its permission mode, and whether
-its lead answers its questions for you. The first column says what it runs with today, as
+Select it and press `S`, or press `S` in its conversation (in NORMAL): a window of its
+own, with its name as its title, for a lead and a coordinator as for a worker. It shows its
+model, its effort, its permission mode, and whether its lead answers its questions for you.
+The selected card, its panel and the foot of its conversation say `S settings`; `S` or `esc`
+closes the window. Before 0.33 these settings were behind `,` then `tab` twice: `,` is now
+only [the settings of volee](#settings), and in 0.33 one line there says where they went. The first column says what it runs with today, as
 Claude Code said it at its last turn. `(at launch)` and `(just set)` mean that it was asked
 then, and that no turn ran with it yet; `(for all)` that it follows the settings of volee;
 `unknown` that nothing says it. `←` and `→` choose, and nothing changes before `↵`. If they
 could not be read, the window says why and `r` reads them again.
+
+On a lead and on the coordinator of a mission, the window has one more line above the
+settings: `name`, the name of the lead, or of the mission of the coordinator. `↑` from the
+model reaches it, and `↵` there opens the field of [another name for a lead](#another-name-for-a-lead)
+or [for a mission](#another-name-for-a-mission), the same as `space a n`. A name is no
+setting: it stops nobody and starts nobody.
 
 Claude Code takes these settings when a session starts, so volee stops the agent and
 starts it again on its conversation, a few seconds later. The window says beforehand:
@@ -1586,8 +1670,10 @@ to what you would have typed. The whole list of what the yes covers is in
 
 ## Settings
 
-`,` opens the settings of volee from any screen, when no text is being typed, and so do
-`space ,` and a click on `, settings` in the bottom line. One
+`,` opens the settings of volee from any screen, a conversation in NORMAL too, when no
+text is being typed, and so do `space ,` and a click on `, settings` in the bottom line.
+They hold what is true of volee as a whole; what one agent runs with is
+[a window of its own](#the-settings-of-an-agent), on `S`. One
 line each: its value, and where it comes from (`default`, `chosen here` or
 `config.lua`). What the line does is on its right, or under the list on a narrow
 screen.
@@ -1599,7 +1685,7 @@ screen.
 | `r` | Take your choice away: back to what `config.lua` says, or to the default |
 | `p` | Hear the sound of the line |
 | `e` | Open `config.lua` at the line that sets it |
-| `tab` | [Good practice](#good-practice); `tab` again, the [settings of the selected agent](#the-settings-of-an-agent), or of the one whose conversation is open |
+| `tab` | [Good practice](#good-practice); `tab` again, back here |
 | `esc`, `,` | Close |
 
 A line that `config.lua` sets changes here like any other: what you choose wins over it.

@@ -2,10 +2,10 @@
 source: crates/volee-tui/src/messages/tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ◉ 3 wait for you  actions-daemon 4 min   birds-nests 21 min   volee-0-25-0 12 min                ✓ 2 finished
+ VOLEE   ◉ 3 wait for you  actions-daemon 4 min   birds-nests 21 min   volee-0-25-0 12 min               ✓ 2 to review
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 1  finished 2  repo…  mission…  / ━━━━━━━┓
-│ ▾ ╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════════════════════════ esc close ═╗   ┃
-│   ║  ▌ For you  3 to answer · 2 finished     Between agents                                  tab the other part  ║   ┃
+│ ▾ ╔═ Messages ═ R To review ═ J Journal ═ W Worktrees ═ H History ═══════════════════════════════════ esc close ═╗   ┃
+│   ║  ▌ For you  3 to answer · R 2 to review     Between agents                               tab the other part  ║   ┃
 │   ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────  ║   ┃
 │ ▾ ║   TO ANSWER · 3                     │    O>     birds-nests · mission · volee                                ║   ┃
 │   ║     O>   ◉ actions-daemon    4 min  │    BN     ◉ asks you a question · 21 min                               ║   ┃
@@ -17,13 +17,13 @@ expression: "screen(&mut app, size)"
 │   ║     O>   ◉ volee-0-25-0     12 min  │                                                                        ║ │ ┃
 │   ║     V0   Do I publish 0.25.0?       │  ▸ 1 [x] One                                                           ║ │ ┃
 │   ║                                     │                                                                        ║─┘ ┃
-│   ║   FINISHED · 2                      │    2 [ ] Two                                                           ║━┓ ┃
-│   ║   nobody waits for an answer        │                                                                        ║ ┃ ┃
-│   ║     ^>   ✓ absent-birds        6 h  │    i [ ] answer in your own words                                      ║ ┃ ┃
-│   ║     AB   1 commit is not in main    │                                                                        ║ ┃ ┃
+│   ║                                     │    2 [ ] Two                                                           ║━┓ ┃
 │   ║                                     │                                                                        ║ ┃ ┃
-│   ║     ^>   ✓ take-over           9 d  │                                                                        ║━┛ ┃
-│   ║     TO   1 commit is not in main    │                                                                        ║─╮ ┃
+│   ║                                     │    i [ ] answer in your own words                                      ║ ┃ ┃
+│   ║                                     │                                                                        ║ ┃ ┃
+│   ║                                     │                                                                        ║ ┃ ┃
+│   ║                                     │                                                                        ║━┛ ┃
+│   ║                                     │                                                                        ║─╮ ┃
 │   ║                                     │                                                                        ║ │ ┃
 │   ║                                     │                                                                        ║ │ ┃
 ╰─ ?║                                     │                                                                        ║ │ ┃
@@ -41,4 +41,4 @@ expression: "screen(&mut app, size)"
 │ ct║                                     │  ↵ Keep, and go on   “One”                                             ║   ┃
 │ wh╚═ ↑↓ 1-2 choose   space tick   ↵ keep   h l questions   i write   n next, it comes back   o its conversation ═╝   ┃
 ╰ M answer  ↵ open ────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- MESSAGES   esc back to the tree  │ J Journal  W Worktrees  H History  │ ? keys
+ MESSAGES   esc back to the tree  │ R To review 2  J Journal  W Worktrees  H History  │ ? keys

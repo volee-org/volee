@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: by_model
 ---
- VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                          ✓ 1 finished   3 at work · 2 missions
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                         ✓ 1 to review   3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗                                             ┃
@@ -46,9 +46,9 @@ expression: by_model
 │ role     worker                │┃                                                                                                                       ┃ feat/checkout                  ┃ ┃
 │ model    Opus 5.5              │┃                                                                                                                       ┃ ctx ▰▰▱▱▱▱▱▱ 22%               ┃ ┃
 │ ctx      22%                   │┃                                                                                                                       ┃ Opus 5.5                       ┃ ┃
-│ where    a terminal            │┃                                                                                                                       ┗━ + zoom · o detail · ↵ open ━━━┛ ┃
+│ where    a terminal            │┃                                                                                                                       ┗━ + zoom · S settings ━━━━━━━━━━┛ ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
-╰ ↵ open  d diff  o detail ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+╰ ↵ open  S settings  d diff ────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  DETAIL   esc close

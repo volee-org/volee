@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/output/tests.rs
 expression: drawn
 ---
- VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
+ VOLEE   ◉ 1 waits for you  api-orders                           ✓ 1 to review
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  / ━━━━━┓
 ┃                                ▣ checkout  ◉                                 ┃
@@ -21,8 +21,8 @@ expression: drawn
 ┃   ┃ ✗ command: npm run lint                  failed, exit 2 · 19 min ago ┃   ┃
 ┃   ┃ ✓ command: make migrate                           2 min · 38 min ago ┃   ┃
 ┃   ┃ ✓ subagent: old search                              30 min · 1 h ago ┃   ┃
-┃   ┗━ M answer · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   ┃
+┃   ┗━ M answer · ↵ open · S settings ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┗━ esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   M Messages 2  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
+ TREE   M Messages 1  R To review 1  J Journal  │ ␣ menu  ? keys  q quit

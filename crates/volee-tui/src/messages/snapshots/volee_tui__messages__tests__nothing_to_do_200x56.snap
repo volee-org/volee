@@ -10,7 +10,7 @@ expression: "screen(&mut app, size)"
 │ ▾ MISSIONS ─────────────────── │┃                                                  ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                                  ┃
 │   ▣ birds-nests              ● │┃                                                  ║ Opus 5.5                                                     ║                                                  ┃
 │   ▣ shop-design              ○ │┃                                                  ╚══════════════════════════════════════════════════════════════╝                                                  ┃
-│   ▣ volee-0-25-0    ╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
+│   ▣ volee-0-25-0    ╔═ Messages ═ R To review ═ J Journal ═ W Worktrees ═ H History ═══════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
 │                     ║  ▌ For you  nothing waits     Between agents                                                                                         tab the other part  ║                     ┃
 │                     ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                     ┃
 │                     ║                                                                                                                                                          ║                     ┃
@@ -22,7 +22,7 @@ expression: "screen(&mut app, size)"
 │                     ║                                                                                                                                                          ║                   ┃ ┃
 │                     ║                                                                                                                                                          ║%                  ┃ ┃
 │                     ║                                                                                                                                                          ║                   ┃ ┃
-│                     ║                                                                                                                                                          ║ail · ↵ open ━━━━━━┛ ┃
+│                     ║                                                                                                                                                          ║tings · o detail ━━┛ ┃
 │                     ║                                                                                                                                                          ║                     ┃
 │                     ║                                                                                                                                                          ║                     ┃
 │                     ║                                                                                                                                                          ║                     ┃
@@ -56,5 +56,5 @@ expression: "screen(&mut app, size)"
 │                                │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃
-╰ ↵ open  o detail ──────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- MESSAGES   esc back to the tree  │ J Journal  W Worktrees  H History  │ ? keys
+╰ ↵ open  S settings  o detail ──╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ MESSAGES   esc back to the tree  │ R To review  J Journal  W Worktrees  H History  │ ? keys

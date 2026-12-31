@@ -4,8 +4,8 @@
 use volee_core::state::AgentState;
 use volee_proto::ui::{Changes, MissionCard, Place, Snapshot, UiAgent};
 use volee_proto::work::{
-    ActParams, Action, Answer, Asker, Change, Origin, RenameParams, Step, TreeCard, Version,
-    VersionCard,
+    ActParams, Action, Answer, Asker, Change, LeadRenameParams, Origin, RenameParams, Step,
+    TreeCard, Version, VersionCard,
 };
 
 use super::scene::path;
@@ -219,6 +219,38 @@ pub(super) fn rename(snapshot: &mut Snapshot, asked: &RenameParams) -> Answer {
     card.before.extend(card.shown.take());
     card.before.retain(|name| *name != asked.name);
     card.shown = (asked.name != card.name).then(|| asked.name.clone());
+    Answer {
+        ok: true,
+        message: format!("renamed from {old} to {}", asked.name),
+        ..Answer::default()
+    }
+}
+
+/// Gives a lead another name, as the daemon would: its first name still means it.
+pub(super) fn rename_lead(snapshot: &mut Snapshot, asked: &LeadRenameParams) -> Answer {
+    let refused = |message: String| Answer {
+        message,
+        ..Answer::default()
+    };
+    if let Err(why) = volee_proto::work::check_name(&asked.name) {
+        return refused(why);
+    }
+    let leads = || snapshot.agents.iter().filter(|a| a.place == Place::Lead);
+    if leads().any(|a| a.session_id != asked.session_id && a.is_called(&asked.name)) {
+        let name = &asked.name;
+        return refused(format!(
+            "a lead is called {name} already: choose another name"
+        ));
+    }
+    let mut leads = snapshot.agents.iter_mut();
+    let lead = leads.find(|a| a.place == Place::Lead && a.session_id == asked.session_id);
+    let Some(lead) = lead else {
+        return refused("This is not a lead.".to_owned());
+    };
+    let old = lead.called().unwrap_or_default().to_owned();
+    lead.before.extend(lead.shown.take());
+    lead.before.retain(|name| *name != asked.name);
+    lead.shown = (lead.name.as_deref() != Some(asked.name.as_str())).then(|| asked.name.clone());
     Answer {
         ok: true,
         message: format!("renamed from {old} to {}", asked.name),

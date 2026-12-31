@@ -525,7 +525,7 @@ impl Service {
             plan::moved(record, &runs, given)
         });
         let temporary = crate::tune::temporary::of(session, digest.job_dir.as_deref());
-        Facts {
+        let facts = Facts {
             now,
             ours: lead.record.is_some(),
             background: agent.background,
@@ -552,8 +552,7 @@ impl Service {
             change_waits: tuned
                 .as_ref()
                 .is_ok_and(|kept| kept.changes.contains_key(session)),
-            shown: process::commands()
-                .map(|all| crate::tune::is_open(all.values().map(String::as_str), session)),
+            shown: None,
             view_open: !self.shared.views.of(session).is_empty(),
             draft: draft(self.dir(), session),
             letter_on_its_way: mine().any(|l| l.sender.is_none() && open(l.state)),
@@ -564,7 +563,19 @@ impl Service {
             claimed: self.actions.claimed(session) && !self.holds(session),
             mode_moved,
             temporary_known: !matches!(temporary, Temporary::Unknown) && tuned.is_ok(),
+        };
+        self.with_shown(facts, session)
+    }
+
+    /// `facts` with whether a terminal shows the lead, read last and only when it
+    /// decides: the list of every program of the machine tells it, and it is asked
+    /// only of a lead that nothing else holds back.
+    fn with_shown(&self, mut facts: Facts, session: &str) -> Facts {
+        if when::needs_shown(&facts, &self.values, self.values.quiet_on_a_yes_ms) {
+            facts.shown = process::commands()
+                .map(|all| crate::tune::is_open(all.values().map(String::as_str), session));
         }
+        facts
     }
 
     /// A lead in the conversation it always had: heavy or not, and what the

@@ -4,7 +4,7 @@ expression: "screen(&mut app, size)"
 ---
  VOLEE   ✓ nothing waits for you                                                                4 at work · 3 missions
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 4  finished 0  repo…  mission…  / ━━━━━━━┓
-│ ▾ ╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════════════════════════ esc close ═╗   ┃
+│ ▾ ╔═ Messages ═ R To review ═ J Journal ═ W Worktrees ═ H History ═══════════════════════════════════ esc close ═╗   ┃
 │   ║  ▌ For you  nothing waits     Between agents                                             tab the other part  ║   ┃
 │   ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────  ║   ┃
 │ ▾ ║                                                                                                              ║   ┃
@@ -40,5 +40,5 @@ expression: "screen(&mut app, size)"
 │   ║                                                                                                              ║   ┃
 │   ║                                                                                                              ║   ┃
 │   ╚═ tab between agents ═════════════════════════════════════════════════════════════════════════════════════════╝   ┃
-╰ ↵ open  o detail ────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- MESSAGES   esc back to the tree  │ J Journal  W Worktrees  H History  │ ? keys
+╰ ↵ open  S settings ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ MESSAGES   esc back to the tree  │ R To review  J Journal  W Worktrees  H History  │ ? keys

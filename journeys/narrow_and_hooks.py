@@ -91,9 +91,12 @@ def run(j):
             "at its next turn" in shown and "restart" not in shown,
             [l for l in shown.splitlines() if "doctor" in l])
     ui.show("the lead")
+    # The card may count the context of the session, in tokens (`ctx  29k tokens`): that line is not
+    # the header of the settings file, and comes or not with the first turn of the model.
+    shown = re.sub(r"\bctx\s+\S+ tokens\b", "", ui.screen().lower())
     j.check("the token in the settings file is not shown",
-            "Bearer" not in ui.screen() and "token" not in ui.screen().lower().replace(
-                "token-", ""))
+            "bearer" not in shown and "token" not in shown.replace("token-", ""),
+            [line for line in shown.splitlines() if "token" in line or "bearer" in line])
     j.check("q quits", C.quits(ui))
 
 

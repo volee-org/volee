@@ -13,7 +13,7 @@ expression: shown
 ┃ ┃ cart-tests waits for you: Which currency do the refunds use? cart-api    ┃ ┃
 ┃ ┃ works, cart-web works.                                                   ┃ ┃
 ┃ ┃ Not published yet.                                                       ┃ ┃
-┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
+┃ ┗━ S settings · o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
 ┃ ┌─────────────────────────────────────┤                                      ┃
 ┃ │ ╭─ cart-api ─────────────────────────────────────────────────────────────╮ ┃
 ┃ │ │ ● working · 12 min                                                     │ ┃
@@ -25,4 +25,4 @@ expression: shown
 ┃ │ │ ◇ subagent: reads the page of the orders                         2 min │ ┃
 ┃ │ ╰────────────────────────────────────────────────────────────────────────╯ ┃
 ┗━ esc back ━━ ▾ 2 more · 1 waits ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
+ TREE   M Messages 1  R To review  J Journal  │ ␣ menu  ? keys  q quit

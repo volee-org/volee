@@ -950,6 +950,23 @@ impl LaunchStore {
         crate::missions::give(&store, mission, shown, at)
     }
 
+    /// Says on `agents` what the person called each lead since, as it is written
+    /// now (ADR 0087).
+    pub(crate) fn mark_leads(&self, agents: &mut [UiAgent]) -> Result<(), String> {
+        let store = self.0.store().ok_or(NO_RECORDS)?;
+        let names = crate::lead_names::Names::read(&store)?;
+        if !names.is_empty() {
+            names.mark(&crate::follow::Ways::read(&store), agents);
+        }
+        Ok(())
+    }
+
+    /// Calls the lead that has `session` by another name from now on.
+    pub(crate) fn name_lead(&self, session: &str, shown: &str) -> Result<(), String> {
+        let store = self.0.store().ok_or(NO_RECORDS)?;
+        crate::lead_names::Names::give(&store, session, shown, crate::acts::now_ms())
+    }
+
     /// The message left with `key`.
     pub(crate) fn letter_of(&self, key: &str) -> Result<Option<volee_store::StoredLetter>, String> {
         self.with(|store| store.letter_of(key))
@@ -1566,26 +1583,32 @@ pub(crate) async fn close_mission(
     Ok(Empty {})
 }
 
-/// What starts `session` again, read now: `None` when it runs, or when
-/// nothing is left to start.
-pub(crate) async fn startable(shared: &Arc<Shared>, session: String) -> Option<Start> {
-    let ui = Arc::clone(shared.ui.get()?);
-    let snapshot = ui.with_roles()?;
-    snapshot.updated_at?;
-    tokio::task::spawn_blocking(move || {
+/// What starts `session` again, read now, or why nothing does: its row and the reason are
+/// of one reading ([`crate::again::at_the_act`]).
+pub(crate) async fn startable(
+    shared: &Arc<Shared>,
+    session: String,
+) -> Result<Start, &'static str> {
+    let read = || {
+        let ui = Arc::clone(shared.ui.get()?);
+        let snapshot = ui.with_roles()?;
+        snapshot.updated_at?;
+        Some((ui, snapshot))
+    };
+    let Some((ui, snapshot)) = read() else {
+        return Err(crate::again::nothing_read());
+    };
+    let found = tokio::task::spawn_blocking(move || {
         let asked = crate::waits::asked_by(&snapshot.decisions, &snapshot.lapsed);
-        ui.sources
-            .again(
-                (&snapshot.agents, !snapshot.unread),
-                &snapshot.missions,
-                &asked,
-            )
-            .into_iter()
-            .map(|(start, _)| start)
-            .find(|start| start.agent.session_id == session)
-    })
-    .await
-    .ok()?
+        let whole = !snapshot.unread;
+        let rows = ui
+            .sources
+            .again((&snapshot.agents, whole), &snapshot.missions, &asked);
+        crate::again::at_the_act(rows, &snapshot.agents, &session)
+    });
+    found
+        .await
+        .unwrap_or_else(|_| Err(crate::again::nothing_read()))
 }
 
 pub(crate) fn reports_file(shared: &Arc<Shared>) -> Option<PathBuf> {
@@ -2022,6 +2045,18 @@ impl Sources {
         }
     }
 
+    /// Says what the person called each lead since (ADR 0087).
+    fn mark_leads(&self, agents: &mut [UiAgent]) {
+        let Some(store) = self.store() else {
+            return;
+        };
+        match crate::lead_names::Names::read(&store) {
+            Ok(names) if names.is_empty() => {}
+            Ok(names) => names.mark(&crate::follow::Ways::read(&store), agents),
+            Err(why) => tracing::warn!(why, "the leads show the name they were launched with"),
+        }
+    }
+
     /// Says which agents are left ended.
     fn mark_ended(&self, agents: &mut [UiAgent]) {
         if let Some(reports) = self.reports() {
@@ -2200,6 +2235,11 @@ impl Sources {
                 agent.role_source = Some(RoleSource::Launched);
             }
         }
+        let opened = self.store().map(|store| crate::launches::opened(&store));
+        records::since(
+            &opened.and_then(Result::ok).unwrap_or_default(),
+            &mut agents,
+        );
         records::doubt(&launches, &mut agents, &said, crate::acts::now_ms());
         records::may_go_on(&mut agents, &said, &|session| {
             self.followed().doubt(session)?.session
@@ -2259,6 +2299,7 @@ impl Sources {
             }
         }
         self.mark_names(&mut missions);
+        self.mark_leads(&mut agents);
         self.former_leads(&launches, &mut agents);
         // What was left is its worktree: once that went, so does its line, though
         // Claude Code may still list the session.
@@ -2919,8 +2960,8 @@ impl Sources {
         if stamp != entry.stamp {
             entry.stamp = stamp;
             // A reply that scrolled out of the tail does not erase what was
-            // known.
-            entry.meta = transcript::meta(&entry.path).or(entry.meta);
+            // known, nor does one that says nothing of the cache erase its kind.
+            entry.meta = transcript::meta(&entry.path, entry.meta.as_ref()).or(entry.meta);
             entry.cut = transcript::cut_at(&entry.path);
         }
         let meta = entry.meta.clone();

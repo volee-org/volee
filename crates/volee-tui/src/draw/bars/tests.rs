@@ -48,6 +48,9 @@ fn the_top_line_names_who_waits_first_at_every_size() {
         assert!(top.contains("◉ 3 wait for you"), "{size:?}: {top}");
         let (waiting, to_read) = app.column();
         assert!(top.contains(&app.title(waiting[0])), "{size:?}: {top}");
+        // The second count is there at every size, beside the first, never added to it.
+        let review = format!("✓ {} to review", to_read.len());
+        assert!(top.contains(&review), "{size:?}: {top}");
         // Every one is named, or counted.
         let named = waiting.iter().filter(|a| top.contains(&app.title(a)));
         let named = named.count();
@@ -59,7 +62,7 @@ fn the_top_line_names_who_waits_first_at_every_size() {
             assert!(top.contains('◐'), "{size:?}: {top}");
         }
         if size.0 >= 200 {
-            let read = format!("✓ {} finished", to_read.len());
+            let read = format!("✓ {} to review", to_read.len());
             assert!(top.contains(&read), "{size:?}: {top}");
             assert!(top.contains("at work"), "{size:?}: {top}");
         }
@@ -75,10 +78,11 @@ fn the_bottom_line_teaches_the_windows_at_every_size() {
         let mut app = busy();
         let last = lines(&mut app, size).pop().unwrap();
         let queue = app.queue().len();
+        let to_review = app.to_review().len();
+        assert!(to_review > 0, "the scene has finished work");
         for words in [
             format!("M Messages {queue}"),
-            "J Journal".to_owned(),
-            "W Worktrees".to_owned(),
+            format!("R To review {to_review}"),
             "␣ menu".to_owned(),
             "? keys".to_owned(),
             "q quit".to_owned(),

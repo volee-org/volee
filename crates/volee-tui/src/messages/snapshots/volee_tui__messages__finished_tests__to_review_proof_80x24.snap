@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/messages/finished_tests.rs
+expression: shown
+---
+ VOLEE   ◉ 3 wait for you  actions-daemon   birds-nests   +1     ✓ 2 to review
+╔═ To review ═ M Messages ═ J Journal ═ W Worktrees ═ H History ═══ esc close ═╗
+║    2 to review · finished work holds nobody up                 M Messages 3  ║
+║  ──────────────────────────────────────────────────────────────────────────  ║
+║   ✓ absent-birds   ✓                                                 ↓ next  ║
+║                                                                              ║
+║     ^>     absent-birds · worker of birds-nests                              ║
+║     AB     ✓ has finished · 6 h                                              ║
+║            +32 −5 · 2 files · 1 commit · tested on this result               ║
+║                                                                              ║
+║  Finished, nobody waits for an answer: 1 commit is not in main. Merge it,    ║
+║  ask for a correction, keep it for later, or say you saw it.                 ║
+║                                                                              ║
+║     1 Merge it                                                               ║
+║     2 Read the change                                                        ║
+║     3 Ask for a correction                                                   ║
+║     4 Keep it for later                                                      ║
+║     5 Seen: put it away                                                      ║
+║     i write to it                                                            ║
+║                                                                              ║
+║                                                                              ║
+║  ↵ opens its changes, as d does. A digit chooses what to do with it.         ║
+╚═ 1-5 choose   ↑↓ next work   ↵ changes   m merge   i write   d changes ══════╝
+ TO REVIEW   M Messages 3  J Journal  W Worktrees  │ ? keys

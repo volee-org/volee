@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/review/tests.rs
+expression: text
+---
+ VOLEE   ◉ 1 waits for you  api-orders                                               ✓ 1 to review
+╔═ Review ══ docs-api · +613 −126 ═════════════════════════════════════════════════════ esc close ═╗
+║ 12 files to read · 2 folded                                                               t diff ║
+║──────────────────────────────────────────────────────────────────────────────────────────────────║
+║ TESTS · 2                                      │                                                 ║
+║  ▾ packages/api/tests/orders/                  │ CONFIGURATION · 1                               ║
+║    ○ M order_page.test.ts               +12 −2 │  ▾ packages/payments/                           ║
+║  ▾ packages/api/tests/refunds/                 │    ○ M package.json                       +2 −1 ║
+║    ○ A create_refund.test.ts               +84 │                                                 ║
+║                                                │ FOLDED · 2 · lock, generated                    ║
+║ INTERFACES AND DATA · 2                        │    ▸ M bun.lock                         +38 −12 ║
+║  ▾ packages/api/                               │    ▸ M packages/api/src/generated/cli… +212 −40 ║
+║    ○ M openapi.yaml                        +46 │                                                 ║
+║  ▾ packages/db/migrations/                     │                                                 ║
+║    ○ A 0042_refunds.sql                    +31 │                                                 ║
+║                                                │                                                 ║
+║ CODE · 7                                       │                                                 ║
+║  ▾ packages/api/src/orders/                    │                                                 ║
+║    ○ D legacy_refund.ts                    −57 │                                                 ║
+║    ○ M order.ts                         +18 −6 │                                                 ║
+║  ▾ packages/api/src/refunds/                   │                                                 ║
+║    ○ A policy.ts                           +41 │                                                 ║
+║    ○ A service.ts                          +96 │                                                 ║
+║  ▾ packages/api/src/                           │                                                 ║
+║    ○ M routes.ts                        +14 −1 │                                                 ║
+║  ▾ packages/payments/src/                      │                                                 ║
+║▌   ○ M gateway.ts                       +16 −4 │                                                 ║
+║    ○ R client.ts → stripe_client.ts      +3 −3 │                                                 ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW   j k file   ↵ open   space read   c remark   ← → fold   t diff   ? keys   esc close

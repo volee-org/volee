@@ -130,7 +130,7 @@ def run(j):
     # ---- the demo: every view, its keys window ----------------------------------------------------------
     ui = j.interface("demo", cols=100, rows=30)
     j.require("the demo opens", C.up(ui) and ui.card("DEMO · invented agents", "refunds-api"))
-    for name in ("tree", "list", "Messages", "Journal", "Worktrees"):
+    for name in ("tree", "list", "Messages", "To review", "Journal", "Worktrees"):
         if name in C.WINDOWS:
             C.show(ui, name)
         else:

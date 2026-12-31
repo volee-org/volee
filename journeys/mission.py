@@ -161,6 +161,8 @@ def run(j):
     ui.show("close window")
     time.sleep(1)  # Closing removes things: Enter waits for half a second after the window says what.
     ui.keys("Enter")
+    # What the close did is said when it is over: how long that took is in the output of each run.
+    C.clock(ui, "the yes to the close of the mission")
     j.check("the mission is closed: `volee mission ls` no longer lists it",
             j.wait(lambda: mission not in j.volee("mission", "ls").stdout, 20))
     every = j.volee("mission", "ls", "--all")

@@ -2,9 +2,9 @@
 source: crates/volee-tui/src/act/history/tests.rs
 expression: shown
 ---
- VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
+ VOLEE   ◉ 1 waits for you  api-orders                           ✓ 1 to review
  ◇ 2 without a role · L links them
-╔═ History ═ M Messages ═ J Journal ═ W Worktrees ═════════════════ esc close ═╗
+╔═ History ═ M Messages ═ R To review ═ J Journal ═ W Worktrees ═══ esc close ═╗
 ║                                                                              ║
 ║    No mission was closed yet. One that is leaves the tree and comes here.    ║
 ║                                                                              ║
@@ -25,4 +25,4 @@ expression: shown
 ║                                                                              ║
 ║                                                                              ║
 ╚══════════════════════════════════════════════════════════════════════════════╝
- HISTORY   M Messages 2  J Journal  W Worktrees  │ ? keys
+ HISTORY   M Messages 1  R To review 1  J Journal  W Worktrees  │ ? keys

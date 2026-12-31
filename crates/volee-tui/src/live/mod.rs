@@ -417,7 +417,7 @@ const IN_THE_WAY: &str = "Not opened: your text is not sent. esc closes it first
 pub(crate) const NOT_SENT: &str = "What you typed was not sent.";
 
 /// The letters that act in the tree and that a conversation does not have.
-const OF_THE_TREE: &str = " .+-=0/AEGJLPRWZbeghlmoprvw";
+const OF_THE_TREE: &str = " .+-=0/AEGHJKLPRWZbeghlmoprsvw";
 
 impl App {
     /// The key that leaves the view.
@@ -609,9 +609,14 @@ impl App {
             KeyCode::Char('u') if plain && self.can_undo() => self.undo(),
             KeyCode::Char('d') if plain => return self.diff_of_the_view(),
             KeyCode::Char('x') if plain => return self.aside_in_the_view(key),
-            KeyCode::Char(',') if plain => {
+            // The settings of the agent in front; the comma is volee's, as everywhere.
+            KeyCode::Char('S') if plain => {
                 self.hold_the_rest();
                 return self.open_agent_settings();
+            }
+            KeyCode::Char(',') if plain => {
+                self.hold_the_rest();
+                self.open_settings();
             }
             KeyCode::Char('O') if plain => {
                 self.hold_the_rest();
@@ -731,6 +736,7 @@ impl App {
                 return self.practice_key(window, code);
             }
             (Some(Overlay::Output), code) if plain => return self.output_key(code, false),
+            (Some(Overlay::Review), _) if plain => return self.review_key(key),
             (Some(Overlay::Help), KeyCode::Down | KeyCode::Char('j')) => self.help_scroll += 1,
             (Some(Overlay::Help), KeyCode::Up | KeyCode::Char('k')) => {
                 self.help_scroll = self.help_scroll.saturating_sub(1);

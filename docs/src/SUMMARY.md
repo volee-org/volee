@@ -9,6 +9,7 @@
 - [Getting started](guide/getting-started.md)
 - [Concepts](guide/concepts.md)
 - [The interface](guide/interface.md)
+- [Every shortcut](guide/shortcuts.md)
 - [The birds](guide/birds.md)
 - [Decisions and finished work](guide/decisions.md)
 - [Multiplexers](guide/multiplexers.md)
@@ -111,6 +112,8 @@
   - [0083. An act reads again before it acts](adr/0083-an-act-reads-again-before-it-acts.md)
   - [0084. A mission that grows gets a fresh coordinator above its agents](adr/0084-a-fresh-coordinator-when-a-mission-grows.md)
   - [0085. The work that is left goes to another mission with its agent](adr/0085-the-work-that-is-left-is-handed-over.md)
+  - [0086. The work is read in volee as a pull request is read](adr/0086-the-work-is-read-as-a-pull-request.md)
+  - [0087. A lead is shown with another name, and keeps its own](adr/0087-a-lead-is-shown-with-another-name.md)
   - [Template](adr/template.md)
 
 # Project

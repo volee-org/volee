@@ -2,27 +2,27 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 finished
-╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════ esc close ═╗
-║  ▌ For you  1 finished     Between agents                tab the other part  ║
+ VOLEE   ✓ 1 to review
+╔═ Messages ═ R To review ═ J Journal ═ W Worktrees ═ H History ═══ esc close ═╗
+║  ▌ For you  nothing waits · R 1 to review     Between agents                 ║
 ║  ──────────────────────────────────────────────────────────────────────────  ║
-║   ✓ login-times                                                              ║
-║                                                                              ║
-║     ^>     login-times · mission · shop-web                                  ║
-║     LT     ✓ has finished · 6 min                                            ║
-║                                                                              ║
-║                                                                              ║
-║  Finished, nobody waits for an answer: it said what came of « How long does  ║
-║  a login last? ». Read it, keep it for later, or say you saw it.             ║
-║                                                                              ║
-║     1 Read the result                                                        ║
-║     2 Keep it for later                                                      ║
-║     3 Seen: put it away                                                      ║
-║     i write to it                                                            ║
 ║                                                                              ║
 ║                                                                              ║
 ║                                                                              ║
 ║                                                                              ║
-║  This just came: read it first.                                              ║
-╚═ ↑↓ 1-3 choose   i write   o its conversation   tab between agents ══════════╝
- MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys
+║                    •>                •>                •>                    ║
+║                    CS                V0                I                     ║
+║                                                                              ║
+║                                                                              ║
+║              checkout-slow         jumps             index                   ║
+║                                                                              ║
+║                            Nobody waits for you.                             ║
+║                                3 agents work.                                ║
+║        You can look away: this window fills when an agent needs you.         ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+╚═ tab between agents ═════════════════════════════════════════════════════════╝
+ MESSAGES   R To review 1  J Journal  W Worktrees  │ ? keys

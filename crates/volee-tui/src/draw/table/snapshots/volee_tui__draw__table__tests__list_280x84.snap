@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/draw/table/tests.rs
 expression: "lines.join(\"\\n\")"
 ---
- VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                                                                                     ◐ web-checkout: your opinion   ✓ 1 finished   9 at work · 2 missions
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                                                                                    ◐ web-checkout: your opinion   ✓ 1 to review   9 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 14  waits for you 1  at work 9  finished 1  opinion 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃   NAME                                        STATE           SINCE   WHAT IT DOES                                                                                                       REPOSITORY CHANGES         BRANCH          CTX  MODEL     ┃
@@ -85,4 +85,4 @@ expression: "lines.join(\"\\n\")"
 │ ◎ watch the build              │┃                                                                                                                                                                                                                                                    ┃
 │ ▫ gate.sh                      │┃                                                                                                                                                                                                                                                    ┃
 ╰ M answer  ↵ open  d diff ──────╯┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- LIST   ↵ open  v tree  / filter  │ M Messages 3  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit
+ LIST   ↵ open  v tree  / filter  │ M Messages 2  R To review 1  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

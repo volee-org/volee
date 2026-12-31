@@ -2,11 +2,11 @@
 source: crates/volee-tui/src/messages/tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ◉ 2 wait for you  actions-daemon   +1      ◐ 1 opinion   ✓ 2 finished
-╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════ esc close ═╗
-║  ▌ For you  2 to answer · 1 opinion · 2 finished     Between agents          ║
+ VOLEE   ◉ 2 wait for you  actions-daemon   +1     ◐ 1 opinion   ✓ 2 to review
+╔═ Messages ═ R To review ═ J Journal ═ W Worktrees ═ H History ═══ esc close ═╗
+║  ▌ For you  2 to answer · 1 opinion · R 2 to review     Between agents       ║
 ║  ──────────────────────────────────────────────────────────────────────────  ║
-║   ◉   ◉   ◐ shop-design   ✓   ✓   ◷                                  n next  ║
+║   ◉   ◉   ◐ shop-design   ◷                                          n next  ║
 ║                                                                              ║
 ║     ->     shop-design · mission · shop                                      ║
 ║     SD     ◐ asks your opinion, and goes on · 10 min                         ║
@@ -25,4 +25,4 @@ expression: "screen(&mut app, size)"
 ║                                                                              ║
 ║  Choose with ↓ or a digit: nothing leaves without ↵.                         ║
 ╚═ ↑↓ 1-2 choose   i write   u undo   e see what it shows   x set aside ═══════╝
- MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys
+ MESSAGES   R To review 2  J Journal  W Worktrees  │ ? keys

@@ -237,6 +237,9 @@ def run(j):
     shown, done = agree()
     j.check("agreeing by command says what runs", marker in shown and done.returncode == 0,
             shown + done.stdout + done.stderr)
+    # How many wait before this one is launched: the first worker, whose command volee refused, may
+    # say that it waits for the person or end its turn, as the model chooses. Read as late as can be.
+    before = C.waiting(ui)
     j.volee("launch", "worker", app, three, "Reply with the single word ok.", "--model", "haiku")
     j.require("the long script runs", j.wait(lambda: processes(marker), 60, 0.5), ui.screen())
     ui.keys("Escape")
@@ -251,9 +254,16 @@ def run(j):
     ui.show("a preparation that was stopped")
     ui.keys("Escape")
     C.to_tree(ui)
+    stays = ui.sees("stopped by you")
+    after, screen = C.waiting(ui), ui.screen()
+    # The top line names who waits while they fit: this screen is wide, and two names are expected.
+    names = next((line for line in screen.splitlines() if "for you" in line), "").split("for you", 1)[-1]
+    j.say("{} waited before the third worker was launched, {} wait now".format(before, after))
+    if after > before + 1:  # Another one began to wait meanwhile: said, and not held against it.
+        j.say("NOTE: more wait than the stopped one adds; the top line names: " + names.strip())
     j.check("its card stays, and counts among what waits",
-            ui.sees("stopped by you") and C.waiting(ui) == 1 and "ended session" not in ui.screen(),
-            ui.screen())
+            stays and three in names and after >= before + 1 and "ended session" not in screen,
+            screen)
     ui.show("the card of one that was stopped")
     ui.keys("Enter")
     j.require("Enter opens it again", ui.sees("x give"), ui.screen())

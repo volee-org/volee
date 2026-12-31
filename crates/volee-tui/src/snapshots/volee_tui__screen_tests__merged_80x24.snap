@@ -17,7 +17,7 @@ expression: shown
 ┃     On their own ───────────────────      ┊ ╰──────────────────────────────╯ ┃
 ┃     ╭╌ try-ratatui ╌╌╌╌╌╌╌ ○ idle ╌╮      ┊ ┏━ docs-api ━━━━━━━━ ✓ merged ━┓ ┃
 ┃     ╎ Try ratatui widgets on a sc… ╎      •┈┃ merged → main 7f1939b    38% ┃ ┃
-┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯      ┊ ┗━ + zoom · o detail · ↵ open ━┛ ┃
+┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯      ┊ ┗━ + zoom · S settings ━━━━━━━━┛ ┃
 ┃     ╭╌ nightly-deps ╌╌╌ ● working ╌╮      ┊ ╭─ web-checkout ─── ● working ─╮ ┃
 ┃     ╎ deps                         ╎      •┈│ changes CartPage.tsx         │ ┃
 ┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯        ╰──────────────────────────────╯ ┃
@@ -25,4 +25,4 @@ expression: shown
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
- TREE   ↵ open  │ M Messages  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
+ TREE   M Messages  R To review  J Journal  │ ␣ menu  ? keys  q quit

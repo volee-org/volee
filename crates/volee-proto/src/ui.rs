@@ -298,6 +298,14 @@ pub struct UiAgent {
     /// The name it was launched with; without a launch, the session's name, as
     /// `claude agents --json` gives it.
     pub name: Option<String>,
+    /// What the person called it since, when they did (`lead.rename`): the name to
+    /// show. `name` does not move, and still means it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shown: Option<String>,
+    /// The names the person gave it before that one, the oldest first: each still
+    /// means it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub before: Vec<String>,
     /// The name `claude agents --json` gives its session, when it is another one
     /// than the one it was launched with.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -330,6 +338,12 @@ pub struct UiAgent {
     /// `VOLEE_LAUNCH` in what it runs.
     #[serde(default)]
     pub launch: Option<String>,
+    /// When that launch was first written, in milliseconds since the Unix epoch:
+    /// the order the leads were launched in. It never moves once written, whatever
+    /// is written on the launch after (another name, a fresh conversation, a hand
+    /// over). `None` for a session volee did not launch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub launched_at: Option<i64>,
     /// A launch whose session volee does not know, when this one has its name
     /// and its folder. That proves nothing, so it has no role from it: the
     /// person says whether it is that agent.
@@ -574,6 +588,22 @@ pub struct UiAgent {
 }
 
 impl UiAgent {
+    /// What people call it now: the name the person gave it, else the one it was
+    /// launched with. `None` for a session that has no name at all.
+    #[must_use]
+    pub fn called(&self) -> Option<&str> {
+        self.shown.as_deref().or(self.name.as_deref())
+    }
+
+    /// Whether `said` is one of its names: the one it has now, the one it was
+    /// launched with, or one it was given in between.
+    #[must_use]
+    pub fn is_called(&self, said: &str) -> bool {
+        self.called() == Some(said)
+            || self.name.as_deref() == Some(said)
+            || self.before.iter().any(|before| before == said)
+    }
+
     /// Where its work is: the worktree it was given or started in when volee
     /// knows another one than its last directory. By its real path, to be compared
     /// with those of git, and not with `cwd`.

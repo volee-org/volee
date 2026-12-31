@@ -21,7 +21,7 @@ expression: shown
 ╭─ docs-api ───────────────╮┃     ╎ Try ratatui widgets on … ╎      ┊ ┏━ docs-api ━━━━ ✓ merged ━┓ ┃
 │ ✓ merged · 26 min        │┃     ╎ main                     ╎      •┈┃ merged → main 7f1939b    ┃ ┃
 │ repo     shop-docs       │┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯      ┊ ┃ Documents the orders en… ┃ ┃
-│ branch   docs/orders     │┃     ╭╌ nightly-deps ╌╌╌ ● 1 h ╌╮      ┊ ┗━ + zoom · o detail ━━━━━━┛ ┃
+│ branch   docs/orders     │┃     ╭╌ nightly-deps ╌╌╌ ● 1 h ╌╮      ┊ ┗━ + zoom · S settings ━━━━┛ ┃
 │ changes  merged → main   │┃     ╎ deps                     ╎      ┊ ╭─ web-checkout ─ ● 3 min ─╮ ┃
 │ mission  checkout        │┃     ╎ ctx ▰▰▰▱▱▱▱▱ 38%         ╎      •┈│ changes CartPage.tsx     │ ┃
 │ role     worker          │┃     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯        │ +96 −4 ↑1            22% │ ┃
@@ -30,5 +30,5 @@ expression: shown
 │ where    a terminal      │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
-╰ ↵ open  o detail ────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
- TREE   ↵ open  v list  │ M Messages  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+╰ ↵ open  S settings ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ TREE   ↵ open  v list  │ M Messages  R To review  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

@@ -10,7 +10,7 @@ expression: shown
 ┃ ┃ Make the cart of 0.27.0 fast on a slow network.                          ┃ ┃
 ┃ ┃ Last said: The two halves work together. The page of the orders comes    ┃ ┃
 ┃ ┃ next, once cart-tests knows the currency.                                ┃ ┃
-┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
+┃ ┗━ S settings · o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
 ┃                                       │                                      ┃
 ┃ ╭─ cart-api ───────────────────────────────────────────────────────────────╮ ┃
 ┃ │ ● working · 12 min                                                       │ ┃
@@ -25,4 +25,4 @@ expression: shown
 ┃ ╰──────────────────────────────────────────────────────────────────────────╯ ┃
 ┃                                                                              ┃
 ┗━ esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   ↵ open  │ M Messages  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
+ TREE   M Messages  R To review  J Journal  │ ␣ menu  ? keys  q quit

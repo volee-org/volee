@@ -381,7 +381,7 @@ impl App {
         let agents = &self.snapshot.agents;
         agents
             .iter()
-            .find(|a| a.session_id == to || a.name.as_deref() == Some(to))
+            .find(|a| a.session_id == to || a.is_called(to))
             .or_else(|| {
                 agents.iter().find(|a| {
                     a.place == volee_proto::ui::Place::Mission && a.mission.as_deref() == Some(to)

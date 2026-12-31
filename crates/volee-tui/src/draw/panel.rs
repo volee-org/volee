@@ -515,17 +515,22 @@ pub(super) fn under(app: &mut App, buffer: &mut Buffer, area: Rect) {
     }
     let verb = if status.waits_for_you() {
         "M answer"
+    } else if waits && app.window_of(&agent.session_id) == crate::drawer::Drawer::ToReview {
+        // Finished work holds nobody up: it has a window of its own.
+        "R review"
     } else if waits {
         "M read"
     } else {
         ""
     };
-    let mut keys = vec![
-        ("x not waiting", Do::NotWaiting),
-        ("↵ open", Do::View),
-        ("d diff", Do::Diff),
-    ];
+    let mut keys = vec![("x not waiting", Do::NotWaiting), ("↵ open", Do::View)];
+    // The settings before the diff, which the bottom line of its work says too;
+    // after everything when it asks: what it asks comes first.
+    let settings = (super::cards::SETTINGS, Do::Tune);
+    keys.extend((!waits).then_some(settings));
+    keys.push(("d diff", Do::Diff));
     keys.extend(super::cards::opens(app, agent));
+    keys.extend(waits.then_some(settings));
     let keys = app.key_line(
         &keys,
         "  ",

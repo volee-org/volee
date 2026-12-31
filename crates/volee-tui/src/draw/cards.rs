@@ -41,6 +41,20 @@ fn title(app: &App) -> String {
     }
 }
 
+/// Draws one tab per lead on the first line of `inside`, when the tree has
+/// tabs, and returns the room the tree has under them. A zoom is on one agent,
+/// and says which in its title: it has no row.
+fn under_the_tabs(app: &mut App, buffer: &mut Buffer, inside: Rect, level: Level) -> Rect {
+    let tabs = level != Level::Zoom && crate::tabs::draw(app, buffer, inside);
+    let rows = u16::from(tabs);
+    app.zoom.area.height -= rows;
+    Rect {
+        y: inside.y + rows,
+        height: inside.height - rows,
+        ..inside
+    }
+}
+
 pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let frame = if app.zone == Zone::View {
         Frame::Focused
@@ -60,6 +74,7 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     if inside.width < 10 || inside.height < 2 {
         return;
     }
+    let inside = under_the_tabs(app, buffer, inside, level);
     let out = match level {
         Level::Cards => cards(app, buffer, inside),
         Level::Zoom if app.sheet().is_some() => match app.draw_sheet(buffer, inside) {
@@ -79,6 +94,19 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
             ..inside
         };
         nobody(app, buffer, under);
+    } else if let Some(said) = app.nobody_under_the_tab() {
+        let width = usize::from(inside.width.saturating_sub(6));
+        let lines = super::windows::wrap(&said, width);
+        for (y, line) in (inside.y + 1..inside.bottom()).zip(&lines) {
+            put(
+                buffer,
+                inside.x + 3,
+                y,
+                inside.width - 4,
+                line,
+                fg(theme::DIM),
+            );
+        }
     }
     // Who the filter shows and is not here comes first, else the ended sessions `.`
     // would show, in full then in fewer words. What an agent launched and is over
@@ -95,6 +123,8 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
         (_, more, _) => {
             let here = match tree::group(app) {
                 Some(_) => "this group",
+                // Under the tab of another lead, or left by a closed mission.
+                None if app.has_tabs() => "this tab",
                 None => "the tree",
             };
             Some((
@@ -280,6 +310,8 @@ fn levels(
 
 /// The one key said to answer, on a card.
 const ANSWER: &str = "M answer";
+/// The settings of the selected agent, on its card and in its panel.
+pub(super) const SETTINGS: &str = "S settings";
 
 /// What `o` opens of `agent`. A request opens in Messages, where `M` answers it:
 /// one key is said for that, and it is not this one.
@@ -309,8 +341,13 @@ fn gestures<'a>(app: &App, closer: &'a str) -> Vec<(&'a str, Do)> {
     }
     keys.push((closer, Do::ZoomIn));
     keys.extend(waits.then_some((ANSWER, Do::Open)));
+    // Before what the bottom line and the panel say too: it is said nowhere else.
+    // After everything on one that waits: what it asks comes first.
+    let settings = agent.map(|_| (SETTINGS, Do::Tune));
+    keys.extend(settings.filter(|_| !waits));
     keys.extend(agent.map_or(Some(("o detail", Do::Open)), |agent| opens(app, agent)));
     keys.push(("↵ open", Do::View));
+    keys.extend(settings.filter(|_| waits));
     keys
 }
 

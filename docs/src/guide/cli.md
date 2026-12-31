@@ -191,6 +191,44 @@ with 0.
 Run by an agent (a lead you asked to close it), the journal names that agent;
 it never stops the session that runs it.
 
+### The change of an agent
+
+```sh
+volee review <agent> [--all] [--since <commit>] [--json]
+volee review <agent> --file <path> [--offset <line>] [--lines <count>] [--json]
+volee review <agent> --parts [--json]
+```
+
+`volee review` prints what the branch of an agent changes against its base, as a pull
+request shows it. It only reads: nothing is marked, sent or merged.
+
+The files come in the order they are best read in: tests, interfaces and data (schemas,
+migrations, API descriptions), code, documentation, configuration. Lock files and
+generated files hold on one line each group, with the reason volee put them there (`lock
+file`, `linguist-generated in .gitattributes`, `in a folder named dist`), and their lines
+are counted apart. A file is put in its group by its name;
+`linguist-generated` and `gitlab-generated` in `.gitattributes` win over the name, in both
+directions. Each line says how the file changed (`A` added, `M` modified, `D` deleted,
+`R` renamed with the name it had, `C` copied, `T` became another kind of thing), its
+lines added and removed, `binary`, a mode that changed, and `edited, not committed` for
+a file that differs in the worktree from what was committed. Above 300 files the folders
+are folded with their counts; `--all` lists every file. `--since` gives only what came
+after a commit.
+
+`--file` prints the diff of one file, each line with its number in the old and in the new
+file. The first 2000 lines of a diff are printed; the last line then says how many are
+left and the command that prints them (`--offset`; `--lines 0` prints them all). A line
+longer than 4096 bytes is cut and says by how much.
+
+`--parts` prints the parts of the repository the change touches: each package a
+`Cargo.toml` or a `package.json` declares, with its files and its lines, then the links
+their manifests declare between them, and which ones this change adds or removes. These
+are facts from git and the manifests, read at the two commits of the change. The folders
+`node_modules`, `vendor`, `target` and `third_party` are not read.
+
+`--json` prints what the daemon answers: the tree, the diff or the parts, as the interface
+receives them (`change.tree`, `change.file` and `change.parts` on the socket).
+
 ## Launching
 
 ```sh
@@ -444,6 +482,7 @@ it is gone: only you can, and
 ```sh
 volee fresh <lead> [--back]
 volee note "<words>"
+volee rename <lead> <new name>
 ```
 
 `volee fresh` gives a lead that has grown heavy a fresh conversation, with the same name,
@@ -456,6 +495,15 @@ them first, which is one more turn of that conversation; it does not when the ca
 lead is cold, and says so. The earlier
 conversation is stopped, never removed, and `--back` goes back to it. For a lead in a
 terminal of yours, volee only prepares the summary and says to type `/clear` there.
+
+`volee rename` gives a lead another name to show
+([ADR 0087](../adr/0087-a-lead-is-shown-with-another-name.md)). Only you can: an agent
+that types it is refused. Its session, its role, its missions, its messages and its
+links stay as they are, and every name it had still means it, in `volee tell` and in
+every other command. Claude Code goes on calling its session by the first name. A name
+another agent has or had is refused in one line, and nothing changes; giving the lead
+the name it was launched with takes the other one away. For a coordinator, it is its
+mission that gets the name, as `volee mission rename` does.
 
 `volee note` is for a lead, not for you: when volee asks, it keeps what you decided, in a file of volee's
 state directory that only that lead and you can read. Typed by anybody else, it is

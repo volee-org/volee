@@ -6,6 +6,7 @@ use std::sync::{Mutex, PoisonError};
 
 use volee_mux::process::{Line, ReadLine};
 use volee_proto::again::{AgainClaim, AgainDone};
+use volee_proto::change::{RemarkWrite, RemarksSend};
 use volee_proto::methods::{Method, Shutdown, Status, ViewAgents};
 use volee_proto::records::{
     LaunchCame, LaunchStarts, RecordsClose, RecordsCloseMission, RecordsEnding, RecordsPut,
@@ -46,6 +47,8 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         act::Merge::NAME => ToItsEnd("a merge"),
         act::Fix::NAME => ToItsEnd("a fix request"),
         act::SetRisk::NAME => ToItsEnd("the risk of a work"),
+        volee_proto::change::MarkRead::NAME => ToItsEnd("a file marked read"),
+        RemarkWrite::NAME | RemarksSend::NAME => ToItsEnd("remarks on a change"),
         act::ReviewRequest::NAME => ToItsEnd("a review"),
         letters::LettersSend::NAME => ToItsEnd("a message"),
         letters::LettersTakeBack::NAME => ToItsEnd("taking a message back"),
@@ -63,6 +66,7 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         work::MissionFix::NAME => ToItsEnd("a fix"),
         work::MissionAct::NAME => ToItsEnd("a change of a mission"),
         work::MissionRename::NAME => ToItsEnd("another name for a mission"),
+        work::LeadRename::NAME => ToItsEnd("another name for a lead"),
         volee_proto::grow::MissionGrow::NAME => ToItsEnd("a coordinator above a mission"),
         volee_proto::grow::MissionGrowBack::NAME => ToItsEnd("taking a coordinator back"),
         volee_proto::hand::MissionHandOver::NAME => ToItsEnd("handing an agent over"),
@@ -118,6 +122,10 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         | questions::OpenFeedback::NAME
         | letters::LettersList::NAME
         | act::WorkGet::NAME
+        | volee_proto::change::Tree::NAME
+        | volee_proto::change::File::NAME
+        | volee_proto::change::RemarksRead::NAME
+        | volee_proto::change::TouchedParts::NAME
         | act::ReviewGet::NAME
         | act::EditorCommand::NAME
         | act::UiSettings::NAME

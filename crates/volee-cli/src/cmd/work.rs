@@ -9,8 +9,9 @@ use volee_proto::client::ClientError;
 use volee_proto::methods::Method;
 use volee_proto::ui::{MissionCard, UiAgent};
 use volee_proto::work::{
-    ActParams, Action, ActionRef, Answer, Change, DoneParams, FixParams, MissionAct, MissionDone,
-    MissionFix, MissionRename, NewAgent, Origin, RenameParams, Step,
+    ActParams, Action, ActionRef, Answer, Change, DoneParams, FixParams, LeadRename,
+    LeadRenameParams, MissionAct, MissionDone, MissionFix, MissionRename, NewAgent, Origin,
+    RenameParams, Step,
 };
 
 use super::lead_acts::by;
@@ -108,6 +109,18 @@ pub(crate) async fn rename(mission: String, name: String) -> Result<()> {
     };
     let client = connect_or_start().await?;
     said(client.call::<MissionRename>(params).await?).await
+}
+
+/// `volee rename <lead> <new name>`: the daemon finds the lead, and refuses an
+/// agent that asks.
+pub(crate) async fn rename_lead(lead: String, name: String) -> Result<()> {
+    let params = LeadRenameParams {
+        session_id: lead,
+        name,
+        by: by(),
+    };
+    let client = connect_or_start().await?;
+    said(client.call::<LeadRename>(params).await?).await
 }
 
 pub(crate) async fn show(mission: String, json: bool) -> Result<()> {

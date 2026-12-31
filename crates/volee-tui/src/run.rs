@@ -1359,6 +1359,56 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
                 let _ = sender.send(Message::Reply(Box::new(reply)));
                 return;
             }
+            Call::ChangeTree(params) => {
+                let session = params.session_id.clone();
+                let read = blocking::call::<volee_proto::change::Tree>(&socket, params, slow)
+                    .map(Box::new)
+                    .map_err(|error| error.to_string());
+                let reply = Reply::ChangeTree(session, read);
+                let _ = sender.send(Message::Reply(Box::new(reply)));
+                return;
+            }
+            Call::ChangeFile(params) => {
+                let read =
+                    blocking::call::<volee_proto::change::File>(&socket, (*params).clone(), slow)
+                        .map(Box::new)
+                        .map_err(|error| error.to_string());
+                let reply = Reply::ChangeFile(params, read);
+                let _ = sender.send(Message::Reply(Box::new(reply)));
+                return;
+            }
+            Call::Remarks(asked) => {
+                use crate::review::{Answer, Asked};
+                use volee_proto::change::{RemarkWrite, RemarksRead, RemarksSend};
+                let answer = match &*asked {
+                    Asked::Read(params) => Answer::Remarks(
+                        blocking::call::<RemarksRead>(&socket, params.clone(), slow)
+                            .map_err(|error| error.to_string()),
+                    ),
+                    Asked::Write(params) => Answer::Remarks(
+                        blocking::call::<RemarkWrite>(&socket, params.clone(), slow)
+                            .map_err(|error| error.to_string()),
+                    ),
+                    Asked::Send(params) => Answer::Sending(
+                        blocking::call::<RemarksSend>(&socket, params.clone(), slow)
+                            .map_err(|error| error.to_string()),
+                    ),
+                };
+                let reply = Reply::Remarks(asked, Box::new(answer));
+                let _ = sender.send(Message::Reply(Box::new(reply)));
+                return;
+            }
+            Call::ChangeMark(params) => {
+                let marked = blocking::call::<volee_proto::change::MarkRead>(
+                    &socket,
+                    (*params).clone(),
+                    slow,
+                )
+                .map_err(|error| error.to_string());
+                let reply = Reply::ChangeMark(params, marked);
+                let _ = sender.send(Message::Reply(Box::new(reply)));
+                return;
+            }
             Call::Message(id) => {
                 let read = between(&socket, None, Some(id.clone()), slow);
                 let _ = sender.send(Message::Reply(Box::new(Reply::Message(id, read))));
@@ -1395,6 +1445,20 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
                     ..volee_proto::work::Answer::default()
                 });
                 let reply = Reply::Renamed(asked, Box::new(answer));
+                let _ = sender.send(Message::Reply(Box::new(reply)));
+                return;
+            }
+            Call::RenameLead(asked) => {
+                let said = blocking::call::<volee_proto::work::LeadRename>(
+                    &socket,
+                    (*asked).clone(),
+                    slow,
+                );
+                let answer = said.unwrap_or_else(|error| volee_proto::work::Answer {
+                    message: error.to_string(),
+                    ..volee_proto::work::Answer::default()
+                });
+                let reply = Reply::LeadRenamed(asked, Box::new(answer));
                 let _ = sender.send(Message::Reply(Box::new(reply)));
                 return;
             }

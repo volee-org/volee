@@ -85,7 +85,11 @@ pub(crate) fn column(text: &str, width: usize) -> String {
 impl App {
     /// Which of the two lists has the keys.
     fn list_in_front(&self) -> Option<Drawer> {
-        let list = !matches!(self.drawer(), Some(Drawer::Messages) | None);
+        let requests = matches!(
+            self.drawer(),
+            Some(Drawer::Messages | Drawer::ToReview) | None
+        );
+        let list = !requests;
         self.drawer().filter(|_| list && self.zone == Zone::View)
     }
 
@@ -105,7 +109,7 @@ impl App {
             Drawer::Journal => Some(&mut self.act.lists.journal.word),
             Drawer::Worktrees => Some(&mut self.act.lists.trees.word),
             Drawer::History => Some(&mut self.act.lists.history.word),
-            Drawer::Messages => None,
+            Drawer::Messages | Drawer::ToReview => None,
         }
     }
 
@@ -589,7 +593,7 @@ fn from_of(app: &mut App) -> Option<&mut usize> {
         Drawer::Journal => Some(&mut app.act.lists.journal.from),
         Drawer::Worktrees => Some(&mut app.act.lists.trees.from),
         Drawer::History => Some(&mut app.act.lists.history.from),
-        Drawer::Messages => None,
+        Drawer::Messages | Drawer::ToReview => None,
     }
 }
 

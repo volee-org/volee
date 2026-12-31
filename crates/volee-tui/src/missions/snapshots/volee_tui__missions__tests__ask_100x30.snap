@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 finished
+ VOLEE   ✓ 1 to review
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  finished 1  / ━━━━┓
 │ ▾ LEADS ──────────────── │┃  checkout-slow · Why is the checkout slow?      asked by you, 07:46  ┃
 │   ◆ lead               ○ │┃  mission/checkout-slow  Not published yet.          shop-api → main  ┃
@@ -30,5 +30,5 @@ expression: shown
 │ ◇ product reads          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃  ↵ view the agent   w write to it   esc back                         ┃
-╰ ↵ open  d diff ──────────╯┗━ o result · ↵ open · esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ ↵ open  S settings ──────╯┗━ S settings · o result · ↵ open · esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  INSERT   ↵ ask   esc cancel

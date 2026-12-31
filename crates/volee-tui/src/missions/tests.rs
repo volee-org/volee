@@ -1745,6 +1745,120 @@ fn a_mission_is_given_another_name() {
     assert!(screen(&mut app, 100, 30).contains("renamed from checkout-slow"));
 }
 
+#[test]
+fn a_lead_is_given_another_name() {
+    let mut app = app("lead");
+    assert_eq!(app.can(crate::can::Do::Rename), Ok(()));
+    press(&mut app, " an");
+    look(&mut app, "name_lead");
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("another name for lead "), "{shown}");
+    assert!(shown.contains("│ lead▏"), "{shown}");
+    assert!(
+        shown.contains("Its session, its role, its missions and its messages stay."),
+        "{shown}"
+    );
+    assert!(shown.contains("The old name still finds it."), "{shown}");
+    let last = shown.lines().last().unwrap_or_default();
+    assert!(
+        last.contains("↵ rename") && !last.contains("send"),
+        "{last}"
+    );
+    app.key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL));
+    app.paste("the billing lead");
+    // What is wrong with it is said, and it goes nowhere.
+    assert!(screen(&mut app, 100, 30).contains("a name is up to 40 letters"));
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    app.key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL));
+    app.paste("billing");
+    let Some(Effect::Call(Call::RenameLead(asked))) = key(&mut app, KeyCode::Enter) else {
+        panic!("nothing asked")
+    };
+    // The person asks: nobody is named as the one that does.
+    assert_eq!(
+        *asked,
+        volee_proto::work::LeadRenameParams {
+            session_id: "lead".to_owned(),
+            name: "billing".to_owned(),
+            by: None,
+        }
+    );
+    // Refused, the name is given back with why, and stays until esc.
+    let refused = Answer {
+        message: "a lead is called billing already: choose another name".to_owned(),
+        ..Answer::default()
+    };
+    let mut other = app.clone();
+    other.reply(crate::act::Reply::LeadRenamed(
+        asked.clone(),
+        Box::new(refused),
+    ));
+    let shown = screen(&mut other, 100, 30);
+    assert!(
+        shown.contains("a lead is called billing already: choose another name"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("What you wrote is kept here until you close it."),
+        "{shown}"
+    );
+    assert!(shown.contains("│ billing"), "{shown}");
+    look(&mut other, "name_lead_refused");
+    let done = Answer {
+        ok: true,
+        message: "renamed from lead to billing".to_owned(),
+        ..Answer::default()
+    };
+    app.reply(crate::act::Reply::LeadRenamed(asked, Box::new(done)));
+    assert!(screen(&mut app, 100, 30).contains("renamed from lead to billing"));
+}
+
+#[test]
+fn the_name_the_person_gave_a_lead_is_said_everywhere_and_the_old_ones_find_it() {
+    let mut app = app("lead");
+    change(&mut app, |machine| {
+        let lead = machine.agents.iter_mut().find(|a| a.session_id == "lead");
+        let lead = lead.unwrap();
+        lead.shown = Some("billing".to_owned());
+        lead.before = vec!["money".to_owned()];
+    });
+    assert_eq!(App::name(app.agent("lead").unwrap()), "billing");
+    let shown = screen(&mut app, 200, 60);
+    // The rail and its card.
+    assert!(shown.contains("◆ billing"), "{shown}");
+    assert!(shown.contains("LEAD billing"), "{shown}");
+    assert!(!shown.contains("LEAD lead"), "{shown}");
+    // The field starts with the name it has now.
+    press(&mut app, " an");
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("another name for billing "), "{shown}");
+    assert!(shown.contains("│ billing▏"), "{shown}");
+    key(&mut app, KeyCode::Esc);
+    // Each of its names finds it.
+    for wanted in ["billing", "money", "lead"] {
+        app.filter = wanted.into();
+        let leads = app.section(Section::Leads);
+        assert!(leads.iter().any(|a| a.session_id == "lead"), "{wanted}");
+    }
+}
+
+#[test]
+fn another_name_is_for_a_lead_or_a_mission_and_says_so() {
+    let mut app = app("lead");
+    change(&mut app, |machine| {
+        let mut alone = machine.agents[0].clone();
+        alone.session_id = "alone".to_owned();
+        alone.name = Some("alone".to_owned());
+        alone.place = volee_proto::ui::Place::Own;
+        alone.mission = None;
+        alone.parent = None;
+        machine.agents.push(alone);
+    });
+    app.selected = Some("alone".to_owned());
+    let why = app.can(crate::can::Do::Rename).unwrap_err();
+    assert!(why.contains("names a lead or a mission"), "{why}");
+}
+
 /// The window calls a mission that prepares a version as its field and the
 /// commands do.
 #[test]
@@ -1826,6 +1940,61 @@ fn a_mission_where_somebody_works_is_not_said_finished() {
     let node = app.snapshot.agents.iter().find(|a| is_node(a)).unwrap();
     assert_eq!(app.status(node), Status::Finished);
     assert_eq!(app.words(node, Status::Finished), "finished");
+}
+
+/// Seen in 0.32.0: Claude Code lists the turn of an agent that said it is stuck
+/// as ended with an error, and the card said failed, in red, of an agent that is
+/// alive and whose words are to read.
+#[test]
+fn an_agent_that_is_stuck_and_failed_is_shown_stuck() {
+    let mut app = app("login-times");
+    let mut next = app.snapshot.clone();
+    let card = next.missions.iter_mut().find(|m| m.name == "login-times");
+    let newest = (card.expect("the fixture has it").actions.iter_mut())
+        .filter(|a| a.state == Step::Done)
+        .max_by_key(|a| a.done_at)
+        .expect("one is done");
+    newest.stuck = true;
+    newest.result = Some("Tried to cache the query twice.\nSaw the same 2 s.".to_owned());
+    let session = app
+        .selected_agent()
+        .expect("it is selected")
+        .session_id
+        .clone();
+    let failed = |next: &mut volee_proto::ui::Snapshot| {
+        let agent = next.agents.iter_mut().find(|a| a.session_id == session);
+        agent.expect("it is listed").state = Some(volee_core::AgentState::Failed);
+    };
+    // Failed only: it is said so.
+    let mut only_failed = app.snapshot.clone();
+    failed(&mut only_failed);
+    app.take(only_failed);
+    let agent = app.selected_agent().expect("it is selected").clone();
+    assert_eq!(app.own_status(&agent), Status::Failed);
+    // Stuck and failed: stuck.
+    failed(&mut next);
+    app.take(next);
+    let agent = app.selected_agent().expect("it is selected").clone();
+    assert_eq!(app.own_status(&agent), Status::Stuck);
+    for shape in [Shape::Tree, Shape::List] {
+        app.put_shape(shape);
+        for (width, height) in SIZES {
+            let shown = screen(&mut app, width, height);
+            let line = shown
+                .lines()
+                .find(|l| l.contains("login-times") && l.contains("stuck"));
+            let line = line.unwrap_or_else(|| panic!("{shape:?} {width}: {shown}"));
+            assert!(
+                line.contains("! stuck") && !line.contains("failed"),
+                "{line}"
+            );
+        }
+    }
+    app.put_shape(Shape::Tree);
+    key(&mut app, KeyCode::Char('o'));
+    let shown = screen(&mut app, 190, 50);
+    assert!(shown.contains("Stuck, not done"), "{shown}");
+    assert!(!shown.contains("Ended with an error"), "{shown}");
 }
 
 #[test]

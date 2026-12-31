@@ -2,33 +2,33 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
+ VOLEE   ◉ 1 waits for you  api-orders                                               ✓ 1 to review
  ◇ 2 without a ╔═ keys ═════════════════════════════════════════════════════════════╗
 ╭─ RAIL ───────║  EVERYWHERE                                                        ║shed 1  / ━━━━┓
 │ ▾ LEADS ─────║    ↑↓←→ hjkl   move (along the links)   g G  first, last           ║er waits ═╗   ┃
 │   ◆ lead-shop║    ↵  p  ⇧↵     read the agent here; p ⇧↵: in your multiplexer     ║      38% ║   ┃
 │              ║    i            write to it here (? there: its own keys)           ║          ║   ┃
 │ ▾ MISSIONS ──║    o  b         open: its request, work or card; b: the birds      ║══════════╝   ┃
-│   ▣ auth-refa║    M  J  W  H   Messages, Journal, Worktrees, History: open, clo…  ║              ┃
-│   ▣ checkout ║    n  N         who waits for you: the next, the one before        ║ ◉ 1 waits ─┐ ┃
-│              ║    v tab ← →    tree or list; the rail, other part; fold, unfold   ║ne thing p… │ ┃
-│ ▾ ON THEIR OW║    s            the list: most urgent, latest, by name             ║shed · …    │ ┃
-│   ● nightly-d║    + -  . /     tree: closer, whole; show ended sessions; filter   ║────────────┘ ┃
-│   ○ try-ratat║    mouse        drag: copy a text   ctrl+click: open an address    ║permission ━┓ ┃
-│              ║    w  L  A  x   write; link; resume the cut; not waiting for me    ║            ┃ ┃
-│              ║    Z  P  z      ignore a project, list projects, take back         ║-q          ┃ ┃
-╰─ ? keys ─────║    space  ,     the menu: agents, git, interface; the settings     ║nswer ━━━━━━┛ ┃
-╭─ api-orders ─║    ␣ a w        new mission (a m: with a coordinator, a l: lead)   ║✓ finished ─╮ ┃
-│ ◉ permission ║    ␣ a c        close the mission of the agent selected            ║        38% │ ┃
-│ Bash  pytest ║    ␣ a k        end the agent selected (asks first)                ║ orders en… │ ┃
-│ tests/orders ║    ␣ u t        theme; u s: setup                                  ║────────────╯ ┃
-│ Run the order║    q  ctrl+c    quit (the daemon keeps running)                    ║ ─ ● 3 min ─╮ ┃
-│ repo     shop║  A PERMISSION OR A QUESTION                                        ║age.tsx     │ ┃
-│ branch   feat║    ↑↓ 1-9       in Messages: choose an answer; space ticks         ║        22% │ ┃
-│ changes  +212║    ↵  i         send what is chosen; answer in your own words      ║────────────╯ ┃
-│ mission  chec║    u            take the last answer back, for 5 seconds           ║              ┃
-│ role     work║    ctrl-d -u    scroll what is long   h l  its questions           ║              ┃
-│ model    Opus║    e  x  c      an opinion: see it, set it aside; the context      ║              ┃
+│   ▣ auth-refa║    M  R         Messages: who waits. To review: finished work      ║              ┃
+│   ▣ checkout ║    J  W  H      Journal, Worktrees, History: open, close           ║ ◉ 1 waits ─┐ ┃
+│              ║    n  N         who waits for you: the next, the one before        ║ne thing p… │ ┃
+│ ▾ ON THEIR OW║    v tab ← →    tree or list; the rail, other part; fold, unfold   ║shed · …    │ ┃
+│   ● nightly-d║    s  ] [ 1-9   sort the list; tree: next lead, one before, tab N  ║────────────┘ ┃
+│   ○ try-ratat║    + -  . /     tree: closer, whole; show ended sessions; filter   ║permission ━┓ ┃
+│              ║    mouse        drag: copy a text   ctrl+click: open an address    ║            ┃ ┃
+│              ║    w  L  A  x   write; link; resume the cut; not waiting for me    ║-q          ┃ ┃
+╰─ ? keys ─────║    Z P          ignore a project; list them (z there takes back)   ║nswer ━━━━━━┛ ┃
+╭─ api-orders ─║    ! U          answer an advice; U: let a held action go          ║✓ finished ─╮ ┃
+│ ◉ permission ║    space  ,  S  the menu; the settings of volee; S: of the agent   ║        38% │ ┃
+│ Bash  pytest ║    ␣ a w        new mission (a m: with a coordinator, a l: lead)   ║ orders en… │ ┃
+│ tests/orders ║    ␣ a c        close the mission of the agent selected            ║────────────╯ ┃
+│ Run the order║    ␣ a k        end the agent selected (asks first)                ║ ─ ● 3 min ─╮ ┃
+│ repo     shop║    ␣ u t        theme; u s: setup                                  ║age.tsx     │ ┃
+│ branch   feat║    q  ctrl+c    quit (the daemon keeps running)                    ║        22% │ ┃
+│ changes  +212║  A PERMISSION OR A QUESTION                                        ║────────────╯ ┃
+│ mission  chec║    ↑↓ 1-9       in Messages: choose an answer; space ticks         ║              ┃
+│ role     work║    ↵  i         send what is chosen; answer in your own words      ║              ┃
+│ model    Opus║    u            take the last answer back, for 5 seconds           ║              ┃
 │ ctx      38% ║  ↑↓ jk more keys   esc close                                       ║              ┃
 ╰ M answer  ↵ o╚════════════════════════════════════════════════════════════════════╝den · . show ━┛
  KEYS   esc close

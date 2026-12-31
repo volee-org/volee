@@ -2,9 +2,9 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
- VOLEE   ✓ 1 finished
+ VOLEE   ✓ 1 to review
  ◇ 2 without a role · L links them
-╔═ History ═ M Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════ esc close ═╗
+╔═ History ═ M Messages ═ R To review ═ J Journal ═ W Worktrees ═══════════════════════ esc close ═╗
 ║  1 closed mission                                                                                ║
 ║  ▸ 2026-12-23 checkout                                                                           ║
 ║                                                                                                  ║

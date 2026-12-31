@@ -429,6 +429,7 @@ lane = os.environ.get(J.LANE)
 note("start {{}} {{:.2f}}".format(lane, time.time()))
 note("port {{}}".format(J.free_port()))
 note("sandbox " + J.SANDBOXES)
+note("older " + os.environ.get("VOLEE_JOURNEY_OLDER", "none"))
 print("output of", name, "lane", lane, flush=True)
 if name == "b":
     print(J.ACCOUNT + "429: a limit", flush=True)
@@ -439,7 +440,9 @@ except KeyboardInterrupt:
     note("cleaned")
     sys.exit(1)
 note("end {{:.2f}}".format(time.time()))
-sys.exit(1 if name == "red" or name == "shaky" and lane else 0)
+sys.exit(J.NOT_PLAYED if name == "nowhere" or name == "taken" and lane
+         else J.NOT_PROVEN if name == "refused" or name == "checked" and lane
+         else 1 if name == "red" or name == "shaky" and lane else 0)
 """
 
 
@@ -484,7 +487,7 @@ def check_lanes(root):
           and J.read_text(os.path.join(copy, ".git", "info", "exclude")) == ".claude/worktrees/\n")
     check("the sandbox itself kept its worktree", len(git(origin, "worktree", "list").splitlines()) == 2)
 
-    def play(folder, names, alone=(), during=None):
+    def play(folder, names, alone=(), during=None, older=None):
         notes, out = os.path.join(work, folder), os.path.join(work, folder + "-out")
         os.makedirs(notes)
         os.makedirs(out)
@@ -492,7 +495,7 @@ def check_lanes(root):
         J.write_text(script, STAND_IN.format(here=R.HERE, notes=notes))
         said = []
         run = lanes.Lanes(2, lambda name: [sys.executable, script, name], out,
-                          say=lambda text, **_: said.append(text))
+                          say=lambda text, **_: said.append(text), older=older)
         jobs = [lanes.Job(name, 1) for name in names]
         helper = threading.Thread(target=during, args=(notes, run)) if during else None
         if helper:
@@ -525,6 +528,47 @@ def check_lanes(root):
     check("played again alone, it has the sandboxes themselves", notes_of(notes, "shaky", "sandbox")[-1] == J.SANDBOXES)
     check("red both times is a failure of the run", "FAIL red" in text and "failed again alone" in text and not passed)
     check("a run where only the lanes made one red passes", play("fine", ["a", "shaky"])[3])
+    def slow():
+        time.sleep(3)  # Longer than a stand-in plays, by enough to tell the two apart.
+        return "/x/older"
+    built = lanes.Older(slow, say=lambda *_, **__: None)
+    notes, _, text, passed, _ = play("older", ["older-daemon", "a", "b"], older=built)
+    check("the older volee is built beside the lanes, and only the journeys that need it wait for it and get it",
+          passed and notes_of(notes, "older-daemon", "older") == ["/x/older"] and notes_of(notes, "a", "older") == ["none"]
+          and notes_of(notes, "older-daemon", "start")[0].split()[0] in ("1", "2") and built.seconds >= 1.5
+          and float(notes_of(notes, "a", "end")[0]) < float(notes_of(notes, "older-daemon", "start")[0].split()[1]),
+          (text, built.seconds))
+    waited = re.search(r"PASS older-daemon \(run 1, (\d+) s", text)
+    check("the seconds of such a journey are its own, not what it waited for the build",
+          waited and int(waited.group(1)) <= 2 and built.seconds >= 3, (text, built.seconds))
+
+    def broken():
+        raise SystemExit("cargo build of the older copy failed")
+    _, _, text, passed, _ = play("no-older", ["older-daemon", "a"], older=lanes.Older(broken, say=lambda *_, **__: None))
+    check("when it cannot be built, the journey that needs it fails and the others play",
+          not passed and "FAIL older-daemon" in text and "PASS a" in text, text)
+    _, _, text, passed, _ = play("taken", ["a", "taken"])
+    check("not played in its lane for an address that was somebody's, green alone: played again, said, "
+          "passed, and not counted as sensitive to lanes",
+          passed and "PASS taken" in text and "it was not played, an address being taken, and it passed alone" in text
+          and "1 met an address that was somebody's (taken)" in text and "sensitive to lanes" not in text, text)
+    _, _, text, passed, _ = play("nowhere", ["a", "nowhere"])
+    check("not played twice is neither green nor red: the run does not pass, and says NOT PLAYED",
+          not passed and "NOT PLAYED nowhere" in text and "FAIL" not in text
+          and "an address was taken again alone" in text, text)
+
+    notes, _, text, passed, _ = play("checked", ["a", "checked"])
+    check("not proven in its lane, the check of Claude Code having stopped its agent, green alone: played "
+          "again once, said, passed, and not counted as sensitive to lanes",
+          passed and "PASS checked" in text and len(notes_of(notes, "checked", "start")) == 2
+          and "it was not proven, the check of Claude Code having stopped its agent, and it passed alone" in text
+          and "1 had an agent that the check of Claude Code stopped (checked)" in text
+          and "sensitive to lanes" not in text and "address" not in text, text)
+    notes, _, text, passed, _ = play("refused", ["a", "refused"])
+    check("not proven twice is neither green nor red: the run does not pass, and says NOT PROVEN",
+          not passed and "NOT PROVEN refused" in text and "FAIL" not in text
+          and len(notes_of(notes, "refused", "start")) == 2
+          and "the check of Claude Code stopped its agent again alone" in text, text)
 
     def interrupt(notes, run):
         wait_for(lambda: all(notes_of(notes, name, "sandbox") for name in ("sleeps",)), 20)
@@ -616,6 +660,247 @@ def check_parts(root):
           stopped and len(ended) == 1 and time.time() - started < 5, time.time() - started)
 
 
+def check_witness(root):
+    """Journeys that start at the same moment never find the witness empty, and each lane has its own."""
+    path, failed = os.path.join(root, "witnesses", "witness"), []
+
+    def ask():
+        try:
+            for _ in range(200):
+                fence.witness(path)
+        except SystemExit as error:
+            failed.append(str(error))
+    threads = [threading.Thread(target=ask) for _ in range(8)]
+    os.makedirs(os.path.dirname(path))
+    J.write_text(path, "")  # As one that another run was writing.
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    check("eight runs that ask for one witness at once all read it back", not failed
+          and J.read_text(path) == fence.WORDS and os.listdir(os.path.dirname(path)) == ["witness"], failed[:1])
+    names = [subprocess.run([sys.executable, "-c", "import journey; print(journey.WITNESS)"], cwd=R.HERE,
+                            env=dict(os.environ, **{J.LANE: lane}) if lane else {
+                                name: value for name, value in os.environ.items() if name != J.LANE},
+                            capture_output=True, text=True, check=False).stdout.strip() for lane in ("", "1", "2")]
+    check("a journey of a lane has a witness of its lane, in the folder of the token, closed to a run",
+          len(set(names)) == 3 and all(os.path.dirname(name) == J.TOKEN_DIR for name in names)
+          and names[0] == os.path.join(J.TOKEN_DIR, "witness"), names)
+
+
+def check_addresses(root):
+    """The address of a session of the run, when a session that ended left a socket of that name:
+    on a dead socket made here, in a folder of this test. Nothing of the person's is looked at."""
+    own, there = os.path.join(root, "own-socks"), os.path.join(root, "their-socks")
+    os.makedirs(own)
+    os.makedirs(there)
+
+    def socket_at(folder, name):
+        """A socket file, as Claude Code leaves it: made, then closed to all but its owner."""
+        server = socket.socket(socket.AF_UNIX)
+        before = os.getcwd()
+        os.chdir(folder)  # A socket has a short path: bound by a relative one.
+        try:
+            server.bind(name)
+        finally:
+            os.chdir(before)
+        os.chmod(os.path.join(folder, name), 0o600)
+        return server
+    socket_at(there, "41.sock").close()  # Its process ended, its file stayed.
+    dead = os.path.join(there, "41.sock")
+    before = (os.lstat(dead).st_ino, os.lstat(dead).st_mode, os.lstat(dead).st_mtime_ns)
+    told = []
+    keeper = J.Addresses(own, addresses=there, taken=lambda name, address: told.append((name, address)))
+    servers = [socket_at(own, "41.sock"), socket_at(own, "42.sock")]
+    free = os.path.join(there, "42.sock")
+    wait_for(lambda: told and os.path.exists(free), 5)
+    time.sleep(0.5)  # Several looks of the keeper: it says it once.
+    check("a socket of the run whose number is free gets its address, with the mark of ours",
+          os.path.exists(free) and os.stat(free).st_ino == os.stat(os.path.join(own, "42.sock")).st_ino
+          and os.stat(free).st_mode & 0o777 == 0o700)
+    check("one whose number is the name of a dead socket gets none, and the harness is told once",
+          told == [("41.sock", dead)] and os.lstat(dead).st_ino != os.stat(os.path.join(own, "41.sock")).st_ino, told)
+    keeper.close()
+    check("the dead socket is as it was: not removed, not replaced, its mode and its date unchanged",
+          os.path.lexists(dead) and before == (os.lstat(dead).st_ino, os.lstat(dead).st_mode, os.lstat(dead).st_mtime_ns)
+          and not os.path.exists(free), os.listdir(there))
+    for server in servers:
+        server.close()
+
+    said = ["x: 1/1 checks passed in 1 s"], 0
+    check("a green journey that met a taken address is green: it proved all it had to",
+          J.verdict("x", [("a", True)], 1, None, [dead]) == said)
+    lines, status = J.verdict("x", [("a", True), ("b", False)], 1, None, [dead])
+    check("one that is not green was not played, neither red nor green, and still says what failed",
+          status == J.NOT_PLAYED and lines == ["x: NOT PLAYED, " + J.TAKEN + dead, "failed: b"], lines)
+    lines, status = J.verdict("x", [("cleaned", True)], 1, J.AddressTaken("vj-x-w was started 3 times"), [])
+    check("a session of the harness that had no address after three tries: not played",
+          status == J.NOT_PLAYED and lines == ["x: NOT PLAYED, " + J.TAKEN + "vj-x-w was started 3 times"], lines)
+    lines = J.waits([(103, "quick"), (193, "nothing came in 90 s"), (200, "seven"), (201, "at once")], 100, 260)
+    check("a journey says its longest waits before a check, the longest first, and what they add up to",
+          lines == [J.WAITED + "90 s before: nothing came in 90 s", J.WAITED + "7 s before: seven",
+                    J.WAITED + "these 2 are 97 s of 160"] and J.waits([(101, "quick")], 100, 102) == [], lines)
+    check("without a taken address, red is red and what cannot run is not run",
+          J.verdict("x", [("b", False)], 1)[1] == 1 and J.verdict("x", [("a", True)], 1, SystemExit("no"))[1] == 1)
+    check_checked(root)
+
+
+class Waiter:
+    """What `Journey.wait_unless_checked` needs of a journey: its folder of Claude Code and `wait`."""
+    wait = J.Journey.wait
+    wait_unless_checked = J.Journey.wait_unless_checked
+
+    def __init__(self, claude_config):
+        self.claude_config = claude_config
+
+
+def check_checked(root):
+    """An agent that the automatic check of Claude Code stopped: the journey says so within
+    seconds, not proven, and one that went on after a refusal is waited for as before."""
+    config = os.path.join(root, "checked-config")
+    os.makedirs(os.path.join(config, "projects", "p"))
+
+    def write(session, results):
+        entries = []
+        for number, (result, error) in enumerate(results):
+            entries.append({"type": "assistant", "message": {"content": [
+                {"type": "tool_use", "id": "t{}".format(number), "name": "Bash",
+                 "input": {"command": "volee done   'two is there' --action m/2"}}]}})
+            entries.append({"type": "user", "message": {"content": [
+                {"type": "tool_result", "tool_use_id": "t{}".format(number), "is_error": error,
+                 "content": [{"type": "text", "text": result}]}]}})
+        J.write_text(os.path.join(config, "projects", "p", session + ".jsonl"),
+                     "".join(json.dumps(entry) + "\n" for entry in entries))
+    no = "Permission for this action was denied by the Claude Code auto mode classifier. Reason: [x]."
+    write("stopped", [("ok", False), (no, True)])
+    write("fine", [("exit 1", True), ("a line that says " + no, False)])
+    write("went-on", [(no, True)])
+    waiter, old = Waiter(config), J.REFUSED_FOR
+    J.REFUSED_FOR = 0.4
+    try:
+        started, stopped = time.time(), None
+        try:
+            waiter.wait_unless_checked(lambda: False, 20, 0.1, "stopped", lambda: True)
+        except J.Checked as checked:
+            stopped = checked
+        lines, status = J.verdict("x", [("a", True)], 1, stopped)
+        check("an agent that the check of Claude Code refused and that then stopped: the journey ends "
+              "within seconds, not proven, neither red nor green, and says the call",
+              stopped is not None and time.time() - started < 5 and status == J.NOT_PROVEN and len(lines) == 1
+              and lines[0].startswith("x: NOT PROVEN, " + J.CHECKED + "the automatic check of Claude Code refused "
+                                      "a call of the agent (Bash: volee done 'two is there' --action m/2)"),
+              (lines, time.time() - started))
+        check("a check that failed before stays red, whatever the automatic check refused later",
+              J.verdict("x", [("a", False)], 1, stopped)[1] == 1)
+        check("a call that failed by itself, or whose answer only quotes such a refusal, is none: the wait "
+              "goes to its end", waiter.wait_unless_checked(lambda: False, 1, 0.1, "fine", lambda: True) is None
+              and waiter.wait_unless_checked(lambda: False, 1, 0.1, "nobody", lambda: True) is None)
+        check("a refused agent that still works is waited for, and what it then does counts",
+              waiter.wait_unless_checked(lambda: False, 1, 0.1, "went-on", lambda: False) is None
+              and waiter.wait_unless_checked(lambda: time.time() - started > 0 and "done", 5, 0.1, "stopped",
+                                             lambda: True) == "done")
+    finally:
+        J.REFUSED_FOR = old
+
+
+class Screen:
+    """A stand-in for the interface of volee, as the helpers of `common` read it: the tree or the
+    list, a window over it, and what volee says of an act (`esc close`), which comes when the test
+    says: right after a key, over what that key did, or right before it, taking it."""
+    wait = J.Journey.wait
+    framed = False
+
+    def __init__(self, shape="list", window=None, after=None, before=None):
+        self.shape, self.window, self.told = shape, window, False
+        self.after, self.before = after, before
+        self.typed, self.said, self.failed = [], [], []
+        self.journey = self
+
+    def screen(self):
+        lines = [" VOLEE   ✓ nothing waits for you", "┃ ▣ a mission of the stand-in" + " " * 40 + "┃"]
+        if self.window:
+            lines.append("  ╔═ {} ═ M Messages ═════╗".format(self.window))
+        if self.told:
+            lines += ["  ║     ╔═ close ═══════════════════════════╗", "  ║     ║                                   ║",
+                      "  ║     ║  Closed the mission vj-x-m.       ║", "  ║     ║  Removed the worktree of: vj-x-m. ║",
+                      "  ║     ║                                   ║", "  ║     ║  esc close                        ║",
+                      "  ║     ╚═══════════════════════════════════╝"]
+        return "\n".join(lines + [" SEE   esc close" if self.told else " {}   ? keys".format(self.shape.upper())])
+
+    def keys(self, *names, pause=0):
+        for name in names:
+            self.typed.append(name)
+            if self.before == name:  # It came first and has the keys: this one is lost.
+                self.before, self.told = None, True
+            elif self.told:
+                self.told = name != "Escape"
+            elif name == "v":
+                self.shape = "tree" if self.shape == "list" else "list"
+            elif name in common.WINDOWS.values():
+                mine = next(title for title, key in common.WINDOWS.items() if key == name)
+                self.window = None if self.window == mine else mine
+            if self.after == name:
+                self.after, self.told = None, True
+
+    def still(self, quiet=2, timeout=30):
+        return self.screen()
+
+    def say(self, text):
+        self.said.append(text)
+
+    def require(self, what, passed, seen=""):
+        if not passed:
+            self.failed.append(what)
+            raise J.Stop()
+
+
+def check_reports():
+    """What volee says once an act is over comes when the act is over: after the next key of a
+    journey as well as before. The helpers that turn the screen hold either way, close it as a
+    person does, and say so."""
+    closed = "closed a report that came over the screen, to go on: Closed the mission vj-x-m."
+    plain = Screen()
+    common.to_tree(plain)
+    check("with no report, v is pressed once and nothing is said", plain.typed == ["v"] and plain.said == [])
+    late = Screen(after="v")
+    common.to_tree(late)
+    check("a report that comes over the tree after v is closed, said by its first line, and the tree is there",
+          late.typed == ["v", "Escape"] and late.said == [closed] and common.shape(late) == "tree",
+          (late.typed, late.said))
+    first = Screen(before="v")
+    common.to_tree(first)
+    check("a report that takes the v is closed and said, and v is pressed again, once",
+          first.typed == ["v", "Escape", "v"] and first.said == [closed] and common.shape(first) == "tree",
+          (first.typed, first.said))
+    over = Screen(shape="tree", window="Journal", after="J")
+    common.to_tree(over)
+    check("a report that comes as a window closes: closed and said, and no key more than that",
+          over.typed == ["J", "Escape"] and over.said == [closed] and common.shape(over) == "tree",
+          (over.typed, over.said))
+    opened = Screen(shape="tree", before="M")
+    common.show(opened, "Messages")
+    check("a window whose key a report took is asked for again, and is open with nothing over it",
+          opened.typed == ["M", "Escape", "M"] and opened.said == [closed] and common.window(opened) == "Messages",
+          (opened.typed, opened.said))
+    stuck = Screen()
+    stuck.keys = lambda *names, pause=0: stuck.typed.extend(names)  # Nothing answers.
+    started, ended = time.time(), False
+    try:
+        common.to_tree(stuck, timeout=1)
+    except J.Stop:
+        ended = True
+    check("a tree that never comes still ends the journey, within its time",
+          ended and stuck.failed == ["v gives the tree"] and time.time() - started < 5 and stuck.typed == ["v"],
+          (stuck.failed, stuck.typed, time.time() - started))
+    told = Screen(shape="tree")
+    told.told = True
+    started = time.monotonic()
+    seconds = common.clock(told, "the yes to the close")
+    check("the clock says when the report of an act came on the screen", seconds is not None and seconds < 1
+          and told.said and told.said[0].startswith("clock: the yes to the close: its report was on the screen 0."),
+          told.said)
+
+
 def check_lanes_apart(root):
     """A journey of a lane works in its own copies of the sandboxes, and finds no other."""
     if not fence.available():
@@ -698,7 +983,7 @@ def check_home_closed(root):
                                                      + box + "/new'", True))
     server.close()
     # The very profile of the journeys, on this account's own home: only whether it is refused is kept.
-    fence.witness(J.TOKEN_DIR)
+    fence.witness(J.WITNESS)
     profile = os.path.join(root, "own.sb")
     J.write_text(profile, fence.rules(J.PROTECTED, "tag", os.path.join(root, "canary")))
     own = [J.REAL_HOME] + [os.path.join(J.REAL_HOME, *path) for path in (
@@ -757,6 +1042,25 @@ lines, status = J.verdict("x", j.results, 1, stopped)
 print("; ".join(lines), flush=True)
 sys.exit(status)
 """
+
+
+def check_logs(root):
+    """A failed journey says the end of the daemon's log only when a log was asked for."""
+    logs = os.path.join(tempfile.mkdtemp(dir=root), "logs")
+    os.makedirs(logs)
+    J.write_text(os.path.join(logs, "interface.log"), "drawn\n")
+    J.write_text(os.path.join(logs, "daemon.log"), "".join("line {}\n".format(n) for n in range(300)))
+    plain, asked = [], []
+    J.show_logs(plain.append, os.path.dirname(logs), "at the first failure", False)
+    J.show_logs(asked.append, os.path.dirname(logs), "at the first failure", True)
+    check("with no log asked for, a failure says the interface's log and not the daemon's",
+          len(plain) == 1 and "the end of the interface log\ndrawn" in plain[0], plain)
+    check("with a log asked for, it says the end of the daemon's too, its last lines only",
+          len(asked) == 2 and asked[0] == plain[0] and "the end of the daemon log" in asked[1]
+          and "line 299" in asked[1] and "line 100\n" in asked[1] and "line 99\n" not in asked[1], asked)
+    silent = []
+    J.show_logs(silent.append, root, "at the first failure", True)
+    check("and nothing where no log was written", silent == [], silent)
 
 
 def check_interruptions():
@@ -845,7 +1149,8 @@ def main():
     os.makedirs(os.path.dirname(shim))
     J.render_shim(shim, stub, allowed, run, os.path.join(run, "home"), token_file=token_file,
                   real_dir=os.path.join(root, "person", ".claude"), witness=os.path.join(shut, "witness"),
-                  closed=[shut])
+                  closed=[shut], sockets=os.path.join(root, "shim-socks"))
+    os.makedirs(os.path.join(root, "shim-socks"))
     person = os.path.join(root, "person", ".claude")
     os.makedirs(person)
     base = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN")}
@@ -877,6 +1182,26 @@ def main():
     check("the token is not in the shim's output or messages", FAKE not in out + err)
     check("claude gets the home of the run as `~`, with the run's configuration directory",
           "home:" + os.path.join(run, "home") + "\n" in out and "config:" + config in out, out)
+    # ---- the number of its process is the name of a socket somebody left
+    socks, said = os.path.join(root, "shim-socks"), os.path.join(root, "said-taken")
+    # What starts the shim leaves a file named after its own number first, then becomes the shim.
+    starter = ("import os, sys\nif sys.argv[1] == 'taken':\n    open(os.path.join({!r}, str(os.getpid()) + '.sock'), 'w').close()\n"
+               "os.execv({!r}, [{!r}, '--name', 'x'])\n").format(socks, shim, shim)
+    env = dict(base, CLAUDE_CONFIG_DIR=config, **{J.TAKEN_VARIABLE: said})
+    done = subprocess.run([sys.executable, "-c", starter, "taken"], capture_output=True, text=True, env=env)
+    left = os.listdir(socks)
+    check("asked by the harness, the shim whose address is taken starts no session and says which address",
+          done.returncode == 98 and done.stdout == "" and "no session was started" in done.stderr
+          and len(left) == 1 and J.read_text(said) == os.path.join(socks, left[0]), (done.returncode, done.stderr))
+    check("and leaves that file as it found it", os.listdir(socks) == left)
+    os.remove(said)
+    done = subprocess.run([sys.executable, "-c", starter, "free"], capture_output=True, text=True, env=env)
+    check("with a free address it starts the session, and says nothing",
+          done.returncode == 0 and "args:--name x" in done.stdout and not os.path.exists(said), done.stdout)
+    done = subprocess.run([sys.executable, "-c", starter, "taken"], capture_output=True, text=True,
+                          env=dict(base, CLAUDE_CONFIG_DIR=config))
+    check("not asked (a session volee starts), it starts the session all the same: the harness sees it later",
+          done.returncode == 0 and "args:--name x" in done.stdout, done.stderr)
     code, out, err = call({"CLAUDE_CONFIG_DIR": config, "XDG_DATA_HOME": run}, "--bg", "x")
     check("claude gets no XDG_DATA_HOME and does not update itself: it would move the person's "
           "`claude` link into the run", code == 0 and "data::1\n" in out, out)
@@ -1011,9 +1336,13 @@ def main():
     check_signals()
     check_lanes(os.path.realpath(root))
     check_account_errors()
+    check_witness(os.path.realpath(root))
+    check_addresses(os.path.realpath(root))
     check_lanes_apart(os.path.realpath(root))
+    check_reports()
     check_home_closed(os.path.realpath(root))
     check_interruptions()
+    check_logs(os.path.realpath(root))
     check_parts(tempfile.mkdtemp(dir=root))
     check_fence_of_lanes(root)
     check_fence(os.path.realpath(root))

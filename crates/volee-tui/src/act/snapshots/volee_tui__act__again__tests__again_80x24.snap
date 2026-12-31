@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/act/again_tests.rs
 expression: "small(&mut app, 80, 24)"
 ---
- VOLEE   ◉ 1 waits for you  api-orders                            ✓ 1 finished
+ VOLEE   ◉ 1 waits for you  api-orders                           ✓ 1 to review
  ↺ 3 to resume · A · ◇ 2 without a role · L links them
 ┏ T╔═ to resume · 3 ════════════════════════════════════════════════════════╗━━┓
 ┃  ║                                                                        ║  ┃

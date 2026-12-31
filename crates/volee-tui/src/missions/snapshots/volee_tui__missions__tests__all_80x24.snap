@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
- VOLEE   ✓ 1 finished
+ VOLEE   ✓ 1 to review
 ┏ Tree  List  v ━ all 7  waits for you 0  at work 3  finished 1  repo…  / ━━━━━┓
 ┃   NAME              STATE         SINCE   WHAT IT DOES                       ┃
 ┃ ▾ ◆ lead            ○ idle        5 min   missions 4  workers 2              ┃
@@ -25,4 +25,4 @@ expression: shown
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┗━ s most urgent first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- LIST   M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
+ LIST   M Messages  R To review 1  J Journal  │ ␣ menu  ? keys  q quit

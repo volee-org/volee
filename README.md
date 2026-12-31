@@ -61,8 +61,8 @@ steps.
 <img src="docs/src/images/tour/screen.gif" alt="the tree, the list, the three windows, then the levels of the tree" width="860">
 
 Leads, missions, workers and subagents as a tree, or one line each with the
-most urgent first (`v`). Three windows open over it: `M` is what waits for you,
-`J` the journal of what was decided, `W` the worktrees.
+most urgent first (`v`). Windows open over it: `M` is what waits for you, `R` the
+finished work to review, `J` the journal of what was decided, `W` the worktrees.
 
 ### 2. Open an agent, and come back
 
@@ -111,7 +111,7 @@ and `gh`. The daemon never starts an agent and never holds a terminal. Rules
 | Key | |
 | --- | --- |
 | `?` | every key of the screen you are on |
-| `v`, `M` `J` `W` | tree or list; Messages, Journal, Worktrees over it |
+| `v`, `M` `R` `J` `W` | tree or list; Messages, To review, Journal, Worktrees over it |
 | `n` | the next request that waits for you |
 | `↑↓←→` or `hjkl` | move |
 | `↵`, `i` | open the agent's conversation to read it, or to write (`ctrl+q` stops writing, then closes) |

@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/screen_tests.rs
 expression: quota
 ---
- VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                          ✓ 1 finished   3 at work · 2 missions
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                         ✓ 1 to review   3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗                                             ┃
@@ -35,7 +35,7 @@ expression: quota
 │                                │┃    ╎ deps                           ╎   ╏ Try ratatui widgets on a       ╏                                          ┊ │ ctx 61k warm                   │ ┃
 │                                │┃    ╎ ctx ▰▰▰▰▰▰▱▱ 71% cold          ╎   ╏ scratch project                ╏                                          ┊ │ Haiku 4.5                      │ ┃
 │                                │┃    ╎ Opus 5.5                       ╎   ╏ main                           ╏                                          ┊ ╰────────────────────────────────╯ ┃
-│                                │┃    ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯   ┗╍ + zoom · o detail · ↵ open ╍╍╍┛                                          ┊                                    ┃
+│                                │┃    ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯   ┗╍ + zoom · S settings ╍╍╍╍╍╍╍╍╍╍┛                                          ┊                                    ┃
 ╰─ ? keys ───────────────────────╯┃                                                                                                                     ┊                                    ┃
 ╭─ try-ratatui ──────────────────╮┃                                                                                                                     ┊                                    ┃
 │ ◔ waits for quota · 20 min     │┃                                                                                                                     ┊                                    ┃
@@ -50,5 +50,5 @@ expression: quota
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
-╰ ↵ open  o detail ──────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
- TREE   ↵ open  v list  / filter  │ M Messages 2  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit
+╰ ↵ open  S settings  o detail ──╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ TREE   ↵ open  v list  / filter  │ M Messages 1  R To review 1  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

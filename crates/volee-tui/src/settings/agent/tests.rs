@@ -507,3 +507,184 @@ fn the_window_says_what_becomes_of_its_temporary_files() {
     assert!(unknown.contains("if it wrote some"), "{unknown}");
     assert!(!shown(Temporary::Empty).contains("temporary files"));
 }
+
+/// `S` on the tree: the window of the selected agent, with its name as its title,
+/// for a lead as for a worker, and where it cannot open it says why.
+#[test]
+fn the_key_opens_the_window_of_the_selected_agent_and_says_why_not() {
+    for (width, height) in [(200, 60), (100, 30), (80, 24)] {
+        for session in ["api-orders", "lead-shop"] {
+            let mut app = app();
+            app.selected = Some(session.to_owned());
+            let read = Effect::Call(Call::Tuning(session.to_owned()));
+            assert_eq!(key(&mut app, KeyCode::Char('S')), Some(read));
+            app.tuning_read(session, Ok(tuning(session)));
+            let shown = screen(&mut app, width, height);
+            let title = format!("╔═ {session} · settings ═");
+            assert!(shown.contains(&title), "{width}x{height}\n{shown}");
+            // A window of its own: no tab of volee, and no key that leads there.
+            assert!(!shown.contains("settings of volee"), "{shown}");
+            assert!(!shown.contains("good practice"), "{shown}");
+            assert!(shown.contains("esc close"), "{shown}");
+            assert!(!shown.contains("tab "), "{shown}");
+            assert_eq!(key(&mut app, KeyCode::Tab), None);
+            assert!(matches!(app.overlay, Some(Overlay::AgentSettings(_))));
+            // The key that opened it closes it.
+            assert_eq!(key(&mut app, KeyCode::Char('S')), None);
+            assert!(app.overlay.is_none());
+        }
+    }
+    // A line that is no agent: nothing opens, and the reason is said.
+    let mut app = app();
+    app.selected = Some(crate::app::CLOSED.to_owned());
+    screen(&mut app, 200, 60);
+    assert_eq!(key(&mut app, KeyCode::Char('S')), None);
+    assert!(!matches!(app.overlay, Some(Overlay::AgentSettings(_))));
+    let said = match &app.overlay {
+        Some(Overlay::Told(report)) => report.lines.join(" "),
+        _ => app.note.clone().unwrap_or_default(),
+    };
+    assert_eq!(said, "These missions are closed: select an agent.");
+}
+
+/// The hint is where the person looks: the card of the selected agent and its
+/// panel, at 100x30 too, and after what it asks on one that waits.
+#[test]
+fn the_selected_agent_says_the_key_of_its_settings() {
+    for (width, height) in [(200, 60), (100, 30)] {
+        let mut app = app();
+        app.selected = Some("lead-shop".to_owned());
+        let shown = screen(&mut app, width, height);
+        let card = shown.lines().find(|line| line.contains("+ zoom"));
+        let card = card.unwrap_or_else(|| panic!("{width}x{height}\n{shown}"));
+        assert!(card.contains("+ zoom · S settings"), "{card}");
+        let panel = shown.lines().find(|line| line.starts_with("╰ "));
+        let panel = panel.unwrap_or_else(|| panic!("{width}x{height}\n{shown}"));
+        assert!(panel.contains("↵ open  S settings"), "{panel}");
+    }
+}
+
+/// The window on the coordinator of the mission `checkout`, which is open.
+fn on_a_coordinator() -> App {
+    let mut app = app();
+    let mut next = snapshot();
+    next.missions = vec![volee_proto::ui::MissionCard {
+        name: "checkout".to_owned(),
+        ..Default::default()
+    }];
+    app.take(next);
+    app.selected = Some("checkout".to_owned());
+    assert_eq!(
+        app.open_agent_settings(),
+        Some(Effect::Call(Call::Tuning("checkout".to_owned())))
+    );
+    app.tuning_read("checkout", Ok(tuning("checkout")));
+    app
+}
+
+fn at(app: &App) -> (bool, usize) {
+    match &app.overlay {
+        Some(Overlay::AgentSettings(window)) if window.on_name => (true, 0),
+        Some(Overlay::AgentSettings(window)) => (false, window.at),
+        other => panic!("the window is closed: {other:?}"),
+    }
+}
+
+#[test]
+fn a_coordinator_has_a_line_for_the_name_of_its_mission() {
+    let mut app = on_a_coordinator();
+    // It opens on the model, as it does for everybody.
+    assert_eq!(at(&app), (false, 0));
+    let text = screen(&mut app, 120, 40);
+    assert!(text.contains("↵ another name"), "{text}");
+    // The line is above the settings, and the arrows go around through it.
+    key(&mut app, KeyCode::Up);
+    assert_eq!(at(&app), (true, 0));
+    let text = screen(&mut app, 120, 40);
+    assert!(text.contains("▸ name"), "{text}");
+    assert!(text.contains("↑↓ line   ↵ another name"), "{text}");
+    assert!(text.contains("what you and the commands call"), "{text}");
+    key(&mut app, KeyCode::Up);
+    assert_eq!(at(&app), (false, Field::ALL.len() - 1));
+    key(&mut app, KeyCode::Down);
+    assert_eq!(at(&app), (true, 0));
+    // Nothing to choose there: it says the key.
+    assert_eq!(key(&mut app, KeyCode::Right), None);
+    let text = screen(&mut app, 120, 40);
+    assert!(text.contains("↵ gives it another name."), "{text}");
+    assert_eq!(at(&app), (true, 0));
+    key(&mut app, KeyCode::Down);
+    assert_eq!(at(&app), (false, 0));
+}
+
+#[test]
+fn enter_on_the_name_opens_the_field_of_another_name() {
+    let mut app = on_a_coordinator();
+    key(&mut app, KeyCode::Up);
+    // Nothing is asked of the daemon yet: the field is the one of `space a n`.
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    assert!(app.overlay.is_none());
+    match &app.act.mode {
+        crate::act::Mode::Ask(ask) => assert_eq!(ask.mission, "checkout"),
+        other => panic!("no field: {other:?}"),
+    }
+    let text = screen(&mut app, 120, 40);
+    assert!(text.contains("another name for checkout"), "{text}");
+}
+
+#[test]
+fn who_coordinates_no_open_mission_has_no_line_for_a_name() {
+    // A worker of the mission: `space a n` names it, its settings do not.
+    let (mut app, _) = open(|_| {});
+    let text = screen(&mut app, 120, 40);
+    assert!(!text.contains("another name"), "{text}");
+    key(&mut app, KeyCode::Up);
+    assert_eq!(at(&app), (false, Field::ALL.len() - 1));
+    // The coordinator of a mission that was closed meanwhile.
+    let mut app = on_a_coordinator();
+    key(&mut app, KeyCode::Up);
+    app.take(snapshot());
+    assert!(!screen(&mut app, 120, 40).contains("another name"));
+    key(&mut app, KeyCode::Down);
+    assert_eq!(at(&app), (false, 1));
+}
+
+#[test]
+fn how_the_name_of_a_mission_looks() {
+    let mut app = on_a_coordinator();
+    key(&mut app, KeyCode::Up);
+    insta::assert_snapshot!("agent_name_80x24", screen(&mut app, 80, 24));
+    insta::assert_snapshot!("agent_name_190x50", screen(&mut app, 190, 50));
+}
+
+#[test]
+fn a_lead_has_a_line_for_its_own_name() {
+    let mut app = app();
+    app.selected = Some("lead-shop".to_owned());
+    assert_eq!(
+        app.open_agent_settings(),
+        Some(Effect::Call(Call::Tuning("lead-shop".to_owned())))
+    );
+    app.tuning_read("lead-shop", Ok(tuning("lead-shop")));
+    assert_eq!(at(&app), (false, 0));
+    key(&mut app, KeyCode::Up);
+    assert_eq!(at(&app), (true, 0));
+    let text = screen(&mut app, 120, 40);
+    assert!(text.contains("▸ name"), "{text}");
+    assert!(text.contains("↵ another name"), "{text}");
+    assert!(
+        text.contains("what you and the commands call it. The old one still finds it."),
+        "{text}"
+    );
+    insta::assert_snapshot!("agent_lead_name_80x24", screen(&mut app, 80, 24));
+    // The field is the one of `space a n` on a lead.
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    assert!(app.overlay.is_none());
+    match &app.act.mode {
+        crate::act::Mode::Ask(ask) => assert_eq!(ask.mission, "lead-shop"),
+        other => panic!("no field: {other:?}"),
+    }
+    let text = screen(&mut app, 120, 40);
+    assert!(text.contains("another name for lead-shop"), "{text}");
+    assert!(text.contains("The old name still finds it."), "{text}");
+}

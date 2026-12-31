@@ -99,12 +99,26 @@ struct Memory {
 /// The git facts of a directory, and what they were read under.
 struct CachedFacts {
     key: FactsKey,
+    /// When what the tree has checked out last changed, as read with the facts.
+    head: Vec<Option<SystemTime>>,
     /// When the refs of the base branch last changed, as read with the
     /// facts: a merge into the base does not touch the agent's worktree.
     base_refs: Vec<Option<SystemTime>>,
     read_at: Instant,
     repo: RepoFacts,
     facts: Option<GitFacts>,
+}
+
+impl CachedFacts {
+    /// Whether nothing git keeps of the tree at `top` moved since these facts were
+    /// read: its index, what it has checked out, the refs of its base. No process is
+    /// started to tell. A commit, a checkout, a file added or a merge into the base
+    /// moves one of them; a file that is only edited moves none.
+    fn still(&self, top: &Path) -> bool {
+        self.key.index_modified == index_modified(top)
+            && self.head == head_modified(top)
+            && self.base_refs == base_refs_modified(top, self.repo.base.as_deref())
+    }
 }
 
 /// What must stay the same for cached facts to be reused: the tree's branch,
@@ -667,7 +681,7 @@ impl Agents {
                 // An error it keeps may be of a listing that works again.
                 let old = inner.count < wanted || inner.late < late;
                 if old || again || inner.view.error.is_some() {
-                    inner = self.read(inner).await;
+                    inner = self.read(inner, false).await;
                 }
                 if let Some(why) = &inner.view.error {
                     return Err(DaemonError::Unavailable(format!("{why}, try again")));
@@ -712,7 +726,7 @@ impl Agents {
         let mut inner = self.lock().await;
         if inner.read_at.is_none_or(|at| at.elapsed() > max_age) {
             self.list_after(Instant::now()).await;
-            inner = self.read(inner).await;
+            inner = self.read(inner, false).await;
         }
         inner.view.clone()
     }
@@ -767,10 +781,17 @@ impl Agents {
 
     /// Reads git for what was listed last, in a task of its own: whoever waits for
     /// it may go away, and neither what it found nor what it remembers is lost.
-    async fn read(self: &Arc<Self>, mut inner: OwnedMutexGuard<Inner>) -> OwnedMutexGuard<Inner> {
+    /// `holds`: what git said a moment ago of a folder where nothing moved is not
+    /// asked again (`repos::FRESH`). So reads the poller, after each listing; whoever
+    /// asks for a reading now, a view or an act, has every folder asked.
+    async fn read(
+        self: &Arc<Self>,
+        mut inner: OwnedMutexGuard<Inner>,
+        holds: bool,
+    ) -> OwnedMutexGuard<Inner> {
         let agents = Arc::clone(self);
         let reading = tokio::spawn(async move {
-            agents.read_git(&mut inner).await;
+            agents.read_git(&mut inner, holds).await;
             inner
         });
         match reading.await {
@@ -782,7 +803,7 @@ impl Agents {
         }
     }
 
-    async fn read_git(&self, inner: &mut Inner) {
+    async fn read_git(&self, inner: &mut Inner, holds: bool) {
         let newest = self.newest().clone();
         // Those that moved are waited for, though git says the same of them.
         let moved = newest.is_ahead_of(inner.count);
@@ -818,7 +839,7 @@ impl Agents {
                 moved: last_moved,
                 ..Answers::default()
             };
-            let cards = read_cards(&listing, &sources, memory, &repos)?;
+            let cards = read_cards(&listing, &sources, memory, &repos, holds)?;
             let (mut unseen, cards): (Vec<_>, Vec<_>) = cards
                 .into_iter()
                 .partition(|card| sources.ignored.covers(&card.cwd));
@@ -1007,7 +1028,7 @@ async fn read_after(agents: &Arc<Agents>, mut stop: watch::Receiver<bool>) {
         if read {
             continue;
         }
-        drop(agents.read(inner).await);
+        drop(agents.read(inner, true).await);
         tokio::select! {
             () = tokio::time::sleep(READING_GAP) => {}
             _ = stop.changed() => return,
@@ -1031,6 +1052,7 @@ fn read_cards(
     sources: &Arc<Sources>,
     memory: &mut Memory,
     repos: &Arc<Repos>,
+    holds: bool,
 ) -> Result<Vec<AgentCard>, String> {
     memory.behind.clear();
     memory.still.clear();
@@ -1040,6 +1062,11 @@ fn read_cards(
     sessions.extend(ended(listing, sources, memory));
     let mut wanted = wanted(&sessions, sources, &bases);
     wanted.rested(&rested(&sessions, &memory.answers.moved));
+    if holds {
+        wanted.moved(&memory.answers.moved);
+        let resting = sessions.iter().filter(|session| !busy(&session.state));
+        wanted.at_rest(&resting.map(|session| session.key.id.as_str()).collect());
+    }
     memory.answers.all = repos.read(sources, &bases, &wanted, count)?;
     let mut cards: Vec<AgentCard> = sessions
         .iter()
@@ -1736,6 +1763,18 @@ fn index_modified(top: &Path) -> Option<SystemTime> {
     git_dirs(top).and_then(|(git_dir, _)| modified(&git_dir.join("index")))
 }
 
+/// When what the working tree at `top` has checked out last changed: its `HEAD`,
+/// and the log of it, which every commit, checkout and reset writes to.
+fn head_modified(top: &Path) -> Vec<Option<SystemTime>> {
+    let Some((git_dir, _)) = git_dirs(top) else {
+        return Vec::new();
+    };
+    vec![
+        modified(&git_dir.join("HEAD")),
+        modified(&git_dir.join("logs/HEAD")),
+    ]
+}
+
 /// When the refs of the base branch last changed: the local branch, its copy
 /// on `origin` and the packed refs. Moves when work is merged into the base
 /// or the base is fetched, which leaves the agent's worktree untouched.
@@ -1812,6 +1851,7 @@ fn read_or_cached(
         fingerprint,
         index_modified: index_modified(top),
     };
+    let head = head_modified(top);
     if let Some(cached) = cache.facts.get(cwd)
         && cached.key == key
         && cached.read_at.elapsed() < FACTS_TTL
@@ -1826,6 +1866,7 @@ fn read_or_cached(
                 cwd.to_path_buf(),
                 CachedFacts {
                     key,
+                    head,
                     base_refs: base_refs_modified(top, repo.base.as_deref()),
                     read_at: Instant::now(),
                     repo: repo.clone(),

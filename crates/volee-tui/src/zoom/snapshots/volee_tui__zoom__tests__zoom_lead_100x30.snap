@@ -2,13 +2,13 @@
 source: crates/volee-tui/src/zoom/tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ✓ 3 finished
+ VOLEE   ✓ 3 to review
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 15  waits for you 0  at work 7  finished 3  / ━━━┓
 │ ▾ LEADS ──────────────── │┃ ┏━ lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
 │▸  ◆ lead-shop          ● │┃ ┃ ● working · 12 min                                               ┃ ┃
 │                          │┃ ┃ missions 3  workers 9                                            ┃ ┃
-│ ▾ MISSIONS ───────────── │┃ ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
+│ ▾ MISSIONS ───────────── │┃ ┗━ S settings · o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
 │   ▣ mission-billing    ● │┃ ┌─────────────────────────────────┤                                  ┃
 │   ▣ mission-mobile     ● │┃ │ ╭─ mission-billing ──────────────────────────────────────────────╮ ┃
 │   ▣ mission-search     ● │┃ │ │ ● 2 at work                                                    │ ┃
@@ -30,5 +30,5 @@ expression: "screen(&mut app, size)"
 │                          │┃   │ ● 2 at work                                                    │ ┃
 │                          │┃   │ Coordinates search                                             │ ┃
 │                          │┃   │ ● index                                                working │ ┃
-╰ ↵ open  o detail ────────╯┗━ esc back ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   ↵ open  │ M Messages 3  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit
+╰ ↵ open  S settings ──────╯┗━ esc back ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   ↵ open  │ M Messages  R To review 3  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

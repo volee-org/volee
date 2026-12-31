@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/theme/tests.rs
 expression: colored(&buffer)
 ---
-{303446/babbf1} VOLEE {303446/303446}  {e78284/303446}◉ 1 waits for you  {e5c890/303446}api-orders                                                {a6d189/303446}✓ 1 finished  
+{303446/babbf1} VOLEE {303446/303446}  {e78284/303446}◉ 1 waits for you  {e5c890/303446}api-orders                                               {a6d189/303446}✓ 1 to review  
 {c6d0f5/303446} {ca9ee6/303446}◇ 2 without a role · L links them                                                                  
 {626880/303446}╭─ {ca9ee6/303446}RAIL {626880/303446}───────────────────╮{babbf1/303446}┏{babbf1/babbf1} {303446/babbf1}Tree {303446/303446} {a5adce/303446}List  {babbf1/303446}v ━{babbf1/babbf1} {303446/babbf1}all 8 {303446/303446} {e78284/303446}waits for you 1  {8caaee/303446}at work 3  {a6d189/303446}finished 1  {babbf1/303446}/ ━━━━┓
 {626880/303446}│ {ca9ee6/303446}▾ LEADS {626880/303446}──────────────── │{babbf1/303446}┃   {7d6996/303446}╔═ {ca9ee6/303446}◆ LEAD lead-shop {7d6996/303446}════════════════════════ {e78284/303446}◉ 1 worker waits {7d6996/303446}═╗   {babbf1/303446}┃
@@ -31,4 +31,4 @@ expression: colored(&buffer)
 {e78284/303446}│ {c6d0f5/303446}model    Opus 5.5        {e78284/303446}│{babbf1/303446}┃                                                                      ┃
 {e78284/303446}│ {c6d0f5/303446}ctx      38%             {e78284/303446}│{babbf1/303446}┃                                                                      ┃
 {e78284/303446}╰ {babbf1/303446}M {a5adce/303446}answer  {babbf1/303446}↵ {a5adce/303446}open  {babbf1/303446}d {a5adce/303446}diff {e78284/303446}╯{babbf1/303446}┗━ {a5adce/303446}- overview {babbf1/303446}━━━━━━━━━━━━━━━━━━━━━━━ {a5adce/303446}1 ended session hidden · . show {babbf1/303446}━┛
-{303446/babbf1} TREE {303446/303446}  {babbf1/303446}↵ {c6d0f5/303446}open  {626880/303446}│ {babbf1/303446}M {c6d0f5/303446}Messages {e78284/303446}2  {babbf1/303446}J {c6d0f5/303446}Journal  {babbf1/303446}W {c6d0f5/303446}Worktrees  {626880/303446}│ {babbf1/303446}, {c6d0f5/303446}settings  {babbf1/303446}␣ {c6d0f5/303446}menu  {babbf1/303446}? {c6d0f5/303446}keys  {babbf1/303446}q {c6d0f5/303446}quit
+{303446/babbf1} TREE {303446/303446}  {babbf1/303446}↵ {c6d0f5/303446}open  {626880/303446}│ {babbf1/303446}M {c6d0f5/303446}Messages {e78284/303446}1  {babbf1/303446}R {c6d0f5/303446}To review {e78284/303446}1  {babbf1/303446}J {c6d0f5/303446}Journal  {babbf1/303446}W {c6d0f5/303446}Worktrees  {626880/303446}│ {babbf1/303446}␣ {c6d0f5/303446}menu  {babbf1/303446}? {c6d0f5/303446}keys  {babbf1/303446}q {c6d0f5/303446}quit

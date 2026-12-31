@@ -308,17 +308,39 @@ fn role_of(app: &App, session: &str) -> String {
     }
 }
 
+/// The proof of the check of finished work (ADR 0079, 5.4): its agreed words,
+/// and one word for where they have no room. Nothing while the daemon says
+/// nothing of it. Green only for what the check passed on, red for a check
+/// that failed.
+pub(super) fn proof(app: &App, item: &Item) -> Option<(Span, Span)> {
+    let agent = app.agent(&item.session)?;
+    let proof = agent.proof.as_ref().filter(|_| item.kind == Kind::ToRead)?;
+    let style = fg(crate::act::draw::proof_color(&proof.key));
+    Some((span(proof.word(), style), span(proof.short(), style)))
+}
+
 /// How much changed, or that the agent's terminal asks as well (ADRs 0010 and
 /// 0027), in `room` columns. Near the end, how long volee still holds it. A
 /// question held by hooks written before 0.20 has no dialog: the card does not
 /// tell it apart.
 fn beside_state(app: &App, item: &Item, room: usize) -> Vec<Span> {
     if let Some((plus, minus, rest)) = &item.delta {
-        return vec![
+        let mut spans = vec![
             span(format!("{plus} "), fg(theme::GREEN)),
             span(minus.clone(), fg(theme::RED)),
             span(format!(" · {rest}"), fg(theme::DIM)),
         ];
+        // The proof of the check, in its agreed words where they fit.
+        if let Some((proof, short)) = proof(app, item) {
+            let left = room.saturating_sub(width(&spans) + 3);
+            let said = if width(std::slice::from_ref(&proof)) <= left {
+                proof
+            } else {
+                short
+            };
+            spans.extend([span(" · ", fg(theme::DIM)), said]);
+        }
+        return spans;
     }
     let Some(ends) = item.ends else {
         return Vec::new();
@@ -710,6 +732,9 @@ fn enter(app: &App, item: &Item, width: usize) -> Vec<Line> {
             "Tick one answer or several: nothing leaves without ↵."
         } else if item.choices.is_empty() {
             "Write your answer: nothing leaves without ↵."
+        } else if item.kind == Kind::ToRead {
+            // In To review the arrows go from one work to the next.
+            "↵ opens its changes, as d does. A digit chooses what to do with it."
         } else {
             "Choose with ↓ or a digit: nothing leaves without ↵."
         });

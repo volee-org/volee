@@ -275,16 +275,13 @@ fn the_bottom_line_always_names_the_windows_the_menu_the_keys_and_q() {
             app.put_shape(shape);
             let shown = screen(&mut app, width, height);
             let last = shown.lines().last().unwrap();
-            for named in [
-                "M Messages 4",
-                "J Journal",
-                "W Worktrees",
-                "menu",
-                "? keys",
-                "q quit",
-            ] {
+            for named in ["M Messages 3", "R To review 1", "menu", "? keys", "q quit"] {
                 assert!(last.contains(named), "{width}x{height} {named}: {last}");
             }
+            // The windows that count nothing give their place first, the last one first.
+            let journal = last.contains("J Journal");
+            assert!(journal || !last.contains("W Worktrees"), "{width}: {last}");
+            assert!(width < 100 || journal, "{width}: {last}");
         }
     }
 }
@@ -315,9 +312,17 @@ fn the_settings_are_named_at_the_bottom_and_in_the_menu() {
             // In the menu at every size, with its key alone too.
             letter(&mut app, ' ');
             let menu = screen(&mut app, width, height);
-            let line = menu.lines().find(|line| line.contains(" settings "));
+            let line = menu
+                .lines()
+                .find(|line| line.contains("of volee: who decides"));
             let line = line.unwrap_or_else(|| panic!("{width}x{height}\n{menu}"));
             assert!(line.contains(", settings"), "{line}");
+            // Those of the selected agent are the line under it.
+            let line = menu
+                .lines()
+                .find(|line| line.contains("of the selected agent"));
+            let line = line.unwrap_or_else(|| panic!("{width}x{height}\n{menu}"));
+            assert!(line.contains("S its settings"), "{line}");
             for end in ["␣ leader", "agents…", "quit", "esc close"] {
                 assert!(menu.contains(end), "{width}x{height} {end}\n{menu}");
             }
@@ -363,7 +368,7 @@ fn n_goes_to_each_that_waits_from_everywhere_and_back() {
         screen(&mut app, 200, 56);
         app.now += 5_000;
         let queue = app.queue();
-        assert!(queue.len() > 3, "{name}: {queue:?}");
+        assert!(queue.len() >= 3, "{name}: {queue:?}");
         let mut seen = Vec::new();
         for _ in &queue {
             letter(&mut app, 'n');
@@ -653,7 +658,8 @@ fn with_several_answers_the_last_line_says_how_many_and_which_one_comes_back() {
         assert!(line.contains("try-ratat"), "{size:?}: {line}");
         assert!(!line.contains("web-checkout"), "{size:?}: {line}");
         assert!(line.contains("u undo"), "{size:?}: {line}");
-        assert!(line.contains("W Worktrees"), "{size:?}: {line}");
+        assert!(line.contains("M Messages"), "{size:?}: {line}");
+        assert!(line.contains("R To review"), "{size:?}: {line}");
         letter(&mut app, 'u');
         app.close_drawer();
         app.note = None;
@@ -1055,10 +1061,7 @@ fn no_line_of_the_keys_is_cut() {
     let mut app = app();
     app.overlay = Some(Overlay::Help);
     let text = screen(&mut app, 80, 84);
-    for said in [
-        "its version, its release",
-        "free its builds, all; its setup",
-    ] {
+    for said in ["y: close once out", "free its builds, all; its setup"] {
         assert!(text.contains(said), "{said}\n{text}");
     }
     let at = |words: &str| text.find(words).unwrap();
@@ -1087,7 +1090,9 @@ fn an_opinion_comes_after_what_is_blocked_and_before_what_is_to_read() {
     let at = queue.iter().position(|line| app.agent(line).is_none());
     let (waits, to_read) = app.column();
     assert_eq!(at, Some(waits.len()), "{queue:?}");
-    assert_eq!(queue.len(), waits.len() + 1 + to_read.len());
+    // What is to read holds nobody up: `n` does not walk it, To review has it.
+    assert_eq!(queue.len(), waits.len() + 1);
+    assert_eq!(app.to_review().len(), to_read.len());
 
     // The one that asks goes before a tree where nobody wants the person.
     app.snapshot.decisions.clear();

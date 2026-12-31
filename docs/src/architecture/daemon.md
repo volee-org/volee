@@ -40,7 +40,13 @@ Each session is joined to two other sources
 
 A session outside a repository is never given a git command. For one inside,
 each reading runs one cheap `git status`; the full facts are read again when
-the branch, the commit, the index or the base moved, or after a minute.
+the branch, the commit, the index or the base moved, or after a minute. A
+reading the daemon makes by itself after a listing skips the folder that
+answered less than two seconds ago, while no listing shows its agent moving and
+git keeps nothing new of it, and for nine seconds where every agent of the
+folder rests, which is asked every ten seconds; a reading somebody asks for, and
+an act, skip none
+([ADR 0083](../adr/0083-an-act-reads-again-before-it-acts.md)).
 
 A listing that fails or changes shape keeps the previous agents and says why.
 A directory git cannot read gives an agent without git facts.
@@ -161,13 +167,17 @@ snapshot: a worker that ended its turn (its `Stop` settled, no background task
 left), failed, or waits on a question or a permission makes a report for the
 session above it, and a coordinator that rests after all its workers makes one
 for its lead. Reports wait in `child-reports.json` of the state directory, with
-the key of each event already said. The hook server hands every waiting report
+the key of each event already said: the daemon holds them in memory, reads the
+file again only when another program wrote it, and writes it whole, once a round
+at most. Fifty wait for one parent at most; what goes over is in the Journal and
+in that parent's next letter. The hook server hands every waiting report
 to the parent's next `UserPromptSubmit`, `PreToolUse` or `PostToolUse` (not
 `SessionStart`: Claude Code restarts a resting session when it updates, and
 nothing reads it then; nor the `PreToolUse` of a question, read only with its
 answer, which `PostToolUse` carries); a parent at rest is woken through the fix request's two paths
 (its socket, or `claude --bg --resume`), at most once a minute, and the
-delivery is confirmed by its transcript. Each step is a `report` line of the
+delivery is confirmed by its transcript. A report three wakes could not carry
+is kept for the next turn of its parent. Each step is a `report` line of the
 journal.
 
 ## Messages between agents
@@ -231,6 +241,13 @@ comments, reviews and their findings, risk overrides, the one-line description
 of each agent ([ADR 0033](../adr/0033-agent-description.md)), and caches (merged
 branches, pull requests). A newer volee upgrades it the first time it opens it,
 and an older one then refuses it ([going back](../guide/installation.md#going-back-to-an-older-version)). A database written by volee 0.18 is left untouched.
+
+The store asks SQLite for its stable planner: a statement keeps the plan it was
+prepared with, whatever is bound to it. Without it, a statement that reads
+through an index covering part of the rows (the hook events of one session) was
+parsed and planned again at each call. It is a setting of the connection:
+nothing in the file changes, and a test plans every statement of the store with
+and without it and fails when a plan differs.
 
 The hook token is in `hook-token` beside it, readable by you only, and the logs
 are in `logs/`.

@@ -1,0 +1,464 @@
+{
+ "before": "(0c88c93)",
+ "version": "(4352ab0)",
+ "scene": "tree",
+ "agents": {
+  "4": {
+   "rest daemon cpu": {
+    "unit": "ms/s",
+    "before": [1.84, 1.45],
+    "after": [1.25, 1.67]
+   },
+   "rest interface cpu": {
+    "unit": "ms/s",
+    "before": [0.0, 0.0],
+    "after": [0.0, 0.0]
+   },
+   "rest written": {
+    "unit": "B/s",
+    "before": [0.0, 0.0],
+    "after": [0.0, 0.0]
+   },
+   "rest listings": {
+    "unit": "/min",
+    "before": [7.5, 7.5],
+    "after": [7.5, 7.5]
+   },
+   "work listings": {
+    "unit": "/min",
+    "before": [88.84, 88.88],
+    "after": [88.85, 88.86]
+   },
+   "work daemon cpu": {
+    "unit": "ms/s",
+    "before": [12.25, 11.97],
+    "after": [9.86, 9.56]
+   },
+   "work daemon instructions": {
+    "unit": "M/s",
+    "before": [54.72, 54.81],
+    "after": [40.3, 40.07]
+   },
+   "work children cpu": {
+    "unit": "ms/s",
+    "before": [92.96, 88.69],
+    "after": [42.1, 37.12]
+   },
+   "work interface cpu": {
+    "unit": "ms/s",
+    "before": [11.8, 11.8],
+    "after": [11.8, 11.73]
+   },
+   "work interface instructions": {
+    "unit": "M/s",
+    "before": [140.18, 140.45],
+    "after": [139.44, 139.62]
+   },
+   "work written": {
+    "unit": "B/s",
+    "before": [7761.45, 7763.7],
+    "after": [7751.46, 7716.21]
+   },
+   "work drawings": {
+    "unit": "/s",
+    "before": [13.2, 13.33],
+    "after": [13.14, 13.33]
+   },
+   "hook median": {
+    "unit": "ms",
+    "before": [0.88, 0.87],
+    "after": [0.88, 0.85]
+   },
+   "hook slowest": {
+    "unit": "ms",
+    "before": [4.66, 2.87],
+    "after": [2.73, 2.92]
+   },
+   "to screen": {
+    "unit": "ms",
+    "before": [106.08, 106.02],
+    "after": [105.53, 104.98]
+   },
+   "ls": {
+    "unit": "ms",
+    "before": [9.32, 9.75],
+    "after": [9.21, 9.67]
+   },
+   "stored": {
+    "unit": "B",
+    "before": [13784.62, 13784.62],
+    "after": [14020.92, 14020.92]
+   },
+   "load hooks": {
+    "unit": "",
+    "before": [48, 48],
+    "after": [48, 48]
+   },
+   "load pictures": {
+    "unit": "",
+    "before": [1, 1],
+    "after": [1, 1]
+   },
+   "load bytes": {
+    "unit": "B",
+    "before": [10215.12, 10215.12],
+    "after": [10215.12, 10215.12]
+   },
+   "stored events": {
+    "unit": "",
+    "before": [52, 52],
+    "after": [52, 52]
+   },
+   "daemon memory peak": {
+    "unit": "MB",
+    "before": [13.24, 14.06],
+    "after": [14.63, 14.06]
+   },
+   "daemon memory start": {
+    "unit": "MB",
+    "before": [10.91, 10.5],
+    "after": [11.7, 12.14]
+   },
+   "daemon memory end": {
+    "unit": "MB",
+    "before": [10.4, 10.54],
+    "after": [11.39, 11.45]
+   },
+   "daemon memory slope": {
+    "unit": "MB/min",
+    "before": [-1.27, 0.3],
+    "after": [0.12, -0.67]
+   },
+   "interface memory peak": {
+    "unit": "MB",
+    "before": [17.01, 16.99],
+    "after": [17.14, 18.32]
+   },
+   "interface memory start": {
+    "unit": "MB",
+    "before": [15.68, 16.86],
+    "after": [15.93, 15.99]
+   },
+   "interface memory end": {
+    "unit": "MB",
+    "before": [14.75, 13.6],
+    "after": [16.01, 17.19]
+   },
+   "interface memory slope": {
+    "unit": "MB/min",
+    "before": [-5.8, -17.85],
+    "after": [-0.52, -0.11]
+   },
+   "work together cpu": {
+    "unit": "ms/s",
+    "before": [105.21, 100.66],
+    "after": [51.96, 46.68]
+   }
+  },
+  "16": {
+   "rest daemon cpu": {
+    "unit": "ms/s",
+    "before": [3.17, 4.72],
+    "after": [1.74, 2.12]
+   },
+   "rest interface cpu": {
+    "unit": "ms/s",
+    "before": [0.0, 0.0],
+    "after": [0.0, 0.0]
+   },
+   "rest written": {
+    "unit": "B/s",
+    "before": [0.0, 0.0],
+    "after": [0.0, 0.0]
+   },
+   "rest listings": {
+    "unit": "/min",
+    "before": [7.5, 15.0],
+    "after": [7.5, 7.5]
+   },
+   "work listings": {
+    "unit": "/min",
+    "before": [98.13, 98.08],
+    "after": [98.13, 98.12]
+   },
+   "work daemon cpu": {
+    "unit": "ms/s",
+    "before": [43.78, 43.11],
+    "after": [31.56, 30.94]
+   },
+   "work daemon instructions": {
+    "unit": "M/s",
+    "before": [275.06, 270.11],
+    "after": [169.19, 167.13]
+   },
+   "work children cpu": {
+    "unit": "ms/s",
+    "before": [296.72, 288.47],
+    "after": [114.74, 113.81]
+   },
+   "work interface cpu": {
+    "unit": "ms/s",
+    "before": [22.69, 21.92],
+    "after": [22.16, 22.42]
+   },
+   "work interface instructions": {
+    "unit": "M/s",
+    "before": [273.49, 264.78],
+    "after": [266.85, 268.99]
+   },
+   "work written": {
+    "unit": "B/s",
+    "before": [23283.45, 23262.73],
+    "after": [23244.67, 23236.04]
+   },
+   "work drawings": {
+    "unit": "/s",
+    "before": [15.69, 15.56],
+    "after": [15.26, 15.69]
+   },
+   "hook median": {
+    "unit": "ms",
+    "before": [0.84, 0.81],
+    "after": [0.82, 0.81]
+   },
+   "hook slowest": {
+    "unit": "ms",
+    "before": [2.64, 2.65],
+    "after": [2.34, 2.69]
+   },
+   "to screen": {
+    "unit": "ms",
+    "before": [77.25, 102.09],
+    "after": [107.43, 106.34]
+   },
+   "ls": {
+    "unit": "ms",
+    "before": [9.77, 9.81],
+    "after": [9.75, 10.25]
+   },
+   "stored": {
+    "unit": "B",
+    "before": [11785.31, 11803.93],
+    "after": [11841.16, 11841.16]
+   },
+   "load hooks": {
+    "unit": "",
+    "before": [204, 204],
+    "after": [204, 204]
+   },
+   "load pictures": {
+    "unit": "",
+    "before": [6, 6],
+    "after": [6, 6]
+   },
+   "load bytes": {
+    "unit": "B",
+    "before": [11135.0, 11135.0],
+    "after": [11135.0, 11135.0]
+   },
+   "stored events": {
+    "unit": "",
+    "before": [220, 220],
+    "after": [220, 220]
+   },
+   "daemon memory peak": {
+    "unit": "MB",
+    "before": [19.32, 19.91],
+    "after": [20.79, 19.76]
+   },
+   "daemon memory start": {
+    "unit": "MB",
+    "before": [12.29, 12.22],
+    "after": [12.35, 13.06]
+   },
+   "daemon memory end": {
+    "unit": "MB",
+    "before": [17.83, 18.7],
+    "after": [19.26, 17.88]
+   },
+   "daemon memory slope": {
+    "unit": "MB/min",
+    "before": [34.72, 39.37],
+    "after": [38.41, 30.91]
+   },
+   "interface memory peak": {
+    "unit": "MB",
+    "before": [18.86, 16.3],
+    "after": [16.76, 16.81]
+   },
+   "interface memory start": {
+    "unit": "MB",
+    "before": [16.29, 16.27],
+    "after": [16.43, 16.5]
+   },
+   "interface memory end": {
+    "unit": "MB",
+    "before": [15.42, 13.21],
+    "after": [13.18, 13.4]
+   },
+   "interface memory slope": {
+    "unit": "MB/min",
+    "before": [-17.53, 3.45],
+    "after": [-17.49, -26.23]
+   },
+   "work together cpu": {
+    "unit": "ms/s",
+    "before": [340.5, 331.58],
+    "after": [146.3, 144.75]
+   }
+  },
+  "40": {
+   "rest daemon cpu": {
+    "unit": "ms/s",
+    "before": [26.32, 26.34],
+    "after": [4.09, 7.47]
+   },
+   "rest interface cpu": {
+    "unit": "ms/s",
+    "before": [0.0, 0.0],
+    "after": [0.0, 0.0]
+   },
+   "rest written": {
+    "unit": "B/s",
+    "before": [0.0, 0.0],
+    "after": [0.0, 0.0]
+   },
+   "rest listings": {
+    "unit": "/min",
+    "before": [15.0, 7.5],
+    "after": [7.5, 15.0]
+   },
+   "work listings": {
+    "unit": "/min",
+    "before": [99.74, 99.79],
+    "after": [99.76, 99.75]
+   },
+   "work daemon cpu": {
+    "unit": "ms/s",
+    "before": [91.54, 94.62],
+    "after": [69.86, 70.82]
+   },
+   "work daemon instructions": {
+    "unit": "M/s",
+    "before": [716.57, 732.7],
+    "after": [440.39, 444.32]
+   },
+   "work children cpu": {
+    "unit": "ms/s",
+    "before": [420.04, 444.07],
+    "after": [246.8, 245.86]
+   },
+   "work interface cpu": {
+    "unit": "ms/s",
+    "before": [37.05, 37.8],
+    "after": [37.29, 38.98]
+   },
+   "work interface instructions": {
+    "unit": "M/s",
+    "before": [460.18, 465.44],
+    "after": [455.3, 474.24]
+   },
+   "work written": {
+    "unit": "B/s",
+    "before": [37503.07, 37491.07],
+    "after": [37524.9, 37457.5]
+   },
+   "work drawings": {
+    "unit": "/s",
+    "before": [17.51, 17.76],
+    "after": [17.04, 17.58]
+   },
+   "hook median": {
+    "unit": "ms",
+    "before": [0.79, 0.8],
+    "after": [0.78, 0.79]
+   },
+   "hook slowest": {
+    "unit": "ms",
+    "before": [2.21, 2.58],
+    "after": [2.34, 2.35]
+   },
+   "to screen": {
+    "unit": "ms",
+    "before": [75.65, 62.65],
+    "after": [55.73, 61.14]
+   },
+   "ls": {
+    "unit": "ms",
+    "before": [11.09, 14.26],
+    "after": [10.69, 10.81]
+   },
+   "stored": {
+    "unit": "B",
+    "before": [8814.97, 8814.97],
+    "after": [8853.9, 8838.33]
+   },
+   "load hooks": {
+    "unit": "",
+    "before": [486, 486],
+    "after": [486, 486]
+   },
+   "load pictures": {
+    "unit": "",
+    "before": [12, 12],
+    "after": [12, 12]
+   },
+   "load bytes": {
+    "unit": "B",
+    "before": [8513.62, 8513.62],
+    "after": [8513.62, 8513.62]
+   },
+   "stored events": {
+    "unit": "",
+    "before": [526, 526],
+    "after": [526, 526]
+   },
+   "daemon memory peak": {
+    "unit": "MB",
+    "before": [22.48, 22.64],
+    "after": [21.43, 22.38]
+   },
+   "daemon memory start": {
+    "unit": "MB",
+    "before": [13.73, 13.29],
+    "after": [15.01, 14.62]
+   },
+   "daemon memory end": {
+    "unit": "MB",
+    "before": [19.83, 19.62],
+    "after": [20.54, 21.41]
+   },
+   "daemon memory slope": {
+    "unit": "MB/min",
+    "before": [38.79, 37.29],
+    "after": [33.33, 32.69]
+   },
+   "interface memory peak": {
+    "unit": "MB",
+    "before": [18.33, 20.46],
+    "after": [19.53, 21.27]
+   },
+   "interface memory start": {
+    "unit": "MB",
+    "before": [17.25, 17.22],
+    "after": [19.14, 20.55]
+   },
+   "interface memory end": {
+    "unit": "MB",
+    "before": [15.36, 18.38],
+    "after": [17.47, 17.52]
+   },
+   "interface memory slope": {
+    "unit": "MB/min",
+    "before": [-12.19, -11.49],
+    "after": [-9.88, -18.6]
+   },
+   "work together cpu": {
+    "unit": "ms/s",
+    "before": [511.57, 538.68],
+    "after": [316.65, 316.69]
+   }
+  }
+ },
+ "worse": {}
+}

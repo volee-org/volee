@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/shell_tests.rs
 expression: shown
 ---
- VOLEE   ◉ 3 wait for you  try-ratatui 52 min   api-orders 12 min   web-checkout 3 min                                                                           ✓ 1 finished   2 at work · 2 missions
+ VOLEE   ◉ 3 wait for you  try-ratatui 52 min   api-orders 12 min   web-checkout 3 min                                                                          ✓ 1 to review   2 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 2  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                                  ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 2 workers wait ═╗                                                  ┃
@@ -10,8 +10,8 @@ expression: shown
 │                                │┃                                                  ║ shop                                                         ║                                                  ┃
 │ ▾ MISSIONS ─────────────────── │┃                                                  ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                                  ┃
 │   ▣ auth-refactor            ● │┃                                                  ║ Opus 5.5                                                     ║                                                  ┃
-│   ▣ checkout        ╔═ Messages ═ J Journal ═ W Worktrees ═ H History ═════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
-│                     ║  ▌ For you  3 to answer · 1 finished     Between agents                                                                              tab the other part  ║                     ┃
+│   ▣ checkout        ╔═ Messages ═ R To review ═ J Journal ═ W Worktrees ═ H History ═══════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
+│                     ║  ▌ For you  3 to answer · R 1 to review     Between agents                                                                           tab the other part  ║                     ┃
 │ ▾ ON THEIR OWN ─────║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                     ┃
 │   ● nightly-deps    ║   TO ANSWER · 3                               │    O>     api-orders · worker of checkout                                                                ║                     ┃
 │   ◉ try-ratatui     ║     O>   ◉ try-ratatui                12 min  │    AO     ◉ asks you a permission · 12 min                                                               ║                     ┃
@@ -23,9 +23,9 @@ expression: shown
 │                     ║     O>   ◉ web-checkout               12 min  │                                                                                                          ║                   ┃ ┃
 │                     ║     WC   Bash: pytest tests/orders -q         │ Run the order tests                                                                                      ║rs API behind the… ┃ ┃
 │                     ║                                               │                                                                                                          ║                   ┃ ┃
-│                     ║   FINISHED · 1 · nobody waits for an answer   │    1 Allow, this time only                                                                               ║%                  ┃ ┃
-│                     ║     ^>   ✓ docs-api                   26 min  │                                                                                                          ║                   ┃ ┃
-│                     ║     DA   1 commit is not in main              │    2 Deny                                                                                                ║wer · ↵ open ━━━━━━┛ ┃
+│                     ║                                               │    1 Allow, this time only                                                                               ║%                  ┃ ┃
+│                     ║                                               │                                                                                                          ║                   ┃ ┃
+│                     ║                                               │    2 Deny                                                                                                ║wer · ↵ open ━━━━━━┛ ┃
 │                     ║                                               │                                                                                                          ║              2 min  ┃
 │                     ║                                               │    3 Answer it in its own terminal                                                                       ║ld            4 min  ┃
 │                     ║                                               │      Its terminal asks it already. volee sends nothing, and holds it no more.                            ║workspace     5 min  ┃
@@ -57,4 +57,4 @@ expression: shown
 │ ◎ watch the build              │┃                                                                                                                                                                    ┃
 │ ▫ gate.sh                      │┃                                                                                                                                                                    ┃
 ╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
- MESSAGES   esc back to the tree  │ J Journal  W Worktrees  H History  │ ? keys
+ MESSAGES   esc back to the tree  │ R To review 1  J Journal  W Worktrees  H History  │ ? keys

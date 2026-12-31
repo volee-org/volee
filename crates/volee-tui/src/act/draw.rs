@@ -69,7 +69,7 @@ pub(crate) fn blank(lines: &mut Vec<Line>) {
 
 /// The colour of what volee says of a proof: green only for what the check
 /// passed on, red for a check that failed, and a doubt is never green.
-fn proof_color(key: &str) -> theme::Role {
+pub(crate) fn proof_color(key: &str) -> theme::Role {
     match key {
         "tested" => theme::GREEN,
         "failed" => theme::RED,
@@ -810,7 +810,7 @@ pub(crate) fn view(app: &mut App, buffer: &mut Buffer, area: Rect) {
 pub(crate) fn drawer(app: &mut App, buffer: &mut Buffer, area: Rect, drawer: Drawer) {
     let width = crate::drawer::place(area).width.saturating_sub(6);
     let keys = match drawer {
-        Drawer::Messages => app.message_keys(width).unwrap_or_default(),
+        Drawer::Messages | Drawer::ToReview => app.message_keys(width).unwrap_or_default(),
         Drawer::Journal => app.journal_keys(),
         Drawer::Worktrees => app.tree_keys(),
         Drawer::History => app.history_keys(),
@@ -819,7 +819,7 @@ pub(crate) fn drawer(app: &mut App, buffer: &mut Buffer, area: Rect, drawer: Dra
     let room = crate::drawer::frame(buffer, area, drawer, &keys, &mut presses);
     app.presses = presses;
     match drawer {
-        Drawer::Messages => crate::messages::for_you::draw(app, buffer, room),
+        Drawer::Messages | Drawer::ToReview => crate::messages::for_you::draw(app, buffer, room),
         Drawer::Journal => super::journal::view(app, buffer, room),
         Drawer::Worktrees => super::trees::view(app, buffer, room),
         Drawer::History => super::history::view(app, buffer, room),
@@ -831,8 +831,9 @@ pub(crate) fn drawer(app: &mut App, buffer: &mut Buffer, area: Rect, drawer: Dra
 fn work_keys(mut keys: Vec<&str>, width: usize) -> String {
     let end = "esc close";
     while !keys.is_empty() && keys.join("  ").chars().count() + 2 + end.len() > width {
-        // Edit and risk go first, then the review.
-        let drop = ["R risk", "e/E edit", "r review"]
+        // What the card names only when it has room goes first, then edit
+        // and risk, then the review.
+        let drop = ["x not waiting", "w write", "K risk", "e/E edit", "r review"]
             .into_iter()
             .find_map(|k| keys.iter().position(|x| *x == k));
         match drop {
@@ -1006,8 +1007,10 @@ fn work(app: &mut App, buffer: &mut Buffer, area: Rect, session: &str) {
                 ("f fix", Do::Fix),
                 ("m merge", Do::Merge),
                 ("e/E edit", Do::Edit),
-                ("R risk", Do::Risk),
+                ("K risk", Do::Risk),
                 ("↵ view", Do::View),
+                ("w write", Do::Write),
+                ("x not waiting", Do::NotWaiting),
             ]);
             work_keys(keys, width)
         },
@@ -1107,7 +1110,7 @@ mod key_tests {
     use super::work_keys;
 
     const ALL: [&str; 7] = [
-        "d diff", "r review", "f fix", "m merge", "e/E edit", "R risk", "↵ view",
+        "d diff", "r review", "f fix", "m merge", "e/E edit", "K risk", "↵ view",
     ];
 
     #[test]

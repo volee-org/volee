@@ -79,7 +79,8 @@ pub(crate) struct Facts {
     /// A change of its settings waits for a yes.
     pub(crate) change_waits: bool,
 
-    /// Whether a terminal shows it; `None` when the system does not say.
+    /// Whether a terminal shows it; `None` when the system does not say, or was
+    /// not asked: [`needs_shown`] says when it is.
     pub(crate) shown: Option<bool>,
     /// volee's own view of it is open.
     pub(crate) view_open: bool,
@@ -289,6 +290,25 @@ pub(crate) fn late_and_warm(facts: &Facts, values: &Values) -> bool {
     is_warm(facts) && facts.now >= from && facts.now < cold_at - values.note_before_cold_ms
 }
 
+/// What [`refusal`] says while nobody read whether a terminal shows the lead.
+const SHOWN: &str = "whether a terminal shows it";
+
+/// Whether [`Facts::shown`] is the one thing left to read: the lead is heavy, or
+/// would be once its cache is cold, and every condition before that one holds.
+/// Telling it lists every program of the machine. Measured in 0.32.0: read at each
+/// look, it was a `ps` of the whole machine twice a second while agents work, for a
+/// lead that nothing would replace.
+pub(crate) fn needs_shown(facts: &Facts, values: &Values, quiet_ms: i64) -> bool {
+    let Some(size) = facts.tokens else {
+        return false;
+    };
+    let ratio = Ratio::of(facts.model.as_deref());
+    let from = values.heavy_from(ratio, facts.window, CacheState::Cold);
+    size >= from
+        && facts.shown.is_none()
+        && refusal(facts, quiet_ms) == Some(Refusal::Unread(SHOWN))
+}
+
 /// The first condition of a heavy lead that does not hold.
 pub(crate) fn refusal(facts: &Facts, quiet_ms: i64) -> Option<Refusal> {
     if !facts.ours {
@@ -330,7 +350,7 @@ pub(crate) fn refusal(facts: &Facts, quiet_ms: i64) -> Option<Refusal> {
     }
     // 5. The person is not writing to it.
     let Some(shown) = facts.shown else {
-        return Some(Refusal::Unread("whether a terminal shows it"));
+        return Some(Refusal::Unread(SHOWN));
     };
     let Some(draft) = facts.draft else {
         return Some(Refusal::Unread("whether you keep a draft for it"));
@@ -530,6 +550,42 @@ mod tests {
         assert_eq!(shown, Refusal::Unread("whether a terminal shows it"));
         let draft = refused(|f| f.draft = None);
         assert_eq!(draft, Refusal::Unread("whether you keep a draft for it"));
+    }
+
+    /// Whether a terminal shows a lead is read from the list of every program:
+    /// only once nothing else holds a heavy lead back.
+    #[test]
+    fn a_terminal_is_looked_for_only_when_nothing_else_holds_a_heavy_lead_back() {
+        let values = Values::default();
+        let needs = |change: fn(&mut Facts)| {
+            let mut facts = Facts {
+                shown: None,
+                ..ready()
+            };
+            change(&mut facts);
+            needs_shown(&facts, &values, HOUR)
+        };
+        assert!(needs(|_| {}));
+        // Heavy only once its cache is cold: its notes may be asked for, so it is read.
+        assert!(needs(|f| {
+            f.tokens = Some(160_000);
+            f.cache = Some(CacheState::Warm);
+        }));
+        for held in [
+            (|f: &mut Facts| f.tokens = None) as fn(&mut Facts),
+            |f| f.tokens = Some(40_000),
+            |f| f.ours = false,
+            |f| f.background = false,
+            |f| f.rest = Rest::Works,
+            |f| f.rest = Rest::Asks,
+            |f| f.programs = Some(vec!["server".to_owned()]),
+            |f| f.asked_by = Some("api".to_owned()),
+            |f| f.change_waits = true,
+            // Read already.
+            |f| f.shown = Some(false),
+        ] {
+            assert!(!needs(held));
+        }
     }
 
     #[test]

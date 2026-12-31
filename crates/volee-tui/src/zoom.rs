@@ -265,7 +265,12 @@ impl App {
 
     fn on_the_tree(&self) -> Result<(), String> {
         if !self.uncovered(Shape::Tree) {
-            return Err("The zoom is in the tree: v goes there.".to_owned());
+            let words = if self.drawer().is_some() {
+                "The zoom is in the tree: esc, then v goes there."
+            } else {
+                "The zoom is in the tree: v goes there."
+            };
+            return Err(words.to_owned());
         }
         if crate::act::draw::takes_view(self) {
             return Err("esc goes back to the tree first.".to_owned());
@@ -379,6 +384,8 @@ impl App {
         if self.drawer().is_some() {
             return;
         }
+        // Before the zoom: the tab of the selection is the one shown.
+        self.settle_tab();
         while let Some(on) = self.zoom.on.last() {
             let there = self.agent(on).is_some_and(|a| self.stands(a));
             if there

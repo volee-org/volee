@@ -13,13 +13,13 @@ expression: shown
 │   ▣ login-times        ○ │┃  └─────────────────────────────┘      ┊                              ┃
 │▸  ▣ search-cart        ○ │┃                                       ┊                              ┃
 │                          │┃                                       ┊ ╭─ box ─────── ◌ to close ─╮ ┃
-│                          │┃                                       •┈│ shop-web                 │ ┃
-│                          │┃                                       ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%         │ ┃
-│                          │┃                                       ┊ │ Opus 5.5                 │ ┃
-╰─ ? keys ─────────────────╯┃                                       ┊ ╰──────────────────────────╯ ┃
-╭─ search-cart ────────────╮┃                                       ┊                              ┃
-│ ○ to close               │┃                                       ┊                              ┃
-│ repo     shop-api        │┃                                       ┊                              ┃
+│    ╔═ not now ══════════════════════════════════════════════════════════════════════════════╗  │ ┃
+│    ║                                                                                        ║  │ ┃
+│    ║  No list here. M Messages, R To review, J Journal, W Worktrees, H History.             ║  │ ┃
+╰─ ? ║                                                                                        ║──╯ ┃
+╭─ se║  esc close                                                                             ║    ┃
+│ ○ t║                                                                                        ║    ┃
+│ rep╚════════════════════════════════════════════════════════════════════════════════════════╝    ┃
 │ mission  search-cart     │┃                                       ┊ ╭─ index ───── ◌ to close ─╮ ┃
 │ role     mission         │┃                                       •┈│ ctx ▰▰▰▱▱▱▱▱ 38%         │ ┃
 │ started  by lead         │┃                                         │ Opus 5.5                 │ ┃
@@ -31,4 +31,4 @@ expression: shown
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 ╰──────────────────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   No list here. M Messages, J Journal, W Worktrees, H History.
+ SEE   esc close

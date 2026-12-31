@@ -28,6 +28,7 @@ update is not checked.
 """
 import json
 import os
+import re
 import subprocess
 import time
 
@@ -52,6 +53,56 @@ def rows(j):
         return json.loads(j.volee("ls", "--json").stdout or "[]")
     except json.JSONDecodeError:
         return []
+
+
+# What the person answers to an agent that asks them what to do with a report of volee.
+ANSWER = "Nothing for now: end your turn."
+OWN_WORDS = "Type something else"
+
+
+def asked(screen):
+    """The question Claude Code shows on `screen`: its first line, and the lines of its choices,
+    or None. The line that says what the keys do there is among the last ones."""
+    lines = [line.strip() for line in screen.splitlines()]
+    if not any("enter to select" in line and "esc to cancel" in line for line in lines[-6:]):
+        return None
+    title = max([at for at, line in enumerate(lines) if line.startswith("Ask ·")], default=0)
+    first = next((line.lstrip("│ ").strip() for line in lines[title:] if line.startswith("│ ")), "")
+    return first, [line for line in lines[title:] if re.match(r"(❯ +)?\d+\. ", line)]
+
+
+def answers_its_question(j, agent, row):
+    """An agent may ask the person what to do with a report instead of ending its turn: volee
+    tells it to ask with the question tool, and shows it waiting. The person answers in the
+    terminal of the agent, in their own words, which the last choice of every question of Claude
+    Code takes: the agent ends its turn, as after any answer. Said in the output with the first
+    line of the question; nothing is pressed where no question is on the screen, and a question
+    is answered twice at most for one agent."""
+    pane = agent.pane
+    waits = row.get("state") if isinstance(row.get("state"), dict) else {}
+    question = asked(pane.screen()) if (waits.get("request") or {}).get("kind") == "question" else None
+    j.answered = getattr(j, "answered", {})
+    if not question or j.answered.get(agent.name, 0) >= 2 or not any(
+            OWN_WORDS in choice for choice in question[1]):
+        return False
+    j.answered[agent.name] = j.answered.get(agent.name, 0) + 1
+    j.say("{} asks the person: {}".format(agent.name, question[0][:160]))
+    on_it = lambda: any(choice.startswith("❯") and OWN_WORDS in choice
+                        for choice in (asked(pane.screen()) or ("", []))[1])
+    for _ in question[1]:
+        if on_it():
+            break
+        pane.keys("Down")
+    typed = lambda: ANSWER in pane.screen()
+    pane.type(ANSWER, pause=1)
+    if not j.wait(typed, 3, 1):
+        pane.keys("Enter")  # The choice opens the field before it takes the words.
+        pane.type(ANSWER, pause=1)
+    j.say("the person answers it in their own words{}: {}".format(
+        "" if typed() else ", which the screen does not show", ANSWER))
+    pane.keys("Enter")
+    j.wait(lambda: asked(pane.screen()) is None, 10, 1)
+    return True
 
 
 def fresh(j, source):
@@ -170,9 +221,14 @@ def run(j):
     places = {agent.name: row(agent).get("place") for agent in (lead, boss, worker)}
 
     def rests(agent):
-        """It rests, and goes on resting: a report on its way wakes it a few seconds later."""
+        """It rests, and goes on resting: a report on its way wakes it a few seconds later. One
+        that asks the person what to do with such a report is answered as the person would."""
+        def calm():
+            answers_its_question(j, agent, row(agent))
+            return state(row(agent)) in REST
+
         def quiet():
-            return j.wait(lambda: state(row(agent)) in REST, 180, 2) and not j.wait(
+            return j.wait(calm, 180, 2) and not j.wait(
                 lambda: state(row(agent)) not in REST, 12, 1)
         j.require(agent.name + " rests", j.wait(quiet, 240, 1), row(agent))
 

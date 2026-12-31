@@ -275,10 +275,9 @@ impl App {
             }
             (KeyCode::Tab, _) => {
                 self.overlay = None;
-                if self.live.is_some() || self.acted_on().is_some() {
-                    return self.open_agent_settings();
-                }
-                self.open_settings();
+                // Where 0.32 had the settings of the agent.
+                let moved = self.settings_moved();
+                self.open_settings_saying(moved);
                 return None;
             }
             (KeyCode::Up | KeyCode::Char('k'), _) => window.at = (window.at + count - 1) % count,

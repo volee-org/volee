@@ -21,6 +21,7 @@ use volee_proto::ui::UiAgent;
 use super::draw::{frame, paragraph};
 use crate::act::Call;
 use crate::app::{App, Effect, Overlay};
+use crate::can::Do;
 use crate::draw::{color, put, windows};
 use crate::live::LiveView;
 use crate::theme::{self, bold, fg};
@@ -35,6 +36,15 @@ const ANSWERS: [Answers; 3] = [Answers::General, Answers::Yes, Answers::No];
 const TODAY: u16 = 24;
 const THEN: u16 = 45;
 
+/// What the line `name` of the window names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Names {
+    /// The mission the agent coordinates.
+    Mission(String),
+    /// The agent itself, a lead.
+    Lead,
+}
+
 /// The settings of one agent on screen.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Window {
@@ -46,6 +56,8 @@ pub struct Window {
     read: Option<Result<Tuning, String>>,
     /// The line the arrows are on.
     at: usize,
+    /// The arrows are on the line of the name, above the settings.
+    on_name: bool,
     /// What is chosen on each line, by its place among the choices; `None`
     /// leaves it as it is.
     chosen: [Option<usize>; 4],
@@ -121,6 +133,28 @@ impl Window {
         self.chosen[at].filter(|chosen| Some(*chosen) != today(setting))
     }
 
+    /// The same window on its settings, when the arrows were on the name of a
+    /// mission that was closed since.
+    fn off_a_name_that_is_gone(&self, named: bool) -> Option<Self> {
+        (self.on_name && !named).then(|| Self {
+            on_name: false,
+            ..self.clone()
+        })
+    }
+
+    /// The line under, or the one above: the name first, when the window has that
+    /// line, and around at the ends.
+    fn walk(&mut self, down: bool, named: bool) {
+        let first = usize::from(named);
+        let count = Field::ALL.len() + first;
+        let at = if self.on_name { 0 } else { self.at + first };
+        let to = if down { at + 1 } else { at + count - 1 } % count;
+        self.on_name = named && to == 0;
+        if !self.on_name {
+            self.at = to - first;
+        }
+    }
+
     /// The next choice of the line, or the one before.
     fn step(&mut self, forward: bool) {
         let field = self.field();
@@ -165,6 +199,45 @@ impl Window {
 }
 
 impl App {
+    /// `S`: the settings of the selected agent, or why not.
+    pub(crate) fn tune_key(&mut self) -> Option<Effect> {
+        match self.can_press(Do::Tune) {
+            Ok(()) => self.open_agent_settings(),
+            Err(why) => {
+                self.say(why);
+                None
+            }
+        }
+    }
+
+    /// Where the settings of an agent went, for who looks for them behind `tab`
+    /// as in 0.32: said in 0.33 only.
+    pub(crate) fn settings_moved(&self) -> Option<String> {
+        let front = self.live.as_ref().map(LiveView::agent_session);
+        let agent = front.map_or_else(|| self.acted_on(), |id| self.agent(id))?;
+        let key = crate::gestures::TUNE.label();
+        // The name last: a narrow window cuts it, never the key.
+        Some(format!(
+            "The settings of an agent moved: esc, then {key} opens those of {}.",
+            display_name(agent)
+        ))
+    }
+
+    /// What the line `name` of the window of `session` names, and what it is
+    /// called now: a lead itself, or the mission a coordinator has, while it is
+    /// open. Nobody else has that line.
+    fn named_from(&self, session: &str) -> Option<(Names, String)> {
+        use volee_proto::ui::Place;
+        let agent = self.agent(session)?;
+        if agent.place == Place::Lead {
+            return Some((Names::Lead, Self::name(agent)));
+        }
+        let mission = agent.mission.as_deref()?;
+        let open = agent.place == Place::Mission && self.card(mission).is_some();
+        let called = || self.mission_called(mission).to_owned();
+        open.then(|| (Names::Mission(mission.to_owned()), called()))
+    }
+
     /// The settings of the agent in front in its conversation, else of the one
     /// selected.
     pub(crate) fn open_agent_settings(&mut self) -> Option<Effect> {
@@ -194,18 +267,16 @@ impl App {
         code: KeyCode,
     ) -> Option<Effect> {
         window.said = None;
-        let count = Field::ALL.len();
+        let named = self.named_from(&window.session).map(|(names, _)| names);
+        // The mission was closed, or the agent is no coordinator any more.
+        window.on_name &= named.is_some();
         let change = self.agent(&window.session).and_then(|a| a.change.clone());
         let open = change.as_ref().filter(|change| change.progress.open());
         let mut effect = None;
         match code {
-            KeyCode::Esc | KeyCode::Char(',' | 'q') => {
+            // The key that opened it closes it.
+            KeyCode::Esc | KeyCode::Char('S' | 'q') => {
                 self.overlay = None;
-                return None;
-            }
-            KeyCode::Tab => {
-                self.overlay = None;
-                self.open_settings();
                 return None;
             }
             _ if window.asking => {}
@@ -224,8 +295,22 @@ impl App {
             }
             // One change at a time.
             _ if open.is_some() => {}
-            KeyCode::Up | KeyCode::Char('k') => window.at = (window.at + count - 1) % count,
-            KeyCode::Down | KeyCode::Char('j') => window.at = (window.at + 1) % count,
+            KeyCode::Up | KeyCode::Char('k') => window.walk(false, named.is_some()),
+            KeyCode::Down | KeyCode::Char('j') => window.walk(true, named.is_some()),
+            // The field of `space a n`, which says what a name may be.
+            KeyCode::Enter if window.on_name => {
+                if let Some(names) = named {
+                    self.overlay = None;
+                    match names {
+                        Names::Mission(mission) => self.ask_name(&mission),
+                        Names::Lead => self.ask_lead_name(&window.session),
+                    }
+                    return None;
+                }
+            }
+            KeyCode::Left | KeyCode::Right | KeyCode::Char('h' | 'l' | ' ') if window.on_name => {
+                window.said = Some((false, "↵ gives it another name.".to_owned()));
+            }
             KeyCode::Left | KeyCode::Char('h') => window.step(false),
             KeyCode::Right | KeyCode::Char('l' | ' ') => window.step(true),
             KeyCode::Char('r') => window.chosen = [None; 4],
@@ -351,13 +436,10 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
     };
     let wide = area.width >= 110;
     let size = if wide { (104, 26) } else { (78, 22) };
+    // A window of its own: its title is the agent.
+    let title = format!("{called} · settings");
     let called = format!("settings of {called}");
-    let practice = (app.snapshot.practice.known).then_some(super::practice::TAB);
-    let tabs: Vec<&str> = (["settings of volee"].into_iter())
-        .chain(practice)
-        .chain([called.as_str()])
-        .collect();
-    let whole = frame(buffer, area, size, &tabs, tabs.len() - 1);
+    let whole = frame(buffer, area, size, &[title.as_str()], 0);
     if whole.width < 24 || whole.height < 8 {
         return;
     }
@@ -372,7 +454,12 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
         buffer,
     };
     let foot = Rect::new(whole.x + 1, whole.y + 1, whole.width - 2, whole.height - 2);
-    let close = "tab volee   esc close";
+    let close = "esc close";
+    let named = app.named_from(&window.session);
+    let lead = matches!(named, Some((Names::Lead, _)));
+    let named = named.map(|(_, called)| called);
+    let settled = window.off_a_name_that_is_gone(named.is_some());
+    let window = settled.as_ref().unwrap_or(window);
     let tuning = match &window.read {
         Some(Ok(tuning)) => tuning,
         Some(Err(why)) => {
@@ -399,13 +486,21 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
     }
     let change = agent.and_then(|agent| agent.change.as_ref());
     let open = change.filter(|change| change.progress.open());
-    lines(&mut text, window, (tuning, agent), open.is_none());
+    let chooses = (open.is_none(), named.as_deref());
+    lines(&mut text, window, (tuning, agent), chooses);
     if open.is_none() {
         let field = window.field();
         let at = window.chosen[window.at];
         let at = at.or_else(|| tuning.setting(field).and_then(today));
         let word = at.map_or("", |at| choices(field)[at]);
-        let hint = format!("{}: {}", name(field), hint(field, word));
+        let hint = if window.on_name && lead {
+            "name: what you and the commands call it. The old one still finds it.".to_owned()
+        } else if window.on_name {
+            "name: what you and the commands call its mission. Its branch keeps the old one."
+                .to_owned()
+        } else {
+            format!("{}: {}", name(field), hint(field, word))
+        };
         text.say(("", Style::new()), &hint, fg(theme::DIM));
         text.down(1);
     }
@@ -431,6 +526,7 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
         Some(Progress::Waiting { .. }) => "x cancel the change   ",
         Some(_) if open.is_some_and(Change::is_lost) => "x it is gone, let it go   ",
         Some(_) => "",
+        None if window.on_name => "↑↓ line   ↵ another name   ",
         None if wanted.fields().is_empty() => "↑↓ line   ←→ choose   ",
         None => "↑↓ line   ←→ choose   ↵ apply   r put back   ",
     };
@@ -473,23 +569,53 @@ fn header(text: &mut Text<'_>, app: &App, agent: &UiAgent) {
     text.down(2);
 }
 
-/// The four settings: today, and what is chosen.
+/// The line of the name of its mission, above the settings: `↵` opens its field.
+fn name_line(text: &mut Text<'_>, here: bool, called: &str) {
+    let Rect { x, y, width, .. } = text.room;
+    let style = if here {
+        bold(theme::LAVENDER)
+    } else {
+        fg(theme::TEXT)
+    };
+    if here {
+        put(text.buffer, x, y, 1, "▸", bold(theme::LAVENDER));
+    }
+    put(text.buffer, x + 2, y, TODAY - 3, "name", style);
+    put(
+        text.buffer,
+        x + TODAY,
+        y,
+        THEN - TODAY - 2,
+        called,
+        fg(theme::DIM),
+    );
+    let key = if here { style } else { fg(theme::FAINT) };
+    let room = width.saturating_sub(THEN);
+    put(text.buffer, x + THEN, y, room, "↵ another name", key);
+    text.down(1);
+}
+
+/// The name of its mission, on a coordinator, then the four settings: today, and
+/// what is chosen.
 fn lines(
     text: &mut Text<'_>,
     window: &Window,
     (tuning, agent): (&Tuning, Option<&UiAgent>),
-    chooses: bool,
+    (chooses, named): (bool, Option<&str>),
 ) {
     let Rect { x, y, width, .. } = text.room;
     put(text.buffer, x + TODAY, y, 16, "today", fg(theme::FAINT));
     let title = if chooses { "to apply" } else { "asked" };
     put(text.buffer, x + THEN, y, 16, title, fg(theme::FAINT));
     text.down(1);
+    if let Some(called) = named {
+        name_line(text, chooses && window.on_name, called);
+    }
     for (at, field) in Field::ALL.into_iter().enumerate() {
         let Some(setting) = tuning.setting(field) else {
             continue;
         };
-        let here = chooses && at == window.at;
+        let here = chooses && at == window.at && !window.on_name;
         let y = text.room.y;
         let free = setting.fixed.is_none();
         let style = match (free, here) {

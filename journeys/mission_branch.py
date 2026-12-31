@@ -233,6 +233,7 @@ def run(j):
         ui.screen()[:3000])
     ui.keys("Escape", "Escape")
     time.sleep(1)
+    C.back(ui)  # The work was opened in To review: the tree is under it.
     # A worker's report may have woken the coordinator: a mission at work is not closed.
     j.require("the mission rests", j.wait(lambda: all(
         state(row) in REST for name, row in listed(j).items() if name in met), 240, 2), listed(j))

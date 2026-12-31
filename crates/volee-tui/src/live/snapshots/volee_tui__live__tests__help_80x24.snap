@@ -12,7 +12,8 @@ expression: "screen(&mut app, width, height)"
 │line║    d            the diff of its work                               ║────│
 │line║    O            what it launched, and what it writes               ║────│
 │line║    x            it does not wait for you: sets a guess aside       ║────│
-│line║    ,            its settings: model, effort, permissions           ║────│
+│line║    S            its settings: model, effort, permissions           ║────│
+│line║    ,            the settings of volee                              ║────│
 │line║    ] [          the next agent, the one before                     ║────│
 │line║    f            the whole screen, or a window: it is remembered    ║────│
 │line║    q  esc       close: the agent goes on                           ║────│
@@ -21,8 +22,7 @@ expression: "screen(&mut app, width, height)"
 │line║    esc          no way out: the agent's, it interrupts its turn    ║────│
 │line║    ctrl+c       the agent's too, as in its own terminal            ║────│
 │line║  IN BOTH                                                           ║────│
-│line║    wheel        move in what it wrote before                       ║────│
-│line║    mouse        drag: copy a text   ctrl+click: open an address    ║────│
+│line║    f2           what waits for you, over the conversation          ║────│
 │line║  ↑↓ jk more keys   esc close                                       ║────│
 ╰────╚════════════════════════════════════════════════════════════════════╝────╯
   NORMAL   a window over api-orders: it has your keys

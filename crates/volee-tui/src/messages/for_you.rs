@@ -69,16 +69,69 @@ struct Entry {
     group: Group,
     glyph: (&'static str, Color),
     under: (String, Style),
+    /// For finished work, what stands in the place of `under`.
+    work: Option<Work>,
     right: Vec<Span>,
     on: bool,
     /// How much it is dimmed.
     dim: f32,
 }
 
+/// What the line of a finished work says under its name: the size of its
+/// change, then the proof of its check (ADR 0079, 5.4).
+struct Work {
+    plus: String,
+    minus: String,
+    files: String,
+    proof: Option<Span>,
+    /// The proof in one word, where the agreed words have no room.
+    short: Option<Span>,
+}
+
+impl Work {
+    fn of(app: &App, item: &Item) -> Option<Self> {
+        let (plus, minus, rest) = item.delta.as_ref()?;
+        let (proof, short) = request::proof(app, item).unzip();
+        Some(Self {
+            plus: plus.clone(),
+            minus: minus.clone(),
+            files: rest.split(" · ").next().unwrap_or_default().to_owned(),
+            proof,
+            short,
+        })
+    }
+
+    /// In `room` columns: the files leave first, then the long words of the
+    /// proof. The size and the proof stay.
+    fn spans(&self, room: usize) -> Vec<Span> {
+        let dim = fg(theme::DIM);
+        let size = vec![
+            span(format!("{} ", self.plus), fg(theme::GREEN)),
+            span(self.minus.clone(), fg(theme::RED)),
+        ];
+        let files = span(format!(" · {}", self.files), dim);
+        let with = |files: Option<&Span>, proof: Option<&Span>| {
+            let mut all = size.clone();
+            all.extend(files.cloned());
+            if let Some(proof) = proof {
+                all.extend([span(" · ", dim), proof.clone()]);
+            }
+            all
+        };
+        let ways = [
+            with(Some(&files), self.proof.as_ref()),
+            with(None, self.proof.as_ref()),
+            with(None, self.short.as_ref()),
+        ];
+        let fits = ways.iter().find(|spans| width(spans) <= room);
+        fits.unwrap_or(&ways[2]).clone()
+    }
+}
+
 /// Draws Messages in `area`: its two parts, then the one on screen.
 pub(crate) fn draw(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let area = header::tabs(app, buffer, area);
-    if app.talk.on {
+    if app.talking() {
         let open = match &app.act.mode {
             Mode::Message { message, .. } => Some(message.clone()),
             _ => None,
@@ -162,6 +215,7 @@ fn entries(app: &App) -> Vec<Entry> {
             right: vec![span(waited(app, &item), age_style(app, &item))],
             group: Group::of(item.kind),
             glyph: (glyph, color),
+            work: Work::of(app, &item).filter(|_| item.kind == Kind::ToRead),
             under: (under, soft()),
             on,
             dim: 0.0,
@@ -194,6 +248,7 @@ fn entries(app: &App) -> Vec<Entry> {
             name: given.name.clone(),
             group: Group::Answered,
             glyph,
+            work: None,
             under: (words, fg(theme::DIM)),
             right: vec![right],
             on: flown.as_ref() == Some(&given.id),
@@ -346,9 +401,13 @@ fn entry(app: &mut App, buffer: &mut Buffer, area: Rect, entry: &Entry, part: u1
         ];
         write(buffer, x, area.y, from, &spans);
     } else {
-        let (words, style) = &entry.under;
         let room = usize::from(end.saturating_sub(x + 1));
-        write(buffer, x, area.y, end, &[span(cut(words, room), *style)]);
+        if let Some(work) = &entry.work {
+            write(buffer, x, area.y, end, &work.spans(room));
+        } else {
+            let (words, style) = &entry.under;
+            write(buffer, x, area.y, end, &[span(cut(words, room), *style)]);
+        }
     }
     if entry.group != Group::Answered {
         app.hits.push((area, entry.line.clone()));
@@ -367,8 +426,14 @@ pub(crate) fn line_of_the_list(app: &mut App, buffer: &mut Buffer, area: Rect) {
 fn strip(app: &mut App, buffer: &mut Buffer, area: Rect, entries: &[Entry]) {
     let on = entries.iter().position(|entry| entry.on).unwrap_or(0);
     let several = app.lines_here().len() > 1;
+    // In To review the arrows go to the next work: `n` goes to who waits.
+    let next = if app.drawn(crate::drawer::Drawer::ToReview) {
+        "↓"
+    } else {
+        "n"
+    };
     let key = [
-        span("n", bold(theme::LAVENDER)),
+        span(next, bold(theme::LAVENDER)),
         span(" next", fg(theme::DIM)),
     ];
     let end = if several {
@@ -425,7 +490,10 @@ fn nothing(app: &App, buffer: &mut Buffer, area: Rect) {
         .map(|agent| (agent.session_id.clone(), App::name(agent)))
         .collect();
     let answered = app.inbox.out.last().next().is_some();
-    let title = if answered {
+    let review = app.drawn(crate::drawer::Drawer::ToReview);
+    let title = if review {
+        "Nothing is to review."
+    } else if answered {
         "You have answered everything."
     } else {
         "Nobody waits for you."
@@ -434,7 +502,11 @@ fn nothing(app: &App, buffer: &mut Buffer, area: Rect) {
         0 => "No agent works now.".to_owned(),
         n => format!("{}.", many(n, "agent works", "agents work")),
     };
-    let sounds = "You can look away: this window fills when an agent needs you.";
+    let sounds = if review {
+        "Finished work comes here, one line each: it holds nobody up."
+    } else {
+        "You can look away: this window fills when an agent needs you."
+    };
     let words = [
         (title, bold(theme::GREEN)),
         (under.as_str(), fg(theme::TEXT)),

@@ -1,0 +1,64 @@
+---
+source: crates/volee-tui/src/tabs/tests.rs
+expression: "screen(&mut app, 200, 60)"
+---
+ VOLEE   ◉ 1 waits for you  invoice-pdf 4 min                                                                                                                                                3 at work
+ ◇ 2 without a role · L links them
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 3  waits for you 0  at work 2  finished 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃ 1  lead · ● 2 at work   2  billing · ◉ 1 waits · invoice-pdf   3  on their own · ● 1 at work                                                                       ┃
+│   ◆ lead                     ○ │┃                                                  ╔═ ◆ LEAD lead ══════════════════════════════ ○ idle · 30 min ═╗                                                  ┃
+│   ◆ billing                  ◉ │┃                                                  ║ missions 0  workers 2                                        ║                                                  ┃
+│                                │┃                                                  ║ shop                                                         ║                                                  ┃
+│ ▾ ON THEIR OWN ─────────────── │┃                                                  ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                                  ┃
+│   ○ notes                    ○ │┃                                                  ║ Opus 5.5                                                     ║                                                  ┃
+│   ● search-spike             ● │┃                                                  ╚══════════════════════════════════════════════════════════════╝                                                  ┃
+│                                │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                                                                  ┃  ┏━ refunds-api ━━━━━━━━━━━━━━━━━━━━━━━━ ● working · 4 min ━┓                   ┃
+│                                │┃                                                                                  ┃┈┈┃ refunds-api                                              ┃                   ┃
+│                                │┃                                                                                  ┃  ┃ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                     ┃                   ┃
+│                                │┃                                                                                  ┃  ┃ Opus 5.5                                                 ┃                   ┃
+│                                │┃                                                                                  ┃  ┗━ + zoom · S settings · o detail · ↵ open ━━━━━━━━━━━━━━━━┛                   ┃
+│                                │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                                                                  ┃  ╭─ refunds-web ──────────────────────── ● working · 4 min ─╮                   ┃
+│                                │┃                                                                                  ┃┈┈│ refunds-web                                              │                   ┃
+│                                │┃                                                                                     │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                     │                   ┃
+│                                │┃                                                                                     │ Opus 5.5                                                 │                   ┃
+│                                │┃                                                                                     ╰──────────────────────────────────────────────────────────╯                   ┃
+│                                │┃                                                                                                                                                                    ┃
+│                                │┃                                                                                                                                                                    ┃
+│                                │┃                                                                                                                                                                    ┃
+│                                │┃                                                                                                                                                                    ┃
+│                                │┃                                                                                                                                                                    ┃
+╰─ ? keys ───────────────────────╯┃                                                                                                                                                                    ┃
+╭─ refunds-api ──────────────────╮┃                                                                                                                                                                    ┃
+│ ● working · 4 min              │┃                                                                                                                                                                    ┃
+│ repo     shop                  │┃                                                                                                                                                                    ┃
+│ branch   refunds-api           │┃                                                                                                                                                                    ┃
+│ role     worker                │┃                                                                                                                                                                    ┃
+│ model    Opus 5.5              │┃                                                                                                                                                                    ┃
+│ ctx      38%                   │┃                                                                                                                                                                    ┃
+│ where    a terminal            │┃                                                                                                                                                                    ┃
+│                                │┃                                                                                                                                                                    ┃
+│                                │┃                                                                                                                                                                    ┃
+│                                │┃                                                                                                                                                                    ┃
+│                                │┃                                                                                                                                                                    ┃
+│                                │┃                                                                                                                                                                    ┃
+│                                │┃                                                                                                                                                                    ┃
+│                                │┃                                                                                                                                                                    ┃
+│                                │┃                                                                                                                                                                    ┃
+╰ ↵ open  S settings  o detail ──╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   ↵ open  ] lead  v list  / filter  │ M Messages 1  R To review  J Journal  W Worktrees  H History  │ , settings  ␣ menu  ? keys  q quit

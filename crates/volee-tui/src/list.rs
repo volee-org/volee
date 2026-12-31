@@ -291,6 +291,27 @@ mod tests {
     }
 
     #[test]
+    fn a_lead_the_person_renamed_is_listed_by_its_new_name() {
+        let mut machine = with_missions();
+        let lead = volee_proto::ui::Place::Lead;
+        let lead = machine.agents.iter_mut().find(|a| a.place == lead);
+        let lead = lead.expect("a lead");
+        let first = lead.name.clone().unwrap();
+        lead.shown = Some("billing-desk".to_owned());
+        let text = agents(&machine, "volee-dev");
+        let names: Vec<&str> = text
+            .lines()
+            .filter_map(|l| l.split_whitespace().next())
+            .collect();
+        assert!(names.contains(&"billing-desk"), "{text}");
+        assert!(!names.contains(&first.as_str()), "{text}");
+        // What a script reads keeps the name of its session, and says the new one.
+        let json = listed_json(&machine).unwrap();
+        let lead = json.iter().find(|a| a["shown"] == "billing-desk");
+        assert_eq!(lead.expect("the lead")["name"], first.as_str());
+    }
+
+    #[test]
     fn the_agents_the_most_urgent_first_and_the_ones_a_mission_keeps() {
         let text = agents(&with_missions(), "volee-dev");
         let names: Vec<&str> = text

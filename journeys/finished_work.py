@@ -1,7 +1,8 @@
 """Finished work: a worker commits, and the person reads, reviews, asks for a fix and merges.
 
 A real haiku worker, started in its own worktree (`claude -w`), commits a file under
-trials/. Its finished work shows in the interface; `o` opens it, `d` shows the diff,
+trials/. Its finished work shows in the interface; `o` opens it, `d` opens the review window
+and `D` there the person's diff tool,
 `r` asks for the review, `f` sends a fix request that reaches the agent (its transcript)
 and makes it commit again, `m` then `y` merges into main. Proved by git, the transcript
 and the stored events, never by what the agent says.
@@ -49,9 +50,9 @@ def run(j):
             len(commits()) == 1 and git("diff", "--name-only", "main..." + branch).stdout.split()
             == ["trials/" + name])
     j.require("the agent finishes its turn", j.wait(agent.resting, 90, 1))
-    C.show(ui, "Messages")
-    j.require("Messages shows the finished work to read",
-              ui.sees("1 finished", agent.name, "+1 −0", timeout=30))
+    C.show(ui, "To review")
+    j.require("To review shows the finished work",
+              ui.sees("1 to review", agent.name, "+1 −0", timeout=30))
     C.back(ui)
     ui.keys("o")
     j.require("o opens the work: summary, files and the commit",
@@ -60,16 +61,22 @@ def run(j):
                                                        + " → main"))
     base = git("rev-parse", "main").stdout.strip()
 
-    # d: the diff, in the person's tool.
+    # d: the change, read in the review window; D there: the person's own diff tool.
     ui.keys("d")
-    j.check("d runs the diff tool with the base, the branch and the worktree",
+    j.require("d opens the review window on the change",
+              ui.sees("Review", "in reading order", name, "D your diff tool"), ui.screen())
+    ui.keys("D")
+    j.check("D runs the diff tool with the base, the branch and the worktree",
             j.wait(lambda: os.path.exists(marker), 15)
             and open(marker, encoding="utf-8").read().split()[:2] == ["main", branch],
             os.path.exists(marker) and open(marker, encoding="utf-8").read())
 
     # The tool runs in a popup and ends by itself, then volee comes back.
     j.check("and the diff of the file shows in the terminal", ui.sees("+first", name))
-    j.require("volee comes back to the work", ui.sees("SUMMARY", "COMMITS", timeout=30))
+    j.require("volee comes back to the review", ui.sees("in reading order", timeout=30))
+    time.sleep(0.6)
+    ui.keys("Escape")
+    j.require("esc closes it, and the work is under it", ui.sees("SUMMARY", "COMMITS"))
 
     # A key typed within 0.3 s of the end of the tool was meant for it, and volee drops
     # it (ADR 0039): nobody reads the screen that came back that fast.
@@ -133,6 +140,7 @@ def run(j):
         # What a person does when it is stale: leave, read the work again, merge.
         ui.keys("Escape")
         ui.keys("Escape")
+        C.back(ui)  # The work closes on its line of To review.
         ui.keys("o")
         j.require("the work is read again", ui.sees("SUMMARY", "fix: add the second"))
         ui.keys("m")

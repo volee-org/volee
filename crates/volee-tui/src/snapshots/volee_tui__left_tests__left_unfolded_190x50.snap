@@ -7,7 +7,7 @@ expression: shown
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 4  waits for you 0  at work 2  finished 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead-shop ═════════════════════════ ○ idle · 41 min ═╗                                             ┃
 │   ◆ lead-shop                ○ │┃                                             ║ missions 1  workers 0                                        ║                                             ┃
-│                ╔═ Worktrees ═ M Messages ═ J Journal ═ H History ═════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                ┃
+│                ╔═ Worktrees ═ M Messages ═ R To review ═ J Journal ═ H History ═══════════════════════════════════════════════════════════════════════════════ esc close ═╗                ┃
 │ ▾ MISSIONS ────║  1 worktree                                                                                                                                              ║                ┃
 │   ▣ auth-refact║    ▾ left by checkout                                                                                                                                    ║                ┃
 │                ║      shop-web                                                                                                                                            ║                ┃
@@ -50,5 +50,5 @@ expression: shown
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
 │                                │┃                                                                                                                                                          ┃
-╰ ↵ open  o detail ──────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
- WORKTREES   esc back to the tree  │ M Messages  J Journal  H History  │ ? keys
+╰ ↵ open  S settings  o detail ──╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ WORKTREES   esc back to the tree  │ M Messages  R To review  J Journal  H History  │ ? keys

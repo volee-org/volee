@@ -121,6 +121,10 @@ pub(crate) async fn dispatch(
             let params = parse::<volee_proto::work::MissionRename>(params)?;
             respond(missions::rename(shared, peer, params).await)
         }
+        volee_proto::work::LeadRename::NAME => {
+            let params = parse::<volee_proto::work::LeadRename>(params)?;
+            respond(crate::lead_names::rename(shared, peer, params).await)
+        }
         volee_proto::trees::LiveLooking::NAME => {
             let params = parse::<volee_proto::trees::LiveLooking>(params)?;
             respond(Ok(crate::release::looking(shared, params)))
@@ -174,6 +178,48 @@ pub(crate) async fn dispatch(
         }
         act::Extend::NAME => respond(acts::extend(shared, &parse::<act::Extend>(params)?)),
         act::WorkGet::NAME => respond(acts::work(shared, parse::<act::WorkGet>(params)?).await),
+        volee_proto::change::Tree::NAME => respond(
+            crate::work::change::tree(shared, parse::<volee_proto::change::Tree>(params)?).await,
+        ),
+        volee_proto::change::TouchedParts::NAME => respond(
+            crate::work::change::parts(shared, parse::<volee_proto::change::TouchedParts>(params)?)
+                .await,
+        ),
+        volee_proto::change::File::NAME => respond(
+            crate::work::change::file(shared, parse::<volee_proto::change::File>(params)?).await,
+        ),
+        volee_proto::change::MarkRead::NAME => respond(
+            crate::work::marks::mark(
+                shared,
+                peer,
+                parse::<volee_proto::change::MarkRead>(params)?,
+            )
+            .await,
+        ),
+        volee_proto::change::RemarksRead::NAME => respond(
+            crate::work::remarks::read(
+                shared,
+                peer,
+                parse::<volee_proto::change::RemarksRead>(params)?,
+            )
+            .await,
+        ),
+        volee_proto::change::RemarkWrite::NAME => respond(
+            crate::work::remarks::write(
+                shared,
+                peer,
+                parse::<volee_proto::change::RemarkWrite>(params)?,
+            )
+            .await,
+        ),
+        volee_proto::change::RemarksSend::NAME => respond(
+            crate::work::remarks::send(
+                shared,
+                peer,
+                parse::<volee_proto::change::RemarksSend>(params)?,
+            )
+            .await,
+        ),
         act::SetRisk::NAME => {
             respond(acts::set_risk(shared, peer, parse::<act::SetRisk>(params)?).await)
         }

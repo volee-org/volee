@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/layout/tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ✓ 1 finished
+ VOLEE   ✓ 1 to review
 ┏ Tree  List  v ━ all 12  waits for you 0  at work 7  finished 1  repo…  / ━━━━┓
 ┃                               ◆ lead-shop  ●                                 ┃
 ┃ ┌─────────────┬───────────────────────┼─────────────────────┐                ┃
@@ -24,5 +24,5 @@ expression: "screen(&mut app, size)"
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
-┗━ + cards · o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- TREE   M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
+┗━ + cards · S settings · o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TREE   M Messages  R To review 1  J Journal  │ ␣ menu  ? keys  q quit

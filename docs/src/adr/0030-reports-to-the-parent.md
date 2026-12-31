@@ -1,7 +1,9 @@
 # 0030. The agent above another hears when it ends, fails or asks, and is woken
 
 - Status: Accepted. Amended by [0067](0067-the-settings-of-one-agent.md): while an agent is
-  stopped to change its settings, its reports wait, and it did not end
+  stopped to change its settings, its reports wait, and it did not end. Amended in 0.33.0: a
+  report three wakes could not carry is kept for the next turn of its parent, and the reports
+  that wait for one parent have a limit
 - Date: 2026-12-23
 
 ## Context
@@ -78,8 +80,21 @@ and chose to have volee wake the parent.
   turning to working; a resume that exits well and shows in the transcript is
   proven, one that does not show is said so. A report handed over by a wake to a
   parent that rests a minute later, without a sign of a turn since, goes again,
-  three times at most, then it is *not delivered*. Anything else is said *not
-  delivered*, with the reason, in the Journal and on the parent's row.
+  three times at most. Anything else is said *not delivered*, with the reason, in
+  the Journal and on the parent's row.
+- **A report three wakes could not carry is told later, not dropped** (since
+  0.33.0; before, it was *not delivered* and never said). Three wakes that fail,
+  or three that nobody read, end the wakes for that report, and nothing else: it
+  stays among those that wait, and the next turn its parent does by itself reads
+  it, as any report rides on a hook. It also leaves with the next report that
+  wakes that parent, in the same letter, and `volee report now` tries it again.
+  Meanwhile it is said as it is: the Journal says that no wake carries it any
+  more and that its parent reads it at its next turn, the parent's row and
+  Messages show it *not delivered* with the reason, `volee anomalies` lists it,
+  and whatever counts on that parent takes it as not reached (a question its lead
+  may answer goes to the person, a coordinator's rest is no longer held back by
+  it). When that parent is a coordinator, its lead is told at once, as before. It
+  is given up after 24 hours like any other.
 - **What the person ended stays ended.** A session ended through volee (the end
   key, the close of a mission) is not started again to read a report, until
   someone opens it again and it does a turn. Nor, since 0.25.0, is one the person quit
@@ -119,14 +134,35 @@ and chose to have volee wake the parent.
   turn a report caused cannot make another report. A permission is told but
   never wakes by itself: only the person gives it. A closed mission reports
   nothing. A report that waited 24 hours, or whose parent Claude Code no
-  longer lists, or that three wakes could not deliver, is *not delivered*; when
-  that parent is a coordinator, its lead is told instead. A report that no
+  longer lists, is *not delivered*; when that parent is a coordinator, its lead
+  is told instead, as it is when three wakes could not carry a report. A report that no
   longer holds is taken back before it leaves: its question was answered, or
   its mission was closed (it must not resume a coordinator the close stopped).
   One taken back while its event still stands is said again, to who is above
   the child then.
   What ended before volee first made reports, or more than a day ago, is old
   news and is not reported: updating volee wakes nobody.
+- **The reports that wait for one parent have a limit** (since 0.33.0): 50, a
+  constant of the daemon (`WAITING_PER_PARENT` in `reports.rs`), not a setting.
+  A parent that takes no turn for hours, under agents that end turn after turn,
+  had hundreds of reports waiting, in a file read and written whole at each
+  change. Over the limit the oldest are set aside, under three rules that make
+  it lose no work: only a report that only tells (a turn that ended, a mission
+  that rests) can be, never a question, a failure, a message, a permission, a
+  stop by the quota or a report nobody could be told; the newest report of each
+  agent always stays, so more than 50 may wait; and what is set aside is said,
+  not lost: one Journal line each, on the agent it is about, with all its words
+  (its branch and its last words are there), and one line in the next letter of
+  that parent, which says how many, about whom, and where to read them. It
+  leaves the file and is shown nowhere as a failure: nothing failed, and what
+  that agent said last still waits.
+- **The file is held in memory and written once a round** (since 0.33.0).
+  `child-reports.json` stays one whole, current file, which other programs may
+  read; it is still written whole when a report changes. The daemon reads and
+  parses it once, and again only when somebody else wrote it. A round of the
+  watcher writes it once at most, and not at all when it changes nothing; a wake
+  adds one write, of its mark, before it leaves, and a hook that hands reports
+  over writes that at once, before it answers.
 - **A question never dies in a dialog nobody sees.** Its card stays in the
   person's For you while volee holds it, and its report reaches the parent.
   Only the person answers it, or their lead when they let it
