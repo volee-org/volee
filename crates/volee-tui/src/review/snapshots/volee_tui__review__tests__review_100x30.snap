@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/review/tests.rs
+expression: text
+---
+ VOLEE   ◉ 1 waits for you  api-orders                                                ✓ 1 finished
+╔═ Review ══ docs-api · +613 −126 ═════════════════════════════════════════════════════ esc close ═╗
+║ 12 files to read · 2 folded                                                               t tree ║
+║ ‹ routes.ts   M gateway.ts +16 −4   stripe_client.ts ›                      file 10/12 · chg 2/5 ║
+║ @@ -38,6 +38,18 @@ export class PaymentGateway {                                                 ║
+║  38  38     async capture(orderId: string, amount: Money): Promise<Capture> {                    ║
+║  39  39       const order = await this.orders.find(orderId);                                     ║
+║  40     −     return this.client.capture(order.paymentId, amount);                               ║
+║      40 +     const capture = await this.client.capture(order.paymentId, amount);                ║
+║      41 +     await this.ledger.record("capture", order.id, amount);                             ║
+║      42 +     return capture;                                                                    ║
+║  41  43     }                                                                                    ║
+║  42  44                                                                                          ║
+║      45 +   async refund(orderId: string, amount: Money, reason: RefundReason): Promise<Refund> {║
+║      46 +     const order = await this.orders.find(orderId);                                     ║
+║      47 +     if (amount.cents > order.captured.cents) {                                         ║
+║      48 +       throw new RefundTooLarge(order.id, amount);                                      ║
+║      49 +     }                                                                                  ║
+║      50 +     const refund = await this.client.refund(order.paymentId, amount);                  ║
+║▌     51 +     await this.ledger.record("refund", order.id, amount);                              ║
+║      52 +     return refund;                                                                     ║
+║      53 +   }                                                                                    ║
+║      54 +                                                                                        ║
+║  43  55     async void(orderId: string): Promise<void> {                                         ║
+║ @@ -71,10 +83,10 @@ export class PaymentGateway {                                                ║
+║  71  83     private async retry<T>(call: () => Promise<T>): Promise<T> {                         ║
+║  72     −     for (let attempt = 0; attempt < 3; attempt++) {                                    ║
+║      84 +     for (let attempt = 0; attempt < this.retries; attempt++) {                         ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW   tab file   ] [ change   t tree   ? keys   esc close
