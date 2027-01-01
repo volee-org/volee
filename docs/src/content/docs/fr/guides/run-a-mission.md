@@ -22,8 +22,9 @@ celui des agents qu'il lance.
 Si vous avez [un lead](work-with-a-lead.md), un agent qui lance les autres pour vous, dites-lui plutôt
 l'objectif : c'est lui qui ouvre la mission.
 
-Deux consignes du coordinateur ne sont pas vérifiées par volee : ne pas écrire de code, et ne pas dépasser
-trois workers à la fois sans votre accord. Chaque worker utilise votre quota.
+La consigne du coordinateur est de ne pas écrire de code, et volee ne le vérifie pas : il garde le terminal.
+Sa consigne est aussi de ne pas dépasser trois workers à la fois sans votre accord. Chaque worker utilise
+votre quota.
 
 ![Dans la fenêtre d'une nouvelle mission, un objectif est tapé : Let people ask for a refund. Le nom vient tout seul. Un deuxième projet est coché à côté du premier, et la commande qui sera lancée est écrite en dessous. Après Entrée, la mission est dans l'arbre, au travail.](../../../../../public/films/mission-start.webp)
 *Deux projets sont cochés, et **WILL RUN** montre la commande. `↵` lance la mission. La démo ne lance rien en vrai, et le dit.*
@@ -47,7 +48,7 @@ ses **actions**.
 
 `↑` `↓` en sélectionnent une, et `o` ouvre son résultat en entier.
 
-Quand deux coordinateurs sont liés à une même mission, elle reste une seule carte : le second est sous le
+Quand deux coordinateurs sont reliés à une même mission, elle reste une seule carte : le second est sous le
 premier, comme un de ses agents. Une limite connue : la vue rapprochée de ce second coordinateur montre encore
 les actions de la mission.
 
@@ -132,7 +133,7 @@ vous](work-with-a-lead.md#le-laisser-répondre-aux-questions-pour-vous), son oui
 Le coordinateur ne peut pas clore sa mission, et un lead ne doit le faire que si vous le demandez.
 [Ranger](tidy-up.md#clore-une-mission)
 
-volee peut aussi proposer de clore une mission terminée, ou la clore de lui-même si vous le choisissez.
+volee peut aussi proposer de clore une mission finie, ou la clore de lui-même si vous le choisissez.
 [Les bonnes pratiques](good-practice.md#une-mission-finie)
 
 ## Quand tout ne se passe pas comme prévu
@@ -158,7 +159,7 @@ de lui décide. volee peut [vous le dire aussi](good-practice.md#un-agent-bloqu�
 [Ce que vous pouvez faire](answer-an-agent.md)
 
 **Le coordinateur est devenu lourd, ou un agent a laissé du travail.** volee peut donner à la mission [un
-coordinateur neuf](good-practice.md#un-lead-devenu-lourd), et confier [le travail qui
+coordinateur neuf](good-practice.md#un-lead-devenu-lourd), et passer [le travail qui
 reste](good-practice.md#le-travail-qui-reste) à une autre mission. Ce sont deux choix.
 
 **Un worker demande s'il doit livrer.** Claude Code lui a refusé une commande que volee demande : [rien n'est livré tant

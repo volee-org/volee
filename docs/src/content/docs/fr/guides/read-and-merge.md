@@ -65,7 +65,7 @@ changements d'un fichier à côté.
   et les données, le code, la documentation et la configuration. Les fichiers de verrou et les fichiers
   générés sont repliés à la fin.
 - `tab` passe au fichier suivant, `]` et `[` au changement suivant et au précédent.
-- `space` (la barre d'espace) marque un fichier comme lu. La première ligne les compte : `3 of 12 files read`
+- `espace` marque un fichier comme lu. La première ligne les compte : `3 of 12 files read`
   (3 fichiers lus sur 12). La marque tombe toute seule quand l'agent change de nouveau ce fichier. Elle est à
   vous : un agent ne peut pas en poser.
 - `u` met l'ancien et le nouveau côte à côte, dans un terminal d'au moins 160 colonnes. Dans To review, la même
@@ -111,7 +111,7 @@ votre projet que le changement touche, et un chemin à travers le code.
 Dans un dessin des parties, le mot d'une flèche peut être coupé. En français, une ligne d'une explication
 peut commencer par `:`.
 
-**La relecture par une IA** (`r`) demande à une deuxième IA de lire le changement. Ses remarques s'affichent
+**La relecture par IA** (`r`) demande à une deuxième IA de lire le changement. Ses remarques s'affichent
 sous **AI review**, sur le travail, chacune à sa ligne. Elle peut laisser passer une erreur.
 
 Cette IA ne peut que lire. Elle n'a pas de shell, donc elle ne peut pas lancer vos tests, et elle n'a aucun
@@ -134,7 +134,7 @@ Vous pouvez écrire ce qui ne va pas pendant la lecture, ligne par ligne :
 
 Ou écrivez une demande d'un seul coup : `f`, sur le travail ou dans To review, puis votre texte, puis `↵`.
 
-L'agent ne voit pas la relecture de l'IA : si une de ses remarques vous paraît juste, écrivez-la vous-même.
+volee n'envoie pas la relecture par IA à l'agent : si une de ses remarques vous paraît juste, écrivez-la.
 L'agent reçoit votre texte dans la même conversation, même s'il était arrêté. Son travail revient dans To
 review quand il a fait un nouveau commit.
 
@@ -164,14 +164,14 @@ Vous seul approuvez. Un agent qui le demande est refusé.
 ## Fusionner
 
 **Votre projet est chez un hébergeur de code ?** Il faut d'abord une pull request ouverte. Un agent lancé
-depuis volee ne pousse rien de lui-même, c'est sa consigne : tapez `w` et demandez-lui « pousse ta branche
+depuis volee a pour consigne de ne rien pousser : tapez `w` et demandez-lui « pousse ta branche
 et ouvre une pull request ». Sans elle, volee refuse de fusionner, même si la fenêtre annonce *a merge
 commit on this machine* (un commit de fusion sur cette machine).
 
 `m` montre où va le travail, et le commit exact. `y` fusionne. `esc` ne change rien. Depuis une ligne de To
 review, le premier `m` ouvre le travail, pour que vous le lisiez, et le suivant pose la question.
 
-![Dans To review, sur le travail fini docs-fix, m ouvre le travail, et la ligne du bas dit d'appuyer encore sur m pour fusionner. Le deuxième m ouvre une fenêtre qui demande s'il faut le fusionner dans main. Après y, elle dit que le travail est fusionné dans main.](../../../../../public/films/merge.webp)
+![Dans To review, sur le travail fini docs-fix, m ouvre le travail, et la ligne du bas dit de taper encore m pour fusionner. Le deuxième m ouvre une fenêtre qui demande s'il faut le fusionner dans main. Après y, elle dit que le travail est fusionné dans main.](../../../../../public/films/merge.webp)
 *Le premier `m` montre le travail, le deuxième pose la question, et seul `y` fusionne. Ici, le projet est sur cette machine seulement.*
 
 Ce qui se passe ensuite dépend de votre projet :
@@ -188,7 +188,7 @@ Aucune branche n'est supprimée, et rien n'est jamais fait de force. Le Journal 
 fusion. [Ce que volee fait, étape par étape](who-does-what.md#ce-qui-se-passe-quand-vous-fusionnez)
 
 Si vous laissez un lead répondre à votre place, Claude Code peut quand même vous poser une question avant
-une fusion : ses permissions sont les siennes. Les réglages et `volee doctor` le disent.
+une fusion : ses autorisations sont les siennes. Les réglages et `volee doctor` le disent.
 
 ## Quand volee refuse de fusionner
 
@@ -210,8 +210,8 @@ confirmée), jamais *merged* (fusionnée) : regardez le dépôt, ou la pull requ
 <details><summary>Tout le travail sur un seul écran</summary>
 
 `o` sur un agent qui a fini, ou le premier `m` dans To review, ouvre le travail sur une seule page : le
-résumé dans les mots de l'agent, le risque avec ses raisons, la relecture par une IA, ce qui reste ouvert,
-les fichiers, les commits et le plan. De là, `d` lit le changement, `r` demande la relecture par une IA, `f`
+résumé dans les mots de l'agent, le risque avec ses raisons, la relecture par IA, ce qui reste à faire,
+les fichiers, les commits et le plan. De là, `d` lit le changement, `r` demande la relecture par IA, `f`
 demande une correction, `m` fusionne, et `e` ouvre un fichier dans votre éditeur.
 
 **Le risque suit des règles simples**, il n'est pas jugé par une IA. Il est élevé pour une migration de base

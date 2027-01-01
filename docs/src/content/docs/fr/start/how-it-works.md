@@ -23,8 +23,8 @@ description: Qui parle à qui, les outils avec lesquels volee marche, et cinq mo
 
 Vos agents disent à volee ce qui se passe, et volee vous le montre. Votre réponse repart par le même
 chemin. Vous pouvez aussi ouvrir n'importe quel agent depuis volee et lui parler, même s'il n'a rien
-demandé. Si vous l'avez lancé vous-même dans un terminal ordinaire, il faut d'abord [une petite
-manipulation](../reference/agents.md#larrière-plan). Pour tout ce qui touche au code, volee interroge git, et
+demandé. Si vous l'avez lancé vous-même dans un terminal ordinaire, il faut d'abord [une
+étape](../reference/agents.md#larrière-plan). Pour tout ce qui touche au code, volee interroge git, et
 [votre hébergeur de code](../reference/code-hosts.md) quand il le peut.
 
 ## Avec quoi volee marche
@@ -81,8 +81,8 @@ rôles](../guides/roles.md) disent qui fait quoi.
 ## Une histoire
 
 1. Vous demandez une page de connexion. Un agent démarre, sur sa propre branche.
-2. Il veut installer un paquet et demande une autorisation. volee vous montre la demande. L'agent
-   attend.
+2. Il veut installer un paquet et demande une autorisation. volee retient la demande et vous la montre.
+   L'agent attend.
 3. Vous l'autorisez, une fois. L'agent continue.
 4. Il finit, avec trois commits. volee consulte git et vous montre le travail : ce qui était demandé, ce que
    l'agent dit avoir fait, ce que volee a vérifié lui-même, puis ce qui a changé, fichier par fichier.
@@ -93,10 +93,10 @@ n'attend plus que dans sa propre conversation, et `o`, dans Messages, l'ouvre.
 
 ## Les deux principes de volee
 
-**Observer sans prendre la main.** Vos agents ne dépendent pas de volee. Fermez-le, arrêtez-le,
+**Observer sans prendre la main.** Vos agents ne dépendent pas de volee pour tourner. Fermez-le, arrêtez-le,
 supprimez-le : ils continuent.
 
-**Prouver avant de supprimer.** Avant de supprimer la copie où travaillait un agent, volee cherche ce
+**Prouver avant de supprimer.** Avant de ranger la copie du projet d'un agent, volee cherche ce
 qui serait perdu : les changements sans commit, et les fichiers ignorés par git qu'une compilation ne
 referait pas. S'il en trouve, il garde la copie et dit pourquoi.
 
@@ -104,7 +104,7 @@ referait pas. S'il en trouve, il garde la copie et dit pourquoi.
 propre terminal.*
 
 **Rien de lui-même, sauf si vous le choisissez.** volee peut faire quelques gestes sans vous, comme clore une
-mission terminée. Chacun est un choix à trois positions : volee le fait, volee le propose, ou jamais.
+mission finie. Chacun est un choix à trois positions : volee le fait, volee le propose, ou jamais.
 [Les bonnes pratiques](../guides/good-practice.md)
 
 ## Ensuite

@@ -34,7 +34,7 @@ Il refuse aussi quand personne ne peut dire ce qui serait perdu. Rien n'est arr�
 **Plusieurs d'un coup.** Une mission finie affiche *to close* (à clore). Sélectionnez-en une et tapez `espace`,
 `a`, `z` : volee les passe toutes en revue, et `y` clôt celles qu'on peut clore sans rien perdre.
 
-**Ou laissez volee le proposer.** Il peut vous dire qu'une mission est terminée, ou la clore de lui-même si vous
+**Ou laissez volee le proposer.** Il peut vous dire qu'une mission est finie, ou la clore de lui-même si vous
 le choisissez. [Les bonnes pratiques](good-practice.md#une-mission-finie)
 
 ### Retrouver une mission close
@@ -109,7 +109,7 @@ travail est déjà là-bas.
 ## Reprendre des agents coupés
 
 Votre ordinateur a redémarré, ou un terminal s'est fermé ? Le haut de l'écran dit combien d'agents vous
-pouvez reprendre. **Rien ne redémarre tout seul.**
+pouvez reprendre. **Rien ne repart tout seul.**
 
 `A` ouvre la liste. `↵` reprend l'agent sélectionné. `a`, puis `y`, reprend tous les agents,
 sauf ceux que vous avez peut-être arrêtés vous-même. Chacun retrouve sa conversation et reste au repos

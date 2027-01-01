@@ -49,7 +49,7 @@ Quatre touches suffisent pour l'instant : `M` réunit ce que les agents vous dem
 fini, `?` donne les touches de l'écran où vous êtes, `q` ferme. Les majuscules se tapent avec `maj` : `M`, c'est
 `maj` et `m`.
 
-![volee s'ouvre sur des agents inventés, présentés en arbre de cartes. La sélection monte sur la mission refunds, puis redescend sur refunds-api, qui demande une permission. M ouvre Messages sur sa demande, Échap le ferme, et l'arbre revient.](../../../../../public/films/look-around.webp)
+![volee s'ouvre sur des agents inventés, présentés en arbre de cartes. La sélection monte sur la mission refunds, puis redescend sur refunds-api, qui demande une autorisation. M ouvre Messages sur sa demande, Échap le ferme, et l'arbre revient.](../../../../../public/films/look-around.webp)
 *`M` s'ouvre sur l'agent sélectionné, quand il attend quelque chose de vous. `esc` ramène toujours en arrière.*
 
 **Vous retrouverez**, après `q`, votre propre terminal. Rien n'a changé sur votre machine.
@@ -113,14 +113,14 @@ où vous êtes.
 ## Lire l'écran
 
 - **La ligne du haut** nomme les agents qui vous attendent et dit depuis quand. Si elle ne nomme personne,
-  aucun agent n'est bloqué. À droite, elle compte les travaux finis que vous n'avez pas encore lus.
+  aucun agent n'est retenu. À droite, elle compte les travaux finis que vous n'avez pas encore lus.
 - **À gauche**, vos agents, chacun avec son état. Dans un terminal de moins de 100 colonnes, cette liste est cachée :
   `tab` l'ouvre.
 - **Au milieu**, vos agents encore, en arbre de cartes, qui montre qui travaille pour qui. `v` en fait une liste,
   une ligne par agent, et revient à l'arbre.
 - **La ligne du bas** donne les touches : `M` Messages (qui vous attend), `R` To review (le travail fini), `J`
   Journal (ce qui a été décidé), `W` Worktrees (les copies où travaillent les agents), `H` History (les missions
-  que vous avez fermées).
+  que vous avez closes).
 
 Avec deux leads ou plus, l'arbre montre un lead à la fois. Une rangée d'onglets les nomme, et `]` et `[` passent
 de l'un à l'autre. [Toutes les touches, écran par écran](../reference/keys.md)
@@ -128,7 +128,7 @@ de l'un à l'autre. [Toutes les touches, écran par écran](../reference/keys.md
 Trois signes à connaître : un `◉` rouge vous attend, un `◐` jaune voudrait votre avis mais
 continue, un `✓` vert a fini. [Tous les autres, et quoi faire](../reference/signs.md#létat-dun-agent).
 
-**Vous parlez à un agent quand vous voulez**, qu'il vous attende ou non. `↵` ouvre la
+**Vous pouvez parler à un agent quand vous voulez**, qu'il vous attende ou non. `↵` ouvre la
 conversation de celui qui est sélectionné. Vous la lisez, et rien de ce que vous tapez
 ne lui parvient. Tapez `i` pour lui écrire et `ctrl+q` pour cesser d'écrire. Un second `ctrl+q` ferme
 la conversation. Le bord du bas de la fenêtre donne ses touches, et la dernière ligne de l'écran
@@ -204,7 +204,7 @@ Quand l'agent a fait son commit et fini son tour, la ligne du haut dit `✓ 1 to
   volee a vérifié lui-même.
 - Avec `↵`, les changements, fichier par fichier, comme on lit une pull request. `esc` les ferme.
 - Avec `m`, d'abord le travail entier : son résumé, le risque estimé, ses fichiers, et **ce qui reste à faire**,
-  s'il y a quelque chose : une étape oubliée, des tests en échec. *no test run seen*, à côté des fichiers, veut
+  s'il y a quelque chose : une étape qui n'est pas faite, des tests qui ont échoué. *no test run seen*, à côté des fichiers, veut
   dire que volee n'a vu personne lancer les tests.
 - Avec `f`, vous demandez une correction, dans vos mots.
 
@@ -226,7 +226,7 @@ a besoin de `gh`, la commande de GitHub, connectée à votre compte.
 là-bas](../reference/code-hosts.md#sur-gitlab-ou-un-autre-hébergeur).
 
 **Vous verrez** `Merged` (fusionné), avec le nom de la branche de destination. volee fusionne exactement ce que
-vous avez lu et n'efface aucune branche.
+vous avez lu, et fusionner ne supprime aucune branche.
 
 Et vos fichiers à vous ?
 

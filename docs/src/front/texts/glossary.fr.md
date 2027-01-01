@@ -106,6 +106,9 @@
 | to hand over (an agent, to another mission) | passer à une autre mission | transmettre |
 | filesystem monitor | un surveillant de fichiers | un moniteur |
 | badge | une pastille | un badge |
+| a command that hangs | une commande figée | bloquée (réservé à un agent) |
+| the agents under a lead | les agents sous lui, sous ses ordres | |
+| next step (of an agent) | sa prochaine étape | sa prochaine action (une action est une ligne d'une mission) |
 | the birds, the oak, the nest | les oiseaux, le chêne, le nid | |
 | How to check | Pour vérifier | |
 | You will see | Vous verrez | |

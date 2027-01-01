@@ -30,7 +30,7 @@ disparaît alors de l'autre endroit.
 l'agent, pour y répondre ou pour voir ce qui a mené à sa question.
 
 Une demande qui quitte la liste pendant que vous êtes dessus dit pourquoi, tel que volee le voit : `working` (au
-travail), ou `its mission is closed` (sa mission est fermée).
+travail), ou `its mission is closed` (sa mission est close).
 
 ![Messages s'ouvre sur un agent qui demande à lancer make migrate. L'autorisation pour cette fois est choisie, puis envoyée. Une barre compte cinq secondes, et volee dit que la réponse est arrivée.](../../../../../public/films/answer-a-permission.webp)
 *`1` ne fait que choisir. Après `↵`, la réponse attend cinq secondes avant de partir : `u` la reprend. Le film coupe cette attente, là où l'image s'assombrit.*
@@ -80,10 +80,10 @@ n'est jamais urgent.
 
 - `e` ouvre ce qu'il veut vous montrer : une page, une image, un fichier.
 - Un chiffre ou `i` répond, `↵` envoie. Il reçoit votre réponse comme un message.
-- `x` écarte la demande. Rien n'est envoyé, et l'agent continue.
+- `x` met la demande de côté. Rien n'est envoyé, et l'agent continue.
 - Vous pouvez aussi le lui dire dans sa conversation, ou avec `w` : ce que vous lui écrivez vaut réponse.
 
-Un avis n'est jamais une autorisation, et volee le rappelle à l'agent.
+Un avis n'est jamais une autorisation, et l'agent en est prévenu.
 
 <!-- PICTURE: Messages on an opinion, with the address behind "e".
      Recorded screen: messages__tests__night_opinion_120x40. -->
@@ -98,12 +98,12 @@ l'agent. La demande reste dans Messages, qui vous le dit, et `o` vous emmène au
 
 Il y a une seule exception, désactivée au départ : [un lead](work-with-a-lead.md), c'est-à-dire un
 agent à la tête des autres, [peut répondre aux
-questions](work-with-a-lead.md#ce-quun-lead-peut-faire-à-votre-place) des agents sous ses ordres. Il ne répond
+questions](work-with-a-lead.md#ce-quun-lead-peut-faire-à-votre-place) des agents sous lui. Il ne répond
 jamais aux demandes d'autorisation.
 
 <details><summary>Vous êtes dans la conversation d’un autre agent</summary>
 
-Un badge rouge, `FOR YOU` (pour vous), apparaît sur la dernière ligne, avec le nombre de demandes. `n`
+Une pastille rouge, `FOR YOU` (pour vous), apparaît sur la dernière ligne, avec le nombre de demandes. `n`
 ouvre la demande par-dessus la conversation. Si vous êtes en train d'écrire à l'agent, tapez d'abord
 `ctrl+q` : jusque-là, toutes les touches vont à lui, comme le dit la dernière ligne. `esc` vous ramène à
 la conversation, telle que vous l'aviez laissée.

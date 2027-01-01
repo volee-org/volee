@@ -4,7 +4,7 @@ description: Ce que font vos agents, ce que volee fait sans aucune IA, et ce qui
 ---
 
 **Votre agent écrit le code. volee le fusionne et supprime les copies.** L'agent est une IA. volee est un programme aux
-règles fixes : quand il contrôle, fusionne ou supprime, aucune IA n'intervient. Il lui faut d'abord un oui :
+règles fixes : quand il vérifie, fusionne ou supprime, aucune IA n'intervient. Il lui faut d'abord un oui :
 
 - **Pour fusionner dans votre branche principale**, le vôtre, ou celui d'un lead à qui vous l'avez demandé. Vos règles de fusion
   automatique peuvent aussi le donner, si vous les avez activées.
@@ -29,9 +29,9 @@ Un lead, un coordinateur et un worker sont des agents qui ont un [rôle](roles.m
 quand son agent n'a jamais démarré. [En détail](../reference/promises.md#supprimer-une-branche)
 
 **Un lead et un coordinateur sont des agents, donc des IA.** Ils peuvent demander un geste. C'est volee qui le
-fait, avec plus de contrôles que pour vous, et il peut refuser :
+fait, il vérifie plus de choses que pour vous, et il peut refuser :
 
-- **Un lead** peut faire fusionner le travail des agents sous ses ordres et faire supprimer leurs copies. Sa consigne
+- **Un lead** peut faire fusionner le travail des agents sous lui et faire supprimer leurs copies. Sa consigne
   est d'attendre que vous le demandiez. volee ne le vérifie pas, mais il écrit le nom du lead dans le Journal (`J`, c'est-à-dire `maj` et `j`).
   [Ce qui lui est refusé](work-with-a-lead.md#ce-quun-lead-peut-faire-à-votre-place)
 - **Un coordinateur** ne peut pas demander une fusion dans votre branche principale : volee la lui refuse toujours. Il peut mettre
@@ -54,16 +54,16 @@ Les trois dernières [se désactivent ou se refusent](../start/security.md#ce-qu
 
 Fusionner et supprimer, comme dit plus haut. Et aussi :
 
-- **Contrôler que rien ne sera perdu.** volee interroge git et votre hébergeur de code, et regarde les fichiers de la
+- **Vérifier que rien ne serait perdu.** volee interroge git et votre hébergeur de code, et regarde les fichiers de la
   copie. Aucun modèle ne donne son avis.
-- **Le risque d'un changement.** Il vient de sa taille et des fichiers qu'il touche. Vous pouvez le corriger, ou
+- **Le risque d'un changement.** Il vient de sa taille et des fichiers qu'il touche. Vous pouvez le changer, ou
   [écrire votre propre règle](../reference/rules.md).
 
 ## Ce qui se passe quand vous fusionnez
 
 Vous lisez le travail, puis vous tapez `m`, puis `y`. volee avance alors étape par étape :
 
-1. **Il contrôle ce que vous avez lu.** L'agent a fini, sa branche n'a pas de nouveau commit, et la branche de
+1. **Il vérifie ce que vous avez lu.** L'agent a fini, sa branche n'a pas de nouveau commit, et la branche de
    destination n'a pas changé. Sinon, volee s'arrête, et vous relisez.
 2. **Il fusionne.**
    - *Sur GitHub :* il cherche la pull request ouverte qui contient ce commit et demande à GitHub de la
@@ -72,7 +72,7 @@ Vous lisez le travail, puis vous tapez `m`, puis `y`. volee avance alors étape 
    - *Sur votre machine seulement :* votre dossier principal doit être sur la branche de base, celle où va le travail,
      sans changement en attente de commit. volee y fait un commit de fusion, avec git.
    - *Chez un autre hébergeur de code :* il refuse, et [vous fusionnez là-bas](../reference/code-hosts.md#sur-gitlab-ou-un-autre-hébergeur).
-3. **Il contrôle le résultat.** GitHub doit dire que la pull request est fusionnée, ou git que le commit est dans la
+3. **Il vérifie le résultat.** GitHub doit dire que la pull request est fusionnée, ou git que le commit est dans la
    branche de base. Sinon, volee dit *not confirmed* (non confirmé), jamais *merged* (fusionné). Regardez la pull request, ou votre branche
    principale : le travail y est peut-être, ou attend dans une file sur GitHub. S'il n'y est pas, recommencez avec `m`.
 4. **Il l'écrit** dans le Journal.
@@ -108,7 +108,7 @@ dossier effacé, ou une fusion faite sur votre machine, seules les autorisations
 une pull request qui respecte vos règles : si cela compte pour vous, exigez la relecture d'une autre personne.
 
 **Claude Code peut aussi supprimer une copie.** Quand vous quittez une session avec `/exit`, il peut demander s'il faut
-garder la copie ou la supprimer. La supprimer efface aussi sa branche : dans le doute, gardez-la et laissez volee contrôler.
+garder la copie ou la supprimer. La supprimer efface aussi sa branche : dans le doute, gardez-la et laissez volee vérifier.
 
 ## Ensuite
 

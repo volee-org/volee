@@ -15,7 +15,7 @@ Si l'une de ces situations est la vôtre, voici ce qui peut vous aider :
 | Une seule tâche, que vous suivez vous-même | [Un agent](#une-seule-tâche--parlez-à-un-agent), sans rôle |
 | Plusieurs tâches sans rapport entre elles | [Un worker pour chacune](#un-travail-que-vous-confiez--un-worker) |
 | Un long travail, étape par étape | [Un seul worker](#un-travail-que-vous-confiez--un-worker) |
-| Vous passez votre temps à relancer vos agents | [Un lead](#vous-ne-voulez-plus-tout-suivre--un-lead) |
+| Vous passez votre temps à dire à vos agents quoi faire ensuite | [Un lead](#vous-ne-voulez-plus-tout-suivre--un-lead) |
 | Plusieurs objectifs, sur plusieurs jours | [Un lead](#vous-ne-voulez-plus-tout-suivre--un-lead) |
 | Un gros objectif, dont les parties peuvent avancer en même temps | [Un coordinateur](#un-gros-objectif--un-coordinateur) |
 
@@ -23,7 +23,7 @@ Si l'une de ces situations est la vôtre, voici ce qui peut vous aider :
 
 Vous pouvez prendre un rôle plus tard, ou jamais. Dans tous les cas, vous pouvez ouvrir
 n'importe quel agent et lui parler. Si vous l'avez lancé vous-même dans un terminal ordinaire, il faut
-d'abord [une petite manipulation](../reference/agents.md#larrière-plan).
+d'abord [une étape](../reference/agents.md#larrière-plan).
 
 Quatre choses à savoir avant de choisir :
 
@@ -95,7 +95,7 @@ ensuite. Un **lead** s'en charge pour vous. Vous pouvez ne parler qu'à lui.
 **Utile quand** vous avez plusieurs objectifs à la fois, et pour plusieurs jours. Pour trois petites
 tâches à faire aujourd'hui, trois workers suffisent. Un seul lead suffit pour tous vos projets.
 
-**Ce n'est pas la solution quand** vous relancez un seul agent d'étape en étape : prenez [un
+**Ce n'est pas la solution quand** vous suivez un seul agent d'étape en étape : prenez [un
 worker](#un-travail-que-vous-confiez--un-worker) et écrivez-lui toutes les étapes d'un coup. Ni quand vos agents
 s'interrompent pour demander des autorisations : un lead ne peut pas les donner. Choisissez plutôt [ce que vos
 agents peuvent faire sans demander](../reference/agents.md#les-modes-dautorisation).
@@ -108,10 +108,10 @@ sous le lead, puis `↵`. Il continue son travail là où il est.
 **Ce qu'il fait.** Il lance les workers et vous tient au courant. volee le prévient quand l'un d'eux a
 fini, et le réveille s'il est au repos. Pour un gros objectif, il lance de lui-même un coordinateur.
 
-**Ce qu'il ne fait pas.** Il ne peut pas **autoriser** un agent à lancer une commande : c'est vous qui
-répondez. Il ne peut pas non plus répondre à une question à votre place, sauf si vous
-[l'avez permis](work-with-a-lead.md#le-laisser-répondre-aux-questions-pour-vous). Et quand les derniers
-tests ont échoué, volee lui refuse la fusion. Cette dernière limite ne vaut que pour le lead : vous, vous pouvez
+**Ce qu'il ne fait pas.** volee lui refuse de donner une **autorisation**, la réponse à un agent qui demande
+à lancer une commande : c'est vous qui répondez. volee lui refuse aussi de répondre à une question à votre
+place, sauf si vous [l'avez permis](work-with-a-lead.md#le-laisser-répondre-aux-questions-pour-vous), et de
+fusionner quand les derniers tests ont échoué. Cette dernière limite ne vaut que pour le lead : vous, vous pouvez
 quand même fusionner. Il n'écrit pas de code : c'est sa consigne.
 
 Une autre consigne lui dit de ne fusionner et de ne clore une mission que si vous le demandez, mais
@@ -171,7 +171,7 @@ sa consigne.
 coordinateur au-dessus des agents déjà là](good-practice.md#un-coordinateur-quand-la-mission-grandit).
 
 ![Dans l'arbre, la sélection part d'un worker en rouge, qui attend une autorisation. Elle monte au coordinateur de sa mission, puis au lead, et redescend jusqu'au worker.](../../../../../public/films/tree.webp)
-*Suivez la sélection : un worker, son coordinateur, puis le lead qui les dirige.*
+*Suivez la sélection : un worker, son coordinateur, puis le lead au-dessus d'eux.*
 
 ## À la fin d'une mission
 
@@ -185,7 +185,7 @@ Les trois étapes sont les mêmes, quel que soit l'agent qui a fait le travail :
    [Ranger](tidy-up.md#clore-une-mission)
 
 Si vous avez un lead, demandez-lui les deux dernières : « fusionne les remboursements, puis clos la
-mission ». Le lead lui-même reste là pour vos objectifs suivants. Pour l'arrêter, sélectionnez-le,
+mission ». Le lead lui-même reste là pour vos objectifs suivants. Pour y mettre fin, sélectionnez-le,
 puis tapez `espace`, `a`, `k`, et `y`.
 
 ## Lead ou coordinateur ?
@@ -195,7 +195,7 @@ Les deux distribuent le travail. La différence tient à leur périmètre :
 | Point comparé | Lead | Coordinateur |
 | --- | --- | --- |
 | S'occupe de | Tout ce que vous demandez, pendant des jours | Un seul objectif |
-| Prend fin | Quand vous l'arrêtez | Avec sa mission |
+| Prend fin | Quand vous y mettez fin | Avec sa mission |
 | Combien | Un seul suffit | Un par gros objectif |
 | Rend compte à | Vous | Le lead qui l'a lancé, ou vous |
 

@@ -19,7 +19,7 @@ Une [mission](roles.md#un-gros-objectif--un-coordinateur) peut avoir plusieurs a
 
 Vous n'avez rien à faire, sauf s'ils vous demandent. Quand le travail vous arrive, ses conflits sont réglés.
 
-**volee ne contrôle ici qu'une chose** : un worker ne peut pas livrer tant que sa copie n'a pas tout ce qui est déjà dans la branche de la mission. Le reste, tests compris,
+**volee ne vérifie ici qu'une chose** : un worker ne peut pas livrer tant que sa copie n'a pas tout ce qui est déjà dans la branche de la mission. Le reste, tests compris,
 fait partie des consignes des workers. Ils peuvent mal régler un conflit : lisez le résultat comme n'importe quel travail.
 
 ### L'avertissement
@@ -28,7 +28,7 @@ Dès que volee voit deux workers d'une mission modifier le même fichier, il dit
 l'autre et leur demande de se mettre d'accord. Cet avertissement a des limites :
 
 - **Il vaut pour une mission, dans un projet.** Entre deux missions, ou avec une session ouverte par vous, personne n'est prévenu.
-- **Il n'arrête personne.** Les workers le lisent à leur prochaine action, et un worker au repos quand il se remet au travail.
+- **Il n'arrête personne.** Les workers le lisent à leur prochaine étape, et un worker au repos quand il se remet au travail.
 - **Il nomme des fichiers, pas des lignes.** Les deux changements vont peut-être très bien ensemble.
 - **Il arrive pendant le travail.** Si le premier a déjà livré, le second l'apprend en livrant.
 
@@ -82,7 +82,7 @@ aussi que chaque action demandée ait son résultat.
 
 ## Ce que git ne voit pas
 
-**Deux changements peuvent fusionner sans conflit et pourtant casser le programme.** L'un renomme une fonction, l'autre l'appelle par son
+**Deux changements peuvent entrer sans conflit, et ne pas marcher ensemble.** L'un renomme une fonction, l'autre l'appelle par son
 ancien nom, dans un autre fichier. git fusionne les deux sans rien dire, et volee ne dit rien non plus.
 
 Seuls les tests, ou quelqu'un qui lit, peuvent le voir :

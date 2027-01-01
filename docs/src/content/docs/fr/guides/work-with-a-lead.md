@@ -95,7 +95,7 @@ Ou vous demandez au lead de le faire : « fusionne la mission des remboursements
 | Répondre à la question d'un autre agent | Oui | Seulement si vous l'avez permis, et pour les agents sous ses ordres | Non |
 | Donner un avis | Oui | Non | Non |
 | Fusionner | Oui | Le travail de ses agents, à la condition ci-dessous | Non |
-| Changer le modèle ou l'effort d'un agent | Oui | Pour les agents sous ses ordres | Non |
+| Changer le modèle ou le niveau d'effort d'un agent | Oui | Pour les agents sous ses ordres | Non |
 | Changer ce qu'un agent peut faire sans demander | Oui | Non | Non |
 | Mettre fin à un agent dont le travail est livré, et supprimer sa copie | Oui | Pour les agents sous ses ordres | Seulement le coordinateur de sa mission |
 | Clore une mission | Oui | Une mission sous ses ordres, ou une mission qu'aucun lead en marche ne dirige | Non |
@@ -154,7 +154,7 @@ volee n'écrit rien dans la zone de saisie de l'agent. L'agent apprend sa nouvel
 prochain tour. Pour qu'il la connaisse tout de suite, tapez `t` dans la même fenêtre.
 
 La fenêtre propose deux autres choix : *make it a lead* (en faire un lead), pour une session à qui vous voulez
-confier ce rôle, et *on its own* (seul), qui retire le rôle. Une session dont vous faites un lead garde ses outils
+parler, et *on its own* (seul), qui retire le rôle. Une session dont vous faites un lead garde ses outils
 d'édition.
 
 <details><summary>Mettre fin à un lead</summary>

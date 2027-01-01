@@ -71,7 +71,7 @@ ce que vous tapez ne lui parvient. Tapez `i` pour lui écrire et `ctrl+q` pour c
 
 | L'agent | Votre message |
 | --- | --- |
-| Travaille | Il le lit dès qu'il a fini ce qu'il est en train de faire. Rien n'est interrompu |
+| Travaille | Il le lit à sa prochaine étape. Rien n'est interrompu |
 | Est au repos | Il se remet au travail |
 | Attend votre réponse | Votre message attend que vous ayez répondu : [répondez d'abord](answer-an-agent.md) |
 | Est arrêté | volee le relance, dans la même conversation |
@@ -90,7 +90,7 @@ Pour celle que vous choisissez, la fenêtre donne la commande entière, où elle
 *failed, exit 2* (échec, code 2), quand elle a écrit pour la dernière fois, et ce qu'elle écrit, au fur et à
 mesure. `tab` passe à la suivante, `o` à la conversation de l'agent, et `esc` revient.
 
-volee dit quand une commande a écrit pour la dernière fois. Il ne dit jamais qu'une commande est bloquée : c'est à
+volee dit quand une commande a écrit pour la dernière fois. Il ne dit jamais qu'une commande est figée : c'est à
 vous d'en juger.
 
 ![Sur l'agent refunds-api, O ouvre ce qu'il a lancé : cinq choses, et d'abord une vérification du code qui a échoué. Dessous, sa commande, en échec avec le code 2, et les dernières lignes qu'elle a écrites. Tab passe à la suivante, qui tourne depuis 40 minutes. Échap revient à l'arbre.](../../../../../public/films/launched.webp)

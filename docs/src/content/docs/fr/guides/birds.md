@@ -86,8 +86,8 @@ vous](#il-est-au-repos).
 
 Une posture n'a pas encore son image ici : un oiseau simplement posé, éveillé, les yeux ouverts et le bec vide.
 
-- **Votre agent :** est une session qui n'a encore rien dit. Ou bien il a posé une question à l'agent qui le
-  dirige, et attend cette réponse.
+- **Votre agent :** est une session qui n'a encore rien dit. Ou bien il a posé une question à l'agent au-dessus
+  de lui, et attend cette réponse.
 - **Vous :** rien à faire. Rien ne vous est demandé.
 
 Ces postures sont celles de l'hirondelle, les plumes que vous avez au départ. Avec les deux autres, regardez le
@@ -173,7 +173,7 @@ d'écrire ou la conversation d'un agent.
 
 ## Changer leur apparence
 
-- `f` change les plumes : l'hirondelle, le rossignol, ou « pompon », une boule de plumes avec une antenne.
+- `f` change les plumes : l'hirondelle, le pompon ou le rossignol.
 - `x` change la façon de les dessiner. Essayez-la si vous voyez des carrés vides.
 - Pour arrêter tout ce qui bouge : *animations*, dans les réglages (`,`). L'image reste exacte, mais ne bouge plus.
 

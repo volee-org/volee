@@ -54,7 +54,7 @@ Pour reprendre sans volee une conversation arrêtée, tapez `claude --resume` da
 | Une deuxième IA relit chaque travail fini | Désactivé, tant que vous ne l'avez pas choisi. Une installation qui le faisait déjà le garde activé | `,` puis *automatic review* (relecture automatique) |
 | Une IA explique un changement, avec des schémas | Seulement quand vous tapez `a` sur un travail | `,` puis *explanation of a change* (explication d'un changement) |
 | La langue dans laquelle l'IA vous écrit | Demandée au premier démarrage | `,` puis *language of the AI* (langue de l'IA) |
-| Ce que volee fait de lui-même : clore une mission terminée, un lead neuf, et le reste | Il propose, et vous dites oui ou non | `,`, `tab`, puis [les bonnes pratiques](good-practice.md) : *does it* (le fait), *proposes* (propose) ou *nothing* (rien), pour tout ou ligne par ligne |
+| Ce que volee fait de lui-même : clore une mission finie, un lead neuf, et le reste | Il propose, et vous dites oui ou non | `,`, `tab`, puis [les bonnes pratiques](good-practice.md) : *does it* (le fait), *proposes* (propose) ou *nothing* (rien), pour tout ou ligne par ligne |
 | Qui répond aux questions de vos agents | Vous | `,` puis [*the lead answers for me*](work-with-a-lead.md#le-laisser-répondre-aux-questions-pour-vous) (le lead répond pour moi) |
 | Le son | Seulement pour une question | `,` puis [les sons](make-it-yours.md#choisir-quand-il-vous-appelle) |
 | Les oiseaux | Après cinq minutes sans une touche | `espace`, `u`, `b`, puis un délai ou *never* (jamais) |
