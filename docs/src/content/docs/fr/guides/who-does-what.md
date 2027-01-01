@@ -80,16 +80,15 @@ Vous lisez le travail, puis vous tapez `m`, puis `y`. volee avance alors étape 
 Un refus ne change rien dans votre branche, et volee [dit pourquoi](read-and-merge.md#quand-volee-refuse-de-fusionner).
 **Fusionner ne supprime rien** : la copie et la branche restent jusqu'à ce que quelqu'un demande [de ranger](tidy-up.md).
 
-<!-- re-read with the next release: an automatic merge will wait for the checks of the pull request: refused when a
-check fails or cannot be read, done once those that run pass, after two readings a minute apart (the Journal says once
-that it waits). Right after a push, volee waits two minutes before it says that a project has no checks. A lead is
-held to the same, and a merge you ask for does not change. "It does not wait for the checks" becomes wrong, and the
-advice to make them required is read again. Known limit: a check listed for the first time more than a minute after
-the others passed is not waited for, unless the host requires it. -->
-
 **Vous avez activé la fusion automatique ?** Vos règles disent alors oui à votre place, et les étapes sont les mêmes. volee
 essaie une seule fois pour chaque commit, jamais quand le risque est élevé. En cas de refus, le Journal le dit. Vous fusionnez
 alors vous-même, ou l'agent fait un nouveau commit, que volee essaie à son tour. [Fusionner tout seul](../reference/rules.md#fusionner-tout-seul)
+
+Une fusion automatique attend les vérifications de la pull request. Elle est refusée quand l'une échoue ou ne peut
+pas être lue, et faite dès que celles qui tournent réussissent. Un lead est tenu à la même règle, et une fusion que
+vous demandez vous-même ne change pas. Une limite connue : une vérification qui apparaît plus d'une minute après
+la réussite des autres n'est pas attendue, sauf si votre hébergeur de code l'exige. [L'activer, ou la
+désactiver](good-practice.md#la-fusion-automatique)
 
 ## Ce que volee ne contrôle pas
 

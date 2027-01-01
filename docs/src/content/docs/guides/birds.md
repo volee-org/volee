@@ -48,11 +48,8 @@ Three states need you, and come first. A bird at rest may also have [something f
 
 - **You know it by:** chest out, beside a whole egg.
 - **Its word:** *to read*. Yellow light.
-- **Your agent:** has finished, and left commits.
+- **Your agent:** has finished, and left commits, or a result without one.
 - **You:** [read its work](read-and-merge.md): `esc`, then `o`.
-
-<!-- re-read with the next release: the proud bird with an egg will also stand for a result with no commit:
-"Finished, to read: commits, or a result without one". -->
 
 ### Working
 
@@ -79,29 +76,28 @@ Three states need you, and come first. A bird at rest may also have [something f
 - **You know it by:** eyes closed, with a `z` that rises.
 - **Its word:** *resting*, where the tree of your agents says *idle*. A faint blue light.
 - **Your agent:** ended its turn. Or its session is over, and it keeps its place because its mission is open.
-- **You:** nothing, as a rule. **It also sleeps in two cases where there is something to see:** it gave
-  you a result with no commit, or it asked the agent above it. The tree of your agents says so, with *to
-  read* or *asked*.
+- **You:** nothing.
 
-<!-- re-read with the next release: the two cases above go away, and so does the last sentence of the paragraph on
-the replay. A new state needs its card and its picture: "A session that said nothing yet just sits there, awake.
-So does an agent that asked the one above it: it waits for that answer, and nothing is asked of you." -->
+### Awake, and nothing asked of you
+
+One posture has no picture here yet: a bird that just sits there, awake, eyes open and nothing in its beak.
+
+- **Your agent:** is a session that said nothing yet. Or it asked the agent above it, and waits for that answer.
+- **You:** nothing. Nothing is asked of you.
 
 These are the postures of the swallow, the feathers you have at first. With the two others, look at the
 nest, the light, the `z` and the `!`: they stay the same.
 
 In the replay (`r`, *FILM* on the screen), a bird that has just arrived stands upright for an instant,
-eyes open and nothing in its beak: nothing is known of its agent yet. You do not see it anywhere else.
+eyes open and nothing in its beak: nothing is known of its agent yet.
 
 Do you know the signs of the tree of your agents better? [Each sign, with its
 bird](../reference/signs.md#the-state-of-an-agent).
 
 ## Who is who
 
-<!-- re-read with the next release: a mission keeps its side of the trunk from one start to the next, and has the same
-one on the great oak as on the tree. -->
-
-The size shows the role.
+The size shows the role. A mission keeps its side of the trunk from one start to the next, and it is the same
+side as in the tree of your agents.
 
 | Picture | The bird | Your agent |
 | --- | --- | --- |

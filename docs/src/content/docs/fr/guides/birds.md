@@ -50,11 +50,8 @@ vous](#il-est-au-repos).
 
 - **À quoi le reconnaître :** poitrine en avant, près d'un œuf entier.
 - **Son mot :** *to read* (à lire). Lumière jaune.
-- **Votre agent :** a fini, et a laissé des commits.
+- **Votre agent :** a fini, et a laissé des commits, ou un résultat sans commit.
 - **Vous :** [lisez son travail](read-and-merge.md) : `esc`, puis `o`.
-
-<!-- re-read with the next release: the proud bird with an egg will also stand for a result with no commit:
-"Finished, to read: commits, or a result without one". -->
 
 ### Il travaille
 
@@ -83,29 +80,29 @@ vous](#il-est-au-repos).
 - **Son mot :** *resting* (au repos), là où l'arbre de vos agents dit *idle*. Une faible lumière bleue.
 - **Votre agent :** a fini son tour. Ou bien sa session est terminée, et il garde sa place parce que sa mission
   est ouverte.
-- **Vous :** rien à faire, en général. **Il dort aussi dans deux cas où il y a quelque chose à voir :** il vous a
-  donné un résultat sans commit, ou il a posé une question à l'agent qui le dirige. L'arbre de vos agents le dit,
-  avec *to read* (à lire) ou *asked* (a demandé).
+- **Vous :** rien à faire.
 
-<!-- re-read with the next release: the two cases above go away, and so does the last sentence of the paragraph on
-the replay. A new state needs its card and its picture: "A session that said nothing yet just sits there, awake.
-So does an agent that asked the one above it: it waits for that answer, and nothing is asked of you." -->
+### Éveillé, et rien ne vous est demandé
+
+Une posture n'a pas encore son image ici : un oiseau simplement posé, éveillé, les yeux ouverts et le bec vide.
+
+- **Votre agent :** est une session qui n'a encore rien dit. Ou bien il a posé une question à l'agent qui le
+  dirige, et attend cette réponse.
+- **Vous :** rien à faire. Rien ne vous est demandé.
 
 Ces postures sont celles de l'hirondelle, les plumes que vous avez au départ. Avec les deux autres, regardez le
 nid, la lumière, le `z` et le `!` : ils restent les mêmes.
 
 Dans la rediffusion (`r`, *FILM* à l'écran), un oiseau qui vient d'arriver se tient droit un instant, les yeux
-ouverts et le bec vide : on ne sait encore rien de son agent. Vous ne le verrez nulle part ailleurs.
+ouverts et le bec vide : on ne sait encore rien de son agent.
 
 Vous connaissez mieux les signes de l'arbre de vos agents ? [Chaque signe, avec son
 oiseau](../reference/signs.md#létat-dun-agent).
 
 ## Qui est qui
 
-<!-- re-read with the next release: a mission keeps its side of the trunk from one start to the next, and has the same
-one on the great oak as on the tree. -->
-
-La taille indique le rôle.
+La taille indique le rôle. Une mission garde son côté du tronc d'un démarrage à l'autre, et c'est le même côté
+que dans l'arbre de vos agents.
 
 | Image | L'oiseau | Votre agent |
 | --- | --- | --- |

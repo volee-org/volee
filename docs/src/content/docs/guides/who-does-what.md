@@ -79,16 +79,14 @@ You read the work, then press `m`, then `y`. From there, volee goes step by step
 A refusal changes nothing in your branch, and [says why](read-and-merge.md#when-volee-refuses-to-merge).
 **Merging removes nothing**: the copy and the branch stay until somebody asks for [the tidying](tidy-up.md).
 
-<!-- re-read with the next release: an automatic merge will wait for the checks of the pull request: refused when a
-check fails or cannot be read, done once those that run pass, after two readings a minute apart (the Journal says once
-that it waits). Right after a push, volee waits two minutes before it says that a project has no checks. A lead is
-held to the same, and a merge you ask for does not change. "It does not wait for the checks" becomes wrong, and the
-advice to make them required is read again. Known limit: a check listed for the first time more than a minute after
-the others passed is not waited for, unless the host requires it. -->
-
 **You turned on automatic merging?** Then your rules say yes in your place, and the steps are the same. volee tries
 each commit once, never one whose risk is high. If it is refused, the Journal says so. You merge it
 yourself, or the agent makes a new commit, which volee tries in turn. [Merge by itself](../reference/rules.md#merge-by-itself)
+
+An automatic merge waits for the checks of the pull request. It is refused when one fails or cannot be read, and
+done once those that run pass. A lead is held to the same, and a merge you ask for yourself does not change. One
+known limit: a check that is listed more than a minute after the others passed is not waited for, unless your
+code host requires it. [Turn it on, or off](good-practice.md#the-automatic-merge)
 
 ## What volee does not control
 

@@ -57,14 +57,23 @@ volee daemon stop && volee daemon start
 
 ## `↵` ne montre pas la conversation
 
-<!-- re-read with the next release: known limit: after the left arrow in a session that has no role in volee, the
-command it left in the background goes on, and volee no longer shows it. -->
-
 L'agent tourne dans une fenêtre de terminal ordinaire, où volee ne peut pas le montrer. Allez dans ce terminal et
 tapez `←` quand la zone de saisie est vide : Claude Code le passe en arrière-plan, et `↵` peut alors l'ouvrir.
 
 Si l'agent est en train de vous poser une question, répondez d'abord, dans ce terminal ou dans Messages (`M`, c'est-à-dire `maj` et `m`). Et
 même sans le déplacer, vous pouvez lui écrire depuis volee, avec `w`.
+
+Une limite connue : après `←` dans une session qui n'a pas de rôle dans volee, une commande qu'elle a laissée
+tourner en arrière-plan continue, et volee ne la montre plus.
+
+## Un agent s'est arrêté, et rien ne bouge
+
+- **Sa carte dit `interrupted`** (interrompu). Vous avez tapé `esc` pendant qu'il travaillait, et il n'a pas
+  repris. Dans Messages, `1` lui dit de reprendre. [Répondre à un agent](answer-an-agent.md)
+- **Messages dit `NOBODY DOES IT`** (personne ne la fait). Une étape d'une mission n'a pas d'agent. C'est là que
+  vous en lancez un, ou que vous abandonnez l'étape.
+- **Il a échoué deux fois sur la même chose.** Sa consigne est de s'arrêter et de le dire. volee peut [vous le
+  dire aussi](good-practice.md#un-agent-bloqué).
 
 ## Une fusion est refusée
 
@@ -92,10 +101,6 @@ questions sonnent, sauf celles auxquelles vous répondez aussitôt.
 
 ## Mon `config.lua` ne change rien
 
-<!-- re-read with the next release: a setting chosen in volee over a line of config.lua wins over that line. `volee
-config ls` will print a second line, "chosen in volee; config.lua says on, line 12". `volee config check` will say
-"what is chosen in volee over a line of this file wins". -->
-
 ```sh
 volee config check
 ```
@@ -103,6 +108,16 @@ volee config check
 Cette commande montre le fichier et la ligne à corriger. En attendant, volee garde ce que le fichier disait
 avant, ou ses valeurs de départ s'il vient de démarrer. Une fois la ligne corrigée, lancez `volee daemon stop &&
 volee daemon start`.
+
+**Le fichier est juste, et une ligne ne change toujours rien ?** Vous avez peut-être choisi ce réglage dans volee,
+avec `,` : ce qui est choisi là l'emporte sur la ligne du fichier. Cette commande donne la liste de ces réglages,
+et dit ce que contient le fichier :
+
+```sh
+volee config ls
+```
+
+Dans les réglages, `r` sur cette ligne revient au fichier.
 
 `volee doctor` signale aussi un `rules.lua` invalide. En attendant, tous les changements sont classés à haut
 risque, et rien n'est fusionné tout seul.

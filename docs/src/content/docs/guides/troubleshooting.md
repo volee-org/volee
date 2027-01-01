@@ -56,14 +56,22 @@ volee daemon stop && volee daemon start
 
 ## `↵` does not show the conversation
 
-<!-- re-read with the next release: known limit: after the left arrow in a session that has no role in volee, the
-command it left in the background goes on, and volee no longer shows it. -->
-
 The agent runs in a plain terminal window, where volee cannot show it. Go to that terminal and
 press `←` on its empty prompt: Claude Code moves it to the background, and `↵` then opens it.
 
 While it asks you something, its prompt is not empty: answer first, in that terminal or in Messages
 (`M`, that is `shift` and `m`). Without moving it, you can still write to it from volee, with `w`.
+
+A known limit: after `←` in a session that has no role in volee, a command it left running in the background
+goes on, and volee no longer shows it.
+
+## An agent stopped, and nothing moves
+
+- **Its card says `interrupted`.** You pressed `esc` while it worked, and it did not go on. In Messages, `1` tells
+  it to go on. [Answer an agent](answer-an-agent.md)
+- **Messages says `NOBODY DOES IT`.** A step of a mission has no agent. You launch one, or drop the step, there.
+- **It failed twice on the same thing.** It is told to stop and say so. volee can [tell you as
+  well](good-practice.md#an-agent-that-is-stuck).
 
 ## A merge is refused
 
@@ -90,16 +98,21 @@ rings at first, and one you answer at once does not.
 
 ## My `config.lua` changes nothing
 
-<!-- re-read with the next release: a setting chosen in volee over a line of config.lua wins over that line. `volee
-config ls` will print a second line, "chosen in volee; config.lua says on, line 12". `volee config check` will say
-"what is chosen in volee over a line of this file wins". -->
-
 ```sh
 volee config check
 ```
 
 It shows the file and the line that is wrong. Until you correct it, volee keeps what
 the file said before, or its defaults if it has just started. Then run `volee daemon stop && volee daemon start`.
+
+**The file is right, and one line still does nothing?** You may have chosen that setting in volee, with `,`: what
+is chosen there wins over the line of the file. This lists those settings, and says what the file holds:
+
+```sh
+volee config ls
+```
+
+In the settings, `r` on that line goes back to the file.
 
 A broken `rules.lua` shows in `volee doctor`. Meanwhile every change is rated high, and nothing
 is merged by itself.

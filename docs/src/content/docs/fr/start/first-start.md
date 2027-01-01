@@ -12,7 +12,13 @@ Cette page dit ce qui se passe derrière chaque écran.
 
 ## 1. volee regarde, sans IA
 
-Le premier écran, *what it found* (ce qu'il a trouvé), vient de volee seul. Il ne fait que regarder et
+Avant tout, volee demande une seule chose : la langue dans laquelle vous voulez que l'IA vous écrive. Le champ
+contient une supposition, tirée du réglage de langue de Claude Code, ou à défaut l'anglais. `↵` garde ce qui est
+écrit, et `esc` passe : la supposition reste alors une supposition. C'est la langue de vos agents, de la relecture
+et des explications. Les écrans de volee restent en anglais. [La changer plus
+tard](../guides/make-it-yours.md#la-langue-de-lia)
+
+L'écran suivant, *what it found* (ce qu'il a trouvé), vient de volee seul. Il ne fait que regarder et
 n'interroge aucune IA.
 
 | Il cherche | Comment |
@@ -34,23 +40,25 @@ Il n'ouvre pas votre code pour dresser cette liste. Et votre dossier personnel l
 
 `~/.claude/settings.json` peut contenir des secrets. volee doit lire le fichier en entier, et il en tire quatre choses :
 ses propres lignes, le nombre des autres hooks, votre mode d'autorisation et votre langue. Le reste n'est ni gardé, ni
-affiché, ni envoyé. L'IA de l'étape 3 apprend votre mode d'autorisation. volee lui demande de ne pas ouvrir ce fichier, et
-[rien ne l'empêche](#ce-quelle-peut-lire) de le faire avec une commande.
+affiché, ni envoyé. L'IA de l'étape 3 apprend votre mode d'autorisation, et [volee lui refuse ce fichier](#ce-quelle-peut-lire).
 
 ## 2. Vous choisissez les couleurs, puis la connexion
 
-Deux petits écrans : un thème, puis vos choix. Les Premiers pas disent [ce que fait chaque
-choix](first-steps.md#ouvrir-volee-pour-la-première-fois). Aucune IA n'a encore servi.
+Trois petits écrans. Aucune IA n'a encore servi.
 
-<!-- re-read with the next release: the review that is on when the choices were not written. The automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. When config.lua sets it, the guided start will say
-"config.lua says review.auto = false, line 3: kept. The settings (,) change it later". -->
+- **Un thème.**
+- **Les bonnes pratiques**, demandées une seule fois : ce que volee peut faire de lui-même avec vos agents. Le
+  curseur part sur *volee proposes* (volee propose) : `↵` seul ne laisse donc jamais volee agir sans vous. [Ce que
+  veut dire chaque réponse](../guides/good-practice.md)
+- **Vos choix** (*your choices*) : la connexion à Claude Code, qui est cochée, et la relecture automatique, qui ne
+  l'est pas. [Ce que fait chacun](first-steps.md#ouvrir-volee-pour-la-première-fois)
 
-:::caution
-**Allez jusqu'à `↵` puis `y` sur l'écran *your choices* (vos choix) avant de quitter.** La relecture automatique, une
-deuxième IA qui lit chaque travail fini, n'est pas cochée, et c'est ce geste qui la laisse désactivée. Si vous quittez
-avant avec `esc`, elle est activée : les changements de chaque travail fini partent chez Anthropic et utilisent votre
-quota. Vous avez quitté trop tôt ? `,` puis *automatic review* la désactive.
-:::
+La relecture automatique (*automatic review*) est une deuxième IA qui lit chaque travail fini, sur votre quota.
+**Sur une nouvelle installation, elle est désactivée tant que vous ne la cochez pas**, ici ou plus tard avec `,`.
+Si vous quittez avec `esc` avant cet écran, elle reste désactivée. Une installation qui la faisait déjà la garde
+activée.
+
+Si votre `config.lua` fixe déjà l'un de ces choix, l'écran le dit et le garde : `,` le change plus tard.
 
 ## 3. Une IA complète la liste, si vous le voulez
 
@@ -70,81 +78,46 @@ liste, et `ctrl+q` vous ramène dans volee, où vous la lisez : une fois si vous
 **La session s'ouvre en lecture** : la ligne du bas dit *NORMAL*, et vos touches restent à volee. Pour répondre à l'une de
 ses questions, tapez d'abord `i`, puis répondez. `↵` seul n'y fait rien.
 
-**Elle peut demander à lancer une commande**, par exemple `ps`, qui liste les programmes en cours, pour trouver vos autres
-sessions. C'est une question de Claude Code, et c'est à vous d'y répondre : *Yes* autorise cette commande une fois, *No* la
-refuse. **Ne choisissez pas *Yes, and switch to auto mode* (oui, et passer en mode auto) :** Claude Code ne demanderait
-plus.
-
-<!-- to try: what the session does after a no to that command. -->
+**Elle démarre dans un dossier vide qui appartient à volee**, où que vous ayez tapé `volee`. Claude Code peut
+demander une fois si vous faites confiance à ce dossier. L'écran dit alors *Not started yet* (pas encore démarrée),
+avec toute la raison donnée par Claude Code. `t` ouvre la question dans volee : répondez, fermez, et la session
+démarre. **volee ne répond jamais à votre place.**
 
 **Vous préférez vous en passer ?** `m` fait cette étape à la main, sans IA : vous cochez les projets vous-même.
 
 ### Ce qu'elle peut lire
 
-**volee lui demande de lire peu. Rien ne l'empêche de lire plus.**
+**Ce que cette session fait sans vous tient en une courte liste, et volee refuse le reste.** Il le fait avec un
+hook donné à cette session seulement, quoi que vos propres réglages de Claude Code autorisent. Rien n'est écrit dans
+un de vos fichiers de réglages.
 
-- **Ce que volee lui demande :** n'ouvrir que ce qui décrit un projet (`README`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`,
-  `package.json`, `Cargo.toml`, `pyproject.toml`, `go.mod`, et le nom de la branche en cours), et rester hors des clés, des
-  identifiants, des fichiers `.env` et de `~/.config`. C'est une consigne, pas un mur.
-- **Ce qu'elle peut faire malgré tout :** voir les noms de vos fichiers et de vos dossiers dans votre dossier personnel,
-  sans demander. Et lire, avec une commande, tout fichier que vous pouvez lire vous-même : elle a vos droits, et vos
-  réglages de Claude Code.
-- **Ce que Claude Code vous demande :** votre accord avant une commande, sauf si vos réglages l'autorisent déjà. Ne
-  comptez pas partout sur cette question : d'après [les règles de Claude
-  Code](https://code.claude.com/docs/en/permissions) (en anglais), une commande qui ne fait que lire, comme `grep`, peut
-  s'en passer dans le dossier où vous avez tapé `volee`. **Quand il demande pour un fichier qui ne décrit aucun projet,
-  refusez.**
+Ce qui passe :
 
-Un seul outil est vraiment fermé : celui avec lequel Claude Code ouvre un fichier. Il refuse les fichiers `.env`, les clés
-SSH, les autres fichiers de clés (`.pem`, `.key`), `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config`, `~/.netrc`, `~/Library` et
-`~/.claude`, même si vous dites oui. **Cela protège peu :** une commande ne passe pas par cet outil.
+- **Les noms de vos fichiers et de vos dossiers** : un simple `ls`, et une recherche par nom dans votre dossier
+  personnel.
+- **Les fichiers qui décrivent un projet**, lus en entier : `README`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`,
+  `package.json`, `Cargo.toml`, `pyproject.toml`, `go.mod`, et le nom de la branche en cours. Seulement dans votre
+  dossier personnel, et jamais dans `~/.claude`, `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config` ni `~/Library`.
+- **Deux commandes de volee** : l'une regarde encore votre machine, l'autre remet sa liste.
+- **Une question pour vous.**
 
-<!-- re-read with the next release: the screen of the AI changes its words. At 100x30, in this order:
-"↵ opens a session here, in volee. volee asks it to read only the marks of projects. Nothing prevents it from reading
-more, with your rights and settings. m does this step by hand, with no AI."
-"The marks are README, CLAUDE.md and the like; it is asked to stay out of keys, credentials, .env files and ~/.config.
-It has no tool to edit files; Claude Code asks before a command, unless your settings allow it. volee follows the
-session here. It uses your account's quota."
-"m  no AI: tick the projects yourself"
-At 80x24: the first three lines, then "↓ 5 more below".
-The session starts in an empty folder of volee's own, wherever volee was typed: "It starts in an empty folder of
-volee's own: Claude Code asks once if you trust it." When Claude Code does not start it, the screen says "Not started
-yet. Claude Code says: <the whole reason of Claude Code> · It often asks you to trust volee's empty folder first: t
-opens Claude Code there, in volee. Answer, close it, and the session starts. m goes on without an AI." The reason seen
-for real: "Workspace not trusted. Run `claude` in <folder>/first-start once and accept the trust prompt, then retry."
-The keys: "↵ start it again   t open Claude Code there   m by hand   c check again   esc skip". t opens "Trust this
-folder?" in volee, with "No, exit" chosen already; after the answer, a window says "the program ended · … esc closes".
-Seen for real: No brings back to that screen, Yes starts the session. Not seen: that screen at 80x24. The page will
-say: press t once, and volee never answers in your place. -->
+Tout le reste est refusé, sans question : une autre commande, une commande avec un tube, un autre fichier. La
+session apprend pourquoi, et doit vous le dire. Elle ne charge aucun de vos serveurs MCP.
 
-<!-- remove with the next release: where to type volee the first time. The session of the AI starts in an empty
-folder of volee's own. -->
+Ce qui reste ouvert, et qu'il vaut mieux savoir avant de dire oui :
 
-**La première fois, tapez donc `volee` dans un dossier vide** : il n'y a rien à y lire. Vous n'y perdez rien, car la
-recherche de vos projets part de votre dossier personnel, où que vous tapiez la commande.
-
-```sh
-mkdir -p ~/volee-start && cd ~/volee-start
-# Choisissez "Yes, I trust this folder" avec ↓, puis ↵. Quittez ensuite avec /exit :
-claude
-volee
-```
-
-**L'écran dit *Workspace not trusted* (dossier non approuvé) ?** Claude Code ne démarre cette session que dans un dossier
-auquel vous avez dit faire confiance : tapez-y `claude` une fois, et choisissez *Yes, I trust this folder* (oui, je fais confiance à
-ce dossier) : `↵` seul peut répondre *No, exit* (non, quitter). Dans votre dossier personnel, cela ne suffit
-pas, car Claude Code ne lui fait confiance que pour une session à la fois.
+- Elle voit les noms de vos fichiers. Un secret écrit dans un nom de fichier est vu.
+- Un fichier qui décrit un projet est lu en entier. Un secret écrit dans un `README` ou un `package.json` est lu.
+- Des réglages imposés par une organisation peuvent désactiver les hooks. volee ne peut pas le voir de
+  l'extérieur de la session.
+- Un projet hors de votre dossier personnel n'est pas lu : ajoutez-le à la main.
 
 Ce qu'elle lit part chez Anthropic, avec votre compte Claude, comme pour toute session.
 
 ### Ce qu'elle peut modifier
 
-**Elle n'a aucun outil pour modifier un fichier.** Une commande pourrait quand même en changer un. Elle lance deux commandes de volee sans demander : l'une regarde
-encore votre machine, l'autre remet sa liste. Pour une commande qui pourrait changer quelque chose, elle vous demande
-d'abord.
-
-Une exception, qui vient de vous : une commande que vos propres réglages de Claude Code autorisent déjà se lance ici
-aussi sans question.
+**Elle n'a aucun outil pour modifier un fichier**, et le hook refuse toute commande sauf les deux de volee et un
+simple `ls`. Ces deux-là ne changent rien dans vos projets : rien n'est écrit avant votre `↵` sur la liste.
 
 ### Ce qu'elle coûte
 
@@ -192,6 +165,7 @@ Si des sessions sont ouvertes, ou si vous n'avez pas de lead, l'écran *your ses
 | Vous ouvrez la session de l'IA | Les consignes que volee lui donne, puis la liste qu'elle propose | Le même dossier |
 | `↵` puis `y` sur vos choix | La connexion, si elle est cochée | `~/.claude/settings.json` : seules [les lignes de volee](../reference/agents.md#ce-que-volee-écrit-dans-ses-réglages) s'ajoutent |
 | Au même moment | Votre thème, la relecture automatique, et un `config.lua` à remplir s'il n'y en a pas | `~/.config/volee` |
+| `↵` sur la langue, et sur les bonnes pratiques | La langue de l'IA, et ce que volee peut faire de lui-même | La mémoire de volee |
 | `↵` sur vos projets | Le nom et l'emplacement de chacun de ceux que vous avez pris | `~/.config/volee/repos.json` |
 | Au même moment, et `↵` sur vos sessions | Les projets que vous ignorez, et les rôles | La mémoire de volee |
 

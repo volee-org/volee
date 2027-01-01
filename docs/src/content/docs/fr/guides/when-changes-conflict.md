@@ -32,6 +32,9 @@ l'autre et leur demande de se mettre d'accord. Cet avertissement a des limites :
 - **Il nomme des fichiers, pas des lignes.** Les deux changements vont peut-être très bien ensemble.
 - **Il arrive pendant le travail.** Si le premier a déjà livré, le second l'apprend en livrant.
 
+volee peut aussi le dire plus tôt, quand vous lancez un agent dont la tâche cite un fichier qu'une autre tâche
+cite déjà. [Deux agents sur le même fichier](good-practice.md#deux-agents-sur-le-même-fichier)
+
 ## Quand vous fusionnez dans votre branche principale
 
 Votre branche principale a pu bouger depuis le départ de l'agent : vous avez fusionné une autre mission, ou un collègue l'a fait.
@@ -46,7 +49,7 @@ Votre branche principale a pu bouger depuis le départ de l'agent : vous avez fu
 
 Demandez alors à l'agent de le régler :
 
-1. Revenez à son travail : `M` (`maj` et `m`), puis choisissez-le sous **TO READ** (à lire) et ouvrez-le avec `↵`.
+1. Revenez à son travail : `R` (`maj` et `r`) ouvre To review (à relire), puis choisissez sa ligne.
 2. Tapez `f` et écrivez ce qu'il faut faire. Pour un projet qui n'est que sur votre machine :
 
    > Fusionne main dans ta branche, règle le conflit, lance les tests, puis fais un commit.
@@ -57,7 +60,7 @@ Demandez alors à l'agent de le régler :
    > commit et pousse ta branche.
 
 3. `↵` envoie. Quand il y a plusieurs workers, c'est le coordinateur qui reçoit la demande et la transmet.
-4. Le travail revient sous **TO READ**. Il a un nouveau commit : relisez-le, avec `d` pour les changements.
+4. Le travail revient dans To review. Il a un nouveau commit : relisez-le, avec `d` pour les changements.
 5. `m`, puis `y`.
 
 ![Le même travail est ouvert à nouveau, avec un nouveau commit. Son résumé dit comment le conflit a été réglé. Après m puis y, volee dit qu'il est fusionné dans main.](../../../../../public/films/conflict-solved.webp)

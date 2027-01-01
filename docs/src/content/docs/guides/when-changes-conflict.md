@@ -32,6 +32,9 @@ is, and to agree. It has limits:
 - **It names files, not lines.** The two changes may well go together.
 - **It comes while the work is under way.** If the first has already delivered, the second learns it on delivering.
 
+volee can also say it earlier, when you start an agent whose task names a file that another task names.
+[Two agents on one file](good-practice.md#two-agents-on-one-file)
+
 ## When you merge into your main branch
 
 Your main branch may have moved since the agent started: you merged another mission, or a colleague did. **volee does
@@ -46,7 +49,7 @@ not tell you beforehand.** You learn it after `m`, then `y`:
 
 Then ask the agent to settle it:
 
-1. Go back to its work: `M` (`shift` and `m`), then choose it under **TO READ** and open it with `↵`.
+1. Go back to its work: `R` (`shift` and `r`) opens To review, then choose its line.
 2. Press `f`, and write what to do. For a project that is only on your machine:
 
    > Merge main into your branch, settle the conflict, run the tests, then commit.
@@ -57,7 +60,7 @@ Then ask the agent to settle it:
    > push your branch.
 
 3. `↵` sends it. With several workers, the coordinator gets it, and passes it on.
-4. The work comes back under **TO READ**. It has a new commit: read it again, `d` for the changes.
+4. The work comes back in To review. It has a new commit: read it again, `d` for the changes.
 5. `m`, then `y`.
 
 ![The same work is open again, with a new commit. Its summary says how the conflict was settled. After m then y, volee says that it is merged into main.](../../../../public/films/conflict-solved.webp)

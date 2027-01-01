@@ -12,7 +12,12 @@ says what happens behind each screen.
 
 ## 1. volee looks, without an AI
 
-The first screen, *what it found*, comes from volee alone. It only looks, and asks no AI.
+Before anything else, volee asks one thing: the language you want the AI to write to you in. The field holds a
+guess, taken from the language setting of Claude Code, or else English. `↵` keeps what is written, and `esc`
+passes: the guess then stays a guess. It is the language of your agents, of the review and of the explanations. The
+screens of volee stay in English. [Change it later](../guides/make-it-yours.md#the-language-of-the-ai)
+
+The next screen, *what it found*, comes from volee alone. It only looks, and asks no AI.
 
 | It looks for | How |
 | --- | --- |
@@ -33,22 +38,24 @@ It opens none of your code to make this list. And your home folder itself is nev
 
 `~/.claude/settings.json` can hold secrets. volee has to read the whole file, and takes four things from it: its own
 lines, how many other hooks there are, your permission mode and your language. The rest is not kept, not shown and not
-sent. The AI of step 3 is told your permission mode. volee asks it to stay out of this file, and [nothing prevents
-it](#what-it-can-read) from opening it with a command.
+sent. The AI of step 3 is told your permission mode, and [volee refuses it this file](#what-it-can-read).
 
 ## 2. You choose the colors, then the connection
 
-Two short screens: a theme, then your choices. [What each choice does](first-steps.md#open-volee-for-the-first-time)
-is in the First steps. No AI has been used yet.
+Three short screens. No AI has been used yet.
 
-<!-- re-read with the next release: the review that is on when the choices were not written. The automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. When config.lua sets it, the guided start will say
-"config.lua says review.auto = false, line 3: kept. The settings (,) change it later". -->
+- **A theme.**
+- **Good practice**, asked once: what volee may do by itself with your agents. The cursor starts on *volee
+  proposes*, so `↵` alone never lets volee act without you. [What each answer
+  means](../guides/good-practice.md)
+- **Your choices**: the connection to Claude Code, which is ticked, and the automatic review, which is not.
+  [What each one does](first-steps.md#open-volee-for-the-first-time)
 
-:::caution
-**Go as far as `↵` then `y` on *your choices* before you leave.** The *automatic review*, a second AI that reads each
-finished work, is not ticked, and this is what keeps it off. If you leave with `esc` before that, it is on: the changes of each finished work
-go to Anthropic, and use your quota. Left too early? `,` then *automatic review* turns it off.
-:::
+The *automatic review* is a second AI that reads each finished work, on your quota. **On a new installation it is
+off until you tick it**, here or later with `,`. If you leave with `esc` before this screen, it stays off. An
+installation that already ran it keeps it on.
+
+If your `config.lua` already sets one of these, the screen says so and keeps it: `,` changes it later.
 
 ## 3. An AI completes the list, if you want
 
@@ -67,76 +74,42 @@ is written before your `↵` on that list.
 **The session opens for reading**: the bottom line says *NORMAL*, and your keys stay with volee. To answer one of its
 questions, press `i` first, then answer. `↵` alone does nothing there.
 
-**It may ask to run a command**, for example `ps`, which lists the programs that run, to find your other sessions. It is
-a question of Claude Code, and yours to answer: *Yes* allows this command once, *No* refuses it. **Do not choose *Yes, and
-switch to auto mode*:** Claude Code would then stop asking.
-
-<!-- to try: what the session does after a no to that command. -->
+**It starts in an empty folder of volee's own**, wherever you typed `volee`. Claude Code may ask once whether you
+trust that folder. The screen then says *Not started yet*, with the whole reason Claude Code gave. `t` opens the
+question inside volee: answer it, close, and the session starts. **volee never answers in your place.**
 
 **You would rather not?** `m` does this step by hand, without an AI: you tick the projects yourself.
 
 ### What it can read
 
-**volee asks it to read little. Nothing prevents it from reading more.**
+**What this session does without you is a short list, and volee refuses the rest.** It does so with a hook given
+to this session only, whatever your own Claude Code settings allow. Nothing is written in a settings file of yours.
 
-- **What volee asks of it:** to open only what describes a project (`README`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`,
-  `package.json`, `Cargo.toml`, `pyproject.toml`, `go.mod`, and the name of the current branch), and to stay out of keys,
-  credentials, `.env` files and `~/.config`. It is an instruction, not a wall.
-- **What it can do all the same:** list the names of your files and folders in your home folder, without asking. And
-  read, with a command, any file you can read yourself: it has your rights, and your Claude Code settings.
-- **What Claude Code asks you:** your yes before a command, unless your settings already allow it. Do not count on that
-  question everywhere: according to [Claude Code's rules](https://code.claude.com/docs/en/permissions), a command that
-  only reads, such as `grep`, can run without it in the folder where you typed `volee`. **When it asks for a file that
-  describes no project, say no.**
+What goes through:
 
-One tool is closed for good: the one Claude Code opens a file with. It refuses `.env` files, SSH keys, other key files
-(`.pem`, `.key`), `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config`, `~/.netrc`, `~/Library` and `~/.claude`, even if you say
-yes. **This protects little:** a command does not go through that tool.
+- **The names of your files and folders**: a plain `ls`, and a search by name under your home folder.
+- **The files that describe a project**, read whole: `README`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`,
+  `package.json`, `Cargo.toml`, `pyproject.toml`, `go.mod`, and the name of the current branch. Only under your home
+  folder, and never in `~/.claude`, `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config` or `~/Library`.
+- **Two commands of volee**: one looks at your machine again, the other hands over its list.
+- **A question to you.**
 
-<!-- re-read with the next release: the screen of the AI changes its words. At 100x30, in this order:
-"↵ opens a session here, in volee. volee asks it to read only the marks of projects. Nothing prevents it from reading
-more, with your rights and settings. m does this step by hand, with no AI."
-"The marks are README, CLAUDE.md and the like; it is asked to stay out of keys, credentials, .env files and ~/.config.
-It has no tool to edit files; Claude Code asks before a command, unless your settings allow it. volee follows the
-session here. It uses your account's quota."
-"m  no AI: tick the projects yourself"
-At 80x24: the first three lines, then "↓ 5 more below".
-The session starts in an empty folder of volee's own, wherever volee was typed: "It starts in an empty folder of
-volee's own: Claude Code asks once if you trust it." When Claude Code does not start it, the screen says "Not started
-yet. Claude Code says: <the whole reason of Claude Code> · It often asks you to trust volee's empty folder first: t
-opens Claude Code there, in volee. Answer, close it, and the session starts. m goes on without an AI." The reason seen
-for real: "Workspace not trusted. Run `claude` in <folder>/first-start once and accept the trust prompt, then retry."
-The keys: "↵ start it again   t open Claude Code there   m by hand   c check again   esc skip". t opens "Trust this
-folder?" in volee, with "No, exit" chosen already; after the answer, a window says "the program ended · … esc closes".
-Seen for real: No brings back to that screen, Yes starts the session. Not seen: that screen at 80x24. The page will
-say: press t once, and volee never answers in your place. -->
+Anything else is refused, not asked: another command, a command with a pipe, another file. The session is told why,
+and told to say it to you. It loads none of your MCP servers.
 
-<!-- remove with the next release: where to type volee the first time. The session of the AI starts in an empty
-folder of volee's own. -->
+What stays open, and is worth knowing before you say yes:
 
-**So the first time, type `volee` in an empty folder**: there is nothing in it to read. You lose nothing, since the search
-for your projects starts from your home folder wherever you type it.
-
-```sh
-mkdir -p ~/volee-start && cd ~/volee-start
-# Choose "Yes, I trust this folder" with ↓, then ↵. Then leave with /exit:
-claude
-volee
-```
-
-**It says *Workspace not trusted*?** Claude Code starts this session only in a folder you have told it you trust: type
-`claude` there once, and choose *Yes, I trust this folder*: `↵` alone can answer *No, exit*. In your home folder, that is not enough, because Claude Code trusts it for one session
-at a time.
+- It sees the names of your files. A secret written in a file name is seen.
+- A file that describes a project is read whole. A secret written in a `README` or a `package.json` is read.
+- Settings imposed by an organisation can turn hooks off. volee cannot see that from outside the session.
+- A project outside your home folder is not read: add it by hand.
 
 What it reads goes to Anthropic, through your Claude account, as with any session.
 
 ### What it can change
 
-**It has no tool to edit a file.** A command could still change one. It runs two commands of volee without asking: one looks at your machine
-again, the other hands over its list. A command that could change something is asked of you first.
-
-One exception, and it is yours: a command that your own Claude Code settings already allow runs without a
-question here too.
+**It has no tool to edit a file**, and the hook refuses every command but the two of volee and a plain `ls`. Those
+two change nothing in your projects: nothing is written before your `↵` on the list.
 
 ### What it costs
 
@@ -184,6 +157,7 @@ If sessions are open, or if you have no lead, the screen *your sessions* follows
 | You open the session of the AI | The instructions volee gives it, then the list it proposes | The same folder |
 | `↵` then `y` on your choices | The connection, if it is ticked | `~/.claude/settings.json`: only [volee's lines](../reference/agents.md#what-volee-writes-in-its-settings) are added |
 | The same | Your theme, the automatic review, and a `config.lua` for you to fill if there is none | `~/.config/volee` |
+| `↵` on the language, and on good practice | The language of the AI, and what volee may do by itself | volee's memory |
 | `↵` on your projects | The name and the place of each one you took | `~/.config/volee/repos.json` |
 | The same, and `↵` on your sessions | The projects you ignore, and the roles | volee's memory |
 
