@@ -22,8 +22,11 @@ The interface of volee is in English and stays so. This is only about what an AI
 1. **One setting, `ai.language`: the language of the AI.** A free text, kept as the person
    typed it ("français", "Deutsch", "pt-BR"). It holds for everything an AI that volee starts
    or asks writes to the person. It is kept in `settings.json` beside `config.lua`, where the
-   other choices are; a line `ai = { language = "..." }` of `config.lua` wins over it, as for
-   every setting. Only the person changes it: it is told to every agent.
+   other choices are. A line `ai = { language = "..." }` of `config.lua` is a choice of the
+   person too, and holds until they choose in volee: as for every setting
+   ([ADR 0066](0066-settings-volee-writes.md)), what is chosen in volee is then
+   kept over the line, both are shown, and taking the choice back goes back to the line.
+   Only the person changes it: it is told to every agent.
 
 2. **It is a choice, or a guess that is said to be one.** With no choice, volee guesses from
    the `language` setting of Claude Code, which it reads and never writes; with nothing
@@ -52,6 +55,23 @@ The interface of volee is in English and stays so. This is only about what an AI
    change nothing there: a language is typed. As for every setting, what is chosen in the
    window is kept over a line of `config.lua`, and the window says both. The day of a choice
    is not shown there yet.
+
+   The guided start has the field as its second step, after what was found and before the
+   colors, filled in advance; `↵` keeps what is written, `esc` passes the step and not the
+   setup, and the answer is written with the other choices on `y`, never before: the name
+   as a change of `ai.language`, a pass as `language.skip`. It is part of a setup only
+   while `asked` is `never`.
+
+   An install that was there before is shown a window over the tree, once. The interface
+   decides when: `asked` is `never`, the guided start is not on screen and did not ask in
+   this run, no window is open, nothing waits for the person, and the question about good
+   practice (ADR 0079) is neither on screen nor due, since it comes first. `↵` keeps what
+   is written as the choice; `esc` keeps the guess and sends `language.skip`. It is put
+   once per run whatever the daemon answers, so it cannot come back between the answer
+   and the next snapshot. At 100 columns the hint beside the field is dropped, not cut.
+   Limit: the daemon does not tell a new install from an older one. A person who closes
+   the guided start of a new install before `y` is asked by it again at the next start
+   while it still opens by itself, and by the window otherwise.
 
 4. **The name is data, never an instruction.** It is told to models, so what the person
    typed is checked where it is kept and again where it is used

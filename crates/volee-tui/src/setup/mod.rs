@@ -9,6 +9,7 @@
 //! before (`theme` holds it).
 
 pub(crate) mod host;
+mod language;
 mod practice;
 mod sessions;
 mod theme;
@@ -40,6 +41,8 @@ pub(crate) enum Step {
     Looking,
     /// What was found.
     Found,
+    /// The language of the AI, asked once (ADR 0091).
+    Language,
     /// The choice of the colors.
     Theme,
     /// What volee does of good practice by itself, asked once (ADR 0079).
@@ -85,6 +88,9 @@ pub enum Task {
     /// What volee does of good practice by itself, kept by the daemon in
     /// `settings.json` (ADR 0079).
     Practice(volee_core::practice::Position),
+    /// The language of the AI, kept by the daemon (ADR 0091): the name the
+    /// person typed, or nothing when they passed and the guess stays a guess.
+    Language(Option<String>),
     /// The connection to the AIs found (`volee agents setup`).
     Agents,
     /// The theme chosen, in `tui.json`.
@@ -221,6 +227,8 @@ pub struct Wizard {
     pub(crate) theme: Option<ThemeStep>,
     /// The line chosen on the question of good practice, when this setup asks it.
     pub(crate) practice: Option<usize>,
+    /// The field of the language of the AI, when this setup asks it.
+    pub(crate) language: Option<language::LanguageStep>,
     /// What the AI's session opening said.
     pub(crate) told: Vec<String>,
     /// How the session is doing, once it was seen at least once.
@@ -290,6 +298,7 @@ impl Wizard {
             wrote: Vec::new(),
             theme: None,
             practice: None,
+            language: None,
             told: Vec::new(),
             session: None,
             seen_session: false,
@@ -317,7 +326,12 @@ impl Wizard {
     pub(crate) fn nothing_written(&self) -> bool {
         matches!(
             self.step,
-            Step::Looking | Step::Found | Step::Theme | Step::Practice | Step::Choices
+            Step::Looking
+                | Step::Found
+                | Step::Language
+                | Step::Theme
+                | Step::Practice
+                | Step::Choices
         )
     }
 
@@ -696,6 +710,7 @@ impl Wizard {
     fn lines(&self) -> usize {
         match self.step {
             Step::Practice => volee_core::practice::Position::ALL.len(),
+            Step::Language => 1,
             Step::Choices => self.items.len(),
             Step::Ai => self.ais().len(),
             Step::Projects => self.candidates().len(),
@@ -736,6 +751,7 @@ impl Wizard {
             }
         }
         tasks.extend(self.chosen_practice().map(Task::Practice));
+        tasks.extend(self.language_task());
         tasks
     }
 
@@ -779,6 +795,12 @@ impl Wizard {
             sessions.type_name(key);
             return Outcome::Stay;
         }
+        // The language is being typed: every key is a letter of it, and `esc`
+        // passes the step, not the setup.
+        if self.step == Step::Language && !self.busy {
+            self.language_key(key);
+            return Outcome::Stay;
+        }
         match key {
             KeyCode::Char('q') => return Outcome::Quit,
             // Not out of the start: its last screen says what comes next.
@@ -813,10 +835,7 @@ impl Wizard {
     fn step_key(&mut self, key: KeyCode, host: &dyn SetupHost) -> Outcome {
         match (self.step, key) {
             (Step::Found, KeyCode::Enter) => self.go_on(),
-            (Step::Theme, KeyCode::Left) => {
-                self.step = Step::Found;
-                self.cursor = 0;
-            }
+            (Step::Theme, KeyCode::Left) => self.before_theme(),
             (Step::Practice, KeyCode::Left) => {
                 self.step = Step::Theme;
                 self.cursor = 0;
@@ -977,8 +996,7 @@ impl Wizard {
                 found.claude.minimum
             ));
         } else {
-            self.step = Step::Theme;
-            self.cursor = 0;
+            self.after_found();
         }
     }
 
@@ -1024,6 +1042,16 @@ impl Wizard {
                     "{}: review.auto = {on}",
                     volee_config::chosen::Kept::Settings.file()
                 )),
+                Task::Language(kept) => lines.push(match kept {
+                    Some(name) => format!(
+                        "{}: ai.language = \"{name}\"",
+                        volee_config::chosen::Kept::Settings.file()
+                    ),
+                    None => format!(
+                        "{}: ai.language_asked = \"skipped\"",
+                        volee_config::chosen::Kept::Settings.file()
+                    ),
+                }),
                 Task::Practice(position) => lines.push(format!(
                     "{}: practice.position = \"{}\"",
                     volee_config::chosen::Kept::Settings.file(),

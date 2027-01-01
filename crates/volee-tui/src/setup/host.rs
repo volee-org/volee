@@ -97,6 +97,11 @@ pub trait SetupHost: fmt::Debug + Send + Sync {
     /// everything, as the window of the settings does (ADR 0079).
     fn write_practice(&self, position: volee_core::practice::Position) -> Result<(), String>;
 
+    /// Asks the daemon to keep the language of the AI the person typed, as the
+    /// window of the settings does, or, with no name, that they passed the
+    /// question: the guess stays a guess and is not asked again (ADR 0091).
+    fn write_language(&self, name: Option<&str>) -> Result<(), String>;
+
     /// Writes the theme chosen in volee's own `tui.json`.
     fn write_theme(&self, chosen: &Settings) -> Result<(), String>;
 

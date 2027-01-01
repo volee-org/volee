@@ -476,6 +476,11 @@ The question about good practice opens once by itself, at a calm moment: `↑` `
 `↵` keep, `esc` not now. After `esc` it does not come back: these settings answer it.
 The advice, on `!`: `y` yes, `a` always, `n` not now, `esc` later.
 
+The language of the AI is asked once too, after an update, at a calm moment and never on
+top of a question that waits: type it, `↵` keeps what is written as your choice, `⌫`
+erases, `esc` keeps the guess. Every letter is text there. It does not come back: the line
+"language of the AI" above changes it.
+
 ## The settings of an agent, on S
 
 Its model, its effort, its permissions and its name.
@@ -681,6 +686,10 @@ Only on one step, named by its title:
 
 | Step | Key | What it does |
 | --- | --- | --- |
+| The language of the AI | any letter | Type it: no letter is a shortcut there |
+| The language of the AI | `↵` | Keep what is written as your choice |
+| The language of the AI | `⌫` | Erase |
+| The language of the AI | `esc` | Skip this step: the guess stays a guess |
 | The colors of volee | `↑` `↓` | Look at a theme |
 | The colors of volee | `b` | Background |
 | The colors of volee, good practice | `↵` | Keep |

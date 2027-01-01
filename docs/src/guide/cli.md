@@ -347,7 +347,9 @@ Every agent is told at its launch, with the other half: what goes into a reposit
 commits, documents) follows that repository's rules, and a name in the code is never
 translated. An agent already at work keeps the language of its launch. Your own Claude Code
 instruction files are read by every session and can win over it. volee itself stays in
-English. A line `ai = { language = "..." }` in `config.lua` wins over the choice made here
+English. A line `ai = { language = "..." }` in `config.lua` holds until you choose here or
+in the Settings; your choice is then kept over the line, as for
+[every setting](configuration.md), and `volee language --guess` goes back to the line
 ([ADR 0091](../adr/0091-what-volee-writes-for-the-person-is-in-their-language.md)).
 
 ### The model and the effort

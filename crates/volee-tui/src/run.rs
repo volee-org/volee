@@ -654,6 +654,13 @@ fn interface(options: &Options, alone: bool) -> Closed {
                 Some(Effect::Practice(ask)) => {
                     crate::settings::practice::send(ask, &options.socket, way.carry(None, &sender));
                 }
+                Some(Effect::SkipLanguage) => {
+                    let (socket, sender) = (options.socket.clone(), way.carry(None, &sender));
+                    thread::spawn(move || {
+                        let reply = Reply::Language(crate::language::once::skip(&socket));
+                        let _ = sender.send(Message::Reply(Box::new(reply)));
+                    });
+                }
                 Some(Effect::KeepSound(kept)) => {
                     let file = &options.sound_file;
                     let held = held(options, &home);
@@ -2380,6 +2387,7 @@ fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, way: &Way, sender: &Sender<Messag
                             Task::Config => host.write_config().map(drop),
                             Task::Review(on) => host.write_review(*on),
                             Task::Practice(position) => host.write_practice(*position),
+                            Task::Language(kept) => host.write_language(kept.as_deref()),
                             Task::Agents => host.agents_setup().map(drop),
                             Task::Theme(chosen) => host.write_theme(chosen),
                             Task::Lazygit => host.write_lazygit(),

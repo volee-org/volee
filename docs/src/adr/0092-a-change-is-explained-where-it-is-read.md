@@ -120,7 +120,9 @@ review window.**
 10. **When.** One setting beside `review.auto`, `review.explain`, with three values:
     `on_a_key` (nothing is written until the person asks), `several_parts` (written when
     a work finishes, if it touches several parts) and `always`. The default is `on_a_key`
-    for everybody, and `config.lua` wins over the Settings. Ahead of time means when a
+    for everybody. As for every setting (ADR 0066), a line of `config.lua` holds until
+    the person chooses in volee, and that choice is then kept over the line; the Settings
+    give both. Ahead of time means when a
     work finishes, in one pass with the automatic review when that is on too: never two
     sessions for one commit. A writing can be stopped by the person: the daemon stops the
     program it started itself, by its pid.

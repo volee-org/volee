@@ -312,6 +312,9 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
         Some(Overlay::PracticeQuestion(question)) => {
             crate::settings::practice::draw_question(question, buffer, area);
         }
+        Some(Overlay::LanguageQuestion(question)) => {
+            crate::language::once::draw(app, &question, buffer, area);
+        }
         Some(Overlay::Advice(advice)) => {
             crate::settings::practice::advice::draw(&advice, buffer, area);
         }

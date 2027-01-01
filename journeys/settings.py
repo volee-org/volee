@@ -97,6 +97,77 @@ def run(j):
         lambda: "wake" in line_of(two, "▸ reports") and "default" in line_of(one, "▸ reports"), 10),
         (line_of(one, "▸ reports"), line_of(two, "▸ reports")))
 
+    # ---- 1b. the explanation of a change, and the language of the AI ----------------------------
+    j.require("the arrows go to the explanation of a change", down_to(one, "explanation of a change"),
+              one.screen())
+    j.check("it is only on a key by default, and says what each value spends",
+            "only on a key" in line_of(one, "▸ explanation of a change")
+            and one.sees("It uses your quota", "when several parts: written ahead of time",
+                         "always: written ahead of time"), one.screen())
+    one.show("the explanation of a change, 200 columns")
+    one.keys("Right")
+    j.check("the arrow goes to the second value, chosen here",
+            one.sees("✓ explanation of a change: when several parts")
+            and "chosen here" in line_of(one, "▸ explanation of a change"), one.screen())
+    j.check("`volee config ls` and settings.json keep it",
+            j.wait(lambda: row(j, "review.explain")[1:2] == ["several_parts"], 10)
+            and json.loads(J.read_text(settings) or "{}").get("review", {}).get("explain")
+            == "several_parts", (row(j, "review.explain"), J.read_text(settings)))
+    one.keys("r")
+    j.check("`r` puts the default back", j.wait(
+        lambda: "only on a key" in line_of(one, "▸ explanation of a change")
+        and "default" in line_of(one, "▸ explanation of a change"), 10),
+        line_of(one, "▸ explanation of a change"))
+
+    j.require("the arrows go to the language of the AI",
+              down_to(one, "language of the AI") and down_to(two, "language of the AI"),
+              one.screen())
+    j.check("with no choice it is a guess, said to be one, with where it comes from",
+            "a guess" in line_of(one, "▸ language of the AI")
+            and one.sees("Where the guess comes from", "the language setting of Claude Code"),
+            one.screen())
+    one.show("the language of the AI, a guess, 200 columns")
+    one.keys("Right")
+    j.check("the arrows change nothing there: a language is typed",
+            "a guess" in line_of(one, "▸ language of the AI"), one.screen())
+    one.keys("Enter")
+    j.require("Enter opens the field on the line", one.sees("▏", "type the language", "⌫ erase"),
+              one.screen())
+    one.keys(*["Backspace"] * 12, pause=0.05)
+    one.type("q,Deutsch")
+    j.check("`q` and `,` are text there: the window is still open",
+            one.sees("q,Deutsch▏", TITLE), one.screen())
+    one.keys(*["Backspace"] * 9, pause=0.05)
+    one.keys("Enter")
+    j.check("an empty name is refused with its reason, and nothing is kept",
+            one.sees("▏") and "language" not in json.loads(J.read_text(settings) or "{}").get("ai", {}),
+            one.screen())
+    one.type("Deutsch")
+    one.keys("Enter")
+    j.check("Enter keeps what is typed as the person's choice",
+            one.sees("✓ language of the AI: Deutsch, your choice")
+            and "chosen by you" in line_of(one, "▸ language of the AI"), one.screen())
+    j.check("the other interface says it too, untouched", j.wait(
+        lambda: "Deutsch" in line_of(two, "▸ language of the AI")
+        and "chosen by you" in line_of(two, "▸ language of the AI"), 10), two.screen())
+    said = j.volee("language").stdout
+    j.check("`volee language` and settings.json say the same",
+            "Deutsch" in said and "chosen by you" in said
+            and json.loads(J.read_text(settings) or "{}").get("ai", {}).get("language") == "Deutsch",
+            (said, J.read_text(settings)))
+    one.show("the language of the AI, chosen, 200 columns")
+    one.keys("Enter")
+    one.type("x")
+    one.keys("Escape")
+    j.check("esc leaves the line as it was, and the window open",
+            one.sees(TITLE) and "Deutsch " in line_of(one, "▸ language of the AI")
+            and "Deutschx" not in one.screen(), one.screen())
+    one.keys("r")
+    j.check("`r` goes back to the guess, on both", j.wait(
+        lambda: "a guess" in line_of(one, "▸ language of the AI")
+        and "a guess" in line_of(two, "▸ language of the AI"), 10),
+        (line_of(one, "▸ language of the AI"), line_of(two, "▸ language of the AI")))
+
     # ---- 2. the lead's answers -----------------------------------------------------------------
     j.require("the arrows go to the first line", down_to(one, "the lead answers for me"))
     one.keys("Right")

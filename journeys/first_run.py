@@ -39,6 +39,8 @@ def run(j):
     j.require("a daemon of the journey starts, on a hook port of its own", j.start_daemon(),
               "port {}".format(j.port))
     os.remove(j.config_file)
+    # The harness passed the question of the language for every journey: this one plays it.
+    os.remove(os.path.join(j.config_dir, "settings.json"))
 
     def nothing_written(when):
         config = os.path.exists(j.config_file)
@@ -76,12 +78,38 @@ def run(j):
     nothing_written("while the machine is shown")
 
     ui.keys("Enter")
-    j.require("Enter offers the colors, with a preview", ui.sees("the colors of volee"))
+    # The language of the AI, asked once: a field, every letter is text, nothing is kept yet.
+    j.require("Enter asks in which language the AI writes, before the colors",
+              ui.sees("the language of the AI · asked once", "2 of 6", "esc skip: stays a guess"),
+              ui.screen())
+    j.check("it says what the language is the language of, and what it is not",
+            ui.sees("what your lead and your agents answer", "its screens stay in English",
+                    "its names are never translated"), ui.screen())
+    ui.show("the language of the AI, 200x50")
+    ui.keys(*["Backspace"] * 12, pause=0.05)
+    ui.type("q Deutsch")
+    j.check("a letter that is a key elsewhere is text there: q does not leave volee",
+            ui.sees("▸ q Deutsch▏"), ui.screen())
+    ui.keys(*["Backspace"] * 9, pause=0.05)
+    ui.keys("Enter")
+    j.check("an empty name is not kept, and the field says why",
+            ui.sees("the language of the AI · asked once") and ui.lacks("the colors of volee", timeout=1),
+            ui.screen())
+    ui.type("Deutsch")
+    j.require("the keys name what Enter would keep", ui.sees("↵ keep “Deutsch”"), ui.screen())
+    nothing_written("while the language is typed")
+    ui.keys("Enter")
+    j.require("Enter offers the colors, with a preview", ui.sees("the colors of volee", "3 of 6"))
+    ui.keys("Left")
+    j.check("← comes back to the field, which kept what was typed", ui.sees("▸ Deutsch▏"),
+            ui.screen())
+    ui.keys("Enter")
+    j.require("and Enter goes on to the colors", ui.sees("the colors of volee"))
     ui.keys("Enter")
     # Good practice, asked once. Enter alone is not a choice made on purpose: the cursor is
     # on "volee proposes", never on "volee looks after it".
     j.require("Enter keeps them and asks what volee does by itself, once",
-              ui.sees("good practice · asked once", "3 of 5"), ui.screen())
+              ui.sees("good practice · asked once", "4 of 6"), ui.screen())
     asked = ui.screen()
     j.check("the cursor is on `volee proposes`", "▸ volee proposes" in asked
             and "▸ volee looks after it" not in asked and "▸ never" not in asked, asked)
@@ -111,16 +139,18 @@ def run(j):
     nothing_written("with the choices on screen")
 
     ui.keys("Enter")
-    j.require("Enter asks before writing", ui.sees("Write 3 changes?"))
+    j.require("Enter asks before writing", ui.sees("Write 4 changes?"))
     j.check("what is to be written says what Enter kept: volee proposes",
             "good practice, volee proposes" in ui.screen(), ui.screen())
+    j.check("and the language that was typed",
+            "the language of the AI, “Deutsch”" in ui.screen(), ui.screen())
     nothing_written("while the question waits")
     ui.keys("n")
-    j.check("another key than y takes the question away", ui.lacks("Write 3 changes?"))
+    j.check("another key than y takes the question away", ui.lacks("Write 4 changes?"))
     nothing_written("after that key")
 
     ui.keys("Enter")
-    j.require("the question comes back", ui.sees("Write 3 changes?"))
+    j.require("the question comes back", ui.sees("Write 4 changes?"))
     ui.keys("y")
     j.require("y writes and says so",
               ui.sees("choose your AI", "config.lua written", "volee is connected", timeout=30))
@@ -130,6 +160,11 @@ def run(j):
             and "repos = {" not in written, written[-200:])
     settings = json.loads(J.read_text(os.path.join(j.config_dir, "settings.json")) or "{}")
     j.say("settings.json: {}".format(settings))
+    j.check("the language typed is kept as the person's choice",
+            (settings.get("ai") or {}).get("language") == "Deutsch", settings)
+    said = j.volee("language").stdout
+    j.check("`volee language` says it is chosen, not guessed",
+            "Deutsch" in said and "chosen by you" in said and "a guess" not in said, said)
     j.check("Enter alone wrote `propose`, not `look_after`",
             "propose" in json.dumps(settings.get("practice")) and "look_after" not in
             json.dumps(settings), settings)

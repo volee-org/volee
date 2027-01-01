@@ -206,6 +206,8 @@ pub enum Reply {
     Setting(Acted),
     /// What volee does of good practice was changed, or why it was not.
     Practice(Acted),
+    /// What the daemon said of the question of the language, passed.
+    Language(Acted),
     /// What came of preparing a worktree, or of reading what prepares it.
     Prepare(Result<crate::prepare::Said, String>),
     /// The settings of an agent, or why they are not read.
@@ -1981,6 +1983,7 @@ impl App {
             Reply::Acted { title, acted } => return self.acted(title, &acted, None),
             Reply::Setting(said) => return self.setting_said(&said),
             Reply::Practice(said) => self.practice_said(&said),
+            Reply::Language(said) => self.language_said(&said),
             Reply::Aside(aside) => self.aside_read(aside),
             Reply::Prepare(said) => self.prepare_said(said),
             Reply::Tuning(session, read) => self.tuning_read(&session, read),

@@ -16,17 +16,11 @@ use crate::act::draw::honest;
 use crate::draw::put;
 use crate::theme::{self, bold, fg};
 
+pub(crate) mod once;
 #[cfg(test)]
 pub(crate) mod tests;
 
 /// What is written beside the field while it has room.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the guided start and the window asked once draw it"
-    )
-)]
 pub(crate) const HINT: &str = "write it as you like: Deutsch, pt-BR";
 
 /// What the language is the language of, in one paragraph.
@@ -94,16 +88,9 @@ impl Field {
         format!("{}▏", honest(&self.text))
     }
 
-    /// Draws the field on one line of `at`, and [`HINT`] on its right when the
-    /// whole of it fits: it is dropped, never cut.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the guided start and the window asked once draw it"
-        )
-    )]
-    pub(crate) fn draw(&self, buffer: &mut Buffer, at: Rect) {
+    /// Draws the field on one line of `at`, and [`HINT`] on its right when
+    /// `hint` asks for it and the whole of it fits: it is dropped, never cut.
+    pub(crate) fn draw(&self, buffer: &mut Buffer, at: Rect, hint: bool) {
         let Rect { x, y, width, .. } = at;
         put(buffer, x, y, 1, "▸", bold(theme::LAVENDER));
         let end = put(
@@ -116,7 +103,7 @@ impl Field {
         );
         let long = u16::try_from(HINT.width()).unwrap_or(u16::MAX);
         let from = (x + width).saturating_sub(long);
-        if from >= end + 3 {
+        if hint && from >= end + 3 {
             put(buffer, from, y, long, HINT, fg(theme::DIM));
         }
     }
@@ -124,13 +111,6 @@ impl Field {
 
 /// Where a guess comes from, in words: "the language setting of Claude Code
 /// says “français”", or that nothing says another language.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the guided start and the window asked once draw it"
-    )
-)]
 pub(crate) fn guessed_from(language: &AiLanguage) -> String {
     match &language.guess {
         Some(guess) if guess.from == Whence::ClaudeCode => format!(

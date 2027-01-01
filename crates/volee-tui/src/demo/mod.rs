@@ -248,6 +248,13 @@ impl App {
                     crate::settings::practice::pretend(&mut self.snapshot.practice, ask);
                     None
                 }
+                // Passed on its own screen, and nowhere else.
+                Effect::SkipLanguage => {
+                    if let Some(language) = &mut self.snapshot.language {
+                        language.asked = volee_proto::language::Asked::Skipped;
+                    }
+                    None
+                }
                 // The demo writes nothing: a theme tried here is not kept.
                 // No invented agent was cut.
                 Effect::Again(..)

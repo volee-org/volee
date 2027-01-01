@@ -558,6 +558,7 @@ fn mode(app: &App) -> (String, Color) {
                 | Overlay::PracticeQuestion(_),
             ),
         ) => ("SETTINGS", theme::YELLOW),
+        (_, Some(Overlay::LanguageQuestion(_))) => ("ASKED ONCE", theme::YELLOW),
         (_, Some(Overlay::Advice(_))) => ("ADVICE", theme::YELLOW),
         (_, Some(Overlay::Sound(_))) => ("SOUND", theme::YELLOW),
         (_, Some(Overlay::Leader(_))) => ("MENU", theme::YELLOW),

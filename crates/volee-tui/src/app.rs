@@ -308,6 +308,8 @@ pub enum Overlay {
     Practice(crate::settings::practice::Window),
     /// The same, asked once of somebody who updated.
     PracticeQuestion(crate::settings::practice::Question),
+    /// The language of the AI, asked once of somebody who updated (ADR 0091).
+    LanguageQuestion(Box<crate::language::once::Question>),
     /// The advice that is said, with its three answers.
     Advice(Box<volee_proto::practice::Advice>),
     /// After how long the birds come by themselves.
@@ -403,6 +405,8 @@ pub enum Effect {
     Setting(volee_proto::settings::SetParams),
     /// Ask the daemon to change what volee does of good practice.
     Practice(crate::settings::practice::Ask),
+    /// Tell the daemon that the question of the language was passed.
+    SkipLanguage,
     /// Write the sound chosen.
     KeepSound(Box<crate::chime::Kept>),
     /// Play a sound once, to hear it.
@@ -570,6 +574,9 @@ pub struct App {
     pub sound: crate::chime::Setup,
     /// The settings asked of the daemon.
     pub(crate) changing: crate::settings::Changing,
+    /// The language of the AI was asked in this run: not twice, whatever the
+    /// daemon says before it heard the answer.
+    pub(crate) language_asked: bool,
     /// The tab of the tree that is shown, when there are several leads.
     pub(crate) tabs: Box<crate::tabs::Kept>,
 }
@@ -668,6 +675,8 @@ impl App {
         self.follow_selected(on);
         self.connection = Connection::Online;
         self.ask_practice_once();
+        // After it: good practice first, the language at the next calm moment.
+        self.ask_language_once();
         self.talk_is_old();
         self.follow_answers();
         // Before the selection of an agent that is gone moves elsewhere.
@@ -1908,6 +1917,9 @@ impl App {
         wizard.ask_practice(
             practice.known && !practice.said.answered() && practice.said.unreadable.is_none(),
         );
+        wizard.ask_language(self.snapshot.language.as_deref());
+        // A setup that asks the language is the one place it is asked in this run.
+        self.language_asked |= wizard.language.is_some();
         let next = wizard.take(reply);
         wizard.follow_theme(&mut self.look);
         match attach {
@@ -2281,6 +2293,9 @@ impl App {
         }
         if let Some(Overlay::PracticeQuestion(question)) = self.overlay {
             return self.practice_question_key(question, key.code);
+        }
+        if let Some(Overlay::LanguageQuestion(question)) = self.overlay.clone() {
+            return self.language_question_key(question, key.code);
         }
         if let Some(Overlay::Advice(advice)) = self.overlay.clone() {
             return self.advice_key(advice, key.code);

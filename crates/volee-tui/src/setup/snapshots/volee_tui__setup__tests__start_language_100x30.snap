@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/setup/tests.rs
+expression: shown
+---
+ VOLEE   ◉ 1 waits for you  api-orders                                               ✓ 1 to review
+ setup · nothing has been written
+  ┏━ the language of the AI · asked once ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+  ┃                                                                                              ┃
+  ┃  In which language do you want the AI to write to you?                                       ┃
+  ┃                                                                                              ┃
+  ┃  ▸ français▏                                         write it as you like: Deutsch, pt-BR    ┃
+  ┃    a guess: the language setting of Claude Code says “français”                              ┃
+  ┃                                                                                              ┃
+  ┃  It is the language of what the AI writes to you:                                            ┃
+  ┃    ✓ what your lead and your agents answer, ask and report to you                            ┃
+  ┃    ✓ the explanations of a change and the words in their diagrams                            ┃
+  ┃    ✓ the summaries of what was asked and of what was done                                    ┃
+  ┃  It is not:                                                                                  ┃
+  ┃    · the language of volee: its screens stay in English                                      ┃
+  ┃    · the language of what goes into a repository: code, commits and documents follow the     ┃
+  ┃      rules of each repository                                                                ┃
+  ┃    · a translation of the code: its names are never translated                               ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃  ↵ keep “français”   type another language   ⌫ erase   esc skip: stays a guess               ┃
+  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ SETUP   2 of 5 · the language of the AI                                         ↵ keep   esc skip

@@ -1268,7 +1268,13 @@ class Journey:
         run (`copied`, `opened`), never the person's. The question of good practice, asked once
         at the first start, is answered here for every journey: volee proposes. `extra` is more
         Lua table entries, each ending in a comma: a key it repeats wins, so a journey that
-        plays that question itself writes `practice = nil,`."""
+        plays that question itself writes `practice = nil,`. The language of the AI, asked once
+        too, is passed here for every journey, in the `settings.json` beside it when there is
+        none: the guess stays a guess, and no agent is told a language. A journey that plays
+        that question itself removes the file."""
+        chosen = os.path.join(self.config_dir, "settings.json")
+        if not os.path.exists(chosen):
+            write_text(chosen, json.dumps({"ai": {"language_asked": "skipped"}}) + "\n")
         opener = os.path.join(self.workdir, "open-address")
         write_text(opener, '#!/bin/sh\nprintf "%s\\n" "$@" >> {}\n'.format(shlex.quote(self.opened)))
         os.chmod(opener, 0o700)

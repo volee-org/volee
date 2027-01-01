@@ -23,7 +23,7 @@ use volee_proto::act::Acted;
 use volee_proto::blocking;
 use volee_proto::settings::{Group, SetParams, Setting, SettingsSet, Source, find};
 
-pub(crate) use draw::draw;
+pub(crate) use draw::{draw, paragraph};
 pub(crate) use window::Window;
 
 use crate::app::{App, Effect};
