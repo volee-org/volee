@@ -15,7 +15,8 @@ There are two ways, and both give the same mission.
 
 **With a lead, say it to the lead.** A [lead](work-with-a-lead.md) is an agent you talk to, which runs the others.
 Tell it what you want, in your own words: it opens the mission, and puts a coordinator in charge when the goal is
-large. A lead is a choice: without one, the keys below do the same.
+large. [A day with a lead, from a wish to a merge](work-with-a-lead.md#from-a-wish-to-a-merge) follows one. This
+page is the mission in detail. A lead is a choice: without one, the keys below do the same.
 
 **Yourself, with the keys:**
 
@@ -26,9 +27,6 @@ large. A lead is a choice: without one, the keys below do the same.
 
 You choose two models here: the one of the coordinator, and, on the lines *its agents*, the one of
 the agents it starts.
-
-If you have [a lead](work-with-a-lead.md), an agent that starts the others for you, tell it the goal
-instead: it opens the mission.
 
 The coordinator is told not to write code, and volee does not check it: it keeps the terminal. It is
 also told not to go over three workers at once without your yes. Each one uses your quota.

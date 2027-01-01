@@ -15,7 +15,8 @@ Il y a deux façons, et les deux donnent la même mission.
 
 **Avec un lead, dites-le au lead.** Un [lead](work-with-a-lead.md) est un agent à qui vous parlez, et qui dirige
 les autres. Dites-lui ce que vous voulez, avec vos mots : il ouvre la mission, et la confie à un coordinateur quand
-l'objectif est gros. Un lead est un choix : sans lead, les touches ci-dessous font la même chose.
+l'objectif est gros. [Une journée avec un lead, du souhait à la fusion](work-with-a-lead.md#du-souhait-à-la-fusion)
+en suit une. Cette page est la mission en détail. Un lead est un choix : sans lead, les touches ci-dessous font la même chose.
 
 **Vous-même, avec les touches :**
 
@@ -26,9 +27,6 @@ l'objectif est gros. Un lead est un choix : sans lead, les touches ci-dessous fo
 
 Vous choisissez ici deux modèles : celui du coordinateur et, sur les lignes *its agents* (ses agents),
 celui des agents qu'il lance.
-
-Si vous avez [un lead](work-with-a-lead.md), un agent qui lance les autres pour vous, dites-lui plutôt
-l'objectif : c'est lui qui ouvre la mission.
 
 La consigne du coordinateur est de ne pas écrire de code, et volee ne le vérifie pas : il garde le terminal.
 Sa consigne est aussi de ne pas dépasser trois workers à la fois sans votre accord. Chaque worker utilise

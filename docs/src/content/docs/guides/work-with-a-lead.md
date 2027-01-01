@@ -1,10 +1,14 @@
 ---
-title: Work with a lead
-description: Let one agent hand out the work to others, and know what it may do in your place.
+title: Work with a lead, from a wish to a merge
+description: A day with a lead, from what you ask to what you merge, who does what at each moment, and why the work is shared between several agents.
 ---
 
-A **lead** is an agent that starts others for you, follows them, and tells you where things are. You
-need none to use volee: [Who is who](roles.md) says when it helps, and when a single agent is enough.
+A **lead** is an agent you talk to, which starts others for you, follows them, and tells you where things are.
+You say what you want; it hands the work out; you read and you merge. This page follows one work from its first
+sentence to its end, then says who does what, why the work is shared out, and when not to.
+
+A lead is a choice. You need none to use volee: [when not to](#when-not-to) is as much a part of this page as the
+rest, and [Who is who](roles.md) shows each role on the screen.
 
 ## Start a lead
 
@@ -26,24 +30,188 @@ but it keeps the terminal, and a command can write a file.
 <!-- PICTURE: the tree with a lead, two missions, their workers, one that waits.
      Recorded screen: shell_tests__tree_120x40. -->
 
-## Ask it for something
+## From a wish to a merge
 
-Talk to it as you would to a person who runs a team:
+One work, followed from its first sentence to its end. It is the same invented world as in
+[Who is who](roles.md): a project named `shop`, its documentation in a second project, `shop-docs`, and a lead
+named `lead-shop`.
 
-> The refund total is wrong on the order page, and three links are dead in the guide. Have both
-> fixed.
+### 1. You say what you want
 
-For each thing it opens a **mission**: a goal, and the agent that works on it. When the goal is
-large, it puts a **coordinator** in charge, an agent that shares the goal between several others. Things that do not depend on each other are done at the same time.
+Talk to the lead as you would to a person who runs a team. `↵` on its card opens its conversation, `i` lets you
+write. For example:
+
+> The links of the guides are dead, in the shop and in its documentation. Have them fixed.
+
+You give no command, no name and no plan. When it lacks something to decide, it asks you, with choices to pick
+from.
+
+### 2. The lead chooses, writes the task and launches
+
+Every work goes into a **mission**: a name, a goal, the agents that work on it and the list of what they have to
+do. The lead first looks at the missions that are open: when one already covers the subject, it asks there. Else it
+opens one, in one of two shapes:
+
+- **One agent, in one project.** The lead starts one **worker**, an agent that does the work.
+- **Several agents, or several projects.** The lead starts a **coordinator**: an agent that splits the goal, gives
+  each part to a worker, and follows them to the end.
+
+Here the goal touches two projects, so the lead opens the mission `links` with a coordinator. It writes the goal so
+that it is enough on its own: the agents under it do not see your conversation with the lead.
 
 It is the same mission as the one you open yourself with `space`, `a`, `w` or `space`, `a`, `m`, and you can still
-open one that way under your lead. The lead opens missions and starts agents without asking you. It merges a work,
-and closes a mission, only when you ask it to.
+open one that way under your lead. The lead opens missions and starts agents without asking you first.
 
-`↵` then `i` brings you back to it at any time. `w` writes to it without opening its conversation.
+### 3. The mission gets the place of work ready
 
-You can open the agents under it in the same way, and talk to them yourself. If you change what one
-of them does, tell the lead too.
+This part is volee's, a program with fixed rules, and no AI takes part in it:
+
+- **One branch for the mission in each project**, `mission/links` here.
+- **A copy of the project for each worker**, so that two agents never write in the same folder. The first worker of
+  a project works right on the branch of the mission. Each other one has a folder of its own, and delivers into
+  that branch.
+- **The tools of the project**, if you agreed to it: in a new copy, volee can run the commands that install what
+  the project needs, before the agent starts. It runs exactly the commands you said yes to, and nothing you did not
+  see. [Prepare the copies](../reference/commands.md#prepare-the-copies)
+
+The coordinator then gives each worker its part, and says which files are its own and which are another's.
+
+<!-- SCREEN 2: the tree once launched. Marks: (1) lead-shop on top; (2) the mission links; (3) its coordinator;
+     (4) the worker in shop; (5) the worker in shop-docs, both at work. -->
+
+### 4. The workers work, and their questions go up
+
+Each worker knows its task and nothing else. It writes, tests what it touches, commits, and ends with a short
+report: what it did, what it checked, what it did not.
+
+- **A technical question** goes to the coordinator of its mission, by message.
+- **A report** goes to the agent above: from a worker to the coordinator, from the coordinator to the lead. volee
+  carries it, and wakes the one above if it rests.
+- **A permission**, such as running a command, comes to you. No agent ever allows a command for another, a lead
+  included.
+- **A question for you** comes to you too, unless you let the lead answer it: see
+  [below](#let-it-answer-questions-for-you).
+
+<!-- SCREEN 3: the same tree, one worker in red, waiting for a permission. Marks: (1) the red card; (2) the line at
+     the top that counts who waits for you; (3) lead-shop, which is not asked. -->
+
+### 5. The lead follows, and brings you what is yours
+
+The lead does not read every line the workers write. It reads their reports, a few lines each, and so it can hold
+the whole of your work in mind. It answers what it may, gives the next step, and tells you what was done and what
+it proposes. What only you can decide reaches you as a question, with choices.
+
+Meanwhile you can talk to it about something else: it is not the one that codes.
+
+<!-- SCREEN 4: a question of a worker, and who answered it. Marks: (1) the question; (2) the word that says who
+     answered. -->
+
+### 6. You read, you leave a remark, you merge
+
+However many agents worked, a mission makes one branch in each project. Here there are two changes to read: one in
+`shop`, one in `shop-docs`. You [read each one](read-and-merge.md), you write a remark on a line if something is
+wrong, and you merge.
+
+Or you tell the lead to: "merge the links mission". It merges only when you ask, and volee refuses its merge when
+the last tests failed.
+
+<!-- SCREEN 5: To review, the finished mission. Marks: (1) the change of shop; (2) the change of shop-docs; (3) the
+     keys to read and to merge. -->
+
+### 7. The lead proposes to close
+
+When everything is merged, the lead asks you whether to close the mission. On your yes, volee closes it, and says
+first what stops, what goes and what stays. [Tidy up](tidy-up.md) Nothing closes without your yes, unless you chose in
+the settings that volee closes finished missions.
+
+<!-- SCREEN 6: the question of the lead, Close the mission?, held for the person. Marks: (1) the question; (2) its
+     choices. -->
+
+## Who does what
+
+The rows are the moments of a work. "volee" is the program: what it does, no AI does.
+
+| Moment | You | The lead | The mission and its coordinator | The workers |
+| --- | --- | --- | --- | --- |
+| Decide the goal | You say it, in your words | Asks what it lacks, and writes a goal that is enough on its own | The coordinator splits it into parts, one for each worker | Get one part each |
+| Prepare the place of work | You agree once to the commands that prepare a copy | Nothing | volee makes the branch of the mission and a copy for each worker, and runs the commands you agreed to. The coordinator says which files are whose | Start in a copy that is ready |
+| Write code | If you like | No: it is told not to, and starts without its editing tools | No: the coordinator is told not to | Yes |
+| Test | If you like | No | The coordinator checks the work when a report comes | Test what they touch, then run all the tests once all is committed. volee reads the result |
+| Follow | The tree shows who works for whom | Reads the reports of its missions | The coordinator reads the reports of its workers. volee carries every report | End each turn with a report |
+| Answer a question | Yes, always | Only if you turned it on, and only for agents under it | The coordinator answers the technical questions of its workers, and decides when two of them want the same file | Ask |
+| Allow a command | Only you | Never | Never | Never |
+| Read the work | Yes | From the reports | The coordinator checks it. [An AI review](ai-review.md) if you ask for one | No |
+| Merge | Yes | Only when you ask. volee refuses when the last tests failed | Never | Deliver into the branch of the mission, never into your main branch |
+| Close the mission | Yes | Only on your yes | Never, even when another agent asks | Never |
+
+Three kinds of lines are in this table, and they are not equally strong:
+
+- **What volee does or refuses** holds whatever an agent wants: the branch, the copies, who may answer a question,
+  the refused merge.
+- **What an agent is told** is an instruction that volee writes at its start: not to code, to ask before it
+  merges. An agent usually follows it, and volee does not check it.
+- **What only you do**: allow a command, and say yes to what can be lost.
+
+[What a lead may do in your place](#what-a-lead-may-do-in-your-place) gives each right, one by one.
+[Who does what](who-does-what.md) says the same for volee and your agents without a lead.
+
+## Why separate the work
+
+### What a context is
+
+An agent keeps in mind everything it read and did since its conversation began: your words, the files it opened,
+the output of each command. That is its **context**. Three things are true of it:
+
+- **It fills.** It has a size, and a long work reaches it.
+- **It is sent again at each turn.** The whole conversation goes back to the model every time the agent acts, so
+  the price of a turn follows the size of the conversation.
+- **A full one loses the thread.** An agent that holds everything mixes up what matters now with what mattered an
+  hour ago.
+
+[Claude Code says it of its own sessions](https://code.claude.com/docs/en/best-practices), and explains
+[what they cost](https://code.claude.com/docs/en/costs).
+
+### One agent that holds everything, or the same work shared out
+
+| What | One agent does it all | The work is shared out |
+| --- | --- | --- |
+| What a worker holds | Your wish, both projects, every file read, every test run, every dead end | Its task in one project |
+| What the coordinator holds | | The mission: the parts, who has which, what is delivered |
+| What the lead holds | | The whole of your work, from reports of a few lines |
+| What you talk to | An agent in the middle of its work | A lead that is not coding |
+
+### What it brings
+
+- **Clear heads.** Each agent holds only what its task needs.
+- **Work side by side.** Two workers go on at the same time, each in its copy.
+- **A mistake stays where it was made.** It is in one copy, on one branch, and your own files do not move.
+- **Somebody reads the work who did not write it.** The coordinator checks what a worker reports, before you do.
+- **A lead free to answer you** while the others work.
+
+### What it costs
+
+As true as the rest:
+
+- **More sessions on your quota.** A lead, a coordinator and two workers are four conversations, not one.
+- **The time of handing over.** Each task must be written so that it is enough on its own, and each report read.
+  A message that wakes an agent at rest has a price too:
+  [How we measured](../project/how-we-measured.md) gives what was counted, on one
+  machine.
+- **A task that is misunderstood** is done wrong in good faith: the worker saw only its task.
+
+No figure here says that sharing out costs less or more than one agent: that comparison is not made.
+
+## When not to
+
+- **A small task.** One sentence, one file, ten minutes: one agent is better. Handing it over would take longer
+  than doing it.
+- **A work you want to follow line by line.** Talk to the agent that does it.
+- **A day with one thing to do.** A lead is useful when there is more to follow than you can.
+- **A tight quota.** Each agent more is a conversation more.
+
+One agent without a lead stays a full way to use volee, and many days need nothing else:
+[give work to an agent](give-work.md), or start your agents as you do today and let volee show who waits.
+[Your way of working](your-way.md)
 
 ## Follow without reading everything
 
@@ -77,13 +245,6 @@ to one. `v` lists everybody.
 
 **A lead that lasts for days grows heavy.** Its conversation gets long, and each turn costs more. volee can start [a
 fresh conversation for it](good-practice.md#a-lead-that-has-grown-heavy), with its notes, if you choose so.
-
-## Take the result
-
-One mission makes one branch in each project, however many agents worked on it. You read it once
-everybody has finished, and you [merge it](read-and-merge.md).
-
-Or you tell the lead to: "merge the refunds mission", then "close it".
 
 ## What a lead may do in your place
 
