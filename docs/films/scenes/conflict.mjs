@@ -10,6 +10,9 @@ export default {
   steps: [
     { hold: 1.2 },
     { key: "m" },
+    { see: "press m again" },
+    { hold: 1.2 },
+    { key: "m" },
     { see: "y merge" },
     { hold: 1.2 },
     { key: "y" },

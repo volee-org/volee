@@ -61,7 +61,7 @@ has commits yours lacks. The rest does not come by itself:
 type reaches it. `i` lets you write there, `ctrl+q` stops writing, and once more closes it.
 
 ![In the tree, the agent install-guide has finished. Enter opens its conversation, for reading: its change to the README and its report. The key i changes the bottom line from NORMAL to INSERT, and the sentence Which file did you change? is typed, then sent with Enter. The agent answers: only README.md, on line 7. Ctrl+q once goes back to NORMAL, once more to the tree.](../../../../public/films/talk.webp)
-*The agent had finished: a question is enough to start it again. The grey `push it` on its prompt at the end is a suggestion of Claude Code: nobody typed it. The wait for the answer, two seconds, is cut. A real agent, in a trial project.*
+*The agent had finished: a question is enough to start it again. The wait for the answer, two seconds, is cut. A real agent, in a trial project.*
 
 `w` writes to the selected agent without opening it. What happens to your message:
 

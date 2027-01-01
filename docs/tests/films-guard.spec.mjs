@@ -20,3 +20,8 @@ test("a film shows no address, no token and no folder cut between two lines", ()
   for (const words of ["somebody@example.com", "sk-ant-xyz", "║ in /pri ║\n║ vate/etc ║", "The organization of"]) expect(shown(words, TRIAL), words).toThrow(/private/);
   expect(shown("Not merged, nothing changed: a conflict in README.md", TRIAL)).not.toThrow();
 });
+
+test("a film shows what volee itself says of an organisation, and no other sentence with the word", () => {
+  expect(shown("┃  Settings imposed by an organisation can turn hooks  ┃\n┃  off.  ┃", TRIAL)).not.toThrow();
+  expect(shown("┃  Settings imposed by an organisation can turn hooks  ┃\n┃  Organization: somebody  ┃", TRIAL)).toThrow(/private/);
+});

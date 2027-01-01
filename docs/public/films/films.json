@@ -2,13 +2,13 @@
   "answer-a-permission": {
     "width": 930,
     "height": 970,
-    "seconds": 8.8,
+    "seconds": 9,
     "volee": "volee 0.34.0 (585c64c)"
   },
   "answer-a-question": {
     "width": 930,
     "height": 970,
-    "seconds": 9.2,
+    "seconds": 9.3,
     "volee": "volee 0.34.0 (585c64c)"
   },
   "birds": {
@@ -20,7 +20,7 @@
   "close": {
     "width": 930,
     "height": 904,
-    "seconds": 10.3,
+    "seconds": 10.2,
     "volee": "volee 0.34.0 (585c64c)"
   },
   "conflict": {
@@ -38,9 +38,9 @@
   "deliver": {
     "width": 930,
     "height": 1102,
-    "seconds": 9.6,
+    "seconds": 9.3,
     "note": "Two real agents, on the haiku model, in the auto mode of Claude Code. The home of the trial allowed in advance: Edit, Write, Read, and the commands cd, git, grep, cat, head, tail, ls, volee, echo, printf, pwd, npm, node, wc, od, sed, sort, true, test. Without the last eleven, the auto mode refused the rebase volee asks for, two runs out of four, and the agent asked the person instead of delivering.",
-    "volee": "volee 0.30.0 (9f98088)"
+    "volee": "volee 0.34.0 (585c64c)"
   },
   "explain": {
     "width": 930,
@@ -58,7 +58,7 @@
   "fix": {
     "width": 930,
     "height": 970,
-    "seconds": 8.3,
+    "seconds": 8,
     "volee": "volee 0.34.0 (585c64c)"
   },
   "history": {
@@ -70,13 +70,13 @@
   "journal": {
     "width": 930,
     "height": 706,
-    "seconds": 6.7,
+    "seconds": 6.5,
     "volee": "volee 0.34.0 (585c64c)"
   },
   "launch": {
     "width": 930,
     "height": 870,
-    "seconds": 11.6,
+    "seconds": 11.5,
     "volee": "volee 0.34.0 (585c64c)"
   },
   "launched": {
@@ -88,7 +88,7 @@
   "lead-tabs": {
     "width": 930,
     "height": 970,
-    "seconds": 9.6,
+    "seconds": 9.7,
     "volee": "volee 0.34.0 (585c64c)"
   },
   "look-around": {
@@ -106,43 +106,43 @@
   "mission-actions": {
     "width": 930,
     "height": 904,
-    "seconds": 6.9,
+    "seconds": 7,
     "volee": "volee 0.34.0 (585c64c)"
   },
   "mission-start": {
     "width": 930,
     "height": 870,
-    "seconds": 10.7,
+    "seconds": 10.8,
     "volee": "volee 0.34.0 (585c64c)"
   },
   "review": {
     "width": 930,
     "height": 1102,
-    "seconds": 13.6,
+    "seconds": 13.7,
     "volee": "volee 0.34.0 (585c64c)"
   },
   "settings": {
     "width": 930,
     "height": 970,
-    "seconds": 9.6,
+    "seconds": 9.5,
     "volee": "volee 0.34.0 (585c64c)"
   },
   "talk": {
     "width": 930,
     "height": 1102,
-    "seconds": 11.8,
-    "volee": "volee 0.30.0 (9f98088)"
+    "seconds": 11.2,
+    "volee": "volee 0.34.0 (585c64c)"
   },
   "theme": {
     "width": 930,
     "height": 970,
-    "seconds": 9.9,
+    "seconds": 9.8,
     "volee": "volee 0.34.0 (585c64c)"
   },
   "to-review": {
     "width": 930,
     "height": 1234,
-    "seconds": 8.5,
+    "seconds": 8.4,
     "volee": "volee 0.34.0 (585c64c)"
   },
   "tree": {

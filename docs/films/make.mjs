@@ -72,7 +72,7 @@ async function record(name, scene) {
   };
   const play = async (steps) => {
     for (const step of steps) {
-      if (step.only && !words().includes(step.only)) continue;
+      if (step.only && ![step.only].flat().some((text) => words().includes(text))) continue;
       if (step.hold) await sleep(step.hold);
       else if (step.see) await until(step.see);
       else if (step.unless && words().includes(step.unless)) continue;

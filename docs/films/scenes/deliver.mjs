@@ -14,10 +14,14 @@ export default {
   start: "start-guide",
   before: [
     { hold: 1 },
-    // The mission is the first line, whichever agent volee opened on.
-    { key: "g" },
-    { key: "g" },
-    { see: "▸ ◆ start-guide" },
+    // The card of the mission is the one volee opens on, or the first one above.
+    { key: "Up", unless: "┏━ ▣ start-guide" },
+    { hold: 0.4 },
+    { key: "Up", unless: "┏━ ▣ start-guide" },
+    { hold: 0.4 },
+    { key: "Up", unless: "┏━ ▣ start-guide" },
+    { hold: 0.4 },
+    { see: "┏━ ▣ start-guide" },
   ],
   steps: [
     { hold: 1.5 },

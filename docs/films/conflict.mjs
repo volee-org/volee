@@ -12,13 +12,10 @@ export const project = [
 
 export const request = "Merge main into your branch, settle the conflict, run the tests, then commit.";
 
-/** The work of that agent, open. */
+/** To review, open on the work of that agent. */
 export const before = [
   { hold: 1 },
-  { key: "o" },
-  { hold: 1.5 },
-  // `o` opens the work, or what came of the action when the agent said it: `m` then opens the work.
-  { key: "m", unless: "m merge  ↵ view" },
-  { see: "m merge  ↵ view" },
+  { key: "R" },
+  { see: "ASKED" },
   { hold: 1 },
 ];

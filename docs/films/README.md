@@ -50,7 +50,7 @@ which are. The last picture stays a second at least.
 | `{ write: "text" }` | Types a text, letter by letter. It is not in the strip: the screen shows it |
 | `{ hold: 1.2 }` | Waits, in seconds: the time to read |
 | `{ key: "m", unless: "text" }` | The same, but not when the screen has this text already |
-| `{ key: "Enter", only: "text" }` | Any step can have it: it is done only when the screen has this text |
+| `{ key: "Enter", only: "text" }` | Any step can have it: it is done only when the screen has this text, or one of them when a list is given |
 | `{ see: "text" }` | Waits until the screen has this text, or one of a list. The film fails when it never comes |
 | `{ cut: "text" }` | The same, and the wait is cut out |
 | `{ ask: ["commits", …], out: true }` | Asks `sandbox.py`, and cuts that wait out |
@@ -71,8 +71,14 @@ to read your own: only this repository, Claude Code and the test token stay open
 list your home first, and stops when it can. So the program cannot be built there: give it with `--volee`.
 
 `first-start` plays the first start as its page says it: an empty folder, `claude` typed there once, yes,
-`/exit`, then `volee`. The AI that looks for the projects may ask about a folder, or not: the steps with
-`only` answer when it does. When it asks for a permission instead, the scene stops: play it again.
+`/exit`, then `volee`. Since 0.34.0 the AI that looks for the projects works in an empty folder of volee's
+own, which Claude Code does not trust yet: the film shows volee saying so, `t`, and the yes given inside
+volee. That AI may then ask a yes for a command that lists the folders, or ask about a folder, or neither:
+the steps with `only` press Enter each time it does, four times at most.
+
+A new home is asked two things once since 0.34.0: what volee does by itself, and the language of the AI.
+The home of a film with real agents has them answered already, as in the journeys, the takes of the birds
+close them with Escape, and `first-start` shows the first as a step of the guided start.
 
 ## The birds
 
@@ -106,19 +112,20 @@ node docs/films/all.mjs --volee <binary>
 
 That is every film, every bird, and the picture of the tree in the README, each made alone: one that fails
 stops no other. At the end it says what failed, and exits with 1 when anything did. `--dry` only says what it
-would do, a name or more makes only those, and `--out <folder>` puts everything in a folder of its own, to try
-without touching the site.
+would do, a name or more makes only those, `--out <folder>` puts everything in a folder of its own, to try
+without touching the site, and `--sheets <folder>` puts the sheets where you say.
 
 It needs the binary, tmux, ffmpeg, the Chromium of Playwright (`cd docs && npm ci && npx playwright install chromium`)
 and, for the five films with real agents (`conflict`, `conflict-solved`, `deliver`, `first-start`, `talk`),
 the test account of the journeys: they call a model, and are tried twice. Count twenty to forty minutes.
 
-**It has never run in full.** It was tried with `--dry`, on one film of the demo and the tree of the README in
-a folder of its own, and with a program that shows nothing, which it reported as failed. The films with real
-agents were each made alone, by `make.mjs`.
+It ran whole once, for 0.34.0, in about thirty minutes: 24 of 28 made. The tree of the README failed on a check
+of the old tree, corrected since. Three films with real agents failed: the test account had reached its weekly
+limit, which Claude Code says on the screen and answers as an error 429. Such a film is not forced: it is made
+again alone, with `make.mjs`, once the limit is reset, and `films.json` says meanwhile which volee it shows.
 
 - [ ] **A scene that fails** waits for words the screen no longer has. `--words <name>` prints what it shows
-      now. The scenes that open `docs-fix` get there by the tree, even when the tree is not in the film.
+      now. The scenes that read or merge `docs-fix` open To review (`R`) first, before the film starts.
 - [ ] **Look at each sheet**, then read again the text for those who cannot see the film, and its caption,
       in English and in French: `git grep -n "public/films/" docs/src/content README.md`.
 - [ ] **The README.** Its tree is made by the command above. Its film is `answer-a-permission.gif`. Its oak comes from
@@ -127,15 +134,14 @@ agents were each made alone, by `make.mjs`.
       away with the defect it describes, or with the advice the mark names when its condition came true, `re-read` is tried again on the new version. No mark is left after. A mark
       often quotes the new words of the screen: check them on the screen, not on the mark. `SECURITY.md` is read
       again whole, and the home page too (`docs/src/front/texts`), which has no mark.
-      Today: 58 marks in each language, in 26 pages, 5 of them `remove`, and 3 in `SECURITY.md`. The pages with the
-      most: `start/first-steps`, `guides/read-and-merge`, `guides/make-it-yours`, `reference/signs`, `reference/keys`.
+      Today: none is left, in either language, nor in `SECURITY.md`.
 - [ ] **When the tree changes**, every film that shows it is made again, with its text and its caption. The tree is
       the subject of `tree` (`start/what-volee-is`, `guides/roles`), `look-around` and `launch` (`start/first-steps`,
       `guides/give-work`), `mission-start`, `mission-actions` and `deliver` (`guides/run-a-mission`), and `talk`
       (`guides/give-work`). It is at the start or the end of `answer-a-permission` and its GIF in the README, `close`,
-      `worktrees`, `journal`, `settings` and `theme`, and `fix`, `merge`, `conflict` and `conflict-solved` pass
-      through it. `first-start` is made again when the screen of the AI changes its words.
-- [ ] **A new state of the birds.** When one appears, such as a bird that sits awake, it needs a take in `takes.mjs`, its
+      `worktrees`, `journal`, `settings`, `theme`, `to-review`, `history`, `launched` and `lead-tabs`. `fix`, `merge`,
+      `review`, `explain`, `conflict` and `conflict-solved` start in To review. `first-start` is made again when the screen of the AI changes its words.
+- [ ] **A new state of the birds.** When one appears, as the bird that sits awake did in 0.34.0, it needs a take in `takes.mjs`, its
       picture and its card in `guides/birds`, and its row in `reference/signs`, in both languages. A state
       that means something new has its card and its row read again too.
 - [ ] **The version and its date**: a new part at the top of `project/whats-new`, in both languages. `films.json`

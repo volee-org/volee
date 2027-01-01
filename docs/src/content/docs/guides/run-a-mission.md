@@ -78,7 +78,7 @@ A mission makes one branch in each project it touches, named `mission/` and the 
 mission. The workers bring what they do into it, piece by piece. When two of them change the same
 file, volee tells both. [Who settles the conflict](when-changes-conflict.md#between-two-workers-of-a-mission)
 
-![In the tree, the mission start-guide has two actions under way, and two agents at work. The plus key opens the mission: what was asked, then its two actions. Later, the same view says Ready to merge, shop-api into main, and both agents have finished: each action has a tick and what its agent did. The minus key goes back to the tree, where the mission says 2 done.](../../../../public/films/deliver.webp)
+![In the tree, the mission start-guide has two actions under way, and two agents at work. The plus key opens the mission: what was asked, then its two actions. Later, the same view says that one agent rests and the other has finished: each action says what its agent did, and the top line counts one work to review. The minus key goes back to the tree, where the three cards have a tick.](../../../../public/films/deliver.webp)
 *Two agents deliver into the branch of the mission, and one change is left to read. About twenty seconds are cut. Real agents, in the auto mode of Claude Code, in a trial project where a few commands were allowed in advance.*
 
 **To deliver, an agent runs two commands** that volee asks of it: `git rebase` on the branch of the mission, then

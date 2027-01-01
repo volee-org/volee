@@ -68,7 +68,7 @@ agents out of sight, in red when one of them waits for you.
 under it: who waits, finished work, how many work. `]` and `[` go from one to the next, and a digit goes straight
 to one. `v` lists everybody.
 
-![A second lead, night, has just been started. A row of tabs is above the tree: lead, night, on their own. The tree shows night alone. The [ key shows the first lead with its missions, ] comes back to night, and ] once more shows the agents on their own.](../../../../public/films/lead-tabs.webp)
+![A second lead, night, has just been started. A row of tabs is above the tree: lead, night, on their own. The tree shows night alone. The left bracket key shows the first lead with its missions, the right bracket comes back to night, and the right bracket once more shows the agents on their own.](../../../../public/films/lead-tabs.webp)
 *One lead at a time. Each tab says who waits under it.*
 
 **A lead that lasts for days grows heavy.** Its conversation gets long, and each turn costs more. volee can start [a
