@@ -7,19 +7,19 @@ expression: parts
 ║ THE PARTS TOUCHED                                                                                ║
 ║ drawn by volee from git and the manifests · no model · exact                                     ║
 ║                                                                                                  ║
-║ ┌─ web ────────────────────┐  ┏━ api ━━━━━━━━━━━━━━━━━━━━┓  ┏━ payments ━━━━━━━━━━━━━━━┓         ║
-║ │ 0 files                  │  ┃ 8 files  +311 −66        ┃  ┃ 3 files  +21 −8          ┃         ║
-║ │ packages/web             │  ┃ packages/api             ┃  ┃ packages/payments        ┃         ║
-║ └──────────────────────────┘  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━┛  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━┛         ║
-║ ┏━ db ━━━━━━━━━━━━━━━━━━━━━┓                                                                     ║
-║ ┃ 1 file  +31              ┃                                                                     ║
-║ ┃ packages/db              ┃                                                                     ║
-║ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                                                     ║
-║                                                                                                  ║
-║   web ──▶ api   depends on                                                                       ║
-║   api ──▶ payments   depends on                                                                  ║
-║   api ──▶ db   depends on                                                                        ║
-║   payments ┈┈▶ db   new link                                                                     ║
+║   ┏━ payments ━━━━━━━━━━━┓                   ┏━ db ━━━━━━━━━━━━━━━━━┓                            ║
+║   ┃ 3 files  +21 −8      ┃┈┈ new link ┈┈┈┈┈┈▶┃ 1 file  +31          ┃                            ║
+║   ┗━━━━━━━━━━━━━━━━━━━━━━┛                   ┗━━━━━━━━━━━━━━━━━━━━━━┛                            ║
+║                              added in packages/payments/package.json                             ║
+║   ┌─ web ────────────────┐                   ┏━ api ━━━━━━━━━━━━━━━━┓                            ║
+║   │ 0 files              │── depends on ────▶┃ 8 files  +311 −66    ┃                            ║
+║   └──────────────────────┘                   ┗━━━━━━━━━━━━━━━━━━━━━━┛                            ║
+║   ┏━ api ━━━━━━━━━━━━━━━━┓                   ┏━ payments ━━━━━━━━━━━┓                            ║
+║   ┃ 8 files  +311 −66    ┃── depends on ────▶┃ 3 files  +21 −8      ┃                            ║
+║   ┗━━━━━━━━━━━━━━━━━━━━━━┛                   ┗━━━━━━━━━━━━━━━━━━━━━━┛                            ║
+║   ┏━ api ━━━━━━━━━━━━━━━━┓                   ┏━ db ━━━━━━━━━━━━━━━━━┓                            ║
+║   ┃ 8 files  +311 −66    ┃── depends on ────▶┃ 1 file  +31          ┃                            ║
+║   ┗━━━━━━━━━━━━━━━━━━━━━━┛                   ┗━━━━━━━━━━━━━━━━━━━━━━┛                            ║
 ║                                                                                                  ║
 ║ ━━ touched   ── not touched   ─▶ depends on   ┈▶ added link                                      ║
 ║                                                                                                  ║

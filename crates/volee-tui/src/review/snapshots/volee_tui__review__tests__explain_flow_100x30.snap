@@ -10,24 +10,24 @@ expression: flow
 ║ one path, of 3 parts touched                                                                     ║
 ║ the AI names 2 more, not drawn: listing the refunds of an order · the form of the order page     ║
 ║                                                                                                  ║
-║ ▸ order page ── sends ──▶ POST /orders/:id/refunds                                               ║
-║       ✓ packages/api/src/routes.ts:88                                                            ║
-║   routes ── calls ──▶ RefundService.create                                                       ║
-║       ✓ packages/api/src/refunds/service.ts:24                                                   ║
-║   RefundService ── asks ──▶ RefundPolicy.allows                                                  ║
-║       ✓ packages/api/src/refunds/policy.ts:12                                                    ║
-║   RefundService ── refunds through ──▶ PaymentGateway.refund                                     ║
-║       ✓ packages/payments/src/gateway.ts:45                                                      ║
-║   PaymentGateway ── calls ──▶ StripeClient.refund                                                ║
-║       ✓ packages/payments/src/stripe_client.ts:61                                                ║
-║   PaymentGateway ── records ──▶ ledger.record                                                    ║
-║       ✓ packages/payments/src/gateway.ts:51                                                      ║
-║   ledger ── writes in ──▶ table refunds                                                          ║
-║       ✓ packages/db/migrations/0042_refunds.sql:3                                                ║
-║   RefundService ┈┈ tells ┈┈▶ notifyCustomer                                                      ║
-║       ✗ not found packages/api/src/refunds/service.ts:71                                         ║
-║                                                                                                  ║
-║ volee opened each file at 4f1c2ab and looked for the name on that line. A drawing whose links    ║
+║   ┌──────────────────┐                   ┌────────────────────────┐                              ║
+║ ▸ │ order page       │── sends ─────────▶│ POST /orders/:id/refun │  ✓ api/src/routes.ts:88      ║
+║   └──────────────────┘                   └────────────────────────┘                              ║
+║   ┌──────────────────┐                   ┌────────────────────────┐                              ║
+║   │ routes           │── calls ─────────▶│ RefundService.create   │  ✓ src/refunds/service.ts:24 ║
+║   └──────────────────┘                   └────────────────────────┘                              ║
+║   ┌──────────────────┐                   ┌────────────────────────┐                              ║
+║   │ RefundService    │── asks ──────────▶│ RefundPolicy.allows    │  ✓ src/refunds/policy.ts:12  ║
+║   └──────────────────┘                   └────────────────────────┘                              ║
+║   ┌──────────────────┐                   ┌────────────────────────┐                              ║
+║   │ RefundService    │── refunds throu ─▶│ PaymentGateway.refund  │  ✓ src/gateway.ts:45         ║
+║   └──────────────────┘                   └────────────────────────┘                              ║
+║   ┌──────────────────┐                   ┌────────────────────────┐                              ║
+║   │ PaymentGateway   │── calls ─────────▶│ StripeClient.refund    │  ✓ src/stripe_client.ts:61   ║
+║   └──────────────────┘                   └────────────────────────┘                              ║
+║   ┌──────────────────┐                   ┌────────────────────────┐                              ║
+║   │ PaymentGateway   │── records ───────▶│ ledger.record          │  ✓ src/gateway.ts:51         ║
+║   └──────────────────┘                   └────────────────────────┘                              ║
 ║ 3/3   h l   the text · The parts touched · ▸ The path of a refund                                ║
 ║ h the text   j k a part, a step   ↵ go to that line   y copy as Mermaid text                     ║
 ╚══════════════════════════════════════════════════════════════════════════════════════════════════╝

@@ -294,10 +294,13 @@ def run(j):
               ui.sees("back:", "1 commit since you approved " + moved,
                       "shown: what changed since your approval", "w the whole change",
                       timeout=20), ui.screen())
-    j.check("only the file of that commit is there", ui.sees("last.txt") and ui.lacks("test_app.py"),
-            ui.screen())
+    j.check("only the file of that commit is there",
+            ui.sees("last.txt", "1 file to read") and ui.lacks("TESTS · 1"), ui.screen())
+    j.check("and the file to start with, which is not in it, is not advised",
+            ui.lacks("start with"), ui.screen())
     ui.keys("w")
-    j.check("w shows the whole change again", ui.sees("test_app.py", "TESTS · 1", timeout=20),
+    j.check("w shows the whole change again",
+            ui.sees("start with test_app.py", "TESTS · 1", timeout=20),
             ui.screen())
 
     # Approve the new tip, then take the approval back.

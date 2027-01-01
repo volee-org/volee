@@ -142,7 +142,13 @@ fn label(word: &str) -> (String, Style) {
 }
 
 /// ASKED, DONE and TO KNOW, one line each.
-fn three(summary: &WorkSummary, name: &str, now: i64, said: &Said) -> [Vec<(String, Style)>; 3] {
+fn three(
+    summary: &WorkSummary,
+    name: &str,
+    now: i64,
+    said: &Said,
+    advice: bool,
+) -> [Vec<(String, Style)>; 3] {
     let (text, dim, faint) = (fg(theme::TEXT), fg(theme::DIM), fg(theme::FAINT));
     let asked = match &summary.asked {
         Some(asked) => vec![
@@ -174,7 +180,9 @@ fn three(summary: &WorkSummary, name: &str, now: i64, said: &Said) -> [Vec<(Stri
     let facts = summary
         .know
         .iter()
-        .filter(|piece| piece.from != from::MARKS);
+        .filter(|piece| piece.from != from::MARKS)
+        // The file to start with is not advised when it is not on the screen.
+        .filter(|piece| advice || piece.from != from::ORDER);
     for (at, piece) in facts.enumerate() {
         if at > 0 {
             know.push(("   ·   ".to_owned(), faint));
@@ -349,7 +357,13 @@ fn draw(app: &App, window: &Window, buffer: &mut Buffer, inside: Rect, wide: boo
     // The quotation marks are those of the person's language.
     let language = app.snapshot.language.as_ref();
     let said = Said::for_language(language.and_then(|language| language.told()));
-    let lines = three(summary, &window.name, app.now, &said);
+    // While only what changed since the approval is shown, the file to start
+    // with may not be there: the size and the proof still speak of the whole.
+    let start = summary.facts.start.as_deref();
+    let advice = window.since.is_none()
+        || window.tree.is_none()
+        || start.is_none_or(|start| window.files().iter().any(|file| file.path == start));
+    let lines = three(summary, &window.name, app.now, &said, advice);
     for (at, line) in lines.iter().enumerate() {
         let y = inside.y + size(at);
         if y >= inside.y + rows {

@@ -15,9 +15,11 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr;
-use volee_proto::change::{LinkChange, Parts, PartsParams};
+use volee_proto::change::{
+    FileChange, Link, LinkChange, Part, PartKind, Parts, PartsParams, Status,
+};
 use volee_proto::explain::{
-    Ask, ExplainAsk, ExplainView, Explanation, Flow, MOST_DIFF_BYTES, State, Step,
+    Ask, ExplainAsk, ExplainView, Explanation, Flow, MOST_DIFF_BYTES, State,
 };
 use volee_proto::said::Said;
 
@@ -35,9 +37,6 @@ const TEXT: u16 = 82;
 /// From this width a step of the flow is drawn as two boxes.
 const BOXES: usize = 100;
 
-/// The columns inside the box of a part.
-const INNER: usize = 26;
-
 /// One line of the pane.
 type Line = (String, Style);
 
@@ -51,6 +50,8 @@ pub(super) struct Pane {
     /// The parts the change touches, or why they were not read.
     parts: Option<Result<Box<Parts>, String>>,
     parts_asked: bool,
+    /// The first files of each part, as the window knows them.
+    inside: Vec<(String, Vec<String>)>,
     /// The three things to ask are shown over a written explanation.
     asking: bool,
     /// The one of the three the cursor is on.
@@ -341,7 +342,12 @@ impl Window {
 
     /// The daemon answered about the parts the change touches.
     pub(super) fn parts_read(&mut self, read: Result<Box<Parts>, String>) {
+        let inside = match &read {
+            Ok(parts) => files_by_part(parts, self.files()),
+            Err(_) => Vec::new(),
+        };
         if let Some(pane) = self.explain.as_mut() {
+            pane.inside = inside;
             pane.parts = Some(read);
         }
     }
@@ -572,101 +578,365 @@ fn text_lines(
     (lines, chosen)
 }
 
-/// A box around `lines`, `inner` columns inside: heavy when the part is
-/// touched.
-fn boxed(name: &str, lines: &[String], inner: usize, heavy: bool) -> Vec<String> {
-    let (tl, tr, bl, br, h, v) = if heavy {
+/// One box of a drawing.
+struct Cell {
+    /// Written in its top border; `None` for a box that only holds a name.
+    title: Option<String>,
+    /// What is written inside, one line each.
+    lines: Vec<String>,
+    /// A heavy frame: the part is touched.
+    heavy: bool,
+}
+
+/// The columns inside the two boxes of a row, and those of the link between
+/// them.
+#[derive(Clone, Copy)]
+struct Widths {
+    from: usize,
+    link: usize,
+    to: usize,
+}
+
+impl Widths {
+    /// The boxes of two parts: both hold counts.
+    fn parts(width: usize) -> Self {
+        if width >= BOXES {
+            Self {
+                from: 24,
+                link: 21,
+                to: 24,
+            }
+        } else {
+            Self {
+                from: 22,
+                link: 19,
+                to: 22,
+            }
+        }
+    }
+
+    /// The boxes of a step: a name, then the longer name it leads to.
+    fn flow(width: usize) -> Self {
+        if width >= BOXES {
+            Self {
+                from: 20,
+                link: 21,
+                to: 28,
+            }
+        } else {
+            Self {
+                from: 18,
+                link: 19,
+                to: 24,
+            }
+        }
+    }
+
+    /// The columns a row takes, its cursor included.
+    fn row(self) -> usize {
+        2 + self.from + 2 + self.link + self.to + 2
+    }
+}
+
+/// The end of `text` that fits in `most` columns, said to be cut.
+fn end_of(text: &str, most: usize) -> String {
+    if text.width() <= most {
+        return text.to_owned();
+    }
+    let kept: Vec<char> = text.chars().rev().take(most.saturating_sub(1)).collect();
+    std::iter::once('…').chain(kept.into_iter().rev()).collect()
+}
+
+/// A box, `inner` columns inside.
+fn frame(cell: &Cell, inner: usize) -> Vec<String> {
+    let (tl, tr, bl, br, h, v) = if cell.heavy {
         ('┏', '┓', '┗', '┛', '━', '┃')
     } else {
         ('┌', '┐', '└', '┘', '─', '│')
     };
-    let clipped: String = name.chars().take(inner.saturating_sub(2)).collect();
-    let rest = inner.saturating_sub(clipped.width() + 3);
-    let mut rows = vec![format!(
-        "{tl}{h} {clipped} {}{tr}",
-        h.to_string().repeat(rest)
-    )];
-    for line in lines {
-        let line: String = line.chars().take(inner.saturating_sub(2)).collect();
-        let pad = inner.saturating_sub(line.width() + 1);
-        rows.push(format!("{v} {line}{}{v}", " ".repeat(pad)));
+    let line = |count: usize| h.to_string().repeat(count);
+    let top = match &cell.title {
+        Some(name) => {
+            let name: String = name.chars().take(inner.saturating_sub(4)).collect();
+            let rest = inner.saturating_sub(name.width() + 3);
+            format!("{tl}{h} {name} {}{tr}", line(rest))
+        }
+        None => format!("{tl}{}{tr}", line(inner)),
+    };
+    let mut rows = vec![top];
+    let blank = [String::new()];
+    let inside = if cell.lines.is_empty() {
+        &blank[..]
+    } else {
+        &cell.lines[..]
+    };
+    for text in inside {
+        let text: String = text.chars().take(inner.saturating_sub(2)).collect();
+        let pad = inner.saturating_sub(text.width() + 1);
+        rows.push(format!("{v} {text}{}{v}", " ".repeat(pad)));
     }
-    rows.push(format!("{bl}{}{br}", h.to_string().repeat(inner)));
+    rows.push(format!("{bl}{}{br}", line(inner)));
     rows
 }
 
+/// Two boxes and the link from the first to the second, with its word:
+/// dotted when it is not an established one. `mark` is said beside the link
+/// when there is room in `width`, under it otherwise. The parts and the flow
+/// are both drawn by this.
+fn linked(
+    (from, to): (&Cell, &Cell),
+    (verb, dotted): (&str, bool),
+    widths: Widths,
+    here: bool,
+    mark: &str,
+    width: usize,
+) -> Vec<String> {
+    let (left, right) = (frame(from, widths.from), frame(to, widths.to));
+    let dash = if dotted { '┈' } else { '─' };
+    let verb: String = verb.chars().take(widths.link.saturating_sub(6)).collect();
+    let tail = widths.link.saturating_sub(verb.width() + 5);
+    let arrow = format!("{dash}{dash} {verb} {}▶", dash.to_string().repeat(tail));
+    let mut lines = Vec::new();
+    for at in 0..left.len().max(right.len()) {
+        let cursor = if here && at == 1 { "▸ " } else { "  " };
+        let left = left
+            .get(at)
+            .cloned()
+            .unwrap_or_else(|| " ".repeat(widths.from + 2));
+        let right = right.get(at).cloned().unwrap_or_default();
+        let between = if at == 1 {
+            arrow.clone()
+        } else {
+            " ".repeat(widths.link)
+        };
+        lines.push(format!("{cursor}{left}{between}{right}"));
+    }
+    if mark.is_empty() {
+        return lines;
+    }
+    if widths.row() + 2 + mark.width() <= width {
+        let pad = widths.row().saturating_sub(lines[1].width());
+        let _ = write!(lines[1], "{}  {mark}", " ".repeat(pad));
+    } else {
+        let under = " ".repeat(2 + widths.from + 2 + 3);
+        lines.push(format!("{under}{mark}"));
+    }
+    lines
+}
+
+/// The last `count` names of a path.
+fn last(path: &str, count: usize) -> &str {
+    let mut cuts = path.rmatch_indices('/');
+    cuts.nth(count.saturating_sub(1))
+        .map_or(path, |(at, _)| &path[at + 1..])
+}
+
+/// What is said of `path` beside a row: the whole path when it fits there,
+/// its end when that does, and the whole path, which then goes under.
+fn beside(widths: Widths, width: usize, path: &str, says: &dyn Fn(&str) -> String) -> String {
+    [path, last(path, 3), last(path, 2)]
+        .into_iter()
+        .map(says)
+        .find(|mark| widths.row() + 2 + mark.width() <= width)
+        .unwrap_or_else(|| says(path))
+}
+
+/// How many links of the parts are drawn; the rest is counted.
+const MOST_LINKS: usize = 6;
+
+/// The first files of each part of `parts`, with how each changed: what the
+/// window already knows, no call is made for it.
+fn files_by_part(parts: &Parts, files: &[FileChange]) -> Vec<(String, Vec<String>)> {
+    let mut known: Vec<(String, Vec<String>)> = Vec::new();
+    for file in files {
+        // The part of a file is the one with the longest folder that holds it.
+        let part = parts
+            .parts
+            .iter()
+            .filter(|part| {
+                part.path.is_empty()
+                    || file
+                        .path
+                        .strip_prefix(part.path.as_str())
+                        .is_some_and(|rest| rest.starts_with('/'))
+            })
+            .max_by_key(|part| part.path.len());
+        let Some(part) = part else {
+            continue;
+        };
+        let sign = match file.status {
+            Status::Added | Status::Copied => "+",
+            Status::Deleted => "−",
+            Status::Renamed => "→",
+            _ => "~",
+        };
+        let inside = file
+            .path
+            .strip_prefix(part.path.as_str())
+            .map_or(file.path.as_str(), |rest| rest.trim_start_matches('/'));
+        let label = format!("{sign} {inside}");
+        match known.iter_mut().find(|(name, _)| name == &part.name) {
+            Some((_, labels)) if labels.len() < 3 => labels.push(label),
+            Some(_) => {}
+            None => known.push((part.name.clone(), vec![label])),
+        }
+    }
+    known
+}
+
+/// The box of one part: its counts, and the first time it is drawn what the
+/// change does to it and its first files.
+fn part_cell(
+    parts: &Parts,
+    name: &str,
+    inner: usize,
+    first: bool,
+    inside: &[(String, Vec<String>)],
+    word: &dyn Fn(&str) -> String,
+) -> Cell {
+    let Some(part) = parts.parts.iter().find(|part| part.name == name) else {
+        return Cell {
+            title: Some(name.to_owned()),
+            lines: Vec::new(),
+            heavy: false,
+        };
+    };
+    let files = if part.files == 1 {
+        word("file")
+    } else {
+        word("files")
+    };
+    let mut counts = format!("{} {files}", part.files);
+    let changed = crate::draw::Counts::new(part.added, part.removed);
+    if part.added > 0 {
+        let _ = write!(counts, "  {}", changed.plus());
+    }
+    if part.removed > 0 {
+        let _ = write!(counts, " {}", changed.minus());
+    }
+    let mut lines = vec![counts];
+    if first {
+        if part.new {
+            lines.push(format!("+ {}", word("added")));
+        }
+        if part.gone {
+            lines.push(format!("− {}", word("removed")));
+        }
+        let names = inside.iter().find(|(known, _)| known == name);
+        for label in names.map_or(&[][..], |(_, labels)| &labels[..]) {
+            // The sign, then the end of the path: the name is what is read.
+            let (sign, path) = label.split_once(' ').unwrap_or(("", label));
+            let room = inner.saturating_sub(3 + sign.width());
+            lines.push(format!("{sign} {}", end_of(path, room)));
+        }
+        if lines.len() < 2 && !inside.is_empty() && !part.path.is_empty() {
+            lines.push(end_of(&part.path, inner.saturating_sub(2)));
+        }
+    }
+    Cell {
+        title: Some(part.name.clone()),
+        lines,
+        heavy: part.files > 0,
+    }
+}
+
+/// The file that declares what the part `name` needs.
+fn manifest(parts: &Parts, name: &str) -> Option<String> {
+    let part = parts.parts.iter().find(|part| part.name == name)?;
+    let file = match part.kind {
+        PartKind::Cargo => "Cargo.toml",
+        PartKind::Npm => "package.json",
+        PartKind::Unknown => return None,
+    };
+    Some(if part.path.is_empty() {
+        file.to_owned()
+    } else {
+        format!("{}/{file}", part.path)
+    })
+}
+
 /// The parts the change touches and their links: facts from git and the
-/// manifests, drawn by volee.
+/// manifests, drawn by volee. One row for each link, what this change adds
+/// or removes first, then the parts that no drawn link names.
 fn parts_lines(
     parts: &Parts,
+    inside: &[(String, Vec<String>)],
     explanation: Option<&Explanation>,
     said: &Said,
     width: usize,
 ) -> Vec<Line> {
+    // `inside` is empty when there is no room for the files of each part.
     let (text, dim, heading) = (fg(theme::TEXT), fg(theme::DIM), bold(theme::MAUVE));
     let word = |key: &str| title(said, explanation, key);
     let mut lines: Vec<Line> = vec![(word("parts").to_uppercase(), heading)];
     lines.extend(wrapped(&said.drawn_by_volee(), width, "", dim));
     lines.push((String::new(), text));
-    let per_row = (width / (INNER + 4)).max(1);
-    for row in parts.parts.chunks(per_row) {
-        let boxes: Vec<(Vec<String>, bool)> = row
+    let widths = Widths::parts(width);
+    let mut arrows: Vec<&Link> = parts.links.iter().collect();
+    arrows.sort_by_key(|link| link.change == LinkChange::Kept);
+    let mut drawn: Vec<&str> = Vec::new();
+    for link in arrows.iter().take(MOST_LINKS) {
+        let (first_from, first_to) = (
+            !drawn.contains(&link.from.as_str()),
+            !drawn.contains(&link.to.as_str()) && link.to != link.from,
+        );
+        drawn.extend([link.from.as_str(), link.to.as_str()]);
+        let (from, to) = (
+            part_cell(parts, &link.from, widths.from, first_from, inside, &word),
+            part_cell(parts, &link.to, widths.to, first_to, inside, &word),
+        );
+        let (verb, dotted, mark, style) = match link.change {
+            LinkChange::Added => {
+                let declared = manifest(parts, &link.from)
+                    .map(|file| {
+                        beside(widths, width, &file, &|file| {
+                            format!("{} {file}", word("added_in"))
+                        })
+                    })
+                    .unwrap_or_default();
+                (word("new_link"), true, declared, text)
+            }
+            LinkChange::Removed => (word("removed"), true, String::new(), fg(theme::YELLOW)),
+            _ => (
+                word("depends_on"),
+                false,
+                String::new(),
+                if from.heavy || to.heavy { text } else { dim },
+            ),
+        };
+        let rows = linked((&from, &to), (&verb, dotted), widths, false, &mark, width);
+        lines.extend(rows.into_iter().map(|row| (row, style)));
+    }
+    if arrows.len() > MOST_LINKS {
+        let more = u64::try_from(arrows.len() - MOST_LINKS).unwrap_or(u64::MAX);
+        lines.push((format!("  {}", said.and_more(more)), dim));
+    }
+    // The parts no drawn link names, each alone.
+    let alone: Vec<&Part> = parts
+        .parts
+        .iter()
+        .filter(|part| !drawn.contains(&part.name.as_str()))
+        .collect();
+    let per_row = (width.saturating_sub(2) / (widths.from + 4)).max(1);
+    for row in alone.chunks(per_row) {
+        let boxes: Vec<Vec<String>> = row
             .iter()
             .map(|part| {
-                let touched = part.files > 0;
-                let files = if part.files == 1 {
-                    word("file")
-                } else {
-                    word("files")
-                };
-                let mut counts = format!("{} {files}", part.files);
-                let lines = crate::draw::Counts::new(part.added, part.removed);
-                if part.added > 0 {
-                    let _ = write!(counts, "  {}", lines.plus());
-                }
-                if part.removed > 0 {
-                    let _ = write!(counts, " {}", lines.minus());
-                }
-                let mut inside = vec![counts];
-                if part.new {
-                    inside.push(format!("+ {}", word("added")));
-                }
-                if part.gone {
-                    inside.push(format!("− {}", word("removed")));
-                }
-                if inside.len() < 2 {
-                    inside.push(part.path.clone());
-                }
-                (boxed(&part.name, &inside, INNER, touched), touched)
+                let cell = part_cell(parts, &part.name, widths.from, true, inside, &word);
+                frame(&cell, widths.from)
             })
             .collect();
-        for at in 0..4 {
-            let mut line = String::new();
-            let mut any = false;
-            for (rows, _) in &boxes {
+        let tallest = boxes.iter().map(Vec::len).max().unwrap_or(0);
+        for at in 0..tallest {
+            let mut line = String::from("  ");
+            for rows in &boxes {
                 let cell = rows.get(at).cloned().unwrap_or_default();
-                any |= !cell.is_empty();
-                let pad = (INNER + 4).saturating_sub(cell.width());
+                let pad = (widths.from + 4).saturating_sub(cell.width());
                 line.push_str(&cell);
                 line.push_str(&" ".repeat(pad));
             }
-            if any {
-                let touched = boxes.iter().any(|(_, touched)| *touched);
-                lines.push((line, if touched { text } else { dim }));
-            }
+            lines.push((line, text));
         }
-    }
-    lines.push((String::new(), text));
-    for link in &parts.links {
-        let (arrow, says, style) = match link.change {
-            LinkChange::Added => ("┈┈▶", word("new_link"), fg(theme::GREEN)),
-            LinkChange::Removed => ("┈✗▶", word("removed"), fg(theme::YELLOW)),
-            _ => ("──▶", word("depends_on"), dim),
-        };
-        lines.push((
-            format!("  {} {arrow} {}   {says}", link.from, link.to),
-            style,
-        ));
     }
     lines.push((String::new(), text));
     let legend = format!(
@@ -677,47 +947,20 @@ fn parts_lines(
         word("link_added")
     );
     lines.extend(wrapped(&legend, width, "", dim));
+    if !inside.is_empty() {
+        let signs = format!(
+            "+ − ~ → {}, {}, {}, {}",
+            word("added"),
+            word("removed"),
+            word("changed"),
+            word("renamed")
+        );
+        lines.extend(wrapped(&signs, width, "", dim));
+    }
     for note in &parts.notes {
         lines.extend(wrapped(note, width, "", dim));
     }
     lines
-}
-
-/// The folder and the name of a file: what is left of a path beside a box.
-fn last_two(path: &str) -> &str {
-    let mut cuts = path.rmatch_indices('/');
-    cuts.nth(1).map_or(path, |(at, _)| &path[at + 1..])
-}
-
-/// One step of a flow, as two boxes and the link between them.
-fn step_boxes(step: &Step, mark: &str, here: bool) -> Vec<String> {
-    const FROM: usize = 20;
-    const TO: usize = 28;
-    const LINK: usize = 21;
-    let clip = |text: &str, most: usize| -> String { text.chars().take(most).collect() };
-    let (from, to) = (clip(&step.from, FROM - 2), clip(&step.to, TO - 2));
-    let (dash, head) = if step.found {
-        ('─', '▶')
-    } else {
-        ('┈', '▶')
-    };
-    let verb = clip(&step.verb, LINK - 6);
-    let tail = LINK.saturating_sub(verb.width() + 5);
-    let link = format!(
-        "{dash}{dash} {verb} {}{head}",
-        dash.to_string().repeat(tail)
-    );
-    let gap = " ".repeat(link.width());
-    let cursor = if here { "▸" } else { " " };
-    vec![
-        format!("  ┌{}┐{gap}┌{}┐", "─".repeat(FROM), "─".repeat(TO)),
-        format!(
-            "{cursor} │ {from}{}│{link}│ {to}{}│  {mark}",
-            " ".repeat(FROM.saturating_sub(from.width() + 1)),
-            " ".repeat(TO.saturating_sub(to.width() + 1)),
-        ),
-        format!("  └{}┘{gap}└{}┘", "─".repeat(FROM), "─".repeat(TO)),
-    ]
 }
 
 /// The one path the session drew, each link found or not in the code, and
@@ -768,41 +1011,42 @@ fn flow_lines(
     }
     lines.push((String::new(), text));
     let not_found = title(said, Some(explanation), "not_found");
+    let widths = Widths::flow(width);
     let mut row = 0;
     for (at, step) in flow.steps.iter().enumerate() {
         let here = at == chosen;
         if here {
             row = lines.len();
         }
-        // Beside the boxes there is room for the end of the path only.
-        let file = if width >= BOXES {
-            last_two(&step.file)
+        let sign = if step.found {
+            "✓".to_owned()
         } else {
-            step.file.as_str()
+            format!("✗ {not_found}")
         };
-        let mark = if step.found {
-            format!("✓ {file}:{}", step.line)
-        } else {
-            format!("✗ {not_found} {file}:{}", step.line)
-        };
+        // Beside the boxes when there is room, the end of the path when
+        // there is less, under them otherwise.
+        let mark = beside(widths, width, &step.file, &|file| {
+            format!("{sign} {file}:{}", step.line)
+        });
         let style = match (here, step.found) {
             (true, _) => bold(theme::LAVENDER),
             (false, true) => text,
             (false, false) => fg(theme::YELLOW),
         };
-        if width >= BOXES {
-            let boxes = step_boxes(step, &mark, here);
-            lines.extend(boxes.into_iter().map(|line| (line, style)));
-        } else {
-            let cursor = if here { "▸" } else { " " };
-            let link = if step.found { "──" } else { "┈┈" };
-            let one = format!(
-                "{cursor} {} {link} {} {link}▶ {}",
-                step.from, step.verb, step.to
-            );
-            lines.push((one, style));
-            lines.push((format!("      {mark}"), dim));
-        }
+        let name = |text: &str| Cell {
+            title: None,
+            lines: vec![text.to_owned()],
+            heavy: false,
+        };
+        let rows = linked(
+            (&name(&step.from), &name(&step.to)),
+            (&step.verb, !step.found),
+            widths,
+            here,
+            &mark,
+            width,
+        );
+        lines.extend(rows.into_iter().map(|row| (row, style)));
     }
     lines.push((String::new(), text));
     lines.extend(wrapped(&said.what_found_means(of), width, "", dim));
@@ -1111,30 +1355,35 @@ fn side_by_side(
         body.height,
     );
     let wide = usize::from(right.width);
+    let (flow, chosen) = match &explanation.flow {
+        Some(flow) => flow_lines(
+            flow,
+            explanation,
+            said,
+            of,
+            wide,
+            if on_text { usize::MAX } else { pane.step },
+        ),
+        None => (
+            vec![(
+                title(said, Some(explanation), "no_flow").to_uppercase(),
+                dim,
+            )],
+            0,
+        ),
+    };
     let mut drawn: Vec<Line> = Vec::new();
     if let Some(parts) = pane.drawn_parts() {
-        drawn.extend(parts_lines(parts, Some(explanation), said, wide));
+        // The files of each part are in its box when both drawings still fit.
+        let mut boxes = parts_lines(parts, &pane.inside, Some(explanation), said, wide);
+        if boxes.len() + 1 + flow.len() > height {
+            boxes = parts_lines(parts, &[], Some(explanation), said, wide);
+        }
+        drawn.extend(boxes);
         drawn.push((String::new(), text));
     }
-    let mut row = 0;
-    match &explanation.flow {
-        Some(flow) => {
-            let (lines, chosen) = flow_lines(
-                flow,
-                explanation,
-                said,
-                of,
-                wide,
-                if on_text { usize::MAX } else { pane.step },
-            );
-            row = drawn.len() + chosen;
-            drawn.extend(lines);
-        }
-        None => drawn.push((
-            title(said, Some(explanation), "no_flow").to_uppercase(),
-            dim,
-        )),
-    }
+    let row = drawn.len() + chosen;
+    drawn.extend(flow);
     let top = if on_text {
         0
     } else {
@@ -1194,9 +1443,15 @@ fn tabbed(
             (lines, chosen)
         }
         Tab::Parts => {
-            let parts = pane
-                .drawn_parts()
-                .map(|parts| parts_lines(parts, Some(explanation), said, width));
+            // The files of each part are in its box when the drawing still fits.
+            let parts = pane.drawn_parts().map(|parts| {
+                let boxes = parts_lines(parts, &pane.inside, Some(explanation), said, width);
+                if boxes.len() > height {
+                    parts_lines(parts, &[], Some(explanation), said, width)
+                } else {
+                    boxes
+                }
+            });
             (parts.unwrap_or_default(), pane.top)
         }
         Tab::Flow => match &explanation.flow {

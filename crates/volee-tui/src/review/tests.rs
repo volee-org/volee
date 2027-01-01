@@ -2116,9 +2116,15 @@ fn a_written_explanation_at_the_two_sizes_with_its_text_parts_and_flow() {
                 text.contains("THE PARTS TOUCHED") && text.contains("┏━ api"),
                 "{text}"
             );
-            assert!(text.contains("payments ┈┈▶ db"), "{text}");
+            // One row for each link: two boxes and the arrow with its word; the
+            // link this change adds first, dotted, with the file that declares it.
+            assert!(text.contains("┃┈┈ new link ┈┈┈┈┈┈┈┈▶┃"), "{text}");
+            assert!(text.contains("added in payments/package.json"), "{text}");
+            assert!(text.contains("│── depends on ──────▶┃"), "{text}");
             assert!(text.contains(&said.links_found(7, 8, "4f1c2ab")), "{text}");
-            assert!(text.contains("✗ not found refunds/service.ts:71"), "{text}");
+            // The link the session drew and volee did not find, dotted too.
+            assert!(text.contains("│┈┈ tells ┈┈┈┈┈┈┈┈┈┈┈▶│"), "{text}");
+            assert!(text.contains("✗ not found"), "{text}");
         } else {
             // One at a time: `l` goes to the parts, then to the flow.
             assert!(text.contains("1/3   h l"), "{text}");
@@ -2365,6 +2371,15 @@ fn a_work_that_came_back_opens_on_what_changed_since_the_approval() {
         text.contains("shown: what changed since your approval · w the whole change"),
         "{text}"
     );
+    // The file the summary advises to start with is not in what changed
+    // since: it is not advised, and the size and the proof stay.
+    assert!(text.contains("start with order_page.test.ts"), "{text}");
+    let tree = app.review.tree.as_mut().unwrap();
+    tree.files
+        .retain(|file| !file.path.ends_with("order_page.test.ts"));
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(!text.contains("start with"), "{text}");
+    assert!(text.contains("TO KNOW  volee checked: "), "{text}");
     // `w` gives the whole change, and it stays: nothing turns it back.
     let whole = press(&mut app, KeyCode::Char('w'));
     assert!(
@@ -2372,4 +2387,32 @@ fn a_work_that_came_back_opens_on_what_changed_since_the_approval() {
     );
     serve(&mut app, whole);
     assert!(app.review.since.is_none());
+    // With the whole change, the advice is back.
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(text.contains("start with order_page.test.ts"), "{text}");
+}
+
+#[test]
+fn the_files_of_a_part_are_in_its_box_when_the_drawings_fit() {
+    // A tall terminal: both drawings fit, so each part names its first files.
+    let tall = (200, 90);
+    let mut app = on_the_gateway(tall);
+    keys(&mut app, "a");
+    key(&mut app, KeyCode::Enter);
+    let text = screen(&mut app, tall.0, tall.1);
+    assert!(text.contains("┃ ~ src/gateway.ts       ┃"), "{text}");
+    assert!(text.contains("→ src/stripe_client.ts"), "{text}");
+    assert!(
+        text.contains("+ − ~ → added, removed, changed, renamed"),
+        "{text}"
+    );
+    // A part is drawn with its files once; after that, its counts only.
+    assert_eq!(text.matches("→ src/stripe_client.ts").count(), 1, "{text}");
+    // At 200x60 they do not fit: the boxes keep the counts, the list has the files.
+    let mut app = on_the_gateway(LARGE);
+    keys(&mut app, "a");
+    key(&mut app, KeyCode::Enter);
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(!text.contains("→ src/stripe_client.ts"), "{text}");
+    assert!(text.contains("┃ 3 files  +21 −8        ┃"), "{text}");
 }
