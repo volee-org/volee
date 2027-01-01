@@ -834,3 +834,34 @@ fn asked_says_whose_request_it_is_from_what_is_proven() {
         assert_eq!(shown.contains("your words"), theirs, "{says}: {shown}");
     }
 }
+
+/// Nothing of TO KNOW is cut where the screen is narrow: what does not fit on
+/// the line of a fact goes on under it.
+#[test]
+fn a_fact_of_to_know_too_long_for_its_line_goes_on_under_it() {
+    let mut app = on(night());
+    let mut told = parts(DONE);
+    told.facts.parts = Some(3);
+    told.facts.counts.edited = 2;
+    told.facts.start = Some("packages/api/tests/orders/order_page_refunds.test.ts".to_owned());
+    app.reply(crate::act::Reply::Summary(
+        DONE.to_owned(),
+        Ok(Box::new(told)),
+    ));
+    let shown = screen(&mut app, (100, 30));
+    let know = &shown[shown.find("TO KNOW").expect("TO KNOW is there")..];
+    let facts: String = know.lines().take(9).collect::<Vec<_>>().join("\n");
+    assert!(!facts.contains('…'), "{facts}");
+    for whole in [
+        "3 parts",
+        "2 edited, not committed",
+        "order_page_refunds.test.ts",
+    ] {
+        let met = facts.contains(whole)
+            || facts
+                .split_whitespace()
+                .collect::<String>()
+                .contains(&whole.replace(' ', ""));
+        assert!(met, "{whole}: {facts}");
+    }
+}

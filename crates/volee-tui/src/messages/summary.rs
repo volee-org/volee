@@ -173,9 +173,46 @@ fn done(name: &str, told: &[Told], width: usize, out: &mut Vec<Line>) {
     }
 }
 
-fn fact(out: &mut Vec<Line>, name: &str, mut spans: Vec<Span>) {
-    let mut line = vec![span(format!("  {name:<14}"), fg(theme::DIM))];
-    line.append(&mut spans);
+/// One fact of TO KNOW under its name. What does not fit in `width` goes on
+/// under it, word by word, each in its colour: nothing of it is cut.
+fn fact(out: &mut Vec<Line>, name: &str, spans: Vec<Span>, width: usize) {
+    const NAME: usize = 16;
+    let room = width.saturating_sub(NAME).max(8);
+    let head = |first: bool| {
+        let name = if first { name } else { "" };
+        span(format!("  {name:<14}"), fg(theme::DIM))
+    };
+    let mut line = vec![head(true)];
+    let mut used = 0;
+    for (text, style) in spans {
+        for word in text.split_inclusive(' ') {
+            let mut word = word;
+            // A name longer than the line is cut where the line ends.
+            loop {
+                let wide = word.trim_end().chars().count();
+                if used + wide <= room {
+                    break;
+                }
+                if used > 0 {
+                    out.push(Line::of(std::mem::replace(&mut line, vec![head(false)])));
+                    used = 0;
+                    word = word.trim_start();
+                    continue;
+                }
+                let at = word
+                    .char_indices()
+                    .nth(room)
+                    .map_or(word.len(), |(at, _)| at);
+                line.push(span(&word[..at], style));
+                out.push(Line::of(std::mem::replace(&mut line, vec![head(false)])));
+                word = &word[at..];
+            }
+            if !word.is_empty() {
+                used += word.chars().count();
+                line.push(span(word, style));
+            }
+        }
+    }
     out.push(Line::of(line));
 }
 
@@ -209,12 +246,13 @@ fn know(app: &App, item: &Item, summary: &WorkSummary, width: usize, out: &mut V
             if let Some(rest) = rest {
                 line.push(span(format!("   {}", honest(&rest)), fg(theme::DIM)));
             }
-            fact(out, "check", line);
+            fact(out, "check", line, width);
         }
         None => fact(
             out,
             "check",
             text("volee knows no check for this work".to_owned()),
+            width,
         ),
     }
     let counts = crate::draw::Counts::new(facts.counts.added, facts.counts.removed);
@@ -231,14 +269,14 @@ fn know(app: &App, item: &Item, summary: &WorkSummary, width: usize, out: &mut V
         rest = format!("{rest} · {} edited, not committed", facts.counts.edited);
     }
     size.push(span(rest, fg(theme::TEXT)));
-    fact(out, "size", size);
+    fact(out, "size", size, width);
     if facts.to_read > 0 {
         let read = format!(
             "{} of {} read",
             facts.counts.read,
             count(facts.to_read, "file")
         );
-        fact(out, "your reading", text(read));
+        fact(out, "your reading", text(read), width);
     }
     if let Some(start) = &facts.start {
         let group = facts.start_group.unwrap_or_default().title().to_lowercase();
@@ -246,10 +284,11 @@ fn know(app: &App, item: &Item, summary: &WorkSummary, width: usize, out: &mut V
             out,
             "start with",
             text(format!("{} ({group})", honest(start))),
+            width,
         );
     }
     if let Some(approved) = &facts.approved {
-        fact(out, "approval", text(approved.says()));
+        fact(out, "approval", text(approved.says()), width);
     }
 }
 
