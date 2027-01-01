@@ -314,7 +314,13 @@ pub(super) fn proof(app: &App, item: &Item) -> Option<(Span, Span)> {
     let agent = app.agent(&item.session)?;
     let proof = agent.proof.as_ref().filter(|_| item.kind == Kind::ToRead)?;
     let style = fg(crate::act::draw::proof_color(&proof.key));
-    Some((span(proof.word(), style), span(proof.short(), style)))
+    // "unknown" alone would read as an unknown work: the review window says
+    // the same.
+    let (word, short) = match proof.word() {
+        "unknown" => ("not checked", "not checked"),
+        word => (word, proof.short()),
+    };
+    Some((span(word, style), span(short, style)))
 }
 
 /// What a work added and removed, in their colors, on the ground of Messages.

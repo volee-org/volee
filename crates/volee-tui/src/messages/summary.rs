@@ -128,7 +128,14 @@ fn asked(app: &App, told: Option<&Told>, width: usize, out: &mut Vec<Line>) {
         return;
     };
     title(out, "ASKED", &by(app, told), width);
-    let quoted = format!("« {} »", told.shown());
+    // In the quotation marks of the language the person chose.
+    let language = app
+        .snapshot
+        .language
+        .as_ref()
+        .map(|language| language.value.as_str());
+    let said = volee_proto::said::Said::for_language(language);
+    let quoted = said.quoted(told.shown());
     body(out, &quoted, width, fg(theme::TEXT));
     let all = told.whole.lines().filter(|line| !line.trim().is_empty());
     let count = all.count();
@@ -139,6 +146,7 @@ fn asked(app: &App, told: Option<&Told>, width: usize, out: &mut Vec<Line>) {
             honest(&line.by)
         ),
         _ if told.whole.trim() == told.sentence.trim() => "all of it, as it was written".to_owned(),
+        _ if count < 2 => "its first sentence · v the whole request, as it was written".to_owned(),
         _ => {
             format!("the first sentence of {count} lines · v the whole request, as it was written")
         }
@@ -158,7 +166,9 @@ fn done(name: &str, told: &[Told], width: usize, out: &mut Vec<Line>) {
     let says = format!("what {name} said in its last report · its word, not a proof");
     title(out, "DONE", &says, width);
     for told in told {
-        body(out, told.shown(), width, fg(theme::TEXT));
+        // The marks of its code are taken off, as in the review window: the
+        // names stay, and its conversation has them as they were written.
+        body(out, &told.shown().replace('`', ""), width, fg(theme::TEXT));
     }
     let short = told
         .iter()

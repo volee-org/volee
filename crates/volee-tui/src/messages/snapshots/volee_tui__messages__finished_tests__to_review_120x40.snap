@@ -14,7 +14,7 @@ expression: "screen(&mut app, size)"
 │   ║                                     │ A stopped lead leaves the tree at last                                 ║─┐ ┃
 │   ║     ^>   ✓ The design to…      9 d  │                                                                        ║ │ ┃
 │   ║     TO   take-over · +128 −0        │ ASKED     you, 2 h ago · your words, as you wrote them                 ║ │ ┃
-│   ║                                     │   « Retirer de l'arbre un lead arrêté, sans perdre ses missions. »     ║ │ ┃
+│   ║                                     │   “Retirer de l'arbre un lead arrêté, sans perdre ses missions.”       ║ │ ┃
 │   ║                                     │   the first sentence of 3 lines · v the whole request, as it was       ║ │ ┃
 │   ║                                     │   written                                                              ║─┘ ┃
 │   ║                                     │                                                                        ║━┓ ┃

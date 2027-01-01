@@ -111,7 +111,7 @@ fn the_heading_says_that_nobody_waits_and_each_line_why_it_is_there() {
                 "{size:?}: {shown}"
             );
             assert!(
-                shown.contains("« Retirer de l'arbre un lead arrêté"),
+                shown.contains("\u{201c}Retirer de l'arbre un lead arrêté"),
                 "{size:?}: {shown}"
             );
         }
