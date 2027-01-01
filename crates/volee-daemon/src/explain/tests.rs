@@ -45,7 +45,7 @@ impl Session for FakeSession {
         if self.fails.load(Ordering::SeqCst) {
             return Err(Failure::Failed("the fake failed".to_owned()));
         }
-        let both = asked.args.iter().any(|arg| arg == "plan");
+        let both = asked.args.iter().any(|arg| arg.ends_with("-both"));
         let text = if both {
             format!(
                 "src/refund.ts:2 \u{2014} important \u{2014} no check of the amount\n\n{}\n{EXPLANATION}",
@@ -312,7 +312,9 @@ async fn the_review_and_the_explanation_come_in_one_session() {
         "the findings only"
     );
     let asked = bench.session.asked.lock().unwrap()[0].clone();
-    assert!(asked.input.is_none() && asked.args[1].starts_with("/code-review low main..."));
+    let input = asked.input.unwrap_or_default();
+    assert!(input.starts_with("Review a change before a person reads it."));
+    assert!(input.contains("`## Explanation`") && !asked.args.iter().any(|a| a == "Bash"));
 
     // The review asked after it finds the one of that session: no reviewer runs.
     let handle = tokio::runtime::Handle::current();
@@ -553,6 +555,29 @@ fn the_findings_the_session_writes_today_are_read() {
                 ("packages/payments/src/gateway.ts", "important"),
                 ("packages/api/src/refunds/policy.ts", "important"),
                 ("packages/api/src/returns/policy.ts", "important"),
+            ],
+        ),
+        // The form volee's own request asks for, as two real sessions with
+        // no shell wrote it: every finding has its line.
+        (
+            "medium-no-shell",
+            vec![
+                ("packages/api/src/refunds/policy.ts", "important"),
+                ("packages/payments/src/gateway.ts", "important"),
+                ("packages/api/src/routes.ts", "important"),
+                ("packages/payments/src/gateway.ts", "important"),
+                ("packages/web/src/orders/order_page.ts", "important"),
+            ],
+        ),
+        (
+            "large-no-shell",
+            vec![
+                ("packages/api/src/returns/service.ts", "important"),
+                ("packages/payments/src/gateway.ts", "important"),
+                ("packages/api/src/refunds/policy.ts", "important"),
+                ("packages/api/src/returns/policy.ts", "important"),
+                ("packages/shared/src/coupons.ts", "important"),
+                ("packages/db/src/coupons_repo.ts", "important"),
             ],
         ),
         (

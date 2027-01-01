@@ -38,6 +38,7 @@ use volee_store::{NewFinding, NewReview, Store, StoredReview, review_status};
 
 use crate::agents_view::{Agents, Now};
 use crate::by_repo::ByRepo;
+use crate::explain::session;
 
 /// The name prefix of a review session. The agents view ignores sessions
 /// whose name starts with it.
@@ -66,8 +67,12 @@ pub(crate) struct ReviewRequest {
     pub(crate) base: String,
     /// The commit to review.
     pub(crate) tip: String,
-    /// The `/code-review` effort level: `low` or `medium`.
+    /// How far it looks: `low`, one quick pass, or `medium`, a thorough one.
     pub(crate) level: &'static str,
+    /// The commits of the change, as git lists them.
+    pub(crate) commits: String,
+    /// The diff of the change, or the part of it one request can hold.
+    pub(crate) diff: String,
     /// The model name.
     pub(crate) model: String,
     /// The session name, which carries [`SESSION_PREFIX`].
@@ -90,11 +95,13 @@ pub(crate) trait Reviewer: Send + Sync {
     fn review(&self, request: &ReviewRequest) -> Result<ReviewOutput, String>;
 }
 
-/// Claude Code's `/code-review`, run as a child process.
+/// Claude Code, run as a child process that can only read (ADR 0092): the
+/// request is volee's own, and the change is given to it as data.
 pub(crate) struct ClaudeReviewer {
     command: String,
     timeout: Duration,
     stop: watch::Receiver<bool>,
+    language: Option<String>,
 }
 
 impl ClaudeReviewer {
@@ -104,32 +111,38 @@ impl ClaudeReviewer {
             command,
             timeout,
             stop,
+            language: None,
         }
     }
 
-    /// The arguments of one run. Read-only: `plan` mode and the edit tools
-    /// removed, never `--fix`. No hooks, so the run posts nothing to the
-    /// daemon.
+    /// The language the findings are asked in; English when there is none.
+    pub(crate) fn speaking(mut self, language: Option<String>) -> Self {
+        self.language = language;
+        self
+    }
+
+    /// The arguments of one run: three tools that read, no shell, no MCP
+    /// server, no hook, a ceiling on its cost.
     pub(crate) fn args(request: &ReviewRequest) -> Vec<String> {
-        vec![
-            "-p".to_owned(),
-            format!(
-                "/code-review {} {}...{}",
-                request.level, request.base, request.tip
-            ),
-            "--model".to_owned(),
-            request.model.clone(),
-            "--permission-mode".to_owned(),
-            "plan".to_owned(),
-            "--disallowedTools".to_owned(),
-            "Edit,Write,NotebookEdit".to_owned(),
-            "--name".to_owned(),
-            request.session_name.clone(),
-            "--settings".to_owned(),
-            r#"{"disableAllHooks":true}"#.to_owned(),
-            "--output-format".to_owned(),
-            "json".to_owned(),
-        ]
+        session::args(&request.model, &request.session_name)
+    }
+
+    /// What one run reads on its standard input.
+    pub(crate) fn input(&self, request: &ReviewRequest) -> String {
+        let language = crate::explain::tongue::bounded(self.language.as_deref());
+        let subject = session::Subject {
+            base: &request.base,
+            tip: &request.tip,
+            language: &language,
+            model: &request.model,
+        };
+        session::prompt(
+            &subject,
+            volee_proto::explain::Ask::Review,
+            session::Depth::of(request.level),
+            &request.commits,
+            &request.diff,
+        )
     }
 }
 
@@ -139,11 +152,20 @@ impl Reviewer for ClaudeReviewer {
             .args(Self::args(request))
             .current_dir(&request.cwd)
             .env(ENV_MARKER, "1")
-            .stdin(Stdio::null())
+            .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
             .map_err(|error| format!("cannot run {}: {error}", self.command))?;
+        // Written beside the reads: a request larger than a pipe holds would
+        // wait for a reader otherwise.
+        let input = self.input(request);
+        let stdin = child.stdin.take();
+        let _writer = std::thread::spawn(move || {
+            if let Some(mut stdin) = stdin {
+                let _ = std::io::Write::write_all(&mut stdin, input.as_bytes());
+            }
+        });
         let out = drain(child.stdout.take());
         let err = drain(child.stderr.take());
         let deadline = Instant::now() + self.timeout;
@@ -467,10 +489,45 @@ pub(crate) struct Plan {
     pub(crate) reviewers: u32,
 }
 
-/// The reviewer's `/code-review` levels, in the order they run. One reviewer
-/// is a `low` pass (few, confident findings); the second, for a risky
-/// change, is a `medium` pass, which reads the diff from more angles.
+/// How far each reviewer looks, in the order they run. One reviewer is a
+/// `low` pass, quick (few, confident findings); the second, for a risky
+/// change, is a `medium` pass, thorough: it reads every changed file whole.
 const LEVELS: [&str; 2] = ["low", "medium"];
+
+/// The severity of what is not a defect but a file the review did not get.
+pub(crate) const NOT_READ: &str = "not read";
+
+/// What the reviewers were given, said first in what is kept of a review.
+fn read_line(whole: usize, given: usize, left: &[session::Left]) -> String {
+    let kb = |bytes: usize| bytes.div_ceil(1024);
+    if left.is_empty() {
+        format!("volee gave the whole diff of the change: {} KB.", kb(whole))
+    } else {
+        format!(
+            "volee gave {} KB of a diff of {} KB: the diff of {} file(s) was left out, each \
+             said below.",
+            kb(given),
+            kb(whole),
+            left.len()
+        )
+    }
+}
+
+/// A file whose diff the request could not hold, said where findings are.
+fn left_out(left: &session::Left) -> NewFinding {
+    NewFinding {
+        file: left.file.clone(),
+        line: None,
+        severity: NOT_READ.to_owned(),
+        summary: format!(
+            "the diff of this file ({} KB) was left out of the review: the change is larger \
+             than one request holds ({} KB). Read it yourself.",
+            left.bytes.div_ceil(1024),
+            volee_proto::explain::MOST_DIFF_BYTES / 1024
+        ),
+        failure_scenario: None,
+    }
+}
 
 /// The facts of a change for the rules, read from git.
 pub(crate) fn change_of(target: &Target, tip: &str) -> Change {
@@ -974,15 +1031,27 @@ impl Reviews {
     /// Runs the reviewers one after the other (frugal: never two models at
     /// once) and merges what they found.
     fn run_reviewers(&self, target: &Target, tip: &str, plan: &Plan) -> Reviewed {
-        let mut raw = Vec::new();
+        let range = format!("{}..{tip}", target.base);
+        let commits = git(&target.cwd, &["log", "--format=%h %s%n%b", &range]);
+        let whole = crate::explain::diff_of(target, tip);
+        let (Some(commits), Some(whole)) = (commits, whole) else {
+            return Err("git could not read the change".to_owned());
+        };
+        // What one request cannot hold is left out by whole files, and each
+        // is said: nothing is cut in silence.
+        let most = usize::try_from(volee_proto::explain::MOST_DIFF_BYTES).unwrap_or(usize::MAX);
+        let (diff, left) = session::fit(&whole, most);
+        let mut raw = vec![read_line(whole.len(), diff.len(), &left)];
         let mut cost: Option<f64> = None;
-        let mut groups = Vec::new();
+        let mut groups = vec![left.iter().map(left_out).collect()];
         for level in LEVELS.iter().take(plan.reviewers.clamp(1, 2) as usize) {
             let request = ReviewRequest {
                 cwd: target.cwd.clone(),
                 base: target.base.clone(),
                 tip: tip.to_owned(),
                 level,
+                commits: commits.clone(),
+                diff: diff.clone(),
                 model: plan.model.clone(),
                 session_name: format!("{SESSION_PREFIX}-{}-{level}", &tip[..tip.len().min(8)]),
             };
@@ -1235,23 +1304,51 @@ mod tests {
             cwd: PathBuf::from("/w"),
             base: "main".into(),
             tip: "abc".into(),
-            level: "low",
+            level: "medium",
+            commits: "abc fix".into(),
+            diff: "+x".into(),
             model: "haiku".into(),
-            session_name: "volee-review-abc-low".into(),
+            session_name: "volee-review-abc-medium".into(),
         };
         let args = ClaudeReviewer::args(&request);
-        assert_eq!(args[1], "/code-review low main...abc");
         assert!(args.windows(2).any(|w| w == ["--model", "haiku"]));
-        assert!(args.windows(2).any(|w| w == ["--permission-mode", "plan"]));
+        assert!(args.windows(2).any(|w| w == ["--tools", "Read,Grep,Glob"]));
         assert!(
             args.windows(2)
-                .any(|w| w == ["--disallowedTools", "Edit,Write,NotebookEdit"])
+                .any(|w| w == ["--disallowedTools", "mcp__*"])
         );
+        assert!(args.iter().any(|a| a == "--strict-mcp-config"));
+        assert!(args.iter().any(|a| a == "--max-budget-usd"));
         assert!(args.iter().any(|a| a.contains("disableAllHooks")));
-        assert!(!args.iter().any(|a| a == "--fix"));
+        for never in ["Bash", "plan", "/code-review", "--fix", "Edit"] {
+            assert!(!args.iter().any(|a| a.contains(never)), "{never}");
+        }
+        let (_stop, stopped) = watch::channel(false);
+        let reviewer = ClaudeReviewer::new("claude".into(), Duration::from_secs(1), stopped)
+            .speaking(Some("fran\u{e7}ais".into()));
+        let input = reviewer.input(&request);
+        assert!(input.starts_with("Review a change before a person reads it."));
+        assert!(input.contains("Language of this whole answer: fran\u{e7}ais."));
+        assert!(input.contains("Look further than a first pass would"));
+        assert!(input.contains("commits (git log main..abc)\nabc fix\n"));
         assert!(is_review_session(Some(&request.session_name)));
         assert!(!is_review_session(Some("my work")));
         assert!(!is_review_session(None));
+    }
+
+    #[test]
+    fn what_the_review_did_not_get_is_said_file_by_file() {
+        let left = [session::Left {
+            file: "src/big.rs".into(),
+            bytes: 300 * 1024,
+        }];
+        let line = read_line(400 * 1024, 100 * 1024, &left);
+        assert!(line.contains("100 KB of a diff of 400 KB") && line.contains("1 file(s)"));
+        assert!(read_line(2048, 2048, &[]).contains("the whole diff of the change: 2 KB"));
+        let finding = left_out(&left[0]);
+        assert_eq!((finding.file.as_str(), finding.line), ("src/big.rs", None));
+        assert_eq!(finding.severity, NOT_READ);
+        assert!(finding.summary.contains("(300 KB)") && finding.summary.contains("(250 KB)"));
     }
 
     #[test]

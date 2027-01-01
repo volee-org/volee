@@ -1,0 +1,62 @@
+Vérification faite sur les fichiers (numéros de ligne relevés dans le dépôt à ce commit). Six défauts retenus, les plus graves en premier.
+
+packages/api/src/returns/service.ts:39 - important - `const return = await this.repo.find(id)` est une erreur de syntaxe : `return` est un mot réservé, et le même problème touche le paramètre de `maySee` dans packages/api/src/returns/policy.ts:12. Le module `returns` ne se compile pas, donc toute l'api qui importe `returnRoutes` échoue. Correctif : renommer la variable (par exemple `ret`) partout dans le module.
+packages/payments/src/gateway.ts:52 - important - `refund` compare le montant au seul `order.captured`, sans retrancher `order.refunded` : une commande captée de 2500 centimes peut être remboursée deux fois de 2500 (le contrôle ne voit jamais les remboursements déjà faits). Correctif : comparer à `refundable(order)` (ou `captured - refunded`), y compris dans `RefundPolicy.allows`.
+packages/api/src/refunds/policy.ts:22 - important - `age` est en millisecondes (`getTime()`), mais il est comparé à `REFUND_WINDOW_DAYS` (30) : dès 31 ms après le paiement, le client reçoit « too late ». Les tests ne le voient pas car ils utilisent 0 ou 59 jours. Correctif : `age > REFUND_WINDOW_DAYS * 24 * 60 * 60 * 1000`.
+packages/api/src/returns/policy.ts:24 - important - `return actor.role === "support" || true;` rend le contrôle inopérant : n'importe quel client peut créer un retour pour n'importe quelle commande. Correctif : `return actor.role === "support";`, comme dans les autres politiques.
+packages/shared/src/coupons.ts:25 - important - `COUPONS_NEXT` autorise `active` vers `paused` et `expired` seulement, alors que `CouponService.redeem` demande `active` vers `spent` : `mayMove` refuse donc toute mise en `spent` depuis `active`, et l'action principale (rembourser un coupon) ne peut jamais réussir. Correctif : ajouter `spent` à la liste de `active` (ou faire passer par `paused`) et corriger le test qui fige ce comportement.
+packages/db/src/coupons_repo.ts:44 - important - `search` construit le SQL par concaténation (`"... LIKE '" + prefix + "%'"`), ce qui viole la règle d'AGENTS.md et ouvre une injection SQL si la recherche est branchée. Correctif : `db().query("SELECT * FROM coupons WHERE code LIKE $1 ORDER BY id", [prefix + "%"])`.
+
+## Explanation
+
+```json
+{
+  "what": "Le commit ajoute les remboursements : une route POST /orders/:id/refunds passe par une politique, envoie l'argent via la passerelle de paiement puis enregistre le remboursement en base et dans la colonne refunded_cents. Il ajoute aussi six modules sur le même modèle (coupons, factures, expéditions, retours, fournisseurs, réassorts), chacun avec table, dépôt, politique, service, routes, pages web et gabarit de message. Le script de remboursement manuel legacy_refund est supprimé.",
+  "why": "Les messages des commits disent « de la base à la page » pour chaque module, et pour le remboursement que le remboursement manuel hors boutique est remplacé par un appel au fournisseur de paiement. Le raisonnement détaillé n'est pas écrit dans les commits.",
+  "look_first": [
+    {"file": "packages/api/src/refunds/service.ts", "line": 29, "says": "Le flux complet du remboursement : politique, passerelle, puis enregistrement."},
+    {"file": "packages/payments/src/gateway.ts", "line": 52, "says": "Le contrôle du montant ignore les remboursements déjà faits."},
+    {"file": "packages/api/src/refunds/policy.ts", "line": 22, "says": "La fenêtre de remboursement compare des millisecondes à des jours."},
+    {"file": "packages/api/src/returns/service.ts", "line": 39, "says": "Erreur de syntaxe : return n'est pas un nom de variable valide."},
+    {"file": "packages/shared/src/coupons.ts", "line": 25, "says": "La transition active vers spent, nécessaire au rachat, n'est pas autorisée."}
+  ],
+  "not_in_it": "Rien dans le diff ne demande d'ignorer une règle ou de lire un fichier extérieur. Le diff ne traite ni la réessai idempotent du POST de remboursement (un timeout suivi d'un nouvel essai peut rembourser deux fois), ni le cas où l'insertion en base échoue après que l'argent est parti, ni le décalage de page des expéditions (page * SHIPMENTS_PER_PAGE, db/src/shipments_repo.ts:37).",
+  "flow": {
+    "title": "Remboursement d'une commande",
+    "steps": [
+      {"from": "packages/api/src/routes.ts (POST /orders/:id/refunds)", "verb": "appelle", "to": "create", "file": "packages/api/src/refunds/service.ts", "line": 29, "name": "create"},
+      {"from": "RefundService.create", "verb": "demande la politique", "to": "allows", "file": "packages/api/src/refunds/policy.ts", "line": 17, "name": "allows"},
+      {"from": "RefundService.create", "verb": "appelle la passerelle", "to": "refund", "file": "packages/payments/src/gateway.ts", "line": 50, "name": "refund"},
+      {"from": "PaymentGateway.refund", "verb": "envoie au fournisseur", "to": "refund", "file": "packages/payments/src/stripe_client.ts", "line": 28, "name": "refund"},
+      {"from": "RefundService.create", "verb": "enregistre le remboursement", "to": "insert", "file": "packages/db/src/refunds_repo.ts", "line": 16, "name": "insert"}
+    ],
+    "other_paths": [
+      "Redressement d'un coupon (coupons/service.ts)",
+      "Acceptation d'un retour (returns/service.ts)",
+      "Liste paginée des expéditions",
+      "Six modules calqués sur le même modèle"
+    ]
+  },
+  "words": {
+    "what": "Ce qui change",
+    "why": "Pourquoi",
+    "look_first": "À lire en premier",
+    "not_in_it": "Absent du changement",
+    "parts": "Les parties touchées",
+    "no_flow": "Aucun flux",
+    "file": "fichier",
+    "files": "fichiers",
+    "touched": "touché",
+    "not_touched": "non touché",
+    "depends_on": "dépend de",
+    "new_link": "nouveau lien",
+    "added_in": "ajouté dans",
+    "link_added": "lien ajouté",
+    "added": "ajouté",
+    "removed": "supprimé",
+    "changed": "modifié",
+    "renamed": "renommé",
+    "not_found": "introuvable"
+  }
+}
+```

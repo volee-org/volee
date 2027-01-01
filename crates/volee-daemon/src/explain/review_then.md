@@ -1,0 +1,1 @@
+When the findings are written, add one more part after them, under a line that says exactly `## Explanation`. It explains the same change to the person who will review it, before they read the diff. The language above holds for it too: every sentence, the title of the flow, every "verb", every entry of "other_paths" and the "words".

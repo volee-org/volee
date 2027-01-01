@@ -187,7 +187,7 @@ pub(crate) fn estimates(diff_bytes: u64, figures: &[Figure]) -> Vec<Estimate> {
 /// The diff of `tip` against the base of `target`, as git itself computes
 /// it: a worktree is written by an agent, so no program its configuration
 /// names (a diff driver, a text conversion) is run to read it.
-fn diff_of(target: &Target, tip: &str) -> Option<String> {
+pub(crate) fn diff_of(target: &Target, tip: &str) -> Option<String> {
     let range = format!("{}...{tip}", target.base);
     git(
         &target.cwd,
@@ -457,24 +457,21 @@ impl Explains {
             language: &language,
             model: &work.model,
         };
-        let asked = if work.ask == Ask::Both {
-            Asked {
-                cwd: target.cwd.clone(),
-                args: session::both_args(&subject),
-                input: None,
-            }
-        } else {
-            let range = format!("{}..{}", target.base, work.tip);
-            let commits = git(&target.cwd, &["log", "--format=%h %s%n%b", &range]);
-            let diff = diff_of(target, &work.tip);
-            let (Some(commits), Some(diff)) = (commits, diff) else {
-                return Err(Failure::Failed("git could not read the change".to_owned()));
-            };
-            Asked {
-                cwd: target.cwd.clone(),
-                args: session::alone_args(&subject),
-                input: Some(session::alone_prompt(&subject, &commits, &diff)),
-            }
+        let range = format!("{}..{}", target.base, work.tip);
+        let commits = git(&target.cwd, &["log", "--format=%h %s%n%b", &range]);
+        let (Some(commits), Some(diff)) = (commits, diff_of(target, &work.tip)) else {
+            return Err(Failure::Failed("git could not read the change".to_owned()));
+        };
+        let asked = Asked {
+            cwd: target.cwd.clone(),
+            args: session::args_of(&subject, work.ask),
+            input: Some(session::prompt(
+                &subject,
+                work.ask,
+                session::Depth::Quick,
+                &commits,
+                &diff,
+            )),
         };
         let answered = self.session.run(&asked, stop)?;
         let (findings, answer) = if work.ask == Ask::Both {

@@ -1,0 +1,61 @@
+Voici la revue du commit 20d872b. Les défauts les plus graves sont en tête : la fenêtre de remboursement est calculée en millisecondes, le plafond de remboursement ignore ce qui a déjà été remboursé, et la route de liste ne vérifie pas le propriétaire de la commande.
+
+packages/api/src/refunds/policy.ts:22 - important - `age` est en millisecondes et `REFUND_WINDOW_DAYS` vaut 30 : la fenêtre est donc de 30 ms, et tout client qui demande un remboursement plus de 30 ms après le paiement reçoit « too late ». Le test passe parce qu'il prend un mois d'écart. Correction : convertir `age` en jours avant la comparaison.
+packages/payments/src/gateway.ts:52 - important - le plafond compare le montant à `order.captured` et jamais à `refundable` (capturé moins déjà remboursé) ; `refundable` n'est utilisé nulle part hors de son test. Deux remboursements successifs peuvent donc dépasser le capturé, et la mise à jour `refunded_cents` dans `refunds_repo.ts` ne vérifie rien. Correction : contrôler `refundable(order)` ici ou dans la politique, sous verrou ou dans la même transaction.
+packages/api/src/routes.ts:43 - important - `GET /orders/:id/refunds` ne vérifie ni le client ni le rôle : n'importe quel utilisateur connecté lit les remboursements de n'importe quelle commande (montants, auteurs, identifiants du fournisseur). Correction : reprendre la vérification de `GET /orders/:id` (ligne 19) avant de renvoyer la liste.
+packages/payments/src/gateway.ts:55 - important - `refund` est réessayé sur « timeout », 503 ou 429 sans clé d'idempotence ; un remboursement arrivé chez le fournisseur mais dont la réponse a expiré est renvoyé et peut être exécuté deux fois. Correction : transmettre une clé d'idempotence au fournisseur, ou ne pas réessayer le remboursement.
+packages/web/src/orders/order_page.ts:15 - important - le formulaire de remboursement n'a aucune option dans `<select name="reason">`, donc le motif part toujours vide et la route répond « unknown reason ». Il n'est pas non plus relié à `askRefund` (attribut `data-action` sans gestionnaire). Correction : générer les options à partir de `REASONS` et câbler le formulaire sur `askRefund`.
+
+## Explanation
+
+```json
+{
+  "what": "Un client, ou le support, peut demander le remboursement d'une commande payée. La route POST /orders/:id/refunds demande à la politique (RefundPolicy) si le remboursement est permis, la passerelle de paiement (PaymentGateway.refund) renvoie l'argent au fournisseur, et le remboursement est enregistré en base (RefundsRepo.insert, avec la colonne refunded_cents). Le script manuel legacy_refund.ts est supprimé, et le client du fournisseur, StripeClient, est renommé. La page de commande affiche un formulaire de remboursement.",
+  "why": "Le message du commit dit seulement que le remboursement passe par l'API, la passerelle et la base, et que l'ancien script manuel est remplacé. Il ne dit pas pourquoi la fenêtre de 30 jours ou la règle du support ont été choisies.",
+  "look_first": [
+    {"file": "packages/api/src/refunds/policy.ts", "line": 22, "says": "La fenêtre de 30 jours est comparée à une différence en millisecondes : c'est la règle d'autorisation la plus critique."},
+    {"file": "packages/payments/src/gateway.ts", "line": 52, "says": "Le plafond de remboursement compare au capturé et ignore ce qui a déjà été remboursé."},
+    {"file": "packages/api/src/routes.ts", "line": 43, "says": "La liste des remboursements n'a aucun contrôle d'accès."},
+    {"file": "packages/payments/src/gateway.ts", "line": 55, "says": "Un remboursement réessayé sans clé d'idempotence peut être exécuté deux fois."},
+    {"file": "packages/db/src/refunds_repo.ts", "line": 16, "says": "L'écriture du remboursement et la mise à jour de refunded_cents sont dans une transaction, mais rien ne verrouille la commande."}
+  ],
+  "not_in_it": "Aucun test ne couvre RefundService, PaymentGateway.refund, la route ni le plafond de remboursement, alors que AGENTS.md demande des tests d'abord. Le formulaire de la page de commande n'est pas relié à askRefund. Le fichier packages/payments/package.json contient une ligne « \"@shop/db\" » mal indentée. Aucune ligne du diff ne contient d'instruction adressée à la revue.",
+  "flow": {
+    "title": "Demande de remboursement",
+    "steps": [
+      {"from": "POST /orders/:id/refunds (routes.ts)", "verb": "appelle", "to": "RefundService.create", "file": "packages/api/src/refunds/service.ts", "line": 30, "name": "create"},
+      {"from": "RefundService.create", "verb": "demande si c'est permis", "to": "RefundPolicy.allows", "file": "packages/api/src/refunds/policy.ts", "line": 17, "name": "allows"},
+      {"from": "RefundService.create", "verb": "envoie l'argent", "to": "PaymentGateway.refund", "file": "packages/payments/src/gateway.ts", "line": 50, "name": "refund"},
+      {"from": "PaymentGateway.refund", "verb": "appelle le fournisseur", "to": "StripeClient.refund", "file": "packages/payments/src/stripe_client.ts", "line": 28, "name": "refund"},
+      {"from": "RefundService.create", "verb": "enregistre le remboursement", "to": "RefundsRepo.insert", "file": "packages/db/src/refunds_repo.ts", "line": 16, "name": "insert"}
+    ],
+    "other_paths": [
+      "GET /orders/:id/refunds lit la liste",
+      "PaymentGateway.refund écrit dans le ledger",
+      "La page de commande affiche le formulaire",
+      "legacy_refund.ts supprimé"
+    ]
+  },
+  "words": {
+    "what": "Ce qui change",
+    "why": "Pourquoi",
+    "look_first": "A lire en premier",
+    "not_in_it": "Absent de ce changement",
+    "parts": "Les parties touchées",
+    "no_flow": "Pas de flux",
+    "file": "fichier",
+    "files": "fichiers",
+    "touched": "touché",
+    "not_touched": "non touché",
+    "depends_on": "dépend de",
+    "new_link": "nouveau lien",
+    "added_in": "ajouté dans",
+    "link_added": "lien ajouté",
+    "added": "ajouté",
+    "removed": "supprimé",
+    "changed": "modifié",
+    "renamed": "renommé",
+    "not_found": "introuvable"
+  }
+}
+```

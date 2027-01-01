@@ -493,11 +493,14 @@ fn open_reviews(
         return None;
     }
     let database = &hook_server?.database;
-    let reviewer = Arc::new(crate::review::ClaudeReviewer::new(
-        shared.settings.claude.command.clone(),
-        Duration::from_secs(settings.timeout),
-        stop.clone(),
-    ));
+    let reviewer = Arc::new(
+        crate::review::ClaudeReviewer::new(
+            shared.settings.claude.command.clone(),
+            Duration::from_secs(settings.timeout),
+            stop.clone(),
+        )
+        .speaking(shared.settings.descriptions.language.clone()),
+    );
     match crate::review::Reviews::open(settings, Arc::clone(rules), database, reviewer) {
         Ok(reviews) => Some(Arc::new(reviews.following(Arc::clone(&shared.live)))),
         Err(error) => {
