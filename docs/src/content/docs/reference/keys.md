@@ -428,42 +428,42 @@ it can be done now.
 
 | Keys | Word | What it does |
 | --- | --- | --- |
-| `space a l` | new lead | A session you talk to |
-| `space a w` | new mission | Say what: one agent does it all |
-| `space a m` | coordinated | Its coordinator starts several agents |
-| `space a s` | write to it | Without opening it, as `w` does |
-| `space a r` | resume… | Those a restart or a cut ended, as `A` does |
-| `space a a` | link… | Puts the selected one under a lead, as `L` does |
-| `space a u` | unlink | Back to: on its own |
-| `space a f` | fresh conversation | For a heavy lead, or back to its earlier one. Asks |
-| `space a t` | tell its role | Now, when that waits |
-| `space a h` | send held reports | Those volee holds for it, now. It wakes the agent |
-| `space a p` | prepare | What runs in a new worktree first |
-| `space a n` | another name | For its mission, or for a lead |
-| `space a c` | close mission | Its coordinator is told. Asks |
-| `space a z` | set aside | Work nobody took; its branch stays. On a mission that is over: every mission that is over. Asks |
-| `space a k` | end agent | Asks first, never by typing |
-| `space g d` | changes | The diff against its base |
-| `space g r` | review | The AI review |
-| `space g f` | fix | Asks for a fix |
-| `space g m` | merge | Asks, then merges what you read |
-| `space o` | open | Everything volee knows of the agent |
-| `space u s` | setup | What volee found, and your projects |
-| `space u t` | theme | Pick a theme, see it as you move |
-| `space u n` | sound | Which sound, how loud, hear it |
-| `space u b` | birds | After how long they come |
-| `space u d` | demo | The interface on invented agents |
-| `space ,` | settings | Of volee, as `,` does |
-| `space S` | its settings | Of the selected agent, as `S` does |
-| `space k` | keys | Every key of this screen, as `?` does |
-| `space M` | Messages | Who waits for you, and answering |
-| `space R` | To review | The finished work, one line each |
-| `space J` | Journal | What happened, the newest first |
-| `space W` | Worktrees | What each one weighs, and tidying |
-| `space H` | History | The closed missions, and their result |
-| `space v` | tree or list | The same agents, as a list |
-| `space /` | filter | Who the tree shows, as `/` does |
-| `space q` | quit | The daemon keeps running |
+| `space a l` | *new lead* | A session you talk to |
+| `space a w` | *new mission* | Say what: one agent does it all |
+| `space a m` | *coordinated* | Its coordinator starts several agents |
+| `space a s` | *write to it* | Without opening it, as `w` does |
+| `space a r` | *resume…* | Those a restart or a cut ended, as `A` does |
+| `space a a` | *link…* | Puts the selected one under a lead, as `L` does |
+| `space a u` | *unlink* | Back to: on its own |
+| `space a f` | *fresh conversation* | For a heavy lead, or back to its earlier one. Asks |
+| `space a t` | *tell its role* | Now, when that waits |
+| `space a h` | *send held reports* | Those volee holds for it, now. It wakes the agent |
+| `space a p` | *prepare* | What runs in a new worktree first |
+| `space a n` | *another name* | For its mission, or for a lead |
+| `space a c` | *close mission* | Its coordinator is told. Asks |
+| `space a z` | *set aside* | Work nobody took; its branch stays. On a mission that is over: every mission that is over. Asks |
+| `space a k` | *end agent* | Asks first, never by typing |
+| `space g d` | *changes* | The diff against its base |
+| `space g r` | *review* | The AI review |
+| `space g f` | *fix* | Asks for a fix |
+| `space g m` | *merge* | Asks, then merges what you read |
+| `space o` | *open* | Everything volee knows of the agent |
+| `space u s` | *setup* | What volee found, and your projects |
+| `space u t` | *theme* | Pick a theme, see it as you move |
+| `space u n` | *sound* | Which sound, how loud, hear it |
+| `space u b` | *birds* | After how long they come |
+| `space u d` | *demo* | The interface on invented agents |
+| `space ,` | *settings* | Of volee, as `,` does |
+| `space S` | *its settings* | Of the selected agent, as `S` does |
+| `space k` | *keys* | Every key of this screen, as `?` does |
+| `space M` | *Messages* | Who waits for you, and answering |
+| `space R` | *To review* | The finished work, one line each |
+| `space J` | *Journal* | What happened, the newest first |
+| `space W` | *Worktrees* | What each one weighs, and tidying |
+| `space H` | *History* | The closed missions, and their result |
+| `space v` | *tree or list* | The same agents, as a list |
+| `space /` | *filter* | Who the tree shows, as `/` does |
+| `space q` | *quit* | The daemon keeps running |
 
 ## The settings of volee, on the comma
 

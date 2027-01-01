@@ -65,12 +65,12 @@ Le deuxième mot est celui d'une carte étroite.
 
 C'est dit trois fois, et jamais par une couleur, qui reste à l'état et à l'agent.
 
-| | Signe et mot | Cadre | Sélectionnée |
-| --- | --- | --- | --- |
-| Un lead | `◆ LEAD` | Double, et la carte la plus large | Toujours double, dans la couleur de la sélection |
-| Une mission | `▣ MISSION` | Simple, coins carrés | Épais |
-| Un worker | Aucun | Léger, coins arrondis | Épais |
-| Une session seule | Aucun | Tirets, reliée à rien | Tirets épais |
+| Carte | Signe et mot | Cadre, puis cadre une fois sélectionnée |
+| --- | --- | --- |
+| Un lead | `◆ LEAD` | Double, et la carte la plus large. Toujours double, dans la couleur de la sélection |
+| Une mission | `▣ MISSION` | Simple, coins carrés. Épais |
+| Un worker | Aucun | Léger, coins arrondis. Épais |
+| Une session seule | Aucun | Tirets, reliée à rien. Tirets épais |
 
 Quand la carte est étroite, le mot part avant que le nom soit coupé, et le signe reste. Les mêmes signes précèdent les
 noms dans la liste de gauche, dans la liste de tous les agents et sur la vue d'ensemble.

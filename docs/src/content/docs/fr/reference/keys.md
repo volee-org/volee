@@ -431,42 +431,42 @@ il peut se faire maintenant.
 
 | Touches | Mot | Ce qu'il fait |
 | --- | --- | --- |
-| `espace a l` | new lead | Une session à qui vous parlez |
-| `espace a w` | new mission | Dites quoi : un seul agent fait tout |
-| `espace a m` | coordinated | Son coordinateur lance plusieurs agents |
-| `espace a s` | write to it | Écrit à l'agent sans l'ouvrir, comme `w` |
-| `espace a r` | resume… | Reprend ceux qu'un redémarrage ou une coupure a arrêtés, comme `A` |
-| `espace a a` | link… | Met l'agent sélectionné sous un lead, comme `L` |
-| `espace a u` | unlink | Le remet seul |
-| `espace a f` | fresh conversation | Pour un lead devenu lourd, ou pour revenir à sa conversation d'avant. Demande confirmation |
-| `espace a t` | tell its role | Lui dit son rôle maintenant, quand cela attend |
-| `espace a h` | send held reports | Envoie maintenant les comptes rendus que volee retient pour lui. Cela réveille l'agent |
-| `espace a p` | prepare | Ce qui est lancé d'abord dans une nouvelle copie |
-| `espace a n` | another name | Un autre nom pour sa mission, ou pour un lead |
-| `espace a c` | close mission | Son coordinateur est prévenu. Demande confirmation |
-| `espace a z` | set aside | Le travail que personne n'a repris ; sa branche reste. Sur une mission finie : toutes les missions finies. Demande confirmation |
-| `espace a k` | end agent | Demande d'abord, jamais en tapant dans sa session |
-| `espace g d` | changes | Le diff par rapport à sa base |
-| `espace g r` | review | La relecture par IA |
-| `espace g f` | fix | Demande une correction |
-| `espace g m` | merge | Demande confirmation, puis fusionne ce que vous avez lu |
-| `espace o` | open | Tout ce que volee sait de l'agent |
-| `espace u s` | setup | Ce que volee a trouvé, et vos projets |
-| `espace u t` | theme | Choisir un thème, montré quand vous passez dessus |
-| `espace u n` | sound | Quel son, à quel volume, et l'écouter |
-| `espace u b` | birds | Après combien de temps ils viennent |
-| `espace u d` | demo | L'interface avec des agents inventés |
-| `espace ,` | settings | Les réglages de volee, comme `,` |
-| `espace S` | its settings | Les réglages de l'agent sélectionné, comme `S` |
-| `espace k` | keys | Toutes les touches de cet écran, comme `?` |
-| `espace M` | Messages | Qui vous attend, et de quoi répondre |
-| `espace R` | To review | Le travail fini, une ligne par travail |
-| `espace J` | Journal | Ce qui s'est passé, le plus récent d'abord |
-| `espace W` | Worktrees | Ce que pèse chaque copie, et de quoi ranger |
-| `espace H` | History | Les missions closes, et leur résultat |
-| `espace v` | tree or list | Les mêmes agents, en liste |
-| `espace /` | filter | Qui l'arbre montre, comme `/` |
-| `espace q` | quit | Le daemon continue |
+| `espace a l` | *new lead* | Une session à qui vous parlez |
+| `espace a w` | *new mission* | Dites quoi : un seul agent fait tout |
+| `espace a m` | *coordinated* | Son coordinateur lance plusieurs agents |
+| `espace a s` | *write to it* | Écrit à l'agent sans l'ouvrir, comme `w` |
+| `espace a r` | *resume…* | Reprend ceux qu'un redémarrage ou une coupure a arrêtés, comme `A` |
+| `espace a a` | *link…* | Met l'agent sélectionné sous un lead, comme `L` |
+| `espace a u` | *unlink* | Le remet seul |
+| `espace a f` | *fresh conversation* | Pour un lead devenu lourd, ou pour revenir à sa conversation d'avant. Demande confirmation |
+| `espace a t` | *tell its role* | Lui dit son rôle maintenant, quand cela attend |
+| `espace a h` | *send held reports* | Envoie maintenant les comptes rendus que volee retient pour lui. Cela réveille l'agent |
+| `espace a p` | *prepare* | Ce qui est lancé d'abord dans une nouvelle copie |
+| `espace a n` | *another name* | Un autre nom pour sa mission, ou pour un lead |
+| `espace a c` | *close mission* | Son coordinateur est prévenu. Demande confirmation |
+| `espace a z` | *set aside* | Le travail que personne n'a repris ; sa branche reste. Sur une mission finie : toutes les missions finies. Demande confirmation |
+| `espace a k` | *end agent* | Demande d'abord, jamais en tapant dans sa session |
+| `espace g d` | *changes* | Le diff par rapport à sa base |
+| `espace g r` | *review* | La relecture par IA |
+| `espace g f` | *fix* | Demande une correction |
+| `espace g m` | *merge* | Demande confirmation, puis fusionne ce que vous avez lu |
+| `espace o` | *open* | Tout ce que volee sait de l'agent |
+| `espace u s` | *setup* | Ce que volee a trouvé, et vos projets |
+| `espace u t` | *theme* | Choisir un thème, montré quand vous passez dessus |
+| `espace u n` | *sound* | Quel son, à quel volume, et l'écouter |
+| `espace u b` | *birds* | Après combien de temps ils viennent |
+| `espace u d` | *demo* | L'interface avec des agents inventés |
+| `espace ,` | *settings* | Les réglages de volee, comme `,` |
+| `espace S` | *its settings* | Les réglages de l'agent sélectionné, comme `S` |
+| `espace k` | *keys* | Toutes les touches de cet écran, comme `?` |
+| `espace M` | *Messages* | Qui vous attend, et de quoi répondre |
+| `espace R` | *To review* | Le travail fini, une ligne par travail |
+| `espace J` | *Journal* | Ce qui s'est passé, le plus récent d'abord |
+| `espace W` | *Worktrees* | Ce que pèse chaque copie, et de quoi ranger |
+| `espace H` | *History* | Les missions closes, et leur résultat |
+| `espace v` | *tree or list* | Les mêmes agents, en liste |
+| `espace /` | *filter* | Qui l'arbre montre, comme `/` |
+| `espace q` | *quit* | Le daemon continue |
 
 ## Les réglages de volee, sur la virgule
 

@@ -64,12 +64,12 @@ The second word is the one of a narrow card.
 
 It is said three times, and never by a color, which stays for the state and for the agent.
 
-| | Sign and word | Frame | Selected |
-| --- | --- | --- | --- |
-| A lead | `◆ LEAD` | Double, and the widest card | Double still, in the color of the selection |
-| A mission | `▣ MISSION` | Single, square corners | Thick |
-| A worker | None | Light, round corners | Thick |
-| A session on its own | None | Dashes, linked to nothing | Thick dashes |
+| Card | Sign and word | Frame, then frame when selected |
+| --- | --- | --- |
+| A lead | `◆ LEAD` | Double, and the widest card. Double still, in the color of the selection |
+| A mission | `▣ MISSION` | Single, square corners. Thick |
+| A worker | None | Light, round corners. Thick |
+| A session on its own | None | Dashes, linked to nothing. Thick dashes |
 
 When the card is narrow the word leaves before the name is cut, and the sign stays. The same signs are before the
 names in the list on the left, in the list of all agents and on the overview.
