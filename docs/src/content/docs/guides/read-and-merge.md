@@ -1,76 +1,160 @@
 ---
 title: Read and merge its work
-description: Read what an agent did, send it back, and merge it.
+description: Read what an agent did as you would read a pull request, send it back, and merge it.
 ---
 
 ## Open finished work
 
-<!-- re-read with the next release: on the new tree, the state is on the frame of the card, and a mission is green
-only once nobody works there. To check: "select the agent marked with a green ✓". -->
+The top line says `✓ 1 to review`. Finished work holds nobody up, so it has a window of its own, apart from
+Messages, where agents wait for your answer.
 
-The top line says `1 to read`. Two ways in:
-
-- In Messages (`M`, that is `shift` and `m`), it is under **TO READ**, or a `✓` in the row at the top of a narrow terminal. *Merge it* opens the work first: nothing is merged
-  yet.
-- On the tree, select the agent marked with a green `✓` and press `o`. If it does a mission alone,
-  its result comes first, with [what could come next](give-work.md#give-the-next-step): `m` then
-  opens the work.
+- `R` (that is `shift` and `r`) opens **To review**, from the tree, the list or another window. One line for
+  each finished work, `↑` and `↓` go from one to the next.
+- On the tree, select the card whose frame says `✓ finished` and press `o`. If it does a mission alone, its
+  result comes first, with [what could come next](give-work.md#give-the-next-step).
 
 There is something to merge once the agent has committed and finished its turn. That work stays there until
-you merge it or put it away, even once the session of the agent is over. A result with no commit, such as an
-answer to your question, is there to read only.
+you merge it, approve it or say that you saw it, even once the session of the agent is over. A result with no
+commit, such as an answer to your question, is there to read only.
 
-![In Messages, the first choice of a finished work is sent. The work opens, with its summary, its risk, what it left open and its files.](../../../../public/films/read.webp)
-*Nothing is merged yet: _Merge it_ only opens the work, for you to read. `m`, then `y`, merge it.*
+<!-- film: to-review -->
 
-## Read it in one minute
+## Know what the work is
 
-In this order:
+Beside the list, To review says what the work under the cursor is, in three parts. Each says whose word it is:
 
-1. **Left open.** What the agent says it did not do, and what volee noticed: tests that failed
-   or that nobody ran, changes with no commit.
-2. **Risk**, with its reasons.
-3. **Files**, then `d` for the changes themselves. `q` closes them.
-4. **Summary**: the agent's own words. The changes come from git.
+| Part | What it holds | Whose word |
+| --- | --- | --- |
+| **Asked** | The first sentence of the request, as it was written. `v` shows it whole | Whoever wrote it: *you, your words* only when volee can prove that you typed it. Otherwise it names the agent, or says *volee cannot tell who wrote it* |
+| **Done** | What the agent said in its last report | The agent. It is *its word, not a proof* |
+| **To know** | Whether the check of the project passed on this very result, the size of the change, how much of it you have read, the file to start with | volee, which checked it itself. No AI writes this part |
 
-`e` opens a file in your editor, `↵` the conversation of the agent: you can talk to it about what
-you read.
+Under them, one line of keys says what you can do: `↵` reads the change, `m` merges, `f` asks for a fix, `z`
+keeps it for later, `x` says that you saw it, `o` opens the conversation of the agent.
 
-**The risk follows simple rules**, not an AI: a database migration or a path you called sensitive
-is high; a dependency, a large change, or fifty lines with no test, is at least medium. *Low* means that no
-rule matched, not that the change is right. You think it is higher? `R` changes it.
+**Seen** (`x`) puts the work away: it leaves the list and the counts, and nothing is sent to anybody. Its
+folder stays in Worktrees, and one more commit brings the work back.
 
-## Ask an AI to read it too
+**The check** is a command of your project that says whether the work passes, such as your tests. Tell volee
+once which one it is, and To review says one of five things:
 
-`r` asks. A second AI reads the change, and what it finds is listed under **AI review**, in the
-same place. It is an opinion: it blocks nothing, and it may miss something.
+| It says | When |
+| --- | --- |
+| `tested on this result` | The check passed on exactly the files that are delivered |
+| `changed since the test` | It passed, and files changed since. How many is said |
+| `the check failed` | Its last run failed |
+| `never tested` | volee saw no run of it |
+| `unknown` | volee cannot tell, and says why |
 
-<!-- re-read with the next release: the automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. -->
+volee never runs the check: it sees an agent run it. It forbids nothing, and you merge what you want. How to
+declare it is at the end of this page.
 
-It sends the change to Anthropic and uses your Claude quota. **It also runs by itself on each finished
-work, until you choose otherwise**: at the first start, or later with [the *automatic review* setting](../start/security.md#what-leaves-your-machine).
+## Read the change
+
+`↵` in To review, or `d` on a finished work, opens the **review window**. It shows what the branch of the
+agent changes, as a code host shows a pull request: the files on the left, the changes of one file beside them.
+
+<!-- film: review -->
+
+- **The files come in the order they are best read in**: the tests first, then the interfaces and the data,
+  the code, the documentation and the configuration. Lock files and generated files are folded at the end.
+- `tab` goes to the next file, `]` and `[` to the next change and the one before.
+- `space` marks a file as read. The first line counts them: `3 of 12 files read`. The mark falls by itself when
+  the agent changes that file again. It is yours: an agent cannot set one.
+- `u` shows the old and the new side by side, in a terminal of 160 columns or more.
+- **Added lines are green and removed lines are red**, each with its sign, `+` or `−`, so the change reads on
+  a screen with no color too. The code itself is in the colors of your [theme](../reference/themes.md). A very
+  large file stays plain, and one word says why.
+
+A line longer than its column ends with `…`. `u` shows one column, twice as wide, and `D` opens your own diff
+tool.
+
+The same counts are green and red everywhere a work gives its size, as in `+212 −18` on a card. That red is
+quieter than the red of an agent that waits for you.
+
+Files that are edited and not committed are not in the change. The line above the files says how many there
+are.
+
+[Every key of the review window](../reference/keys.md)
+
+## Ask an AI to explain it, or to read it too
+
+Both are opinions of an AI, and are said to be. Neither blocks anything, and **neither is asked without you**,
+unless you chose otherwise.
+
+**The explanation** (`a`, in To review or in the review window) says what the change does, why, where to look
+first, and what is not in it. When it helps, it draws the parts of your project that the change touches, and
+one path through the code.
+
+<!-- film: explain -->
+
+- **The price is said before.** The first screen says that nothing was asked and nothing spent. Then it
+  offers the explanation, the review, or both in one pass, each with the seconds to wait and the tokens it
+  uses, which count in your Claude quota. Nothing leaves before `↵`. `ctrl+x` stops a writing.
+- **It is kept for the commit you read.** Opening it again costs nothing.
+- **volee checks what it can.** It opens each file the path names and looks for the name on that line. A link
+  is marked found or not found, and the count is said: `7 of 8 links found`. A drawing whose links all exist
+  can still forget the one that matters.
+- **It is written in your language**, the one you chose [for the AI](make-it-yours.md). Names of the code
+  stay as they are.
+
+In a drawing of the parts, the word of an arrow may be cut. In French, a line of an explanation may begin
+with `:`.
+
+**The AI review** (`r`) asks a second AI to read the change. What it finds is listed under **AI review** on
+the work, each remark at its line. It may miss something.
+
+That AI can only read. It has no shell, so it cannot run your tests, and it has no tool that writes. It reads
+the change that volee gives it, and the files of the folder of the agent.
+
+Both send the change to Anthropic and use your Claude quota. The review runs by itself on each finished work
+only if you turned on [the *automatic review* setting](../start/security.md#what-leaves-your-machine). It is
+off on a new installation; an installation from before 0.31.0 keeps it on until you change it.
 
 ## Ask for a fix
 
-`f`, write what is wrong, `↵`. volee does not send the AI review to the agent: if
-you agree with a point of it, write it there. The agent takes up your text in the same conversation, even if it
-was stopped. Its work comes back under **TO READ** once it has committed again.
+You can write what is wrong as you read, line by line:
+
+- `c` writes a remark on the line under the cursor, `C` on the whole change. A remark is a **draft**: volee
+  keeps it, and nothing reaches the agent yet.
+- `s` shows what would leave, word for word: one request with every remark, numbered, each with its file and
+  its line. You send it, add a word first, or press `esc`.
+
+Or write one request at once: `f`, on the work or in To review, then your text, then `↵`.
+
+volee does not send the AI review to the agent: if you agree with a point of it, write it. The agent takes up
+your text in the same conversation, even if it was stopped. Its work comes back in To review once it has
+committed again.
 
 ![On a finished work, a text field opens. A sentence asks to say which page the link is on. Once it is sent, volee says so.](../../../../public/films/fix.webp)
 *You write on the work itself, without looking for the agent.*
 
-If the screen says *not delivered*, nothing was sent, and your text is there to copy.
+If the screen says *not delivered*, nothing was sent, and your text is there to copy. Your drafts stay drafts.
+
+## End the review
+
+`d` in the review window ends your reading, where you read. It offers three things:
+
+1. **Nothing to report.** volee keeps that you approved this commit, and the work leaves To review. Nothing is
+   merged.
+2. **Nothing to report, and merge.** The same, then volee asks the question of `m`. `y` is still yours to
+   press.
+3. **Send my remarks.** The same as `s`.
+
+Files that you did not read are named, and hold nothing. volee approves the commit you read, and only that one:
+when the agent commits again, the work comes back in To review, and its line says why, as in
+`↺ back: 1 commit since you approved`. The window then opens on what changed since.
+
+Only you approve. An agent that asks is refused.
 
 ## Merge
-
-<!-- re-read with the next release: while your lead may answer for you, the settings will say that Claude Code may still ask you before a merge, and `volee doctor` says it too.
--->
 
 **Is your project on a code host?** It takes an open pull request first. An agent started from volee is
 told not to push: press `w` and ask it "push your branch and open a pull request". Without one, volee
 refuses to merge, even if the window says *a merge commit on this machine*.
 
-`m` shows where the work goes and the exact commit. `y` merges. `esc` changes nothing.
+`m` shows where the work goes and the exact commit. `y` merges. `esc` changes nothing. From a line of To
+review, the first `m` opens the work, for you to read it, and the next one asks.
 
 ![On a finished work, a window asks whether to merge it into main. After y, it says that the work is merged into main.](../../../../public/films/merge.webp)
 *`m` asks, and only `y` merges. Here, the project is on this machine only.*
@@ -82,16 +166,14 @@ What happens then depends on your project:
 | **On a code host** | Merges the pull request, if volee can merge on [that host](../reference/code-hosts.md). Today, that is GitHub; elsewhere it refuses, and [you merge there](../reference/code-hosts.md#on-gitlab-or-another-host) | An open pull request that holds this commit |
 | **On your machine only** | Makes a merge commit in your main folder | That folder is on the base branch, and no file that git follows has a change to commit |
 
-volee does not show the state of the [checks of your code host](../reference/code-hosts.md): look at them there
-before you merge.
+A merge you ask for does not wait for the [checks of your code host](../reference/code-hosts.md), and volee
+does not show their state: look at them there before you merge.
 
 No branch is deleted, and nothing is ever forced. The Journal (`J`, that is `shift` and `j`) keeps the trace. [What volee does, step by
 step](who-does-what.md#what-happens-when-you-merge)
 
-<!-- remove with the next release: the wrong words on the bottom line after a merge opened from Messages. -->
-
-With 0.30.0, when you opened the work from Messages, the bottom line may say *That request is gone... Nothing was
-sent.* after a merge. **It is merged all the same** if the window says `Merged`, or if the Journal does.
+If you let a lead answer for you, Claude Code may still ask you before a merge: its permissions are its own.
+The settings and `volee doctor` say so.
 
 ## When volee refuses to merge
 
@@ -110,7 +192,23 @@ It says why, and has changed nothing. The usual reasons:
 If a merge started and volee cannot prove that it worked, it says *not confirmed*, never
 *merged*: look at the repository, or at the pull request.
 
-<details><summary>What <code>d</code> shows</summary>
+<details><summary>The whole work on one screen</summary>
+
+`o` on a finished agent, or the first `m` in To review, opens the work as one page: the summary in the words
+of the agent, the risk with its reasons, the AI review, what was left open, the files, the commits and the
+plan. From there `d` reads the change, `r` asks for the AI review, `f` asks for a fix, `m` merges, and `e`
+opens a file in your editor.
+
+**The risk follows simple rules**, not an AI: a database migration or a path you called sensitive
+is high; a dependency, a large change, or fifty lines with no test, is at least medium. *Low* means that no
+rule matched, not that the change is right. You think it is higher? `K` raises it, until the next commit.
+
+</details>
+
+<details><summary>Your own diff tool</summary>
+
+`D` in the review window opens it. On an agent that still works, `d` opens it at once: nothing is committed
+yet, so there is no change to review.
 
 Nothing to install: it is git's own diff, against the base branch, in the colors of your theme. Two
 tools add to it if you have them:
@@ -124,20 +222,41 @@ If you chose colors for delta or for git's diff in your git settings, yours are 
 
 </details>
 
+<details><summary>Declare the check of a project</summary>
+
+```sh
+volee repos check shop "cargo test --workspace"
+```
+
+`shop` is the name of your project in volee. The same command with no text prints the check, and `--none`
+takes it back.
+
+Only a plain run counts: these exact words, from the root of the folder of the agent. A run through a pipe,
+in another folder, cut short or sent to the background says `unknown`, never `tested`. So do files that
+changed while it ran.
+
+</details>
+
 <details><summary>Let volee merge by itself</summary>
 
-<!-- re-read with the next release: an automatic merge will wait for the checks of the pull request: refused when a
-check fails or cannot be read, done once those that run pass, after two readings a minute apart (the Journal says once
-that it waits). Right after a push, volee waits two minutes before it says that a project has no checks. A lead is
-held to the same, and a merge you ask for does not change. "It does not wait for the checks" becomes wrong, and the
-advice to make them required is read again. Known limit: a check listed for the first time more than a minute after
-the others passed is not waited for, unless the host requires it. -->
+Off, for every project. You turn it on project by project, in [good
+practice](good-practice.md#the-automatic-merge) or in a [rules file](../reference/rules.md). With the usual
+rules, only a low risk change is merged; your own rules can allow more, never one rated high.
 
-Off, for every project. You turn it on in a [rules file](../reference/rules.md), project by project. With the
-usual rules, only a low risk change is merged; your own rules can allow more, never one rated
-high. It does not wait for the checks of your code host, unless the host itself requires them.
-**Before you turn it on**, make these checks required on [your code
-host](../reference/code-hosts.md#state-of-the-checks), for the base branch.
+Right before it merges, volee reads the work again. It waits while an agent of that work still works or waits
+for your answer, and while a file of its folder is not committed. The Journal says why.
+
+It also needs the checks of the pull request:
+
+- while they run, volee waits;
+- when one fails, or cannot be read, it does not merge, and the merge is yours;
+- checks that pass are read a second time, a minute later.
+
+In a project that declares a check, it merges only what is `tested on this result`.
+
+A check that your code host lists for the first time more than a minute after the others passed is not waited
+for. If you have one, make it required on [your code host](../reference/code-hosts.md#state-of-the-checks),
+for the base branch: volee never passes over a required check.
 
 </details>
 

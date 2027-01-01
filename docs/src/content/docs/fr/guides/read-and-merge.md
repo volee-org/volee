@@ -1,80 +1,171 @@
 ---
 title: Lire un travail et le fusionner
-description: Lire ce qu'un agent a fait, lui demander une correction s'il le faut, et le fusionner.
+description: Lire ce qu'un agent a fait comme on lit une pull request, lui demander une correction s'il le faut, et le fusionner.
 ---
 
 ## Ouvrir un travail fini
 
-<!-- re-read with the next release: on the new tree, the state is on the frame of the card, and a mission is green
-only once nobody works there. To check: "select the agent marked with a green ✓". -->
+La ligne du haut dit `✓ 1 to review` (1 à relire). Un travail fini ne fait attendre personne : il a donc sa
+propre fenêtre, à part de Messages, où les agents attendent votre réponse.
 
-La ligne du haut dit `1 to read` (1 à lire). Il y a deux façons de l'ouvrir :
-
-- Dans Messages (`M`, c'est-à-dire `maj` et `m`), il est sous **TO READ** (à lire), ou c'est un `✓` dans la rangée du haut d'un terminal étroit. *Merge it* (le fusionner) ouvre
-  d'abord le travail : rien n'est encore fusionné.
-- Dans l'arbre, sélectionnez l'agent marqué d'un `✓` vert et tapez `o`. S'il est seul dans sa mission,
-  son résultat vient d'abord, avec [ce qui pourrait venir
-  ensuite](give-work.md#demander-la-suite) : `m` ouvre alors le travail.
+- `R` (c'est-à-dire `maj` et `r`) ouvre **To review** (à relire), depuis l'arbre, la liste ou une autre
+  fenêtre. Chaque travail fini y tient sur une ligne, et `↑` et `↓` passent de l'un à l'autre.
+- Dans l'arbre, sélectionnez la carte dont le cadre dit `✓ finished` (fini) et tapez `o`. Si l'agent est seul
+  dans sa mission, son résultat vient d'abord, avec [ce qui pourrait venir
+  ensuite](give-work.md#demander-la-suite).
 
 Il y a quelque chose à fusionner quand l'agent a fait un commit et fini son tour. Ce travail reste là jusqu'à
-ce que vous le fusionniez ou le mettiez de côté, même quand la session de l'agent est terminée. Un résultat
-sans commit, comme la réponse à une question, est seulement à lire.
+ce que vous le fusionniez, l'approuviez ou disiez que vous l'avez vu, même quand la session de l'agent est
+terminée. Un résultat sans commit, comme la réponse à une question, est seulement à lire.
 
-![Dans Messages, le premier choix d'un travail fini est envoyé. Le travail s'ouvre, avec son résumé, son risque, ce qu'il laisse ouvert et ses fichiers.](../../../../../public/films/read.webp)
-*Rien n'est encore fusionné : _Merge it_ (le fusionner) ouvre seulement le travail, pour que vous le lisiez. C'est `m`, puis `y`, qui le fusionne.*
+<!-- film: to-review -->
 
-## Le lire en une minute
+## Savoir ce qu'est ce travail
 
-Dans cet ordre :
+À côté de la liste, To review dit ce qu'est le travail sous le curseur, en trois parties. Chacune dit de qui
+vient ce qu'elle affirme :
 
-1. **Left open** (ce qui reste ouvert). Ce que l'agent dit ne pas avoir fait, et ce que volee a remarqué :
-   des tests qui ont échoué ou que personne n'a lancés, des changements sans commit.
-2. **Risk** (le risque), avec ses raisons.
-3. **Files** (les fichiers), puis `d` pour voir les changements. `q` les ferme.
-4. **Summary** (le résumé) : c'est l'agent qui l'écrit. Les changements, eux, viennent de git.
+| Partie | Ce qu'elle contient | Qui le dit |
+| --- | --- | --- |
+| **Asked** (demandé) | La première phrase de la demande, telle qu'elle a été écrite. `v` la montre en entier | Celui qui l'a écrite : *you, your words* (vous, vos mots) seulement quand volee peut prouver que vous l'avez tapée. Sinon il nomme l'agent, ou dit *volee cannot tell who wrote it* (volee ne sait pas qui l'a écrite) |
+| **Done** (fait) | Ce que l'agent a dit dans son dernier compte rendu | L'agent. C'est *its word, not a proof* (sa parole, pas une preuve) |
+| **To know** (à savoir) | Si la vérification du projet a réussi sur ce résultat précis, la taille du changement, ce que vous en avez déjà lu, le fichier par lequel commencer | volee, qui l'a vérifié lui-même. Aucune IA n'écrit cette partie |
 
-`e` ouvre un fichier dans votre éditeur. `↵` ouvre la conversation de l'agent, pour lui parler de ce que
-vous lisez.
+Dessous, une ligne de touches dit ce que vous pouvez faire : `↵` lit le changement, `m` fusionne, `f` demande
+une correction, `z` le garde pour plus tard, `x` dit que vous l'avez vu, `o` ouvre la conversation de l'agent.
 
-**Le risque suit des règles simples**, il n'est pas jugé par une IA. Il est élevé pour une migration de base
-de données ou un chemin que vous avez déclaré sensible. Il est au moins moyen pour une dépendance, un gros
-changement ou cinquante lignes sans test. *Low* (faible) veut dire qu'aucune règle ne s'est appliquée, pas
-que le changement est juste. Vous le jugez plus élevé ? Changez-le avec `R`.
+**Seen** (vu, avec `x`) range le travail : il quitte la liste et les compteurs, et rien n'est envoyé à
+personne. Son dossier reste dans Worktrees, et un commit de plus ramène le travail.
 
-## Demander à une IA de le lire aussi
+**La vérification** est une commande de votre projet qui dit si le travail est bon, vos tests par exemple.
+Dites une fois à volee laquelle c'est, et To review affiche l'une de ces cinq réponses :
 
-Tapez `r`. Une deuxième IA lit le changement, et ses remarques s'affichent sous **AI review**, au
-même endroit. Ce n'est qu'un avis : il ne bloque rien, et il peut laisser passer une erreur.
+| Il dit | Quand |
+| --- | --- |
+| `tested on this result` (testé sur ce résultat) | La vérification a réussi sur les fichiers livrés, exactement |
+| `changed since the test` (changé depuis le test) | Elle a réussi, et des fichiers ont changé depuis. Il dit combien |
+| `the check failed` (la vérification a échoué) | Son dernier passage a échoué |
+| `never tested` (jamais testé) | volee n'en a vu aucun passage |
+| `unknown` (inconnu) | volee ne peut pas le savoir, et dit pourquoi |
 
-<!-- re-read with the next release: the automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. -->
+volee ne lance jamais la vérification : il voit un agent la lancer. Elle n'interdit rien, et vous fusionnez
+ce que vous voulez. La façon de la déclarer est à la fin de cette page.
 
-Cette relecture envoie le changement à Anthropic et utilise votre quota Claude. **Tant que vous n'en avez
-pas décidé autrement, volee relit aussi chaque travail fini sans que vous le demandiez.** Vous choisissez au
-premier démarrage, ou plus tard avec [le réglage *automatic review*](../start/security.md#ce-qui-sort-de-votre-machine) (relecture
-automatique).
+## Lire le changement
+
+`↵` dans To review, ou `d` sur un travail fini, ouvre la **fenêtre de relecture**. Elle montre ce que la
+branche de l'agent change, comme un hébergeur de code montre une pull request : les fichiers à gauche, les
+changements d'un fichier à côté.
+
+<!-- film: review -->
+
+- **Les fichiers viennent dans l'ordre où ils se lisent le mieux** : d'abord les tests, puis les interfaces
+  et les données, le code, la documentation et la configuration. Les fichiers de verrou et les fichiers
+  générés sont repliés à la fin.
+- `tab` passe au fichier suivant, `]` et `[` au changement suivant et au précédent.
+- `space` (la barre d'espace) marque un fichier comme lu. La première ligne les compte : `3 of 12 files read`
+  (3 fichiers lus sur 12). La marque tombe toute seule quand l'agent change de nouveau ce fichier. Elle est à
+  vous : un agent ne peut pas en poser.
+- `u` met l'ancien et le nouveau côte à côte, dans un terminal d'au moins 160 colonnes.
+- **Les lignes ajoutées sont vertes et les lignes retirées sont rouges**, chacune avec son signe, `+` ou `−` :
+  le changement se lit donc aussi sur un écran sans couleur. Le code lui-même prend les couleurs de votre
+  [thème](../reference/themes.md). Un très gros fichier reste sans couleur, et un mot dit pourquoi.
+
+Une ligne plus longue que sa colonne finit par `…`. `u` affiche une seule colonne, deux fois plus large, et
+`D` ouvre votre propre outil de diff.
+
+Ces nombres sont verts et rouges partout où un travail donne sa taille, comme `+212 −18` sur une carte. Ce
+rouge est plus discret que celui d'un agent qui vous attend.
+
+Les fichiers modifiés sans commit ne font pas partie du changement. La ligne au-dessus des fichiers dit
+combien il y en a.
+
+[Toutes les touches de la fenêtre de relecture](../reference/keys.md)
+
+## Demander à une IA de l'expliquer, ou de le lire aussi
+
+Ce sont deux avis d'une IA, et l'écran le dit. Aucun ne bloque quoi que ce soit, et **aucun n'est demandé
+sans vous**, sauf si vous en avez décidé autrement.
+
+**L'explication** (`a`, dans To review ou dans la fenêtre de relecture) dit ce que fait le changement,
+pourquoi, où regarder d'abord, et ce qu'il ne contient pas. Quand cela aide, elle dessine les parties de
+votre projet que le changement touche, et un chemin à travers le code.
+
+<!-- film: explain -->
+
+- **Le prix est dit avant.** Le premier écran dit que rien n'a été demandé ni dépensé. Puis il propose
+  l'explication, la relecture, ou les deux en une fois, chacune avec les secondes à attendre et les tokens
+  qu'elle utilise, qui comptent dans votre quota Claude. Rien ne part avant `↵`. `ctrl+x` arrête une
+  écriture en cours.
+- **Elle est gardée pour le commit que vous lisez.** La rouvrir ne coûte rien.
+- **volee vérifie ce qu'il peut.** Il ouvre chaque fichier que le chemin cite et cherche le nom à cette
+  ligne. Un lien est marqué trouvé ou non trouvé, et le compte est dit : `7 of 8 links found` (7 liens
+  trouvés sur 8). Un dessin dont tous les liens existent peut quand même oublier celui qui compte.
+- **Elle est écrite dans votre langue**, celle que vous avez choisie [pour l'IA](make-it-yours.md). Les noms
+  du code restent tels quels.
+
+Dans un dessin des parties, le mot d'une flèche peut être coupé. En français, une ligne d'une explication
+peut commencer par `:`.
+
+**La relecture par une IA** (`r`) demande à une deuxième IA de lire le changement. Ses remarques s'affichent
+sous **AI review**, sur le travail, chacune à sa ligne. Elle peut laisser passer une erreur.
+
+Cette IA ne peut que lire. Elle n'a pas de shell, donc elle ne peut pas lancer vos tests, et elle n'a aucun
+outil qui écrit. Elle lit le changement que volee lui donne, et les fichiers du dossier de l'agent.
+
+Les deux envoient le changement à Anthropic et utilisent votre quota Claude. La relecture se lance toute
+seule sur chaque travail fini seulement si vous avez activé [le réglage *automatic
+review*](../start/security.md#ce-qui-sort-de-votre-machine) (relecture automatique). Il est désactivé sur
+une nouvelle installation ; une installation d'avant la 0.31.0 le garde activé tant que vous ne le changez
+pas.
 
 ## Demander une correction
 
-Tapez `f`, écrivez ce qui ne va pas, puis `↵`. L'agent ne voit pas la relecture de l'IA : si une de ses
-remarques vous paraît juste, écrivez-la vous-même. L'agent reçoit votre texte dans la même conversation,
-même s'il était arrêté. Son travail revient sous **TO READ** quand il a fait un nouveau commit.
+Vous pouvez écrire ce qui ne va pas pendant la lecture, ligne par ligne :
+
+- `c` écrit une remarque sur la ligne sous le curseur, `C` sur le changement entier. Une remarque est un
+  **brouillon** : volee la garde, et rien n'arrive encore à l'agent.
+- `s` montre ce qui partirait, mot pour mot : une seule demande avec toutes vos remarques, numérotées,
+  chacune avec son fichier et sa ligne. Vous l'envoyez, vous ajoutez un mot avant, ou vous tapez `esc`.
+
+Ou écrivez une demande d'un seul coup : `f`, sur le travail ou dans To review, puis votre texte, puis `↵`.
+
+L'agent ne voit pas la relecture de l'IA : si une de ses remarques vous paraît juste, écrivez-la vous-même.
+L'agent reçoit votre texte dans la même conversation, même s'il était arrêté. Son travail revient dans To
+review quand il a fait un nouveau commit.
 
 ![Sur un travail fini, un champ de texte s'ouvre. Une phrase demande de préciser sur quelle page est le lien. Une fois qu'elle est envoyée, volee le dit.](../../../../../public/films/fix.webp)
 *Vous écrivez depuis le travail lui-même, sans chercher l'agent.*
 
-Si l'écran dit *not delivered* (pas remis), rien n'est parti, et votre texte est encore là : copiez-le.
+Si l'écran dit *not delivered* (pas remis), rien n'est parti, et votre texte est encore là : copiez-le. Vos
+brouillons restent des brouillons.
+
+## Finir la relecture
+
+`d`, dans la fenêtre de relecture, termine votre lecture, là où vous lisez. Il propose trois choses :
+
+1. **Nothing to report** (rien à signaler). volee retient que vous avez approuvé ce commit, et le travail
+   quitte To review. Rien n'est fusionné.
+2. **Nothing to report, and merge** (rien à signaler, et fusionner). La même chose, puis volee pose la
+   question de `m`. C'est toujours vous qui tapez `y`.
+3. **Send my remarks** (envoyer mes remarques). La même chose que `s`.
+
+Les fichiers que vous n'avez pas lus sont nommés, et ne bloquent rien. volee approuve le commit que vous
+avez lu, et seulement celui-là : quand l'agent fait un nouveau commit, le travail revient dans To review, et
+sa ligne dit pourquoi, par exemple `↺ back: 1 commit since you approved` (de retour : 1 commit depuis votre
+approbation). La fenêtre s'ouvre alors sur ce qui a changé depuis.
+
+Vous seul approuvez. Un agent qui le demande est refusé.
 
 ## Fusionner
-
-<!-- re-read with the next release: while your lead may answer for you, the settings will say that Claude Code may still ask you before a merge, and `volee doctor` says it too.
--->
 
 **Votre projet est chez un hébergeur de code ?** Il faut d'abord une pull request ouverte. Un agent lancé
 depuis volee ne pousse rien de lui-même, c'est sa consigne : tapez `w` et demandez-lui « pousse ta branche
 et ouvre une pull request ». Sans elle, volee refuse de fusionner, même si la fenêtre annonce *a merge
 commit on this machine* (un commit de fusion sur cette machine).
 
-`m` montre où va le travail, et le commit exact. `y` fusionne. `esc` ne change rien.
+`m` montre où va le travail, et le commit exact. `y` fusionne. `esc` ne change rien. Depuis une ligne de To
+review, le premier `m` ouvre le travail, pour que vous le lisiez, et le suivant pose la question.
 
 ![Sur un travail fini, une fenêtre demande s'il faut le fusionner dans main. Après y, elle dit que le travail est fusionné dans main.](../../../../../public/films/merge.webp)
 *`m` pose la question, et seul `y` fusionne. Ici, le projet est sur cette machine seulement.*
@@ -86,17 +177,14 @@ Ce qui se passe ensuite dépend de votre projet :
 | **Chez un hébergeur de code** | Fusionne la pull request, si volee sait fusionner chez [cet hébergeur](../reference/code-hosts.md). Aujourd'hui, c'est GitHub ; ailleurs il refuse, et [vous fusionnez là-bas](../reference/code-hosts.md#sur-gitlab-ou-un-autre-hébergeur) | Une pull request ouverte qui contient ce commit |
 | **Sur votre machine seulement** | Fait un commit de fusion dans votre dossier principal | Que ce dossier soit sur la branche de base, et que tous les changements des fichiers suivis par git soient dans un commit |
 
-volee ne montre pas l'état des [vérifications de votre hébergeur de code](../reference/code-hosts.md) :
-regardez-les là-bas avant de fusionner.
+Une fusion que vous demandez n'attend pas les [vérifications de votre hébergeur de
+code](../reference/code-hosts.md), et volee ne montre pas leur état : regardez-les là-bas avant de fusionner.
 
 Aucune branche n'est supprimée, et rien n'est jamais fait de force. Le Journal (`J`, c'est-à-dire `maj` et `j`) garde la trace de la
 fusion. [Ce que volee fait, étape par étape](who-does-what.md#ce-qui-se-passe-quand-vous-fusionnez)
 
-<!-- remove with the next release: the wrong words on the bottom line after a merge opened from Messages. -->
-
-Avec la 0.30.0, si vous avez ouvert le travail depuis Messages, la ligne du bas peut dire après une fusion *That
-request is gone... Nothing was sent.* (cette demande n'est plus là, rien n'a été envoyé). **Le travail est quand
-même fusionné** si la fenêtre dit `Merged` (fusionné), ou si le Journal le dit.
+Si vous laissez un lead répondre à votre place, Claude Code peut quand même vous poser une question avant
+une fusion : ses permissions sont les siennes. Les réglages et `volee doctor` le disent.
 
 ## Quand volee refuse de fusionner
 
@@ -115,7 +203,24 @@ Il dit pourquoi et ne change rien. Les raisons les plus fréquentes :
 Si une fusion a commencé et que volee ne peut pas prouver qu'elle a réussi, il dit *not confirmed* (pas
 confirmée), jamais *merged* (fusionnée) : regardez le dépôt, ou la pull request.
 
-<details><summary>Ce que montre <code>d</code></summary>
+<details><summary>Tout le travail sur un seul écran</summary>
+
+`o` sur un agent qui a fini, ou le premier `m` dans To review, ouvre le travail sur une seule page : le
+résumé dans les mots de l'agent, le risque avec ses raisons, la relecture par une IA, ce qui reste ouvert,
+les fichiers, les commits et le plan. De là, `d` lit le changement, `r` demande la relecture par une IA, `f`
+demande une correction, `m` fusionne, et `e` ouvre un fichier dans votre éditeur.
+
+**Le risque suit des règles simples**, il n'est pas jugé par une IA. Il est élevé pour une migration de base
+de données ou un chemin que vous avez déclaré sensible. Il est au moins moyen pour une dépendance, un gros
+changement ou cinquante lignes sans test. *Low* (faible) veut dire qu'aucune règle ne s'est appliquée, pas
+que le changement est juste. Vous le jugez plus élevé ? `K` le monte, jusqu'au prochain commit.
+
+</details>
+
+<details><summary>Votre propre outil de diff</summary>
+
+`D`, dans la fenêtre de relecture, l'ouvre. Sur un agent qui travaille encore, `d` l'ouvre tout de suite :
+rien n'est encore dans un commit, il n'y a donc pas de changement à relire.
 
 Il n'y a rien à installer : c'est le diff de git, par rapport à la branche de base, dans les couleurs de votre
 thème. Deux outils l'améliorent si vous les avez :
@@ -129,21 +234,44 @@ Si vous avez choisi des couleurs pour delta ou pour le diff dans vos réglages g
 
 </details>
 
+<details><summary>Déclarer la vérification d'un projet</summary>
+
+```sh
+volee repos check shop "cargo test --workspace"
+```
+
+`shop` est le nom de votre projet dans volee. La même commande sans texte affiche la vérification, et
+`--none` la retire.
+
+Seul un passage simple compte : ces mots exacts, depuis la racine du dossier de l'agent. Un passage à
+travers un tube, dans un autre dossier, interrompu ou envoyé en arrière-plan donne `unknown`, jamais
+`tested`. Des fichiers qui changent pendant le passage aussi.
+
+</details>
+
 <details><summary>Laisser volee fusionner de lui-même</summary>
 
-<!-- re-read with the next release: an automatic merge will wait for the checks of the pull request: refused when a
-check fails or cannot be read, done once those that run pass, after two readings a minute apart (the Journal says once
-that it waits). Right after a push, volee waits two minutes before it says that a project has no checks. A lead is
-held to the same, and a merge you ask for does not change. "It does not wait for the checks" becomes wrong, and the
-advice to make them required is read again. Known limit: a check listed for the first time more than a minute after
-the others passed is not waited for, unless the host requires it. -->
+C'est désactivé pour tous les projets. Vous l'activez projet par projet, dans [les bonnes
+pratiques](good-practice.md#la-fusion-automatique) ou dans un [fichier de règles](../reference/rules.md).
+Avec les règles d'origine, seul un changement à faible risque est fusionné. Vos propres règles peuvent en
+permettre plus, mais jamais un changement à haut risque.
 
-C'est désactivé pour tous les projets. Vous l'activez dans un [fichier de règles](../reference/rules.md), projet
-par projet. Avec les règles d'origine, seul un changement à faible risque est fusionné. Vos propres règles
-peuvent en permettre plus, mais jamais un changement à haut risque. volee n'attend pas les vérifications
-de votre hébergeur de code, sauf si l'hébergeur lui-même les exige. **Avant de l'activer**, rendez ces
-vérifications obligatoires chez [votre hébergeur de
-code](../reference/code-hosts.md#état-des-vérifications), pour la branche de base.
+Juste avant de fusionner, volee relit le travail. Il attend tant qu'un agent de ce travail travaille encore
+ou attend votre réponse, et tant qu'un fichier de son dossier n'est pas dans un commit. Le Journal dit
+pourquoi.
+
+Il lui faut aussi les vérifications de la pull request :
+
+- tant qu'elles tournent, volee attend ;
+- quand l'une échoue, ou ne peut pas être lue, il ne fusionne pas, et la fusion vous revient ;
+- des vérifications qui réussissent sont lues une deuxième fois, une minute plus tard.
+
+Dans un projet qui déclare une vérification, il ne fusionne que ce qui est `tested on this result`.
+
+Une vérification que votre hébergeur de code affiche pour la première fois plus d'une minute après la
+réussite des autres n'est pas attendue. Si vous en avez une, rendez-la obligatoire chez [votre hébergeur de
+code](../reference/code-hosts.md#état-des-vérifications), pour la branche de base : volee ne passe jamais
+outre une vérification obligatoire.
 
 </details>
 
