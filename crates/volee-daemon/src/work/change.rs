@@ -39,6 +39,7 @@ pub(crate) async fn tree(
         // What the person marked read is kept beside the database (ADR 0086).
         if let Some(marks) = &marks {
             super::marks::read_into(marks, &mut tree);
+            super::approval::read_into(marks, &target, &mut tree);
         }
         Ok(tree)
     })

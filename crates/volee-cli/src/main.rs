@@ -1679,6 +1679,24 @@ mod tests {
     }
 
     #[test]
+    fn review_approves_or_takes_it_back_never_both() {
+        let Command::Review(approve) = parse(&["volee", "review", "cart-totals", "--approve"])
+        else {
+            panic!("not a review");
+        };
+        assert!(approve.approve && !approve.approve_back);
+        let Command::Review(back) = parse(&["volee", "review", "cart-totals", "--approve-back"])
+        else {
+            panic!("not a review");
+        };
+        assert!(back.approve_back && !back.approve);
+        for more in ["--approve-back", "--all", "--parts"] {
+            let both = ["volee", "review", "cart-totals", "--approve", more];
+            assert!(Cli::try_parse_from(both).is_err(), "{more}");
+        }
+    }
+
+    #[test]
     fn no_subcommand_opens_the_interface() {
         assert!(Cli::try_parse_from(["volee"]).unwrap().command.is_none());
     }

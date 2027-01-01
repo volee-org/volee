@@ -9,9 +9,9 @@
 use serde::{Deserialize, Serialize};
 
 pub use volee_core::change::{
-    Anchor, Answer, ChangeTree, Contents, Counts, FileChange, FileDiff, Folder, Group, GroupCount,
-    Hunk, Kind, Limits, Line, LineKind, LineNow, Mark, ModeChange, Origin, Placed, Remark,
-    RemarkState, Rest, Said, Side, Span, Status, folders,
+    Anchor, Answer, Approval, Approved, ChangeTree, Contents, Counts, FileChange, FileDiff, Folder,
+    Group, GroupCount, Hunk, Kind, Limits, Line, LineKind, LineNow, Mark, ModeChange, Origin,
+    Placed, Remark, RemarkState, Rest, Said, Side, Span, Status, folders,
 };
 
 pub use volee_core::parts::{Link, LinkChange, Part, PartKind, Parts};
@@ -134,6 +134,60 @@ impl Method for MarkRead {
     const NAME: &'static str = "change.mark";
     type Params = MarkParams;
     type Output = Marked;
+}
+
+/// Parameters of [`Approve`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ApproveParams {
+    /// The session id of the agent whose work is read.
+    pub session_id: String,
+    /// The tip the person read, whole, as the tree gave it (`to`): a branch
+    /// that moved since is not approved.
+    pub tip: String,
+}
+
+/// Parameters of [`ApproveBack`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ApproveBackParams {
+    /// The session id of the agent whose work is read.
+    pub session_id: String,
+}
+
+/// What came of [`Approve`] or [`ApproveBack`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Approving {
+    /// What was asked was done.
+    pub ok: bool,
+    /// What is approved of the branch now; `None` when nothing is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approved: Option<Approved>,
+    /// What the person should know: why it was refused, the files that
+    /// were not read, or where a file that could not be read was moved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+
+/// The person ends their reading with nothing to report (ADR 0089): volee
+/// keeps that they approved this very commit, with how many files were
+/// read of how many. Files not read are said and never refuse it. Only the
+/// person: it is their word on the work.
+#[derive(Debug, Clone, Copy)]
+pub struct Approve;
+
+impl Method for Approve {
+    const NAME: &'static str = "change.approve";
+    type Params = ApproveParams;
+    type Output = Approving;
+}
+
+/// Takes the approval of a branch back. Only the person.
+#[derive(Debug, Clone, Copy)]
+pub struct ApproveBack;
+
+impl Method for ApproveBack {
+    const NAME: &'static str = "change.approve_back";
+    type Params = ApproveBackParams;
+    type Output = Approving;
 }
 
 /// Parameters of [`RemarksRead`].
@@ -294,6 +348,8 @@ mod tests {
     fn the_methods_have_names_of_their_own() {
         assert_eq!(Tree::NAME, "change.tree");
         assert_eq!(MarkRead::NAME, "change.mark");
+        assert_eq!(Approve::NAME, "change.approve");
+        assert_eq!(ApproveBack::NAME, "change.approve_back");
         assert_eq!(RemarksRead::NAME, "change.remarks");
         assert_eq!(RemarkWrite::NAME, "change.remark");
         assert_eq!(RemarksSend::NAME, "change.send");

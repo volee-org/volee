@@ -533,6 +533,7 @@ async fn feed(
             let mut built = reader.snapshot(&now, cards, settled, watched, all.as_deref());
             built.opinions = opinions;
             crate::proof::said(&settings, &now.view.agents, &mut built.agents);
+            crate::work::approval::said(&settings, &now.view.agents, &mut built.agents);
             let roots = now.view.agents.iter();
             let roots = roots.filter_map(|card| card.repo.as_ref());
             built.disk_low = crate::disk::low(&settings, roots.map(|repo| repo.root.clone()));

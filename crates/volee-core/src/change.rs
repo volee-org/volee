@@ -379,6 +379,10 @@ pub struct ChangeTree {
     /// The limits it was read with.
     #[serde(default)]
     pub limits: Limits,
+    /// What the person approved of this branch, and where the branch is
+    /// against it (ADR 0089). `None` when nothing was approved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approved: Option<Approved>,
 }
 
 /// One line of a diff.
@@ -620,6 +624,81 @@ impl Mark {
     #[must_use]
     pub fn holds(&self, file: &FileChange) -> bool {
         self.path == file.path && self.contents == file.contents() && !file.edited
+    }
+}
+
+/// What the person approved (ADR 0089): one commit of a branch, read and
+/// found with nothing to report. It is kept with the reading of the branch.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Approval {
+    /// The commit that was approved: the tip the person read, whole.
+    pub commit: String,
+    /// When.
+    #[serde(default)]
+    pub at: Timestamp,
+    /// How many files were marked read at that moment, among those that are
+    /// not folded.
+    #[serde(default)]
+    pub read: u32,
+    /// How many files there were to read at that moment, the folded ones
+    /// left out.
+    #[serde(default)]
+    pub files: u32,
+}
+
+/// An approval, and where the branch is now against it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Approved {
+    /// What was approved.
+    #[serde(flatten)]
+    pub approval: Approval,
+    /// How many commits the branch has after the approved one: 0 when the
+    /// approved commit is its tip. `None` when the branch no longer holds
+    /// that commit (its history was rewritten), or when git could not say.
+    #[serde(default)]
+    pub since: Option<u32>,
+}
+
+impl Approved {
+    /// The approved commit is the tip of the branch: the approval holds, and
+    /// the work does not wait to be read.
+    #[must_use]
+    pub fn holds(&self) -> bool {
+        self.since == Some(0)
+    }
+
+    /// The first seven characters of the approved commit.
+    #[must_use]
+    pub fn short(&self) -> &str {
+        let commit = self.approval.commit.as_str();
+        commit.get(..7).unwrap_or(commit)
+    }
+
+    /// One line, the same on every screen: `approved at 4f1c2ab`, or
+    /// `approved at 4f1c2ab, 1 commit since`.
+    #[must_use]
+    pub fn says(&self) -> String {
+        let short = self.short();
+        match self.since {
+            Some(0) => format!("approved at {short}"),
+            Some(1) => format!("approved at {short}, 1 commit since"),
+            Some(n) => format!("approved at {short}, {n} commits since"),
+            None => format!("approved at {short}, which the branch no longer holds"),
+        }
+    }
+
+    /// What was not read when it was approved, when something was not:
+    /// `2 of 5 files were not read`. Said, never blocking.
+    #[must_use]
+    pub fn unread(&self) -> Option<String> {
+        let Approval { read, files, .. } = self.approval;
+        let left = files.saturating_sub(read);
+        match (left, files) {
+            (0, _) => None,
+            (1, 1) => Some("its 1 file was not read".to_owned()),
+            (1, _) => Some(format!("1 of {files} files was not read")),
+            _ => Some(format!("{left} of {files} files were not read")),
+        }
     }
 }
 

@@ -16,6 +16,7 @@
     clippy::case_sensitive_file_extension_comparisons
 )]
 
+pub(crate) mod approval;
 pub(crate) mod change;
 pub(crate) mod diff;
 pub(crate) mod kept;

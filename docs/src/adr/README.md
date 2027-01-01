@@ -89,6 +89,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0085](0085-the-work-that-is-left-is-handed-over.md) | The work that is left goes to another mission with its agent |
 | [0086](0086-the-work-is-read-as-a-pull-request.md) | The work is read in volee as a pull request is read (proposed) |
 | [0087](0087-a-lead-is-shown-with-another-name.md) | A lead is shown with another name, and keeps its own |
+| [0089](0089-a-review-is-ended-where-it-is-read.md) | A review is ended where it is read (proposed) |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.
