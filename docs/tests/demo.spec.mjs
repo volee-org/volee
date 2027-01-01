@@ -1,5 +1,7 @@
 // The demo of the home page: the scroll plays it, then the person takes the
 // keyboard, or a finger. `voleeDemo` is what the page leaves for these tests.
+import AxeBuilder from "@axe-core/playwright";
+
 import { GUIDE } from "../src/front/demo/words.js";
 import "../src/front/demo/guide.fr.js";
 import { englishOn, expect, isPhone, sideways, test } from "./site.mjs";
@@ -221,6 +223,54 @@ for (const home of ["", "fr/"]) {
     await button("y").click();
     expect(await page.evaluate(() => voleeDemo.Demo.E.agent("docs-fix").status)).toBe("merged");
     expect(await sideways(page)).toEqual([]);
+  });
+}
+
+/** The windows of the demo, each reached by the keys of volee. */
+const WINDOWS = {
+  "To review": ["R"],
+  "a result in To review": ["R", "ArrowDown"],
+  "the review window": ["R", "Enter"],
+  "the files of the review": ["R", "Enter", "t"],
+  "the keys of the review": ["R", "Enter", "?"],
+  "the end of the review": ["R", "Enter", "d"],
+  "the explanation, asked": ["R", "Enter", "a"],
+  "the explanation, its text": ["R", "Enter", "a", "2", "Enter", "there"],
+  "the parts touched": ["R", "Enter", "a", "2", "Enter", "there", "l"],
+  "the path": ["R", "ArrowDown", "ArrowDown", "Enter", "a", "2", "Enter", "there", "l", "l"],
+  "History": ["H"],
+};
+
+for (const home of ["", "fr/"]) {
+  test(`the demo is accessible with a window open: ${home || "in English"}`, async ({ page }, testInfo) => {
+    test.skip(!testInfo.project.name.startsWith("chromium"), "axe reads the page, not the browser");
+    test.setTimeout(120_000);
+    for (const colorScheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      for (const [name, keys] of Object.entries(WINDOWS)) {
+        await page.goto(home);
+        await page.locator("#play").click();
+        await page.locator("#screen").focus();
+        for (const key of keys) {
+          if (key === "there") await expect.poll(() => page.evaluate(() => voleeDemo.Demo.E.ex?.state), { timeout: 10_000 }).toBe("there");
+          else await page.keyboard.press(key);
+        }
+        const { violations: found } = await new AxeBuilder({ page }).include("#demo")
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
+        // What is under a window is dimmed, as volee dims it: nobody reads it there. The
+        // pictures of the tour are pictures. The window itself is held to the rule.
+        const pale = found.filter(({ id }) => id === "color-contrast").flatMap(({ nodes }) => nodes.map(({ target }) => target.join(" ")));
+        const under = new Set(await page.evaluate((targets) =>
+          targets.filter((one) => document.querySelector(one)?.closest('.off, [role="img"]')), pale));
+        const violations = found
+          .map((one) => ({ ...one, nodes: one.nodes.filter(({ target }) => !(one.id === "color-contrast" && under.has(target.join(" ")))) }))
+          .filter(({ nodes }) => nodes.length > 0);
+        const said = violations.map(({ id, help, nodes }) =>
+          `${id}: ${help} (${nodes.length}): ${nodes.slice(0, 3).map((node) => `${node.target.join(" ")} ${node.any[0]?.message ?? ""}`).join(" | ")}`);
+        expect(said, `${name}, ${colorScheme}`).toEqual([]);
+        if (home) expect(await englishOn(page, "#guide"), name).toEqual([]);
+      }
+    }
   });
 }
 

@@ -77,7 +77,7 @@ export class Grid {
     const out = [];
     for (let y = 0; y < this.h; y++) {
       let s = '', run = '', f = null, g = 0, b = 0, d = 0, style = ''; // a blank cell takes the look of the one before it
-      const flush = () => { if (run) s += style ? `<span style="${style}">${run}</span>` : run; run = ''; };
+      const flush = () => { if (run) s += style ? `<span${d ? ' class="off"' : ''} style="${style}">${run}</span>` : run; run = ''; }; // "off": dimmed under a window, as volee dims it
       for (let x = 0; x < this.w; x++) {
         const q = this.cells[y * this.w + x], blank = q.c === ' ', bare = blank && !q.g, first = f === null, f1 = bare ? first ? 'text' : f : q.f, g1 = q.g || 0, b1 = blank && !first ? b : q.b ? 1 : 0, d1 = bare && !first ? d : q.d ? 1 : 0;
         if (first || f1 !== f || g1 !== g || b1 !== b || d1 !== d) { flush(); f = f1; g = g1; b = b1; d = d1; let c = p.on[`${f} ${g}`] ?? p[f] ?? f, u = g ? p[g] ?? g : 0; if (d) { c = blend(c, p.base, .6); if (u) u = blend(u, p.base, .6); } style = f === 'text' && !g && !b && !d ? '' : `color:#${c}${u ? `;background:#${u}` : ''}${b ? ';font-weight:700' : ''}`; }

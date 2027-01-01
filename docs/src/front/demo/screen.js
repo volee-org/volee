@@ -209,7 +209,7 @@ export const Screen = (() => {
   /* ------------------------------------------------------------------ To review */
   function reviewBox() {
     const X = W.review, L = E.reviews(), a = E.reviewed, result = a?.status === 'result', r = drawer(X.name, !a ? '' : G.w < 80 ? result ? fill(B.keys.choose, { n: 3 }) : X.smallKeys : result ? X.resultKeys : X.keys, [B.messages, B.journal, B.worktrees, B.history]), slim = r.w < 78;
-    const n = E.waiting.length, e = G.put(r.x + 2, r.y, fill(slim ? X.sumShort : X.sum, { n: L.length }), 'green', { b: 1, w: r.w - 18 }); if (e + 18 < r.x + r.w) { const at = G.keys(r.x + r.w - len(B.messages) - 3, r.y, B.messages, 12, 1); if (n) G.put(at + 1, r.y, String(n), 'red', { b: 1 }); } rule({ ...r, y: r.y + 1 });
+    const n = E.items().length, e = G.put(r.x + 2, r.y, fill(slim ? X.sumShort : X.sum, { n: L.length }), 'green', { b: 1, w: r.w - 18 }); if (e + 18 < r.x + r.w) { const at = G.keys(r.x + r.w - len(B.messages) - 3, r.y, B.messages, 12, 1); if (n) G.put(at + 1, r.y, String(n), 'red', { b: 1 }); } rule({ ...r, y: r.y + 1 });
     const top = r.y + 2, bottom = r.y + r.h; if (!a) { X.none.forEach((s, j) => G.put(r.x + 2, top + 1 + j, s, j ? 'dim' : 'text', { b: !j, w: r.w - 4 })); return; } let body;
     if (slim) {
       let i = r.x + 1; L.forEach((q, j) => { const on = q === a, s = on ? `✓ ${fit(name(q), 16)}` : '✓'; if (i + len(s) + 9 > r.x + r.w) return; G.put(i, top, s, 'green', { b: on }); G.hit(i - 1, top - 1, len(s) + 2, 3, { row: ['review', j] }); i += len(s) + 3; });
