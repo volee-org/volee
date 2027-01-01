@@ -11,7 +11,7 @@ fixed rules: when it checks, merges or removes, no AI takes part. It needs a yes
 - **To remove a copy**, yours or a lead's. In a mission, the coordinator can also let a worker go, with its copy, once
   all its work is delivered.
 
-A lead, a coordinator and a worker are agents with a [role](roles.md). A mission is one goal, given to one or more agents.
+A lead, a coordinator and a worker are agents with a role, and a mission is one goal, given to one or more agents: [Who is who](roles.md) shows each of them on the screen.
 
 <!-- PICTURE: who-does-what -->
 

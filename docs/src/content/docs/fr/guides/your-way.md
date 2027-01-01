@@ -27,8 +27,8 @@ voulez.
 | [Un coordinateur](run-a-mission.md) : `espace`, `a`, `m` | Il partage un objectif entre plusieurs agents. Vous lisez un seul changement par projet | Les parties peuvent avancer en même temps, ou touchent plusieurs projets | Un seul agent peut faire les parties l'une après l'autre |
 | [Un lead](work-with-a-lead.md) : `espace`, `a`, `l` | Il lance les autres agents, les suit et vous tient au courant | Vous passez votre temps à dire à vos agents quoi faire ensuite | Vous aimez les suivre vous-même |
 
-Chaque agent que vous ajoutez utilise votre quota, un coordinateur et un lead aussi. [Les rôles](roles.md) donne un
-exemple pour chacun.
+Chaque agent que vous ajoutez utilise votre quota, un coordinateur et un lead aussi. [Qui est qui](roles.md) montre
+chacun à l'écran.
 
 **Vous rencontrerez le mot *mission*.** Un travail confié depuis volee ouvre une mission ou en rejoint une, même avec un
 seul agent. Avec un seul agent, vous n'avez pas de mission à gérer. Vous lisez son travail et vous le fusionnez, puis,

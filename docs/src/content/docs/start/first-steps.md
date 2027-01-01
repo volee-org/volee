@@ -181,7 +181,7 @@ you like, with `↵` then `i`.
 **You will see** its card in the tree, which says `working`. In the list on the left, it is under *MISSIONS*: that is
 what volee calls work you hand out.
 
-One agent is enough to start. For the day you want several: [Roles](../guides/roles.md).
+One agent is enough to start. For the day you want several: [Who is who](../guides/roles.md).
 
 ## Read its work, then merge
 

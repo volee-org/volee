@@ -193,8 +193,8 @@ conversation. Revenez lui parler quand vous voulez, avec `↵` puis `i`.
 **Vous verrez** sa carte dans l'arbre, qui dit `working` (au travail). Dans la liste de gauche, il est sous
 *MISSIONS* : c'est ainsi que volee appelle un travail que vous confiez.
 
-Un seul agent suffit pour commencer. Le jour où vous en voudrez plusieurs, lisez [les
-rôles](../guides/roles.md).
+Un seul agent suffit pour commencer. Le jour où vous en voudrez plusieurs, lisez [Qui est
+qui](../guides/roles.md).
 
 ## Lire un travail, puis le fusionner
 

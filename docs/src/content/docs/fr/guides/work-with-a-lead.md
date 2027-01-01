@@ -4,7 +4,7 @@ description: Laisser un agent distribuer le travail aux autres, et savoir ce qu'
 ---
 
 Un **lead** est un agent qui en lance d'autres pour vous, suit leur travail et vous tient au courant.
-Vous pouvez utiliser volee sans lead : [Les rôles](roles.md) dit quand il aide, et quand un seul agent
+Vous pouvez utiliser volee sans lead : [Qui est qui](roles.md) dit quand il aide, et quand un seul agent
 suffit.
 
 ## Lancer un lead

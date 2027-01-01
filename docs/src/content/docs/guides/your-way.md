@@ -26,7 +26,7 @@ Each line stands alone. You can take one without the others, for one task only, 
 | [A coordinator](run-a-mission.md): `space`, `a`, `m` | It splits one goal between several agents. You read one change for each project | The parts can move forward at the same time, or cover several projects | One agent can do the parts in turn |
 | [A lead](work-with-a-lead.md): `space`, `a`, `l` | It starts the other agents, follows them, and tells you where things are | You spend your time telling your agents what comes next | You like to follow them yourself |
 
-Each agent you add uses your quota, a coordinator and a lead too. [Roles](roles.md) has an example for each.
+Each agent you add uses your quota, a coordinator and a lead too. [Who is who](roles.md) shows each of them on the screen.
 
 **You will meet the word *mission*.** Work you give from volee opens a mission or joins one, even with a single agent.
 With one agent, there is no mission to manage. You read its work and merge it, and when you like, you [close the

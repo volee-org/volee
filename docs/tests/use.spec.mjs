@@ -17,7 +17,7 @@ test("the search finds a page, with the keyboard alone", async ({ page, browserN
   await page.keyboard.type("coordinator");
   const results = page.getByRole("dialog").getByRole("link");
   await expect(results.first()).toBeVisible();
-  await expect.poll(() => results.allInnerTexts()).toContain("Roles");
+  await expect.poll(() => results.allInnerTexts()).toContain("Lead, mission, worker: who is who");
   for (let times = 0; times < 6; times++) {
     await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
     if (await page.evaluate(() => document.activeElement?.tagName === "A")) break;
@@ -41,15 +41,15 @@ test("the menu leads to a page and shows where one is", async ({ page }, testInf
   await openMenu(page, testInfo);
   const menu = page.getByRole("navigation", { name: "Main" });
   await expect(menu.locator('[aria-current="page"]')).toHaveText("The daemon");
-  await menu.getByRole("link", { name: "Roles", exact: true }).click();
+  await menu.getByRole("link", { name: "Who is who", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${PAGE}$`));
-  await expect(page.locator("h1")).toHaveText("Roles");
+  await expect(page.locator("h1")).toHaveText("Lead, mission, worker: who is who");
 });
 
 test("the menu of a phone opens and closes with the keyboard", async ({ page }, testInfo) => {
   test.skip(!isPhone(testInfo));
   await page.goto(PAGE);
-  const link = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Roles", exact: true });
+  const link = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Who is who", exact: true });
   await expect(link).toBeHidden();
   await page.getByRole("button", { name: "Menu" }).focus();
   await page.keyboard.press("Enter");

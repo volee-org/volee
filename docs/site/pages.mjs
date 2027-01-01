@@ -26,10 +26,10 @@ export const GROUPS = [
   ]],
   ['Every day', 'Tous les jours', [
     ['guides/your-way', 'Your way of working', 'Votre façon de travailler'],
+    ['guides/roles', 'Who is who', 'Qui est qui'],
     ['guides/good-practice', 'Good practice', 'Les bonnes pratiques'],
     ['guides/answer-an-agent', 'Answer an agent', 'Répondre à un agent'],
     ['guides/give-work', 'Give work to an agent', 'Confier un travail'],
-    ['guides/roles', 'Roles', 'Les rôles'],
     ['guides/who-does-what', 'Who does what', 'Qui fait quoi'],
     ['guides/work-with-a-lead', 'Work with a lead', 'Travailler avec un lead'],
     ['guides/run-a-mission', 'Run a mission', 'Mener une mission'],

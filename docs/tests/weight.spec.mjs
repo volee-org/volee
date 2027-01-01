@@ -7,12 +7,13 @@ const KB = 1024;
 const LIMITS = {
   "": { page: 30, script: 75, all: 260 },
   "fr/": { page: 30, script: 75, all: 260 },
-  "fr/guides/roles/": { page: 20, script: 45, all: 160 },
+  // Its pictures are real screens of volee, and the first ones come with the page.
+  "fr/guides/roles/": { page: 20, script: 45, all: 280 },
   // 165 and not 160 for all: the poster of the film "tree", made again on volee 0.34.0, weighs 45.5 kB
   // where it weighed 39.0 (its screen holds more). The page then weighs 163 kB. Nothing else changed,
   // and the limits of the page itself and of its script stay.
   "start/what-volee-is/": { page: 20, script: 45, all: 165 },
-  "guides/roles/": { page: 20, script: 45, all: 160 },
+  "guides/roles/": { page: 20, script: 45, all: 280 },
   "reference/commands/": { page: 25, script: 45, all: 160 },
 };
 test.skip(({ browserName }) => browserName !== "chromium", "measured in one browser");

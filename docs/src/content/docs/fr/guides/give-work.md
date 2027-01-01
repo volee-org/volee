@@ -129,7 +129,7 @@ dans un ou plusieurs projets. Vous n'avez toujours qu'une seule branche à lire 
 [Mener une mission](run-a-mission.md)
 
 Pour confier plusieurs tâches sans rapport depuis une seule conversation, [travaillez avec un
-lead](work-with-a-lead.md). Vous hésitez ? [Les rôles](roles.md).
+lead](work-with-a-lead.md). Vous hésitez ? [Qui est qui](roles.md).
 
 **Chaque agent utilise votre quota.** On demande à ceux qui distribuent le travail de ne pas dépasser
 trois agents à la fois sans votre accord, mais volee ne le vérifie pas.

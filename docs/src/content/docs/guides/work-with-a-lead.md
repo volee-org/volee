@@ -4,7 +4,7 @@ description: Let one agent hand out the work to others, and know what it may do 
 ---
 
 A **lead** is an agent that starts others for you, follows them, and tells you where things are. You
-need none to use volee: [Roles](roles.md) says when it helps, and when a single agent is enough.
+need none to use volee: [Who is who](roles.md) says when it helps, and when a single agent is enough.
 
 ## Start a lead
 

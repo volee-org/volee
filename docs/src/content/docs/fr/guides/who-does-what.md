@@ -11,7 +11,7 @@ règles fixes : quand il vérifie, fusionne ou supprime, aucune IA n'intervient.
 - **Pour supprimer une copie**, le vôtre ou celui d'un lead. Dans une mission, le coordinateur peut aussi faire partir un
   worker, avec sa copie, quand tout son travail est livré.
 
-Un lead, un coordinateur et un worker sont des agents qui ont un [rôle](roles.md). Une mission est un objectif, confié à un ou plusieurs agents.
+Un lead, un coordinateur et un worker sont des agents qui ont un rôle, et une mission est un objectif, confié à un ou plusieurs agents : [Qui est qui](roles.md) montre chacun à l'écran.
 
 <!-- PICTURE: who-does-what -->
 
