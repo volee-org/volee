@@ -789,18 +789,24 @@ impl ToReview {
                 why: None,
             };
         };
-        let short = approved.short();
-        let why = match approved.since {
-            Some(0) => approved.says(),
-            Some(1) => format!("back in To review: 1 commit since you approved {short}"),
-            Some(n) => format!("back in To review: {n} commits since you approved {short}"),
-            None => {
-                format!("back in To review: the branch no longer holds {short}, which you approved")
-            }
-        };
+        let why = approved.waits_because().map_or_else(
+            || approved.says(),
+            |why| format!("back in To review: {why}"),
+        );
         Self {
             waits: !approved.holds(),
             why: Some(why),
+        }
+    }
+
+    /// A finished work whose approval cannot be read: it waits, and says why.
+    #[must_use]
+    pub fn in_doubt(why: &str) -> Self {
+        Self {
+            waits: true,
+            why: Some(format!(
+                "volee cannot read what you approved of this branch: {why}"
+            )),
         }
     }
 }

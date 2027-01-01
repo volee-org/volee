@@ -548,6 +548,7 @@ mod tests {
             approved: Some(Approved {
                 approval,
                 since: Some(1),
+                ..Approved::default()
             }),
         };
         let know = know_of(&facts);

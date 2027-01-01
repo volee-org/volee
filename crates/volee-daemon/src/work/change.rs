@@ -158,7 +158,11 @@ fn read_file(git: &GitCli, target: &Target, params: &FileParams) -> Result<FileD
         })
 }
 
-fn read_parts(git: &GitCli, target: &Target, params: &PartsParams) -> Result<Parts, DaemonError> {
+pub(crate) fn read_parts(
+    git: &GitCli,
+    target: &Target,
+    params: &PartsParams,
+) -> Result<Parts, DaemonError> {
     let to = match commit("to", params.to.as_deref())? {
         Some(to) => to.to_owned(),
         None => tip(target)?,

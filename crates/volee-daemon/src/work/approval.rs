@@ -35,31 +35,76 @@ pub(crate) fn may_approve(caller: &Caller) -> Result<(), String> {
     person_only(caller, "approves a work: it is their word on it")
 }
 
-/// Where the branch of `target`, at `tip`, is against `approval`. Nothing
-/// when git cannot say: nothing false is then said of it, and the work waits.
-fn against(git: &GitCli, target: &Target, approval: Approval, tip: &str) -> Option<Approved> {
-    match git.commits_after(&target.cwd, &approval.commit, tip) {
-        Ok(since) => Some(Approved { approval, since }),
+/// Where the work of `target` is against `approval`. It always answers: what
+/// git cannot say is a doubt that is said, never an approval that vanishes.
+fn against(git: &GitCli, target: &Target, approval: Approval) -> Approved {
+    let mut approved = Approved {
+        approval,
+        ..Approved::default()
+    };
+    let doubt = |error: &dyn std::fmt::Display| {
+        tracing::debug!(%error, branch = %target.branch, "an approval could not be compared");
+        Some("git did not answer".to_owned())
+    };
+    let commit = approved.approval.commit.clone();
+    let Some(tip) = target.tip() else {
+        // The branch is gone: merged then tidied, or the repository moved.
+        match git.commits_after(&target.repo_root, &commit, &target.base) {
+            Ok(Some(_)) => approved.landed = true,
+            Ok(None) => {
+                approved.doubt = Some(format!(
+                    "the branch {} is gone, and {} does not hold that commit",
+                    target.branch, target.base
+                ));
+            }
+            Err(error) => {
+                approved.doubt = Some(format!(
+                    "the branch {} is gone, and git did not say whether {} holds that commit",
+                    target.branch, target.base
+                ));
+                tracing::debug!(%error, branch = %target.branch, "an approval could not be compared");
+            }
+        }
+        return approved;
+    };
+    match git.commits_after(&target.cwd, &commit, &tip) {
+        Ok(since) => approved.since = since,
         Err(error) => {
-            tracing::debug!(%error, branch = %target.branch, "an approval could not be compared");
-            None
+            approved.doubt = doubt(&error);
+            return approved;
         }
     }
+    // What is edited beside the commits is not in what was approved. A folder
+    // that is gone holds nothing edited.
+    if target.cwd.is_dir() {
+        match git.uncommitted(&target.cwd) {
+            Ok(paths) => approved.uncommitted = u32::try_from(paths.len()).unwrap_or(u32::MAX),
+            Err(error) => approved.doubt = doubt(&error),
+        }
+    }
+    approved
 }
 
-/// What the person approved of the branch of `target`, and where the branch
-/// is now against it. Nothing is written.
-pub(crate) fn read(git: &GitCli, place: &Place, target: &Target) -> Option<Approved> {
-    let (_, Found::Read(kept)) = place.find() else {
-        return None;
-    };
-    let approval = kept.approval()?;
-    against(git, target, approval, &target.tip()?)
+/// What the person approved of the branch of `target`, and where the work is
+/// now against it. Nothing is written. An error when what was kept cannot be
+/// read: nobody can then say that nothing was approved.
+pub(crate) fn read(
+    git: &GitCli,
+    place: &Place,
+    target: &Target,
+) -> Result<Option<Approved>, String> {
+    match place.find() {
+        (_, Found::Nothing) => Ok(None),
+        (_, Found::Unreadable(why)) => Err(why),
+        (_, Found::Read(kept)) => Ok(kept
+            .approval()
+            .map(|approval| against(git, target, approval))),
+    }
 }
 
 /// Says in `tree` what was approved of its branch.
 pub(crate) fn read_into(place: &Place, target: &Target, tree: &mut ChangeTree) {
-    tree.approved = read(&GitCli::new(), place, target);
+    tree.approved = read(&GitCli::new(), place, target).unwrap_or_default();
 }
 
 /// Says on each agent whose work is finished whether it waits to be read,
@@ -77,11 +122,18 @@ pub(crate) fn said(shared: &Arc<Shared>, cards: &[AgentCard], agents: &mut [UiAg
             .iter()
             .find(|card| card.session_id == agent.session_id)
             .and_then(Target::of);
-        agent.approved = target.and_then(|target| {
+        let read = target.and_then(|target| {
             let place = super::marks::place(shared, &target)?;
-            read(&git, &place, &target)
+            Some(read(&git, &place, &target))
         });
-        agent.to_review = Some(ToReview::of(agent.approved.as_ref()));
+        agent.to_review = Some(match read {
+            Some(Err(why)) => ToReview::in_doubt(&why),
+            Some(Ok(approved)) => {
+                agent.approved = approved;
+                ToReview::of(agent.approved.as_ref())
+            }
+            None => ToReview::of(None),
+        });
     }
 }
 
@@ -93,17 +145,36 @@ fn refused(why: impl Into<String>) -> Approving {
     }
 }
 
-/// The agent, its branch and where its reading is kept, for `caller`.
+/// Why a work that is not finished is not approved.
+pub(crate) const STILL_AT_WORK: &str = "Not approved: this agent is still at work. What you \
+                                        approve is a commit, and it is still moving";
+
+/// Whether the work of `session` is finished, as the list shows it. In doubt
+/// (an agent the list does not show) it is not.
+fn is_finished(agents: &[UiAgent], session: &str) -> bool {
+    (agents.iter())
+        .find(|shown| shown.session_id == session)
+        .is_some_and(|shown| shown.finished)
+}
+
+/// The agent, its branch and where its reading is kept, for `caller`. With
+/// `finished`, only for a work that is finished: what is approved is a commit,
+/// and the commit of an agent at work still moves. Taking an approval back
+/// is always allowed.
 async fn asked(
     shared: &Arc<Shared>,
     peer: Option<u32>,
     session: &str,
+    finished: bool,
 ) -> Result<Result<(Target, Place), Approving>, DaemonError> {
-    let caller = caller_of(shared, peer, None).await.0;
+    let (caller, snapshot) = caller_of(shared, peer, None).await;
     if let Err(why) = may_approve(&caller) {
         return Ok(Err(refused(why)));
     }
     let agent = one_shown(&services(shared)?.agents, session).await?;
+    if finished && !is_finished(&snapshot.agents, &agent.session_id) {
+        return Ok(Err(refused(STILL_AT_WORK)));
+    }
     let Some(target) = Target::of(&agent) else {
         return Ok(Err(refused(
             "this agent has no branch with a known base: there is no change to approve",
@@ -123,7 +194,7 @@ pub(crate) async fn approve(
     peer: Option<u32>,
     params: ApproveParams,
 ) -> Result<Approving, DaemonError> {
-    let (target, place) = match asked(shared, peer, &params.session_id).await? {
+    let (target, place) = match asked(shared, peer, &params.session_id, true).await? {
         Ok(found) => found,
         Err(refused) => return Ok(refused),
     };
@@ -139,7 +210,7 @@ pub(crate) async fn back(
     peer: Option<u32>,
     params: ApproveBackParams,
 ) -> Result<Approving, DaemonError> {
-    let (_, place) = match asked(shared, peer, &params.session_id).await? {
+    let (_, place) = match asked(shared, peer, &params.session_id, false).await? {
         Ok(found) => found,
         Err(refused) => return Ok(refused),
     };
@@ -217,12 +288,14 @@ fn approve_in(place: &Place, target: &Target, tip: &str, now: i64) -> Approving 
         return refused(format!("the approval could not be written: {error}"));
     }
     drop(writing);
+    // Counted with the paths that are in no commit of the change.
+    let not_committed = tree.counts.edited;
     let approved = Approved {
         approval,
         since: Some(0),
+        uncommitted: not_committed,
+        ..Approved::default()
     };
-    // Counted with the paths that are in no commit of the change.
-    let not_committed = tree.counts.edited;
     let mut said: Vec<String> = note.into_iter().collect();
     said.extend(approved.unread());
     match not_committed {
@@ -330,7 +403,163 @@ mod tests {
     }
 
     fn now_at(place: &Place, target: &Target) -> Option<Approved> {
-        read(&GitCli::new(), place, target)
+        read(&GitCli::new(), place, target).unwrap()
+    }
+
+    /// Approved at X, then a file is edited with no commit: the tip is still
+    /// X and the worktree is not what was approved. It waits, and says why.
+    #[test]
+    fn a_file_edited_after_the_approval_and_not_committed_brings_the_work_back() {
+        let (dir, target) = work();
+        let state = tempfile::tempdir().unwrap();
+        let place = Place::of(state.path(), &target.repo_root, &target.branch);
+        let tip = target.tip().unwrap();
+        assert!(approve_in(&place, &target, &tip, 10).ok);
+        assert!(now_at(&place, &target).unwrap().holds());
+
+        std::fs::write(dir.path().join("lib.rs"), "one\nedited\n").unwrap();
+        std::fs::write(dir.path().join("notes.rs"), "new\n").unwrap();
+        let edited = now_at(&place, &target).unwrap();
+        let short = &tip[..7];
+        assert_eq!((edited.since, edited.uncommitted), (Some(0), 2));
+        assert!(!edited.holds());
+        assert_eq!(
+            edited.says(),
+            format!("approved at {short}, 2 files edited and not committed")
+        );
+        let review = ToReview::of(Some(&edited));
+        assert!(review.waits);
+        assert_eq!(
+            review.why,
+            Some(format!(
+                "back in To review: 2 files edited and not committed: not in what you approved \
+                 ({short})"
+            ))
+        );
+        // With a commit too, both are said.
+        git(dir.path(), &["commit", "-q", "-am", "more"]);
+        let both = ToReview::of(now_at(&place, &target).as_ref()).why.unwrap();
+        assert_eq!(
+            both,
+            format!(
+                "back in To review: 1 commit since you approved {short}, 1 file edited and not \
+                 committed"
+            )
+        );
+    }
+
+    /// The branch is gone. Merged: the approved commit is in the base, the
+    /// work does not wait. Not merged: a doubt, which is said and waits.
+    #[test]
+    fn a_branch_that_is_gone_is_landed_or_a_doubt_and_never_silence() {
+        let (dir, target) = work();
+        let state = tempfile::tempdir().unwrap();
+        let place = Place::of(state.path(), &target.repo_root, &target.branch);
+        let tip = target.tip().unwrap();
+        assert!(approve_in(&place, &target, &tip, 10).ok);
+        git(dir.path(), &["checkout", "-q", "main"]);
+        git(
+            dir.path(),
+            &["merge", "-q", "--no-ff", "-m", "merge", "feat/refunds"],
+        );
+        git(dir.path(), &["branch", "-q", "-D", "feat/refunds"]);
+        let landed = now_at(&place, &target).unwrap();
+        assert!(landed.landed && landed.holds());
+        assert!(landed.says().ends_with("which is in the base"));
+        let review = ToReview::of(Some(&landed));
+        assert!(!review.waits && review.why.is_some());
+
+        // The same approval, and a base that never got the commit.
+        git(dir.path(), &["reset", "-q", "--hard", "HEAD~1"]);
+        let lost = now_at(&place, &target).unwrap();
+        assert!(!lost.landed && !lost.holds());
+        let review = ToReview::of(Some(&lost));
+        assert!(review.waits);
+        let why = review.why.unwrap();
+        assert!(
+            why.contains("volee cannot say where the branch is"),
+            "{why}"
+        );
+        assert!(why.contains("the branch feat/refunds is gone"), "{why}");
+    }
+
+    /// What is approved is a commit: the work of an agent that is still at
+    /// work, or that the list does not show, is not approved.
+    #[test]
+    fn only_finished_work_is_approved() {
+        let agent = |session: &str, finished| UiAgent {
+            session_id: session.to_owned(),
+            finished,
+            ..UiAgent::default()
+        };
+        let agents = [agent("s-done", true), agent("s-busy", false)];
+        assert!(is_finished(&agents, "s-done"));
+        assert!(!is_finished(&agents, "s-busy"));
+        assert!(!is_finished(&agents, "s-unknown"), "in doubt it is not");
+        assert!(STILL_AT_WORK.contains("still at work") && !STILL_AT_WORK.contains('\n'));
+    }
+
+    /// A mark and an approval written at the same time: both are kept, and
+    /// the file is never left half written.
+    #[test]
+    fn two_writes_at_once_lose_nothing() {
+        let (_dir, target) = work();
+        let state = tempfile::tempdir().unwrap();
+        let place = Place::of(state.path(), &target.repo_root, &target.branch);
+        let tip = target.tip().unwrap();
+        let tree = super::super::change::read_tree(&GitCli::new(), &target, &TreeParams::default())
+            .unwrap();
+        let contents = |path: &str| {
+            let file = tree.files.iter().find(|file| file.path == path).unwrap();
+            file.contents()
+        };
+        std::thread::scope(|scope| {
+            for round in 0..6 {
+                let (place, target, tip) = (&place, &target, &tip);
+                scope.spawn(move || assert!(approve_in(place, target, tip, 10 + round).ok));
+                for path in ["lib.rs", "new.rs"] {
+                    let mark = MarkParams {
+                        session_id: "s".to_owned(),
+                        path: path.to_owned(),
+                        contents: contents(path),
+                        read: true,
+                    };
+                    scope.spawn(move || {
+                        assert!(super::super::marks::mark_in(place, target, &mark, 20 + round).ok);
+                    });
+                }
+            }
+        });
+        let (_, Found::Read(kept)) = place.find() else {
+            panic!("the file cannot be read after writes at once");
+        };
+        assert_eq!(kept.marks().len(), 2);
+        assert_eq!(kept.approval().unwrap().commit, tip);
+    }
+
+    /// What was kept cannot be read: nobody says that nothing was approved.
+    #[test]
+    fn an_approval_that_cannot_be_read_is_a_doubt_that_waits() {
+        let (_dir, target) = work();
+        let state = tempfile::tempdir().unwrap();
+        let place = Place::of(state.path(), &target.repo_root, &target.branch);
+        assert!(approve_in(&place, &target, &target.tip().unwrap(), 10).ok);
+        let folder = state.path().join("reviews");
+        let file = std::fs::read_dir(&folder).unwrap().next().unwrap().unwrap();
+        std::fs::write(file.path(), "{ not json").unwrap();
+        let why = read(&GitCli::new(), &place, &target).unwrap_err();
+        let review = ToReview::in_doubt(&why);
+        assert!(review.waits);
+        assert!(
+            review
+                .why
+                .unwrap()
+                .starts_with("volee cannot read what you approved of this branch"),
+        );
+        // Approving again never passes over it in silence: what was there is
+        // said, whether it is kept aside or refused.
+        let over = approve_in(&place, &target, &target.tip().unwrap(), 20);
+        assert!(over.note.is_some(), "{over:?}");
     }
 
     #[test]

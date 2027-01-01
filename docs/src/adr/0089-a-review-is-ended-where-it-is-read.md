@@ -36,11 +36,22 @@ commit.**
    by the same proof as for a read mark: an agent is refused, and so is a caller it
    cannot tell from one. No setting lets a lead approve.
 4. **The tip is given with the approval**, as with a merge: the daemon refuses when the
-   branch is no longer at the commit the person read, and changes nothing.
+   branch is no longer at the commit the person read, and changes nothing. **Only
+   finished work is approved**: what is approved is a commit, and the commit of an agent
+   still at work is moving. It is refused with that reason in one line, and so is the work
+   of an agent the list does not show. Taking an approval back is allowed at any time.
 5. **A branch that moves does not erase the approval; it outdates it.** volee answers
    "approved at 4f1c2ab" while the branch is at that commit, "approved at 4f1c2ab, 1
    commit since" after, and "approved at 4f1c2ab, which the branch no longer holds" when
    the history was written again. The person approves again, or takes it back.
+   **What is edited beside the commits is not approved**: files edited and not committed
+   where the agent works bring the work back too ("2 files edited and not committed: not
+   in what you approved"), whenever they were edited (ADR 0086, point 13). **A branch that
+   is gone**: when its base holds the approved commit the work landed as approved and does
+   not wait; when it does not, or when git does not answer, volee says that it cannot say
+   where the branch is, and the work waits. **A doubt never makes a work leave To
+   review**, and an approval never vanishes from what is shown because git failed once: a
+   file of the review that cannot be read is said too.
 6. **The daemon says whether a finished work waits in To review**, and why
    (`UiAgent.to_review`): approved at its tip, it does not; moved since, it does again,
    "back in To review: 1 commit since you approved 4f1c2ab". An interface no longer
@@ -95,8 +106,11 @@ read is "kept for later". That is a later decision, with the screens.
 - One field more in the file of a branch, two calls on the socket (`change.approve`,
   `change.approve_back`), two fields on the line of an agent (`approved`, `to_review`),
   one on the tree of a change (`approved`).
-- To review is decided in one place. An older interface that does not read `to_review`
-  goes on as before, by `finished` and "seen".
+- To review will be decided in one place, and is not yet: the daemon says it
+  (`to_review`), and **the interface of today does not read it**. It still lists by
+  `finished` and "seen", as an older one does. It reads `to_review` with the screen of To
+  review, a later task: until then an approval changes what `volee review` and the socket
+  say, not the list on screen.
 - A merge does not need an approval, and an approval merges nothing: what volee merges by
   itself still rests on the proof of the check and on the settings (ADR 0079), never on
   this.

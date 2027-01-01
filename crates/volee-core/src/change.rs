@@ -654,17 +654,73 @@ pub struct Approved {
     pub approval: Approval,
     /// How many commits the branch has after the approved one: 0 when the
     /// approved commit is its tip. `None` when the branch no longer holds
-    /// that commit (its history was rewritten), or when git could not say.
+    /// that commit (its history was rewritten), when the branch is gone
+    /// (`landed` says whether its work is in the base), or when git could
+    /// not say (`doubt`).
     #[serde(default)]
     pub since: Option<u32>,
+    /// How many files are edited and not committed where the agent works,
+    /// now: they are not in what was approved, whenever they were edited.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub uncommitted: u32,
+    /// The branch is gone and the approved commit is in its base: the work
+    /// landed as it was approved.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub landed: bool,
+    /// Why volee cannot say where the branch is against the approved
+    /// commit. A doubt never makes a work leave To review.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doubt: Option<String>,
 }
 
 impl Approved {
-    /// The approved commit is the tip of the branch: the approval holds, and
-    /// the work does not wait to be read.
+    /// The approval holds, and the work does not wait to be read: the
+    /// approved commit is the tip of the branch and nothing is edited beside
+    /// it, or the branch is gone with that commit in its base. Never in
+    /// doubt.
     #[must_use]
     pub fn holds(&self) -> bool {
-        self.since == Some(0)
+        self.doubt.is_none() && (self.landed || (self.since == Some(0) && self.uncommitted == 0))
+    }
+
+    /// `1 file` or `3 files` edited and not committed now.
+    fn edited(&self) -> Option<String> {
+        match self.uncommitted {
+            0 => None,
+            1 => Some("1 file edited and not committed".to_owned()),
+            n => Some(format!("{n} files edited and not committed")),
+        }
+    }
+
+    /// Why the work waits to be read again, when it does: one line.
+    #[must_use]
+    pub fn waits_because(&self) -> Option<String> {
+        if self.holds() {
+            return None;
+        }
+        let short = self.short();
+        if let Some(doubt) = &self.doubt {
+            return Some(format!(
+                "volee cannot say where the branch is against {short}, which you approved: {doubt}"
+            ));
+        }
+        let mut why = match self.since {
+            Some(0) => Vec::new(),
+            Some(1) => vec![format!("1 commit since you approved {short}")],
+            Some(n) => vec![format!("{n} commits since you approved {short}")],
+            None => vec![format!(
+                "the branch no longer holds {short}, which you approved"
+            )],
+        };
+        if let Some(edited) = self.edited() {
+            let tail = if why.is_empty() {
+                format!(": not in what you approved ({short})")
+            } else {
+                String::new()
+            };
+            why.push(format!("{edited}{tail}"));
+        }
+        Some(why.join(", "))
     }
 
     /// The first seven characters of the approved commit.
@@ -679,12 +735,23 @@ impl Approved {
     #[must_use]
     pub fn says(&self) -> String {
         let short = self.short();
-        match self.since {
+        if self.doubt.is_some() {
+            return format!("approved at {short}, and volee cannot say where the branch is now");
+        }
+        if self.landed {
+            return format!("approved at {short}, which is in the base");
+        }
+        let mut says = match self.since {
             Some(0) => format!("approved at {short}"),
             Some(1) => format!("approved at {short}, 1 commit since"),
             Some(n) => format!("approved at {short}, {n} commits since"),
             None => format!("approved at {short}, which the branch no longer holds"),
+        };
+        if let Some(edited) = self.edited() {
+            says.push_str(", ");
+            says.push_str(&edited);
         }
+        says
     }
 
     /// What was not read when it was approved, when something was not:

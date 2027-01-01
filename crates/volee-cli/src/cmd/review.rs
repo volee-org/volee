@@ -737,6 +737,7 @@ mod tests {
         let mut approved = Approved {
             approval,
             since: Some(0),
+            ..Approved::default()
         };
         let mut read = tree(vec![file("src/a.rs", Group::Code, 1, 1)]);
         read.approved = Some(approved.clone());

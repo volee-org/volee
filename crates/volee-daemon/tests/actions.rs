@@ -3950,11 +3950,22 @@ async fn the_person_approves_a_commit_and_the_work_comes_back_when_the_branch_mo
                 .contains("the branch moved since you read it")
     );
 
-    // Taken back: nothing is approved any more.
-    let params = ApproveBackParams {
+    // Taken back: nothing is approved any more. An agent does not take it back.
+    let params = || ApproveBackParams {
         session_id: ID.to_owned(),
     };
-    assert!(asks.call::<ApproveBack>(params).await.unwrap().ok);
+    {
+        let _agent = common::run_by(pid());
+        let refused = asks.call::<ApproveBack>(params()).await.unwrap();
+        let why = refused.note.unwrap();
+        assert!(
+            !refused.ok && why.contains("only the person approves a work"),
+            "{why}"
+        );
+        let still = asks.call::<Tree>(tree()).await.unwrap();
+        assert!(still.approved.is_some(), "nothing was taken back");
+    }
+    assert!(asks.call::<ApproveBack>(params()).await.unwrap().ok);
     let none = shown(|a| a.approved.is_none() && a.to_review.is_some()).await;
     assert!(none.to_review.unwrap().waits);
 }
