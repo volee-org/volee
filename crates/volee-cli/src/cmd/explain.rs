@@ -55,7 +55,10 @@ pub(crate) async fn run(
         Wanted::Stop => client.call::<ExplainStop>(of()).await?,
         Wanted::Explain { with_review, again } => {
             let before = client.call::<ExplainGet>(of()).await?;
-            let written = before.state == State::Written && before.current;
+            // What is written is printed, and nothing is asked: for this
+            // commit, or for an older one, which is said to be "of" it until
+            // the person asks with `--again`.
+            let written = before.state == State::Written && before.explanation.is_some();
             if written && !again {
                 spent = false;
                 before
@@ -288,7 +291,13 @@ pub(crate) fn explain_text(view: &ExplainView, who: &str, spent: bool) -> String
         }
         let _ = writeln!(text, "{line}");
     } else {
-        let _ = writeln!(text, "{}", said.cost_nothing());
+        // Printed again: nothing was asked for it this time.
+        let line = if view.current {
+            said.cost_nothing()
+        } else {
+            said.nothing_spent()
+        };
+        let _ = writeln!(text, "{line}");
     }
     if explanation.with_review {
         let _ = writeln!(text, "{}", said.with_review());
@@ -449,6 +458,11 @@ mod tests {
         assert!(text.starts_with(
             "refunds-api: AI explanation · an opinion · of 4f1c2ab, not of the last commit\n"
         ));
+        assert!(!text.contains("for this commit"), "{text}");
+        assert!(
+            text.contains("nothing spent") || text.contains("Nothing"),
+            "{text}"
+        );
     }
 
     #[test]

@@ -72,7 +72,8 @@ pub(crate) struct Asked {
     /// With --explain: ask for the review too, in the same session.
     #[arg(long, requires = "explain")]
     pub(crate) with_review: bool,
-    /// With --explain: write again what this commit already has.
+    /// With --explain: ask again, for the last commit, even when an
+    /// explanation is already written (of this commit or of an older one).
     #[arg(long, requires = "explain")]
     pub(crate) again: bool,
     /// Print what the explanation, the review, or both would cost (the time,
