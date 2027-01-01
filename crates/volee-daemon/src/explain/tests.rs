@@ -495,10 +495,10 @@ fn the_estimate_is_the_trial_then_this_machine() {
     assert_eq!(asks, Ask::ALL);
     assert_eq!(
         (trial[0].seconds, trial[0].read_tokens, trial[0].sessions),
-        (35, 180_000, 0)
+        (35, 73_000, 0)
     );
-    assert_eq!(estimates(1900, &[])[0].seconds, 15);
-    assert_eq!(estimates(125_000, &[])[0].read_tokens, 400_000);
+    assert_eq!(estimates(1900, &[])[0].seconds, 19);
+    assert_eq!(estimates(125_000, &[])[0].read_tokens, 138_000);
     assert!(
         trial[2].read_tokens < trial[0].read_tokens,
         "the review alone reads less"

@@ -153,18 +153,15 @@ impl std::fmt::Debug for Explains {
 /// The three sizes of the estimate: a diff under 5 KB, under 40 KB, larger.
 const SIZES: [u64; 2] = [5 * 1024, 40 * 1024];
 
-/// What the trial of 2027-01-01 measured, as seconds, tokens read and
-/// tokens written, for each ask of [`Ask::ALL`] and each size. The review
-/// alone is about half of the one pass; the explanation alone of a small
-/// change was not measured and is taken from the medium one.
+/// What one session of each kind cost on 2027-01-01, through this code, on
+/// the three made-up changes of the trial (2 KB, 19 KB and 125 KB of diff,
+/// the small model, Claude Code 2.1.358): seconds, tokens read and tokens
+/// written, for each ask of [`Ask::ALL`] and each size. One session each:
+/// the figures of this machine replace them as soon as it has some.
 const TRIAL: [[(u32, u64, u64); 3]; 3] = [
-    [
-        (15, 120_000, 3000),
-        (35, 180_000, 7000),
-        (45, 400_000, 9000),
-    ],
-    [(20, 30_000, 2000), (30, 45_000, 5000), (40, 300_000, 6000)],
-    [(10, 60_000, 1500), (20, 90_000, 3500), (25, 200_000, 4500)],
+    [(19, 53_000, 3800), (35, 73_000, 7900), (33, 138_000, 7000)],
+    [(21, 38_000, 4600), (29, 69_000, 6700), (40, 279_000, 8800)],
+    [(9, 22_000, 1700), (21, 42_000, 4400), (24, 140_000, 5200)],
 ];
 
 fn size_of(diff_bytes: u64) -> usize {
