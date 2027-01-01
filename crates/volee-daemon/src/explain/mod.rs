@@ -543,9 +543,13 @@ impl Explains {
             explanation,
         };
         let key = Self::key(target);
-        self.files
+        let kept = self
+            .files
             .keep(&key.0, &key.1, entry)
-            .map_err(Failure::Failed)
+            .map_err(Failure::Failed);
+        // One more file may be one too many: the branches that are over go.
+        self.files.sweep_when_due();
+        kept
     }
 
     /// Stops the writing of the branch of `target`: the session volee

@@ -9,11 +9,20 @@
 //! nothing else. Each file is written whole, beside itself, then renamed,
 //! and is for the person alone. A file that cannot be read counts as empty:
 //! what it held can be asked again.
+//!
+//! The file of a branch is removed once git proves that the branch is gone
+//! from its repository, or that everything it holds is in its base:
+//! [`KEPT_FOR`] after it was last written, or at once when more than
+//! [`MOST_BRANCHES`] files are kept. The file of a work that was not
+//! delivered is never removed: its explanation would have to be paid again.
 
 use std::fs;
 use std::io::Write as _;
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 use volee_proto::explain::{Ask, Explanation};
@@ -29,6 +38,23 @@ const FIGURES_KEPT: usize = 90;
 
 /// How many works that finished unexplained are remembered.
 const PASSED_KEPT: usize = 500;
+
+/// How long the file of a branch that is gone or merged is kept after it
+/// was last written: thirty days, as the marks of its reading are.
+pub(crate) const KEPT_FOR: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+
+/// Above this many branches, the files of those that are proven over do not
+/// wait [`KEPT_FOR`].
+pub(crate) const MOST_BRANCHES: usize = 200;
+
+/// The files are looked over once a day at most.
+const SWEEP_EVERY: u64 = 24 * 60 * 60;
+
+/// When the next look is due, in seconds since the Unix epoch.
+static NEXT_SWEEP: AtomicU64 = AtomicU64::new(0);
+
+/// The files of this folder that are not the explanations of a branch.
+const NOT_A_BRANCH: [&str; 2] = ["figures.json", "passed.json"];
 
 /// A larger file is not one volee wrote: it is not read.
 const MOST_BYTES: u64 = 4 * 1024 * 1024;
@@ -79,7 +105,126 @@ fn name_of(root: &str, branch: &str) -> String {
     format!("{hash:016x}.json")
 }
 
+/// Whether git proves that `branch` is gone from the repository at `root`,
+/// or that everything it holds is in `base`. No proof when the repository
+/// cannot be read: the file is then kept.
+pub(crate) fn proven_over(root: &str, branch: &str, base: Option<&str>) -> bool {
+    let git = |args: &[&str]| {
+        Command::new("git")
+            .arg("-C")
+            .arg(root)
+            .args(["-c", "core.fsmonitor=false"])
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .ok()
+            .and_then(|status| status.code())
+    };
+    // The repository answers: without it, a missing branch proves nothing.
+    if git(&["rev-parse", "--git-dir"]) != Some(0) {
+        return false;
+    }
+    let branch = format!("refs/heads/{branch}");
+    match git(&[
+        "rev-parse",
+        "--verify",
+        "--quiet",
+        "--end-of-options",
+        &branch,
+    ]) {
+        // git says there is no such branch.
+        Some(1) => return true,
+        Some(0) => {}
+        _ => return false,
+    }
+    let Some(base) = base.filter(|base| !base.is_empty() && !base.starts_with('-')) else {
+        return false;
+    };
+    git(&["merge-base", "--is-ancestor", &branch, base]) == Some(0)
+}
+
 impl Files {
+    /// Removes the files of the branches that are over: `proven` right
+    /// before, and last written [`KEPT_FOR`] ago or more, or of any age while
+    /// more than [`MOST_BRANCHES`] are kept (the oldest first). Gives the
+    /// files it removed. A file it cannot read is left where it is.
+    pub(crate) fn sweep(
+        &self,
+        now: SystemTime,
+        proven: impl Fn(&str, &str, Option<&str>) -> bool,
+    ) -> Vec<PathBuf> {
+        let Ok(entries) = fs::read_dir(&self.folder) else {
+            return Vec::new();
+        };
+        let mut branches: Vec<(SystemTime, PathBuf)> = entries
+            .flatten()
+            .filter_map(|entry| {
+                let name = entry.file_name();
+                let name = name.to_str()?;
+                let json = Path::new(name).extension().and_then(|end| end.to_str()) == Some("json");
+                let ours = json && !name.starts_with('.') && !NOT_A_BRANCH.contains(&name);
+                let written = entry.metadata().ok()?.modified().ok()?;
+                ours.then(|| (written, entry.path()))
+            })
+            .collect();
+        branches.sort();
+        let mut left = branches.len();
+        let mut removed = Vec::new();
+        for (written, file) in branches {
+            let old = now.duration_since(written).is_ok_and(|age| age >= KEPT_FOR);
+            if !old && left <= MOST_BRANCHES {
+                continue;
+            }
+            let Some(name) = file.file_name().and_then(|name| name.to_str()) else {
+                continue;
+            };
+            let kept: OfBranch = self.read(name);
+            if kept.root.is_empty() || kept.name.is_empty() {
+                continue;
+            }
+            let base = kept.entries.last().map(|entry| entry.base.as_str());
+            if !proven(&kept.root, &kept.name, base) {
+                continue;
+            }
+            match fs::remove_file(&file) {
+                Ok(()) => {
+                    left -= 1;
+                    removed.push(file);
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "the explanations of a branch that is over were not removed");
+                }
+            }
+        }
+        removed
+    }
+
+    /// Looks, once a day at most, for the files of branches that are over.
+    pub(crate) fn sweep_when_due(&self) {
+        let now = SystemTime::now();
+        let seconds = now
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .map_or(0, |since| since.as_secs());
+        let due = NEXT_SWEEP.load(Ordering::Relaxed);
+        if seconds < due
+            || NEXT_SWEEP
+                .compare_exchange(
+                    due,
+                    seconds.saturating_add(SWEEP_EVERY),
+                    Ordering::Relaxed,
+                    Ordering::Relaxed,
+                )
+                .is_err()
+        {
+            return;
+        }
+        for file in self.sweep(now, proven_over) {
+            tracing::info!(file = %file.display(), "the explanations of a branch that is over were removed");
+        }
+    }
+
     /// The files in `state`, the folder of volee's database.
     pub(crate) fn in_state(state: &Path) -> Self {
         Self {
@@ -264,5 +409,106 @@ mod tests {
         let mut passed = vec![["/r".to_owned(), "b".to_owned(), "tip".to_owned()]];
         files.keep_passed(&mut passed).unwrap();
         assert_eq!(files.passed(), passed);
+    }
+
+    fn files_left(state: &Path) -> usize {
+        fs::read_dir(state.join(FOLDER)).unwrap().count()
+    }
+
+    #[test]
+    fn the_file_of_a_branch_that_is_over_is_removed_after_the_delay_and_only_on_a_proof() {
+        let state = tempfile::tempdir().unwrap();
+        let files = Files::in_state(state.path());
+        files.keep("/r", "merged", entry("aaa")).unwrap();
+        files.keep("/r", "open", entry("bbb")).unwrap();
+        files
+            .measured(Figure {
+                ask: Ask::Both,
+                diff_bytes: 1,
+                seconds: 1,
+                read_tokens: 1,
+                written_tokens: 1,
+            })
+            .unwrap();
+        let over = |_: &str, branch: &str, base: Option<&str>| {
+            assert_eq!(base, Some("main"));
+            branch == "merged"
+        };
+        // Young: nothing goes, even what is proven over.
+        assert_eq!(files.sweep(SystemTime::now(), over), Vec::<PathBuf>::new());
+        let later = SystemTime::now() + KEPT_FOR + Duration::from_secs(60);
+        // Old, and no proof: nothing goes.
+        assert_eq!(files.sweep(later, |_, _, _| false), Vec::<PathBuf>::new());
+        let removed = files.sweep(later, over);
+        assert_eq!(removed.len(), 1);
+        assert_eq!(files.of("/r", "merged"), []);
+        assert_eq!(
+            files.of("/r", "open").len(),
+            1,
+            "a work not delivered is kept"
+        );
+        assert_eq!(files.figures().len(), 1, "the figures are not a branch");
+        // A file volee cannot read is left where it is.
+        fs::write(state.path().join(FOLDER).join("0000.json"), "{ broken").unwrap();
+        assert_eq!(
+            files.sweep(later, |_, _, _| true).len(),
+            1,
+            "the open one, proven now"
+        );
+        assert_eq!(
+            files_left(state.path()),
+            2,
+            "the figures and the broken file"
+        );
+    }
+
+    #[test]
+    fn above_the_most_the_branches_proven_over_do_not_wait() {
+        let state = tempfile::tempdir().unwrap();
+        let files = Files::in_state(state.path());
+        for number in 0..MOST_BRANCHES + 3 {
+            files
+                .keep("/r", &format!("b{number}"), entry("aaa"))
+                .unwrap();
+        }
+        // Not one is proven over: not one goes, whatever the count.
+        assert_eq!(files.sweep(SystemTime::now(), |_, _, _| false).len(), 0);
+        let removed = files.sweep(SystemTime::now(), |_, _, _| true);
+        assert_eq!(removed.len(), 3, "down to the most, and no further");
+        assert_eq!(files_left(state.path()), MOST_BRANCHES);
+    }
+
+    #[test]
+    fn git_proves_a_branch_gone_or_merged_and_nothing_else() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().to_str().unwrap();
+        let git = |args: &[&str]| {
+            let done = Command::new("git")
+                .arg("-C")
+                .arg(root)
+                .args(["-c", "user.name=t", "-c", "user.email=t@example.invalid"])
+                .args(args)
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .unwrap();
+            assert!(done.success(), "git {args:?}");
+        };
+        assert!(!proven_over(root, "work", Some("main")), "no repository");
+        git(&["init", "-q", "-b", "main"]);
+        git(&["commit", "-q", "--allow-empty", "-m", "init"]);
+        assert!(proven_over(root, "gone", Some("main")), "no such branch");
+        git(&["switch", "-q", "-c", "work"]);
+        assert!(
+            proven_over(root, "work", Some("main")),
+            "nothing of its own"
+        );
+        git(&["commit", "-q", "--allow-empty", "-m", "work"]);
+        assert!(!proven_over(root, "work", Some("main")), "not delivered");
+        assert!(!proven_over(root, "work", None), "no base, no proof");
+        assert!(!proven_over(root, "work", Some("--all")));
+        git(&["switch", "-q", "main"]);
+        git(&["merge", "-q", "--ff-only", "work"]);
+        assert!(proven_over(root, "work", Some("main")), "in its base");
     }
 }

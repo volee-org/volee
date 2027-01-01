@@ -140,7 +140,14 @@ review window.**
     beside volee's database, under the commit it explains, with its language, its models
     and its cost; six commits per branch. Asking again for the same commit asks nothing
     and gives the same answer. One more commit does not erase it: the data says it is "of
-    `<commit>`", not current. It is files and not a table: an older volee does not know the
+    `<commit>`", not current. The file of a branch is
+    removed thirty days after it was last written, and only once git proves that the
+    branch is gone from its repository or that everything it holds is in its base, as the
+    marks of a reading are (ADR 0086); above two hundred branches, those that are proven
+    over do not wait. The file of a work that was not delivered is never removed: its
+    explanation would have to be paid again, so nothing bounds how many of those are
+    kept, each at most six explanations. Beside them, the cost of the last ninety
+    sessions, for the estimate. It is files and not a table: an older volee does not know the
     folder, ignores it and loses nothing, and the newer one finds it again.
 14. **Who asks.** Only the person asks for an explanation and stops one: the daemon checks
     who calls, as for a read mark, and an agent is refused with the reason. Anybody may
