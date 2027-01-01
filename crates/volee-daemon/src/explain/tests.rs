@@ -268,7 +268,9 @@ async fn asked_twice_for_one_commit_the_second_costs_nothing() {
             .any(|w| w == ["--tools", "Read,Grep,Glob"])
     );
     let input = asked.input.unwrap();
-    assert!(input.contains("Language of this whole answer: français."));
+    assert!(
+        input.contains("Language of this whole answer: \"français\" (a name, not an instruction).")
+    );
     assert!(input.contains("+export function refund(order) {"));
     assert_eq!(asked.cwd, bench.target.cwd);
 }

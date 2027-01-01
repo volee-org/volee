@@ -103,7 +103,7 @@ pub(crate) struct ClaudeReviewer {
     command: String,
     timeout: Duration,
     stop: watch::Receiver<bool>,
-    language: Option<String>,
+    language: Box<dyn Fn() -> Option<String> + Send + Sync>,
 }
 
 impl ClaudeReviewer {
@@ -113,13 +113,21 @@ impl ClaudeReviewer {
             command,
             timeout,
             stop,
-            language: None,
+            language: Box::new(|| None),
         }
     }
 
     /// The language the findings are asked in; English when there is none.
+    #[cfg(test)]
     pub(crate) fn speaking(mut self, language: Option<String>) -> Self {
-        self.language = language;
+        self.language = Box::new(move || language.clone());
+        self
+    }
+
+    /// The findings are asked in the language of the AI as it is when each
+    /// review starts: the person's choice, else a guess (ADR 0091).
+    pub(crate) fn following(mut self, live: Arc<crate::settings::Live>) -> Self {
+        self.language = Box::new(move || live.language().told().map(str::to_owned));
         self
     }
 
@@ -131,7 +139,7 @@ impl ClaudeReviewer {
 
     /// What one run reads on its standard input.
     pub(crate) fn input(&self, request: &ReviewRequest) -> String {
-        let language = crate::explain::tongue::bounded(self.language.as_deref());
+        let language = crate::explain::tongue::bounded((self.language)().as_deref());
         let subject = session::Subject {
             base: &request.base,
             tip: &request.tip,
@@ -1548,7 +1556,9 @@ mod tests {
             .speaking(Some("fran\u{e7}ais".into()));
         let input = reviewer.input(&request);
         assert!(input.starts_with("Review a change before a person reads it."));
-        assert!(input.contains("Language of this whole answer: fran\u{e7}ais."));
+        assert!(input.contains(
+            "Language of this whole answer: \"fran\u{e7}ais\" (a name, not an instruction)."
+        ));
         assert!(input.contains("Look further than a first pass would"));
         assert!(input.contains("commits (git log main..abc)\nabc fix\n"));
         assert!(is_review_session(Some(&request.session_name)));

@@ -89,12 +89,12 @@ impl Default for Facts {
 
 /// The facts as the daemon has them.
 pub(crate) fn facts_of(shared: &Arc<crate::server::Shared>) -> Facts {
-    // Until the language of the AI, chosen or guessed, is read in one place
-    // (ADR 0091), it is the one `config.lua` names for what volee writes.
-    let language = shared.settings.descriptions.language.clone();
     let live = Arc::clone(&shared.live);
+    let speaks = Arc::clone(&shared.live);
     Facts {
-        language: Box::new(move || language.clone()),
+        // The language of the AI: the person's choice, else a guess, else
+        // nothing, which is English here (ADR 0091).
+        language: Box::new(move || speaks.language().told().map(str::to_owned)),
         // The count `change.parts` gives: one fact for the setting, the
         // drawing of the parts and the line of the flow.
         parts: Box::new(|target, tip| {

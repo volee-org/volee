@@ -500,7 +500,7 @@ fn open_reviews(
             Duration::from_secs(settings.timeout),
             stop.clone(),
         )
-        .speaking(shared.settings.descriptions.language.clone()),
+        .following(Arc::clone(&shared.live)),
     );
     match crate::review::Reviews::open(settings, Arc::clone(rules), database, reviewer) {
         Ok(reviews) => Some(Arc::new(reviews.following(Arc::clone(&shared.live)))),
