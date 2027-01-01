@@ -7,7 +7,8 @@ volee shows all your coding agents on one screen, and can start some for you. Th
 invented piece of work while it grows, and names what appears on the screen at each step.
 
 Each picture is a real screen of volee 0.34.0. Its agents are played: no AI model ran, and their names
-are invented. A number on a picture is a line under it. Select a picture to open it large.
+are invented. A number on a picture is a line under it. After the first one, a picture is a part of the
+screen: select it to open the whole screen.
 
 Nothing here is a step to climb. One agent is often enough: [your way of working](your-way.md) comes
 first.
@@ -34,10 +35,10 @@ A mission is three things:
 
 `+` on the card shows them:
 
-![The mission links seen closer. Its goal, fix the dead links of the guide, asked by you. Its branch, mission/links, not published yet, from the project shop towards main. One action, with an agent on it, which changes guide.md now.](../../../../public/who/actions.webp)
+![The mission links seen closer. Its goal: fix the dead links of the guide. Its branch, mission/links, not published yet. One action, with an agent on it, which changes guide.md now.](../../../../public/who/actions.webp)
 
-1. The goal, and who asked for it.
-2. The branch, and where its work would go: the branch `main` of the project `shop`.
+1. The goal.
+2. The branch of the mission. *Not published yet*: nothing of it was pushed.
 3. The action. `●` means that an agent is on it.
 
 There, `a` adds an action. The same agent takes it when it is free.
@@ -57,14 +58,15 @@ volee launch worker . links-fr \
   --mission links
 ```
 
-![The whole screen with two agents. A line of advice is under the top line. In the tree, the card MISSION links says 2 working, and two cards hang under it: links and links-fr. The list on the left still has one line, links.](../../../../public/who/two.webp)
+![The right side of the screen with two agents. Under the top line, the end of a line of advice: both name docs/guide.md, a fresh coordinator, ! answers. Below, the card MISSION links says 2 working, and two cards hang under it: links and links-fr.](../../../../public/who/two.webp)
 
 1. A line of advice. The next part explains it.
 2. The card of the mission. It is no longer one agent: it counts its agents, `2 working`.
 3. The first agent. It was not stopped, and it keeps its place.
 4. The second agent. It has a copy of the project to itself, which starts from the branch of the
    mission.
-5. The rail still has one line: the mission.
+
+The rail still has one line: the mission.
 
 Each agent brings its work into the branch of the mission, so there is [one branch to
 read](run-a-mission.md#one-branch-for-each-project) at the end.
@@ -154,7 +156,7 @@ A coordinator looks after one mission. A lead looks after everything you ask, fo
 
 `space`, `a`, `l` starts one. [Work with a lead](work-with-a-lead.md)
 
-![The whole screen with a lead. At the top of the tree, a card with a double frame, LEAD lead-shop. Under it, on a branch, the mission search. On the right, under the words Without a lead, the mission of links-coordinator and its two agents. Below, under On their own, a card with a dashed frame, try-cache.](../../../../public/who/lead.webp)
+![The tree with a lead. At the top, a card with a double frame, LEAD lead-shop. Under it, on a branch, the mission search. On the right, under the words Without a lead, the mission of links-coordinator and its two agents. Below, under On their own, a card with a dashed frame, try-cache.](../../../../public/who/lead.webp)
 
 1. The lead, at the top, with a double frame.
 2. A mission that the lead opened. It hangs under the lead.
@@ -214,7 +216,7 @@ volee starts none of them and stops none of them. It shows them.
 
 `O` (`shift` and `o`) opens them for the selected agent:
 
-![The top of the window launched by search. A list of five: npm test, failed, then three commands that run, then Explore, a subagent. Below, the command npm test in full, and its state: failed.](../../../../public/who/launched-window.webp)
+![The top left of the window launched by search. A list of five: npm test, failed, then three commands that run, then Explore, a subagent. Below, the command npm test in full, and its state: failed.](../../../../public/who/launched-window.webp)
 
 1. What failed comes first.
 2. Then what runs.

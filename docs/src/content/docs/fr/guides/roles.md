@@ -7,8 +7,9 @@ volee montre tous vos agents de code sur un seul écran et peut en lancer pour v
 travail inventé pendant qu'il grandit, et nomme ce qui apparaît à l'écran à chaque étape.
 
 Chaque image est un vrai écran de volee 0.34.0. Ses agents sont joués : aucun modèle d'IA n'a tourné, et
-leurs noms sont inventés. Un numéro sur une image renvoie à une ligne sous elle. Sélectionnez une image
-pour l'ouvrir en grand. Les écrans de volee sont en anglais.
+leurs noms sont inventés. Un numéro sur une image renvoie à une ligne sous elle. Après la première, une
+image est une partie de l'écran : sélectionnez-la pour ouvrir l'écran entier. Les écrans de volee sont en
+anglais.
 
 Rien ici n'est une marche à monter. Un seul agent suffit souvent : [votre façon de
 travailler](your-way.md) passe d'abord.
@@ -35,10 +36,10 @@ Une mission, c'est trois choses :
 
 `+` sur la carte les montre :
 
-![La mission links vue de plus près. Son objectif, réparer les liens morts du guide, demandé par vous. Sa branche, mission/links, pas encore publiée, du projet shop vers main. Une action, avec un agent dessus, qui modifie guide.md en ce moment.](../../../../../public/who/actions.webp)
+![La mission links vue de plus près. Son objectif : réparer les liens morts du guide. Sa branche, mission/links, pas encore publiée. Une action, avec un agent dessus, qui modifie guide.md en ce moment.](../../../../../public/who/actions.webp)
 
-1. L'objectif, et qui l'a demandé.
-2. La branche, et où irait son travail : la branche `main` du projet `shop`.
+1. L'objectif.
+2. La branche de la mission. *Not published yet* (pas encore publiée) : rien n'en a été poussé.
 3. L'action. `●` veut dire qu'un agent est dessus.
 
 Là, `a` ajoute une action. Le même agent la prend quand il est libre.
@@ -59,13 +60,14 @@ volee launch worker . links-fr \
   --mission links
 ```
 
-![L'écran entier avec deux agents. Une ligne de conseil est sous la ligne du haut. Dans l'arbre, la carte MISSION links dit 2 working, et deux cartes pendent sous elle : links et links-fr. La liste de gauche a toujours une seule ligne, links.](../../../../../public/who/two.webp)
+![Le côté droit de l'écran avec deux agents. Sous la ligne du haut, la fin d'une ligne de conseil : both name docs/guide.md, a fresh coordinator, ! answers. Dessous, la carte MISSION links dit 2 working, et deux cartes pendent sous elle : links et links-fr.](../../../../../public/who/two.webp)
 
 1. Une ligne de conseil. La partie suivante l'explique.
 2. La carte de la mission. Ce n'est plus un agent : elle compte ses agents, `2 working` (2 au travail).
 3. Le premier agent. Il n'a pas été arrêté, et il garde sa place.
 4. Le deuxième agent. Il a une copie du projet pour lui, qui part de la branche de la mission.
-5. La liste de gauche a toujours une seule ligne : la mission.
+
+La liste de gauche a toujours une seule ligne : la mission.
 
 Chaque agent apporte son travail dans la branche de la mission : à la fin, il y a [une seule branche à
 lire](run-a-mission.md#une-branche-par-projet).
@@ -161,7 +163,7 @@ jours.
 
 `espace`, `a`, `l` en lance un. [Travailler avec un lead](work-with-a-lead.md)
 
-![L'écran entier avec un lead. En haut de l'arbre, une carte au cadre double, LEAD lead-shop. Sous elle, sur une branche, la mission search. À droite, sous les mots Without a lead, la mission de links-coordinator et ses deux agents. Plus bas, sous On their own, une carte au cadre en tirets, try-cache.](../../../../../public/who/lead.webp)
+![L'arbre avec un lead. En haut, une carte au cadre double, LEAD lead-shop. Sous elle, sur une branche, la mission search. À droite, sous les mots Without a lead, la mission de links-coordinator et ses deux agents. Plus bas, sous On their own, une carte au cadre en tirets, try-cache.](../../../../../public/who/lead.webp)
 
 1. Le lead, en haut, avec un cadre double.
 2. Une mission que le lead a ouverte. Elle pend sous le lead.
@@ -222,7 +224,7 @@ volee n'en lance aucune et n'en arrête aucune. Il les montre.
 
 `O` (`maj` et `o`) les ouvre pour l'agent sélectionné :
 
-![Le haut de la fenêtre launched by search. Une liste de cinq : npm test, échoué, puis trois commandes qui tournent, puis Explore, un sous-agent. Dessous, la commande npm test en entier, et son état : échoué.](../../../../../public/who/launched-window.webp)
+![Le haut gauche de la fenêtre launched by search. Une liste de cinq : npm test, échoué, puis trois commandes qui tournent, puis Explore, un sous-agent. Dessous, la commande npm test en entier, et son état : échoué.](../../../../../public/who/launched-window.webp)
 
 1. Ce qui a échoué vient d'abord.
 2. Puis ce qui tourne.

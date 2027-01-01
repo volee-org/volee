@@ -5,7 +5,8 @@
 // One piece of work grows in one real volee, and a picture is taken at each step. The agents are played
 // by `who.py`, as those of the birds are by `flock.py`: the daemon, the repository, the branches and the
 // commits are real, no model is called. Every picture is the screen as volee drew it, or a part of it,
-// cut on whole cells. A mark is a number in a round, put by this script where the screen writes nothing:
+// cut on whole cells to what its marks speak of, so that its letters are about as large as those of the
+// page. A cut has the whole screen beside it, `<name>-whole.webp`, which the page opens on a click. A mark is a number in a round, put by this script where the screen writes nothing:
 // it says which words it is next to, and the script stops when the place holds a character or the words
 // are not on the screen. `--words` prints each screen as text, with the place of each mark.
 import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
@@ -32,7 +33,7 @@ const sleep = (seconds) => new Promise((done) => setTimeout(done, seconds * 1000
 /** The parts of the screen that the pictures show, in cells: left, top, width, height. */
 const WHOLE = [0, 0, COLUMNS, ROWS];
 /** The same place of the tree before and after: the line of the advice moves it one row down. */
-const BEFORE = [77, 3, 53, 28], AFTER = [77, 2, 53, 28];
+const BEFORE = [78, 3, 51, 26], AFTER = [78, 2, 51, 26];
 const GROWN = [["▣ MISSION links", -6, 0], ["╭─ links ─", 2, -1], ["╭─ links-fr ─", 2, -1]];
 /** The card of the agent search, and what it launched under it. */
 const CARD = [28, 10, 52, 9];
@@ -54,17 +55,17 @@ const STORY = [
   { see: "+1 −0 ↑1" }, { key: "g" }, { see: "M Messages" },
   { shot: "one", part: WHOLE, marks: [["▣ MISSION links", -6, 0], ["▣ links", 8, 0], ["where    a terminal", 10, 1], ["q quit", 8, 0]] },
   { key: "+" }, { see: "a add an action" },
-  { shot: "actions", part: [27, 1, 103, 7], marks: [["links · Fix", 60, 0], ["mission/links", 38, 0], ["● 1  Fix", 60, 1]] },
+  { shot: "actions", part: [27, 1, 74, 7], marks: [["links · Fix", 60, 0], ["mission/links", 38, 0], ["● 1  Fix", 60, 1]] },
   { key: "Escape" }, { hold: 1 },
 
   // A second agent joins the mission, and its task names a file that the first one names too.
   { ask: ["worker", "links-fr", "Fix the same links in the French guide, docs/fr/guide.md, and the list in docs/guide.md.", "", "links"] },
   { ask: ["works", "links-fr"] },
   { see: "advice:" }, { key: "g" }, { hold: 6 },
-  { shot: "two", part: [0, 0, COLUMNS, 31], marks: [["! answers", 11, 0], ...GROWN, ["▣ links", 8, 0]] },
+  { shot: "two", part: [56, 1, 74, 27], marks: [["! answers", 11, 0], ...GROWN] },
   { shot: "before", part: BEFORE, marks: GROWN },
   { key: "!" }, { see: "y yes   n not now" },
-  { shot: "advice", part: [26, 11, 78, 16], marks: [["About links", 13, 0], ["Seen:", 67, 0], ["Why:", 67, 0], ["y  yes:", 53, 0], ["a  always:", 66, 0], ["y yes   n not now", 46, 0]] },
+  { shot: "advice", part: [27, 11, 76, 16], marks: [["About links", 13, 0], ["Seen:", 67, 0], ["Why:", 67, 0], ["y  yes:", 53, 0], ["a  always:", 66, 0], ["y yes   n not now", 46, 0]] },
   // The yes: the interface asks the daemon to give the mission a coordinator, then starts its session.
   // Here the two are asked as the interface asks them, for the session is a played one.
   { key: "Escape" }, { hold: 1 },
@@ -81,7 +82,7 @@ const STORY = [
   { ask: ["commits", "search", "test: time the search", "search.md"] },
   { ask: ["alone", "try-cache"] }, { ask: ["works", "try-cache"] },
   { see: "ON THEIR OWN" }, { see: "+2 −0 ↑2" }, { key: "g" }, { hold: 6 },
-  { shot: "lead", part: WHOLE, marks: [["◆ LEAD lead-shop", -5, 0], ["▣ MISSION search", 0, -1], ["Without a lead", 0, -1], ["On their own ─", -3, 0]] },
+  { shot: "lead", part: [27, 1, 103, 31], marks: [["◆ LEAD lead-shop", -5, 0], ["▣ MISSION search", 0, -1], ["Without a lead", 0, -1], ["On their own ─", -3, 0]] },
   { shot: "rail", part: [0, 2, 30, 35], marks: [["◆ lead-shop", 13, 0], ["▣ search", 10, 0], ["try-cache", 11, 0], ["where    a terminal", 10, 2]] },
 
   // What an agent launched: commands in the background, a subagent, and a command that failed.
@@ -91,7 +92,7 @@ const STORY = [
   { see: "failed" }, { select: "search" }, { hold: 3 },
   { shot: "launched", part: CARD, marks: [["▷2", 0, -1], ["failed", 7, 0], ["Explore", 42, 0], ["Explore", 42, 1]] },
   { key: "O" }, { see: "launched by search" }, { hold: 4 },
-  { shot: "launched-window", part: [1, 1, 128, 13], marks: [["▸ npm test", 22, 0], ["npm run dev", 22, 0], ["Explore", 22, 0], ["$ npm test", 14, 0]] },
+  { shot: "launched-window", part: [1, 1, 74, 13], marks: [["▸ npm test", 22, 0], ["npm run dev", 22, 0], ["Explore", 22, 0], ["$ npm test", 14, 0]] },
   { key: "Escape" }, { hold: 1 },
 
   // It asks for a permission: the card of an agent that waits for the person.
@@ -102,7 +103,7 @@ const STORY = [
   // A second lead: the tabs.
   { ask: ["lead", "lead-docs", "Look after the guide."] },
   { see: "2  lead-docs" }, { hold: 3 },
-  { shot: "tabs", part: [27, 2, 103, 8], marks: [] },
+  { shot: "tabs", part: [27, 2, 88, 8], marks: [] },
 ];
 
 /** Where the marks of a picture go, in cells of the whole screen. */
@@ -162,6 +163,8 @@ async function main() {
           continue;
         }
         for (const { number, x, y } of marks) if (x < left || x + 1 >= left + width || y < top || y >= top + height) throw new Error(`${step.shot}: the mark ${number} is outside of the picture`);
+        const cut = left || top || width < COLUMNS || height < ROWS;
+        for (const [name, [left, top, width, height]] of [[step.shot, step.part], ...(cut ? [[`${step.shot}-whole`, WHOLE]] : [])]) {
         const part = rows.slice(top, top + height).map((row) => row.slice(left, left + width));
         const size = { width: width * CELL.width + 2 * MARGIN[1], height: height * CELL.height + 2 * MARGIN[0] };
         const tab = await browser.newPage({ viewport: size });
@@ -176,9 +179,10 @@ async function main() {
           return canvas.toDataURL("image/webp", 0.8).split(",")[1];
         }, png), "base64");
         await tab.close();
-        if (webp.length > MOST) throw new Error(`${step.shot}: ${webp.length} bytes, more than ${MOST}`);
-        writeFileSync(join(out, `${step.shot}.webp`), webp);
-        made.push(`${step.shot}.webp ${size.width}x${size.height} ${Math.round(webp.length / 1024)} kB`);
+        if (webp.length > MOST) throw new Error(`${name}: ${webp.length} bytes, more than ${MOST}`);
+        writeFileSync(join(out, `${name}.webp`), webp);
+        made.push(`${name}.webp ${size.width}x${size.height} ${Math.round(webp.length / 1024)} kB`);
+        }
       }
     }
   } finally {
