@@ -79,6 +79,22 @@ ce que vous tapez ne lui parvient. Tapez `i` pour lui écrire et `ctrl+q` pour c
 Un `✉` reste à côté de son nom jusqu'à ce que le message soit arrivé. Si vous fermez la fenêtre avant
 d'envoyer, votre texte est gardé.
 
+## Voir ce qu'il fait tourner
+
+Un agent lance des choses : une commande, des tests, un sous-agent. Chacune est sous sa carte, trois lignes au
+plus, avec son nom et depuis quand. Ce qui est terminé disparaît. Un échec reste, en rouge, jusqu'à ce que l'agent
+lance autre chose ou finisse son tour.
+
+`O` (`maj` et `o`) les ouvre pour l'agent sélectionné : ce qui a échoué, ce qui tourne, puis ce qui est terminé.
+Pour celle que vous choisissez, la fenêtre donne la commande entière, où elle en est en mots simples, par exemple
+*failed, exit 2* (échec, code 2), quand elle a écrit pour la dernière fois, et ce qu'elle écrit, au fur et à
+mesure. `tab` passe à la suivante, `o` à la conversation de l'agent, et `esc` revient.
+
+volee dit quand une commande a écrit pour la dernière fois. Il ne dit jamais qu'une commande est bloquée : c'est à
+vous d'en juger.
+
+<!-- film: launched -->
+
 ## Demander la suite
 
 Ce que vous demandez à un agent est une **action** : une ligne dans la liste de sa mission. Quand elle est

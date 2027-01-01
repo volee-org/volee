@@ -50,6 +50,10 @@ L'arbre montre qui travaille pour qui. Le lead est en haut d'un tronc. Chaque mi
 du tronc, et garde ce côté. Chaque agent est une carte qui garde sa place, quoi que fasse l'agent. Sous une carte,
 ce que l'agent fait tourner.
 
+Quand la place manque, les cartes raccourcissent ensemble, et la ligne la moins utile part d'abord : la courbe,
+puis le modèle. Ensuite, les missions au repos deviennent une seule carte chacune. Alors seulement l'arbre
+défile, et son cadre compte les agents hors de vue, en rouge quand l'un d'eux vous attend.
+
 - **Le rouge veut toujours dire qu'on vous attend.** C'est à vous que s'adressent les demandes
   d'autorisation et, au départ, les questions, peu importe qui dirige l'agent. Messages les réunit toutes :
   [répondez là, ou dans la conversation](answer-an-agent.md).

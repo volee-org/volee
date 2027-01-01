@@ -75,6 +75,21 @@ type reaches it. `i` lets you write there, `ctrl+q` stops writing, and once more
 A `✉` stays beside its name until the message has arrived. If you leave before sending, your
 text is kept.
 
+## See what it runs
+
+An agent launches things: a command, a test run, a subagent. Each one is under its card, three lines at most, with
+its name and since when. What has ended goes away. A failure stays, in red, until the agent launches something
+else or ends its turn.
+
+`O` (`shift` and `o`) opens them for the selected agent: what failed, what runs, then what has ended. For the one
+you choose, the window gives the whole command, how it stands in plain words, such as *failed, exit 2*, when it
+last wrote, and what it writes, as it comes. `tab` goes to the next one, `o` to the conversation of the agent, and
+`esc` back.
+
+volee says when a command last wrote. It never says that a command hangs: that is yours to judge.
+
+<!-- film: launched -->
+
 ## Give the next step
 
 What you ask an agent is an **action**: one item on the list of its mission. When it ends, its result is in To

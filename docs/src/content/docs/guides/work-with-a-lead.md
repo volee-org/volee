@@ -47,6 +47,10 @@ The tree shows who works for whom. The lead is on top of a trunk. Each mission i
 keeps that side. Each agent is a card that keeps its place, whatever the agent does. Under a card, what the agent
 runs.
 
+When room is short, the cards get shorter together, and the least useful line goes first: the curve, then the
+model. Then the missions that rest become one card each. Only then does the tree scroll, and its frame counts the
+agents out of sight, in red when one of them waits for you.
+
 - **Red** still means you. A permission, and by default a question, comes to you, whoever the
   agent works for. Messages gathers them all: [answer there, or in the conversation](answer-an-agent.md).
 - **One case goes to the lead first**: an agent that ends its turn on a question in its own words, such as
