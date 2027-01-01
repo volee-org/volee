@@ -17,7 +17,7 @@ function setPause(p) {
 async function copy(b) {
   const from = $('#' + b.dataset.copy), word = b.firstElementChild; let ok = true; b._word ??= word.textContent;
   try { await navigator.clipboard.writeText(from.textContent.trim()); } catch { ok = false; const r = document.createRange(); r.selectNodeContents(from); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
-  word.textContent = ok ? t('Copied', 'Copié') : t('Selected: copy it', 'Sélectionné : copiez-le');
+  word.textContent = ok ? t('Copied', 'Copié') : t('Selected: copy it', 'Sélectionné\u00a0: copiez-le');
   say(word.textContent); clearTimeout(b._to); b._to = setTimeout(() => { word.textContent = b._word; }, 2400);
 }
 /** Calls `f` when a box changes size, in the next frame: a page that changes its own height while the

@@ -239,14 +239,14 @@ export const TALK = {
       [['tools', 'Read 1 file, edited 1 file'], ['edit', 'src/orders/RefundButton.tsx', '+3 −0', [[12, ' ', 'export function RefundButton({ order }: Props) {'], [13, '+', '  if (order.refundedOn) {'], [14, '+', '    return <p>Refunded on {order.refundedOn}</p>;'], [15, '+', '  }'], [16, ' ', '  if (!order.paid) return null;']]]],
       [['tools', 'Read 1 file, edited 1 file, ran 1 shell command', 'again'], ['runs', 'npm test', ['18 tests passed']]],
       [['says', '**A refunded order now shows its date, and no button.**\n- One file changed, `RefundButton.tsx`, not committed yet\n- No test covers the date yet\n- The words on the button still wait for your opinion'], ['end', 'Crunched for 19s']]] },
-    { id: 'left', say: 'What is left to do?', fr: 'Que reste-t-il à faire ?', busy: 'Brewing…', beats: [
+    { id: 'left', say: 'What is left to do?', fr: 'Que reste-t-il à faire\u202f?', busy: 'Brewing…', beats: [
       [['tools', 'Ran 1 shell command']],
       [['says', '**Two things, and I can finish neither alone.**\n- The refund route: `refunds-api` is writing it\n- The words on the button: they wait for your opinion'], ['end', 'Brewed for 8s']]] },
     { id: 'cart', say: 'Stay out of the cart page.', fr: 'Ne touche pas à la page du panier.', busy: 'Working…', beats: [
       [['tools', 'Ran 1 shell command'], ['runs', 'git diff --stat main', ['src/orders/OrderPage.tsx          +9  −5', 'src/orders/RefundButton.test.tsx  +24 −0', 'src/orders/RefundButton.tsx       +38 −0']]],
       [['says', '**Understood: I stay in `src/orders`.**\n- I have changed nothing outside it so far'], ['end', 'Worked for 6s']]] },
   ],
-  note: { en: 'This reply was written in advance: no agent reads you here, and nothing has left this page. In volee, your words go to {name} itself, which reads them at its next step.', fr: 'Cette réponse était déjà écrite : aucun agent ne vous lit ici, et rien n’a quitté cette page. Dans volee, vos mots vont à {name} lui-même, qui les lit à sa prochaine étape.' },
+  note: { en: 'This reply was written in advance: no agent reads you here, and nothing has left this page. In volee, your words go to {name} itself, which reads them at its next step.', fr: 'Cette réponse était déjà écrite\u00a0: aucun agent ne vous lit ici, et rien n’a quitté cette page. Dans volee, vos mots vont à {name} lui-même, qui les lit à sa prochaine étape.' },
 };
 
 export const GUIDE = {
