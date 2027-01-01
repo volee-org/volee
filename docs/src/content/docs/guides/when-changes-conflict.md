@@ -44,8 +44,8 @@ not tell you beforehand.** You learn it after `m`, then `y`:
 - **On GitHub:** GitHub refuses, and volee shows its reason. The page of the pull request shows the conflict.
 - **On another code host:** you merge there, so that is where you see it.
 
-![On a finished work, m then y ask for the merge. volee answers: Not merged, nothing changed, a conflict in README.md. The window closes, f opens another, a sentence asks the agent to merge main and settle the conflict, and it is sent.](../../../../public/films/conflict.webp)
-*Look for _Not merged, nothing changed_. The rest is the git command that failed: you can skip it. Then `f` sends your request to the agent. A real agent, in a trial project.*
+![A film made with volee 0.30.0. On a finished work, m then y ask for the merge. volee answers: Not merged, nothing changed, a conflict in README.md. The window closes, f opens another, a sentence asks the agent to merge main and settle the conflict, and it is sent.](../../../../public/films/conflict.webp)
+*Look for _Not merged, nothing changed_. The rest is the git command that failed: you can skip it. Then `f` sends your request to the agent. A real agent, in a trial project. The film was made with volee 0.30.0: today you reach the work from To review (`R`, then `m`), and the frame around it changed. Once the work is open, the keys are those of the film.*
 
 Then ask the agent to settle it:
 
@@ -63,8 +63,8 @@ Then ask the agent to settle it:
 4. The work comes back in To review. It has a new commit: read it again, `d` for the changes.
 5. `m`, then `y`.
 
-![The same work is open again, with a new commit. Its summary says how the conflict was settled. After m then y, volee says that it is merged into main.](../../../../public/films/conflict-solved.webp)
-*The agent worked for about a minute between the two films. You read its work again, then `m` and `y`: this time, it is merged.*
+![A film made with volee 0.30.0. The same work is open again, with a new commit. Its summary says how the conflict was settled. After m then y, volee says that it is merged into main.](../../../../public/films/conflict-solved.webp)
+*The agent worked for about a minute between the two films. You read its work again, then `m` and `y`: this time, it is merged. This film too was made with volee 0.30.0: today the work is opened from To review, and its keys are the same.*
 
 **Read what the agent chose before you merge.** Here, one side said `npm` and the other `pnpm`: it kept `pnpm`, and asks you to
 check. git cannot tell whether that is what you wanted.
