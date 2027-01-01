@@ -148,6 +148,45 @@ before a choice.
   (`review-reading-trial.md`). volee never hides those files from a session. It compares
   the language that came back with the one asked, and says it on the explanation; the
   line of the Settings says in a few words that these instructions can win.
+
+### The second revision of 2027-01-01: the person's and the lead's later answers
+
+Where this part and an earlier one differ, this one holds.
+
+1. **The letters are decided** (the person, 2027-01-01), in place of "proposed" above: `a`
+   the explanation, `v` the whole request, `z` later, `x` seen, `d` ends the review, one
+   meaning in both windows. Of the old clashes of 0.33.0: `c` the context is removed on a
+   finished work in To review (asked, done and `v` say it); `u` stays as it is (side by
+   side in the review window, undo in To review).
+2. **Everything inside the explanation is in the person's language** (the person, on
+   picture 24: "everything in French inside the explanation"). Not only the titles and the
+   legend, which point 3 above left in English: also the lines volee writes there and the
+   hints of keys inside the pane, and the states before and while it is written. Names of
+   the code, paths, commit ids and figures stay as they are; the frame of the window and
+   the footer bar stay English. Screens 33 and 34.
+3. **These fixed sentences are volee's own**, not the session's: they say what volee
+   thinks of what the session wrote ("an opinion", "7 of 8 links found", "not found"), so
+   the session they judge does not write them. They come from one small table in volee,
+   in English and in French, with a function per sentence that takes its numbers. The
+   free text of the Settings is matched to a table by the usual names of a language
+   ("français", "fr", "French", "fr-FR"), case and accents ignored. A language with no
+   table gets the texts of the session in that language, volee's own sentences in
+   English, and one line that says so. It is the one place where volee's own words are
+   not English.
+4. **The guess has two sources, not three** (the lead): Claude Code's `language` setting,
+   then English. "What the person types to their lead" is dropped: volee cannot tell a
+   paste from typed words, and a fragile guess is worse than none.
+5. **An install that exists is asked once** (the lead), in place of "said once": the same
+   single field as screen 29, filled with the guess, when the person first opens the
+   interface after the update. Enter keeps it as their choice; `esc` keeps the guess and
+   the field is not shown again; the Settings always have the line, which then says "a
+   guess: you skipped the question" or "you were not asked yet". Nothing else of the
+   setup is opened again, and the field never comes on top of a question that waits: one
+   thing at a time. Its picture, and screen 31 with these words, are drawn next.
+6. **The cost is said in the order the person cares about** (the lead): the seconds to
+   wait, then the tokens, which are their quota; money is an equivalent, never a bill.
+7. **A flow is one path** (the lead): on a change of several parts the screen says "one
+   path, of N parts touched" and lists the other paths the session named, not drawn.
 - **The subject of a work** (its one-line name, "Refund from the order page") is written
   by the AI, so it is in the person's language wherever it is shown: the list of To
   review, its detail, the title of the review window. Screens 26, 27 and 28 were drawn
@@ -3666,3 +3705,223 @@ New: the second line of the explanation. The person chose German, their own Clau
  EXPLANATION    j k place   ↵ go to it   h l text, parts, flow   y copy as Mermaid   a ask again
 ```
 <!-- /grid:32-explanation-language-came-back-other-small -->
+
+## 33. Revision of 24. Everything inside the explanation is in the person's language
+
+The person's answer to picture 24, on 2027-01-01: "everything in French inside the explanation". So the lines volee writes there are in their language too, not only the titles and the legend: whose word it is and of which commit, the language it is written in, what volee drew itself, how many links it found, the sentence that says it is an opinion, and the hints of keys inside the pane. Names of the code, paths, commit ids and figures stay as they are. The frame of the window and the footer bar of volee stay English, as the rest of volee: the picture asks the person whether that is what they mean.
+
+Three more changes ride on it. The cost is said in the order the person cares about, the seconds then the tokens ("41 s · 227 000 jetons lus"). The flow says that it is one path of several parts touched, and lists the other paths the session named without drawing them. The language line names two sources only, the choice made in volee or Claude Code's `language` setting.
+
+These sentences are volee's own word about the session, so they are not written by the session: they come from a small table in volee, English and French, and a language with no table gets them in English with one line that says so.
+
+`33-explanation-all-in-the-persons-language-large.png` (200x60)
+
+<!-- grid:33-explanation-all-in-the-persons-language-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+╔═ Review ══ Refund from the order page · refunds-api · +363 −74 ══ Explanation ═══════════════════════════════════════════════════════════════════════════════════════════════ esc back to the diff ══╗
+║ explication de l'IA · un avis · de 4f1c2ab · 41 s · 227 000 jetons lus            │                                                                                                                  ║
+║ en français : la langue choisie dans volee · noms du code tels quels              │  LES PARTIES TOUCHÉES   dessiné par volee depuis git et les package.json · sans modèle · exact                   ║
+║                                                                                   │                                                                                                                  ║
+║ CE QUI CHANGE                                                                     │                              ┏━ api ━━━━━━━━━━━━━━━━━━━━━━┓          ┏━ payments ━━━━━━━━━━━━━━━━━┓              ║
+║ Un client peut être remboursé depuis la page de commande. La route POST           │  ┌─ web ──────────┐          ┃ 8 fichiers  +311 −66       ┃          ┃ 3 fichiers  +21 −8         ┃              ║
+║ /orders/:id/refunds appelle RefundService.create, qui demande à                   │  │ 0 fichiers     │─────────▶┃ + src/refunds/             ┃─────────▶┃ → stripe_client.ts         ┃              ║
+║ RefundPolicy.allows si le montant est permis, puis passe par                      │  └────────────────┘          ┃ − legacy_refund.ts         ┃          ┃ ~ package.json             ┃              ║
+║ PaymentGateway.refund. Chaque remboursement est écrit dans la table refunds,      │                              ┃ ~ openapi.yaml             ┃          ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛              ║
+║ créée par la migration 0042_refunds.sql. L'ancien chemin, legacy_refund.ts, est   │                              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                        ┊                             ║
+║ supprimé.                                                                         │                                            │                                       ┊                             ║
+║                                                                                   │                                            │                                       ┊  nouveau lien               ║
+║ POURQUOI                                                                          │                                            ▼                                       ┊  payments → db              ║
+║ La demande : rembourser sans passer par le support. Le remboursement passe par    │                              ┏━ db ━━━━━━━━━━━━━━━━━━━━━━━┓                        ┊                             ║
+║ PaymentGateway plutôt que par un service à part, pour garder un seul endroit qui  │                              ┃ 1 fichier  +31             ┃◀┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┘                             ║
+║ parle au prestataire de paiement : c'est la décision que l'agent a déclarée.      │                              ┃ + 0042_refunds.sql         ┃  ajouté dans payments/package.json                   ║
+║ client.ts devient stripe_client.ts parce que le nom disait trop peu.              │                              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                                      ║
+║                                                                                   │                                                                                                                  ║
+║ À REGARDER EN PREMIER   ↵ sur l'un : cette ligne dans le diff                     │  ━━ touchée   ── non touchée   ─▶ dépend de, déclaré   ┈▶ lien ajouté par ce changement                          ║
+║ ▸ 1 packages/payments/src/gateway.ts:47                                           │  + − ~ → ajouté, retiré, modifié, renommé   web est liée à ce qui est touché, donc montrée                       ║
+║     Le contrôle compare au montant capturé, pas à ce qui reste après d'autres     │                                                                                                                  ║
+║     remboursements : deux remboursements entiers passeraient.                     │                                                                                                                  ║
+║   2 packages/db/migrations/0042_refunds.sql:3                                     │  LE PARCOURS D'UN REMBOURSEMENT   dessin de l'IA · un avis                                                       ║
+║     Nouvelle table : la clé étrangère vers orders et l'index sur order_id sont à  │  7 liens sur 8 trouvés dans le code à 4f1c2ab · 1 introuvable, en pointillé                                      ║
+║     vérifier avant tout.                                                          │  un seul parcours, sur 4 parties touchées · l'IA en cite 2 autres, non dessinés :                                ║
+║   3 packages/api/src/refunds/policy.ts:12                                         │  lister les remboursements d'une commande · le formulaire de la page de commande                                 ║
+║     La règle des 30 jours est écrite en dur, alors que la demande parlait d'un    │                                                                                                                  ║
+║     réglage.                                                                      │  ┌────────────────────┐                     ┌────────────────────────────┐                                       ║
+║                                                                                   │  │ page de commande   │── envoie ──────────▶│ POST /orders/:id/refunds   │  ✓ routes.ts:88                       ║
+║ CE QUI N'Y EST PAS                                                                │  └────────────────────┘                     └────────────────────────────┘                                       ║
+║ Les cartes cadeaux ne sont pas couvertes, l'agent le dit lui-même.                │  ┌────────────────────┐                     ┌────────────────────────────┐                                       ║
+║ notifyCustomer est cité dans le rapport mais n'existe pas dans le code.           │  │ routes             │── appelle ─────────▶│ RefundService.create       │  ✓ refunds/service.ts:24              ║
+║                                                                                   │  └────────────────────┘                     └────────────────────────────┘                                       ║
+║                                                                                   │  ┌────────────────────┐                     ┌────────────────────────────┐                                       ║
+║                                                                                   │  │ RefundService      │── demande à ───────▶│ RefundPolicy.allows        │  ✓ refunds/policy.ts:12               ║
+║                                                                                   │  └────────────────────┘                     └────────────────────────────┘                                       ║
+║                                                                                   │  ┌────────────────────┐                     ┌────────────────────────────┐                                       ║
+║                                                                                   │  │ RefundService      │── rembourse par ───▶│ PaymentGateway.refund      │  ✓ payments/src/gateway.ts:45         ║
+║                                                                                   │  └────────────────────┘                     └────────────────────────────┘                                       ║
+║                                                                                   │  ┌────────────────────┐                     ┌────────────────────────────┐                                       ║
+║                                                                                   │  │ PaymentGateway     │── appelle ─────────▶│ StripeClient.refund        │  ✓ payments/src/stripe_client.ts:61   ║
+║                                                                                   │  └────────────────────┘                     └────────────────────────────┘                                       ║
+║                                                                                   │  ┌────────────────────┐                     ┌────────────────────────────┐                                       ║
+║                                                                                   │  │ PaymentGateway     │── enregistre ──────▶│ ledger.record              │  ✓ payments/src/gateway.ts:51         ║
+║                                                                                   │  └────────────────────┘                     └────────────────────────────┘                                       ║
+║                                                                                   │  ┌────────────────────┐                     ┌────────────────────────────┐                                       ║
+║                                                                                   │  │ ledger             │── écrit dans ──────▶│ table refunds              │  ✓ migrations/0042_refunds.sql:3      ║
+║                                                                                   │  └────────────────────┘                     └────────────────────────────┘                                       ║
+║                                                                                   │  ┌────────────────────┐                     ┌────────────────────────────┐                                       ║
+║                                                                                   │  │ RefundService      │┈┈ prévient ┈┈┈┈┈┈┈┈▶│ notifyCustomer             │  ✗ introuvable refunds/service.ts:71  ║
+║                                                                                   │  └────────────────────┘                     └────────────────────────────┘                                       ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │  volee a ouvert chaque fichier à 4f1c2ab et cherché le nom sur cette ligne. Un dessin dont tous les liens        ║
+║                                                                                   │  existent peut encore oublier celui qui compte : c'est un avis, et il ne bloque rien.                            ║
+║                                                                                   │                                                                                                                  ║
+║ j k un endroit   ↵ y aller   l les schémas   a redemander                         │  h le texte   j k une partie, une étape   ↵ aller à cette ligne   y copier en texte Mermaid                      ║
+║                                                                                   │                                                                                                                  ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ EXPLANATION    j k place   ↵ go to it   h l text, parts, flow   y copy as Mermaid   a ask again   esc back to the diff
+```
+<!-- /grid:33-explanation-all-in-the-persons-language-large -->
+
+`33-explanation-all-in-the-persons-language-small.png` (100x30)
+
+<!-- grid:33-explanation-all-in-the-persons-language-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+╔═ Review ══ Refund from the order page ══ Explanation ════════════════════ esc back to the diff ══╗
+║ explication de l'IA · un avis · de 4f1c2ab · 41 s · 227 000 jetons lus                           ║
+║ en français : la langue choisie dans volee · noms du code tels quels                             ║
+║                                                                                                  ║
+║ CE QUI CHANGE                                                                                    ║
+║ Un client peut être remboursé depuis la page de commande. La route POST /orders/:id/refunds      ║
+║ appelle RefundService.create, qui demande à RefundPolicy.allows si le montant est permis, puis   ║
+║ passe par PaymentGateway.refund. Chaque remboursement est écrit dans la table refunds, créée par ║
+║ la migration 0042_refunds.sql. L'ancien chemin, legacy_refund.ts, est supprimé.                  ║
+║                                                                                                  ║
+║ POURQUOI                                                                                         ║
+║ La demande : rembourser sans passer par le support. Le remboursement passe par PaymentGateway    ║
+║ plutôt que par un service à part, pour garder un seul endroit qui parle au prestataire de        ║
+║ paiement : c'est la décision que l'agent a déclarée. client.ts devient stripe_client.ts parce    ║
+║ que le nom disait trop peu.                                                                      ║
+║                                                                                                  ║
+║ À REGARDER EN PREMIER   ↵ sur l'un : cette ligne dans le diff                                    ║
+║ ▸ 1 packages/payments/src/gateway.ts:47                                                          ║
+║     Le contrôle compare au montant capturé, pas à ce qui reste après d'autres remboursements :   ║
+║     deux remboursements entiers passeraient.                                                     ║
+║   2 packages/db/migrations/0042_refunds.sql:3                                                    ║
+║     Nouvelle table : la clé étrangère vers orders et l'index sur order_id sont à vérifier avant  ║
+║     tout.                                                                                        ║
+║   3 packages/api/src/refunds/policy.ts:12                                                        ║
+║     La règle des 30 jours est écrite en dur, alors que la demande parlait d'un réglage.          ║
+║                                                                                                  ║
+║  texte 1 sur 3 · l les parties touchées · l encore le parcours, 7 liens sur 8                    ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ EXPLANATION    j k place   ↵ go to it   h l text, parts, flow   y copy as Mermaid   a ask again
+```
+<!-- /grid:33-explanation-all-in-the-persons-language-small -->
+
+## 34. Revision of 08. Before it is asked: the three asks and the price, in the person's language
+
+The same decision, on the state before anything is asked: the three things to ask for, what each is expected to cost and the sentence on what is kept are in the person's language. The price says the seconds first, then the tokens, with the figures of the trial for a change of this size (a diff of 19 KB): they are replaced by this machine's own once it has some. No sum of money is shown: "a few cents at most" is an equivalent, not a bill.
+
+`34-explanation-not-asked-persons-language-large.png` (200x60)
+
+<!-- grid:34-explanation-not-asked-persons-language-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+╔═ Review ══ Refund from the order page · refunds-api · +363 −74 ══ Explanation ═══════════════════════════════════════════════════════════════════════════════════════════════ esc back to the diff ══╗
+║ Pas encore d'explication de ce changement. Rien n'a été demandé, rien dépensé.    │                                                                                                                  ║
+║ Votre réglage : seulement sur une touche · , change quand elle est écrite         │  LES PARTIES TOUCHÉES   dessiné par volee depuis git et les package.json · sans modèle · exact                   ║
+║                                                                                   │                                                                                                                  ║
+║ DEMANDER À LA SESSION DE RELECTURE   le prix est dit avant, rien ne part avant ↵  │                              ┏━ api ━━━━━━━━━━━━━━━━━━━━━━┓          ┏━ payments ━━━━━━━━━━━━━━━━━┓              ║
+║                                                                                   │  ┌─ web ──────────┐          ┃ 8 fichiers  +311 −66       ┃          ┃ 3 fichiers  +21 −8         ┃              ║
+║ ▸ 1 L'explication et la relecture, en une passe                                   │  │ 0 fichiers     │─────────▶┃ + src/refunds/             ┃─────────▶┃ → stripe_client.ts         ┃              ║
+║     environ 35 s · environ 180 000 jetons lus, 7 000 écrits                       │  └────────────────┘          ┃ − legacy_refund.ts         ┃          ┃ ~ package.json             ┃              ║
+║                                                                                   │                              ┃ ~ openapi.yaml             ┃          ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛              ║
+║   2 L'explication seule                                                           │                              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                        ┊                             ║
+║     ce qui change, pourquoi, quoi regarder en premier, un parcours s'il aide ·    │                                            │                                       ┊                             ║
+║     environ 30 s · environ 45 000 jetons lus, 5 000 écrits                        │                                            │                                       ┊  nouveau lien               ║
+║                                                                                   │                                            ▼                                       ┊  payments → db              ║
+║   3 La relecture seule                                                            │                              ┏━ db ━━━━━━━━━━━━━━━━━━━━━━━┓                        ┊                             ║
+║     des remarques à leur ligne, comme r aujourd'hui · environ 20 s · environ      │                              ┃ 1 fichier  +31             ┃◀┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┘                             ║
+║     90 000 jetons lus, 3 500 écrits                                               │                              ┃ + 0042_refunds.sql         ┃  ajouté dans payments/package.json                   ║
+║                                                                                   │                              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                                      ║
+║ Le temps en premier, puis les jetons, qui comptent dans votre quota : quelques    │                                                                                                                  ║
+║ centimes au plus en équivalent, mesurés sur 32 sessions d'essai, puis sur les     │  ━━ touchée   ── non touchée   ─▶ dépend de, déclaré   ┈▶ lien ajouté par ce changement                          ║
+║ vôtres. Une session en lecture seule du petit modèle de la relecture : elle lit   │  + − ~ → ajouté, retiré, modifié, renommé   web est liée à ce qui est touché, donc montrée                       ║
+║ le changement à 4f1c2ab et n'écrit rien dans le dépôt. Ce qu'elle écrit est       │                                                                                                                  ║
+║ gardé pour ce commit : le rouvrir ne coûte rien, et un commit de plus le fait     │                                                                                                                  ║
+║ dire « de 4f1c2ab ».                                                              │  LE PARCOURS D'UN REMBOURSEMENT   dessin de l'IA · un avis                                                       ║
+║                                                                                   │  pas demandé : il est dessiné avec l'explication, quand le changement a un parcours qui le vaut                  ║
+║ Elle sera écrite en français : la langue choisie dans volee · , pour la changer   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║ ↵ demander les deux   1-3 choisir   esc retour au diff                            │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ EXPLANATION    ↵ ask   1-3 choose   esc back to the diff
+```
+<!-- /grid:34-explanation-not-asked-persons-language-large -->
+
+`34-explanation-not-asked-persons-language-small.png` (100x30)
+
+<!-- grid:34-explanation-not-asked-persons-language-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+╔═ Review ══ Refund from the order page ══ Explanation ════════════════════ esc back to the diff ══╗
+║ Pas encore d'explication de ce changement. Rien n'a été demandé, rien dépensé.                   ║
+║ Votre réglage : seulement sur une touche · , change quand elle est écrite                        ║
+║                                                                                                  ║
+║ DEMANDER À LA SESSION DE RELECTURE   le prix est dit avant, rien ne part avant ↵                 ║
+║                                                                                                  ║
+║ ▸ 1 L'explication et la relecture, en une passe                                                  ║
+║     environ 35 s · environ 180 000 jetons lus, 7 000 écrits                                      ║
+║                                                                                                  ║
+║   2 L'explication seule                                                                          ║
+║     ce qui change, pourquoi, quoi regarder en premier, un parcours s'il aide · environ 30 s ·    ║
+║     environ 45 000 jetons lus, 5 000 écrits                                                      ║
+║                                                                                                  ║
+║   3 La relecture seule                                                                           ║
+║     des remarques à leur ligne, comme r aujourd'hui · environ 20 s · environ 90 000 jetons       ║
+║     lus, 3 500 écrits                                                                            ║
+║                                                                                                  ║
+║ Le temps en premier, puis les jetons, qui comptent dans votre quota : quelques centimes au plus  ║
+║ en équivalent, mesurés sur 32 sessions d'essai, puis sur les vôtres. Une session en lecture      ║
+║ seule du petit modèle de la relecture : elle lit le changement à 4f1c2ab et n'écrit rien dans le ║
+║ dépôt. Ce qu'elle écrit est gardé pour ce commit : le rouvrir ne coûte rien, et un commit de     ║
+║ plus le fait dire « de 4f1c2ab ».                                                                ║
+║                                                                                                  ║
+║ Elle sera écrite en français : la langue choisie dans volee · , pour la changer                  ║
+║                                                                                                  ║
+║ ↵ demander les deux   1-3 choisir   esc retour au diff                                           ║
+║                                                                                                  ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ EXPLANATION    ↵ ask   1-3 choose   esc back to the diff
+```
+<!-- /grid:34-explanation-not-asked-persons-language-small -->
