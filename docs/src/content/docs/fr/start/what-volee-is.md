@@ -5,8 +5,8 @@ description: volee est un orchestrateur d'agents de code pour votre terminal. Ce
 
 **volee est la tour de contrôle de vos agents de code** : un orchestrateur d'agents de code, dans votre
 terminal. Il peut leur distribuer le travail. Il montre aussi qui a besoin de vous, réunit ce qui attend
-votre réponse, et vérifie avant de fusionner un travail ou de supprimer une copie. Vous pouvez ouvrir
-n'importe quel agent et lui parler quand vous voulez.
+votre réponse, et vérifie avant de fusionner un travail. Chaque agent que volee lance travaille dans sa propre
+copie de votre projet, et vous pouvez l'ouvrir et lui parler quand vous voulez.
 
 L'agent qu'il prend en charge aujourd'hui est Claude Code. L'interface de volee est en anglais : cette
 documentation garde les mots de l'écran et les explique.

@@ -73,7 +73,7 @@ An older volee does not know what a newer one added, and says nothing of it:
 
 - **Before 0.34.0**, the explanations of a change and the language of the AI you chose are ignored. They are kept
   in files beside the database. The review session of these versions has a shell:
-  [what that means](../start/security.md#if-you-use-the-ai-review-update-to-0340).
+  [what that means](../start/security.md#from-0190-to-0330-update-if-you-use-the-ai-review).
 - **Before 0.33.0**, a lead you gave another name is shown with the name of its launch again, and the files you
   marked read and your remarks stay where they are, unread.
 - **Before 0.31.0**, a setting you chose in volee over a line of `config.lua` does not count: the line wins. An

@@ -173,7 +173,7 @@ pas lancer vos tests ni lire plus d'historique que les commits du changement.
 
 Ce n'est plus `/code-review` de Claude Code, que vous pouvez toujours lancer vous-même dans une session à vous. Avant
 la 0.34.0, la session de relecture avait un shell limité aux commandes git et lisait les réglages de la copie :
-[passez à la 0.34.0 si vous utilisez la relecture par IA](../start/security.md#si-vous-utilisez-la-relecture-par-ia-passez-à-la-0340).
+[passez à la 0.34.0 si vous utilisez la relecture par IA](../start/security.md#de-la-0190-à-la-0330-mettez-à-jour-si-vous-utilisez-la-relecture-par-ia).
 
 Que la session ne puisse pas lire hors de la copie qu'elle relit est mesuré sur Claude Code 2.1.358, et aucune option
 de Claude Code ne le promet. Les serveurs MCP de votre compte sont listés à la session, et n'ont pas été appelés en

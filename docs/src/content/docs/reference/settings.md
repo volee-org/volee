@@ -172,7 +172,7 @@ cannot run your tests or read more history than the commits of the change.
 
 This is no longer `/code-review` of Claude Code, which you can still run yourself in a session of your own.
 Before 0.34.0 the review session had a shell limited to git commands and read the settings of the copy:
-[update if you use the AI review](../start/security.md#if-you-use-the-ai-review-update-to-0340).
+[update if you use the AI review](../start/security.md#from-0190-to-0330-update-if-you-use-the-ai-review).
 
 That the session cannot read outside the copy it reviews is measured on Claude Code 2.1.358, and no option of
 Claude Code promises it. The MCP servers of your account are listed to the session, and were not called in two

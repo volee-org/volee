@@ -4,8 +4,9 @@
 # volee, la tour de contrôle de vos agents de code
 
 volee est un orchestrateur d'agents de code pour votre terminal. Il montre quel agent a besoin de
-vous, réunit ce qui attend votre réponse, et vérifie avant de fusionner ou de supprimer une copie.
-Parlez à chacun quand vous voulez.
+vous, réunit ce qui attend votre réponse, et vérifie avant de fusionner un travail. Chaque agent que volee
+lance travaille dans sa propre copie de votre projet, et vous pouvez l'ouvrir et lui parler quand vous
+voulez.
 
 *Libre et open source. macOS et Linux. L'interface est en anglais.*
 
@@ -25,13 +26,13 @@ rien.
 
 ### 2. Vous parlez à un agent
 
-Vous pouvez parler à n'importe quel agent, à tout moment : `refunds-web` travaille et ne vous attend
-pas. `↵` ouvre sa conversation : vous pouvez la lire. `i` permet de lui écrire, et il s'occupe de votre
+Vous pouvez parler à tout moment à un agent que volee a lancé : `refunds-web` travaille et ne vous
+attend pas. `↵` ouvre sa conversation : vous pouvez la lire. `i` permet de lui écrire, et il s'occupe de votre
 demande. `ctrl+q` arrête d'écrire, `esc` revient à l'arbre.
 
 ### 3. Vous voyez tout ce qui vous attend
 
-`M` ouvre Messages : ce que plusieurs agents attendent de vous, réuni pour que rien ne se perde.
+`M` ouvre Messages. Messages réunit au même endroit ce qui attend votre réponse, de tous les agents.
 Vous pouvez répondre ici, ou dans la conversation. Pour `search-spike`, `1` choisit et `↵` envoie.
 Pendant cinq secondes, `u` reprend votre réponse. Ensuite, il continue, avec votre réponse.
 
@@ -70,17 +71,17 @@ questions, à tout moment :
 
 ## Les bonnes pratiques, suivies pour vous
 
-Bien travailler avec des agents obéit à quelques règles, et la plupart sont dans la documentation de
-Claude Code. volee s'en occupe pour vous : il propose, ou il fait là où vous l'avez choisi, et chacune
+Dès que plusieurs agents travaillent pour vous, quelques règles épargnent votre temps et votre quota. La
+plupart sont dans la documentation de Claude Code. volee s'en occupe pour vous : il propose, ou il fait là où vous l'avez choisi, et chacune
 se désactive.
 
 | Sans volee | Avec volee |
 | --- | --- |
-| Chaque compte rendu réveille l'agent du dessus, qui renvoie toute sa conversation | Là où vous l'avez choisi, un compte rendu qui ne demande rien attend le prochain tour de l'agent du dessus |
+| Quand un agent travaille pour un autre, chaque message qu'il envoie fait renvoyer à l'autre toute sa conversation, et cela compte dans votre quota | Là où vous l'avez choisi, un message qui ne demande rien attend que l'autre agent reprenne la main de toute façon |
 | Le plus gros modèle pour toutes les tâches, ou un modèle changé en cours de route | Un modèle et un effort proposés quand vous lancez un agent, d'après les mots de sa tâche. Le vôtre l'emporte toujours |
-| Deux agents modifient le même fichier, et vous l'apprenez à la fusion | Chaque agent a sa propre copie. volee le dit quand vous en lancez un, et prévient les deux workers d'une mission |
-| Un agent essaie une troisième voie, puis une quatrième, sans rien dire | Il dit qu'il est coincé après deux essais, et volee propose de confier l'action à un agent neuf |
-| Un lead traîne des jours de conversation à chaque réveil | volee propose une conversation neuve avec ce qu'il a gardé, et une touche y ramène |
+| Deux agents modifient le même fichier, et vous l'apprenez à la fusion | Chaque agent a sa propre copie du projet. volee le dit quand vous en lancez un sur un fichier qu'un autre a déjà, et prévient les deux quand il le voit plus tard |
+| Un agent essaie une troisième voie, puis une quatrième, sans rien dire | Les consignes que volee donne à un agent avec sa tâche lui disent de s'arrêter après deux essais ratés et de le dire. volee propose alors de confier cette tâche à un agent neuf |
+| Un agent qui dirige les autres pendant des jours renvoie des jours de conversation chaque fois qu'il reprend la main | volee lui propose une conversation neuve, qui part de ce qui a été décidé. L'ancienne est gardée, et vous pouvez y revenir |
 
 [Chaque pratique, et comment la désactiver](guides/good-practice.md). [Comment nous avons mesuré, et ce
 qui va contre volee](project/how-we-measured.md).
@@ -99,15 +100,15 @@ qui va contre volee](project/how-we-measured.md).
 là. Le reste est là si vous le voulez, et rien n'est une étape à atteindre.
 
 - **Une seule tâche.** Vous parlez à un agent, comme aujourd'hui.
-- **Plusieurs tâches sans lien.** Chacune peut avoir son **worker**, dans sa propre copie du projet,
+- **Plusieurs tâches sans lien.** Chacune peut avoir son **worker**, un agent qui fait une seule tâche, dans sa propre copie du projet,
   pour qu'ils ne se gênent pas.
-- **Trop de choses à suivre.** Un **lead** peut vous aider. Vous lui dites ce que vous voulez. Il
+- **Trop de choses à suivre.** Un **lead** peut vous aider : un agent à qui vous parlez, et qui dirige les autres. Vous lui dites ce que vous voulez. Il
   lance les workers et vous tient au courant. Lui-même ne code pas.
 - **Un objectif trop gros pour un seul agent**, ou sur plusieurs projets. Un **coordinateur** peut le
   partager entre des workers et les suivre jusqu'au bout.
 
-Quel que soit votre choix, une demande d'autorisation vous arrive directement, et vous pouvez ouvrir
-n'importe quel agent pour lui parler. [Ce que vous pouvez ajouter, et ce dont vous pouvez vous
+Quel que soit votre choix, une demande d'autorisation vous arrive directement, et vous pouvez écrire à
+n'importe quel agent. [Ce que vous pouvez ajouter, et ce dont vous pouvez vous
 passer](guides/your-way.md)
 
 ## Une mission, une branche

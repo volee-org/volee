@@ -6,6 +6,9 @@ description: What volee reads, writes and sends, what it never does, and what it
 In a hurry? Read the table. And you can always [remove everything](#remove-everything).
 This page is about volee with Claude Code.
 
+An older version, from 0.19.0 to 0.33.0, with the AI review in use:
+[update](#from-0190-to-0330-update-if-you-use-the-ai-review).
+
 ## In short
 
 | Your question | The answer |
@@ -24,22 +27,6 @@ and goes on asking there if volee stops or breaks down.
 *How to check: with an agent waiting for a permission, run `volee daemon stop`. It stops the
 daemon, the part of volee that listens in the background. The request is still in the agent's own
 terminal.*
-
-## If you use the AI review, update to 0.34.0
-
-From 0.19.0 to 0.33.0, the session that reviews a finished work had a shell limited to git commands, and it read
-the settings of the copy it reviewed. A project whose own configuration names a program could make that session run
-it, and the session could read or write a file outside the copy. It takes a project, or an agent working in it,
-that sets such a configuration, and a review of that work: asked with `r`, or by the automatic review. No use of it
-is known.
-
-- **Who should update:** everybody who uses the AI review, by its key or by the automatic review.
-- **How:** [update](../reference/update.md) to 0.34.0 or later, restart the daemon (`volee daemon stop && volee
-  daemon start`), then quit and run volee again in every window. `volee --version` says which version you have.
-- **What else it repairs:** in 0.33.0 the findings of a second reviewer, which a high risk change has, were not
-  read, and the review showed fewer findings than were found.
-
-Only the latest version gets security fixes.
 
 ## What leaves your machine
 
@@ -187,6 +174,22 @@ volee looks at which program is asking. In doubt, it does not take it for you.
 
 You need no lead. The whole table: [Work with a
 lead](../guides/work-with-a-lead.md#what-a-lead-may-do-in-your-place).
+
+## From 0.19.0 to 0.33.0, update if you use the AI review
+
+From 0.19.0 to 0.33.0, the session that reviews a finished work had a shell limited to git commands, and it read
+the settings of the copy it reviewed. A project whose own configuration names a program could make that session run
+it, and the session could read or write a file outside the copy. It takes a project, or an agent working in it,
+that sets such a configuration, and a review of that work: asked with `r`, or by the automatic review. No use of it
+is known.
+
+- **Who should update:** everybody who uses the AI review, by its key or by the automatic review.
+- **How:** [update](../reference/update.md) to 0.34.0 or later, restart the daemon (`volee daemon stop && volee
+  daemon start`), then quit and run volee again in every window. `volee --version` says which version you have.
+- **What else it repairs:** in 0.33.0 the findings of a second reviewer, which a high risk change has, were not
+  read, and the review showed fewer findings than were found.
+
+Only the latest version gets security fixes.
 
 ## Remove everything
 

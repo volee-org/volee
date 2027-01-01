@@ -5,7 +5,8 @@ description: volee is a coding agent orchestrator for your terminal. What it doe
 
 **volee is the control tower for your coding agents**: a coding agent orchestrator, in your terminal.
 It can hand out the work to them. It also shows who needs you, gathers what waits for your answer, and
-checks before it merges their work or removes a copy. You can open any agent and talk to it when you like.
+checks before it merges their work. Each agent volee starts works in its own copy of your project, and you can
+open it and talk to it when you like.
 
 The agent it supports today is Claude Code.
 

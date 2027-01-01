@@ -18,7 +18,7 @@ before you update to it.
 checked, each line with whose word it is.
 
 - **If you use the AI review, update**: this version closes a weakness of the review session of 0.19.0 to 0.33.0.
-  [Who should update, and how](../start/security.md#if-you-use-the-ai-review-update-to-0340).
+  [Who should update, and how](../start/security.md#from-0190-to-0330-update-if-you-use-the-ai-review).
 - The AI review is now a session volee starts itself, which only reads. `r` and the automatic review work as before
   from your side. It is no longer Claude Code's `/code-review`, which you can still run yourself.
 - `a` in the review window asks a small model to explain the change: what it does, why, where to look first. Nothing

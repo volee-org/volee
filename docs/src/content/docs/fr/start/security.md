@@ -6,6 +6,9 @@ description: Ce que volee lit, écrit et envoie, ce qu'il ne fait jamais, et ce 
 Vous êtes pressé ? Lisez le tableau. Et vous pouvez toujours [tout enlever](#tout-enlever).
 Cette page parle de volee utilisé avec Claude Code.
 
+Une version plus ancienne, de la 0.19.0 à la 0.33.0, avec la relecture par IA :
+[mettez à jour](#de-la-0190-à-la-0330-mettez-à-jour-si-vous-utilisez-la-relecture-par-ia).
+
 ## En bref
 
 | Votre question | La réponse |
@@ -25,24 +28,6 @@ panne, elle est toujours là.
 *Pour vérifier : pendant qu'un agent attend une autorisation, lancez `volee daemon stop`. Cette commande
 arrête le daemon, la partie de volee qui écoute en arrière-plan. La demande est toujours dans le terminal
 de l'agent.*
-
-## Si vous utilisez la relecture par IA, passez à la 0.34.0
-
-De la 0.19.0 à la 0.33.0, la session qui relit un travail fini avait un shell limité à des commandes git, et elle
-lisait les réglages de la copie qu'elle relisait. Un projet dont la configuration nomme un programme pouvait le faire
-lancer par cette session, et la session pouvait lire ou écrire un fichier hors de la copie. Il faut pour cela un
-projet, ou un agent qui y travaille, qui pose une telle configuration, et une relecture de ce travail : demandée avec
-`r`, ou par la relecture automatique. Aucun usage n'en est connu.
-
-- **Qui doit mettre à jour :** tous ceux qui utilisent la relecture par IA, par sa touche ou par la relecture
-  automatique.
-- **Comment :** [mettez à jour](../reference/update.md) vers la 0.34.0 ou une version plus récente, relancez le daemon
-  (`volee daemon stop && volee daemon start`), puis quittez volee et relancez-le dans chaque fenêtre. `volee --version`
-  dit quelle version vous avez.
-- **Ce qu'elle répare aussi :** dans la 0.33.0, les remarques d'un deuxième relecteur, qu'a un changement à haut
-  risque, n'étaient pas lues, et la relecture en montrait moins qu'il n'en avait été trouvé.
-
-Seule la dernière version reçoit des correctifs de sécurité.
 
 ## Ce qui sort de votre machine
 
@@ -206,6 +191,24 @@ volee regarde quel programme s'adresse à lui. En cas de doute, il considère qu
 
 Vous pouvez vous passer de lead. Le tableau complet :
 [Travailler avec un lead](../guides/work-with-a-lead.md#ce-quun-lead-peut-faire-à-votre-place).
+
+## De la 0.19.0 à la 0.33.0, mettez à jour si vous utilisez la relecture par IA
+
+De la 0.19.0 à la 0.33.0, la session qui relit un travail fini avait un shell limité à des commandes git, et elle
+lisait les réglages de la copie qu'elle relisait. Un projet dont la configuration nomme un programme pouvait le faire
+lancer par cette session, et la session pouvait lire ou écrire un fichier hors de la copie. Il faut pour cela un
+projet, ou un agent qui y travaille, qui pose une telle configuration, et une relecture de ce travail : demandée avec
+`r`, ou par la relecture automatique. Aucun usage n'en est connu.
+
+- **Qui doit mettre à jour :** tous ceux qui utilisent la relecture par IA, par sa touche ou par la relecture
+  automatique.
+- **Comment :** [mettez à jour](../reference/update.md) vers la 0.34.0 ou une version plus récente, relancez le daemon
+  (`volee daemon stop && volee daemon start`), puis quittez volee et relancez-le dans chaque fenêtre. `volee --version`
+  dit quelle version vous avez.
+- **Ce qu'elle répare aussi :** dans la 0.33.0, un changement à haut risque est relu par un deuxième relecteur, et
+  ses remarques n'étaient pas lues : la relecture montrait moins de remarques qu'il n'en avait été trouvé.
+
+Seule la dernière version reçoit des correctifs de sécurité.
 
 ## Tout enlever
 

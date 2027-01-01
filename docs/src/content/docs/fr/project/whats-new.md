@@ -19,7 +19,7 @@ volee a vérifié, chaque ligne avec le nom de qui le dit.
 
 - **Si vous utilisez la relecture par IA, mettez à jour** : cette version corrige une faille de la session de
   relecture des versions 0.19.0 à 0.33.0.
-  [Qui doit mettre à jour, et comment](../start/security.md#si-vous-utilisez-la-relecture-par-ia-passez-à-la-0340).
+  [Qui doit mettre à jour, et comment](../start/security.md#de-la-0190-à-la-0330-mettez-à-jour-si-vous-utilisez-la-relecture-par-ia).
 - La relecture par IA est maintenant une session que volee lance lui-même, et qui ne fait que lire. `r` et la
   relecture automatique marchent comme avant pour vous. Ce n'est plus le `/code-review` de Claude Code, que vous
   pouvez toujours lancer vous-même.

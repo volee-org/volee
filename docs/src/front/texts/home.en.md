@@ -6,8 +6,8 @@
 # volee, the control tower for your coding agents
 
 volee is a coding agent orchestrator for your terminal. It shows which agent needs you, gathers
-what waits for your answer, and checks before it merges or removes a copy. Talk to any agent when
-you like.
+what waits for your answer, and checks before it merges a work. Each agent volee starts works in
+its own copy of your project, and you can open it and talk to it when you like.
 
 *Free and open source. macOS and Linux.*
 
@@ -26,13 +26,13 @@ there, as you open any agent. The others go on working, and your silence approve
 
 ### 2. You talk to an agent
 
-You can talk to any agent, at any time: `refunds-web` is at work, and is not waiting for you.
+You can talk to an agent volee started at any time: `refunds-web` is at work, and is not waiting for you.
 `↵` opens its conversation, to read. `i` lets you write, and it gets to what you ask. `ctrl+q`
 stops writing, `esc` goes back to the tree.
 
 ### 3. You see everything that waits
 
-`M` opens Messages: what several agents want from you, gathered so that nothing gets lost. You
+`M` opens Messages. Messages gathers in one place what waits for your answer, from every agent. You
 can answer here, or in the conversation. For `search-spike`, `1` chooses and `↵` sends. For
 five seconds, `u` takes it back. Then it goes on, with your answer.
 
@@ -70,16 +70,17 @@ at any time:
 
 ## Good practice, looked after for you
 
-Working well with agents has rules, and most are in Claude Code's own documentation. volee looks after
-them for you: it proposes, or does it where you chose so, and you can turn each one off.
+Once several agents work for you, a few rules save your time and your quota. Most are in Claude Code's
+own documentation. volee looks after them for you: it proposes, or does it where you chose so, and you
+can turn each one off.
 
 | Without volee | With volee |
 | --- | --- |
-| Every report wakes the agent above, which sends its whole conversation again | Where you chose it, a report that asks nothing waits for the next turn of the agent above |
+| When one agent works for another, each message it sends makes the other one send its whole conversation again, and that counts in your quota | Where you chose it, a message that asks nothing waits until the other agent takes a turn anyway |
 | The largest model for every task, or a model changed halfway | A model and an effort proposed when you start an agent, from the words of its task. Yours always wins |
-| Two agents change the same file, and you learn it at the merge | Each agent has its own copy. volee says it when you start one, and tells both workers of a mission |
-| An agent tries a third way, then a fourth, in silence | It says it is stuck after two tries, and volee proposes to give the action to a fresh agent |
-| A lead carries days of conversation at every wake | volee proposes a fresh conversation with what it kept, and one key goes back |
+| Two agents change the same file, and you learn it at the merge | Each agent has its own copy of the project. volee says it when you start one on a file another already has, and tells both when it sees it later |
+| An agent tries a third way, then a fourth, in silence | The instructions volee gives an agent with its task tell it to stop after two failed tries and to say so. volee then proposes to give that task to a fresh agent |
+| An agent that runs the others for days sends days of conversation again each time it takes a turn | volee proposes a fresh conversation for it, which starts from what was decided. The earlier one is kept, and you can go back to it |
 
 [Each practice, and how to turn it off](guides/good-practice.md). [How we measured, and what goes
 against volee](project/how-we-measured.md).
@@ -98,14 +99,14 @@ against volee](project/how-we-measured.md).
 is there if you want it, and none of it is a step to reach.
 
 - **One task.** You talk to one agent, as you do today.
-- **Several unrelated tasks.** They can each have a **worker**, in its own copy of the project, so
+- **Several unrelated tasks.** They can each have a **worker**, an agent that does one task, in its own copy of the project, so
   that they do not get in each other's way.
-- **Too much to follow.** A **lead** can help. You tell it what you want. It starts the workers,
+- **Too much to follow.** A **lead** can help: an agent you talk to, which runs the others. You tell it what you want. It starts the workers,
   tells you where things are, and does not code.
 - **One goal too big for one agent**, or over several projects. A **coordinator** can split it
   between workers, and follow them to the end.
 
-Whatever you choose, a permission comes straight to you, and you can open any agent to talk to it.
+Whatever you choose, a permission comes straight to you, and you can write to any agent.
 [What you can add, and what you can do without](guides/your-way.md)
 
 ## One mission, one branch

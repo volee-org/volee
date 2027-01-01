@@ -73,7 +73,7 @@ Un volee plus ancien ne connaît pas ce qu'un plus récent a ajouté, et n'en di
 
 - **Avant la 0.34.0**, les explications d'un changement et la langue de l'IA que vous avez choisie sont ignorées.
   Elles sont gardées dans des fichiers à côté de la base. La session de relecture de ces versions a un shell :
-  [ce que cela veut dire](../start/security.md#si-vous-utilisez-la-relecture-par-ia-passez-à-la-0340).
+  [ce que cela veut dire](../start/security.md#de-la-0190-à-la-0330-mettez-à-jour-si-vous-utilisez-la-relecture-par-ia).
 - **Avant la 0.33.0**, un lead à qui vous avez donné un autre nom reprend le nom de son lancement, et les fichiers
   que vous avez marqués comme lus et vos remarques restent où ils sont, sans être lus.
 - **Avant la 0.31.0**, un réglage que vous avez choisi dans volee par-dessus une ligne de `config.lua` ne compte
