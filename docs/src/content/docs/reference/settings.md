@@ -447,7 +447,8 @@ by key, and `config.lua` holds the rest. The program that plays the sound is onl
 
 `sides.json`, in the folder where volee keeps what it remembers ([`VOLEE_STATE_DIR`](environment.md)), holds the
 side of the tree each mission has, so that nobody moves from one start to the next. `sides.lock`, beside it, is
-held by the window that writes. Losing them costs only the sides.
+held by the window that writes. Losing them costs only the sides. `view.json`, in the same folder, keeps the tree or
+the list, how close the tree is, the order of the list and what is folded in it.
 
 If volee cannot read one of its files, it says so, leaves it as it is, and takes the careful side: no
 sound, no review by itself unless it remembers that you chose it, and a lead that does not answer for

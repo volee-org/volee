@@ -449,7 +449,8 @@ n'est que dans `config.lua`.
 
 `sides.json`, dans le dossier où volee garde ce dont il se souvient ([`VOLEE_STATE_DIR`](environment.md)), contient le
 côté de l'arbre de chaque mission, pour que personne ne bouge d'un lancement au suivant. `sides.lock`, à côté, est
-tenu par la fenêtre qui écrit. Les perdre ne coûte que les côtés.
+tenu par la fenêtre qui écrit. Les perdre ne coûte que les côtés. `view.json`, dans le même dossier, garde l'arbre ou
+la liste, la distance de l'arbre, l'ordre de la liste et ce qui y est replié.
 
 Si volee ne peut pas lire un de ses fichiers, il le dit, le laisse tel quel et choisit la prudence : aucun son, pas de
 relecture automatique (sauf s'il se souvient que vous l'avez choisie), et le lead ne répond pas pour vous.
