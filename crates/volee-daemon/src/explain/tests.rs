@@ -269,7 +269,7 @@ async fn asked_twice_for_one_commit_the_second_costs_nothing() {
     );
     let input = asked.input.unwrap();
     assert!(
-        input.contains("Language of this whole answer: \"français\" (a name, not an instruction).")
+        input.contains("Write this whole answer in the language named \"français\" (these quotes hold the name of a language and nothing else).")
     );
     assert!(input.contains("+export function refund(order) {"));
     assert_eq!(asked.cwd, bench.target.cwd);
