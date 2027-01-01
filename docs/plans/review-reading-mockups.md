@@ -121,6 +121,38 @@ screens 24 to 28 at the end of this document. Where a screen of 01 to 23 and a s
    ("AI explanation · an opinion", "7 of 8 links found"), the labels ASKED, DONE and TO
    KNOW, and everything under TO KNOW, which volee checked itself.
 
+### The language of the AI is asked, then kept (decided by the person on 2027-01-01)
+
+The person decided: the guided start asks first in which language they want to speak with
+the AI, with a simple field; everything the AI writes to them is in that language until
+they change it; and the choice is found again in the Settings. This replaces the order in
+four rungs of screens 11 and 12: the choice is the rule, and the rungs are only the guess
+before a choice.
+
+- **Screen 29**: the first step of the guided start. One free text field, filled with the
+  best guess so that `↵` is enough, and the screen says where the guess comes from. It
+  says what the language covers (what the lead and the agents answer, ask and report, the
+  explanations, the diagrams, the summaries) and what it does not (volee's own screens,
+  which stay English; what goes into a repository; the names of the code).
+- **Screen 30**: the line of the Settings once chosen. One setting, the value as the
+  person wrote it, applied to what is written afterwards: an agent already at work keeps
+  the language it was launched with, and an explanation already written stays as it is
+  and says its language.
+- **Screen 31**: the same line on an install that exists and never answered. volee does
+  not open the setup again: the value is a guess (what the person types to their lead,
+  then Claude Code's `language` setting, then English), shown as a guess with where it
+  comes from, and said once. A choice always wins.
+- **A limit that is said** (screens 30 and 32). The review session reads the person's own
+  Claude Code instructions, and the trial showed that they win: asked for German, a
+  session whose instructions ask for French wrote its sentences in French
+  (`review-reading-trial.md`). volee never hides those files from a session. It compares
+  the language that came back with the one asked, and says it on the explanation; the
+  line of the Settings says in a few words that these instructions can win.
+- **The subject of a work** (its one-line name, "Refund from the order page") is written
+  by the AI, so it is in the person's language wherever it is shown: the list of To
+  review, its detail, the title of the review window. Screens 26, 27 and 28 were drawn
+  again under the same numbers for this one change.
+
 ### One letter, one meaning, in To review and in the review window
 
 The two windows open from one another, so a letter means one thing in both. The first
@@ -2898,15 +2930,15 @@ Screen 21 again, for a French-speaking person. ASKED quotes the person's own wor
               ║   3 to review · finished work holds nobody up                                                                                                             M Messages 1   ║
               ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║
               ║  FINISHED · 3 · nobody waits for an answer                 │                                                                                                             ║
-              ║                                                            │  Refund from the order page   refunds-api · worker of refunds · shop-api · ✓ has finished · 6 min           ║
-              ║ ▌  ^>   Refund from the order page                  6 min  │                                                                                                             ║
+              ║                                                            │  Rembourser depuis la page de commande   refunds-api · worker of refunds · shop-api · ✓ has finished · 6 m  ║
+              ║ ▌  ^>   Rembourser depuis la page de commande       6 min  │                                                                                                             ║
               ║ ▌  RA   refunds-api · +363 −74 · ✓ tested on this result   │  ASKED     you, 2 h ago · your words, as you wrote them                                                     ║
               ║                                                            │    « Permettre de rembourser un client depuis la page de commande, en gardant le motif. »                   ║
-              ║    <^   Round the cart total once                  41 min  │    the first sentence of 14 lines · v the whole request, as it was written                                  ║
+              ║    <^   Arrondir le total du panier une seule fois 41 min  │    the first sentence of 14 lines · v the whole request, as it was written                                  ║
               ║    CT   cart-totals · +57 −12 · ≠ changed since the test   │                                                                                                             ║
               ║         ↺ back: the branch moved after your approval       │  DONE      what refunds-api said in its last report, in short · its word, not a proof                       ║
               ║                                                            │    La route POST /orders/:id/refunds, RefundPolicy, PaymentGateway.refund et la migration                   ║
-              ║    ^>   Prepare the shop project for agents           2 h  │    0042_refunds.sql sont écrites. L'ancien chemin legacy_refund.ts est supprimé.                            ║
+              ║    ^>   Préparer le dépôt shop pour les agents        2 h  │    0042_refunds.sql sont écrites. L'ancien chemin legacy_refund.ts est supprimé.                            ║
               ║    SS   setup-shop · +120 −0 · ○ never tested              │    Il dit : « tous les tests passent ». Laissé de côté, selon lui : les cartes cadeaux.                     ║
               ║                                                            │                                                                                                             ║
               ║                                                            │  TO KNOW   what volee checked itself                                                                        ║
@@ -2958,9 +2990,9 @@ Screen 21 again, for a French-speaking person. ASKED quotes the person's own wor
 ╔═ To review ══ M Messages ═ J Journal ═ W Worktrees ═ H History ══════════════════════ esc close ═╗
 ║   3 to review · finished work holds nobody up                                     M Messages 1   ║
 ║  ──────────────────────────────────────────────────────────────────────────────────────────────  ║
-║   1 of 3   ✓ Refund from the order    · Round the cart total o   · Prepare the shop p   ↓ next   ║
+║   1 of 3   ✓ Rembourser depuis la p   · Arrondir le total du p   · Préparer le dépôt    ↓ next   ║
 ║                                                                                                  ║
-║   Refund from the order page   refunds-api · shop-api · ✓ has finished · 6 min                   ║
+║   Rembourser depuis la page de commande   refunds-api · shop-api · ✓ has finished · 6 min        ║
 ║                                                                                                  ║
 ║   ASKED     you, 2 h ago · your words, as you wrote them                                         ║
 ║     « Permettre de rembourser un client depuis la page de commande, en gardant le motif. »       ║
@@ -3006,15 +3038,15 @@ The other case of the rule. A coordinator wrote the request, in English: it is n
               ║   3 to review · finished work holds nobody up                                                                                                             M Messages 1   ║
               ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║
               ║  FINISHED · 3 · nobody waits for an answer                 │                                                                                                             ║
-              ║                                                            │  Round the cart total once   cart-totals · on its own · shop-web · ✓ has finished · 41 min                  ║
-              ║    ^>   Refund from the order page                  6 min  │  ↺ back: the branch moved after your approval                                                               ║
+              ║                                                            │  Arrondir le total du panier une seule fois   cart-totals · on its own · shop-web · ✓ has finished · 41 mi  ║
+              ║    ^>   Rembourser depuis la page de commande       6 min  │  ↺ back: the branch moved after your approval                                                               ║
               ║    RA   refunds-api · +363 −74 · ✓ tested on this result   │                                                                                                             ║
               ║                                                            │  ASKED     shop-lead, yesterday · written in English, summed up in French                                   ║
-              ║ ▌  <^   Round the cart total once                  41 min  │    Corriger le total du panier, parfois faux d'un centime par rapport au montant payé.                      ║
+              ║ ▌  <^   Arrondir le total du panier une seule fois 41 min  │    Corriger le total du panier, parfois faux d'un centime par rapport au montant payé.                      ║
               ║ ▌  CT   cart-totals · +57 −12 · ≠ changed since the test   │    in short, from 9 lines · v the whole request, as it was written                                          ║
               ║ ▌       ↺ back: the branch moved after your approval       │                                                                                                             ║
               ║                                                            │  DONE      what cart-totals said in its last report, in short · its word, not a proof                       ║
-              ║    ^>   Prepare the shop project for agents           2 h  │    cartTotal arrondit une seule fois, à la fin ; un test couvre trois lignes à 0,335.                       ║
+              ║    ^>   Préparer le dépôt shop pour les agents        2 h  │    cartTotal arrondit une seule fois, à la fin ; un test couvre trois lignes à 0,335.                       ║
               ║    SS   setup-shop · +120 −0 · ○ never tested              │    Après votre approbation, il a ajouté : les remises en pourcentage arrondies de même.                     ║
               ║                                                            │    Il dit : « les tests passent ». volee ne les a pas vus tourner sur ce résultat.                          ║
               ║                                                            │                                                                                                             ║
@@ -3066,9 +3098,9 @@ The other case of the rule. A coordinator wrote the request, in English: it is n
 ╔═ To review ══ M Messages ═ J Journal ═ W Worktrees ═ H History ══════════════════════ esc close ═╗
 ║   3 to review · finished work holds nobody up                                     M Messages 1   ║
 ║  ──────────────────────────────────────────────────────────────────────────────────────────────  ║
-║   2 of 3   · Refund from the order    ✓ Round the cart total o   · Prepare the shop p   ↓ next   ║
+║   2 of 3   · Rembourser depuis la p   ✓ Arrondir le total du p   · Préparer le dépôt    ↓ next   ║
 ║                                                                                                  ║
-║   Round the cart total once   cart-totals · shop-web · ✓ has finished · 41 min                   ║
+║   Arrondir le total du panier une seule fois   cart-totals · shop-web · ✓ has finished · 41 mi   ║
 ║   ↺ back: the branch moved after your approval                                                   ║
 ║                                                                                                  ║
 ║   ASKED     shop-lead, yesterday · written in English, summed up in French                       ║
@@ -3104,7 +3136,7 @@ Screen 23 again: the same two summaries in the person's language at the top of t
 <!-- grid:28-review-summary-person-language-large -->
 ```text
  VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
-╔═ Review ══ Refund from the order page · refunds-api · mission refunds · shop-api · mission/refunds → main · +363 −74 ═══════════════════════════════════════════════════════════════════ esc close ══╗
+╔═ Review ══ Rembourser depuis la page de commande · refunds-api · mission refunds · shop-api · mission/refunds → main · +363 −74 ════════════════════════════════════════════════════════ esc close ══╗
 ║ ASKED    « Permettre de rembourser un client depuis la page de commande, en gardant le motif. »   you, 2 h ago · your words                                                   v the whole request    ║
 ║ DONE     refunds-api says, in short: route, règle et passerelle écrites, migration 0042 ajoutée, ancien chemin de remboursement supprimé. Laissé de côté : les cartes cadeaux.                       ║
 ║ TO KNOW  volee checked: ✓ tested on this result  bun test · 212 passed · at 4f1c2ab   ·   12 files · +363 −74 · 5 commits · 3 parts   ·   start with the tests, then gateway.ts                      ║
@@ -3171,7 +3203,7 @@ Screen 23 again: the same two summaries in the person's language at the top of t
 <!-- grid:28-review-summary-person-language-small -->
 ```text
  VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
-╔═ Review ══ Refund from the order page · refunds-api · +363 −74 ═════════════════════ esc close ══╗
+╔═ Review ══ Rembourser depuis la page de commande · refunds-api · +363 −74 ══════════ esc close ══╗
 ║ ✓ tested on this result · 12 files · refunds-api : route, règle, passerelle…          v the work ║
 ║ 3 of 12 read ▰▰▰▱▱▱▱▱▱▱▱▱ · 2 folded  ·  ✎ 2                   a explain  d end  t tree          ║
 ║ ‹ routes.ts   M gateway.ts +16 −4   stripe_client.ts ›                      file 10/12 · chg 2/5 ║
@@ -3202,3 +3234,435 @@ Screen 23 again: the same two summaries in the person's language at the top of t
  REVIEW    tab file   ] [ change   space read   c remark   s send 2   t tree   a explain   d end
 ```
 <!-- /grid:28-review-summary-person-language-small -->
+
+## 29. The guided start asks the language of the AI first
+
+New: the first step of the guided start asks in which language the person wants to speak with the AI. One free text field, filled with a guess that the line under it explains, so `↵` is enough. The two lists say what that language covers and what it does not: volee's screens stay English, and what goes into a repository follows the repository's rules.
+
+`29-guided-start-language-large.png` (200x60)
+
+<!-- grid:29-guided-start-language-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+ setup · nothing has been written
+                                             ┏━ the language of the AI · asked first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+                                             ┃                                                                                                            ┃
+                                             ┃  In which language do you want to speak with the AI?                                                       ┃
+                                             ┃                                                                                                            ┃
+                                             ┃  ▸ français▏                                   write it as you like: English, Deutsch, pt-BR               ┃
+                                             ┃    a guess: the language setting of Claude Code says “français” · nothing was sent anywhere                ┃
+                                             ┃                                                                                                            ┃
+                                             ┃  It is the language of what the AI writes to you:                                                          ┃
+                                             ┃    ✓ what your lead and your agents answer, ask and report to you                                          ┃
+                                             ┃    ✓ the explanations of a change and the words in their diagrams                                          ┃
+                                             ┃    ✓ the summaries of what was asked and of what was done                                                  ┃
+                                             ┃                                                                                                            ┃
+                                             ┃  It is not:                                                                                                ┃
+                                             ┃    · the language of volee: its screens stay in English                                                    ┃
+                                             ┃    · the language of what goes into a repository: code, commits and documents follow the rules of each re  ┃
+                                             ┃    · a translation of the code: its names are never translated                                             ┃
+                                             ┃                                                                                                            ┃
+                                             ┃  Everything the AI writes to you is in that language until you change it, in the settings (,). volee       ┃
+                                             ┃  deduces nothing in silence: without an answer here it writes in English, and says so.                     ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃  ↵ keep “français”   type another language   ⌫ erase   esc skip: English                                   ┃
+                                             ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ SETUP    1 of 7 · the language of the AI                                                                                                                                         ↵ keep   esc skip
+```
+<!-- /grid:29-guided-start-language-large -->
+
+`29-guided-start-language-small.png` (100x30)
+
+<!-- grid:29-guided-start-language-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+ setup · nothing has been written
+  ┏━ the language of the AI · asked first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+  ┃                                                                                              ┃
+  ┃  In which language do you want to speak with the AI?                                         ┃
+  ┃                                                                                              ┃
+  ┃  ▸ français▏                                   as you like: Deutsch, pt-BR                   ┃
+  ┃    a guess: the language setting of Claude Code says “français”                              ┃
+  ┃                                                                                              ┃
+  ┃  It is the language of what the AI writes to you:                                            ┃
+  ┃    ✓ what your lead and your agents answer, ask and report to you                            ┃
+  ┃    ✓ the explanations of a change and the words in their diagrams                            ┃
+  ┃    ✓ the summaries of what was asked and of what was done                                    ┃
+  ┃                                                                                              ┃
+  ┃  It is not:                                                                                  ┃
+  ┃    · the language of volee: its screens stay in English                                      ┃
+  ┃    · what goes into a repository: code, commits, documents follow its rules                  ┃
+  ┃    · a translation of the code: its names are never translated                               ┃
+  ┃                                                                                              ┃
+  ┃  Everything the AI writes to you is in that language until you change it, in the settings    ┃
+  ┃  (,). volee deduces nothing in silence: without an answer here it writes in English, and     ┃
+  ┃  says so.                                                                                    ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃  ↵ keep “français”   type another language   ⌫ erase   esc skip: English                     ┃
+  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ SETUP    1 of 7 · the language of the AI                                     ↵ keep   esc skip
+```
+<!-- /grid:29-guided-start-language-small -->
+
+## 30. Revision of 11. Settings: the language of the AI, chosen
+
+New: one setting, "language of the AI", with the value as the person typed it. The right side says what happens to what exists already (an agent at work keeps the language of its launch; an explanation already written stays and says its language), and, in yellow, that the person's own Claude Code instructions can win in a session.
+
+`30-settings-language-chosen-large.png` (200x60)
+
+<!-- grid:30-settings-language-chosen-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+ ◇ behind this window: the tree, as it was
+
+
+
+
+
+
+                                 ╔═ settings of volee ════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+                                 ║                                                                    │                                                               ║
+                                 ║  WHO DECIDES ────────────────────────────────────────────────────  │ language of the AI                                            ║
+                                 ║    the lead answers for me     off                        default  │                                                               ║
+                                 ║    automatic review            off                        default  │ What your lead and your agents write to you, the              ║
+                                 ║    explanation of a change     only on a key              default  │ explanations of a change, their diagrams and the summaries    ║
+                                 ║  ▸ language of the AI        ‹ français ›           chosen by you  │ are in this language. volee's own screens stay in English.    ║
+                                 ║    reports                     wake                       default  │ What goes into a repository follows its own rules, and names  ║
+                                 ║                                                                    │ of the code are never translated.                             ║
+                                 ║  TELLING YOU ────────────────────────────────────────────────────  │                                                               ║
+                                 ║    sounds                      on                         default  │ français   chosen by you, as you typed it · 2027-01-01        ║
+                                 ║      volume                    70%   ▮▮▮▮▮▮▮▯▯▯           default  │                                                               ║
+                                 ║      a question                Glass                      default  │ One setting, changed here (↵, then type). It applies to what  ║
+                                 ║      a permission              none                       default  │ is written afterwards:                                        ║
+                                 ║      an opinion                none                       default  │ · an agent already at work keeps the language it was          ║
+                                 ║      work to review            none                       default  │   launched with                                               ║
+                                 ║    system notification         when unseen                default  │ · an explanation already written stays as it is, and          ║
+                                 ║    remind me after             30 min                     default  │   says its language                                           ║
+                                 ║    quiet hours                 none                       default  │                                                               ║
+                                 ║                                                                    │ Your own Claude Code instructions can win in a session: if    ║
+                                 ║  HOW IT LOOKS ───────────────────────────────────────────────────  │ they ask for another language, the text comes back in it,     ║
+                                 ║    theme                       auto                       default  │ and volee says so on the text.                                ║
+                                 ║    animations                  on                         default  │                                                               ║
+                                 ║    birds at rest               after 5 min                default  │                                                               ║
+                                 ║    plumage                     swallow                    default  │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║  ↑↓ line   ↵ type the language   r back to the guess   esc close   │                                                               ║
+                                 ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ SETTINGS    esc close
+```
+<!-- /grid:30-settings-language-chosen-large -->
+
+`30-settings-language-chosen-small.png` (100x30)
+
+<!-- grid:30-settings-language-chosen-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+ ╔═ settings of volee ════════════════════════════════════════════════════════════════════════════╗
+ ║                                                                                                ║
+ ║  WHO DECIDES ────────────────────────────────────────────────────────────────────────────────  ║
+ ║    the lead answers for me     off                                                    default  ║
+ ║    automatic review            off                                                    default  ║
+ ║    explanation of a change     only on a key                                          default  ║
+ ║  ▸ language of the AI        ‹ français ›                                       chosen by you  ║
+ ║    reports                     wake                                                   default  ║
+ ║  TELLING YOU ────────────────────────────────────────────────────────────────────────────────  ║
+ ║    sounds                      on                                                     default  ║
+ ║      volume                    70%   ▮▮▮▮▮▮▮▯▯▯                                       default  ║
+ ║───────────────────────────────────────────────────────────────────────────────────── ▾ 12 more ║
+ ║  language of the AI                                                                            ║
+ ║  What your lead and your agents write to you, the explanations of a change, their diagrams     ║
+ ║  and the summaries are in this language. volee's own screens stay in English. What goes into   ║
+ ║  a repository follows its own rules, and names of the code are never translated.               ║
+ ║  français   chosen by you, as you typed it · 2027-01-01                                        ║
+ ║  One setting, changed here (↵, then type). It applies to what                                  ║
+ ║  is written afterwards:                                                                        ║
+ ║  · an agent at work keeps the language of its launch                                           ║
+ ║  · an explanation already written stays, and says its language                                 ║
+ ║  Your own Claude Code instructions can win in a session: if they ask for another language,     ║
+ ║  the text comes back in it, and volee says so on the text.                                     ║
+ ║                                                                                                ║
+ ║                                                                                                ║
+ ║                                                                                                ║
+ ║  ↑↓ line   ↵ type the language   r back to the guess   esc close                               ║
+ ╚════════════════════════════════════════════════════════════════════════════════════════════════╝
+ SETTINGS    esc close
+```
+<!-- /grid:30-settings-language-chosen-small -->
+
+## 31. Revision of 12. Settings: the language of the AI, guessed on an install that exists
+
+New: on an install that never answered, the value is a guess, shown in yellow as a guess, with the three places it can come from and the one that answered. volee does not open the setup again; `↵` chooses, and a choice always wins.
+
+`31-settings-language-guessed-large.png` (200x60)
+
+<!-- grid:31-settings-language-guessed-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+ ◇ behind this window: the tree, as it was
+
+
+
+
+
+
+                                 ╔═ settings of volee ════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+                                 ║                                                                    │                                                               ║
+                                 ║  WHO DECIDES ────────────────────────────────────────────────────  │ language of the AI                                            ║
+                                 ║    the lead answers for me     off                        default  │                                                               ║
+                                 ║    automatic review            off                        default  │ What your lead and your agents write to you, the              ║
+                                 ║    explanation of a change     only on a key              default  │ explanations of a change, their diagrams and the summaries    ║
+                                 ║  ▸ language of the AI        ‹ français ›   a guess · ↵ to choose  │ are in this language. volee's own screens stay in English.    ║
+                                 ║    reports                     wake                       default  │ What goes into a repository follows its own rules, and names  ║
+                                 ║                                                                    │ of the code are never translated.                             ║
+                                 ║  TELLING YOU ────────────────────────────────────────────────────  │                                                               ║
+                                 ║    sounds                      on                         default  │ français   a guess: you never chose                           ║
+                                 ║      volume                    70%   ▮▮▮▮▮▮▮▯▯▯           default  │                                                               ║
+                                 ║      a question                Glass                      default  │ Where the guess comes from, the first that answers:           ║
+                                 ║      a permission              none                       default  │ ▸ 1 what you type to your lead   French, 14 messages          ║
+                                 ║      an opinion                none                       default  │   2 the language setting of Claude Code   not read            ║
+                                 ║      work to review            none                       default  │   3 English                                                   ║
+                                 ║    system notification         when unseen                default  │                                                               ║
+                                 ║    remind me after             30 min                     default  │ This install was set up before the question existed, and      ║
+                                 ║    quiet hours                 none                       default  │ volee does not open the setup again. ↵ chooses: your choice   ║
+                                 ║                                                                    │ always wins over a guess. Said once, where volee first        ║
+                                 ║  HOW IT LOOKS ───────────────────────────────────────────────────  │ writes for you.                                               ║
+                                 ║    theme                       auto                       default  │                                                               ║
+                                 ║    animations                  on                         default  │                                                               ║
+                                 ║    birds at rest               after 5 min                default  │                                                               ║
+                                 ║    plumage                     swallow                    default  │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║  ↑↓ line   ↵ type the language   r back to the guess   esc close   │                                                               ║
+                                 ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ SETTINGS    esc close
+```
+<!-- /grid:31-settings-language-guessed-large -->
+
+`31-settings-language-guessed-small.png` (100x30)
+
+<!-- grid:31-settings-language-guessed-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+ ╔═ settings of volee ════════════════════════════════════════════════════════════════════════════╗
+ ║                                                                                                ║
+ ║  WHO DECIDES ────────────────────────────────────────────────────────────────────────────────  ║
+ ║    the lead answers for me     off                                                    default  ║
+ ║    automatic review            off                                                    default  ║
+ ║    explanation of a change     only on a key                                          default  ║
+ ║  ▸ language of the AI        ‹ français ›                               a guess · ↵ to choose  ║
+ ║    reports                     wake                                                   default  ║
+ ║  TELLING YOU ────────────────────────────────────────────────────────────────────────────────  ║
+ ║    sounds                      on                                                     default  ║
+ ║      volume                    70%   ▮▮▮▮▮▮▮▯▯▯                                       default  ║
+ ║───────────────────────────────────────────────────────────────────────────────────── ▾ 12 more ║
+ ║  language of the AI                                                                            ║
+ ║  What your lead and your agents write to you, the explanations of a change, their diagrams     ║
+ ║  and the summaries are in this language. volee's own screens stay in English. What goes into   ║
+ ║  a repository follows its own rules, and names of the code are never translated.               ║
+ ║  français   a guess: you never chose                                                           ║
+ ║  Where the guess comes from, the first that answers:                                           ║
+ ║  ▸ 1 what you type to your lead   French, 14 messages                                          ║
+ ║    2 the language setting of Claude Code   not read                                            ║
+ ║    3 English                                                                                   ║
+ ║  This install was set up before the question existed, and volee does not open the setup        ║
+ ║  again. ↵ chooses: your choice always wins over a guess. Said once, where volee first writes   ║
+ ║  for you.                                                                                      ║
+ ║                                                                                                ║
+ ║                                                                                                ║
+ ║  ↑↓ line   ↵ type the language   r back to the guess   esc close                               ║
+ ╚════════════════════════════════════════════════════════════════════════════════════════════════╝
+ SETTINGS    esc close
+```
+<!-- /grid:31-settings-language-guessed-small -->
+
+## 32. The explanation says when it came back in another language than the one asked
+
+New: the second line of the explanation. The person chose German, their own Claude Code instructions ask for French, and the session followed them: volee compares the language that came back with the one asked and says it, in one line, on the text itself. Nothing is hidden from the session and nothing is asked again by itself.
+
+`32-explanation-language-came-back-other-large.png` (200x60)
+
+<!-- grid:32-explanation-language-came-back-other-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+╔═ Review ══ Refund from the order page · refunds-api · +363 −74 ══ Explanation ═══════════════════════════════════════════════════════════════════════════════════════════════ esc back to the diff ══╗
+║ AI explanation · an opinion · of 4f1c2ab, this result · the review session, 52 s  │                                                                                                                  ║
+║ asked in German, came back in French: your own Claude Code instructions ask for   │  LES PARTIES TOUCHÉES   drawn by volee from git and the package.json files · no model · exact                    ║
+║                                                                                   │                                                                                                                  ║
+║ CE QUI CHANGE                                                                     │                              ┏━ api ━━━━━━━━━━━━━━━━━━━━━━┓          ┏━ payments ━━━━━━━━━━━━━━━━━┓              ║
+║ Un client peut être remboursé depuis la page de commande. La route POST           │  ┌─ web ──────────┐          ┃ 8 fichiers  +311 −66       ┃          ┃ 3 fichiers  +21 −8         ┃              ║
+║ /orders/:id/refunds appelle RefundService.create, qui demande à                   │  │ 0 fichiers     │─────────▶┃ + src/refunds/             ┃─────────▶┃ → stripe_client.ts         ┃              ║
+║ RefundPolicy.allows si le montant est permis, puis passe par                      │  └────────────────┘          ┃ − legacy_refund.ts         ┃          ┃ ~ package.json             ┃              ║
+║ PaymentGateway.refund. Chaque remboursement est écrit dans la table refunds,      │                              ┃ ~ openapi.yaml             ┃          ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛              ║
+║ créée par la migration 0042_refunds.sql. L'ancien chemin, legacy_refund.ts, est   │                              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                        ┊                             ║
+║ supprimé.                                                                         │                                            │                                       ┊                             ║
+║                                                                                   │                                            │                                       ┊  nouveau lien               ║
+║ POURQUOI                                                                          │                                            ▼                                       ┊  payments → db              ║
+║ La demande : rembourser sans passer par le support. Le remboursement passe par    │                              ┏━ db ━━━━━━━━━━━━━━━━━━━━━━━┓                        ┊                             ║
+║ PaymentGateway plutôt que par un service à part, pour garder un seul endroit qui  │                              ┃ 1 fichier  +31             ┃◀┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┘                             ║
+║ parle au prestataire de paiement : c'est la décision que l'agent a déclarée.      │                              ┃ + 0042_refunds.sql         ┃  ajouté dans payments/package.json                   ║
+║ client.ts devient stripe_client.ts parce que le nom disait trop peu.              │                              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                                      ║
+║                                                                                   │                                                                                                                  ║
+║ À REGARDER EN PREMIER   ↵ on one: that line in the diff                           │  ━━ touchée   ── non touchée   ─▶ dépend de, déclaré   ┈▶ lien ajouté par ce changement                          ║
+║ ▸ 1 packages/payments/src/gateway.ts:47                                           │  + − ~ → ajouté, retiré, modifié, renommé   web est liée à ce qui est touché, donc montrée                       ║
+║     Le contrôle compare au montant capturé, pas à ce qui reste après d'autres     │                                                                                                                  ║
+║     remboursements : deux remboursements entiers passeraient.                     │                                                                                                                  ║
+║   2 packages/db/migrations/0042_refunds.sql:3                                     │  LE PARCOURS D'UN REMBOURSEMENT   AI drawing · an opinion                                                        ║
+║     Nouvelle table : la clé étrangère vers orders et l'index sur order_id sont à  │  7 of 8 links found in the code at 4f1c2ab · 1 not found, drawn dotted                                           ║
+║     vérifier avant tout.                                                          │  the names are those of the code · the words are the session's, in your language                                 ║
+║   3 packages/api/src/refunds/policy.ts:12                                         │                                                                                                                  ║
+║     La règle des 30 jours est écrite en dur, alors que la demande parlait d'un    │  ┌────────────────────┐                     ┌────────────────────────────┐                                       ║
+║     réglage.                                                                      │  │ page de commande   │── envoie ──────────▶│ POST /orders/:id/refunds   │  ✓ routes.ts:88                       ║
+║                                                                                   │  └────────────────────┘                     └────────────────────────────┘                                       ║
+║ CE QUI N'Y EST PAS                                                                │  ┌────────────────────┐                     ┌────────────────────────────┐                                       ║
+║ Les cartes cadeaux ne sont pas couvertes, l'agent le dit lui-même.                │  │ routes             │── appelle ─────────▶│ RefundService.create       │  ✓ refunds/service.ts:24              ║
+║ notifyCustomer est cité dans le rapport mais n'existe pas dans le code.           │  └────────────────────┘                     └────────────────────────────┘                                       ║
+║                                                                                   │  ┌────────────────────┐                     ┌────────────────────────────┐                                       ║
+║                                                                                   │  │ RefundService      │── demande à ───────▶│ RefundPolicy.allows        │  ✓ refunds/policy.ts:12               ║
+║                                                                                   │  └────────────────────┘                     └────────────────────────────┘                                       ║
+║                                                                                   │  ┌────────────────────┐                     ┌────────────────────────────┐                                       ║
+║                                                                                   │  │ RefundService      │── rembourse par ───▶│ PaymentGateway.refund      │  ✓ payments/src/gateway.ts:45         ║
+║                                                                                   │  └────────────────────┘                     └────────────────────────────┘                                       ║
+║                                                                                   │  ┌────────────────────┐                     ┌────────────────────────────┐                                       ║
+║                                                                                   │  │ PaymentGateway     │── appelle ─────────▶│ StripeClient.refund        │  ✓ payments/src/stripe_client.ts:61   ║
+║                                                                                   │  └────────────────────┘                     └────────────────────────────┘                                       ║
+║                                                                                   │  ┌────────────────────┐                     ┌────────────────────────────┐                                       ║
+║                                                                                   │  │ PaymentGateway     │── enregistre ──────▶│ ledger.record              │  ✓ payments/src/gateway.ts:51         ║
+║                                                                                   │  └────────────────────┘                     └────────────────────────────┘                                       ║
+║                                                                                   │  ┌────────────────────┐                     ┌────────────────────────────┐                                       ║
+║                                                                                   │  │ ledger             │── écrit dans ──────▶│ table refunds              │  ✓ migrations/0042_refunds.sql:3      ║
+║                                                                                   │  └────────────────────┘                     └────────────────────────────┘                                       ║
+║                                                                                   │  ┌────────────────────┐                     ┌────────────────────────────┐                                       ║
+║                                                                                   │  │ RefundService      │┈┈ prévient ┈┈┈┈┈┈┈┈▶│ notifyCustomer             │  ✗ introuvable refunds/service.ts:71  ║
+║                                                                                   │  └────────────────────┘                     └────────────────────────────┘                                       ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │  volee opened each file at 4f1c2ab and looked for the name on that line. A drawing whose links all exist         ║
+║                                                                                   │  can still leave out the one that matters: it is an opinion, and it gates nothing.                               ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║ j k a place   ↵ go to it   l the diagrams   a ask again                           │  h the text   j k a part, a step   ↵ go to that line   y copy as Mermaid text                                    ║
+║                                                                                   │                                                                                                                  ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ EXPLANATION    j k place   ↵ go to it   h l text, parts, flow   y copy as Mermaid   a ask again   esc back to the diff
+```
+<!-- /grid:32-explanation-language-came-back-other-large -->
+
+`32-explanation-language-came-back-other-small.png` (100x30)
+
+<!-- grid:32-explanation-language-came-back-other-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+╔═ Review ══ Refund from the order page ══ Explanation ════════════════════ esc back to the diff ══╗
+║ AI explanation · an opinion · of 4f1c2ab, this result · the review session, 52 s                 ║
+║ asked in German, came back in French: your own Claude Code instructions ask for it               ║
+║                                                                                                  ║
+║ CE QUI CHANGE                                                                                    ║
+║ Un client peut être remboursé depuis la page de commande. La route POST /orders/:id/refunds      ║
+║ appelle RefundService.create, qui demande à RefundPolicy.allows si le montant est permis, puis   ║
+║ passe par PaymentGateway.refund. Chaque remboursement est écrit dans la table refunds, créée par ║
+║ la migration 0042_refunds.sql. L'ancien chemin, legacy_refund.ts, est supprimé.                  ║
+║                                                                                                  ║
+║ POURQUOI                                                                                         ║
+║ La demande : rembourser sans passer par le support. Le remboursement passe par PaymentGateway    ║
+║ plutôt que par un service à part, pour garder un seul endroit qui parle au prestataire de        ║
+║ paiement : c'est la décision que l'agent a déclarée. client.ts devient stripe_client.ts parce    ║
+║ que le nom disait trop peu.                                                                      ║
+║                                                                                                  ║
+║ À REGARDER EN PREMIER   ↵ on one: that line in the diff                                          ║
+║ ▸ 1 packages/payments/src/gateway.ts:47                                                          ║
+║     Le contrôle compare au montant capturé, pas à ce qui reste après d'autres remboursements :   ║
+║     deux remboursements entiers passeraient.                                                     ║
+║   2 packages/db/migrations/0042_refunds.sql:3                                                    ║
+║     Nouvelle table : la clé étrangère vers orders et l'index sur order_id sont à vérifier avant  ║
+║     tout.                                                                                        ║
+║   3 packages/api/src/refunds/policy.ts:12                                                        ║
+║     La règle des 30 jours est écrite en dur, alors que la demande parlait d'un réglage.          ║
+║                                                                                                  ║
+║  text 1 of 3 · l the parts touched · l again the flow, 7 of 8 links found                        ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ EXPLANATION    j k place   ↵ go to it   h l text, parts, flow   y copy as Mermaid   a ask again
+```
+<!-- /grid:32-explanation-language-came-back-other-small -->
