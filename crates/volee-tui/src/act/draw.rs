@@ -17,7 +17,7 @@ use super::{Mode, lists};
 use crate::app::{App, Status};
 use crate::can::Do;
 use crate::draw::windows::{self, Title, split_columns, window, wrap};
-use crate::draw::{Frame, boxed, fit, put};
+use crate::draw::{Counts, Frame, boxed, fit, put};
 use crate::drawer::Drawer;
 use crate::end::Target;
 use crate::theme::{self, bold, fg};
@@ -931,11 +931,14 @@ fn work(app: &mut App, buffer: &mut Buffer, area: Rect, session: &str) {
         .files
         .iter()
         .fold((0, 0), |(a, r), f| (a + f.insertions, r + f.deletions));
+    let whole = Counts::new(added, removed);
+    let mut known = vec![whole];
     title_line(
         &mut lines,
         &format!(
-            "FILES {} · +{added} −{removed} · {}",
+            "FILES {} · {} · {}",
             work.files.len(),
+            whole.text(),
             work.tests
         ),
     );
@@ -954,16 +957,11 @@ fn work(app: &mut App, buffer: &mut Buffer, area: Rect, session: &str) {
         } else {
             fg(theme::TEXT)
         };
-        lines.push((
-            format!(
-                "{mark} {} {}  +{} −{}",
-                file.status,
-                honest(&file.path),
-                file.insertions,
-                file.deletions
-            ),
-            style,
-        ));
+        let counts = Counts::new(file.insertions, file.deletions);
+        known.push(counts);
+        let path = honest(&file.path);
+        let line = format!("{mark} {} {path}  {}", file.status, counts.text());
+        lines.push((line, style));
     }
     if !work.commits.is_empty() {
         blank(&mut lines);
@@ -989,6 +987,7 @@ fn work(app: &mut App, buffer: &mut Buffer, area: Rect, session: &str) {
     };
     let from = (follow + usize::from(app.act.scroll)).min(max);
     write_from(buffer, inside, &lines, from, rows);
+    crate::draw::counts::mark(buffer, inside, &known);
     if from < max {
         put(
             buffer,

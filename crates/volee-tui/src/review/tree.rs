@@ -9,6 +9,8 @@ use std::collections::BTreeSet;
 
 use volee_proto::change::{ChangeTree, FileChange, Group};
 
+use crate::draw::Counts;
+
 /// Where the cursor of the tree stops.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Stop {
@@ -226,8 +228,9 @@ pub(crate) fn counts(added: Option<u32>, removed: Option<u32>, binary: bool) -> 
     }
     let plus = added.filter(|count| *count > 0);
     let minus = removed.filter(|count| *count > 0);
+    let counts = Counts::new(plus.unwrap_or(0), minus.unwrap_or(0));
     (
-        plus.map_or_else(String::new, |count| format!("+{count}")),
-        minus.map_or_else(String::new, |count| format!("−{count}")),
+        plus.map_or_else(String::new, |_| counts.plus()),
+        minus.map_or_else(String::new, |_| counts.minus()),
     )
 }

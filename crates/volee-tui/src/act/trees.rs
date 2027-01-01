@@ -662,7 +662,8 @@ fn state(row: &WorktreeRow) -> String {
         let _ = write!(state, "↑{} ", row.ahead);
     }
     if row.dirty {
-        state.push_str("dirty ");
+        state.push_str(crate::draw::UNCOMMITTED);
+        state.push(' ');
     }
     if let Some(number) = row.pull_request {
         let _ = write!(state, "PR #{number} ");

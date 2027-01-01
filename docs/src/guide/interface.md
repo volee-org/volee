@@ -494,6 +494,18 @@ A larger card is read like a few sentences, whole and always in this order:
    passed. In several repositories it is judged in each: `Merged in shop-api, not in
    shop-web.` Once nobody who worked on its branch is listed, nothing is said of it.
 
+### The size of a work
+
+`+212 −18 ↑3 not committed`: the lines its branch added and removed against its base, the
+commits it is ahead by, and `not committed` when files of its worktree are in no commit
+yet. What was added is green on every screen that says it: the cards, the list, the box
+under the rail, the window of an agent, the result of an action, finished work and its
+files, Messages, and the review window. The rest of the line keeps its tone, and a count
+of zero has no color: nothing was added. The green is the one of your
+[theme](../reference/themes.md), made lighter or darker where it would not read well on
+its ground, as the colors of code are
+([ADR 0088](../adr/0088-code-is-coloured-after-the-first-paint.md)).
+
 The card of a mission has the last words of its coordinator, who says what comes next, and
 names the agents that wait for you. When their cards do not all fit on the screen, it also
 says what the others do. A line that would say nothing is not there. When something does not

@@ -157,6 +157,17 @@ Three facts the plan did not have:
    the colour of their text, so they keep it, and only the unchanged lines are coloured,
    with the terminal's own colours.
 10. **`delta.*` stays for the person's own tool** on `D`: volee reads none of it.
+11. **The same rule for the lines a work added and removed**, `+212 −18`, wherever volee
+    writes them: the cards, the list, the box under the rail, the window of an agent, the
+    result of an action, finished work and its files, Messages, the tree and the frame of
+    the review window. One type writes them (`draw::Counts`) and chooses their color, on
+    the ground they are on, at 4.5 to 1 as in point 8; a test walks every shipped theme
+    on the plain ground and on the ground of a selected line. No screen formats these
+    numbers itself, and a test reads the sources to keep it so. A screen that draws its
+    line as text gives the numbers it wrote and only those are colored: a sentence of an
+    agent, a line of a diff or "3 more" is never taken for a count. What was added is
+    green. A count of zero and the rest of the line keep their tone. `dirty` becomes
+    `not committed`, the words volee has for it everywhere else.
 
 ## Consequences
 
@@ -189,6 +200,13 @@ Three facts the plan did not have:
 - **Ask the daemon for the whole file** (`change.file` with every line around): the
   exact commits and the old file too, at the price of a second call per file and of
   the whole file on the socket. Worth doing if reading the worktree proves wrong too
-  often; nothing in this decision closes it.
+  often; nothing in this decision closes it. What it would cost: `change.file` gives a
+  diff cut at 2,000 lines and 4,096 bytes a line, so a new call, or a new field of this
+  one, would carry up to 5,000 lines of each side (the limit of point 6), some hundreds
+  of kilobytes for a large file where a diff is a few; the daemon would run `git show`
+  twice more per file opened, and the protocol, the daemon and the interface change
+  together, with a daemon of the version before that does not know the call. What it
+  would give: the old side right in every hunk, not only while both sides stay in
+  step, and colours for a diff whose worktree is gone or has moved on.
 - **A slice of work per frame**: see point 3.
 - **Plain in this version too**: what 0.33.0 did.

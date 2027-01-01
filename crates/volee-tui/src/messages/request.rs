@@ -173,14 +173,12 @@ fn context(app: &App, buffer: &mut Buffer, area: Rect, item: &Item, said: &str) 
     if let Some(work) = work.filter(|work| work.files > 0 || work.ahead > 0) {
         under.push(Line::default());
         under.push(title("ITS WORK"));
-        under.push(Line::of(vec![
-            span(format!("+{} ", work.insertions), fg(theme::GREEN)),
-            span(format!("−{}", work.deletions), fg(theme::RED)),
-            span(
-                format!(" · {}", many(work.files as usize, "file", "files")),
-                fg(theme::DIM),
-            ),
-        ]));
+        let mut size: Vec<Span> = counts_spans(crate::draw::Counts::of(&work));
+        size.push(span(
+            format!(" · {}", many(work.files as usize, "file", "files")),
+            fg(theme::DIM),
+        ));
+        under.push(Line::of(size));
     }
     let height = usize::from(area.height);
     let room = height.saturating_sub(under.len() + 1);
@@ -319,17 +317,19 @@ pub(super) fn proof(app: &App, item: &Item) -> Option<(Span, Span)> {
     Some((span(proof.word(), style), span(proof.short(), style)))
 }
 
+/// What a work added and removed, in their colors, on the ground of Messages.
+pub(super) fn counts_spans(counts: crate::draw::Counts) -> Vec<Span> {
+    counts.spans(fg(theme::DIM), Color::Reset).into()
+}
+
 /// How much changed, or that the agent's terminal asks as well (ADRs 0010 and
 /// 0027), in `room` columns. Near the end, how long volee still holds it. A
 /// question held by hooks written before 0.20 has no dialog: the card does not
 /// tell it apart.
 fn beside_state(app: &App, item: &Item, room: usize) -> Vec<Span> {
-    if let Some((plus, minus, rest)) = &item.delta {
-        let mut spans = vec![
-            span(format!("{plus} "), fg(theme::GREEN)),
-            span(minus.clone(), fg(theme::RED)),
-            span(format!(" · {rest}"), fg(theme::DIM)),
-        ];
+    if let Some((counts, rest)) = &item.delta {
+        let mut spans = counts_spans(*counts);
+        spans.push(span(format!(" · {rest}"), fg(theme::DIM)));
         // The proof of the check, in its agreed words where they fit.
         if let Some((proof, short)) = proof(app, item) {
             let left = room.saturating_sub(width(&spans) + 3);

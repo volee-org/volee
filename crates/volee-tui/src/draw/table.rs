@@ -97,7 +97,7 @@ impl Column {
         match self {
             Self::Does => does(app, item, agent, usize::from(width)),
             Self::Repository => (place_of(agent), text),
-            Self::Changes => (app.changes_of(agent, width), text),
+            Self::Changes => (app.changes_of(agent, width).text, text),
             Self::Branch => (app.branch_of(agent).unwrap_or_default().to_owned(), dim),
             Self::Context if crate::missions::facts::is_node(agent) => (String::new(), dim),
             Self::Context => (percent(agent), dim),
@@ -631,6 +631,10 @@ fn row(
             let room = width.saturating_sub(1);
             let (text, style) = column.text(app, item, agent, room);
             put(buffer, x, y, room, &text, gray(style));
+            if matches!(column, Column::Changes) {
+                let known = app.changes_of(agent, room);
+                super::counts::mark(buffer, Rect::new(x, y, room, 1), known.known());
+            }
             x += width;
         }
         folds

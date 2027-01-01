@@ -4,6 +4,7 @@
 
 mod bars;
 pub(crate) mod cards;
+pub(crate) mod counts;
 pub(crate) mod panel;
 pub(crate) mod sentences;
 mod table;
@@ -19,6 +20,7 @@ use volee_proto::ui::{OnMission, Place, UiAgent};
 use volee_proto::weight::CacheState;
 
 pub(crate) use bars::leaving_words;
+pub(crate) use counts::Counts;
 
 use crate::act;
 use crate::app::{App, CLOSED, Connection, Section, Status, Zone};
@@ -654,17 +656,54 @@ pub(crate) fn merged_into(agent: &UiAgent) -> Option<&str> {
     agent.merged_into.as_deref().or(agent.base.as_deref())
 }
 
+/// What a worktree holds that no commit has, in the words volee has for it
+/// everywhere: "dirty" said nothing to who does not live in git.
+pub(crate) const UNCOMMITTED: &str = "not committed";
+
+/// What git says of a work, in a few words, and the counts that are in
+/// them: who draws the words gives the counts to [`counts::mark`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Work {
+    pub(crate) text: String,
+    pub(crate) counts: Option<Counts>,
+}
+
+impl Work {
+    /// The counts to color where the words are drawn.
+    pub(crate) fn known(&self) -> &[Counts] {
+        self.counts.as_slice()
+    }
+}
+
+impl PartialEq<&str> for Work {
+    fn eq(&self, text: &&str) -> bool {
+        self.text == *text
+    }
+}
+
+impl From<&str> for Work {
+    fn from(text: &str) -> Self {
+        text.to_owned().into()
+    }
+}
+
+impl From<String> for Work {
+    fn from(text: String) -> Self {
+        Self { text, counts: None }
+    }
+}
+
 /// `+212 −18 ↑3`, `merged → main e632641`, `no commit`, or nothing outside a
 /// repository.
-pub(crate) fn changes(agent: &UiAgent) -> String {
+pub(crate) fn changes(agent: &UiAgent) -> Work {
     let Some(changes) = agent.changes else {
-        return String::new();
+        return Work::default();
     };
     // The numbers of the branch are the mission's, and shown there.
     match agent.on_mission {
-        Some(OnMission::Delivered) if agent.alive => return "delivered, can end".to_owned(),
-        Some(OnMission::Shared) if changes.dirty => return "not committed".to_owned(),
-        Some(OnMission::Shared) => return String::new(),
+        Some(OnMission::Delivered) if agent.alive => return "delivered, can end".into(),
+        Some(OnMission::Shared) if changes.dirty => return UNCOMMITTED.into(),
+        Some(OnMission::Shared) => return Work::default(),
         _ => {}
     }
     // Merged, it has nothing left against its base: say that, not that it
@@ -674,36 +713,43 @@ pub(crate) fn changes(agent: &UiAgent) -> String {
         .then(|| agent.merged_commit.as_ref().zip(merged_into(agent)))
         .flatten();
     if let Some((commit, base)) = merged {
-        let dirty = if changes.dirty { " dirty" } else { "" };
-        return format!("merged → {base} {commit}{dirty}");
+        let left = if changes.dirty { " not committed" } else { "" };
+        return format!("merged → {base} {commit}{left}").into();
     }
     if changes.files == 0 && changes.ahead == 0 {
         return if changes.dirty {
-            "dirty".to_owned()
+            UNCOMMITTED.into()
         } else {
-            "no commit".to_owned()
+            "no commit".into()
         };
     }
-    let mut text = format!("+{} −{}", changes.insertions, changes.deletions);
+    let counts = Counts::of(&changes);
+    let mut text = counts.text();
     if changes.ahead > 0 {
         text = format!("{text} ↑{}", changes.ahead);
     }
     if changes.dirty {
-        text.push_str(" dirty");
+        text.push(' ');
+        text.push_str(UNCOMMITTED);
     }
-    text
+    Work {
+        text,
+        counts: Some(counts),
+    }
 }
 
 /// [`changes`] in a column of `width`: a merged work that does not fit
 /// leaves out its commit rather than the branch it went into.
-pub(crate) fn changes_within(agent: &UiAgent, width: u16) -> String {
+pub(crate) fn changes_within(agent: &UiAgent, width: u16) -> Work {
     let full = changes(agent);
     let commit = agent
         .merged_commit
         .as_ref()
         .map(|commit| format!(" {commit}"));
     match commit {
-        Some(commit) if full.width() > usize::from(width) => full.replace(&commit, ""),
+        Some(commit) if full.text.width() > usize::from(width) => {
+            full.text.replace(&commit, "").into()
+        }
         _ => full,
     }
 }

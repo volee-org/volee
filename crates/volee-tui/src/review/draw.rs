@@ -18,8 +18,8 @@ use super::tree;
 use super::tree::Stop;
 use super::{Got, Read, TWO_COLUMNS, WIDE, Window, remarks};
 use crate::app::App;
-use crate::draw::put;
 use crate::draw::windows::{foot, open_at, window as small_window, wrap};
+use crate::draw::{Counts, put};
 use crate::theme::{self, bold, fg};
 
 /// The columns of the tree beside the diff.
@@ -341,10 +341,14 @@ fn counts_at(buffer: &mut Buffer, end: u16, y: u16, counts: &(String, String), d
     let (plus, minus) = counts;
     let both = usize::from(!plus.is_empty() && !minus.is_empty());
     let from = end.saturating_sub(size(plus.width() + both + minus.width()));
+    // On the ground they are written on: the selected file has its own.
+    let ground = buffer[(from.min(buffer.area.right().saturating_sub(1)), y)].bg;
     let (green, red) = if dim {
         (fg(theme::FAINT), fg(theme::FAINT))
     } else {
-        (fg(theme::GREEN), fg(theme::RED))
+        let tone = fg(theme::DIM);
+        let style = |added| crate::draw::counts::style(added, 1, tone, ground);
+        (style(true), style(false))
     };
     let x = put(buffer, from, y, end.saturating_sub(from), plus, green);
     let x = x + size(both);
@@ -1036,7 +1040,7 @@ fn frame_words(app: &App, window: &Window, short: bool) -> String {
         }
     }
     if let Some(tree) = &window.tree {
-        words.push(format!("+{} −{}", tree.counts.added, tree.counts.removed));
+        words.push(Counts::new(tree.counts.added, tree.counts.removed).text());
     }
     words.join(" · ")
 }
@@ -1126,6 +1130,11 @@ fn whole(app: &App, window: &mut Window, buffer: &mut Buffer, at: Rect, inside: 
         &words,
         fg(theme::TEXT),
     );
+    // What the whole change added and removed, in their colors.
+    let whole = window.tree.as_ref().map(|tree| tree.counts);
+    let whole = whole.map(|counts| Counts::new(counts.added, counts.removed));
+    let frame = Rect::new(from, at.y, closes.saturating_sub(from + 1), 1);
+    crate::draw::counts::mark(buffer, frame, whole.as_slice());
     let close_words = format!(" {close} ");
     put(
         buffer,

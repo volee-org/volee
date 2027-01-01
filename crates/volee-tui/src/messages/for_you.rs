@@ -80,8 +80,7 @@ struct Entry {
 /// What the line of a finished work says under its name: the size of its
 /// change, then the proof of its check (ADR 0079, 5.4).
 struct Work {
-    plus: String,
-    minus: String,
+    counts: crate::draw::Counts,
     files: String,
     proof: Option<Span>,
     /// The proof in one word, where the agreed words have no room.
@@ -90,11 +89,10 @@ struct Work {
 
 impl Work {
     fn of(app: &App, item: &Item) -> Option<Self> {
-        let (plus, minus, rest) = item.delta.as_ref()?;
+        let (counts, rest) = item.delta.as_ref()?;
         let (proof, short) = request::proof(app, item).unzip();
         Some(Self {
-            plus: plus.clone(),
-            minus: minus.clone(),
+            counts: *counts,
             files: rest.split(" · ").next().unwrap_or_default().to_owned(),
             proof,
             short,
@@ -105,10 +103,7 @@ impl Work {
     /// proof. The size and the proof stay.
     fn spans(&self, room: usize) -> Vec<Span> {
         let dim = fg(theme::DIM);
-        let size = vec![
-            span(format!("{} ", self.plus), fg(theme::GREEN)),
-            span(self.minus.clone(), fg(theme::RED)),
-        ];
+        let size = request::counts_spans(self.counts);
         let files = span(format!(" · {}", self.files), dim);
         let with = |files: Option<&Span>, proof: Option<&Span>| {
             let mut all = size.clone();

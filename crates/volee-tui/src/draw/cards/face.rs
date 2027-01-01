@@ -54,6 +54,8 @@ struct Texts {
     purpose: String,
     counts: String,
     diff: String,
+    /// What its work added and removed, when `diff` says it.
+    counts_of_diff: Option<crate::draw::Counts>,
     branch: String,
     model: String,
     curve: String,
@@ -220,8 +222,9 @@ impl<'a> Face<'a> {
             texts.doing = text(doing(app, agent));
         }
         let diff = app.changes_of(agent, u16::try_from(width).unwrap_or(u16::MAX));
-        if diff != "no commit" {
-            texts.diff = diff;
+        if diff.text != "no commit" {
+            texts.counts_of_diff = diff.counts;
+            texts.diff = diff.text;
         }
         if app.animates() {
             texts.curve = app.activity(&agent.session_id);
@@ -432,6 +435,9 @@ impl<'a> Face<'a> {
                 y += 1;
             }
         }
+        // What its work added and removed, in their colors.
+        let area = own.area;
+        crate::draw::counts::mark(&mut own, area, self.texts.counts_of_diff.as_slice());
         if Some(&self.agent.session_id) == app.selected.as_ref() {
             offer(app, &mut own);
         }

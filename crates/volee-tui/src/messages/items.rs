@@ -158,7 +158,7 @@ pub(crate) struct Item {
     /// When volee holds it no more: only its terminal asks then.
     pub(crate) ends: Option<i64>,
     /// Lines added, lines removed, and the rest in words.
-    pub(crate) delta: Option<(String, String, String)>,
+    pub(crate) delta: Option<(crate::draw::Counts, String)>,
     /// Why finished work is in the list, in a few words; empty for the rest.
     pub(crate) there: String,
     /// What to look at, for an opinion.
@@ -827,8 +827,7 @@ impl App {
         if let Some(changes) = changes {
             let n = |n: u32, one: &str| format!("{n} {one}{}", if n == 1 { "" } else { "s" });
             item.delta = Some((
-                format!("+{}", changes.insertions),
-                format!("−{}", changes.deletions),
+                crate::draw::Counts::of(&changes),
                 format!(
                     "{} · {}",
                     n(changes.files, "file"),

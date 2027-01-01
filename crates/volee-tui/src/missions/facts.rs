@@ -8,6 +8,7 @@ use volee_proto::waits::ABOVE_FIRST_MS;
 use volee_proto::work::{Action, Origin, Step, TreeCard, VersionCard};
 
 use crate::app::{App, Status, TO_CLOSE};
+use crate::draw::Work;
 
 /// The start of the id of a mission shown above its agents: no session id
 /// looks like this.
@@ -541,9 +542,9 @@ impl App {
 
     /// What git says of its work, within `width` columns; nothing before
     /// something is written on the branch of its mission.
-    pub(crate) fn changes_of(&self, agent: &UiAgent, width: u16) -> String {
+    pub(crate) fn changes_of(&self, agent: &UiAgent, width: u16) -> Work {
         if agent.branch.is_some() && self.branch_of(agent).is_none() {
-            return String::new();
+            return Work::default();
         }
         self.work_of(agent, width)
     }
@@ -551,13 +552,13 @@ impl App {
     /// The same, wherever it is. In a mission nobody coordinates, nobody ends an
     /// agent because it handed its work over, and its work is in no base yet:
     /// the numbers of the mission are said where the mission is.
-    pub(crate) fn work_of(&self, agent: &UiAgent, width: u16) -> String {
+    pub(crate) fn work_of(&self, agent: &UiAgent, width: u16) -> Work {
         let Some(card) = self.mission_of(agent) else {
             return crate::draw::changes_within(agent, width);
         };
         if is_node(agent) || self.mission_shown(agent).is_some() && !on_its_own(agent) {
             let line = agent;
-            return self.work_on(card).map_or_else(String::new, |agent| {
+            return self.work_on(card).map_or_else(Work::default, |agent| {
                 let on_mission = None;
                 let agent = UiAgent {
                     on_mission,
@@ -565,8 +566,8 @@ impl App {
                 };
                 let said = crate::draw::changes_within(&agent, width);
                 // A line above its agents says only what there is.
-                if is_node(line) && said == "no commit" {
-                    return String::new();
+                if is_node(line) && said.text == "no commit" {
+                    return Work::default();
                 }
                 said
             });
@@ -576,7 +577,7 @@ impl App {
             Some(branch)
                 if on_its_own(agent) && agent.wrote && agent.changes.is_some_and(clean) =>
             {
-                format!("in {branch}")
+                format!("in {branch}").into()
             }
             _ => crate::draw::changes_within(agent, width),
         }
@@ -738,7 +739,7 @@ impl App {
     pub(crate) fn left_to_read(&self, agent: &UiAgent) -> String {
         let card = self.mission_of(agent).filter(|_| !agent.finished);
         let result = card.and_then(|card| self.result_to_read(card));
-        result.map_or_else(|| self.work_of(agent, u16::MAX), |a| a.goal.clone())
+        result.map_or_else(|| self.work_of(agent, u16::MAX).text, |a| a.goal.clone())
     }
 
     /// What the agents of a mission do, for the line above them: it has no

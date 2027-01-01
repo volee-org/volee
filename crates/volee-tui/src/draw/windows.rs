@@ -736,7 +736,7 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
             "base",
             crate::act::draw::shown_base(agent.base.as_deref(), agent.base_source.as_deref()),
         ),
-        ("changes", app.work_of(agent, u16::MAX)),
+        ("changes", app.work_of(agent, u16::MAX).text),
         (
             "model",
             agent.model.clone().unwrap_or_else(|| "?".to_owned()),
@@ -819,6 +819,11 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
         }
     }
     said(buffer, area, width, &App::name(agent), &lines, "esc close");
+    // What its work added and removed, in their colors.
+    if let Some(at) = open() {
+        let known = app.work_of(agent, u16::MAX);
+        super::counts::mark(buffer, at, known.known());
+    }
 }
 
 /// The lines of a drone in the sheet: one with what it is and how it stands,
