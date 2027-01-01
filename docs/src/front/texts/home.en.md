@@ -44,14 +44,16 @@ opinion is never a permission.
 
 ### 5. You read the change
 
-`docs-fix` has finished. `o` opens its result: what it did, and what it left open. `d` opens
-the diff. Nothing has reached `main` yet. Something wrong? `f` asks for a fix.
+`docs-fix` has finished. `R` opens To review: what you asked, what it says it did, and what
+volee checked. `↵` opens the review window: the files, and the change beside them. Nothing has
+reached `main` yet. Something wrong? `f` asks for a fix.
 
 ### 6. You merge
 
-`m` opens the whole work, with its risk: low, because it only touched documentation. `m` again
-shows the exact commit, and where it goes. `y` merges it, `esc` changes nothing. If the branch
-has moved since, volee refuses. The branch stays, and the journal keeps the trace.
+`d` ends the review where you read it: `2` says you have nothing to report, and asks for the
+merge. volee shows the exact commit, where it goes and its risk: low, because it only touched
+documentation. `y` merges it, `esc` changes nothing. If the branch has moved since, volee
+refuses. The branch stays, and the journal keeps the trace.
 
 ## The problem
 

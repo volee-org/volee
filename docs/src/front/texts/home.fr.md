@@ -43,14 +43,16 @@ jamais une autorisation.
 
 ### 5. Vous lisez le changement
 
-`docs-fix` a fini. `o` ouvre son résultat : ce qu'il a fait et ce qu'il reste à faire. `d` ouvre
-le diff. Rien n'est encore dans `main`. Quelque chose ne va pas ? `f` demande une correction.
+`docs-fix` a fini. `R` ouvre To review (à relire) : ce que vous avez demandé, ce qu'il dit avoir
+fait et ce que volee a vérifié. `↵` ouvre la fenêtre de relecture : les fichiers, et le changement
+à côté. Rien n'est encore dans `main`. Quelque chose ne va pas ? `f` demande une correction.
 
 ### 6. Vous fusionnez
 
-`m` ouvre le travail entier, avec son risque : faible, car il n'a touché qu'à la documentation.
-Encore `m` montre le commit exact et où il va. `y` le fusionne, `esc` ne change rien. Si la
-branche a bougé depuis, volee refuse. La branche reste, et le journal garde la trace.
+`d` finit la relecture là où vous lisez : `2` dit que vous n'avez rien à signaler et demande la
+fusion. volee montre le commit exact, où il va et son risque : faible, car il n'a touché qu'à la
+documentation. `y` le fusionne, `esc` ne change rien. Si la branche a bougé depuis, volee
+refuse. La branche reste, et le journal garde la trace.
 
 ## Le problème
 
