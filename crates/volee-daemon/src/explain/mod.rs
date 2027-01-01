@@ -48,6 +48,15 @@ impl When {
             _ => Self::OnAKey,
         }
     }
+
+    /// Its word in the settings.
+    pub(crate) fn word(self) -> &'static str {
+        match self {
+            Self::OnAKey => "on_a_key",
+            Self::SeveralParts => "several_parts",
+            Self::Always => "always",
+        }
+    }
 }
 
 /// A fact of the moment, asked when it is needed.
@@ -86,7 +95,17 @@ pub(crate) fn facts_of(shared: &Arc<crate::server::Shared>) -> Facts {
     let live = Arc::clone(&shared.live);
     Facts {
         language: Box::new(move || language.clone()),
-        parts: Box::new(|_, _| 0),
+        // The count `change.parts` gives: one fact for the setting, the
+        // drawing of the parts and the line of the flow.
+        parts: Box::new(|target, tip| {
+            let params = volee_proto::change::PartsParams {
+                session_id: String::new(),
+                from: None,
+                to: Some(tip.to_owned()),
+            };
+            crate::work::change::read_parts(&volee_git::GitCli::new(), target, &params)
+                .map_or(0, |parts| parts.touched)
+        }),
         when: Box::new(move || When::of(&live.word(SETTING))),
     }
 }
@@ -272,6 +291,8 @@ impl Explains {
                 estimates(diff_bytes, &self.files.figures())
             },
             message,
+            language: tongue::bounded((self.facts.language)().as_deref()),
+            when: (self.facts.when)().word().to_owned(),
             ..ExplainView::default()
         };
         let known = self.known();

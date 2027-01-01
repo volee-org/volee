@@ -10,6 +10,7 @@ pub(crate) mod config;
 pub(crate) mod daemon;
 pub(crate) mod doctor;
 pub(crate) mod events;
+pub(crate) mod explain;
 pub(crate) mod feedback;
 pub(crate) mod fresh;
 pub(crate) mod hook;

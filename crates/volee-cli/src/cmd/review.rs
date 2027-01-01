@@ -17,6 +17,7 @@ use volee_proto::change::{
 use volee_proto::methods::Empty;
 use volee_proto::ui::UiSubscribe;
 
+use super::explain::Wanted;
 use super::lead_acts::session;
 use crate::connect::connect_or_start;
 use crate::text::{one_line, printable};
@@ -61,6 +62,26 @@ pub(crate) struct Asked {
     /// Take your approval of this branch back. Only the person.
     #[arg(long, conflicts_with_all = ["file", "all", "parts", "since"])]
     pub(crate) approve_back: bool,
+    /// Print the explanation of the change: what it does, why, what to look
+    /// at first and one path through the code, each link found or not in
+    /// the code, with the model that answered and what it cost. It is asked
+    /// of the review session when this commit has none, which uses your
+    /// quota, and costs nothing the second time. Only the person asks.
+    #[arg(long, conflicts_with_all = ["file", "all", "parts", "since", "summary", "approve", "approve_back"])]
+    pub(crate) explain: bool,
+    /// With --explain: ask for the review too, in the same session.
+    #[arg(long, requires = "explain")]
+    pub(crate) with_review: bool,
+    /// With --explain: write again what this commit already has.
+    #[arg(long, requires = "explain")]
+    pub(crate) again: bool,
+    /// Print what the explanation, the review, or both would cost (the time,
+    /// then the tokens), and ask nothing.
+    #[arg(long, conflicts_with_all = ["file", "all", "parts", "since", "summary", "approve", "approve_back", "explain"])]
+    pub(crate) price: bool,
+    /// Stop the explanation that is being written. Only the person.
+    #[arg(long, conflicts_with_all = ["file", "all", "parts", "since", "summary", "approve", "approve_back", "explain", "price"])]
+    pub(crate) stop_explain: bool,
     /// Only what changed after this commit, given by its whole name.
     #[arg(long, value_name = "COMMIT")]
     pub(crate) since: Option<String>,
@@ -76,6 +97,19 @@ pub(crate) async fn run(asked: Asked) -> Result<()> {
     let client = connect_or_start().await?;
     let snapshot = client.call::<UiSubscribe>(Empty {}).await?;
     let session_id = session(&snapshot.agents, &asked.agent)?;
+    let explain = if asked.explain {
+        Some(Wanted::Explain {
+            with_review: asked.with_review,
+            again: asked.again,
+        })
+    } else if asked.price {
+        Some(Wanted::Price)
+    } else {
+        asked.stop_explain.then_some(Wanted::Stop)
+    };
+    if let Some(wanted) = explain {
+        return super::explain::run(&client, session_id, &asked.agent, wanted, asked.json).await;
+    }
     if asked.summary {
         let params = SummaryParams { session_id };
         let summary = client.call::<Summary>(params).await?;

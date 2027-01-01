@@ -185,6 +185,15 @@ pub struct ExplainView {
     /// Why it failed, why nothing is asked, or what asking did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
+    /// The language an explanation asked now would be asked in: the
+    /// person's, as a name. volee's own sentences inside the explanation are
+    /// in it when it has them ([`crate::said`]).
+    #[serde(default)]
+    pub language: String,
+    /// The person's setting for when an explanation is written without
+    /// being asked: `on_a_key`, `several_parts` or `always`.
+    #[serde(default)]
+    pub when: String,
 }
 
 /// What the session wrote, and what volee checked of it.

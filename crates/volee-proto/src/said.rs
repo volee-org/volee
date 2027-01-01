@@ -349,6 +349,22 @@ impl Said {
         )
     }
 
+    /// "written in French".
+    #[must_use]
+    pub fn written_in(&self, asked: &str) -> String {
+        let asked = self.name_of(asked);
+        match self.tongue {
+            Tongue::English => format!("written in {asked}"),
+            Tongue::French => format!("écrite en {asked}"),
+        }
+    }
+
+    /// "found", said of one link of a flow.
+    #[must_use]
+    pub fn found(&self) -> String {
+        self.pick("found", "trouvé")
+    }
+
     /// "AI drawing · an opinion".
     #[must_use]
     pub fn ai_drawing(&self) -> String {
