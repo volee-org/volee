@@ -513,7 +513,8 @@ fn answer_text(asked: &NewFeedback, words: &str) -> String {
 /// another session, a notification) is not the person: [`crate::spoken::read`]
 /// decides, and in doubt it is not them.
 fn typed(prompt: &str) -> bool {
-    crate::spoken::read(prompt).said_here()
+    // What volee relayed never answers here, proven or not.
+    crate::spoken::read_unproven(prompt).said_here()
 }
 
 /// What an agent reads with a word of the person that ended its demand `one`,

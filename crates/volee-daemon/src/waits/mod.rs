@@ -68,14 +68,13 @@ pub(crate) enum Opener {
     Agent,
 }
 
-use crate::spoken::{envelope, named};
-
 /// The name of the agent that wrote `prompt`, when an agent did and says it.
 pub(crate) fn writer(prompt: &str) -> Option<String> {
-    if let Some(name) = envelope(prompt).and_then(|(attributes, _)| named(attributes)) {
+    let envelope = crate::spoken::envelope(prompt);
+    if let Some(name) = envelope.as_ref().and_then(|envelope| envelope.name) {
         return Some(name.to_owned());
     }
-    let words = envelope(prompt).map_or(prompt, |(_, words)| words);
+    let words = envelope.map_or(prompt, |envelope| envelope.words);
     let first = words.trim_start().lines().next()?;
     let (from, _) = first.split_once(crate::actions::fix::FROM_AN_AGENT)?;
     let name = from.split_once('"')?.1.strip_suffix('"')?;
@@ -85,12 +84,18 @@ pub(crate) fn writer(prompt: &str) -> Option<String> {
 impl Opener {
     /// Who wrote `prompt`, as [`crate::spoken::read`] says: the one place that
     /// tells the person from what Claude Code and volee deliver to a session.
-    pub(crate) fn of(prompt: &str, first: bool) -> Self {
+    /// `proven` says whether the daemon stored a message of the person for
+    /// this session under an id: a relayed request is theirs only then. What
+    /// nobody can tell is nobody's: it ends no wait.
+    pub(crate) fn of(prompt: &str, first: bool, proven: &dyn Fn(&str) -> bool) -> Self {
         use crate::spoken::Sender;
-        let read = crate::spoken::read(prompt);
+        let read = crate::spoken::read(prompt, proven);
         match read.sender {
+            // The report of its own subagent: the session goes on with its
+            // work, as after a task that ended. Nobody new speaks to it.
+            Sender::Agent if read.handed_back => Self::Machine,
             Sender::Agent => Self::Agent,
-            Sender::Machine => Self::Machine,
+            Sender::Machine | Sender::Unknown => Self::Machine,
             // What volee relays is the person's word, at any time.
             Sender::Person if first && !read.relayed => Self::Task,
             Sender::Person => Self::Person,

@@ -206,7 +206,13 @@ impl RunsWith {
 /// with a default.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
+#[allow(clippy::struct_excessive_bools)] // Independent facts of one session.
 pub(crate) struct Digest {
+    /// While an event is taken: whether the daemon proved that the request
+    /// it carries was relayed for the person ([`Digest::take_proven`]). Never
+    /// stored, and false between two events.
+    #[serde(skip)]
+    relay_proven: bool,
     /// The number of the last event it took.
     pub(crate) upto: i64,
     /// How many events it took.
@@ -354,7 +360,17 @@ impl Digest {
         });
     }
 
-    /// Takes the next event of the session.
+    /// Takes the next event of the session, a prompt that is a request volee
+    /// relayed for the person included: `proven` says that the daemon stored
+    /// that message for this session ([`crate::spoken`]).
+    pub(crate) fn take_proven(&mut self, event: &HookEvent, proven: bool) {
+        self.relay_proven = proven;
+        self.take(event);
+        self.relay_proven = false;
+    }
+
+    /// Takes the next event of the session. A request that says volee
+    /// relayed it for the person is nobody's here: see [`Self::take_proven`].
     pub(crate) fn take(&mut self, event: &HookEvent) {
         if self.events == 0 {
             self.worked_at = Some(BTreeSet::new());
@@ -608,7 +624,8 @@ impl Digest {
     }
 
     fn note_prompt(&mut self, prompt: &str, at: i64) {
-        let by = Opener::of(prompt, self.prompts <= 1);
+        let proven = self.relay_proven;
+        let by = Opener::of(prompt, self.prompts <= 1, &|_| proven);
         if by.is_the_person() {
             self.person_at = Some(at);
             self.asked = None;
@@ -1140,11 +1157,35 @@ impl Digests {
             None => Arc::new(stored(store, session)?),
         };
         store.each_hook_event(session, digest.upto, |event| {
-            Arc::make_mut(&mut digest).take(&event);
+            let proven = relayed_for_the_person(store, session, &event);
+            Arc::make_mut(&mut digest).take_proven(&event, proven);
         })?;
         held.insert(session.to_owned(), Arc::clone(&digest));
         Ok(digest)
     }
+}
+
+/// Whether `event` is a prompt that says volee relayed it for the person, and
+/// the daemon did store that message for `session`. The store is asked only
+/// for a prompt that makes the claim.
+fn relayed_for_the_person(store: &Store, session: &str, event: &HookEvent) -> bool {
+    if event.event != "UserPromptSubmit" || !event.payload.contains(crate::actions::fix::MARK) {
+        return false;
+    }
+    let payload = serde_json::from_str::<Value>(&event.payload).unwrap_or_default();
+    let Some(prompt) = payload.get("prompt").and_then(Value::as_str) else {
+        return false;
+    };
+    let claimed = crate::spoken::read_unproven(prompt).claims;
+    claimed.is_some_and(|id| {
+        !id.is_empty()
+            && store
+                .is_the_persons_letter(session, &id)
+                .unwrap_or_else(|error| {
+                    tracing::warn!(%error, session, "cannot prove a relayed request");
+                    false
+                })
+    })
 }
 
 /// What was kept of `session` when its old events were erased.

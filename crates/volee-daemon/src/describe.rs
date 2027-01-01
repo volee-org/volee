@@ -133,18 +133,16 @@ pub(crate) fn is_brief(request: &str) -> bool {
 /// volee relayed, only what the person typed counts.
 pub(crate) fn request_text(text: &str) -> Option<String> {
     use crate::spoken::Sender;
-    let read = crate::spoken::read(text);
-    let typed;
+    // Who wrote it is not asked here: a task may come from an agent above,
+    // and a relayed request is read for its words, proven or not.
+    let read = crate::spoken::read_unproven(text);
     let text = match read.sender {
         // What volee and Claude Code deliver says nothing of the task.
         Sender::Machine => return None,
-        // An agent above may give the task: its words are read as they are.
-        Sender::Agent => text,
         // Of the person, only what they typed: not what they pasted.
-        Sender::Person => {
-            typed = read.typed;
-            typed.as_str()
-        }
+        Sender::Person => read.typed.as_str(),
+        // The words of an agent, or of nobody known, without their frame.
+        Sender::Agent | Sender::Unknown => read.text.as_str(),
     };
     if text.contains(crate::reports::LETTER) {
         return None;

@@ -63,17 +63,32 @@ blocked.
      another opinion, a question it waits on, a request to fix finished work. **Nor is what the
      person did not send** (amended in 0.34.0, after a defect of 0.33.0: the report of a subagent
      handed back to the session was taken as the person's answer, and closed an opinion they had
-     not seen). A session receives as a prompt everything Claude Code and volee deliver to it: the
-     report of a subagent (`<agent-message>`, `[Subagent hand-back]`), a message of another session
-     (`<cross-session-message>`), a notification (`<task-notification>`, `[SYSTEM NOTIFICATION -
-     NOT USER INPUT]`, `[Cross-session idle notice]`), a reminder (`<system-reminder>`), a command
-     and its output (`<command-name>`, `<local-command-stdout>`), the words of volee (`From
-     volee`). One function says who sent a prompt (`crate::spoken::read`), for the opinions, the
-     waits (ADR 0065), the description of a task and the notes of a lead; **in doubt it is not the
-     person**: a text that starts with a tag volee does not know ends nothing. A message the
-     person sent with a paste in it is theirs and is an answer, even with no typed word; only what
-     they typed is read as their own words, and a paste Claude Code does not mark cannot be told
-     from them. A message sent from
+     not seen). A session receives as a prompt everything Claude Code and volee deliver to it, and
+     one function says who sent each (`crate::spoken::read`), for the opinions, the waits (ADR
+     0065), the description of a task and the notes of a lead. It has four answers. *An agent*:
+     `<cross-session-message>` (another session), `<agent-message>` with `[Subagent hand-back]`
+     (the report of a subagent), anything after `Another Claude session`. *A machine*:
+     `<task-notification>`, `<system-reminder>`, `<user-prompt-submit-hook>`, the families
+     `<command-...>`, `<local-command-...>` and `<bash-...>`, `[SYSTEM NOTIFICATION - NOT USER
+     INPUT]`, `[Cross-session idle notice]`, `[Cross-session delivery notice]`, and the words of
+     volee (`From volee`, or signed by it). *Not known*: a text that starts with any other tag
+     (the person may have typed `<div> is broken`), and a request that says volee relayed it for
+     the person without the proof of it. *The person*: the rest. **Only the person ends
+     something**; what is not known ends nothing and answers nothing, and its words are kept for
+     a description. What does not show before a frame (a byte order mark, zero-width characters,
+     the mark of a picture) hides it from nobody.
+     **A relayed request is the person's only when the daemon proves it**: the id at its end is
+     one it stored with the person's message for that very session (ADR 0051). The sentence
+     above it proves nothing, since another session can write it.
+     A message the person sent with a paste in it is theirs and is an answer, even with no typed
+     word; only what they typed is read as their own words. A command with words after it
+     (`/review the diff`) is a request, and still no answer.
+     **The limit**: volee knows the frames it lists. A text with no frame is read as the
+     person's, because the hook gives nothing else to tell a typed line from a line a program
+     delivered bare; so is a paste Claude Code does not mark. A frame added later is "not known"
+     when it starts with a tag, and read as the person's when it starts with plain words, until
+     it is listed: in `MACHINE_TAGS`, `AGENT_TAGS` or `BRACKETS` of `spoken.rs`, with its real
+     first line in the test `no_frame_of_claude_code_or_of_volee_is_the_person`. A message sent from
      volee closes it when it arrives, not when it is sent. In between the demand leaves the list, and
      it comes back, with why, when the message does not arrive;
    - the person sets it aside (`x`): nothing is sent;

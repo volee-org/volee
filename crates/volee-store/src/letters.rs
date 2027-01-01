@@ -297,6 +297,19 @@ impl Store {
         Ok(changed == 1)
     }
 
+    /// Whether a message of the person for `session_id` was stored under
+    /// `nonce`: what proves that a request an agent received as relayed by
+    /// volee is theirs (ADR 0051).
+    pub fn is_the_persons_letter(&self, session_id: &str, nonce: &str) -> Result<bool, StoreError> {
+        Ok(self
+            .connection
+            .prepare_cached(
+                "SELECT 1 FROM letters WHERE session_id = ?1 AND nonce = ?2 AND sender IS NULL \
+                 LIMIT 1",
+            )?
+            .exists(params![session_id, nonce])?)
+    }
+
     /// Whether a prompt with `nonce` was submitted in `session_id` at `since`
     /// or later: Claude Code's `UserPromptSubmit` hook holds the prompt.
     pub fn prompt_seen(

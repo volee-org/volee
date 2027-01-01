@@ -1181,7 +1181,7 @@ impl Service {
                 };
                 // What volee relayed is in the letters; what agents and volee
                 // wrote is not the person's.
-                if crate::spoken::read(prompt).said_here()
+                if crate::spoken::read_unproven(prompt).written_here()
                     && crate::describe::request_text(prompt).is_some()
                 {
                     all.push((event.received_at, prompt.to_owned()));
