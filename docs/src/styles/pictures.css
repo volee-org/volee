@@ -34,3 +34,7 @@
 .sl-markdown-content .needs li:last-child { border: 0; background: var(--main); color: var(--on-main); font-size: 1rem; font-weight: 600; } .sl-markdown-content .needs li:last-child :is(a, strong) { color: inherit; } .sl-markdown-content .needs li:last-child code { background: var(--on-main); color: var(--main); }
 .sl-markdown-content td .bird { min-width: 4.5rem; } .sl-markdown-content td:has(> .bird) { width: 1%; }
 @media (max-width: 599px) { td .bird { width: var(--small, var(--bird)); } .birds-gallery { grid-template-columns: minmax(0, 1fr); } .sl-markdown-content .birds-gallery > :is(.needs, .wide) { flex-direction: column; } :is(.needs, .wide) > p { width: auto; } .sl-markdown-content .birds-gallery > .bird-card { margin-inline: 0; } }
+/* A real screen with numbered marks: shown at half its points, and a click opens it alone. Two in one paragraph stand side by side. */
+.still { display: inline-block; width: min(var(--still), 100%); max-width: 100%; margin: .5rem 0; vertical-align: top; background: #1e1e2e; box-shadow: 0 0 0 1px var(--line); } .still img { display: block; width: 100%; height: auto; }
+.still:focus-visible { outline: 2px solid var(--main); outline-offset: 2px; }
+.sl-markdown-content p:has(> .still + .still) { display: flex; flex-wrap: wrap; gap: .75rem; } p:has(> .still + .still) > .still { flex: 1 1 18rem; }

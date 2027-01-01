@@ -12,6 +12,7 @@ import { roles } from '../src/pictures/roles.mjs';
 import { screen } from '../src/pictures/screens.mjs';
 import { whoDoesWhat } from '../src/pictures/who-does-what.mjs';
 import { birdPicture, birdsBar } from './birds.mjs';
+import { still } from './stills.mjs';
 import { film } from './films.mjs';
 import { BASE, COMPLETE, DOCS, KEPT, PAGES, REPO, SRC, englishOnly, moved } from './pages.mjs';
 
@@ -68,7 +69,7 @@ export function siteMarkdown(logger) {
       if (mark !== OF) throw new Error(`${relative(ROOT, file)}: this diagram (${mark}) has no drawing. Make src/pictures/architecture.mjs follow it, then put that mark there`);
       ctx.replaceNode(node, { raw: architecture(), mdxExpressions: false });
     };
-    return { name: 'volee-site', link: point, definition: point, html: draw, code: diagram, paragraph: (node, ctx) => film(node, ctx, file, lang, ROOT), image: (node, ctx) => birdPicture(node, ctx, file, ROOT), ...(kept && { heading(node, ctx) { if (node.depth === 1) ctx.removeNode(node); } }) };
+    return { name: 'volee-site', link: point, definition: point, html: draw, code: diagram, paragraph: (node, ctx) => film(node, ctx, file, lang, ROOT), image: (node, ctx) => { birdPicture(node, ctx, file, ROOT); still(node, ctx, file, ROOT); }, ...(kept && { heading(node, ctx) { if (node.depth === 1) ctx.removeNode(node); } }) };
   };
 }
 
