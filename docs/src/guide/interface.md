@@ -498,13 +498,15 @@ A larger card is read like a few sentences, whole and always in this order:
 
 `+212 −18 ↑3 not committed`: the lines its branch added and removed against its base, the
 commits it is ahead by, and `not committed` when files of its worktree are in no commit
-yet. What was added is green on every screen that says it: the cards, the list, the box
-under the rail, the window of an agent, the result of an action, finished work and its
-files, Messages, and the review window. The rest of the line keeps its tone, and a count
-of zero has no color: nothing was added. The green is the one of your
-[theme](../reference/themes.md), made lighter or darker where it would not read well on
-its ground, as the colors of code are
-([ADR 0088](../adr/0088-code-is-coloured-after-the-first-paint.md)).
+yet. What was added is green and what was removed is red on every screen that says it:
+the cards, the list, the box under the rail, the window of an agent, the result of an
+action, finished work and its files, Messages, and the review window. The rest of the
+line keeps its tone, and a count of zero has no color: nothing was added, or removed.
+The green is the one of your [theme](../reference/themes.md), made lighter or darker
+where it would not read well on its ground, as the colors of code are. The red is
+quieter than the red of an agent that waits for you, and never bold: the full red of a
+card is still always somebody to answer
+([ADR 0088](../adr/0088-code-is-coloured-after-the-first-paint.md), point 11).
 
 The card of a mission has the last words of its coordinator, who says what comes next, and
 names the agents that wait for you. When their cards do not all fit on the screen, it also

@@ -25,7 +25,9 @@ pub(crate) const LEAST: f32 = 4.5;
 const ADDED: Option<theme::Role> = Some(theme::GREEN);
 
 /// The color of what was removed, or none: it keeps the tone of its line then.
-const REMOVED: Option<theme::Role> = None;
+/// The one exception to "red is for who waits and for what failed" (ADR 0088,
+/// point 11): `None` here takes it back, everywhere at once.
+const REMOVED: Option<theme::Role> = Some(theme::RED);
 
 /// How far the color of what was removed goes toward the secondary text: red
 /// in full is for who waits and for what failed.
@@ -303,6 +305,35 @@ mod tests {
         assert_eq!(colors[0], Color::Indexed(2));
         let removed = REMOVED.map_or(Color::Indexed(7), |_| Color::Indexed(1));
         assert_eq!(colors[4], removed);
+        theme::activate(Palette::default());
+    }
+
+    /// The red of a removed count is never the red of who waits: quieter, on
+    /// every shipped theme, and still readable.
+    #[test]
+    fn what_was_removed_is_quieter_than_the_red_of_who_waits() {
+        for (id, _, palette) in SHIPPED {
+            theme::activate(palette);
+            let (red, base): (Color, Color) = (theme::RED.into(), theme::BASE.into());
+            let Some(quiet) = ink(false, base) else {
+                continue;
+            };
+            assert_ne!(quiet, red, "{id}");
+            let ratio = theme::contrast(quiet, base).expect("RGB themes");
+            assert!(ratio >= LEAST, "{id}: {ratio:.2}");
+            // Nearer to the secondary text than the red is.
+            let parts = |color: Color| match color {
+                Color::Rgb(red, green, blue) => [red, green, blue],
+                _ => [0; 3],
+            };
+            let dim = parts(theme::DIM.into());
+            let far = |color: Color| -> u32 {
+                let each = parts(color).into_iter().zip(dim);
+                each.map(|(one, other)| u32::from(one.abs_diff(other)))
+                    .sum()
+            };
+            assert!(far(quiet) < far(red), "{id}");
+        }
         theme::activate(Palette::default());
     }
 

@@ -169,6 +169,18 @@ Three facts the plan did not have:
     green. A count of zero and the rest of the line keep their tone. `dirty` becomes
     `not committed`, the words volee has for it everywhere else.
 
+    **What was removed is red, and this is the one exception to a rule.**
+    [ADR 0071](0071-the-tree-is-the-only-screen.md), point 13, keeps red for who waits
+    and for what failed, so that red on a screen is always somebody to answer. The person
+    asked for the removed count in red, as git and every review tool write it. It is
+    therefore a red of its own: the red of the theme taken 45 % of the way to the
+    secondary text, never bold, never a ground, a frame, a name or a mark, and always a
+    number after `−`. The red of who waits stays the only full red of a card, and a test
+    holds that the two differ on every shipped theme. This replaces that sentence of ADR
+    0071 for these counts and nothing else. It is one constant (`REMOVED` in
+    `draw/counts.rs`): set to none, what was removed keeps the tone of its line
+    everywhere, and the rule stands whole again.
+
 ## Consequences
 
 - The window reads like delta for 221 languages, in the colours of the theme of volee.
