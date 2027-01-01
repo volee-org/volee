@@ -383,6 +383,10 @@ pub struct ChangeTree {
     /// against it (ADR 0089). `None` when nothing was approved.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub approved: Option<Approved>,
+    /// What is edited and not committed there now, and whether a work
+    /// approved now would leave To review: said before the choice.
+    #[serde(default, skip_serializing_if = "NotCommitted::is_empty")]
+    pub not_committed: NotCommitted,
 }
 
 /// One line of a diff.
@@ -644,6 +648,71 @@ pub struct Approval {
     /// left out.
     #[serde(default)]
     pub files: u32,
+    /// What was edited and not committed at that moment, file by file: the
+    /// person approved knowing it, and the work comes back when it is no
+    /// longer that. Empty when nothing was. `None` when it was not kept: an
+    /// approval of before volee kept it, or a state volee could not keep;
+    /// anything not committed then makes the work wait, as it always did.
+    #[serde(default)]
+    pub beside: Option<Vec<Beside>>,
+}
+
+/// One file that was edited and not committed when a work was approved.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Beside {
+    /// Its path from the top of the worktree.
+    pub path: String,
+    /// The name git gives its content; empty when the file was removed.
+    #[serde(default)]
+    pub content: String,
+}
+
+/// What is edited and not committed where an agent works, said before the
+/// person approves its work.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NotCommitted {
+    /// The first of these files, by their path.
+    #[serde(default)]
+    pub names: Vec<String>,
+    /// How many more there are.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub more: u32,
+    /// Why a work approved now would stay in To review, when it would:
+    /// volee cannot keep this state, so it could not tell a later change.
+    /// `None` when the work leaves To review once approved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stays: Option<String>,
+}
+
+impl NotCommitted {
+    /// Nothing is edited beside the commits, and nothing is in doubt.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.names.is_empty() && self.more == 0 && self.stays.is_none()
+    }
+
+    /// How many files are edited and not committed.
+    #[must_use]
+    pub fn count(&self) -> u32 {
+        u32::try_from(self.names.len())
+            .unwrap_or(u32::MAX)
+            .saturating_add(self.more)
+    }
+
+    /// One line: `app.py`, `app.py and notes.md`, `app.py, notes.md and 3
+    /// more`. Empty when nothing is.
+    #[must_use]
+    pub fn says(&self) -> String {
+        let names = self.names.join(", ");
+        match (self.names.len(), self.more) {
+            (_, 0) => match names.rsplit_once(", ") {
+                Some((first, last)) => format!("{first} and {last}"),
+                None => names,
+            },
+            (0, more) => format!("{more} files"),
+            (_, more) => format!("{names} and {more} more"),
+        }
+    }
 }
 
 /// An approval, and where the branch is now against it.
@@ -663,6 +732,11 @@ pub struct Approved {
     /// now: they are not in what was approved, whenever they were edited.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub uncommitted: u32,
+    /// What is edited and not committed is no longer what it was when the
+    /// work was approved, and how: `app.py changed since you approved`.
+    /// `None` when it is the same, or when nothing was kept of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moved: Option<String>,
     /// The branch is gone and the approved commit is in its base: the work
     /// landed as it was approved.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -680,7 +754,16 @@ impl Approved {
     /// doubt.
     #[must_use]
     pub fn holds(&self) -> bool {
-        self.doubt.is_none() && (self.landed || (self.since == Some(0) && self.uncommitted == 0))
+        self.doubt.is_none() && (self.landed || (self.since == Some(0) && self.as_approved()))
+    }
+
+    /// What is edited and not committed is what the person approved with:
+    /// the same files with the same content, or nothing where none was kept.
+    fn as_approved(&self) -> bool {
+        match self.approval.beside {
+            Some(_) => self.moved.is_none(),
+            None => self.uncommitted == 0,
+        }
     }
 
     /// `1 file` or `3 files` edited and not committed now.
@@ -712,7 +795,15 @@ impl Approved {
                 "the branch no longer holds {short}, which you approved"
             )],
         };
-        if let Some(edited) = self.edited() {
+        if let Some(moved) = self
+            .moved
+            .as_ref()
+            .filter(|_| self.approval.beside.is_some())
+        {
+            why.push(moved.clone());
+        } else if self.approval.beside.is_some() {
+            // What is not committed is as it was approved: the commits say why.
+        } else if let Some(edited) = self.edited() {
             let tail = if why.is_empty() {
                 format!(": not in what you approved ({short})")
             } else {

@@ -178,6 +178,8 @@ impl GitCli {
             limits,
             // What the person approved is not git's to say.
             approved: None,
+            // Nor whether an approval could keep what is not committed.
+            not_committed: volee_core::change::NotCommitted::default(),
         })
     }
 

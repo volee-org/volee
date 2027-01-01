@@ -14,7 +14,7 @@
 
 use std::sync::Arc;
 
-use volee_core::change::{Approval, Approved, ChangeTree};
+use volee_core::change::{Approval, Approved, Beside, ChangeTree, NotCommitted};
 use volee_core::time::Timestamp;
 use volee_git::GitCli;
 use volee_proto::change::{ApproveBackParams, ApproveParams, Approving, TreeParams};
@@ -74,15 +74,168 @@ fn against(git: &GitCli, target: &Target, approval: Approval) -> Approved {
             return approved;
         }
     }
-    // What is edited beside the commits is not in what was approved. A folder
-    // that is gone holds nothing edited.
-    if target.cwd.is_dir() {
-        match git.uncommitted(&target.cwd) {
-            Ok(paths) => approved.uncommitted = u32::try_from(paths.len()).unwrap_or(u32::MAX),
-            Err(error) => approved.doubt = doubt(&error),
+    // What is edited beside the commits: the person approved with it as it
+    // was, and it must still be that. A folder that is gone holds nothing
+    // edited.
+    if !target.cwd.is_dir() {
+        return approved;
+    }
+    match now_beside(git, &target.cwd) {
+        State::Kept(now) => {
+            approved.uncommitted = u32::try_from(now.len()).unwrap_or(u32::MAX);
+            if let Some(then) = &approved.approval.beside {
+                approved.moved = moved(then, &now);
+            }
         }
+        // Too much to compare: it differs for sure from a state that was
+        // kept, which is never that much.
+        State::TooMuch(count, _) => {
+            approved.uncommitted = count;
+            if approved.approval.beside.is_some() {
+                approved.moved = Some(format!("{} edited and not committed", files(count)));
+            }
+        }
+        State::Unread(_) => approved.doubt = Some("git did not answer".to_owned()),
     }
     approved
+}
+
+/// The most files edited and not committed that an approval keeps.
+const MOST_FILES: usize = 50;
+/// The most these files may weigh together, in bytes, to be read.
+const MOST_BYTES: u64 = 8 * 1024 * 1024;
+/// How many of their names are said before the choice.
+const NAMES: usize = 5;
+
+/// What is edited and not committed in a worktree, now.
+enum State {
+    /// Each file with a name of its content: what an approval keeps.
+    Kept(Vec<Beside>),
+    /// That many files, too many or too heavy to keep, and why in words.
+    TooMuch(u32, String),
+    /// git did not say, or a file could not be read.
+    Unread(String),
+}
+
+/// `1 file` or `3 files`.
+fn files(count: u32) -> String {
+    if count == 1 {
+        "1 file".to_owned()
+    } else {
+        format!("{count} files")
+    }
+}
+
+/// Reads what is edited and not committed in `cwd`: tracked files that
+/// changed and untracked files git does not ignore, as `git status` shows
+/// them. Nothing is written, and no content leaves this function: only the
+/// name git gives it.
+fn now_beside(git: &GitCli, cwd: &std::path::Path) -> State {
+    let unread = |error: &dyn std::fmt::Display| {
+        tracing::debug!(%error, "what is not committed could not be read");
+        State::Unread("git did not say what is edited and not committed".to_owned())
+    };
+    let paths: Vec<String> = match git.uncommitted(cwd) {
+        Ok(paths) => paths.into_iter().collect(),
+        Err(error) => return unread(&error),
+    };
+    let count = u32::try_from(paths.len()).unwrap_or(u32::MAX);
+    if paths.len() > MOST_FILES {
+        let why = format!(
+            "{} are edited and not committed, more than volee keeps ({MOST_FILES})",
+            files(count)
+        );
+        return State::TooMuch(count, why);
+    }
+    match git.content_names(cwd, &paths, MOST_BYTES) {
+        Ok(Some(names)) => State::Kept(
+            paths
+                .into_iter()
+                .zip(names)
+                .map(|(path, content)| Beside { path, content })
+                .collect(),
+        ),
+        Ok(None) => State::TooMuch(
+            count,
+            "what is edited and not committed weighs more than volee reads (8 MiB)".to_owned(),
+        ),
+        Err(error) => unread(&error),
+    }
+}
+
+/// How what is not committed `now` differs from what it was `then`, when the
+/// work was approved: a content that changed, a file more, a file less.
+/// `None` when it is the same.
+fn moved(then: &[Beside], now: &[Beside]) -> Option<String> {
+    let at = |all: &[Beside], path: &str| all.iter().find(|file| file.path == path).cloned();
+    let changed: Vec<&str> = now
+        .iter()
+        .filter(|file| at(then, &file.path).is_some_and(|was| was.content != file.content))
+        .map(|file| file.path.as_str())
+        .collect();
+    let more = now.iter().filter(|file| at(then, &file.path).is_none());
+    let more = u32::try_from(more.count()).unwrap_or(u32::MAX);
+    let fewer: Vec<&str> = then
+        .iter()
+        .filter(|file| at(now, &file.path).is_none())
+        .map(|file| file.path.as_str())
+        .collect();
+    let named = |paths: &[&str]| match paths {
+        [one] => (*one).to_owned(),
+        [one, rest @ ..] => format!("{one} and {} more", rest.len()),
+        [] => String::new(),
+    };
+    let mut why = Vec::new();
+    if !changed.is_empty() {
+        why.push(format!("{} changed since you approved", named(&changed)));
+    }
+    match more {
+        0 => {}
+        1 => why.push("1 more file edited and not committed".to_owned()),
+        n => why.push(format!("{n} more files edited and not committed")),
+    }
+    match fewer.len() {
+        0 => {}
+        1 => why.push(format!("{} is no longer edited", named(&fewer))),
+        _ => why.push(format!("{} are no longer edited", named(&fewer))),
+    }
+    (!why.is_empty()).then(|| why.join(", "))
+}
+
+/// What is edited and not committed where the work of `target` is, for the
+/// person who is about to approve it: the first names, and whether the work
+/// would leave To review.
+fn not_committed(git: &GitCli, target: &Target) -> NotCommitted {
+    if !target.cwd.is_dir() {
+        return NotCommitted::default();
+    }
+    let stays = |why: &str| {
+        Some(format!(
+            "Approved now, this work stays in To review: {why}."
+        ))
+    };
+    match now_beside(git, &target.cwd) {
+        State::Kept(now) => {
+            let mut names: Vec<String> = now.into_iter().map(|file| file.path).collect();
+            let more = names.len().saturating_sub(NAMES);
+            names.truncate(NAMES);
+            NotCommitted {
+                names,
+                more: u32::try_from(more).unwrap_or(u32::MAX),
+                stays: None,
+            }
+        }
+        State::TooMuch(count, why) => NotCommitted {
+            names: Vec::new(),
+            more: count,
+            stays: stays(&why),
+        },
+        State::Unread(why) => NotCommitted {
+            names: Vec::new(),
+            more: 0,
+            stays: stays(&why),
+        },
+    }
 }
 
 /// What the person approved of the branch of `target`, and where the work is
@@ -104,7 +257,9 @@ pub(crate) fn read(
 
 /// Says in `tree` what was approved of its branch.
 pub(crate) fn read_into(place: &Place, target: &Target, tree: &mut ChangeTree) {
-    tree.approved = read(&GitCli::new(), place, target).unwrap_or_default();
+    let git = GitCli::new();
+    tree.approved = read(&git, place, target).unwrap_or_default();
+    tree.not_committed = not_committed(&git, target);
 }
 
 /// Says on each agent whose work is finished whether it waits to be read,
@@ -274,11 +429,23 @@ fn approve_in(place: &Place, target: &Target, tip: &str, now: i64) -> Approving 
         .iter()
         .filter(|file| !file.group.folded())
         .count();
+    // What is edited and not committed, as it is at this moment: the person
+    // approves knowing it. What cannot be kept is not: the work then waits.
+    let git = GitCli::new();
+    let (beside, kept_not) = if target.cwd.is_dir() {
+        match now_beside(&git, &target.cwd) {
+            State::Kept(now) => (Some(now), None),
+            State::TooMuch(_, why) | State::Unread(why) => (None, Some(why)),
+        }
+    } else {
+        (Some(Vec::new()), None)
+    };
     let approval = Approval {
         commit: tip.to_owned(),
         at: Timestamp::from_millis(now),
         read: tree.counts.read,
         files: u32::try_from(to_read).unwrap_or(u32::MAX),
+        beside,
     };
     if let Err(why) = kept.approve(&approval) {
         return refused(why);
@@ -288,21 +455,30 @@ fn approve_in(place: &Place, target: &Target, tip: &str, now: i64) -> Approving 
         return refused(format!("the approval could not be written: {error}"));
     }
     drop(writing);
-    // Counted with the paths that are in no commit of the change.
-    let not_committed = tree.counts.edited;
+    let not_committed = approval.beside.as_ref().map(Vec::len);
     let approved = Approved {
         approval,
         since: Some(0),
-        uncommitted: not_committed,
+        uncommitted: not_committed.map_or(tree.counts.edited, |count| {
+            u32::try_from(count).unwrap_or(u32::MAX)
+        }),
         ..Approved::default()
     };
     let mut said: Vec<String> = note.into_iter().collect();
     said.extend(approved.unread());
-    match not_committed {
-        0 => {}
-        1 => said.push("1 file is edited and not committed: it is not in what you approved".into()),
-        n => said.push(format!(
-            "{n} files are edited and not committed: they are not in what you approved"
+    match (not_committed, kept_not) {
+        (_, Some(why)) => said.push(format!(
+            "This work stays in To review: {why}, so volee could not tell a later change"
+        )),
+        (Some(0) | None, None) => {}
+        (Some(1), None) => said.push(
+            "1 file is edited and not committed: approved as it is now, the work comes back if \
+             it changes"
+                .into(),
+        ),
+        (Some(n), None) => said.push(format!(
+            "{n} files are edited and not committed: approved as they are now, the work comes \
+             back if one changes"
         )),
     }
     Approving {
@@ -431,10 +607,7 @@ mod tests {
         assert!(review.waits);
         assert_eq!(
             review.why,
-            Some(format!(
-                "back in To review: 2 files edited and not committed: not in what you approved \
-                 ({short})"
-            ))
+            Some("back in To review: 2 more files edited and not committed".to_owned())
         );
         // With a commit too, both are said.
         git(dir.path(), &["commit", "-q", "-am", "more"]);
@@ -442,8 +615,8 @@ mod tests {
         assert_eq!(
             both,
             format!(
-                "back in To review: 1 commit since you approved {short}, 1 file edited and not \
-                 committed"
+                "back in To review: 1 commit since you approved {short}, 1 more file edited and \
+                 not committed"
             )
         );
     }
@@ -687,6 +860,154 @@ mod tests {
         assert!(!state.path().join(kept::FOLDER).exists());
     }
 
+    /// The defect of use: a file the agent forgot to commit. The person who
+    /// approves knowing it is obeyed, and the work comes back only when what
+    /// is not committed is no longer what it was.
+    #[test]
+    fn a_work_approved_with_a_file_not_committed_leaves_and_comes_back_when_it_changes() {
+        let (dir, target) = work();
+        let state = tempfile::tempdir().unwrap();
+        let place = Place::of(state.path(), &target.repo_root, &target.branch);
+        let tip = target.tip().unwrap();
+        std::fs::write(dir.path().join("lib.rs"), "one\nforgotten\n").unwrap();
+        // Said before the choice: its name, and that the work will leave.
+        let mut tree = ChangeTree::default();
+        read_into(&place, &target, &mut tree);
+        assert_eq!(tree.not_committed.names, ["lib.rs"]);
+        assert_eq!(
+            (tree.not_committed.more, &tree.not_committed.stays),
+            (0, &None)
+        );
+
+        let approving = approve_in(&place, &target, &tip, 10);
+        assert!(approving.ok);
+        let note = approving.note.unwrap();
+        assert!(note.contains("approved as it is now"), "{note}");
+        let approved = now_at(&place, &target).unwrap();
+        assert!(approved.holds(), "{approved:?}");
+        assert_eq!(approved.uncommitted, 1);
+        assert!(!ToReview::of(Some(&approved)).waits, "it leaves To review");
+        // Only the name git gives the content is kept, never the content.
+        let (file, _) = place.find();
+        let written = std::fs::read_to_string(&file).unwrap();
+        assert!(
+            written.contains("lib.rs") && !written.contains("forgotten"),
+            "{written}"
+        );
+
+        // The same file edited again: back, and it says which.
+        std::fs::write(dir.path().join("lib.rs"), "one\nforgotten\nagain\n").unwrap();
+        let again = now_at(&place, &target).unwrap();
+        assert!(!again.holds());
+        assert_eq!(
+            ToReview::of(Some(&again)).why.as_deref(),
+            Some("back in To review: lib.rs changed since you approved")
+        );
+        // As it was when it was approved: it holds again.
+        std::fs::write(dir.path().join("lib.rs"), "one\nforgotten\n").unwrap();
+        assert!(now_at(&place, &target).unwrap().holds());
+
+        // A second file appears, untracked as git status shows it: back.
+        std::fs::write(dir.path().join("notes.md"), "a note\n").unwrap();
+        let second = now_at(&place, &target).unwrap();
+        assert_eq!(
+            ToReview::of(Some(&second)).why.as_deref(),
+            Some("back in To review: 1 more file edited and not committed")
+        );
+        std::fs::remove_file(dir.path().join("notes.md")).unwrap();
+        // A file git ignores does not count.
+        std::fs::write(dir.path().join(".git/info/exclude"), "*.log\n").unwrap();
+        std::fs::write(dir.path().join("run.log"), "noise\n").unwrap();
+        assert!(now_at(&place, &target).unwrap().holds());
+
+        // The edit is given up: it is no longer what was approved either.
+        git(dir.path(), &["checkout", "-q", "--", "lib.rs"]);
+        let gone = now_at(&place, &target).unwrap();
+        assert_eq!(
+            ToReview::of(Some(&gone)).why.as_deref(),
+            Some("back in To review: lib.rs is no longer edited")
+        );
+
+        // The agent commits the file: the commit moved, as it always said.
+        std::fs::write(dir.path().join("lib.rs"), "one\nforgotten\n").unwrap();
+        git(dir.path(), &["commit", "-q", "-am", "the forgotten file"]);
+        let committed = ToReview::of(now_at(&place, &target).as_ref()).why.unwrap();
+        let short = &tip[..7];
+        assert_eq!(
+            committed,
+            format!(
+                "back in To review: 1 commit since you approved {short}, lib.rs is no longer \
+                 edited"
+            )
+        );
+    }
+
+    /// What volee cannot keep is said before the choice, and the work stays.
+    #[test]
+    fn a_state_that_cannot_be_kept_is_said_beforehand_and_the_work_stays() {
+        let (dir, target) = work();
+        let state = tempfile::tempdir().unwrap();
+        let place = Place::of(state.path(), &target.repo_root, &target.branch);
+        let tip = target.tip().unwrap();
+        for at in 0..=MOST_FILES {
+            std::fs::write(dir.path().join(format!("draft-{at}.txt")), "x\n").unwrap();
+        }
+        let mut tree = ChangeTree::default();
+        read_into(&place, &target, &mut tree);
+        let stays = tree.not_committed.stays.clone().unwrap();
+        assert_eq!(
+            stays,
+            "Approved now, this work stays in To review: 51 files are edited and not committed, \
+             more than volee keeps (50)."
+        );
+        assert_eq!(tree.not_committed.count(), 51);
+        let approving = approve_in(&place, &target, &tip, 10);
+        assert!(approving.ok);
+        let note = approving.note.unwrap();
+        assert!(note.contains("This work stays in To review"), "{note}");
+        let approved = now_at(&place, &target).unwrap();
+        assert!(!approved.holds());
+        assert!(ToReview::of(Some(&approved)).waits);
+
+        // A worktree git cannot read: a doubt, said beforehand too.
+        let broken = Target {
+            cwd: state.path().to_owned(),
+            ..target.clone()
+        };
+        let said = not_committed(&GitCli::new(), &broken);
+        assert!(
+            said.stays.as_ref().unwrap().contains("git did not say"),
+            "{said:?}"
+        );
+    }
+
+    /// An approval written before volee kept that state still loads, and
+    /// reads as it did: anything not committed makes the work wait.
+    #[test]
+    fn an_approval_of_before_still_loads_and_waits_on_any_file_not_committed() {
+        let (dir, target) = work();
+        let state = tempfile::tempdir().unwrap();
+        let place = Place::of(state.path(), &target.repo_root, &target.branch);
+        let tip = target.tip().unwrap();
+        assert!(approve_in(&place, &target, &tip, 10).ok);
+        let (file, _) = place.find();
+        let mut json: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        json["approval"].as_object_mut().unwrap().remove("beside");
+        std::fs::write(&file, serde_json::to_vec(&json).unwrap()).unwrap();
+        let old = now_at(&place, &target).unwrap();
+        assert!(old.approval.beside.is_none() && old.holds());
+        std::fs::write(dir.path().join("lib.rs"), "one\nedited\n").unwrap();
+        let short = &tip[..7];
+        assert_eq!(
+            ToReview::of(now_at(&place, &target).as_ref()).why,
+            Some(format!(
+                "back in To review: 1 file edited and not committed: not in what you approved \
+                 ({short})"
+            ))
+        );
+    }
+
     #[test]
     fn a_file_edited_and_not_committed_is_said() {
         let (dir, target) = work();
@@ -698,7 +1019,7 @@ mod tests {
         let note = approving.note.unwrap();
         assert!(note.contains("2 of 2 files were not read"), "{note}");
         assert!(
-            note.contains("1 file is edited and not committed"),
+            note.contains("1 file is edited and not committed: approved as it is now"),
             "{note}"
         );
     }

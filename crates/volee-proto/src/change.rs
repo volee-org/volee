@@ -9,9 +9,9 @@
 use serde::{Deserialize, Serialize};
 
 pub use volee_core::change::{
-    Anchor, Answer, Approval, Approved, ChangeTree, Contents, Counts, FileChange, FileDiff, Folder,
-    Group, GroupCount, Hunk, Kind, Limits, Line, LineKind, LineNow, Mark, ModeChange, Origin,
-    Placed, Remark, RemarkState, Rest, Said, Side, Span, Status, folders,
+    Anchor, Answer, Approval, Approved, Beside, ChangeTree, Contents, Counts, FileChange, FileDiff,
+    Folder, Group, GroupCount, Hunk, Kind, Limits, Line, LineKind, LineNow, Mark, ModeChange,
+    NotCommitted, Origin, Placed, Remark, RemarkState, Rest, Said, Side, Span, Status, folders,
 };
 
 pub use volee_core::parts::{Link, LinkChange, Part, PartKind, Parts};

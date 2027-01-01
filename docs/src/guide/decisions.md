@@ -244,13 +244,18 @@ A review is ended where it is read. `d` in the window opens three choices:
   of `m`: there is one way to merge, and `y` is still yours to press.
 - **Send my remarks** is `s`: the fix request is shown word for word first.
 
-Files that are not read are named, and hold nothing. Nothing opens by itself: when every
+Files that are not read are named, and hold nothing. Neither does a file edited and not
+committed, which the window names before you choose: you approve the work as it is,
+volee keeps which files they were and a name of their content, and the work comes back
+when one of them changes, when another appears or when the branch moves. Where volee
+cannot keep that (more than 50 such files, more than 8 MiB, or git does not answer), it
+says beforehand that the work will stay in To review. Nothing opens by itself: when every
 file is read, one line at the top says that `d` ends the review.
 
 Once approved, the first line says `✓ approved at 4f1c2ab by you, 12 min ago`, and `d`
 offers to merge or to take the approval back. When the branch moves afterwards, the work
 is back in To review and the line says why (`↺ back: 3 commits since you approved
-4f1c2ab, 2 files edited and not committed`). The window then opens on what changed since
+4f1c2ab, app.py changed since you approved`). The window then opens on what changed since
 your approval when the approved commit is still in the branch; `w` shows the whole change,
 and `w` again what changed since.
 

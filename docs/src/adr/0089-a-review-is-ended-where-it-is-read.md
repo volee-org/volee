@@ -31,7 +31,7 @@ commit.**
    were to read at that moment (the folded groups left out, as in "3 of 12 files read").
 2. **Files not read are said, never refused.** The answer to the approval says "2 of 5
    files were not read", and a file edited in the worktree and not committed is said the
-   same way: it is not in what was approved.
+   same way, before the choice and after it (point 5).
 3. **Only the person approves, and only they take it back.** The daemon asks who calls,
    by the same proof as for a read mark: an agent is refused, and so is a caller it
    cannot tell from one. No setting lets a lead approve.
@@ -44,9 +44,23 @@ commit.**
    "approved at 4f1c2ab" while the branch is at that commit, "approved at 4f1c2ab, 1
    commit since" after, and "approved at 4f1c2ab, which the branch no longer holds" when
    the history was written again. The person approves again, or takes it back.
-   **What is edited beside the commits is not approved**: files edited and not committed
-   where the agent works bring the work back too ("2 files edited and not committed: not
-   in what you approved"), whenever they were edited (ADR 0086, point 13). **A branch that
+   **What is edited beside the commits is approved as it is, and said beforehand.** A
+   file the agent forgot to commit is common. At first such a file brought the work back
+   whenever it was edited, so a person who chose "nothing to report" knowing it saw the
+   work come back at once, each time: the fact was right and the use was wrong. Now the
+   tree names these files before any choice (the first five, "and N more"), and says
+   whether a work approved now would leave To review. The person who approves knowing it
+   is obeyed: the approval keeps, beside the commit, each of these paths with the name
+   git gives its content (`git hash-object`), never the content. Tracked files that
+   changed and untracked files count, as `git status` shows them; ignored files do not.
+   The work comes back when the commit moves, or when what is not committed is no longer
+   that: "app.py changed since you approved", "1 more file edited and not committed",
+   "app.py is no longer edited". **What volee cannot keep is not promised**: more than 50
+   such files, more than 8 MiB of them, or a git that does not answer. The tree then
+   says, before the choice, that the work will stay in To review and why, the approval is
+   still written, and the work waits. An approval written before this kept nothing: it
+   still loads, and anything not committed makes its work wait, as it did (ADR 0086,
+   point 13). The merge keeps its own guards, unchanged. **A branch that
    is gone**: when its base holds the approved commit the work landed as approved and does
    not wait; when it does not, or when git does not answer, volee says that it cannot say
    where the branch is, and the work waits. **A doubt never makes a work leave To
@@ -86,8 +100,9 @@ read is "kept for later". That is a later decision, with the screens.
 
 - An approval is the person's word, not a proof. The proof of the check (ADR 0079) is a
   fact beside it and says nothing of what was read.
-- It is of commits. What is edited in the worktree and not committed is not in it, and
-  is said when the approval is given, not after.
+- It is of one commit, and of what was edited beside it at that moment, by the name of
+  its content only: volee cannot show later what that content was, only that it changed.
+  A file edited and put back exactly as it was holds the approval again.
 - It is kept on one machine, for one person, as marks are. It is not posted to a forge.
 - A commit that only changes its message is another commit: the work comes back. volee
   compares commits, never contents, so that "approved at" always names what was read.

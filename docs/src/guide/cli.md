@@ -244,7 +244,8 @@ prints the whole request and the whole report. No model is called
 `--approve` ends your reading with nothing to report: volee keeps that you approved the
 commit the branch is at, and the work leaves To review. Files you did not read are said
 ("2 of 5 files were not read") and do not refuse it; neither does a file edited and not
-committed, which is said too and is not in what you approved. The tree then starts with
+committed, which is said too: it is approved as it is at that moment, and the work comes
+back when it changes. The tree then starts with
 `approved at 4f1c2ab`. When the agent commits again, it says `approved at 4f1c2ab, 1
 commit since: it waits to be read again`, and the work is back in To review.
 `--approve-back` takes the approval away. Both are yours alone: typed by an agent, or from

@@ -314,6 +314,68 @@ impl GitCli {
         Ok(names(&changed).into_iter().chain(names(&new)).collect())
     }
 
+    /// A name for what each of `paths` holds now in `worktree`, in the same
+    /// order: the name git gives its content (`git hash-object`), `link:` and
+    /// where it points for a link, and nothing for a path that is not there.
+    /// `None` when the files weigh more than `most` bytes together: nothing
+    /// is read then. The paths are from the top of the worktree, as
+    /// [`GitCli::uncommitted`] gives them. Nothing is written.
+    ///
+    /// # Errors
+    ///
+    /// When git does not answer, or a file cannot be read.
+    pub fn content_names(
+        &self,
+        worktree: &Path,
+        paths: &[String],
+        most: u64,
+    ) -> Result<Option<Vec<String>>, GitError> {
+        let top = self
+            .git(worktree)
+            .args(["rev-parse", "--path-format=absolute", "--show-toplevel"])
+            .stdout()?;
+        let top = PathBuf::from(String::from_utf8_lossy(&top).trim_end());
+        let mut named = vec![String::new(); paths.len()];
+        let (mut files, mut weight) = (Vec::new(), 0_u64);
+        for (at, path) in paths.iter().enumerate() {
+            // A file that is gone, or a folder: it has no content to name.
+            let Ok(found) = fs::symlink_metadata(top.join(path)) else {
+                continue;
+            };
+            if found.file_type().is_symlink() {
+                let to = fs::read_link(top.join(path)).unwrap_or_default();
+                named[at] = format!("link:{}", to.display());
+            } else if found.is_file() {
+                weight = weight.saturating_add(found.len());
+                files.push(at);
+            }
+        }
+        if weight > most {
+            return Ok(None);
+        }
+        if files.is_empty() {
+            return Ok(Some(named));
+        }
+        let hashed = self
+            .git(&top)
+            .args(["hash-object", "--"])
+            .args(files.iter().map(|at| paths[*at].as_str()))
+            .stdout()?;
+        let hashed = String::from_utf8_lossy(&hashed);
+        let mut lines = hashed.lines();
+        for at in files {
+            // One line per file, in the order asked: one less is no answer.
+            let Some(name) = lines.next().filter(|name| !name.is_empty()) else {
+                return Err(GitError::UnexpectedOutput {
+                    command: "git hash-object".to_owned(),
+                    detail: "fewer names than files".to_owned(),
+                });
+            };
+            name.clone_into(&mut named[at]);
+        }
+        Ok(Some(named))
+    }
+
     /// Takes off the lock of the worktree at `path`.
     ///
     /// # Errors
