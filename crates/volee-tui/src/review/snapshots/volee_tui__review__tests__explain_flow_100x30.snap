@@ -20,7 +20,7 @@ expression: flow
 ║   │ RefundService    │── asks ──────────▶│ RefundPolicy.allows    │  ✓ src/refunds/policy.ts:12  ║
 ║   └──────────────────┘                   └────────────────────────┘                              ║
 ║   ┌──────────────────┐                   ┌────────────────────────┐                              ║
-║   │ RefundService    │── refunds throu ─▶│ PaymentGateway.refund  │  ✓ src/gateway.ts:45         ║
+║   │ RefundService    │── refunds thro… ─▶│ PaymentGateway.refund  │  ✓ src/gateway.ts:45         ║
 ║   └──────────────────┘                   └────────────────────────┘                              ║
 ║   ┌──────────────────┐                   ┌────────────────────────┐                              ║
 ║   │ PaymentGateway   │── calls ─────────▶│ StripeClient.refund    │  ✓ src/stripe_client.ts:61   ║

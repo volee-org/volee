@@ -337,6 +337,95 @@ mod tests {
         theme::activate(Palette::default());
     }
 
+    /// Every `+12 −3` drawn on `buffer`, as the ink of what was added, that of
+    /// what was removed and the ground they stand on.
+    fn drawn(buffer: &Buffer) -> Vec<(Color, Color, Color)> {
+        let area = buffer.area;
+        let mut found = Vec::new();
+        for y in area.top()..area.bottom() {
+            let row: Vec<char> = (area.left()..area.right())
+                .map(|x| buffer[(x, y)].symbol().chars().next().unwrap_or(' '))
+                .collect();
+            let digits = |from: usize| {
+                row[from..]
+                    .iter()
+                    .take_while(|c| c.is_ascii_digit())
+                    .count()
+            };
+            for at in 0..row.len() {
+                if row[at] != '+' || digits(at + 1) == 0 {
+                    continue;
+                }
+                // `+12`, one space, `−3`: a count of zero keeps the tone of its line.
+                let minus = at + 1 + digits(at + 1) + 1;
+                if row.get(minus) != Some(&'−') || digits(minus + 1) == 0 {
+                    continue;
+                }
+                let zero = |from: usize| row[from..from + digits(from)].iter().all(|c| *c == '0');
+                if zero(at + 1) || zero(minus + 1) {
+                    continue;
+                }
+                let x = |at: usize| area.left() + u16::try_from(at).expect("a screen");
+                let (plus, less) = (&buffer[(x(at), y)], &buffer[(x(minus), y)]);
+                // A file folded on one line in the tree of a review (a lock
+                // file, generated code) is written faint whole: nobody reads it.
+                let faint: Color = theme::FAINT.into();
+                if plus.fg == faint && less.fg == faint {
+                    continue;
+                }
+                found.push((plus.fg, less.fg, plus.bg));
+            }
+        }
+        found
+    }
+
+    /// A count drawn through the shared type is green for what was added and
+    /// the quieter red for what was removed, on every screen that shows one:
+    /// a card, a line of To review, the review window and a box of the parts
+    /// of an explanation. A caller that writes its line in one style, and
+    /// does not mark its counts, fails here.
+    #[test]
+    fn a_count_keeps_its_two_colours_on_the_screens_that_draw_one() {
+        use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+        let mut app = crate::demo::app("volee", crate::fixture::NOW);
+        app.act.settings.animations = false;
+        let press = |app: &mut crate::app::App, code: KeyCode| {
+            app.now += crate::act::GUARD_MS;
+            app.key(KeyEvent::new(code, KeyModifiers::NONE));
+        };
+        let seen = |app: &mut crate::app::App, what: &str, must: &str| {
+            let mut buffer = Buffer::empty(Rect::new(0, 0, 200, 60));
+            crate::draw::draw(app, &mut buffer);
+            let text: String = buffer
+                .content()
+                .iter()
+                .map(ratatui::buffer::Cell::symbol)
+                .collect();
+            assert!(text.contains(must), "{what}: {must} is not on the screen");
+            let counts = drawn(&buffer);
+            assert!(!counts.is_empty(), "{what}: no count is drawn");
+            for (plus, less, ground) in counts {
+                // The exact ink follows the ground and the tone of the line (a
+                // selected line, a line behind a window): what must hold
+                // everywhere is two inks, the first one a green.
+                let _ = ground;
+                assert_ne!(plus, less, "{what}: one style for the two counts");
+                assert_ne!(less, theme::RED.into(), "{what}: the red of who waits");
+                if let Color::Rgb(red, green, blue) = plus {
+                    assert!(green > red && green > blue, "{what}: {plus:?} is no green");
+                }
+            }
+        };
+        seen(&mut app, "the cards", "VOLEE");
+        press(&mut app, KeyCode::Char('R'));
+        seen(&mut app, "To review", "To review");
+        press(&mut app, KeyCode::Char('d'));
+        seen(&mut app, "the review window", "Review");
+        press(&mut app, KeyCode::Char('a'));
+        press(&mut app, KeyCode::Enter);
+        seen(&mut app, "the parts of an explanation", "THE PARTS TOUCHED");
+    }
+
     /// Every file of the interface under `folder`, but its tests.
     fn sources(folder: &Path, found: &mut Vec<(String, String)>) {
         for entry in std::fs::read_dir(folder).expect("the sources are there") {

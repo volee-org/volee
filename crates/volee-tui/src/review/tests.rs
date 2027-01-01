@@ -2472,6 +2472,15 @@ fn the_files_of_a_part_are_in_its_box_when_the_drawings_fit() {
         text.contains("+ − ~ → added, removed, changed, renamed"),
         "{text}"
     );
+    // A word too long for a link is cut with a sign that says so.
+    let mut long = on_the_gateway(tall);
+    keys(&mut long, "a");
+    let mut view = sample::explained();
+    let flow = view.explanation.as_mut().unwrap().flow.as_mut().unwrap();
+    flow.steps[0].verb = "asks for the refund of".to_owned();
+    long.reply(Reply::Explained(DONE.to_owned(), Ok(Box::new(view))));
+    let cut = screen(&mut long, tall.0, tall.1);
+    assert!(cut.contains("│── asks for the r… ─▶│"), "{cut}");
     // A part is drawn with its files once; after that, its counts only.
     assert_eq!(text.matches("→ src/stripe_client.ts").count(), 1, "{text}");
     // At 200x60 they do not fit: the boxes keep the counts, the list has the files.

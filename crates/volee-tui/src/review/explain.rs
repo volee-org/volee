@@ -704,7 +704,14 @@ fn linked(
 ) -> Vec<String> {
     let (left, right) = (frame(from, widths.from), frame(to, widths.to));
     let dash = if dotted { '┈' } else { '─' };
-    let verb: String = verb.chars().take(widths.link.saturating_sub(6)).collect();
+    // A word too long for the link is cut, and says so.
+    let room = widths.link.saturating_sub(6);
+    let verb: String = if verb.chars().count() > room {
+        let kept: String = verb.chars().take(room.saturating_sub(1)).collect();
+        format!("{}…", kept.trim_end())
+    } else {
+        verb.to_owned()
+    };
     let tail = widths.link.saturating_sub(verb.width() + 5);
     let arrow = format!("{dash}{dash} {verb} {}▶", dash.to_string().repeat(tail));
     let mut lines = Vec::new();
@@ -1308,7 +1315,6 @@ fn whole(app: &App, pane: &mut Pane, buffer: &mut Buffer, room: Rect) {
                 let of = view.of.as_deref().map(short).unwrap_or_default();
                 let older = format!("{} · {}", said.opinion(), said.not_current(of));
                 lines.push((older, dim));
-                lines.push((String::new(), text));
                 let column = width.min(BOXES);
                 lines.extend(text_lines(explanation, &said, column, usize::MAX).0);
             }
