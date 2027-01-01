@@ -4,12 +4,6 @@ GUIDE.fr = {
     first: 'Appuyez sur <kbd>esc</kbd> pour revenir à l’arbre.', title: 'Quatre choses à essayer', sub: 'Ou explorez : les touches de cette démo sont dans ?.', focus: 'Cliquez sur l’écran, ou appuyez sur Tab jusqu’à ce qu’il s’allume. Ensuite :', start: 'Commencer', again: 'Recommencer', reset: 'Tout remettre à zéro', done: 'Fait', next: 'La suivante', skip: 'Cacher le guide', show: 'Montrer le guide',
     screen: 'L’écran de volee, avec des agents inventés', live: 'Démo', hint: 'Le clavier agit dans l’écran. Tab en sort.', english: 'volee parle anglais.', byHand: 'Les boutons sous l’écran sont ses touches.', pressed: 'Boutons pour les touches',
     missions: [
-      { name: 'Parler à un agent', steps: [
-        ['Choisissez <b>refunds-web</b>, puis appuyez sur <kbd>↵</kbd>.', 'Il travaille et ne vous attend pas : vous ouvrez n’importe quel agent quand vous voulez.'],
-        ['Appuyez sur <kbd>i</kbd>.', 'Avant cela, rien de ce que vous tapez ne lui parvient. La dernière ligne dit qui reçoit vos touches.'],
-        ['Choisissez une demande, ou écrivez la vôtre, puis appuyez sur <kbd>↵</kbd>.', 'Elle va à cet agent et à aucun autre.'],
-        ['Appuyez sur <kbd>esc</kbd>, puis encore sur <kbd>esc</kbd>.', 'La première arrête d’écrire, la deuxième revient à l’arbre. Dans volee, c’est <kbd>ctrl+q</kbd> qui fait la première.']],
-        end: 'refunds-web fait ce que vous avez demandé, et les autres ne se sont pas arrêtés.', unread: 'Dans volee, refunds-web serait en train de s’en occuper.' },
       { name: 'Répondre à une question', steps: [
         ['Appuyez sur <kbd>M</kbd>.', 'Messages réunit tout ce qui vous attend, pour que rien ne se perde.'],
         ['Appuyez sur <kbd>n</kbd> jusqu’à voir <b>search-spike</b>.', 'n passe au suivant qui attend. Celui que vous passez revient.'],
@@ -22,12 +16,18 @@ GUIDE.fr = {
         ['Appuyez sur <kbd>↵</kbd> pour envoyer le refus.', 'Votre silence ne vaut jamais accord : si vous ne faites rien, volee n’autorise rien.']],
         end: 'La commande n’a pas tourné. search-spike cherche un autre moyen.', wrong: 'Vous l’avez autorisée. Ici rien n’est effacé, mais dans un vrai projet le dossier serait perdu.' },
       { name: 'Lire, puis fusionner', steps: [
-        ['Choisissez <b>docs-fix</b>, puis appuyez sur <kbd>o</kbd>.', 'Son résultat s’ouvre : ce qui est fait et ce qui reste.'],
-        ['Appuyez sur <kbd>d</kbd> pour le diff, puis <kbd>q</kbd>.', 'Lisez le changement avant qu’il entre dans main.'],
-        ['Appuyez sur <kbd>m</kbd>.', 'Le travail entier s’ouvre, avec son risque.'],
-        ['Appuyez encore sur <kbd>m</kbd>.', 'volee demande avant et montre le commit exact qu’il fusionnerait.'],
+        ['Appuyez sur <kbd>R</kbd>.', 'To review (à relire) réunit le travail fini. Il ne fait attendre personne : vous le lisez quand vous voulez.'],
+        ['Avec <b>docs-fix</b> sous le curseur, appuyez sur <kbd>↵</kbd>.', 'La fenêtre de relecture s’ouvre : les fichiers à gauche, le changement à côté. Ce qui était demandé, ce que l’agent dit avoir fait et ce que volee a vérifié restent en haut.'],
+        ['Lisez, puis appuyez sur <kbd>d</kbd>.', 'La relecture se termine là où vous lisez. <kbd>]</kbd> passe au changement suivant, <kbd>espace</kbd> marque un fichier comme lu.'],
+        ['Choisissez <kbd>2</kbd>, <em lang="en">Nothing to report, and merge</em>, puis appuyez sur <kbd>↵</kbd>.', 'volee retient quel commit vous avez approuvé, puis redemande avant de fusionner.'],
         ['Appuyez sur <kbd>y</kbd>.', 'Rien n’est fusionné ici avant votre <kbd>y</kbd>.']],
-        end: 'C’est fusionné. La branche est toujours là, et <kbd>J</kbd> en garde la trace.' }],
-    keys: { click: 'clic', 'its conversation': 'sa conversation', write: 'écrire', send: 'envoyer', 'stop writing': 'arrêter d’écrire', back: 'retour', choose: 'choisir', next: 'suivant', result: 'résultat', close: 'fermer', 'the work': 'le travail', merge: 'fusionner', yes: 'oui' },
-    all: 'Vous avez fait le tour : parler, répondre, refuser, lire, fusionner.',
+        end: 'C’est fusionné. La branche est toujours là, et <kbd>J</kbd> en garde la trace.' },
+      { name: 'Demander une explication', steps: [
+        ['Appuyez sur <kbd>R</kbd>, descendez jusqu’à <b>web 1.4.1</b>, puis appuyez sur <kbd>↵</kbd>.', 'Ses changements s’ouvrent dans la fenêtre de relecture : cinq fichiers cette fois.'],
+        ['Appuyez sur <kbd>a</kbd>.', 'volee demande d’abord, et dit ce que cela coûterait en temps et en tokens. Rien ne part avant <kbd>↵</kbd>.'],
+        ['Choisissez <kbd>2</kbd>, l’explication seule, puis appuyez sur <kbd>↵</kbd>.', 'Dans volee, une session qui ne peut que lire l’écrit. Ici elle était déjà écrite, et rien n’est dépensé.'],
+        ['Appuyez sur <kbd>l</kbd> pour voir les schémas, puis sur <kbd>esc</kbd>.', 'volee dessine les parties touchées à partir de git. Le chemin est un avis de l’IA, et volee vérifie chaque lien dans le code.']],
+        end: 'Une explication aide à lire. C’est un avis : elle n’approuve rien.' }],
+    keys: { click: 'clic', 'its conversation': 'sa conversation', write: 'écrire', send: 'envoyer', 'stop writing': 'arrêter d’écrire', back: 'retour', choose: 'choisir', next: 'suivant', result: 'résultat', close: 'fermer', 'the work': 'le travail', merge: 'fusionner', yes: 'oui', 'To review': 'à relire', 'the changes': 'les changements', 'end the review': 'finir la relecture' },
+    all: 'Vous avez fait le tour : répondre, refuser, lire, fusionner, demander pourquoi.',
   };

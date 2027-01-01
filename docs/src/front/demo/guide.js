@@ -1,39 +1,38 @@
-/* The guide beside the screen: four missions, one sentence for each step and its
+/* The guide beside the screen: four things to try, one sentence for each step and its
    reason. It only looks at the engine; leaving it aside changes nothing. */
 import { $, site } from '../scripts/base.js';
 import { Demo } from './demo.js';
-import { GUIDE, TALK } from './words.js';
+import { GUIDE } from './words.js';
 const Guide = (() => {
   const box = $('#guide'), E = Demo.E, done = [false, false, false, false]; let at = 0, step = 0, off = false, wrong = false, drawn = '';
-  const seen = new Set();
+  const seen = new Set(), WEB = 'web-1.4.1';
   const spike = kind => E.item?.a.id === 'search-spike' && E.item.kind === kind;
   /* The step each mission has reached, from what the screen shows. */
-  const talks = () => E.win === 'view' && E.me.id === TALK.with;
   const reach = [
-    () => seen.has('asked:' + TALK.with) ? (E.win ? 3 : 4) : talks() ? (E.field ? 2 : 1) : 0,
     () => seen.has('sent:question') ? 4 : spike('question') ? (E.picks[E.line] !== undefined || E.words[E.line] || E.field ? 3 : 2) : E.win === 'messages' ? 1 : 0,
     () => seen.has('refused') ? 3 : E.given.some(g => g.id === 'search-spike' && !g.sent && g.go === 'deny') ? 3 : spike('permission') ? (E.picks[E.line] === 1 || E.words[E.line] ? 2 : 1) : 0,
-    () => seen.has('merged:docs-fix') ? 5 : E.win === 'merge' ? 4 : E.me.id === 'docs-fix' && ['result', 'work'].includes(E.stack[0]) ? (seen.has('diff:docs-fix') && E.win !== 'diff' ? (E.stack[0] === 'work' ? 3 : 2) : 1) : 0,
+    () => seen.has('merged:docs-fix') ? 5 : E.me.id !== 'docs-fix' ? (E.win === 'review' ? 1 : 0) : E.win === 'merge' ? 4 : E.win === 'end' ? 3 : E.win === 'window' ? 2 : E.win === 'review' ? 1 : 0,
+    () => { const x = E.win === 'explain' && E.ex.id === WEB ? E.ex : null; return seen.has('diagram:' + WEB) && !x ? 4 : x ? (x.state === 'ask' ? 2 : 3) : seen.has('explained:' + WEB) ? 3 : E.win === 'window' && E.me.id === WEB ? 1 : 0; },
   ];
   function start(i) {
     at = i; step = 0; wrong = false; off = false; const spikeAgent = E.agent('search-spike');
-    if (i === 0 && done[0]) seen.delete('asked:' + TALK.with);
-    if (i === 1 && spikeAgent.ask?.kind !== 'question' || i === 2 && (seen.has('risked') || seen.has('refused')) || i === 3 && E.agent('docs-fix').status !== 'finished') { const keep = [...done]; E.reset(); seen.clear(); keep.forEach((v, k) => { done[k] = v; }); }
-    if (i === 2) { const a = E.agent('search-spike'); if (a.then) { E.given = E.given.filter(g => g.id !== a.id); E.later = []; E.asksMore(a); } }
+    if (i === 0 && spikeAgent.ask?.kind !== 'question' || i === 1 && (seen.has('risked') || seen.has('refused')) || i === 2 && (E.agent('docs-fix').status !== 'finished' || E.agent('docs-fix').seen) || i === 3 && E.agent(WEB).seen) { const keep = [...done]; E.reset(); seen.clear(); keep.forEach((v, k) => { done[k] = v; }); }
+    if (i === 3) { delete E.explained[WEB]; seen.delete('diagram:' + WEB); seen.delete('explained:' + WEB); }
+    if (i === 1) { const a = E.agent('search-spike'); if (a.then) { E.given = E.given.filter(g => g.id !== a.id); E.later = []; E.asksMore(a); } }
     done[i] = false; E.stack = []; E.field = null; Demo.box.focus({ preventScroll: true }); Demo.render(); draw();
   }
   function look() {
-    for (const { what, id } of E.log) { if (what === 'reset') seen.clear(); if (what === 'sent') { if (id === 'search-spike:question') seen.add('sent:question'); } else if (what === 'undo') seen.delete('sent:question'); else if (['refused', 'risked'].includes(what)) { seen.add(what); if (what === 'refused') wrong = false; } else if (id) { if (what === 'asked') seen.delete('unread:' + id); seen.add(`${what}:${id}`); } }
-    if (seen.has('risked') && at === 2) wrong = true;
+    for (const { what, id } of E.log) { if (what === 'reset') seen.clear(); if (what === 'sent') { if (id === 'search-spike:question') seen.add('sent:question'); } else if (what === 'undo') seen.delete('sent:question'); else if (['refused', 'risked'].includes(what)) { seen.add(what); if (what === 'refused') wrong = false; } else if (id) seen.add(`${what}:${id}`); }
+    if (seen.has('risked') && at === 1) wrong = true;
     const n = reach[at](), all = GUIDE.en.missions[at].steps.length; if (n >= all && !done[at]) { done[at] = true; joy(); } step = done[at] ? all : n; draw();
   }
   let joy = () => {};
   function draw() {
-    const T = GUIDE[site.lang], back = at === 3 && step === 0 && !!E.win && !done[3], touch = !$('#pad').hidden, unread = seen.has('unread:' + TALK.with), key = JSON.stringify([unread, touch, back, site.lang, at, step, off, wrong, done]); if (key === drawn) return; drawn = key; const had = box.contains(document.activeElement) ? document.activeElement.dataset.go : null;
+    const T = GUIDE[site.lang], back = at >= 2 && step === 0 && !!E.win && E.win !== 'review' && !done[at], touch = !$('#pad').hidden, key = JSON.stringify([touch, back, site.lang, at, step, off, wrong, done]); if (key === drawn) return; drawn = key; const had = box.contains(document.activeElement) ? document.activeElement.dataset.go : null;
     const item = (m, i) => {
       const on = i === at; if (!on) return `<li class="${done[i] ? 'is-done' : ''}"><button type="button" data-testid="guide-start" data-go="${i}"><span class="n" aria-hidden="true">${done[i] ? '✓' : i + 1}</span><span>${m.name}${done[i] ? `<span class="sr">, ${T.done}</span>` : ''}</span></button></li>`;
       const steps = m.steps.map(([s, why], k) => `<li class="${k < step ? 'past' : k === step ? 'now' : ''}"${k === step ? ' aria-current="step"' : ''}><p>${back && k === 0 ? T.first + ' ' : ''}${s}</p>${k === step ? `<p class="why">${why}</p>` : ''}</li>`).join('');
-      return `<li class="on${done[i] ? ' is-done' : ''}"><h3><span class="n" aria-hidden="true">${done[i] ? '✓' : i + 1}</span>${m.name}</h3>${wrong && i === 2 ? `<p class="end">${m.wrong}</p>` : `<ol class="steps">${steps}</ol>`}${done[i] ? `<p class="end">${i === 0 && unread ? m.unread : m.end}</p>` : ''}${done[i] && i < 3 ? `<button type="button" class="go" data-testid="guide-next" data-go="${i + 1}">${T.next}</button>` : done[i] || wrong && i === 2 ? `<button type="button" class="go" data-testid="guide-again" data-go="${i}">${T.again}</button>` : ''}</li>`;
+      return `<li class="on${done[i] ? ' is-done' : ''}"><h3><span class="n" aria-hidden="true">${done[i] ? '✓' : i + 1}</span>${m.name}</h3>${wrong && i === 1 ? `<p class="end">${m.wrong}</p>` : `<ol class="steps">${steps}</ol>`}${done[i] ? `<p class="end">${m.end}</p>` : ''}${done[i] && i < 3 ? `<button type="button" class="go" data-testid="guide-next" data-go="${i + 1}">${T.next}</button>` : done[i] || wrong && i === 1 ? `<button type="button" class="go" data-testid="guide-again" data-go="${i}">${T.again}</button>` : ''}</li>`;
     };
     /* A finger touches a button where a hand presses a key. */
     const said = h => !touch ? h : h.replace(/\bPress (?=<kbd>)/g, 'Tap ').replace(/\bpress (?=<kbd>)/g, 'tap ').replace(/Appuyez sur (?=<kbd>)/g, 'Touchez ').replace(/appuyez sur (?=<kbd>)/g, 'touchez ');
@@ -47,8 +46,7 @@ const Guide = (() => {
      be done comes first. */
   function meet() {
     seen.clear(); wrong = false; done.fill(false); const s = E.agent('search-spike');
-    const fix = E.me.id === 'docs-fix' && E.agent('docs-fix').status === 'finished', told = E.talks[TALK.with].length > TALK.open.length, asked = s.ask?.kind === 'question';
-    at = asked && (!told || talks()) ? 0 : fix ? 3 : asked ? 1 : 2; if (at === 0 && told) seen.add('asked:' + TALK.with); if (at === 2 && E.given.some(g => g.line === 'search-spike:question' && !g.sent)) { at = 1; seen.add('sent:question'); }
+    at = s.ask?.kind === 'question' ? 0 : s.ask?.kind === 'permission' ? 1 : E.agent('docs-fix').status === 'finished' ? 2 : 3; if (E.given.some(g => g.line === 'search-spike:question' && !g.sent)) { at = 0; seen.add('sent:question'); }
     drawn = ''; look();
   }
   Demo.taken.push(on => { if (on) meet(); }); Demo.after.push(() => { if (Demo.hand) look(); }); Demo.box.setAttribute('aria-label', GUIDE[site.lang].screen); draw();

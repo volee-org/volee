@@ -14,15 +14,15 @@ export const Pieces = (() => {
   };
   const P = {
     head: c => c >= 51 ? { w: 118, h: 30, cut: () => [8, 0, c, 1] } : c >= 44 ? { w: 100, h: 30, cut: () => [8, 0, c, 1] } : { w: 48, h: 30, cut: () => [8, 0, 12, 1] },
-    done: c => ({ w: 92, h: 40, keys: ['M', 900], cut: g => [4, find(g, 'TO READ'), Math.min(c, 35), 6] }),
+    done: c => ({ w: 92, h: 40, keys: ['R', 900], cut: g => [4, find(g, 'FINISHED ·'), Math.min(c, 35), 9] }),
     who: c => c >= 78 ? { w: c + 2, h: 34, cut: () => [2, 4, c - 1, 10] } : { w: c + 2, h: 34, cut: () => [1, 3, c, 14] },
     whole: c => ({ w: c, h: 27, cut: () => [0, 0, c, 27] }),
     rail: c => ({ w: c, h: 26, cut: () => [0, 0, c, 26] }),
     ask: c => box(c, 'refunds-api:permission', '1', 24),
-    read: c => ({ w: c, h: 27, keys: [{ pick: 'docs-fix' }, 'm'], cut: () => [0, 2, c, 24] }),
+    read: c => ({ w: c, h: 27, keys: [{ pick: 'docs-fix' }, 'd'], cut: () => [0, 1, c, 25] }),
     red: c => box(c, 'search-spike:question', '', 12),
     yellow: c => box(c, 'refunds-web:opinion', '', 14),
-    merge: c => ({ w: c + 6, h: 12, keys: [{ pick: 'docs-fix' }, 'm', 'm', 600], cut: g => [3, find(g, '╔'), c, 9] }),
+    merge: c => ({ w: c + 6, h: 12, keys: [{ pick: 'docs-fix' }, 'd', 'd', '2', 'enter', 600], cut: g => [3, find(g, '╔═ merge'), c, 9] }),
   };
   function draw(el) {
     const phone = innerWidth < 700, cw = 7.5, ch = phone ? 18 : 16, most = Number(el.dataset.most ?? 99);

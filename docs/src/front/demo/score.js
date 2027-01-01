@@ -37,16 +37,16 @@ export const Score = (() => {
       { at: .54, do: 'enter', show: ['↵', 'send'] },
       { at: .61, wait: 1000 }, { at: .67, wait: 1000 }, { at: .73, wait: 1000 }, { at: .79, wait: 1000 }, { at: .85, wait: 1000 },
     ],
-    [ // the change
+    [ // the change: To review, then the review window
       { at: .02, do: 'esc', show: ['esc', 'back'] },
       { at: .12, do: { pick: 'docs-fix' }, show: ['click', 'docs-fix'] },
-      { at: .24, do: 'o', show: ['o', 'result'] },
-      { at: .54, do: 'd', show: ['d', 'diff'], still: true },
+      { at: .24, do: 'R', show: ['R', 'To review'] },
+      { at: .54, do: 'enter', show: ['↵', 'the changes'], still: true },
     ],
-    [ // the merge
-      { at: .02, do: 'q', show: ['q', 'close'] },
-      { at: .12, do: 'm', show: ['m', 'the work'] },
-      { at: .32, do: 'm', show: ['m', 'merge'], still: true },
+    [ // the merge: the review ends where it is read
+      { at: .04, do: 'd', show: ['d', 'end the review'] },
+      { at: .2, do: '2', show: ['2', 'choose'] },
+      { at: .34, do: 'enter', show: ['↵', 'merge'], still: true },
       { at: .52, do: 'y', show: ['y', 'yes'], wait: 600 },
       { at: .68, do: 'esc', show: ['esc', 'back'] }, { at: .75, do: 'esc', show: ['esc', 'back'] },
       { at: .84, do: 'J', show: ['J', 'Journal'] },

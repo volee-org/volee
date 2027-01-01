@@ -36,29 +36,24 @@ async function turnTo(page, press, line) {
   await page.waitForTimeout(900);
 }
 
+/** Goes down To review until this work is under the cursor. */
+async function reviewOf(page, press, id) {
+  const here = () => page.evaluate(() => voleeDemo.Demo.E.reviewed?.id);
+  for (let times = 0; times < 6 && (await here()) !== id; times++) await press("ArrowDown");
+  expect(await here()).toBe(id);
+}
+
 /** The four things the guide asks for, one after the other, as it says them. */
 async function followTheGuide(page, press, next) {
   const french = page.url().includes("/fr/");
   const speaks = async () => { if (french) expect(await englishOn(page, "#guide")).toEqual([]); };
-  await test.step("talk to an agent", async () => {
-    await speaks();
-    await select(page, press, "refunds-web");
-    await press("Enter");
-    await press("i");
-    await page.keyboard.type("Say hello");
-    await press("Enter");
-    await press("Escape");
-    await press("Escape");
-    await expect(done(page)).toHaveCount(1);
-    await speaks();
-  });
   await test.step("answer a question", async () => {
-    await next();
+    await speaks();
     await press("M");
     await turnTo(page, press, "search-spike:question");
     await press("1");
     await press("Enter");
-    await expect(done(page)).toHaveCount(2);
+    await expect(done(page)).toHaveCount(1);
     await speaks();
   });
   await test.step("refuse a risky command", async () => {
@@ -67,16 +62,32 @@ async function followTheGuide(page, press, next) {
     await turnTo(page, press, "search-spike:permission");
     await press("2");
     await press("Enter");
-    await expect(done(page)).toHaveCount(3, { timeout: 10_000 });
+    await expect(done(page)).toHaveCount(2, { timeout: 10_000 });
     await speaks();
   });
   await test.step("read, then merge", async () => {
     await next();
-    await select(page, press, "docs-fix");
-    // Only `q` leaves the changes in volee: every other key goes to them.
-    for (const key of ["o", "d", "q", "m", "m"]) await press(key);
+    // R, then the review window, ended where it is read: the keys of volee 0.34.0.
+    await press("R");
+    await reviewOf(page, press, "docs-fix");
+    await press("Enter");
+    expect(await page.evaluate(() => voleeDemo.Demo.E.win)).toBe("window");
+    for (const key of ["]", " ", "d", "2", "Enter"]) await press(key);
     await page.waitForTimeout(700);
     await press("y");
+    await expect(done(page)).toHaveCount(3);
+    await speaks();
+  });
+  await test.step("ask for an explanation", async () => {
+    await next();
+    await press("R");
+    await reviewOf(page, press, "web-1.4.1");
+    for (const key of ["Enter", "a", "2", "Enter"]) await press(key);
+    await expect.poll(() => page.evaluate(() => voleeDemo.Demo.E.ex?.state), { timeout: 10_000 }).toBe("there");
+    await expect(page.locator("#screen .rows")).toContainText("WHAT CHANGES");
+    await press("l");
+    await expect(page.locator("#screen .rows")).toContainText("THE PARTS TOUCHED");
+    await press("Escape");
     await expect(done(page)).toHaveCount(4);
     await expect(page.locator("#guide")).toContainText(GUIDE[french ? "fr" : "en"].all);
     await speaks();
@@ -186,15 +197,29 @@ for (const home of ["", "fr/"]) {
     await expect(page.locator("#screen")).toBeVisible();
     await expect(page.locator("#pad")).toBeVisible();
     const button = (name) => page.locator(`#pad [data-press="${name}"]`);
-    const names = { ArrowDown: "down", Enter: "enter", Escape: "esc" };
-    await select(page, async (key) => {
-      // `g` has no button: the arrow goes up as far.
-      if (key !== "g") return button(names[key] ?? key).click();
-      for (let times = 0; times < 15; times++) await button("up").click();
-    }, "docs-fix");
-    await button("o").click();
+    const win = () => page.evaluate(() => voleeDemo.Demo.E.win);
+    // To review, the review window and its end, then the explanation: all by the buttons.
+    await button("R").click();
+    expect(await win()).toBe("review");
+    await button("enter").click();
+    expect(await win()).toBe("window");
+    expect(await sideways(page)).toEqual([]);
+    await button("a").click();
+    expect(await win()).toBe("explain");
+    await button("2").click();
+    await button("enter").click();
+    await expect.poll(() => page.evaluate(() => voleeDemo.Demo.E.ex?.state), { timeout: 10_000 }).toBe("there");
+    await button("l").click();
+    await expect(page.locator("#screen .rows")).toContainText("THE PARTS TOUCHED");
+    expect(await sideways(page)).toEqual([]);
+    await button("esc").click();
     await button("d").click();
-    expect(await page.evaluate(() => voleeDemo.Demo.E.win)).toBe("diff");
+    expect(await win()).toBe("end");
+    await button("2").click();
+    await button("enter").click();
+    await page.waitForTimeout(700);
+    await button("y").click();
+    expect(await page.evaluate(() => voleeDemo.Demo.E.agent("docs-fix").status)).toBe("merged");
     expect(await sideways(page)).toEqual([]);
   });
 }

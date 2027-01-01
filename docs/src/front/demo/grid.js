@@ -33,7 +33,7 @@ export const fit = (s, w) => { const a = [...s]; return a.length <= w ? s : w < 
 export const wrap = (s, w) => s.split('\n').flatMap(p => { const out = ['']; for (const word of p.split(' ')) { const at = out.length - 1; if (!out[at]) out[at] = word; else if ([...out[at]].length + 1 + [...word].length <= w) out[at] += ' ' + word; else out.push(word); while ([...out[out.length - 1]].length > w) { const a = [...out.pop()]; out.push(a.slice(0, w).join(''), a.slice(w).join('')); } } return out; });
 export const len = s => [...s].length;
 
-const FRAMES = { heavy: '┏┓┗┛━┃', plain: '╭╮╰╯─│', window: '╔╗╚╝═║' };
+const FRAMES = { heavy: '┏┓┗┛━┃', plain: '╭╮╰╯─│', window: '╔╗╚╝═║', square: '┌┐└┘─│', dash: '╭╮╰╯╌╎' };
 
 const SIGNS = new Map(); // what each sign needs, found once
 export class Grid {
