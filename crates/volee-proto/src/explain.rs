@@ -369,6 +369,28 @@ pub struct Estimate {
     pub sessions: u32,
 }
 
+impl Estimate {
+    /// Whether its figures are those of volee's trial, and not measures of
+    /// this machine.
+    #[must_use]
+    pub const fn is_trial(&self) -> bool {
+        self.sessions == 0
+    }
+}
+
+/// A figure said as "about": two significant figures, rounded to the nearest
+/// (30 415 gives 30 000, 18 321 gives 18 000, 4 862 gives 4 900). An estimate
+/// is never said to the unit; what was really spent is.
+#[must_use]
+pub const fn about(number: u64) -> u64 {
+    let mut unit = 1;
+    while number / unit >= 100 {
+        unit *= 10;
+    }
+    // The half of a unit is added before the cut: 4 862 is 4 900, not 4 800.
+    (number.saturating_add(unit / 2) / unit) * unit
+}
+
 /// What the screen says of the money before asking: never a figure, since
 /// the same session cost from one to five times as much in the trial.
 pub const MONEY: &str = "a few cents at most";
@@ -376,6 +398,24 @@ pub const MONEY: &str = "a few cents at most";
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_about_figure_has_two_significant_figures() {
+        for (exact, said) in [
+            (30_415, 30_000),
+            (18_321, 18_000),
+            (4_862, 4_900),
+            (279_000, 280_000),
+            (995, 1_000),
+            (99, 99),
+            (7, 7),
+            (0, 0),
+        ] {
+            assert_eq!(about(exact), said, "{exact}");
+        }
+        assert_eq!(about(u64::MAX) / 10u64.pow(18), 18);
+        assert!(Estimate::default().is_trial());
+    }
 
     #[test]
     fn every_fixed_word_fits_in_english() {

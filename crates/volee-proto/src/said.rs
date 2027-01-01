@@ -562,13 +562,15 @@ impl Said {
         }
     }
 
-    /// "about 35 s · about 180,000 tokens read, 7,000 written".
+    /// "about 35 s · about 180,000 tokens read, 7,000 written". The tokens are
+    /// rounded here ([`crate::explain::about`]): an estimate is never said to
+    /// the unit. The seconds are as they are.
     #[must_use]
     pub fn estimate(&self, seconds: u64, read: u64, written: u64) -> String {
         let (seconds, read, written) = (
             self.number(seconds),
-            self.number(read),
-            self.number(written),
+            self.number(crate::explain::about(read)),
+            self.number(crate::explain::about(written)),
         );
         match self.tongue {
             Tongue::English => {
@@ -801,7 +803,7 @@ mod tests {
         );
         assert_eq!(french.not_found_dotted(1), "1 introuvable, en pointillé");
         assert_eq!(
-            french.estimate(35, 180_000, 7000),
+            french.estimate(35, 180_415, 6962),
             "environ 35\u{a0}s · environ 180\u{a0}000 jetons lus, 7\u{a0}000 écrits"
         );
         assert_eq!(
