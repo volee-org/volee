@@ -11,7 +11,7 @@ yet.
 
 The conversations Claude Code kept for the repository of volee itself, from 21 November to 29 December 2026.
 
-| | |
+| What was counted | How many |
 | --- | --- |
 | Days with activity | 18 |
 | Main sessions | 183 |

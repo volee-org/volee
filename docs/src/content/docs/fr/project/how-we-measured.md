@@ -11,7 +11,7 @@ projet.** Elle ne prouve encore rien pour vous.
 
 Les conversations que Claude Code a gardées pour le dépôt de volee lui-même, du 21 novembre au 29 décembre 2026.
 
-| | |
+| Ce qui a été compté | Combien |
 | --- | --- |
 | Jours d'activité | 18 |
 | Sessions principales | 183 |
