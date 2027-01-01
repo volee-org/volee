@@ -30,8 +30,8 @@ terminal. One stopped ten minutes ago to ask you something. Another has finished
 not know what it changed.
 
 volee puts your agents on one screen, and can hand out the work to them. It gathers what waits for
-your answer, finished work included, and checks before it merges their work or removes a copy. Open
-any agent and talk to it when you like.
+your answer, finished work included, and checks before it merges their work. Each agent volee starts
+works in its own copy of your project: open it and talk to it when you like.
 
 <a id="beta"></a>
 **volee is in beta.** It is used for real every day, but nothing is final.
