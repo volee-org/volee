@@ -88,7 +88,8 @@ combien il y en a.
 ## Demander à une IA de l'expliquer, ou de le lire aussi
 
 Ce sont deux avis d'une IA, et l'écran le dit. Aucun ne bloque quoi que ce soit, et **aucun n'est demandé
-sans vous**, sauf si vous en avez décidé autrement.
+sans vous**, sauf si vous en avez décidé autrement. [À quoi sert chacune, ce qu'elle peut faire et ce qu'elle
+envoie](ai-review.md).
 
 **L'explication** (`a`, dans To review ou dans la fenêtre de relecture) dit ce que fait le changement,
 pourquoi, où regarder d'abord, et ce qu'il ne contient pas. Quand cela aide, elle dessine les parties de

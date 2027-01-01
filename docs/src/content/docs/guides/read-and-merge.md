@@ -83,7 +83,7 @@ are.
 ## Ask an AI to explain it, or to read it too
 
 Both are opinions of an AI, and are said to be. Neither blocks anything, and **neither is asked without you**,
-unless you chose otherwise.
+unless you chose otherwise. [What each is for, what it may do and what it sends](ai-review.md).
 
 **The explanation** (`a`, in To review or in the review window) says what the change does, why, where to look
 first, and what is not in it. When it helps, it draws the parts of your project that the change touches, and

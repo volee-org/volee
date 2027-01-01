@@ -34,6 +34,7 @@ export const GROUPS = [
     ['guides/work-with-a-lead', 'Work with a lead', 'Travailler avec un lead'],
     ['guides/run-a-mission', 'Run a mission', 'Mener une mission'],
     ['guides/read-and-merge', 'Read and merge its work', 'Lire et fusionner'],
+    ['guides/ai-review', 'The AI review and the explanation', 'La relecture par IA et l’explication'],
     ['guides/when-changes-conflict', 'When two changes conflict', 'Quand deux changements se croisent'],
     ['guides/tidy-up', 'Tidy up', 'Ranger'],
     ['guides/make-it-yours', 'Make it yours', 'Régler volee à votre goût'],

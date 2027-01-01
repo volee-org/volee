@@ -283,6 +283,8 @@ Le changement d'un travail fini, fichier par fichier. `?` y montre ces touches.
 
 ### L'explication, sur a
 
+[Ce qu'est l'explication, et ce qu'elle envoie](../guides/ai-review.md#lexplication-dun-changement).
+
 Avant de la demander : `↑` `↓` ou `1` à `3` choisissent (l'explication et la relecture en une passe, l'explication
 seule, la relecture seule), chacune avec son coût, `↵` demande, `esc` revient au diff. Rien ne part avant `↵`. Pendant
 qu'elle s'écrit : `esc` revient au diff et l'écriture continue, `ctrl+x` l'arrête. Une fois écrite :

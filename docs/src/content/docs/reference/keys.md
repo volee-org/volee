@@ -282,6 +282,8 @@ The change of a finished work, file by file. `?` there shows these keys.
 
 ### The explanation, on a
 
+[What the explanation is, and what it sends](../guides/ai-review.md#the-explanation-of-a-change).
+
 Before it is asked: `↑` `↓` or `1` to `3` choose (the explanation and the review in one pass, the explanation
 alone, the review alone), each with its cost, `↵` asks, `esc` goes back to the diff. Nothing leaves before `↵`.
 While it is written: `esc` goes back to the diff and the writing goes on, `ctrl+x` stops it. Once written:

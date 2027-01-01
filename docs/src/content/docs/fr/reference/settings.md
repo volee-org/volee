@@ -161,6 +161,8 @@ douze.
 
 #### La relecture par IA
 
+[À quoi elle sert, quand elle démarre et où sont ses remarques](../guides/ai-review.md).
+
 La relecture est une session de Claude Code que volee lance dans la copie de l'agent, sur votre compte Claude, avec
 sa propre demande. Elle ne peut que lire :
 

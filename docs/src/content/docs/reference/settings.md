@@ -160,6 +160,8 @@ most twelve.
 
 #### The AI review
 
+[What it is for, when it starts and where its findings are](../guides/ai-review.md).
+
 The review is a session of Claude Code that volee starts in the copy of the agent, on your Claude account, with a
 request of its own. It can only read:
 
