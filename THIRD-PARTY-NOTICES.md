@@ -41,8 +41,9 @@ The review window colours code with [syntect](https://github.com/trishume/syntec
 (MIT License, Copyright (c) 2017 Tristan Hume, Keith Hall, Google Inc and other
 contributors) and the grammars that
 [two-face](https://codeberg.org/CosmicHarper/two-face) packs (MIT License or Apache
-License 2.0, Copyright (c) 2023-2025 The `two-face` developers), which are those the [bat](https://github.com/sharkdp/bat) project curates
-(MIT License or Apache License 2.0, Copyright (c) 2018-2023 bat-developers). volee ships
+License 2.0, Copyright (c) 2023-2025 The `two-face` developers), which are those the
+[bat](https://github.com/sharkdp/bat) project curates
+(MIT License or Apache License 2.0, Copyright (c) 2018-2021 bat-developers). volee ships
 the grammars only: none of their color themes, and the colours are those of volee's own
 themes.
 
@@ -62,8 +63,8 @@ keeps each in:
 | CFML | MIT | Copyright (c) 2015 |
 | CMake | MIT | Copyright (c) 2012-2020 The Sublime CMake authors |
 | COBOL | BSD-2-Clause | Copyright (c) 2012, Colin T.A. Gray |
-| CUE | MIT | (no copyright line in its license file) |
-| CUE/extension | MIT | (no copyright line in its license file) |
+| CUE | MIT | Original Work Copyright (c) 2019-2020 Andrew Hodges; Current Work and Modifications Copyright (c) 2020-present The CUE Authors |
+| CUE/extension | MIT | Original Work Copyright (c) 2019-2020 Andrew Hodges; Current Work and Modifications Copyright (c) 2020-present The CUE Authors |
 | Caddy | Apache-2.0 | (no copyright line in its license file) |
 | CoffeeScript | MIT | Copyright (c) 2019 sustained |
 | Crontab | MIT | Copyright (c) 2018 Varun Nayyar; Copyright (c) 2019 Michael Lyons |
