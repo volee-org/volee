@@ -7,7 +7,7 @@ expression: text
 ║ waiting for the daemon to say what this work is…                                                                                                                                                     ║
 ║                                                                                                                                                                                                      ║
 ║                                                                                                                                                                                                      ║
-║ waiting for the daemon to read the change of docs-api…                                                                                                          a the explanation   d end the review ║
+║ waiting for the daemon to read the change of docs-api…                                                                                        a the explanation   r the AI review   d end the review ║
 ║────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────║
 ║ FILES  in reading order · T plain tree     │                                                                                                                                                         ║
 ║                                            │                                                                                                                                                         ║

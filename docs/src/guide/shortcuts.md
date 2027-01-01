@@ -260,6 +260,7 @@ The change of a finished work, file by file. `?` there shows these keys.
 | `d` | End the review: nothing to report, nothing to report and merge, or send your remarks. Once approved: merge it, or take the approval back |
 | `w` | On a work that came back after your approval: only what changed since, or the whole change again |
 | `a` | The explanation of the AI, in place of the diff. It asks nothing by itself: the three things to ask come first, each with its cost |
+| `r` | The AI review: the same pane as `a`, opened on the three things to ask with the review alone chosen. Nothing leaves before `↵` |
 | `?` | The keys of the review; any key closes them, and does nothing else |
 | `esc`, `q` | Close |
 

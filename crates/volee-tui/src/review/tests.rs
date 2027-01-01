@@ -2497,3 +2497,36 @@ fn the_files_of_a_part_are_in_its_box_when_the_drawings_fit() {
     // No box is a part the change does not touch: the legend does not say one.
     assert!(!text.contains("not touched"), "{text}");
 }
+
+#[test]
+fn r_opens_the_asks_on_the_review_alone_and_nothing_leaves_before_enter() {
+    let mut app = on_the_gateway(SMALL);
+    let asked = press(&mut app, KeyCode::Char('r'));
+    // Only what the daemon holds is read: no session is asked.
+    assert!(matches!(&asked, Some(Effect::Call(Call::Explain(session))) if session == DONE));
+    let view = Box::new(sample::not_explained());
+    app.reply(Reply::Explained(DONE.to_owned(), Ok(view)));
+    let text = screen(&mut app, SMALL.0, SMALL.1);
+    let said = volee_proto::said::Said::for_language(Some("English"));
+    let alone = said.ask(volee_proto::explain::Ask::Review);
+    assert!(text.contains(&format!("▸ 3 {alone}")), "{text}");
+    // `↵` asks for the review alone.
+    let sent = press(&mut app, KeyCode::Enter);
+    let Some(Effect::Call(Call::ExplainAsk(params))) = &sent else {
+        panic!("{sent:?}");
+    };
+    assert_eq!(params.ask, volee_proto::explain::Ask::Review);
+    // Over a written explanation, the same asks, and esc leaves them.
+    let mut app = on_the_gateway(SMALL);
+    press(&mut app, KeyCode::Char('r'));
+    let view = Box::new(sample::explained());
+    app.reply(Reply::Explained(DONE.to_owned(), Ok(view)));
+    let text = screen(&mut app, SMALL.0, SMALL.1);
+    assert!(text.contains(&format!("▸ 3 {alone}")), "{text}");
+    press(&mut app, KeyCode::Esc);
+    assert!(app.review.explaining());
+    // The line of the window names the key, where there is room.
+    let mut wide = on_the_gateway(LARGE);
+    let text = screen(&mut wide, LARGE.0, LARGE.1);
+    assert!(text.contains("r the AI review"), "{text}");
+}

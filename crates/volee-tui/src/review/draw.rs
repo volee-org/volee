@@ -965,7 +965,7 @@ fn frame_words(app: &App, window: &Window, short: bool) -> String {
 
 /// The keys of the window, over it.
 fn help(buffer: &mut Buffer, area: Rect) {
-    const LINES: [&str; 20] = [
+    const LINES: [&str; 21] = [
         "tab  ⇧tab     the next file that is read, the one before",
         "] [           the next change, the one before; goes on in the next file",
         "↑ ↓  j k      one line; in the tree, one file",
@@ -982,6 +982,7 @@ fn help(buffer: &mut Buffer, area: Rect) {
         "v             the whole request, the report and the commits; y copies",
         "d             end the review: nothing to report, merge, or your remarks",
         "a             the explanation of the AI: it asks first, and says the cost",
+        "r             the AI review: the same asks, the review alone chosen",
         "w             only what changed since your approval, or the whole change",
         "wheel         moves the column it is over",
         "click         a file: shows it     a line: puts the cursor there",
@@ -1079,7 +1080,7 @@ fn whole(app: &App, window: &mut Window, buffer: &mut Buffer, at: Rect, inside: 
     let in_tree = window.on_the_tree(width);
     // How the review ends, where the line of its reading ends.
     let other = match (wide, in_tree) {
-        (true, _) => "a the explanation   d end the review",
+        (true, _) => "a the explanation   r the AI review   d end the review",
         (false, true) => "a explain  d end  t diff",
         (false, false) => "a explain  d end  t tree",
     };

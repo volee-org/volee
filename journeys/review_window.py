@@ -298,6 +298,12 @@ def run(j):
             ui.sees("last.txt", "1 file to read") and ui.lacks("TESTS · 1"), ui.screen())
     j.check("and the file to start with, which is not in it, is not advised",
             ui.lacks("start with"), ui.screen())
+    ui.keys("r")
+    j.check("r opens the things to ask on the AI review alone, and asks nothing",
+            ui.sees("Explanation", "▸ 3 The review alone", "nothing leaves before",
+                    timeout=20), ui.screen())
+    ui.keys("Escape")
+    j.check("esc goes back to the diff", ui.sees("d end the review", timeout=10), ui.screen())
     ui.keys("w")
     j.check("w shows the whole change again",
             ui.sees("start with test_app.py", "TESTS · 1", timeout=20),

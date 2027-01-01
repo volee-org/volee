@@ -806,7 +806,7 @@ impl App {
             KeyCode::Char('D') => return self.their_diff(),
             KeyCode::Char('v') => window.open_request(),
             KeyCode::Char('d') => window.open_end(),
-            KeyCode::Char('a') => return window.open_explain(),
+            KeyCode::Char(key @ ('a' | 'r')) => return window.open_pane(key == 'r'),
             KeyCode::Char('w') => window.turn_since(),
             KeyCode::Char('c') => window.remark(tree, false),
             KeyCode::Char('C') => window.remark(tree, true),

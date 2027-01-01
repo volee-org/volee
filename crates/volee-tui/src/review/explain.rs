@@ -205,6 +205,21 @@ impl Window {
         Some(Effect::Call(Call::Explain(self.session.clone())))
     }
 
+    /// `r`: the AI review. The same pane, opened on the three things to ask
+    /// with the review alone chosen: nothing leaves before `↵`.
+    pub(super) fn open_pane(&mut self, review: bool) -> Option<Effect> {
+        let asked = self.open_explain()?;
+        if !review {
+            return Some(asked);
+        }
+        self.explain = Some(Box::new(Pane {
+            asking: true,
+            choice: 2,
+            ..Pane::default()
+        }));
+        Some(asked)
+    }
+
     /// A key while the explanation is open.
     pub(super) fn explain_key(&mut self, key: KeyEvent) -> Option<Effect> {
         let session = self.session.clone();
