@@ -12,6 +12,7 @@
 //!   server.
 //! - [`questions`]: what an agent asks the person with `ask_human`.
 //! - [`change`]: a change read as a pull request: its tree, the diff of a file.
+//! - [`explain`]: the explanation of a change, and what asking it costs.
 //! - [`conversation`]: the last messages of a conversation, read when asked.
 //! - [`ui`]: the snapshot an interface draws, and where an agent runs.
 //! - [`history`]: what is kept of a closed mission.
@@ -33,6 +34,7 @@ pub mod change;
 pub mod client;
 pub mod conversation;
 pub mod disk;
+pub mod explain;
 pub mod film;
 pub mod fresh;
 pub mod grow;
