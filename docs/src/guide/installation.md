@@ -1,5 +1,7 @@
 # Installation
 
+volee is in [beta](../introduction.md#beta): read the [CHANGELOG](https://github.com/volee-org/volee/blob/main/CHANGELOG.md) before an update.
+
 ## Requirements
 
 - macOS (Apple Silicon or Intel) or Linux (x86_64 or ARM64).

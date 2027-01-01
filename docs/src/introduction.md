@@ -8,6 +8,12 @@ to answer and permissions to grant, at moments you do not choose.
 volee watches them all, shows who works for whom, and puts what needs you one
 key away.
 
+<a id="beta"></a>
+**volee is in beta.** It is used for real every day, but nothing is final.
+
+- Screens, keys, settings and commands may change from one version to the next. There are defects, and each version says its known limits in the [CHANGELOG](https://github.com/volee-org/volee/blob/main/CHANGELOG.md).
+- Keep your work in git, read before you merge, read the CHANGELOG before an update, and [say what breaks](https://github.com/volee-org/volee/issues).
+
 <figure class="tour">
   <img src="images/tour/hero.gif" alt="volee demo: moving along the tree of agents, the list, a filter, Messages">
   <figcaption><code>volee demo</code>: the real interface on invented agents. Try it now, it touches nothing.</figcaption>
