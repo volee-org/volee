@@ -8,7 +8,7 @@ use volee_store::review_status;
 
 use super::session::Answered;
 use super::*;
-use crate::review::{Requested, ReviewOutput, ReviewRequest, Reviewer};
+use crate::review::{Requested, ReviewOutput, ReviewRequest, Reviewer, parse_findings};
 use crate::rules::RulesService;
 
 const EXPLANATION: &str = r#"```json
@@ -527,6 +527,9 @@ fn the_estimate_is_the_trial_then_this_machine() {
     assert_eq!(measured[2].sessions, 0, "the review alone is not measured");
 }
 
+/// A real answer kept as a fixture: what a session of the trial wrote about
+/// the made-up repository of that trial (a shop, no real project), with the
+/// forbidden dash written `{DASH}`.
 fn fixture(name: &str) -> String {
     let path = format!(
         "{}/tests/fixtures/explain/{name}.txt",

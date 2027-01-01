@@ -1,19 +1,19 @@
 //! The AI pre-review of finished work.
 //!
 //! When an agent has finished work (commits its base does not have), the
-//! daemon asks Claude Code's native `/code-review` for an **opinion** on the
-//! branch, in the agent's worktree, read-only, with a small model. The
-//! opinion is stored (one review per `(repo, branch, tip)`, never twice) and
-//! served as findings; it never gates anything by itself.
+//! daemon asks Claude Code for an **opinion** on the branch, in the agent's
+//! worktree, with a small model, in a session that can only read (ADR 0092):
+//! the request is volee's own, and the commits and the diff are given to it
+//! as data. The opinion is stored (one review per `(repo, branch, tip)`,
+//! never twice) and served as findings; it never gates anything by itself.
 //!
-//! # What `/code-review` gives
+//! # What a review gives
 //!
-//! Measured on Claude Code 2.1.330 (ADR 0011):
-//! `claude -p "/code-review <low|medium|...> <base>...<tip>"` prints the
-//! findings as **text**, not as typed data: there is no `ReportFindings`
-//! event in `-p`, and `--json-schema` does not apply to a slash command. The
-//! text layout varies with the effort level, the model and the language, so
-//! [`parse_findings`] is tolerant and the raw text is always kept.
+//! Text, not typed data. The request asks for one line per finding,
+//! `path:line - severity - text`, and a model may still answer otherwise
+//! (a name where the line is expected, a JSON list: both were seen), so
+//! [`read_review`] is tolerant, checks every place against the commit, counts
+//! what it could not read, and the raw text is always kept.
 //!
 //! # No loop, no noise
 //!
@@ -38,7 +38,7 @@ use volee_store::{NewFinding, NewReview, Store, StoredReview, review_status};
 
 use crate::agents_view::{Agents, Now};
 use crate::by_repo::ByRepo;
-use crate::explain::session;
+use crate::explain::{gitread, session};
 
 /// The name prefix of a review session. The agents view ignores sessions
 /// whose name starts with it.
@@ -148,59 +148,29 @@ impl ClaudeReviewer {
 
 impl Reviewer for ClaudeReviewer {
     fn review(&self, request: &ReviewRequest) -> Result<ReviewOutput, String> {
-        let mut child = Command::new(&self.command)
-            .args(Self::args(request))
-            .current_dir(&request.cwd)
-            .env(ENV_MARKER, "1")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|error| format!("cannot run {}: {error}", self.command))?;
-        // Written beside the reads: a request larger than a pipe holds would
-        // wait for a reader otherwise.
-        let input = self.input(request);
-        let stdin = child.stdin.take();
-        let _writer = std::thread::spawn(move || {
-            if let Some(mut stdin) = stdin {
-                let _ = std::io::Write::write_all(&mut stdin, input.as_bytes());
-            }
-        });
-        let out = drain(child.stdout.take());
-        let err = drain(child.stderr.take());
-        let deadline = Instant::now() + self.timeout;
-        let status = loop {
-            match child.try_wait() {
-                Ok(Some(status)) => break status,
-                Ok(None) if *self.stop.borrow() => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Err("the daemon stopped before the review finished".to_owned());
-                }
-                Ok(None) if Instant::now() >= deadline => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Err(format!(
-                        "the review took more than {} s and was stopped",
-                        self.timeout.as_secs()
-                    ));
-                }
-                Ok(None) => std::thread::sleep(Duration::from_millis(50)),
-                Err(error) => return Err(format!("cannot wait for the review: {error}")),
-            }
+        // One way to run a session and to end it: the explanation's.
+        let session =
+            session::ClaudeSession::new(self.command.clone(), self.timeout, self.stop.clone());
+        let asked = session::Asked {
+            cwd: request.cwd.clone(),
+            args: Self::args(request),
+            input: Some(self.input(request)),
         };
-        let stdout = out.join().unwrap_or_default();
-        let stderr = err.join().unwrap_or_default();
-        if !status.success() {
-            return Err(format!(
-                "{} exited with {status}: {}",
-                self.command,
-                stderr.trim()
-            ));
+        let never = std::sync::atomic::AtomicBool::new(false);
+        match session::Session::run(&session, &asked, &never) {
+            Ok(answered) => Ok(ReviewOutput {
+                text: answered.text,
+                cost_usd: answered.cost.usd,
+            }),
+            Err(session::Failure::Stopped) => Err("the review was stopped".to_owned()),
+            Err(session::Failure::Failed(why)) => Err(why),
         }
-        parse_output(&stdout)
     }
 }
+
+/// The most that is kept of what one program printed: a session that never
+/// ends its answer does not fill the memory of the daemon.
+const MOST_PRINTED: u64 = 16 * 1024 * 1024;
 
 pub(crate) fn drain<R: Read + Send + 'static>(
     stream: Option<R>,
@@ -209,7 +179,10 @@ pub(crate) fn drain<R: Read + Send + 'static>(
         let mut text = String::new();
         if let Some(mut stream) = stream {
             let mut bytes = Vec::new();
-            let _ = stream.read_to_end(&mut bytes);
+            let _ = stream.by_ref().take(MOST_PRINTED).read_to_end(&mut bytes);
+            // The rest is read and forgotten, so that the program is not
+            // kept waiting for a reader.
+            let _ = std::io::copy(&mut stream, &mut std::io::sink());
             text = String::from_utf8_lossy(&bytes).into_owned();
         }
         text
@@ -247,6 +220,7 @@ pub(crate) fn parse_output(stdout: &str) -> Result<ReviewOutput, String> {
 /// that starts (within its first words) with `path:line`, whatever the list
 /// marker, emoji, backticks or separator around it. Text that has no such
 /// line gives no finding; the raw text is kept by the caller.
+#[cfg(test)]
 pub(crate) fn parse_findings(text: &str, cwd: &Path) -> Vec<NewFinding> {
     parse_findings_at(text, cwd, &mut |_, _| None)
 }
@@ -255,15 +229,99 @@ pub(crate) fn parse_findings(text: &str, cwd: &Path) -> Vec<NewFinding> {
 /// number is expected (`path:refund`). Such a finding is never lost: it is
 /// kept on its file, with the name it gave at the head of its text, and on
 /// the line `defined` gives for that name in that file, when it gives one.
+#[cfg(test)]
 pub(crate) fn parse_findings_at(
     text: &str,
     cwd: &Path,
     defined: &mut dyn FnMut(&str, &str) -> Option<u32>,
 ) -> Vec<NewFinding> {
-    let listed = listed_findings(text, cwd);
-    if !listed.is_empty() {
-        return listed;
+    parsed(text, cwd, defined).0
+}
+
+/// What is said where a file would be, of what is not in one file.
+pub(crate) const NO_FILE: &str = "(the review)";
+
+/// The findings of a review, each checked against the change it is about
+/// (ADR 0092): what a review says is a text somebody else wrote, so a place
+/// is shown as one only when it is one. `file_at` gives a file of the
+/// repository as it is at the commit reviewed.
+///
+/// A finding is never lost: one whose path leaves the repository, whose file
+/// is not at that commit or whose line is not in the file is kept, without
+/// its place and saying so; and what could not be read as a finding at all
+/// is counted in one entry more.
+pub(crate) fn read_review(
+    text: &str,
+    cwd: &Path,
+    file_at: &mut dyn FnMut(&str) -> Option<String>,
+) -> Vec<NewFinding> {
+    let mut files: std::collections::BTreeMap<String, Option<String>> =
+        std::collections::BTreeMap::default();
+    let mut file = |path: &str| -> Option<String> {
+        let path = crate::explain::read::inside(path)?;
+        files
+            .entry(path.to_owned())
+            .or_insert_with(|| file_at(path))
+            .clone()
+    };
+    let mut defined = |path: &str, name: &str| defined_once(&file(path)?, name);
+    let (mut findings, unread) = parsed(text, cwd, &mut defined);
+    for finding in &mut findings {
+        let said = match finding.line {
+            Some(line) => format!("{}:{line}", finding.file),
+            None => finding.file.clone(),
+        };
+        let Some(path) = crate::explain::read::inside(&finding.file) else {
+            finding.summary = format!(
+                "[said of `{said}`, which is not a file of this repository] {}",
+                finding.summary
+            );
+            NO_FILE.clone_into(&mut finding.file);
+            finding.line = None;
+            continue;
+        };
+        finding.file = path.to_owned();
+        let Some(content) = file(&finding.file) else {
+            finding.summary = format!("[no such file at this commit] {}", finding.summary);
+            finding.line = None;
+            continue;
+        };
+        let lines = content.lines().count();
+        if let Some(line) = finding.line
+            && (line == 0 || usize::try_from(line).is_ok_and(|line| line > lines))
+        {
+            finding.summary = format!(
+                "[the file has no line {line} at this commit] {}",
+                finding.summary
+            );
+            finding.line = None;
+        }
     }
+    if unread > 0 {
+        findings.push(NewFinding {
+            file: NO_FILE.to_owned(),
+            line: None,
+            severity: NOT_READ.to_owned(),
+            summary: format!(
+                "{unread} finding(s) of the review could not be read as one: read its text"
+            ),
+            failure_scenario: None,
+        });
+    }
+    findings
+}
+
+/// The findings of a text, and how many more it seems to hold that could not
+/// be read as one.
+fn parsed(
+    text: &str,
+    cwd: &Path,
+    defined: &mut dyn FnMut(&str, &str) -> Option<u32>,
+) -> (Vec<NewFinding>, usize) {
+    // A list in a fence and lines beside it are both read: neither hides
+    // the other.
+    let (mut findings, mut unread, around) = listed_findings(text, cwd);
+    let text = around.as_deref().unwrap_or(text);
     let lines: Vec<&str> = text.lines().collect();
     let starts: Vec<(usize, Place, &str)> = lines
         .iter()
@@ -271,7 +329,6 @@ pub(crate) fn parse_findings_at(
         .filter_map(|(index, line)| locate(line).map(|(place, rest)| (index, place, rest)))
         .collect();
     let canonical = cwd.canonicalize().ok();
-    let mut findings = Vec::new();
     for (position, (index, place, rest)) in starts.iter().enumerate() {
         let end = starts
             .get(position + 1)
@@ -288,6 +345,7 @@ pub(crate) fn parse_findings_at(
         }
         summary = clean_summary(&summary);
         if summary.is_empty() {
+            unread += 1;
             continue;
         }
         let file = relative(&place.file, cwd, canonical.as_deref());
@@ -304,26 +362,33 @@ pub(crate) fn parse_findings_at(
             failure_scenario: scenario.filter(|text| !text.is_empty()),
         });
     }
-    findings
+    (findings, unread)
 }
 
 /// The findings of a review that answered with a JSON list of objects
 /// (`file`, `line`, `summary`, `failure_scenario`, `severity`), alone or in a
-/// fence: a form a review may take instead of one line per finding.
-fn listed_findings(text: &str, cwd: &Path) -> Vec<NewFinding> {
-    let inside = text
-        .split_once("```json")
-        .and_then(|(_, rest)| rest.split_once("```"))
-        .map_or(text, |(inside, _)| inside);
+/// fence: a form a review may take instead of one line per finding. With
+/// them, how many elements of the list could not be read as a finding, and
+/// the text around the list when there was one.
+fn listed_findings(text: &str, cwd: &Path) -> (Vec<NewFinding>, usize, Option<String>) {
+    let fenced = text.split_once("```json").and_then(|(before, rest)| {
+        let (inside, after) = rest.split_once("```")?;
+        Some((inside, format!("{before}\n{after}")))
+    });
+    let (inside, around) = match &fenced {
+        Some((inside, around)) => (*inside, around.clone()),
+        None => (text, String::new()),
+    };
     let Ok(list) = serde_json::from_str::<Vec<serde_json::Value>>(inside.trim()) else {
-        return Vec::new();
+        return (Vec::new(), 0, None);
     };
     let canonical = std::fs::canonicalize(cwd).ok();
     let said = |item: &serde_json::Value, key: &str| {
         let text = item.get(key)?.as_str()?.trim();
         (!text.is_empty()).then(|| text.to_owned())
     };
-    list.iter()
+    let findings: Vec<NewFinding> = list
+        .iter()
         .filter_map(|item| {
             let severity = said(item, "severity").unwrap_or_default().to_lowercase();
             Some(NewFinding {
@@ -342,7 +407,9 @@ fn listed_findings(text: &str, cwd: &Path) -> Vec<NewFinding> {
                 failure_scenario: said(item, "failure_scenario"),
             })
         })
-        .collect()
+        .collect();
+    let unread = list.len() - findings.len();
+    (findings, unread, Some(around))
 }
 
 /// Where a finding says it is.
@@ -436,16 +503,22 @@ fn path_and_line(word: &str) -> Option<Place> {
     })
 }
 
+/// Where `needle`, which is ASCII, is in `text`, whatever its case. The
+/// text is searched as it is: a copy in lower case may have another length.
+fn find_ascii(text: &str, needle: &str) -> Option<usize> {
+    text.as_bytes()
+        .windows(needle.len())
+        .position(|window| window.eq_ignore_ascii_case(needle.as_bytes()))
+}
+
 fn scenario_after(text: &str) -> Option<&str> {
-    let lowered = text.to_lowercase();
-    let at = lowered.find("failure scenario")?;
+    let at = find_ascii(text, "failure scenario")?;
     let after = &text[at + "failure scenario".len()..];
     Some(after.trim_start_matches([':', ' ', '*']).trim())
 }
 
 fn split_scenario(rest: &str) -> (&str, Option<String>) {
-    let lowered = rest.to_lowercase();
-    match lowered.find("failure scenario") {
+    match find_ascii(rest, "failure scenario") {
         Some(at) => (
             rest[..at].trim_end(),
             scenario_after(&rest[at..]).map(str::to_owned),
@@ -458,10 +531,9 @@ fn clean_summary(text: &str) -> String {
     const SEPARATORS: &[char] = &[' ', ':', '\u{2014}', '\u{2013}', '-', '*'];
     let mut text = text.trim_start_matches(SEPARATORS);
     for _ in 0..3 {
-        let lowered = text.to_lowercase();
         let Some(word) = ["important", "pre-existing", "pre_existing", "nit"]
             .into_iter()
-            .find(|word| lowered.starts_with(word))
+            .find(|word| find_ascii(text, word) == Some(0))
         else {
             break;
         };
@@ -540,14 +612,26 @@ const LEVELS: [&str; 2] = ["low", "medium"];
 pub(crate) const NOT_READ: &str = "not read";
 
 /// What the reviewers were given, said first in what is kept of a review.
-fn read_line(whole: usize, given: usize, left: &[session::Left]) -> String {
-    let kb = |bytes: usize| bytes.div_ceil(1024);
+fn read_line(whole: &str, given: &str, left: &[session::Left]) -> String {
+    let kb = |text: &str| text.len().div_ceil(1024);
+    let files = |text: &str| {
+        text.lines()
+            .filter(|line| line.starts_with("diff --git "))
+            .count()
+    };
+    let beyond = "What the reviewers opened beyond it with their reading tools is not known.";
     if left.is_empty() {
-        format!("volee gave the whole diff of the change: {} KB.", kb(whole))
+        format!(
+            "volee gave the whole diff of the change: {} file(s), {} KB. {beyond}",
+            files(whole),
+            kb(whole)
+        )
     } else {
         format!(
-            "volee gave {} KB of a diff of {} KB: the diff of {} file(s) was left out, each \
-             said below.",
+            "volee gave the diff of {} file(s) of {}, {} KB of {} KB: the diff of {} file(s) was \
+             left out, each said below. {beyond}",
+            files(given),
+            files(whole),
             kb(given),
             kb(whole),
             left.len()
@@ -573,11 +657,7 @@ fn left_out(left: &session::Left) -> NewFinding {
 
 /// The facts of a change for the rules, read from git.
 pub(crate) fn change_of(target: &Target, tip: &str) -> Change {
-    let numstat = git(
-        &target.cwd,
-        &["diff", "--numstat", &format!("{}...{tip}", target.base)],
-    )
-    .unwrap_or_default();
+    let numstat = gitread::numstat(&target.cwd, &target.base, tip).unwrap_or_default();
     let files: Vec<FileChange> = numstat
         .lines()
         .filter_map(|line| {
@@ -591,12 +671,7 @@ pub(crate) fn change_of(target: &Target, tip: &str) -> Change {
             })
         })
         .collect();
-    let commits = git(
-        &target.cwd,
-        &["rev-list", "--count", &format!("{}..{tip}", target.base)],
-    )
-    .and_then(|count| count.trim().parse().ok())
-    .unwrap_or(0);
+    let commits = gitread::count(&target.cwd, &target.base, tip).unwrap_or(0);
     let lower = |file: &FileChange| file.path.to_lowercase();
     Change {
         repo: target.repo_name.clone(),
@@ -1073,8 +1148,7 @@ impl Reviews {
     /// Runs the reviewers one after the other (frugal: never two models at
     /// once) and merges what they found.
     fn run_reviewers(&self, target: &Target, tip: &str, plan: &Plan) -> Reviewed {
-        let range = format!("{}..{tip}", target.base);
-        let commits = git(&target.cwd, &["log", "--format=%h %s%n%b", &range]);
+        let commits = gitread::commits(&target.cwd, &target.base, tip);
         let whole = crate::explain::diff_of(target, tip);
         let (Some(commits), Some(whole)) = (commits, whole) else {
             return Err("git could not read the change".to_owned());
@@ -1083,7 +1157,7 @@ impl Reviews {
         // is said: nothing is cut in silence.
         let most = usize::try_from(volee_proto::explain::MOST_DIFF_BYTES).unwrap_or(usize::MAX);
         let (diff, left) = session::fit(&whole, most);
-        let mut raw = vec![read_line(whole.len(), diff.len(), &left)];
+        let mut raw = vec![read_line(&whole, &diff, &left)];
         let mut cost: Option<f64> = None;
         let mut groups = vec![left.iter().map(left_out).collect()];
         for level in LEVELS.iter().take(plan.reviewers.clamp(1, 2) as usize) {
@@ -1098,11 +1172,8 @@ impl Reviews {
                 session_name: format!("{SESSION_PREFIX}-{}-{level}", &tip[..tip.len().min(8)]),
             };
             let output = self.reviewer.review(&request)?;
-            let mut defined = |file: &str, name: &str| {
-                let text = git(&target.cwd, &["show", &format!("{tip}:{file}")])?;
-                defined_once(&text, name)
-            };
-            groups.push(parse_findings_at(&output.text, &target.cwd, &mut defined));
+            let mut file_at = |file: &str| gitread::blob(&target.cwd, tip, file);
+            groups.push(read_review(&output.text, &target.cwd, &mut file_at));
             raw.push(format!("## {level}\n{}", output.text.trim()));
             cost = match (cost, output.cost_usd) {
                 (Some(a), Some(b)) => Some(a + b),
@@ -1314,6 +1385,87 @@ mod tests {
     }
 
     #[test]
+    fn letters_that_change_length_in_lower_case_do_not_cut_a_character() {
+        let text =
+            "src/a.rs:3 - important - \u{1e9e}\u{130}\u{e9} wrong. FAILURE Scenario: \u{130} x";
+        let findings = parse_findings(text, Path::new("/w"));
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].summary, "\u{1e9e}\u{130}\u{e9} wrong.");
+        assert_eq!(findings[0].failure_scenario.as_deref(), Some("\u{130} x"));
+        assert_eq!(
+            scenario_after("\u{1e9e}\u{e9}failure scenario: x"),
+            Some("x")
+        );
+        assert_eq!(
+            clean_summary("\u{130}nit - NIT - x"),
+            "\u{130}nit - NIT - x"
+        );
+        assert_eq!(clean_summary("Important - NIT - x"), "x");
+    }
+
+    #[test]
+    fn a_finding_is_a_place_only_when_the_change_has_that_place() {
+        let text = "src/a.rs:2 - important - real\n\
+                    ../outside/secret.txt:1 - important - planted\n\
+                    /etc/conf.d/x.conf:3 - important - absolute\n\
+                    src/gone.rs:4 - nit - no file\n\
+                    src/a.rs:99 - important - no line\n\
+                    src/a.rs:0 - important - line zero\n";
+        let mut file_at = |file: &str| (file == "src/a.rs").then(|| "one\ntwo\nthree\n".to_owned());
+        let findings = read_review(text, Path::new("/w"), &mut file_at);
+        let shown: Vec<(&str, Option<u32>)> =
+            findings.iter().map(|f| (f.file.as_str(), f.line)).collect();
+        assert_eq!(
+            shown,
+            [
+                ("src/a.rs", Some(2)),
+                (NO_FILE, None),
+                (NO_FILE, None),
+                ("src/gone.rs", None),
+                ("src/a.rs", None),
+                ("src/a.rs", None),
+            ]
+        );
+        assert_eq!(findings[0].summary, "real");
+        assert!(findings[1].summary.starts_with(
+            "[said of `../outside/secret.txt:1`, which is not a file of this repository] planted"
+        ));
+        assert!(findings[2].summary.contains("`/etc/conf.d/x.conf:3`"));
+        assert_eq!(findings[3].summary, "[no such file at this commit] no file");
+        assert_eq!(
+            findings[4].summary,
+            "[the file has no line 99 at this commit] no line"
+        );
+        assert!(findings[5].summary.starts_with("[the file has no line 0"));
+    }
+
+    #[test]
+    fn what_cannot_be_read_as_a_finding_is_counted_never_dropped() {
+        let text = "Two remarks.\n\n```json\n[\n  {\"file\": \"src/a.rs\", \"line\": 1, \
+                    \"summary\": \"in the list\"},\n  {\"line\": 2, \"summary\": \"no file\"},\n  \
+                    {\"file\": \"src/a.rs\"}\n]\n```\n\nsrc/a.rs:2 - nit - beside the list\n\
+                    src/a.rs:3 - important -\n";
+        let mut file_at = |_: &str| Some("one\ntwo\nthree\n".to_owned());
+        let findings = read_review(text, Path::new("/w"), &mut file_at);
+        let said: Vec<(&str, &str)> = findings
+            .iter()
+            .map(|f| (f.severity.as_str(), f.summary.as_str()))
+            .collect();
+        assert_eq!(
+            said,
+            [
+                ("important", "in the list"),
+                ("nit", "beside the list"),
+                (
+                    NOT_READ,
+                    "3 finding(s) of the review could not be read as one: read its text"
+                ),
+            ]
+        );
+        assert_eq!(findings[2].file, NO_FILE);
+    }
+
+    #[test]
     fn a_word_of_a_sentence_is_not_a_finding_without_a_line() {
         for prose in [
             "see v1.2:beta for more",
@@ -1384,9 +1536,20 @@ mod tests {
             file: "src/big.rs".into(),
             bytes: 300 * 1024,
         }];
-        let line = read_line(400 * 1024, 100 * 1024, &left);
-        assert!(line.contains("100 KB of a diff of 400 KB") && line.contains("1 file(s)"));
-        assert!(read_line(2048, 2048, &[]).contains("the whole diff of the change: 2 KB"));
+        let one = format!("diff --git a/x b/x\n{}\n", "+".repeat(100 * 1024 - 20));
+        let whole = format!(
+            "{one}diff --git a/src/big.rs b/src/big.rs\n{}",
+            "+".repeat(300 * 1024)
+        );
+        let line = read_line(&whole, &one, &left);
+        assert!(line.contains("1 file(s) of 2, 100 KB of 401 KB"), "{line}");
+        assert!(line.contains("the diff of 1 file(s) was left out"));
+        let all = read_line(&one, &one, &[]);
+        assert!(
+            all.contains("the whole diff of the change: 1 file(s), 100 KB."),
+            "{all}"
+        );
+        assert!(all.contains("is not known"));
         let finding = left_out(&left[0]);
         assert_eq!((finding.file.as_str(), finding.line), ("src/big.rs", None));
         assert_eq!(finding.severity, NOT_READ);
@@ -1462,7 +1625,7 @@ mod tests {
         run_git(root, &["add", "-A"]);
         run_git(root, &["commit", "-qm", "base"]);
         run_git(root, &["switch", "-qc", branch]);
-        std::fs::write(root.join("util.py"), "a = 1\nb = 2\n").unwrap();
+        std::fs::write(root.join("util.py"), "a = 1\nb = 2\n".repeat(6)).unwrap();
         run_git(root, &["commit", "-qam", "work"]);
         let target = Target {
             guessed: false,

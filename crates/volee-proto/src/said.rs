@@ -385,6 +385,25 @@ impl Said {
         }
     }
 
+    /// "12 steps, 10 drawn": said when the session gave more than are kept.
+    #[must_use]
+    pub fn steps_drawn(&self, given: u64, drawn: u64) -> String {
+        match self.tongue {
+            Tongue::English => format!("{given} steps, {drawn} drawn"),
+            Tongue::French => format!("{given} étapes, {drawn} dessinées"),
+        }
+    }
+
+    /// "and 2 more", after a list that was bounded.
+    #[must_use]
+    pub fn and_more(&self, more: u64) -> String {
+        match self.tongue {
+            Tongue::English => format!("and {more} more"),
+            Tongue::French if more > 1 => format!("et {more} autres"),
+            Tongue::French => format!("et {more} autre"),
+        }
+    }
+
     /// What a drawing whose links all exist still does not prove.
     #[must_use]
     pub fn what_found_means(&self, tip: &str) -> String {

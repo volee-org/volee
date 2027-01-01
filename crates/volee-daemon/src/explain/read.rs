@@ -78,17 +78,22 @@ struct RawStep {
     name: String,
 }
 
-/// The findings of the review and the explanation, cut at the line
-/// [`MARK`]. With no such line, everything is the first part.
+/// The findings of the review and the explanation, cut at the LAST line
+/// [`MARK`]: the explanation is one JSON object, which cannot hold such a
+/// line, while a finding may quote one. With no such line, everything is the
+/// first part.
 pub(crate) fn cut(text: &str) -> (&str, Option<&str>) {
-    let mut at = 0;
+    let (mut at, mut last) = (0, None);
     for line in text.split_inclusive('\n') {
         if line.trim().trim_matches('*') == MARK {
-            return (&text[..at], Some(&text[at + line.len()..]));
+            last = Some((at, at + line.len()));
         }
         at += line.len();
     }
-    (text, None)
+    match last {
+        Some((from, to)) => (&text[..from], Some(&text[to..])),
+        None => (text, None),
+    }
 }
 
 /// The one JSON object of `text`: the whole of it, or what its first fence
@@ -125,7 +130,7 @@ fn one_line(text: &str, most: usize) -> String {
 }
 
 /// A path of the repository, and nothing that leaves it.
-fn inside(file: &str) -> Option<&str> {
+pub(crate) fn inside(file: &str) -> Option<&str> {
     let file = file.trim().trim_start_matches("./");
     let leaves = file.is_empty()
         || file.starts_with('/')
@@ -200,6 +205,14 @@ pub(crate) fn read(answer: &str, lines: Lines<'_>, parts: u32, asked: &str) -> E
         u32::try_from(given - explanation.places.len()).unwrap_or(u32::MAX);
 
     explanation.flow = raw.flow.filter(|flow| !flow.steps.is_empty()).map(|flow| {
+        let steps_left = flow.steps.len().saturating_sub(MOST_STEPS);
+        let paths: Vec<String> = flow
+            .other_paths
+            .iter()
+            .map(|path| one_line(path, TITLE_MAX))
+            .filter(|path| !path.is_empty())
+            .collect();
+        let paths_left = paths.len().saturating_sub(MOST_PATHS);
         let steps: Vec<Step> = flow
             .steps
             .into_iter()
@@ -226,14 +239,10 @@ pub(crate) fn read(answer: &str, lines: Lines<'_>, parts: u32, asked: &str) -> E
             found: u32::try_from(steps.iter().filter(|step| step.found).count())
                 .unwrap_or(u32::MAX),
             steps,
-            other_paths: flow
-                .other_paths
-                .iter()
-                .map(|path| one_line(path, TITLE_MAX))
-                .filter(|path| !path.is_empty())
-                .take(MOST_PATHS)
-                .collect(),
+            other_paths: paths.into_iter().take(MOST_PATHS).collect(),
             parts,
+            steps_left: u32::try_from(steps_left).unwrap_or(u32::MAX),
+            paths_left: u32::try_from(paths_left).unwrap_or(u32::MAX),
         }
     });
 

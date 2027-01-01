@@ -272,6 +272,13 @@ pub struct Flow {
     /// With more than one, the screen says "one path, of N parts touched".
     #[serde(default)]
     pub parts: u32,
+    /// How many steps the session gave beyond those kept here: said, never
+    /// dropped in silence ("12 steps, 10 drawn").
+    #[serde(default)]
+    pub steps_left: u32,
+    /// How many other paths it named beyond those kept here.
+    #[serde(default)]
+    pub paths_left: u32,
 }
 
 /// One step of a flow.

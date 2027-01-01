@@ -10,6 +10,7 @@
 //! one, never shown as current.
 
 pub(crate) mod acts;
+pub(crate) mod gitread;
 pub(crate) mod kept;
 pub(crate) mod read;
 pub(crate) mod session;
@@ -22,7 +23,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use volee_proto::explain::{Ask, Estimate, ExplainView, Explanation, MOST_DIFF_BYTES, State};
 
-use crate::review::{Joined, Reviews, Target, git, now, parse_findings};
+use crate::review::{Joined, Reviews, Target, now, read_review};
 use kept::{Entry, Figure, Files};
 use session::{Asked, Failure, Session, Subject};
 
@@ -184,21 +185,9 @@ pub(crate) fn estimates(diff_bytes: u64, figures: &[Figure]) -> Vec<Estimate> {
         .collect()
 }
 
-/// The diff of `tip` against the base of `target`, as git itself computes
-/// it: a worktree is written by an agent, so no program its configuration
-/// names (a diff driver, a text conversion) is run to read it.
+/// The diff of `tip` against the base of `target`.
 pub(crate) fn diff_of(target: &Target, tip: &str) -> Option<String> {
-    let range = format!("{}...{tip}", target.base);
-    git(
-        &target.cwd,
-        &[
-            "diff",
-            "--no-ext-diff",
-            "--no-textconv",
-            "--no-color",
-            &range,
-        ],
-    )
+    gitread::diff(&target.cwd, &target.base, tip)
 }
 
 fn too_large(diff_bytes: u64) -> String {
@@ -457,8 +446,7 @@ impl Explains {
             language: &language,
             model: &work.model,
         };
-        let range = format!("{}..{}", target.base, work.tip);
-        let commits = git(&target.cwd, &["log", "--format=%h %s%n%b", &range]);
+        let commits = gitread::commits(&target.cwd, &target.base, &work.tip);
         let (Some(commits), Some(diff)) = (commits, diff_of(target, &work.tip)) else {
             return Err(Failure::Failed("git could not read the change".to_owned()));
         };
@@ -482,7 +470,8 @@ impl Explains {
         if let Some(id) = work.joined {
             // The findings are the review's: they are kept whatever comes of
             // the explanation.
-            let found = parse_findings(findings, &target.cwd);
+            let mut file_at = |file: &str| gitread::blob(&target.cwd, &work.tip, file);
+            let found = read_review(findings, &target.cwd, &mut file_at);
             let raw = format!("## low\n{}", findings.trim());
             self.reviews.joined(id, Ok((raw, answered.cost.usd, found)));
         }
@@ -508,7 +497,7 @@ impl Explains {
             return Ok(());
         };
         let mut lines = |file: &str| {
-            git(&target.cwd, &["show", &format!("{}:{file}", work.tip)])
+            gitread::blob(&target.cwd, &work.tip, file)
                 .map(|text| text.lines().map(str::to_owned).collect())
         };
         let parts = (self.facts.parts)(target, &work.tip);
