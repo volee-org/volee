@@ -8,7 +8,7 @@ expression: parts
 ║ drawn by volee from git and the manifests · no model · exact                                     ║
 ║                                                                                                  ║
 ║   ┏━ payments ━━━━━━━━━━━┓                   ┏━ db ━━━━━━━━━━━━━━━━━┓                            ║
-║   ┃ 3 files  +21 −8      ┃┈┈ new link ┈┈┈┈┈┈▶┃ 1 file  +31          ┃                            ║
+║   ┃ 3 files  +21 −8      ┃┈┈ new link ┈┈┈┈┈┈▶┃ 1 file  +31 −0       ┃                            ║
 ║   ┗━━━━━━━━━━━━━━━━━━━━━━┛                   ┗━━━━━━━━━━━━━━━━━━━━━━┛                            ║
 ║                              added in packages/payments/package.json                             ║
 ║   ┌─ web ────────────────┐                   ┏━ api ━━━━━━━━━━━━━━━━┓                            ║
@@ -18,13 +18,13 @@ expression: parts
 ║   ┃ 8 files  +311 −66    ┃── depends on ────▶┃ 3 files  +21 −8      ┃                            ║
 ║   ┗━━━━━━━━━━━━━━━━━━━━━━┛                   ┗━━━━━━━━━━━━━━━━━━━━━━┛                            ║
 ║   ┏━ api ━━━━━━━━━━━━━━━━┓                   ┏━ db ━━━━━━━━━━━━━━━━━┓                            ║
-║   ┃ 8 files  +311 −66    ┃── depends on ────▶┃ 1 file  +31          ┃                            ║
+║   ┃ 8 files  +311 −66    ┃── depends on ────▶┃ 1 file  +31 −0       ┃                            ║
 ║   ┗━━━━━━━━━━━━━━━━━━━━━━┛                   ┗━━━━━━━━━━━━━━━━━━━━━━┛                            ║
+║   ┏━ outside packages ━━━┓                                                                       ║
+║   ┃ 2 files              ┃                                                                       ║
+║   ┗━━━━━━━━━━━━━━━━━━━━━━┛                                                                       ║
 ║                                                                                                  ║
-║ ━━ touched   ── not touched   ─▶ depends on   ┈▶ added link                                      ║
-║                                                                                                  ║
-║                                                                                                  ║
-║                                                                                                  ║
+║ ━━ touched   ─▶ depends on   ┈▶ added link                                                       ║
 ║                                                                                                  ║
 ║                                                                                                  ║
 ║                                                                                                  ║

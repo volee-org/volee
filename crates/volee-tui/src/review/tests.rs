@@ -2430,4 +2430,10 @@ fn the_files_of_a_part_are_in_its_box_when_the_drawings_fit() {
     let text = screen(&mut app, LARGE.0, LARGE.1);
     assert!(!text.contains("→ src/stripe_client.ts"), "{text}");
     assert!(text.contains("┃ 3 files  +21 −8        ┃"), "{text}");
+    // The files of the change that are in no part have a box of their own:
+    // a drawing said to be exact leaves nothing out.
+    assert!(text.contains("┏━ outside packages ━━━━━┓"), "{text}");
+    assert!(text.contains("┃ 2 files                ┃"), "{text}");
+    // No box is a part the change does not touch: the legend does not say one.
+    assert!(!text.contains("not touched"), "{text}");
 }

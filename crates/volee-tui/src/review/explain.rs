@@ -138,6 +138,17 @@ impl Pane {
         }
     }
 
+    /// The counts of lines the boxes of the parts hold, to colour them as
+    /// every screen does.
+    fn counts(&self) -> Vec<crate::draw::Counts> {
+        let parts = self.drawn_parts().map_or(&[][..], |parts| &parts.parts[..]);
+        parts
+            .iter()
+            .filter(|part| part.files > 0)
+            .map(|part| crate::draw::Counts::new(part.added, part.removed))
+            .collect()
+    }
+
     fn flow(&self) -> Option<&Flow> {
         self.explanation()?.flow.as_ref()
     }
@@ -657,7 +668,7 @@ fn frame(cell: &Cell, inner: usize) -> Vec<String> {
     let line = |count: usize| h.to_string().repeat(count);
     let top = match &cell.title {
         Some(name) => {
-            let name: String = name.chars().take(inner.saturating_sub(4)).collect();
+            let name: String = name.chars().take(inner.saturating_sub(3)).collect();
             let rest = inner.saturating_sub(name.width() + 3);
             format!("{tl}{h} {name} {}{tr}", line(rest))
         }
@@ -761,9 +772,8 @@ fn files_by_part(parts: &Parts, files: &[FileChange]) -> Vec<(String, Vec<String
                         .is_some_and(|rest| rest.starts_with('/'))
             })
             .max_by_key(|part| part.path.len());
-        let Some(part) = part else {
-            continue;
-        };
+        // A file in no part is kept under an empty name.
+        let (name, folder) = part.map_or(("", ""), |part| (part.name.as_str(), part.path.as_str()));
         let sign = match file.status {
             Status::Added | Status::Copied => "+",
             Status::Deleted => "−",
@@ -772,13 +782,13 @@ fn files_by_part(parts: &Parts, files: &[FileChange]) -> Vec<(String, Vec<String
         };
         let inside = file
             .path
-            .strip_prefix(part.path.as_str())
+            .strip_prefix(folder)
             .map_or(file.path.as_str(), |rest| rest.trim_start_matches('/'));
         let label = format!("{sign} {inside}");
-        match known.iter_mut().find(|(name, _)| name == &part.name) {
+        match known.iter_mut().find(|(known, _)| known == name) {
             Some((_, labels)) if labels.len() < 3 => labels.push(label),
             Some(_) => {}
-            None => known.push((part.name.clone(), vec![label])),
+            None => known.push((name.to_owned(), vec![label])),
         }
     }
     known
@@ -807,12 +817,10 @@ fn part_cell(
         word("files")
     };
     let mut counts = format!("{} {files}", part.files);
-    let changed = crate::draw::Counts::new(part.added, part.removed);
-    if part.added > 0 {
-        let _ = write!(counts, "  {}", changed.plus());
-    }
-    if part.removed > 0 {
-        let _ = write!(counts, " {}", changed.minus());
+    if part.files > 0 {
+        // As every screen writes them: `counts::mark` colours them after.
+        let changed = crate::draw::Counts::new(part.added, part.removed);
+        let _ = write!(counts, "  {}", changed.text());
     }
     let mut lines = vec![counts];
     if first {
@@ -853,6 +861,69 @@ fn manifest(parts: &Parts, name: &str) -> Option<String> {
     } else {
         format!("{}/{file}", part.path)
     })
+}
+
+/// The parts no drawn link names, each alone, then the files of the change
+/// that are in no part.
+fn alone_lines(
+    parts: &Parts,
+    drawn: &[&str],
+    inside: &[(String, Vec<String>)],
+    said: &Said,
+    word: &dyn Fn(&str) -> String,
+    width: usize,
+) -> Vec<Line> {
+    let text = fg(theme::TEXT);
+    let widths = Widths::parts(width);
+    let mut lines: Vec<Line> = Vec::new();
+    // The parts no drawn link names, each alone.
+    let alone: Vec<&Part> = parts
+        .parts
+        .iter()
+        .filter(|part| !drawn.contains(&part.name.as_str()))
+        .collect();
+    let mut cells: Vec<Cell> = alone
+        .iter()
+        .map(|part| part_cell(parts, &part.name, widths.from, true, inside, word))
+        .collect();
+    // The files of the change that are in no part: a box of their own, so
+    // that the drawing leaves nothing of the change out.
+    if parts.outside > 0 {
+        let files = if parts.outside == 1 {
+            word("file")
+        } else {
+            word("files")
+        };
+        let mut lines = vec![format!("{} {files}", parts.outside)];
+        if let Some((_, labels)) = inside.iter().find(|(name, _)| name.is_empty()) {
+            let room = widths.from.saturating_sub(4);
+            lines.extend(labels.iter().map(|label| {
+                let (sign, path) = label.split_once(' ').unwrap_or(("", label));
+                format!("{sign} {}", end_of(path, room))
+            }));
+        }
+        cells.push(Cell {
+            title: Some(said.outside_the_parts()),
+            lines,
+            heavy: true,
+        });
+    }
+    let per_row = (width.saturating_sub(2) / (widths.from + 4)).max(1);
+    for row in cells.chunks(per_row) {
+        let boxes: Vec<Vec<String>> = row.iter().map(|cell| frame(cell, widths.from)).collect();
+        let tallest = boxes.iter().map(Vec::len).max().unwrap_or(0);
+        for at in 0..tallest {
+            let mut line = String::from("  ");
+            for rows in &boxes {
+                let cell = rows.get(at).cloned().unwrap_or_default();
+                let pad = (widths.from + 4).saturating_sub(cell.width());
+                line.push_str(&cell);
+                line.push_str(&" ".repeat(pad));
+            }
+            lines.push((line, text));
+        }
+    }
+    lines
 }
 
 /// The parts the change touches and their links: facts from git and the
@@ -911,38 +982,11 @@ fn parts_lines(
         let more = u64::try_from(arrows.len() - MOST_LINKS).unwrap_or(u64::MAX);
         lines.push((format!("  {}", said.and_more(more)), dim));
     }
-    // The parts no drawn link names, each alone.
-    let alone: Vec<&Part> = parts
-        .parts
-        .iter()
-        .filter(|part| !drawn.contains(&part.name.as_str()))
-        .collect();
-    let per_row = (width.saturating_sub(2) / (widths.from + 4)).max(1);
-    for row in alone.chunks(per_row) {
-        let boxes: Vec<Vec<String>> = row
-            .iter()
-            .map(|part| {
-                let cell = part_cell(parts, &part.name, widths.from, true, inside, &word);
-                frame(&cell, widths.from)
-            })
-            .collect();
-        let tallest = boxes.iter().map(Vec::len).max().unwrap_or(0);
-        for at in 0..tallest {
-            let mut line = String::from("  ");
-            for rows in &boxes {
-                let cell = rows.get(at).cloned().unwrap_or_default();
-                let pad = (widths.from + 4).saturating_sub(cell.width());
-                line.push_str(&cell);
-                line.push_str(&" ".repeat(pad));
-            }
-            lines.push((line, text));
-        }
-    }
+    lines.extend(alone_lines(parts, &drawn, inside, said, &word, width));
     lines.push((String::new(), text));
     let legend = format!(
-        "━━ {}   ── {}   ─▶ {}   ┈▶ {}",
+        "━━ {}   ─▶ {}   ┈▶ {}",
         word("touched"),
-        word("not_touched"),
         word("depends_on"),
         word("link_added")
     );
@@ -1093,7 +1137,6 @@ fn ask_lines(pane: &Pane, view: &ExplainView, said: &Said, width: usize) -> Vec<
         "",
         heading,
     ));
-    let mut sessions = 0;
     for (at, (ask, estimate)) in pane.offers().into_iter().enumerate() {
         lines.push((String::new(), text));
         let here = at == pane.choice;
@@ -1106,7 +1149,6 @@ fn ask_lines(pane: &Pane, view: &ExplainView, said: &Said, width: usize) -> Vec<
         lines.push((format!("{mark} {} {}", at + 1, said.ask(ask)), style));
         let mut gives = said.ask_gives(ask);
         if let Some(estimate) = estimate {
-            sessions = estimate.sessions;
             let costs = said.estimate(
                 u64::from(estimate.seconds),
                 estimate.read_tokens,
@@ -1119,17 +1161,16 @@ fn ask_lines(pane: &Pane, view: &ExplainView, said: &Said, width: usize) -> Vec<
             };
         }
         lines.extend(wrapped(&gives, width, "    ", dim));
+        // Where its figures come from: the trial of volee, or this machine.
+        if let Some(estimate) = estimate {
+            let from = said.estimate_from(u64::from(estimate.sessions));
+            lines.extend(wrapped(&from, width, "    ", fg(theme::FAINT)));
+        }
     }
     lines.push((String::new(), text));
     let tip = view.tip.as_deref().map(short).unwrap_or_default();
     let spends = format!("{} {}", said.what_it_spends(), said.read_only_and_kept(tip));
     lines.extend(wrapped(&spends, width, "", dim));
-    lines.extend(wrapped(
-        &said.estimate_from(u64::from(sessions)),
-        width,
-        "",
-        dim,
-    ));
     lines.push((String::new(), text));
     let language = format!(
         "{} · , {}",
@@ -1397,6 +1438,7 @@ fn side_by_side(
         in_sight(pane.top, row, height, drawn.len())
     };
     write(buffer, right, &drawn, top);
+    crate::draw::counts::mark(buffer, right, &pane.counts());
     if on_text {
         pane.top = top;
     }
@@ -1471,6 +1513,9 @@ fn tabbed(
         _ => in_sight(pane.top, chosen, height, lines.len()),
     };
     write(buffer, body, &lines, pane.top);
+    if pane.tab() == Tab::Parts {
+        crate::draw::counts::mark(buffer, body, &pane.counts());
+    }
     let names: Vec<String> = tabs
         .iter()
         .enumerate()

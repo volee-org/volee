@@ -349,6 +349,13 @@ impl Said {
         )
     }
 
+    /// The title of the box of the files that are in no part: "outside
+    /// packages". It is the title of a box: sixteen characters at most.
+    #[must_use]
+    pub fn outside_the_parts(&self) -> String {
+        self.pick("outside packages", "hors des paquets")
+    }
+
     /// "written in French".
     #[must_use]
     pub fn written_in(&self, asked: &str) -> String {
@@ -865,6 +872,7 @@ mod tests {
                 said.places_dropped(1),
                 said.places_dropped(2),
                 said.drawn_by_volee(),
+                said.outside_the_parts(),
                 said.ai_drawing(),
                 said.a_path(),
                 said.what_found_means("abc"),

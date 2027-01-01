@@ -242,10 +242,11 @@ Once written, it has three parts:
 - **the text**: what changes, why, what to look at first and what is not in it. `j` `k`
   choose a place, `↵` opens that line in the diff;
 - **the parts touched**, drawn by volee from git and the manifests, with no model: a
-  heavy frame for a part the change touches, a light one for a part it only depends on.
+  heavy frame for a part the change touches.
   Each link is one row, drawn as a step of the flow is: two boxes and the arrow between
   them with its word. A link this change adds comes first, dotted, with the file that
-  declares it; the parts no link names come last, alone. Each box has the counts of its
+  declares it; the parts no link names come last, alone, then one box for the files of
+  the change that are in no part, so that nothing of the change is left out. Each box has the counts of its
   part, and its first three files when the drawings still fit in the window. Six links
   are drawn, and the rest is counted;
 - **the flow**, one path drawn by the AI. volee opens each file at that commit and looks
