@@ -252,6 +252,7 @@ impl Daemon {
             .map(|(reviews, agents)| {
                 tokio::spawn(crate::review::watch_finished(
                     Arc::clone(reviews),
+                    None,
                     agents,
                     stop.clone(),
                 ))

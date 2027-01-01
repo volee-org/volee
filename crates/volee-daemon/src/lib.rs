@@ -28,6 +28,9 @@ mod digest;
 mod disk;
 mod error;
 mod evidence;
+// Asked by the socket and the settings from the next commit on.
+#[allow(dead_code)]
+mod explain;
 mod film;
 mod follow;
 mod forge_ready;

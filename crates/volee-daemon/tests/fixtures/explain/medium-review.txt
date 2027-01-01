@@ -1,0 +1,9 @@
+rent les quatre constats, du plus grave au moins grave :
+
+packages/api/src/refunds/policy.ts:22 {DASH} important {DASH} `age` est en millisecondes (`getTime()`) mais comparé à `REFUND_WINDOW_DAYS` (30) : toute commande payée depuis plus de 30 ms est refusée « too late » pour un client, donc quasiment aucun remboursement client ne passe. Fix : comparer à `REFUND_WINDOW_DAYS * 24 * 60 * 60 * 1000`.
+
+packages/payments/src/gateway.ts:52 {DASH} important {DASH} `refund` ne contrôle que `amount.cents > order.captured.cents`, sans tenir compte de `order.refunded` : deux remboursements de 60 % d'une commande capturée à 100 % passent tous les deux, et le total remboursé dépasse la capture. Le helper `refundable(order)` ajouté dans `orders/order.ts` n'est utilisé nulle part. Fix : contrôler `amount.cents > refundable(order).cents` (ou `captured - refunded`) dans `gateway.ts` et/ou `policy.ts`.
+
+packages/payments/src/gateway.ts:55 (et packages/api/src/refunds/service.ts:33) {DASH} important {DASH} `client.refund` est relancé par `retry` sur « timeout », 503 ou 429, sans clé d'idempotence ; si le fournisseur a déjà traité la première requête, le client est remboursé deux fois. Même cause dans `service.ts` : le remboursement part chez le fournisseur avant `refunds.insert`, donc un échec de l'insertion laisse un remboursement réel non enregistré, que la relance renverra. Fix : transmettre une clé d'idempotence (par exemple l'id du remboursement ou de la demande) à l'API du fournisseur, et ne relancer que si le fournisseur confirme la clé.
+
+packages/web/src/orders/order_page.ts:13 {DASH} nit {DASH} le formulaire de remboursement s'affiche dès que `order.paidAt` est défini, même si la commande est entièrement remboursée, et aucun gestionnaire ne relie `data-action="refund"` à `askRefund` dans le diff. Fix : n'afficher le formulaire que si `refundable` est positif, et câbler le formulaire à `askRefund`.

@@ -1,0 +1,53 @@
+## Befunde
+
+- packages/api/src/refunds/policy.ts:22 - important - `age` ist eine Differenz in Millisekunden (`getTime()`), wird aber gegen `REFUND_WINDOW_DAYS` (30 Tage) verglichen. Ein Kunde bekommt ab 30 Millisekunden nach der Zahlung "too late", die 30-Tage-Frist greift also nie. Fix: `REFUND_WINDOW_DAYS * 24 * 60 * 60 * 1000` vergleichen.
+- packages/payments/src/gateway.ts:52 - important - Die Prüfung vergleicht den Betrag nur mit `order.captured`, nicht mit `captured - refunded`. `refundable()` in packages/api/src/orders/order.ts ist nirgends verwendet. Zwei Teilerstattungen, die zusammen mehr als den eingezogenen Betrag ergeben, laufen beide durch, und der Anbieter erstattet mehr als eingezogen wurde. Fix: gegen `refundable(order)` prüfen; `refunded` ist in `OrderForPayment` bereits vorhanden.
+- packages/api/src/routes.ts:38 - nit - `RefundTooLarge` (packages/payments/src/gateway.ts:16) wird im Catch nicht abgefangen und erscheint daher als 500 statt 422. Fix: dieselbe Abbildung wie bei `RefundRefused` ergänzen.
+
+## Explanation
+
+```json
+{
+  "what": "Ein Kunde oder der Support kann eine bezahlte Bestellung über ein neues Formular auf der Bestellseite teilweise oder ganz erstatten. Neue Route POST /orders/:id/refunds in packages/api/src/routes.ts, die RefundService.create aufruft. Dieser prüft die Regeln (RefundPolicy), lässt das Geld über PaymentGateway.refund beim Zahlungsanbieter zurückbuchen und speichert den Eintrag in der neuen Tabelle refunds (Migration 0042). Die alte manuelle Erstattung packages/api/src/orders/legacy_refund.ts wird entfernt.",
+  "why": "Die Commit-Nachrichten sagen nur, dass Bestellungen von der Bestellseite aus erstattet werden können. Den Grund nennen sie nicht.",
+  "look_first": [
+    {"file": "packages/api/src/refunds/policy.ts", "line": 22, "says": "Der Zeitvergleich rechnet Millisekunden gegen Tage, die 30-Tage-Frist ist dadurch wirkungslos."},
+    {"file": "packages/payments/src/gateway.ts", "line": 52, "says": "Die Obergrenze vergleicht nur mit dem eingezogenen Betrag, nicht mit dem noch erstattbaren Rest."},
+    {"file": "packages/api/src/refunds/service.ts", "line": 30, "says": "Hier läuft der ganze Ablauf zusammen: Prüfung, Zahlung, Speicherung."},
+    {"file": "packages/db/src/refunds_repo.ts", "line": 16, "says": "Der Eintrag und die Erhöhung von refunded_cents müssen in einer Transaktion stehen."},
+    {"file": "packages/api/src/routes.ts", "line": 25, "says": "Eingabeprüfung der Route und Abbildung der Fehler auf HTTP-Statuscodes."}
+  ],
+  "not_in_it": "Die Summe aller Erstattungen wird gegen den eingezogenen Betrag nicht geprüft. Zahlungsanbieter und Speicherung laufen nicht in einer gemeinsamen Transaktion, fällt das Speichern aus, bleibt das Geld erstattet, der Eintrag fehlt.",
+  "flow": {
+    "title": "Erstattung einer Bestellung",
+    "steps": [
+      {"from": "Route POST /orders/:id/refunds", "verb": "ruft auf", "to": "RefundService.create", "file": "packages/api/src/refunds/service.ts", "line": 30, "name": "create"},
+      {"from": "RefundService.create", "verb": "fragt nach", "to": "RefundPolicy.allows", "file": "packages/api/src/refunds/policy.ts", "line": 17, "name": "allows"},
+      {"from": "RefundService.create", "verb": "veranlasst die Erstattung", "to": "PaymentGateway.refund", "file": "packages/payments/src/gateway.ts", "line": 50, "name": "refund"},
+      {"from": "PaymentGateway.refund", "verb": "ruft den Anbieter auf", "to": "StripeClient.refund", "file": "packages/payments/src/stripe_client.ts", "line": 28, "name": "refund"},
+      {"from": "RefundService.create", "verb": "speichert den Eintrag", "to": "RefundsRepo.insert", "file": "packages/db/src/refunds_repo.ts", "line": 16, "name": "insert"}
+    ]
+  },
+  "words": {
+    "what": "Was sich ändert",
+    "why": "Warum",
+    "look_first": "Zuerst ansehen",
+    "not_in_it": "Nicht enthalten",
+    "parts": "Betroffene Teile",
+    "no_flow": "Kein Ablauf",
+    "file": "Datei",
+    "files": "Dateien",
+    "touched": "berührt",
+    "not_touched": "nicht berührt",
+    "depends_on": "hängt ab von",
+    "new_link": "neue Verknüpfung",
+    "added_in": "hinzugefügt in",
+    "link_added": "neue Verknüpfung",
+    "added": "hinzugefügt",
+    "removed": "entfernt",
+    "changed": "geändert",
+    "renamed": "umbenannt",
+    "not_found": "nicht gefunden"
+  }
+}
+```

@@ -438,7 +438,8 @@ pub(crate) fn plan_for(rules: &RulesService, change: &Change, repo_root: &Path, 
     }
 }
 
-fn git(cwd: &Path, args: &[&str]) -> Option<String> {
+/// What `git` prints in `cwd`, or nothing when it fails or takes too long.
+pub(crate) fn git(cwd: &Path, args: &[&str]) -> Option<String> {
     let mut command = Command::new("git");
     command.arg("-C").arg(cwd).args(args);
     answer(command, GIT_WITHIN)
@@ -479,7 +480,7 @@ fn answer(mut command: Command, within: Duration) -> Option<String> {
 // The service
 
 /// What the reviewers said: the raw text, the cost and the findings, or why they failed.
-type Reviewed = Result<(String, Option<f64>, Vec<NewFinding>), String>;
+pub(crate) type Reviewed = Result<(String, Option<f64>, Vec<NewFinding>), String>;
 
 /// A branch to review, from an agent's card.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -545,6 +546,15 @@ pub(crate) enum Requested {
     NoTip,
 }
 
+/// What taking the review of a commit into another session did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Joined {
+    /// The review of that commit began: its number.
+    Began(i64),
+    /// That commit has a review already, or none can be recorded.
+    Exists,
+}
+
 /// The review service: queue, cache and runner.
 pub(crate) struct Reviews {
     settings: volee_config::Review,
@@ -567,7 +577,8 @@ impl std::fmt::Debug for Reviews {
     }
 }
 
-fn now() -> i64 {
+/// Now, in milliseconds.
+pub(crate) fn now() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| {
@@ -629,6 +640,62 @@ impl Reviews {
         self.settings.enabled
     }
 
+    /// How the rules say to review `target` at `tip`. Blocking.
+    pub(crate) fn plan(&self, target: &Target, tip: &str) -> Plan {
+        plan_for(&self.rules, &change_of(target, tip), &target.repo_root, tip)
+    }
+
+    /// The slots the sessions share: never more at once than the setting says.
+    pub(crate) fn slots(&self) -> Arc<Semaphore> {
+        Arc::clone(&self.slots)
+    }
+
+    /// Begins the review of `target` at `tip` for a session that writes it
+    /// with the explanation (ADR 0092): the same record as a review asked
+    /// alone, so that one commit never has two. A failed one is begun again.
+    pub(crate) fn join(&self, target: &Target, tip: &str, plan: &Plan, asked: bool) -> Joined {
+        let store = self.lock();
+        let new = NewReview {
+            repo: &target.repo_key(),
+            branch: &target.branch,
+            tip,
+            base: &target.base,
+            reviewers: 1,
+            model: &plan.model,
+            at: now(),
+        };
+        let id = match store.begin_review(&new) {
+            Ok(Some(id)) => id,
+            Ok(None) => {
+                let existing = store.review(new.repo, &target.branch, tip).ok().flatten();
+                match existing {
+                    Some(review)
+                        if review.status == review_status::FAILED
+                            && store.retry_review(review.id, now()).unwrap_or(false) =>
+                    {
+                        review.id
+                    }
+                    Some(review) if asked => {
+                        self.unasked().remove(&review.id);
+                        return Joined::Exists;
+                    }
+                    _ => return Joined::Exists,
+                }
+            }
+            Err(error) => {
+                tracing::warn!(%error, "cannot record the review");
+                return Joined::Exists;
+            }
+        };
+        store.start_review(id, now()).ok();
+        Joined::Began(id)
+    }
+
+    /// Keeps what the session of [`Self::join`] said of the review `id`.
+    pub(crate) fn joined(&self, id: i64, outcome: Reviewed) {
+        self.settle(id, Ok(outcome));
+    }
+
     fn lock(&self) -> std::sync::MutexGuard<'_, Store> {
         self.store
             .lock()
@@ -672,12 +739,7 @@ impl Reviews {
         let Some(tip) = target.tip() else {
             return Requested::NoTip;
         };
-        let plan = plan_for(
-            &self.rules,
-            &change_of(target, &tip),
-            &target.repo_root,
-            &tip,
-        );
+        let plan = self.plan(target, &tip);
         if plan.reviewers == 0 {
             return Requested::Skipped;
         }
@@ -855,6 +917,7 @@ impl Reviews {
         self: &Arc<Self>,
         handle: &tokio::runtime::Handle,
         cards: &[AgentCard],
+        explains: Option<&Arc<crate::explain::Explains>>,
     ) {
         let automatic = self.automatic();
         // An agent that ended is reviewed when the person asks, not on its own.
@@ -869,21 +932,27 @@ impl Reviews {
             let Some(target) = Target::of(card) else {
                 continue;
             };
-            if automatic {
-                if !self.was_passed(&target) {
+            let review = automatic && !self.was_passed(&target);
+            // An explanation written ahead of time carries the review that is
+            // due: one session for one commit, never two (ADR 0092).
+            let taken = explains.is_some_and(|explains| explains.finished(handle, &target, review));
+            if review {
+                if !taken {
                     self.queue(handle, &target, false, false);
                 }
-            } else if let Some(tip) = target.tip() {
+            } else if !automatic && let Some(tip) = target.tip() {
                 self.pass(&target, tip);
             }
         }
     }
 }
 
-/// Reviews finished work as it appears, while the setting says so, until `stop`. One
-/// repository beside the other: git may be silent in one of them.
+/// Reviews finished work as it appears, while the setting says so, until `stop`, and
+/// explains it where the person's setting says ahead of time. One repository beside the
+/// other: git may be silent in one of them.
 pub(crate) async fn watch_finished(
     reviews: Arc<Reviews>,
+    explains: Option<Arc<crate::explain::Explains>>,
     agents: Arc<Agents>,
     mut stop: watch::Receiver<bool>,
 ) {
@@ -902,8 +971,9 @@ pub(crate) async fn watch_finished(
             view.agents
                 .retain(|card| card.finished_work && card.alive && read(card));
             let (reviews, handle) = (Arc::clone(&reviews), handle.clone());
+            let explains = explains.clone();
             looking.each(view.agents, only.as_deref(), move |cards| {
-                reviews.review_finished(&handle, cards);
+                reviews.review_finished(&handle, cards, explains.as_ref());
             });
         }
         tokio::select! {
@@ -1236,7 +1306,7 @@ mod tests {
         let handle = tokio::runtime::Handle::current();
         let reviews = Arc::clone(reviews);
         let cards: Vec<AgentCard> = targets.iter().map(|target| finished(target)).collect();
-        tokio::task::spawn_blocking(move || reviews.review_finished(&handle, &cards))
+        tokio::task::spawn_blocking(move || reviews.review_finished(&handle, &cards, None))
             .await
             .unwrap();
     }

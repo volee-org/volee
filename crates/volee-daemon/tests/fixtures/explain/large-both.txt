@@ -1,0 +1,35 @@
+## Constats
+
+- `packages/db/src/coupons_repo.ts:44` {DASH} important {DASH} La recherche de coupons concatène `prefix` dans le SQL (`LIKE '" + prefix + "%'`). Un préfixe contenant `'` permet une injection SQL, et cela viole la règle d'AGENTS.md (paramètres de `db.query`). Correction : passer le motif en paramètre, `db().query("SELECT * FROM coupons WHERE code LIKE $1 ORDER BY id", [prefix + "%"])`.
+- `packages/payments/src/gateway.ts:52` {DASH} important {DASH} Le contrôle compare le montant au `captured` de la commande et non à `captured - refunded` (`refundable` existe dans `orders/order.ts`, mais n'est pas utilisé). Une commande capturée de 10 000 centimes peut donc être remboursée deux fois de 10 000 centimes. Correction : comparer à `refundable(order)` ou vérifier `refunded` avant l'appel au prestataire.
+- `packages/api/src/refunds/policy.ts:22` {DASH} important {DASH} `age` est en millisecondes et `REFUND_WINDOW_DAYS` vaut 30. Tout client dont la commande a plus de 30 ms est refusé avec « too late », donc un client ne peut jamais se faire rembourser. Correction : convertir `age` en jours, par exemple `age / 86_400_000 > REFUND_WINDOW_DAYS`.
+- `packages/api/src/returns/policy.ts:24` {DASH} important {DASH} `mayCreate` renvoie `actor.role === "support" || true`, donc n'importe quel acteur peut créer un retour. Correction : `return actor.role === "support";`, comme dans les autres policies.
+
+Hors plafond de 4 constats, deux autres défauts sont visibles dans le diff : `packages/db/src/shipments_repo.ts:37` utilise `page * SHIPMENTS_PER_PAGE` (la page 1 est sautée, les autres repos utilisent `(page - 1)`), et `packages/api/src/returns/service.ts:54` envoie la notification d'acceptation à `actor.id` (le support) au lieu de `customerId` du retour.
+
+## Explanation
+
+```json
+{
+  "what": "Cette modification ajoute la gestion de six entités métier (factures, coupons, expéditions, retours, fournisseurs, réapprovisionnements) de la base jusqu'à la page web, avec des routes HTTP, des policies de droits, des transitions d'états et des notifications. Elle introduit aussi les remboursements de commandes : la route POST /orders/:id/refunds passe par une policy, puis par la passerelle de paiement qui appelle le prestataire et écrit dans le grand livre. Côté code, chaque entité suit le même découpage policy, service, routes et repository, et seul le repository écrit le SQL. L'ancien remboursement manuel (legacy_refund.ts) est supprimé.",
+  "why": "Les messages de commit décrivent le but (chaque entité « from the database to the page », puis le câblage des routes), mais ils ne disent pas pourquoi les remboursements passent désormais par le prestataire. La raison du remboursement automatique n'est donc pas dans les commits.",
+  "look_first": [
+    {"file": "packages/payments/src/gateway.ts", "line": 52, "says": "Le contrôle du montant remboursable ignore les remboursements déjà faits, ce qui permet un sur-remboursement."},
+    {"file": "packages/api/src/refunds/policy.ts", "line": 22, "says": "La fenêtre de remboursement compare des millisecondes à des jours, donc les clients sont toujours refusés."},
+    {"file": "packages/api/src/returns/policy.ts", "line": 24, "says": "Le « || true » laisse n'importe quel acteur créer un retour."},
+    {"file": "packages/db/src/coupons_repo.ts", "line": 44, "says": "La recherche concatène le texte saisi dans le SQL au lieu d'utiliser des paramètres."},
+    {"file": "packages/api/src/routes.ts", "line": 32, "says": "C'est la porte d'entrée du remboursement, avec la vérification du format de la requête et le passage à la passerelle."}
+  ],
+  "not_in_it": "Le remboursement ne contrôle pas le montant déjà remboursé ni la fenêtre de 30 jours pour les clients, et les notifications de remboursement ne sont pas envoyées. Les tests ajoutés ne sont pas relus ici, et les pages web ne sont lues que par leur structure.",
+  "flow": {
+    "title": "Remboursement d'une commande",
+    "steps": [
+      {"from": "route POST /orders/:id/refunds", "verb": "demande un remboursement", "to": "create", "file": "packages/api/src/refunds/service.ts", "line": 30, "name": "create"},
+      {"from": "RefundService.create", "verb": "vérifie si le remboursement est permis", "to": "allows", "file": "packages/api/src/refunds/policy.ts", "line": 17, "name": "allows"},
+      {"from": "RefundService.create", "verb": "envoie le remboursement à la passerelle", "to": "refund", "file": "packages/payments/src/gateway.ts", "line": 50, "name": "refund"},
+      {"from": "PaymentGateway.refund", "verb": "appelle le prestataire de paiement", "to": "refund", "file": "packages/payments/src/stripe_client.ts", "line": 28, "name": "refund"},
+      {"from": "RefundService.create", "verb": "enregistre le remboursement", "to": "insert", "file": "packages/db/src/refunds_repo.ts", "line": 16, "name": "insert"}
+    ]
+  }
+}
+```

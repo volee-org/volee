@@ -1,0 +1,79 @@
+```json
+{
+  "what": "Ein Kunde oder der Support kann eine bezahlte Bestellung erstatten. Die API fragt zuerst die RefundPolicy, ob die Erstattung erlaubt ist, dann schickt das PaymentGateway das Geld über den Zahlungsanbieter zurück, und die Erstattung wird mit dem Zähler refunded_cents der Bestellung in einer Transaktion gespeichert. Das alte Handskript, das nur eine negative Buchung im Ledger schrieb, ist entfernt. Der Client des Zahlungsanbieters heißt jetzt StripeClient statt Client.",
+  "why": "Die Commit-Nachricht sagt, dass das alte Skript das Geld nicht an den Kunden zurückschickte und nur im Ledger buchte, und dass die Erstattung damit im Shop selbst laufen soll. Die Umbenennung begründet sie damit, dass der Client der einzige ist und sein Name zu wenig sagte. Warum die Frist 30 Tage beträgt oder wer Support ist, steht in den Commits nicht.",
+  "look_first": [
+    {
+      "file": "packages/api/src/refunds/policy.ts",
+      "line": 22,
+      "says": "Das Alter ist in Millisekunden, REFUND_WINDOW_DAYS aber in Tagen: die Frist greift praktisch nach 30 Millisekunden. Der Test merkt das nicht, weil er zwei Monate später prüft."
+    },
+    {
+      "file": "packages/payments/src/gateway.ts",
+      "line": 52,
+      "says": "Geprüft wird nur gegen die erfasste Summe, nicht gegen das noch Erstattbare (refundable), also sind mehrere Erstattungen derselben Bestellung möglich."
+    },
+    {
+      "file": "packages/api/src/refunds/service.ts",
+      "line": 34,
+      "says": "Das Geld wird vor dem Schreiben in der Datenbank überwiesen; schlägt insert danach fehl, bleibt die Überweisung ohne Eintrag."
+    },
+    {
+      "file": "packages/web/src/orders/order_page.ts",
+      "line": 15,
+      "says": "Das Formular hat keine Gründe zur Auswahl, ist an keinen Handler gebunden (askRefund wird nirgends aufgerufen) und wird jedem Besucher einer bezahlten Bestellung gezeigt."
+    },
+    {
+      "file": "packages/api/src/routes.ts",
+      "line": 38,
+      "says": "Nur RefundRefused wird als 422 beantwortet; ein RefundTooLarge aus dem Gateway läuft als unbehandelter Fehler durch."
+    }
+  ],
+  "not_in_it": "Es gibt keine Tests für RefundService, die Route oder RefundsRepo, und die Wiederholungen im Gateway (gateway.ts:65) können eine Erstattung doppelt auslösen, weil kein Idempotenzschlüssel an den Anbieter geht. Die Summe der bisherigen Erstattungen wird nirgends gegen den Betrag geprüft, und ich habe die Tests nicht ausgeführt.",
+  "flow": {
+    "title": "Erstattung einer Bestellung",
+    "steps": [
+      {
+        "from": "Route POST /orders/:id/refunds",
+        "verb": "startet die Erstattung",
+        "to": "RefundService.create",
+        "file": "packages/api/src/refunds/service.ts",
+        "line": 30,
+        "name": "create"
+      },
+      {
+        "from": "RefundService.create",
+        "verb": "prüft die Erlaubnis",
+        "to": "RefundPolicy.allows",
+        "file": "packages/api/src/refunds/policy.ts",
+        "line": 17,
+        "name": "allows"
+      },
+      {
+        "from": "RefundService.create",
+        "verb": "überweist über das Gateway",
+        "to": "PaymentGateway.refund",
+        "file": "packages/payments/src/gateway.ts",
+        "line": 50,
+        "name": "refund"
+      },
+      {
+        "from": "PaymentGateway.refund",
+        "verb": "sendet an den Anbieter",
+        "to": "StripeClient.refund",
+        "file": "packages/payments/src/stripe_client.ts",
+        "line": 28,
+        "name": "refund"
+      },
+      {
+        "from": "RefundService.create",
+        "verb": "speichert Erstattung und Summe",
+        "to": "RefundsRepo.insert",
+        "file": "packages/db/src/refunds_repo.ts",
+        "line": 16,
+        "name": "insert"
+      }
+    ]
+  }
+}
+```
