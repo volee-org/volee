@@ -164,6 +164,15 @@ fn rests(agent: &UiAgent) -> bool {
         && !crate::waits::answered(agent)
 }
 
+/// `agent` as if its turn had ended well: what else may hold it is still
+/// read by [`rests`].
+fn ended_well(agent: &UiAgent) -> UiAgent {
+    UiAgent {
+        state: Some(AgentState::Done),
+        ..agent.clone()
+    }
+}
+
 /// Whether `practice` is said as an advice although the setting says that
 /// volee looks after it: what is done only on a yes for now (a hand over,
 /// `volee_proto::hand::ONLY_ON_A_YES`; a coordinator above a mission that
@@ -248,9 +257,16 @@ impl Practices {
             // One that left the picture rests for good: the person ended it. Before
             // the first listing nobody knows who runs, and it may be at work.
             let listed = snapshot.updated_at.is_some();
+            // An agent that said it is stuck ended its turn on what failed
+            // twice: Claude Code may call that turn failed. For its advice
+            // only, that is a rest like another.
+            let stuck = offer.practice == rule::STUCK_AGENT;
             let at_rest = offer.agent.as_ref().is_none_or(|session| {
                 let agent = snapshot.agents.iter().find(|a| a.session_id == *session);
-                agent.map_or(listed, rests)
+                agent.map_or(listed, |agent| {
+                    let failed = stuck && agent.state == Some(AgentState::Failed);
+                    rests(agent) || failed && rests(&ended_well(agent))
+                })
             });
             proposed && at_rest && !self.is_silenced(offer.practice, &offer.subject)
         };
@@ -449,6 +465,35 @@ mod tests {
         listed.updated_at = Some(1);
         let shown = practices.advice(&listed).expect("it is shown");
         assert_eq!(shown.about, "a");
+    }
+
+    /// An agent that said it is stuck ended its turn on what failed twice, and
+    /// Claude Code may call that turn failed. It rests all the same: the
+    /// advice of a fresh agent is said. Any other advice still waits for a
+    /// turn that ended well.
+    #[test]
+    fn the_advice_for_a_stuck_agent_is_said_when_its_turn_is_called_failed() {
+        let dir = tempfile::tempdir().unwrap();
+        let practices = practices(dir.path());
+        let mut stuck = offer(rule::STUCK_AGENT, "a", "tax/1", 0);
+        stuck.part = Part::Advice;
+        practices.offer(stuck);
+        let failed = machine(vec![agent("a", AgentState::Failed)]);
+        let said = practices.advice(&failed).expect("the advice is said");
+        assert_eq!(said.about, "a");
+        // While it still works, nothing is said.
+        let works = machine(vec![agent("a", AgentState::Working)]);
+        assert_eq!(practices.advice(&works), None);
+        // Its turn failed and something it started still runs: it does not rest.
+        let mut busy = agent("a", AgentState::Failed);
+        busy.drones.push(volee_proto::ui::Drone::default());
+        assert_eq!(practices.advice(&machine(vec![busy])), None);
+
+        let other = tempfile::tempdir().unwrap();
+        let practices = self::practices(other.path());
+        practices.offer(offer(QUIET_REPORTS, "b", "e1", 10));
+        let failed = machine(vec![agent("b", AgentState::Failed)]);
+        assert_eq!(practices.advice(&failed), None);
     }
 
     #[test]
