@@ -1,0 +1,19 @@
+---
+// Good practice, as two columns: without volee, with volee. On a phone each line stacks,
+// and each cell says its column. The roles are written, so that it stays a table for a
+// screen reader whatever the screen draws.
+const { t } = Astro.props;
+const table = t('practice.b2'), plain = (html) => html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, '\u00a0');
+const heads = [...table.matchAll(/<th scope="col">([\s\S]*?)<\/th>/g)].map((m) => m[1]);
+const rows = [...table.matchAll(/<tr><th scope="row">([\s\S]*?)<\/th><td>([\s\S]*?)<\/td><\/tr>/g)].map((m) => [m[1], m[2]]);
+if (heads.length !== 2 || rows.length < 1 || rows.length > 5) throw new Error('home: the table of good practice has two columns and five lines at most');
+---
+<section class="wrap" id="practice">
+  <h2 set:html={t('practice.h')} />
+  <p set:html={t('practice.b1')} />
+  <table class="versus" role="table">
+    <thead role="rowgroup"><tr role="row">{heads.map((head) => <th role="columnheader" scope="col" set:html={head} />)}</tr></thead>
+    <tbody role="rowgroup">{rows.map((cells) => <tr role="row">{cells.map((cell, i) => <td role="cell" data-label={plain(heads[i])} set:html={cell} />)}</tr>)}</tbody>
+  </table>
+  <p class="more" set:html={t('practice.b3')} />
+</section>

@@ -64,6 +64,22 @@ at any time:
 - **What is finished?** With what changed, and what was left open.
 - **Who is working on what?** And for whom.
 
+## Good practice, looked after for you
+
+Working well with agents has rules, and most are in Claude Code's own documentation. volee looks after
+them for you: it proposes, or does it where you chose so, and you can turn each one off.
+
+| Without volee | With volee |
+| --- | --- |
+| Every report wakes the agent above, which sends its whole conversation again | Where you chose it, a report that asks nothing waits for the next turn of the agent above |
+| The largest model for every task, or a model changed halfway | A model and an effort proposed when you start an agent, from the words of its task. Yours always wins |
+| Two agents change the same file, and you learn it at the merge | Each agent has its own copy. volee says it when you start one, and tells both workers of a mission |
+| An agent tries a third way, then a fourth, in silence | It says it is stuck after two tries, and volee proposes to give the action to a fresh agent |
+| A lead carries days of conversation at every wake | volee proposes a fresh conversation with what it kept, and one key goes back |
+
+[Each practice, and how to turn it off](guides/good-practice.md). [How we measured, and what goes
+against volee](project/how-we-measured.md).
+
 ## It finds your projects, you choose
 
 1. volee looks at which tools are there, and where an AI has already worked.

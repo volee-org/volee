@@ -19,6 +19,7 @@ import Guard from './parts/Guard.astro';
 import Install from './parts/Install.astro';
 import Missions from './parts/Missions.astro';
 import Opening from './parts/Opening.astro';
+import Practice from './parts/Practice.astro';
 import Top from './parts/Top.astro';
 import Problem from './parts/Problem.astro';
 import Questions from './parts/Questions.astro';
@@ -62,6 +63,7 @@ const title = plain(t('h1')), about = plain(t('about')), at = (path) => new URL(
       <Demo t={t} />
       <canvas id="post" aria-hidden="true" hidden></canvas>
       <Problem t={t} />
+      <Practice t={t} />
       <Start t={t} />
       <Roles t={t} lang={lang} />
       <Missions t={t} />

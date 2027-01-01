@@ -64,6 +64,23 @@ questions, à tout moment :
 - **Qu'est-ce qui est fini ?** Avec ce qui a changé et ce qui reste à faire.
 - **Qui travaille sur quoi ?** Et pour qui.
 
+## Les bonnes pratiques, sans y penser
+
+Bien travailler avec des agents obéit à quelques règles, et la plupart sont dans la documentation de
+Claude Code. volee s'en occupe pour vous : il propose, ou il fait là où vous l'avez choisi, et chacune
+se désactive.
+
+| Sans volee | Avec volee |
+| --- | --- |
+| Chaque rapport réveille l'agent du dessus, qui renvoie toute sa conversation | Là où vous l'avez choisi, un rapport qui ne demande rien attend le prochain tour de l'agent du dessus |
+| Le plus gros modèle pour toutes les tâches, ou un modèle changé en cours de route | Un modèle et un effort proposés quand vous lancez un agent, d'après les mots de sa tâche. Le vôtre l'emporte toujours |
+| Deux agents modifient le même fichier, et vous l'apprenez à la fusion | Chaque agent a sa propre copie. volee le dit quand vous en lancez un, et prévient les deux workers d'une mission |
+| Un agent essaie une troisième voie, puis une quatrième, sans rien dire | Il dit qu'il est bloqué après deux essais, et volee propose de confier l'action à un agent neuf |
+| Un lead traîne des jours de conversation à chaque réveil | volee lui propose une conversation neuve avec ce qu'il a gardé, et une touche y ramène |
+
+[Chaque pratique, et comment la désactiver](guides/good-practice.md). [Comment nous avons mesuré, et ce
+qui va contre volee](project/how-we-measured.md).
+
 ## Il trouve vos projets, vous choisissez
 
 1. volee regarde quels outils sont là, et où une IA a déjà travaillé.

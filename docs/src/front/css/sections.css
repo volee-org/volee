@@ -46,3 +46,7 @@ blockquote { margin: 0; padding: 1.25rem 1.5rem; background: var(--raise); box-s
 .choose p { display: grid; grid-template-columns: 1ch 3ch 4ch 11ch 1fr; gap: 0 1ch; max-width: none; margin: 0; padding: .25rem 0; color: var(--soft); } .choose p + p { margin: 0; } .choose i { font-style: normal; color: var(--main); } .choose .on strong, .choose .on span:nth-of-type(1) { color: var(--green); } .choose strong { font-weight: 600; }
 .choose small { display: block; margin-top: .75rem; font-size: .8125rem; color: var(--soft); }
 @media (max-width: 559px) { .choose p { grid-template-columns: 1ch 3ch 4ch 1fr; } .choose .where { display: none; } }
+
+/* ---- good practice: without volee, with volee ---- */
+.versus { max-width: 62rem; margin: 1.25rem 0 1rem; } .versus td { width: 50%; } .versus td:first-child { color: var(--soft); } .versus td + td { padding-left: .875rem; border-left: 1px solid var(--line); font-weight: 550; }
+@media (max-width: 559px) { .versus thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .versus, .versus tbody, .versus tr, .versus td { display: block; width: auto; } .versus tr { padding: .625rem 0; border-top: 1px solid var(--line); } .versus td, .versus td + td { padding: .125rem 0; border: 0; } .versus td::before { content: attr(data-label); display: block; font-size: .75rem; font-weight: 650; color: var(--soft); } }
