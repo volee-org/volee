@@ -75,7 +75,7 @@ These also work in a window over the tree, where that window does not use the ke
 | `←` `→` | In the list and in the rail: fold, unfold |
 | `↵` | On a heading of the list or a part of the rail: fold, unfold |
 | `s` | In the list: another order. Most urgent first, latest first, by name |
-| `+` `-` | In the tree: closer, or farther. From the overview to the cards, then into a lead, a mission or a worker |
+| `+` `-` | In the tree: closer, or farther. From the overview to the cards, then into a lead, a mission or a worker. A mission seen closer says in sentences where it is, above its agents; an agent seen closer has what it runs and its last actions. On a mission that one agent does, `+` shows its actions |
 | `.` | Shows or hides the sessions that ended |
 | `/` | Shows only some agents. See [the filter](#the-filter) |
 | `esc` | Removes the filter; else leaves the zoom; else comes back from the rail |
@@ -338,7 +338,9 @@ cancels. A version that is ready asks before it is released: `y` releases, `esc`
 
 ## What an agent launched, on O
 
-The commands the selected agent started, and what the one chosen writes, live.
+The commands the selected agent started, and what the one chosen writes, live. The window is named
+`launched by` and the name of the agent. Its list is at the top, each line with how it stands, such as `✗ 2 min`.
+Under it come the command as it was typed, how it ended and when it last wrote, then what it writes.
 
 | Key | What it does |
 | --- | --- |
@@ -496,6 +498,11 @@ After `tab`. [What each practice does](../guides/good-practice.md).
 | `tab` | Goes back to the settings of volee |
 | `esc`, `,` or `q` | Closes |
 
+The first line, `what volee does`, is your position: `looks after`, `proposes`, `never`, or `not chosen`. Under
+it, one line per practice says what volee does of it (`does it`, `at a launch`, `proposes`, `nothing`, and `always`
+for the one that protects the work) and where that comes from, such as `everything` or `chosen here`. `s` changes
+the heading too: `FOR EVERYTHING`, then the project or the mission of the selected agent.
+
 - **The question about good practice** opens once by itself, at a calm moment: `↑` `↓` choose, `↵` keeps, `esc`
   not now. After `esc` it does not come back: these settings answer it.
 - **An advice**, on `!`: `y` yes, `a` always, `n` not now, `esc` later.
@@ -509,7 +516,8 @@ the screen. Both are known limits.
 
 ## The settings of an agent, on S
 
-Its model, its effort, its permissions and, for a lead or a coordinator, its name.
+Its model, its effort, its permissions, whether the lead answers for it and, for a lead or a coordinator, its
+name. Two columns: `today`, and `to apply`. Nothing changes before `↵`.
 
 | Key | What it does |
 | --- | --- |

@@ -349,7 +349,7 @@ is a known limit.
 | `volee sound ls` | Lists the sounds of your system |
 | `volee sound test [<kind>]` | Plays one: `question`, `permission`, `opinion` or `finished` |
 | `volee sound set <name> <value>` | Changes one, such as `volume 40` or `permission.enabled on`. Kept in `sound.json` |
-| `volee practice` | Shows what volee does of [good practice](../guides/good-practice.md) by itself, and the advice that is no longer said |
+| `volee practice` | Shows what volee does of [good practice](../guides/good-practice.md) by itself, and the advice that is no longer said. Until you choose, it says `not chosen yet` and each practice says `nothing`, except `same_file`, which always says `does it` |
 | `volee practice set <position>` | Chooses `look_after` (volee does it), `propose` or `never`, for everything |
 | `volee practice reset` | Takes a choice away: it follows what is above it again |
 | `volee practice give-back <number>` | Has an advice said again, by its number in the list of `volee practice` |

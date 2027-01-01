@@ -75,7 +75,7 @@ la touche.
 | `←` `→` | Dans la liste et dans le rail : replie, déplie |
 | `↵` | Sur un titre de la liste ou une partie du rail : replie, déplie |
 | `s` | Dans la liste : change l'ordre. Le plus urgent d'abord, le plus récent d'abord, par nom |
-| `+` `-` | Dans l'arbre : rapproche, ou éloigne. De la vue d'ensemble aux cartes, puis dans un lead, une mission ou un worker |
+| `+` `-` | Dans l'arbre : rapproche, ou éloigne. De la vue d'ensemble aux cartes, puis dans un lead, une mission ou un worker. Une mission vue de près dit en phrases où elle en est, au-dessus de ses agents ; un agent vu de près a ce qu'il fait tourner et ses dernières actions. Sur une mission qu'un seul agent fait, `+` montre ses actions |
 | `.` | Montre ou cache les sessions terminées |
 | `/` | Ne montre que certains agents. Voir [le filtre](#le-filtre) |
 | `esc` | Efface le filtre ; sinon quitte le zoom ; sinon revient du rail |
@@ -339,7 +339,10 @@ efface, `esc` annule. Une version prête demande avant d'être publiée : `y` la
 
 ## Ce qu'un agent a lancé, sur O
 
-Les commandes que l'agent sélectionné a lancées, et ce qu'écrit celle qui est choisie, en direct.
+Les commandes que l'agent sélectionné a lancées, et ce qu'écrit celle qui est choisie, en direct. La fenêtre
+s'appelle `launched by` suivi du nom de l'agent. Sa liste est en haut, chaque ligne avec son état, comme `✗ 2 min`.
+En dessous viennent la commande telle qu'elle a été tapée, comment elle a fini et quand elle a écrit pour la
+dernière fois, puis ce qu'elle écrit.
 
 | Touche | Ce qu'elle fait |
 | --- | --- |
@@ -498,6 +501,11 @@ Après `tab`. [Ce que fait chaque pratique](../guides/good-practice.md).
 | `tab` | Revient aux réglages de volee |
 | `esc`, `,` ou `q` | Ferme les réglages |
 
+La première ligne, `what volee does`, est votre position : `looks after`, `proposes`, `never`, ou `not chosen`.
+En dessous, une ligne par pratique dit ce que volee en fait (`does it`, `at a launch`, `proposes`, `nothing`, et
+`always` pour celle qui protège le travail) et d'où cela vient, comme `everything` ou `chosen here`. `s` change
+aussi le titre : `FOR EVERYTHING`, puis le projet ou la mission de l'agent sélectionné.
+
 - **La question des bonnes pratiques** s'ouvre une fois toute seule, à un moment calme : `↑` `↓` choisissent, `↵`
   garde, `esc` pas maintenant. Après `esc`, elle ne revient pas : ces réglages y répondent.
 - **Un conseil**, sur `!` : `y` oui, `a` toujours, `n` pas maintenant, `esc` plus tard.
@@ -511,7 +519,8 @@ quand rien ne bouge à l'écran. Ce sont deux limites connues.
 
 ## Les réglages d'un agent, sur S
 
-Son modèle, son niveau d'effort, ses autorisations et, pour un lead ou un coordinateur, son nom.
+Son modèle, son niveau d'effort, ses autorisations, si le lead répond pour lui et, pour un lead ou un coordinateur,
+son nom. Deux colonnes : `today` (aujourd'hui) et `to apply` (à appliquer). Rien ne change avant `↵`.
 
 | Touche | Ce qu'elle fait |
 | --- | --- |

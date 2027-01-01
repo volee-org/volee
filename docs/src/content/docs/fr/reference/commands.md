@@ -354,7 +354,7 @@ dont la demande est connue : c'est une limite connue.
 | `volee sound ls` | Liste les sons de votre système |
 | `volee sound test [<kind>]` | Joue le son de `question`, `permission`, `opinion` ou `finished` |
 | `volee sound set <name> <value>` | Change un réglage du son, comme `volume 40` ou `permission.enabled on`. Gardé dans `sound.json` |
-| `volee practice` | Montre ce que volee fait de lui-même parmi les [bonnes pratiques](../guides/good-practice.md), et les conseils qui ne sont plus donnés |
+| `volee practice` | Montre ce que volee fait de lui-même parmi les [bonnes pratiques](../guides/good-practice.md), et les conseils qui ne sont plus donnés. Tant que vous n'avez pas choisi, elle dit `not chosen yet` et chaque pratique dit `nothing`, sauf `same_file`, qui dit toujours `does it` |
 | `volee practice set <position>` | Choisit `look_after` (volee s'en occupe), `propose` ou `never`, pour tout |
 | `volee practice reset` | Retire un choix : il suit de nouveau ce qui est au-dessus de lui |
 | `volee practice give-back <number>` | Fait redonner un conseil, par son numéro dans la liste de `volee practice` |

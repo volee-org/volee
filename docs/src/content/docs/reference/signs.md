@@ -16,9 +16,9 @@ One table for both screens: the tree of your agents, and [the birds](../guides/b
 | `◉` red, *waits for you* | It said that only your word lets it go on, or something else in its terminal waits for you | Bright pink, it calls | Open its conversation |
 | `◉` red, *seems to wait* | It ended its turn on words that seem to wait for you. [It is a guess](../guides/answer-an-agent.md) | Bright pink, it calls | Look |
 | `✗` red, *failed* | An error cut its turn | ![](../../../../public/birds/blocked.webp) [Feathers on end, a `!`](../guides/birds.md#blocked) | Go and see |
-| `◔` *waits for quota* | A usage limit stopped its turn. When the limit was reset while your machine slept, Claude Code waits for a key in its terminal, and the card says that it waits for you | It sits, awake | Nothing |
-| `!` *stuck* | It said that two tries on the same problem failed. Its action is not done | It sits, awake | [Read what it tried](../guides/good-practice.md#an-agent-that-is-stuck) |
-| `◉` *interrupted* | You stopped its turn after you told it something, and it did not go on within a minute. No sound: you may be writing what comes next | Bright pink, it calls | Tell it to go on, or set the line aside, in Messages |
+| `◔` yellow, *waits for quota* | A usage limit stopped its turn. When the limit was reset while your machine slept, Claude Code waits for a key in its terminal, and the card says that it waits for you | It sits, awake | Nothing |
+| `!` yellow, *stuck* | It said that two tries on the same problem failed. Its action is not done | It sits, awake | [Read what it tried](../guides/good-practice.md#an-agent-that-is-stuck) |
+| `◉` red, *interrupted* | You stopped its turn after you told it something, and it did not go on within a minute. No sound: you may be writing what comes next | Bright pink, it calls | Tell it to go on, or set the line aside, in Messages |
 | `✓` green, *finished* | It ended its turn, and left commits, or said what came of its task with no commit | ![](../../../../public/birds/to-read.webp) [Proud, beside an egg](../guides/birds.md#to-read) | [Read its work](../guides/read-and-merge.md), or its answer |
 | `◉` yellow, *asked*, and a name | It asked the agent above it | [It sits, awake](../guides/birds.md#awake-and-nothing-asked-of-you) | Nothing. After five minutes with no answer, it is for you |
 | `◉` red, *1 waits*, *2 wait* | It rests, and agents under it wait for you | It sleeps. Those that wait are bright pink | Answer them |
@@ -26,6 +26,8 @@ One table for both screens: the tree of your agents, and [the birds](../guides/b
 | `✓` gray, *merged* | It rests, and its work is merged | ![](../../../../public/birds/merged.webp) [Proud, beside half of a shell](../guides/birds.md#merged) | Nothing |
 | `○` *idle* | It is there, with nothing to do | ![](../../../../public/birds/resting.webp) [It sleeps](../guides/birds.md#resting) | Nothing |
 | `◌` *ended* | Its session is over. `.` shows or hides these | None. A lead with agents under it, or an agent of an open mission, keeps its bird, asleep | Nothing |
+
+While animations are on, the `●` of an agent at work is a small wheel of dots that turns.
 
 **A color never speaks alone.** The frame of a card is red when the agent waits for you, yellow when it asks for
 an opinion, green when its work is finished, and the word or the sign always says it too. On a narrow card, the
@@ -89,8 +91,8 @@ What an agent runs is read under its card and in the list: a helper inside its o
 it watches, a program it started and left running. Each has a clear name (what the agent said the command is for,
 or its program and what it works on) and says since when. A command the agent waits for is shown too.
 
-- **Three lines at most** under a card. [`O`](keys.md#what-an-agent-launched-on-o) opens the rest, and what each
-  one writes.
+- **Three lines at most** under a card. What has no line is counted on the frame of the card: `▷4` that run, `✗1`
+  that failed. [`O`](keys.md#what-an-agent-launched-on-o) opens the rest, and what each one writes.
 - **What has ended goes away.** A failure says `failed, exit 2` and stays in red until the agent launches something
   else or ends its turn.
 - **`stopped`** is a command the agent stopped itself, and **`ended`** one that nothing told volee how it ended.
@@ -108,8 +110,13 @@ The detail of the agent (`o`) also says what each one is, and how it ended:
 
 There the last few that ended stay for five minutes, then fold into a count, such as `3 finished`.
 
-Zoomed on an agent (`+`), its card says the last lines of each command and program that runs, three each at most,
-under `LAST LINES`. It is the first thing a card leaves out when room is short.
+On a card and in the list of all agents, the sign of what runs blinks between its empty and its full shape while
+animations are on: `◇` `◆`, `▷` `▶`, `◎` `◉`, `▫` `▪`. It is the same sign.
+
+Zoomed on an agent (`+`), its card names each one with its kind, such as `command: Run all the tests` or
+`monitor: watch the migration`, then counts what ended under `FINISHED` and says what the agent did last under
+`LAST ACTIONS`. It also says the last lines of each command and program that runs, three each at most, under
+`LAST LINES`: the first thing a card leaves out when room is short.
 
 After the left arrow in a session that has no role in volee, the command it left in the background goes on, and
 volee no longer shows it: it is a known limit.
@@ -120,10 +127,13 @@ A card says how full the conversation of its agent is, in numbers volee read and
 
 | On the card | What it means |
 | --- | --- |
-| *ctx 38%* | The share of the window where Claude Code compacts the conversation by itself. When that is turned off, the share of the whole window of the model |
-| *ctx 152k* | Tokens alone: the window is not known. That is the case before the first tool call of a session, with a Claude Code older than 2.1.345, and for a model whose window the documentation does not give |
-| *warm* | The last answer is younger than the lifetime of the prompt cache |
-| *cold* | It is older: the next request writes the whole conversation again |
+| *38%*, or *ctx 38%* | The share of the window where Claude Code compacts the conversation by itself. When that is turned off, the share of the whole window of the model |
+| *152k* | Tokens alone: the window is not known. That is the case before the first tool call of a session, with a Claude Code older than 2.1.345, and for a model whose window the documentation does not give |
+| *38% warm* | The last answer is younger than the lifetime of the prompt cache |
+| *38% cold* | It is older: the next request writes the whole conversation again |
+
+A card has the number alone at the end of a line, and a taller card a line of its own with a gauge:
+`ctx ▰▱▱▱▱▱▱▱▱▱▱▱ 12%`. The panel under the list on the left and the detail of the agent say `ctx 48%`.
 
 The detail of the agent (`o`) names the window and where it was read: `stated by Claude Code`, `from your settings`
 or `Claude Code's default`. The lifetime of the cache is read in the conversation, never assumed from the kind of
@@ -167,8 +177,9 @@ proposes, what is *tested on this result*.
 
 ## The lines at the top and at the bottom
 
-- **The top line** says who waits for you, by name and since when, then who would like your opinion, how much is
-  finished that you did not see yet, and how many are at work. When there is no room, the names stay first and `+2`
+- **The top line** says who waits for you, by name and since when, then who would like your opinion, how much
+  finished work is to review, how many agents are at work and how many missions there are:
+  `◉ 2 wait for you`, `✓ 3 to review`, `3 at work · 4 missions`. When there is no room, the names stay first and `+2`
   counts the others. `1 next` says that something you or an agent asked for did not start yet.
 - **A second line** is there only when something is wrong or is asked of you: the daemon does not answer, the disk
   is almost full, agents are to resume, an advice waits, or this window is older than what is installed.

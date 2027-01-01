@@ -16,9 +16,9 @@ Un seul tableau pour les deux écrans : l'arbre de vos agents, et [les oiseaux](
 | `◉` rouge, *waits for you* (vous attend) | Il a dit qu'il ne peut pas continuer sans vous, ou autre chose vous attend dans son terminal | Rose vif, il appelle | Ouvrez sa conversation |
 | `◉` rouge, *seems to wait* (semble attendre) | Il a fini son tour par des mots qui semblent vous attendre. [C'est une supposition](../guides/answer-an-agent.md) | Rose vif, il appelle | Regardez |
 | `✗` rouge, *failed* (échec) | Une erreur a interrompu son tour | ![](../../../../../public/birds/blocked.webp) [Plumes hérissées, un `!`](../guides/birds.md#il-est-bloqué) | Allez voir |
-| `◔` *waits for quota* (attend du quota) | Une limite d'usage a arrêté son tour. Quand la limite a été levée pendant que votre machine dormait, Claude Code attend une touche dans son terminal, et la carte dit qu'il vous attend | Il est posé, éveillé | Rien |
-| `!` *stuck* (bloqué) | Il a dit que deux essais sur le même problème ont échoué. Son action n'est pas faite | Il est posé, éveillé | [Lisez ce qu'il a essayé](../guides/good-practice.md#un-agent-bloqué) |
-| `◉` *interrupted* (interrompu) | Vous avez arrêté son tour après lui avoir dit quelque chose, et il n'a pas continué dans la minute. Aucun son : vous écrivez peut-être la suite | Rose vif, il appelle | Dites-lui de continuer, ou mettez la ligne de côté, dans Messages |
+| `◔` jaune, *waits for quota* (attend du quota) | Une limite d'usage a arrêté son tour. Quand la limite a été levée pendant que votre machine dormait, Claude Code attend une touche dans son terminal, et la carte dit qu'il vous attend | Il est posé, éveillé | Rien |
+| `!` jaune, *stuck* (bloqué) | Il a dit que deux essais sur le même problème ont échoué. Son action n'est pas faite | Il est posé, éveillé | [Lisez ce qu'il a essayé](../guides/good-practice.md#un-agent-bloqué) |
+| `◉` rouge, *interrupted* (interrompu) | Vous avez arrêté son tour après lui avoir dit quelque chose, et il n'a pas continué dans la minute. Aucun son : vous écrivez peut-être la suite | Rose vif, il appelle | Dites-lui de continuer, ou mettez la ligne de côté, dans Messages |
 | `✓` vert, *finished* (fini) | Il a fini son tour et laissé des commits, ou donné le résultat de sa tâche sans commit | ![](../../../../../public/birds/to-read.webp) [Fier, près d'un œuf](../guides/birds.md#son-travail-est-à-lire) | [Lisez son travail](../guides/read-and-merge.md), ou sa réponse |
 | `◉` jaune, *asked* (a demandé), et un nom | Il a posé une question à l'agent qui le dirige | [Il est posé, éveillé](../guides/birds.md#éveillé-et-rien-ne-vous-est-demandé) | Rien. Après cinq minutes sans réponse, c'est à vous de répondre |
 | `◉` rouge, *1 waits*, *2 wait* (1 attend, 2 attendent) | Il est au repos, et des agents sous ses ordres vous attendent | Il dort. Ceux qui attendent sont rose vif | Répondez-leur |
@@ -26,6 +26,8 @@ Un seul tableau pour les deux écrans : l'arbre de vos agents, et [les oiseaux](
 | `✓` gris, *merged* (fusionné) | Il est au repos, et son travail est fusionné | ![](../../../../../public/birds/merged.webp) [Fier, près d'une moitié de coquille](../guides/birds.md#son-travail-est-fusionné) | Rien |
 | `○` *idle* (au repos) | Il est là, sans rien à faire | ![](../../../../../public/birds/resting.webp) [Il dort](../guides/birds.md#il-est-au-repos) | Rien |
 | `◌` *ended* (terminé) | Sa session est terminée. `.` montre ou cache ces agents-là | Aucun. Un lead qui dirige des agents, ou un agent d'une mission ouverte, garde son oiseau, endormi | Rien |
+
+Tant que les animations sont actives, le `●` d'un agent au travail est une petite roue de points qui tourne.
 
 **Une couleur ne parle jamais seule.** Le cadre d'une carte est rouge quand l'agent vous attend, jaune quand il
 demande un avis, vert quand son travail est fini, et le mot ou le signe le dit toujours aussi. Sur une carte étroite,
@@ -91,8 +93,8 @@ commande, quelque chose qu'il surveille, un programme qu'il a lancé et laissé 
 sert la commande d'après l'agent, ou son programme et ce sur quoi il travaille) et dit depuis quand. Une commande que
 l'agent attend est montrée aussi.
 
-- **Trois lignes au plus** sous une carte. [`O`](keys.md#ce-quun-agent-a-lancé-sur-o) ouvre le reste, et ce que
-  chacun écrit.
+- **Trois lignes au plus** sous une carte. Ce qui n'a pas de ligne est compté sur le cadre de la carte : `▷4` qui
+  tournent, `✗1` qui a échoué. [`O`](keys.md#ce-quun-agent-a-lancé-sur-o) ouvre le reste, et ce que chacun écrit.
 - **Ce qui est terminé s'en va.** Un échec dit `failed, exit 2` et reste en rouge jusqu'à ce que l'agent lance autre
   chose ou finisse son tour.
 - **`stopped`** est une commande que l'agent a arrêtée lui-même, et **`ended`** une commande dont rien n'a dit à volee
@@ -112,8 +114,14 @@ Le détail de l'agent (`o`) dit aussi ce qu'est chacun, et comment il a fini :
 
 Là, les derniers terminés restent cinq minutes, puis se replient en un compte, comme `3 finished`.
 
-En zoom sur un agent (`+`), sa carte dit les dernières lignes de chaque commande et de chaque programme qui tourne,
-trois chacun au plus, sous `LAST LINES`. C'est la première chose qu'une carte laisse de côté quand la place manque.
+Sur une carte et dans la liste de tous les agents, le signe de ce qui tourne clignote entre sa forme vide et sa
+forme pleine tant que les animations sont actives : `◇` `◆`, `▷` `▶`, `◎` `◉`, `▫` `▪`. C'est le même signe.
+
+En zoom sur un agent (`+`), sa carte nomme chacun avec son genre, comme `command: Run all the tests` ou
+`monitor: watch the migration`, puis compte ce qui est terminé sous `FINISHED` et dit ce que l'agent a fait en
+dernier sous `LAST ACTIONS`. Elle dit aussi les dernières lignes de chaque commande et de chaque programme qui
+tourne, trois chacun au plus, sous `LAST LINES` : la première chose qu'une carte laisse de côté quand la place
+manque.
 
 Après la flèche gauche dans une session qui n'a pas de rôle dans volee, la commande qu'elle a laissée en arrière-plan
 continue, et volee ne la montre plus : c'est une limite connue.
@@ -125,10 +133,13 @@ supposés.
 
 | Sur la carte | Ce que cela veut dire |
 | --- | --- |
-| *ctx 38%* | La part de la fenêtre où Claude Code compacte la conversation de lui-même. Quand c'est désactivé, la part de toute la fenêtre du modèle |
-| *ctx 152k* | Les tokens seuls : la fenêtre n'est pas connue. C'est le cas avant le premier appel d'outil d'une session, avec un Claude Code plus ancien que 2.1.345, et pour un modèle dont la documentation ne donne pas la fenêtre |
-| *warm* (chaud) | La dernière réponse est plus récente que la durée de vie du cache des prompts |
-| *cold* (froid) | Elle est plus ancienne : la prochaine demande réécrit toute la conversation |
+| *38%*, ou *ctx 38%* | La part de la fenêtre où Claude Code compacte la conversation de lui-même. Quand c'est désactivé, la part de toute la fenêtre du modèle |
+| *152k* | Les tokens seuls : la fenêtre n'est pas connue. C'est le cas avant le premier appel d'outil d'une session, avec un Claude Code plus ancien que 2.1.345, et pour un modèle dont la documentation ne donne pas la fenêtre |
+| *38% warm* (chaud) | La dernière réponse est plus récente que la durée de vie du cache des prompts |
+| *38% cold* (froid) | Elle est plus ancienne : la prochaine demande réécrit toute la conversation |
+
+Une carte a le nombre seul au bout d'une ligne, et une carte plus haute une ligne à part avec une jauge :
+`ctx ▰▱▱▱▱▱▱▱▱▱▱▱ 12%`. Le panneau sous la liste de gauche et le détail de l'agent disent `ctx 48%`.
 
 Le détail de l'agent (`o`) nomme la fenêtre et dit où elle a été lue : `stated by Claude Code`, `from your settings`
 ou `Claude Code's default`. La durée de vie du cache est lue dans la conversation, jamais déduite du genre de compte,
@@ -174,7 +185,8 @@ result*.
 ## Les lignes du haut et du bas
 
 - **La ligne du haut** dit qui vous attend, par son nom et depuis quand, puis qui aimerait votre avis, combien de
-  travaux finis vous n'avez pas encore vus, et combien d'agents travaillent. Quand la place manque, les noms restent
+  travaux finis sont à relire, combien d'agents travaillent et combien il y a de missions :
+  `◉ 2 wait for you`, `✓ 3 to review`, `3 at work · 4 missions`. Quand la place manque, les noms restent
   en premier et `+2` compte les autres. `1 next` dit que quelque chose que vous ou un agent avez demandé n'a pas
   encore démarré.
 - **Une deuxième ligne** n'est là que quand quelque chose ne va pas ou vous est demandé : le daemon ne répond pas, le
