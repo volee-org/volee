@@ -138,7 +138,9 @@ def run(j):
                 "\n".join(lines()) + "\n" + ui.screen())
         ui.show("To review at {}x{}: size and proof on each line".format(cols, rows))
     j.tmux("resize-window", "-t", ui.window, "-x", "80", "-y", "24")
-    whole = r"\+\d+ −\d+ · 1 file · 1 commit · (tested on this result|changed since|never tested)"
+    # Its sign first: ✓ tested, ≠ changed, ✗ failed, ○ otherwise.
+    whole = (r"\+\d+ −\d+ · 1 file · 1 commit · [✓≠✗○] "
+             r"(tested on this result|changed since|never tested)")
     j.check("80x24: the work on screen says its size and its proof whole",
             j.wait(lambda: re.search(whole, ui.screen()), 15), ui.screen())
     ui.show("To review at 80x24")
