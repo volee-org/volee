@@ -28,7 +28,7 @@ Il refuse aussi quand personne ne peut dire ce qui serait perdu. Rien n'est arr�
   le réseau, puis recommencez.
 - **Le daemon ne répond pas.** Le message donne la commande qui le démarre.
 
-![Une fenêtre demande s'il faut clore la mission docs-fix, dont le travail est fusionné. Son agent serait arrêté, sa copie retirée et sa branche gardée. Après Entrée, volee dit que c'est fait, et la mission n'est plus dans l'arbre.](../../../../../public/films/close.webp)
+![Sur la mission docs-fix, dont le travail est fusionné, le menu s'ouvre avec espace, puis a et c. Une fenêtre demande s'il faut clore la mission. Son agent serait arrêté, sa copie retirée et sa branche gardée. Après Entrée, volee dit que c'est fait, et la mission n'est plus dans l'arbre.](../../../../../public/films/close.webp)
 *La fenêtre dit ce qui s'arrête, ce qui part et ce qui reste, avant votre accord.*
 
 **Plusieurs d'un coup.** Une mission finie affiche *to close* (à clore). Sélectionnez-en une et tapez `espace`,
@@ -47,7 +47,8 @@ Ce qu'une mission close a laissé sur le disque est dans `W`, sous **left by** (
 qui clôt n'en dit rien. Une limite connue : la ligne de History peut dire `not proven to be in its base` (pas
 prouvé dans sa base) pour une copie gardée pour une autre raison. `W` donne la vraie.
 
-<!-- film: history -->
+![H ouvre History : deux missions closes, chacune sur une ligne avec son jour et sa version ou sa pull request. La sélection descend sur stock-alerts, et Entrée ouvre tout ce qui en a été gardé : son projet, sa pull request, et ce qu'elle a laissé dans Worktrees.](../../../../../public/films/history.webp)
+*Une mission close quitte l'arbre et garde une ligne ici.*
 
 ## Supprimer les copies dont vous n'avez plus besoin
 

@@ -2,26 +2,26 @@
   "answer-a-permission": {
     "width": 930,
     "height": 970,
-    "seconds": 9,
-    "volee": "volee 0.29.0 (4342519)"
+    "seconds": 8.8,
+    "volee": "volee 0.34.0 (585c64c)"
   },
   "answer-a-question": {
     "width": 930,
     "height": 970,
     "seconds": 9.2,
-    "volee": "volee 0.29.0 (4342519)"
+    "volee": "volee 0.34.0 (585c64c)"
   },
   "birds": {
     "width": 2430,
     "height": 1618,
-    "seconds": 9,
-    "volee": "volee 0.30.0 (9f98088)"
+    "seconds": 8.9,
+    "volee": "volee 0.34.0 (585c64c)"
   },
   "close": {
     "width": 930,
-    "height": 838,
-    "seconds": 10.2,
-    "volee": "volee 0.29.0 (4342519)"
+    "height": 904,
+    "seconds": 10.3,
+    "volee": "volee 0.34.0 (585c64c)"
   },
   "conflict": {
     "width": 930,
@@ -42,6 +42,13 @@
     "note": "Two real agents, on the haiku model, in the auto mode of Claude Code. The home of the trial allowed in advance: Edit, Write, Read, and the commands cd, git, grep, cat, head, tail, ls, volee, echo, printf, pwd, npm, node, wc, od, sed, sort, true, test. Without the last eleven, the auto mode refused the rebase volee asks for, two runs out of four, and the agent asked the person instead of delivering.",
     "volee": "volee 0.30.0 (9f98088)"
   },
+  "explain": {
+    "width": 930,
+    "height": 1102,
+    "seconds": 15.9,
+    "note": "The explanation of the demo is invented: no model is called. For real, the wait after Enter lasts about half a minute.",
+    "volee": "volee 0.34.0 (585c64c)"
+  },
   "first-start": {
     "width": 930,
     "height": 1102,
@@ -51,56 +58,74 @@
   "fix": {
     "width": 930,
     "height": 970,
-    "seconds": 8,
-    "volee": "volee 0.29.0 (4342519)"
+    "seconds": 8.3,
+    "volee": "volee 0.34.0 (585c64c)"
+  },
+  "history": {
+    "width": 930,
+    "height": 838,
+    "seconds": 11.3,
+    "volee": "volee 0.34.0 (585c64c)"
   },
   "journal": {
     "width": 930,
     "height": 706,
-    "seconds": 6.6,
-    "volee": "volee 0.29.0 (4342519)"
+    "seconds": 6.7,
+    "volee": "volee 0.34.0 (585c64c)"
   },
   "launch": {
     "width": 930,
     "height": 870,
-    "seconds": 11.5,
-    "volee": "volee 0.29.0 (4342519)"
+    "seconds": 11.6,
+    "volee": "volee 0.34.0 (585c64c)"
+  },
+  "launched": {
+    "width": 930,
+    "height": 970,
+    "seconds": 9.7,
+    "volee": "volee 0.34.0 (585c64c)"
+  },
+  "lead-tabs": {
+    "width": 930,
+    "height": 970,
+    "seconds": 9.6,
+    "volee": "volee 0.34.0 (585c64c)"
   },
   "look-around": {
     "width": 930,
     "height": 970,
-    "seconds": 8.9,
-    "volee": "volee 0.29.0 (4342519)"
+    "seconds": 9.8,
+    "volee": "volee 0.34.0 (585c64c)"
   },
   "merge": {
     "width": 930,
     "height": 970,
-    "seconds": 6.6,
-    "volee": "volee 0.29.0 (4342519)"
+    "seconds": 8.4,
+    "volee": "volee 0.34.0 (585c64c)"
   },
   "mission-actions": {
     "width": 930,
     "height": 904,
-    "seconds": 7.1,
-    "volee": "volee 0.29.0 (4342519)"
+    "seconds": 6.9,
+    "volee": "volee 0.34.0 (585c64c)"
   },
   "mission-start": {
     "width": 930,
     "height": 870,
-    "seconds": 10.8,
-    "volee": "volee 0.29.0 (4342519)"
+    "seconds": 10.7,
+    "volee": "volee 0.34.0 (585c64c)"
   },
-  "read": {
+  "review": {
     "width": 930,
-    "height": 970,
-    "seconds": 7.2,
-    "volee": "volee 0.29.0 (4342519)"
+    "height": 1102,
+    "seconds": 13.6,
+    "volee": "volee 0.34.0 (585c64c)"
   },
   "settings": {
     "width": 930,
     "height": 970,
-    "seconds": 8.9,
-    "volee": "volee 0.29.0 (4342519)"
+    "seconds": 9.6,
+    "volee": "volee 0.34.0 (585c64c)"
   },
   "talk": {
     "width": 930,
@@ -111,19 +136,25 @@
   "theme": {
     "width": 930,
     "height": 970,
-    "seconds": 9.8,
-    "volee": "volee 0.29.0 (4342519)"
+    "seconds": 9.9,
+    "volee": "volee 0.34.0 (585c64c)"
+  },
+  "to-review": {
+    "width": 930,
+    "height": 1234,
+    "seconds": 8.5,
+    "volee": "volee 0.34.0 (585c64c)"
   },
   "tree": {
     "width": 930,
-    "height": 738,
+    "height": 838,
     "seconds": 8.3,
-    "volee": "volee 0.29.0 (4342519)"
+    "volee": "volee 0.34.0 (585c64c)"
   },
   "worktrees": {
     "width": 930,
     "height": 970,
     "seconds": 8.5,
-    "volee": "volee 0.29.0 (4342519)"
+    "volee": "volee 0.34.0 (585c64c)"
   }
 }

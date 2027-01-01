@@ -47,7 +47,7 @@ list of your agents on the left, and more lines on each card.
 Four keys are enough for now: `M` gathers what the agents ask you, `R` the work they finished, `?` lists the keys of
 the screen you are on, `q` closes. A capital letter means `shift`: `M` is `shift` and `m`.
 
-![volee opens on invented agents, shown as a tree of cards. The selection goes to refunds-api, which asks for a permission. Messages opens on its request, then closes, and the tree is back.](../../../../public/films/look-around.webp)
+![volee opens on invented agents, shown as a tree of cards. The selection goes up to the mission refunds, then back down to refunds-api, which asks for a permission. M opens Messages on its request, Escape closes it, and the tree is back.](../../../../public/films/look-around.webp)
 *`M` opens on the agent you selected, when it wants something from you. `esc` always comes back.*
 
 **You will see** your own terminal again after `q`, and nothing has changed on your machine.
@@ -194,7 +194,8 @@ with its work on one line. **You will see:**
   volee saw nobody run the tests.
 - `f` asks for a fix, in your own words.
 
-<!-- film: to-review -->
+![To review opens with R. It lists three finished works and shows the first one, docs-fix, in three parts: what was asked, what the agent says it did, and what volee checked itself. Escape goes back to the tree.](../../../../public/films/to-review.webp)
+*One window for finished work. `DONE` is the word of the agent, `TO KNOW` is what volee checked itself.*
 
 **Is it only on your machine, like the practice one?** When you are happy with the work, press `m` on the open work, then `y`.
 

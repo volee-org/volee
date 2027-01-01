@@ -49,7 +49,7 @@ Quatre touches suffisent pour l'instant : `M` réunit ce que les agents vous dem
 fini, `?` donne les touches de l'écran où vous êtes, `q` ferme. Les majuscules se tapent avec `maj` : `M`, c'est
 `maj` et `m`.
 
-![volee s'ouvre sur des agents inventés, présentés en arbre de cartes. La sélection va sur refunds-api, qui demande une permission. Messages s'ouvre sur sa demande, puis se ferme, et l'arbre revient.](../../../../../public/films/look-around.webp)
+![volee s'ouvre sur des agents inventés, présentés en arbre de cartes. La sélection monte sur la mission refunds, puis redescend sur refunds-api, qui demande une permission. M ouvre Messages sur sa demande, Échap le ferme, et l'arbre revient.](../../../../../public/films/look-around.webp)
 *`M` s'ouvre sur l'agent sélectionné, quand il attend quelque chose de vous. `esc` ramène toujours en arrière.*
 
 **Vous retrouverez**, après `q`, votre propre terminal. Rien n'a changé sur votre machine.
@@ -208,7 +208,8 @@ Quand l'agent a fait son commit et fini son tour, la ligne du haut dit `✓ 1 to
   dire que volee n'a vu personne lancer les tests.
 - Avec `f`, vous demandez une correction, dans vos mots.
 
-<!-- film: to-review -->
+![To review s'ouvre avec R. La fenêtre montre trois travaux finis et le premier, docs-fix, en trois parties : ce qui était demandé, ce que l'agent dit avoir fait, et ce que volee a vérifié lui-même. Échap revient à l'arbre.](../../../../../public/films/to-review.webp)
+*Une seule fenêtre pour le travail fini. `DONE` est la parole de l'agent, `TO KNOW` ce que volee a vérifié lui-même.*
 
 **Votre projet n'existe que sur votre machine, comme celui d'exercice ?** Quand le résultat vous
 convient, tapez `m` sur le travail ouvert, puis `y`.

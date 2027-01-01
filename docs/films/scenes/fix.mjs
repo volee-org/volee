@@ -1,19 +1,12 @@
-// A correction is asked for from the work itself.
+// A correction is asked for from To review, on the line of the work.
 export default {
   columns: 60,
   rows: 26,
   command: ["demo"],
-  start: "refunds-api               ◉ permission",
+  start: "M Messages 2",
   before: [
-    { key: "Down" },
-    { see: "▸ │  ╰─" },
-    { key: "Down" },
-    { see: "▸ ╰─ ◆ docs-fix" },
-    { key: "o" },
-    { see: "Fix the dead links of the guide" },
-    { hold: 0.5 },
-    { key: "m" },
-    { see: "m merge  ↵ view" },
+    { key: "R" },
+    { see: "ASKED" },
     { hold: 0.8 },
   ],
   steps: [

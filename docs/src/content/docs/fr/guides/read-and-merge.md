@@ -18,7 +18,8 @@ Il y a quelque chose à fusionner quand l'agent a fait un commit et fini son tou
 ce que vous le fusionniez, l'approuviez ou disiez que vous l'avez vu, même quand la session de l'agent est
 terminée. Un résultat sans commit, comme la réponse à une question, est seulement à lire.
 
-<!-- film: to-review -->
+![To review s'ouvre avec R. La fenêtre montre trois travaux finis et le premier, docs-fix, en trois parties : ce qui était demandé, ce que l'agent dit avoir fait, et ce que volee a vérifié lui-même. Échap revient à l'arbre.](../../../../../public/films/to-review.webp)
+*Une seule fenêtre pour le travail fini. `DONE` est la parole de l'agent, `TO KNOW` ce que volee a vérifié lui-même.*
 
 ## Savoir ce qu'est ce travail
 
@@ -57,7 +58,8 @@ ce que vous voulez. La façon de la déclarer est à la fin de cette page.
 branche de l'agent change, comme un hébergeur de code montre une pull request : les fichiers à gauche, les
 changements d'un fichier à côté.
 
-<!-- film: review -->
+![Depuis To review, d ouvre la fenêtre de relecture sur docs-fix : un fichier et son changement, avec les lignes retirées et ajoutées. Tab passe au fichier suivant, espace le marque comme lu, et le haut dit 1 of 14 read. Puis d ouvre End the review, avec trois choix. Entrée prend le premier, et la fenêtre dit que le commit est approuvé.](../../../../../public/films/review.webp)
+*La relecture se finit là où elle se lit : `d`, puis un choix. Le film est trop étroit pour les deux colonnes de `u`.*
 
 - **Les fichiers viennent dans l'ordre où ils se lisent le mieux** : d'abord les tests, puis les interfaces
   et les données, le code, la documentation et la configuration. Les fichiers de verrou et les fichiers
@@ -92,7 +94,8 @@ sans vous**, sauf si vous en avez décidé autrement.
 pourquoi, où regarder d'abord, et ce qu'il ne contient pas. Quand cela aide, elle dessine les parties de
 votre projet que le changement touche, et un chemin à travers le code.
 
-<!-- film: explain -->
+![Dans la fenêtre de relecture, a ouvre l'explication. Rien n'est encore écrit : trois demandes sont proposées, chacune avec sa durée et ses tokens. Entrée demande la première. Le texte arrive : ce qui change, pourquoi, et quoi regarder d'abord. La touche l montre les parties touchées, dessinées par volee à partir de git, puis le chemin d'un remboursement, dessiné par l'IA, avec les liens retrouvés dans le code.](../../../../../public/films/explain.webp)
+*Le prix est dit avant que quoi que ce soit parte. C'est `volee demo` : son explication est inventée et arrive tout de suite. En vrai, comptez environ une demi-minute.*
 
 - **Le prix est dit avant.** Le premier écran dit que rien n'a été demandé ni dépensé. Puis il propose
   l'explication, la relecture, ou les deux en une fois, chacune avec les secondes à attendre et les tokens
@@ -135,7 +138,7 @@ L'agent ne voit pas la relecture de l'IA : si une de ses remarques vous paraît 
 L'agent reçoit votre texte dans la même conversation, même s'il était arrêté. Son travail revient dans To
 review quand il a fait un nouveau commit.
 
-![Sur un travail fini, un champ de texte s'ouvre. Une phrase demande de préciser sur quelle page est le lien. Une fois qu'elle est envoyée, volee le dit.](../../../../../public/films/fix.webp)
+![Dans To review, sur le travail fini docs-fix, f ouvre un champ de texte. Une phrase demande de préciser sur quelle page est le lien. Une fois qu'elle est envoyée, volee le dit.](../../../../../public/films/fix.webp)
 *Vous écrivez depuis le travail lui-même, sans chercher l'agent.*
 
 Si l'écran dit *not delivered* (pas remis), rien n'est parti, et votre texte est encore là : copiez-le. Vos
@@ -168,8 +171,8 @@ commit on this machine* (un commit de fusion sur cette machine).
 `m` montre où va le travail, et le commit exact. `y` fusionne. `esc` ne change rien. Depuis une ligne de To
 review, le premier `m` ouvre le travail, pour que vous le lisiez, et le suivant pose la question.
 
-![Sur un travail fini, une fenêtre demande s'il faut le fusionner dans main. Après y, elle dit que le travail est fusionné dans main.](../../../../../public/films/merge.webp)
-*`m` pose la question, et seul `y` fusionne. Ici, le projet est sur cette machine seulement.*
+![Dans To review, sur le travail fini docs-fix, m ouvre le travail, et la ligne du bas dit d'appuyer encore sur m pour fusionner. Le deuxième m ouvre une fenêtre qui demande s'il faut le fusionner dans main. Après y, elle dit que le travail est fusionné dans main.](../../../../../public/films/merge.webp)
+*Le premier `m` montre le travail, le deuxième pose la question, et seul `y` fusionne. Ici, le projet est sur cette machine seulement.*
 
 Ce qui se passe ensuite dépend de votre projet :
 

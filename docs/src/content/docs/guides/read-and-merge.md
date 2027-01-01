@@ -17,7 +17,8 @@ There is something to merge once the agent has committed and finished its turn. 
 you merge it, approve it or say that you saw it, even once the session of the agent is over. A result with no
 commit, such as an answer to your question, is there to read only.
 
-<!-- film: to-review -->
+![To review opens with R. It lists three finished works and shows the first one, docs-fix, in three parts: what was asked, what the agent says it did, and what volee checked itself. Escape goes back to the tree.](../../../../public/films/to-review.webp)
+*One window for finished work. `DONE` is the word of the agent, `TO KNOW` is what volee checked itself.*
 
 ## Know what the work is
 
@@ -54,7 +55,8 @@ declare it is at the end of this page.
 `↵` in To review, or `d` on a finished work, opens the **review window**. It shows what the branch of the
 agent changes, as a code host shows a pull request: the files on the left, the changes of one file beside them.
 
-<!-- film: review -->
+![From To review, d opens the review window on docs-fix: a file and its change, with the lines removed and added. Tab goes to the next file, space marks it read, and the top says 1 of 14 read. Then d opens End the review, with three choices. Enter takes the first, and the window says that the commit is approved.](../../../../public/films/review.webp)
+*The review is ended where it is read: `d`, then a choice. The film is too narrow for the two columns of `u`.*
 
 - **The files come in the order they are best read in**: the tests first, then the interfaces and the data,
   the code, the documentation and the configuration. Lock files and generated files are folded at the end.
@@ -87,7 +89,8 @@ unless you chose otherwise.
 first, and what is not in it. When it helps, it draws the parts of your project that the change touches, and
 one path through the code.
 
-<!-- film: explain -->
+![In the review window, a opens the explanation. Nothing is written yet: three asks are listed, each with its time and its tokens. Enter asks for the first. The text comes: what changes, why, and what to look at first. The l key shows the parts touched, drawn by volee from git, then the path of a refund, drawn by the AI, with the links found in the code.](../../../../public/films/explain.webp)
+*The price is said before anything leaves. This is `volee demo`: its explanation is invented and comes at once. For real, count about half a minute.*
 
 - **The price is said before.** The first screen says that nothing was asked and nothing spent. Then it
   offers the explanation, the review, or both in one pass, each with the seconds to wait and the tokens it
@@ -127,7 +130,7 @@ volee does not send the AI review to the agent: if you agree with a point of it,
 your text in the same conversation, even if it was stopped. Its work comes back in To review once it has
 committed again.
 
-![On a finished work, a text field opens. A sentence asks to say which page the link is on. Once it is sent, volee says so.](../../../../public/films/fix.webp)
+![In To review, on the finished work docs-fix, f opens a text field. A sentence asks to say which page the link is on. Once it is sent, volee says so.](../../../../public/films/fix.webp)
 *You write on the work itself, without looking for the agent.*
 
 If the screen says *not delivered*, nothing was sent, and your text is there to copy. Your drafts stay drafts.
@@ -157,8 +160,8 @@ refuses to merge, even if the window says *a merge commit on this machine*.
 `m` shows where the work goes and the exact commit. `y` merges. `esc` changes nothing. From a line of To
 review, the first `m` opens the work, for you to read it, and the next one asks.
 
-![On a finished work, a window asks whether to merge it into main. After y, it says that the work is merged into main.](../../../../public/films/merge.webp)
-*`m` asks, and only `y` merges. Here, the project is on this machine only.*
+![In To review, on the finished work docs-fix, m opens the work, and the bottom line says to press m again to merge. The second m opens a window that asks whether to merge it into main. After y, it says that the work is merged into main.](../../../../public/films/merge.webp)
+*The first `m` shows the work, the second asks, and only `y` merges. Here, the project is on this machine only.*
 
 What happens then depends on your project:
 

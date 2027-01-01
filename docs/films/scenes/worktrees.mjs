@@ -3,7 +3,7 @@ export default {
   columns: 60,
   rows: 26,
   command: ["demo"],
-  start: "refunds-api               ◉ permission",
+  start: "M Messages 2",
   steps: [
     { hold: 0.8 },
     { key: "W" },

@@ -93,7 +93,8 @@ mesure. `tab` passe à la suivante, `o` à la conversation de l'agent, et `esc` 
 volee dit quand une commande a écrit pour la dernière fois. Il ne dit jamais qu'une commande est bloquée : c'est à
 vous d'en juger.
 
-<!-- film: launched -->
+![Sur l'agent refunds-api, O ouvre ce qu'il a lancé : cinq choses, et d'abord une vérification du code qui a échoué. Dessous, sa commande, en échec avec le code 2, et les dernières lignes qu'elle a écrites. Tab passe à la suivante, qui tourne depuis 40 minutes. Échap revient à l'arbre.](../../../../../public/films/launched.webp)
+*Ce qui a échoué vient d'abord, puis ce qui tourne. volee dit quand une commande a écrit pour la dernière fois, pas si elle est bloquée.*
 
 ## Demander la suite
 

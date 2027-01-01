@@ -51,7 +51,7 @@ Quand deux coordinateurs sont liés à une même mission, elle reste une seule c
 premier, comme un de ses agents. Une limite connue : la vue rapprochée de ce second coordinateur montre encore
 les actions de la mission.
 
-![Dans l'arbre, une mission tient sur une ligne : une action faite, trois à venir. La vue se rapproche et donne la liste : la première est faite, avec son résultat, et l'agent en propose trois autres. Puis la vue recule.](../../../../../public/films/mission-actions.webp)
+![Dans l'arbre, la mission slow-cart tient sur une carte : une action faite, trois à venir. La touche + se rapproche et donne la liste : la première est faite, avec son résultat, et l'agent en propose trois autres. La touche - revient à la carte.](../../../../../public/films/mission-actions.webp)
 *`✓` est fait, et son résultat est à lire (_to read_). _Nothing written yet_ (rien d'écrit) : aucun fichier n'a changé. Chaque `?` n'est que proposé, et attend un choix.*
 
 ## Réorienter la mission

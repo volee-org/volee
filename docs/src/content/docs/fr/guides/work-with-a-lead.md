@@ -73,7 +73,8 @@ défile, et son cadre compte les agents hors de vue, en rouge quand l'un d'eux v
 compte le plus sous lui : qui attend, le travail fini, combien travaillent. `]` et `[` passent de l'un à l'autre,
 et un chiffre va droit à l'un d'eux. `v` donne la liste de tous les agents.
 
-<!-- film: lead-tabs -->
+![Un deuxième lead, night, vient d'être lancé. Une rangée d'onglets est au-dessus de l'arbre : lead, night, on their own. L'arbre montre night seul. La touche [ montre le premier lead avec ses missions, ] revient à night, et ] encore une fois montre les agents seuls.](../../../../../public/films/lead-tabs.webp)
+*Un lead à la fois. Chaque onglet dit qui attend sous lui.*
 
 **Un lead qui dure des jours devient lourd.** Sa conversation s'allonge, et chaque tour coûte plus cher. volee
 peut lui ouvrir [une conversation neuve](good-practice.md#un-lead-devenu-lourd), avec ses notes, si vous le

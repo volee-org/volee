@@ -27,7 +27,7 @@ It is refused too when nobody can say what would be lost. Nothing is stopped, an
   disk or the network, then close again.
 - **The daemon does not answer.** The message gives the command that starts it.
 
-![A window asks whether to close the mission docs-fix, whose work is merged. It would stop its agent, remove its copy and keep its branch. After Enter, volee says that it is done, and the mission is no longer in the tree.](../../../../public/films/close.webp)
+![On the mission docs-fix, whose work is merged, the menu opens with space, then a and c. A window asks whether to close the mission. It would stop its agent, remove its copy and keep its branch. After Enter, volee says that it is done, and the mission is no longer in the tree.](../../../../public/films/close.webp)
 *The window says what stops, what goes and what stays, before you say yes.*
 
 **Several at once.** A mission that is over says *to close*. On one of them, `space`, `a`, `z`
@@ -46,7 +46,8 @@ What a closed mission left on the disk is in `W`, under **left by** and its name
 nothing of it. A known limit: the line of History can say `not proven to be in its base` for a copy that was
 kept for another reason. `W` says the true one.
 
-<!-- film: history -->
+![H opens History: two closed missions, each on one line with its day and its version or its pull request. The selection goes down to stock-alerts, and Enter opens all that was kept of it: its project, its pull request, and what it left in Worktrees.](../../../../public/films/history.webp)
+*A closed mission leaves the tree and keeps one line here.*
 
 ## Remove the copies you no longer need
 

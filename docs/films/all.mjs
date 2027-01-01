@@ -1,9 +1,9 @@
 // Makes everything again with one program: every film, every picture of the birds, the tree of the README.
-//   node docs/films/all.mjs --volee <binary> [name…] [--dry] [--out <folder>]
+//   node docs/films/all.mjs --volee <binary> [name…] [--dry] [--out <folder>] [--sheets <folder>]
 // Each film is made alone, so that one that fails stops no other, and a film with real agents is tried
 // twice: what a model writes is not the same each time. At the end it says what failed, and exits with 1
 // when anything did. `--dry` only says what it would do. `--out` puts everything in a folder of its own, to try
-// without touching the site. See README.md in this folder.
+// without touching the site, and `--sheets` puts the sheets where you say. See README.md in this folder.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -12,13 +12,13 @@ import { parseArgs } from "node:util";
 
 const { values: options, positionals: asked } = parseArgs({
   allowPositionals: true,
-  options: { volee: { type: "string" }, dry: { type: "boolean" }, out: { type: "string" } },
+  options: { volee: { type: "string" }, dry: { type: "boolean" }, out: { type: "string" }, sheets: { type: "string" } },
 });
 if (!options.volee || !existsSync(options.volee)) throw new Error("give the program to film: --volee <binary>");
 const volee = resolve(options.volee);
 const here = fileURLToPath(new URL(".", import.meta.url)), root = resolve(here, "../..");
 const out = options.out && resolve(options.out);
-const logs = join(out ?? join(root, "target/films"), "logs"), sheets = join(out ?? join(root, "target/films"), "sheets");
+const logs = join(out ?? join(root, "target/films"), "logs"), sheets = options.sheets ? resolve(options.sheets) : join(out ?? join(root, "target/films"), "sheets");
 /** Where each kind goes when a folder was asked for; else where the site and the README take them. */
 const to = (kind) => (out ? ["--out", join(out, kind)] : []);
 

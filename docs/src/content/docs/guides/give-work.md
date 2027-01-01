@@ -88,7 +88,8 @@ last wrote, and what it writes, as it comes. `tab` goes to the next one, `o` to 
 
 volee says when a command last wrote. It never says that a command hangs: that is yours to judge.
 
-<!-- film: launched -->
+![On the agent refunds-api, O opens what it launched: five things, and first a check of the code that failed. Below are its command, failed with exit 2, and the last lines it wrote. Tab goes to the next one, which has run for 40 minutes. Escape goes back to the tree.](../../../../public/films/launched.webp)
+*What failed comes first, then what runs. volee says when a command last wrote, not whether it hangs.*
 
 ## Give the next step
 

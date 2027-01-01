@@ -48,7 +48,7 @@ its agents. On a mission that one agent does, `+` shows what it has to do: its *
 When two coordinators are linked to one mission, it stays one card: the second is under the first, as one of
 its agents. A known limit: the closer view of that second coordinator still shows the actions of the mission.
 
-![In the tree, a mission is one line: 1 done, 3 next. The view comes closer and lists its actions: the first is done, with its result, and the agent proposes three others. Then the view goes back.](../../../../public/films/mission-actions.webp)
+![In the tree, the mission slow-cart is one card: 1 done, 3 next. The + key comes closer and lists its actions: the first is done, with its result, and the agent proposes three others. The - key goes back to the card.](../../../../public/films/mission-actions.webp)
 *`✓` is done, and its result is _to read_. _Nothing written yet_: no file was changed. Each `?` is only proposed, and waits for a choice.*
 
 ## Change its course

@@ -3,14 +3,14 @@ export default {
   columns: 60,
   rows: 24,
   command: ["demo"],
-  start: "refunds-api               ◉ permission",
+  start: "M Messages 2",
   before: [
     { key: "/" },
     { hold: 0.5 },
     { write: "slow-cart" },
     { see: "« slow-cart" },
     { key: "Enter" },
-    { see: "▸ ◆ slow-cart" },
+    { see: "┏━ ▣ slow-cart" },
     { hold: 0.5 },
   ],
   steps: [
@@ -20,7 +20,7 @@ export default {
     { still: true },
     { hold: 3.4 },
     { key: "-" },
-    { see: "▸ ◆ slow-cart" },
+    { see: "┏━ ▣ slow-cart" },
     { hold: 1.2 },
   ],
 };
