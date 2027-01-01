@@ -22,7 +22,7 @@ expression: "screen(&mut app, size)"
 ║                                                                              ║
 ║                                                                              ║
 ║                                                                              ║
-║  One place to read: ↵ opens the review window, as d does. The review is      ║
-║  ended there, with d.                                                        ║
-╚═ ↵ read the change   m merge   f ask for a fix   z later   x seen   u undo ══╝
+║                                                                              ║
+║                                                                              ║
+╚═ ↵ read   m merge   f fix   z later   x seen   i write   v request   u undo ═╝
  TO REVIEW   M Messages 3  J Journal  W Worktrees  │ ? keys

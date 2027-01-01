@@ -380,6 +380,30 @@ impl App {
             return Some(fitted(self.story_keys(), width));
         }
         let mut keys = self.box_keys();
+        // Every key of a finished work stays on its line: where the words do
+        // not fit, shorter ones for the same letters.
+        let long = |keys: &[(u8, String)]| {
+            let words: usize = keys
+                .iter()
+                .map(|(_, words)| words.chars().count() + 3)
+                .sum();
+            words > usize::from(width) + 3
+        };
+        if self.drawn(Drawer::ToReview) && long(&keys) {
+            for (_, words) in &mut keys {
+                let short = match words.as_str() {
+                    "↵ read the change" => "↵ read",
+                    "f ask for a fix" => "f fix",
+                    "o its conversation" => "o talk",
+                    "v the request" => "v request",
+                    "a the explanation" => "a explain",
+                    "↑↓ next work" => "↑↓ next",
+                    "ctrl-d ctrl-u scroll" => "ctrl-d/u",
+                    _ => continue,
+                };
+                *words = short.to_owned();
+            }
+        }
         // To review has one part: `tab` does nothing there.
         if self.act.mode == Mode::None && !self.drawn(Drawer::ToReview) {
             keys.push((9, "tab between agents".to_owned()));

@@ -17,10 +17,10 @@ expression: whole
 │                     ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                     ┃
 │                     ║   FINISHED · 2 · nobody waits for an answer                 │    ^>     absent-birds · worker of birds-nests                                             ║                     ┃
 │                     ║  ▌  ^>   ✓ A stopped lead leaves the tree at last      6 h  │    AB     ✓ has finished · 6 h                                                             ║                     ┃
-│                     ║  ▌  AB   absent-birds · +32 −5 · tested on this result      │           +32 −5 · 2 files · 1 commit · tested on this result                              ║                     ┃
+│                     ║  ▌  AB   absent-birds · +32 −5 · ✓ tested on this result    │           +32 −5 · 2 files · 1 commit · ✓ tested on this result                            ║                     ┃
 │                     ║                                                             │                                                                                            ║ ━━━ ◉ permission ━┓ ┃
 │                     ║     ^>   ✓ The design to take over is written down     9 d  │ A stopped lead leaves the tree at last                                                     ║                   ┃ ┃
-│                     ║     TO   take-over · +128 −0 · changed since the test       │                                                                                            ║-25-0              ┃ ┃
+│                     ║     TO   take-over · +128 −0 · ≠ changed since the test     │                                                                                            ║-25-0              ┃ ┃
 │                     ║                                                             │ ASKED     you, 2 h ago · your words, as you wrote them                                     ║                   ┃ ┃
 │                     ║                                                             │                                                                                            ║%                  ┃ ┃
 │                     ║                                                             │   Retirer de l'arbre un lead arrêté, sans perdre ses missions.                             ║                   ┃ ┃

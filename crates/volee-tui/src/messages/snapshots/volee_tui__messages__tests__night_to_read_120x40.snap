@@ -39,6 +39,6 @@ expression: "screen(&mut app, size)"
 │ ro║                                     │                                                                        ║   ┃
 │ mo║                                     │ One place to read: ↵ opens the review window, as d does. The review    ║   ┃
 │ ct║                                     │ is ended there, with d.                                                ║   ┃
-│ wh╚═ ↵ read the change   m merge   f ask for a fix   z later   x seen   i write   v the request   u undo ════════╝   ┃
+│ wh╚═ ↵ read   m merge   f fix   z later   x seen   i write   o talk   v request   a explain   u undo   ↑↓ next ══╝   ┃
 ╰ M answer  ↵ open ────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TO REVIEW   esc back to the tree  │ M Messages 3  J Journal  W Worktrees  H History  │ ? keys

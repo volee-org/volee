@@ -11,7 +11,7 @@ expression: whole
 │   ║                                                                                          ║   ┃
 │   ║     ^>     absent-birds · worker of birds-nests                                          ║─┐ ┃
 │   ║     AB     ✓ has finished · 6 h                                                          ║ │ ┃
-│   ║            +32 −5 · 2 files · 1 commit · tested on this result                           ║ │ ┃
+│   ║            +32 −5 · 2 files · 1 commit · ✓ tested on this result                         ║ │ ┃
 │   ║                                                                                          ║─┘ ┃
 │   ║  A stopped lead leaves the tree at last                                                  ║━┓ ┃
 │   ║                                                                                          ║ ┃ ┃
@@ -27,8 +27,8 @@ expression: whole
 │ br║                                                                                          ║   ┃
 │ mi║                                                                                          ║   ┃
 │ ro║                                                                                          ║   ┃
-│ mo║  One place to read: ↵ opens the review window, as d does. The review is ended there,     ║   ┃
-│ ct║  with d.                                                                                 ║   ┃
+│ mo║                                                                                          ║   ┃
+│ ct║                                                                                          ║   ┃
 │ wh╚═ v back to the three parts   y copy   ↑↓ next work ══════════════════════════════════════╝   ┃
 ╰ M answer  ↵ open ────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TO REVIEW   esc back to the tree  │ M Messages 3  J Journal  W Worktrees  H History  │ ? keys

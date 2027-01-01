@@ -9,26 +9,26 @@ expression: shown
 │   ║  ──────────────────────────────────────────────────────────────────────────────────────  ║   ┃
 │ ▾ ║   ✓ absent-birds   ✓                                                             ↓ next  ║   ┃
 │   ║                                                                                          ║   ┃
-│   ║  absent-birds   ✓ has finished · 6 h                                                     ║─┐ ┃
-│   ║  +32 −5 · 2 files · 1 commit · tested on this result                                     ║ │ ┃
-│   ║  A stopped lead leaves the tree at last                                                  ║ │ ┃
+│   ║     ^>     absent-birds · worker of birds-nests                                          ║─┐ ┃
+│   ║     AB     ✓ has finished · 6 h                                                          ║ │ ┃
+│   ║            +32 −5 · 2 files · 1 commit · ✓ tested on this result                         ║ │ ┃
 │   ║                                                                                          ║─┘ ┃
-│   ║  ASKED     you, 2 h ago · your words, as you wrote them                                  ║━┓ ┃
-│   ║    “Retirer de l'arbre un lead arrêté, sans perdre ses missions.”                        ║ ┃ ┃
-│   ║    the first sentence of 3 lines · v the whole request, as it was written                ║ ┃ ┃
-╰─ ?║                                                                                          ║━┛ ┃
-╭─ a║  DONE      what absent-birds said in its last report · its word, not a proof             ║─╮ ┃
-│ ◉ ║    Le lead arrêté quitte l'arbre, ses missions restent.                                  ║ │ ┃
-│ Ba║    the start of what it said · o its conversation                                        ║ │ ┃
-│ mi║                                                                                          ║─╯ ┃
-│ Th║  TO KNOW   what volee checked itself                                                     ║   ┃
-│ ru║    check         tested on this result                                                   ║   ┃
-│ re║    size          +32 −5 · 2 files · 1 commit · 2 parts                                   ║   ┃
-│ br║    your reading  1 of 2 files read                                                       ║   ┃
-│ mi║    start with    crates/tree/tests/leave.rs (code)                                       ║   ┃
-│ ro║                                                                                          ║   ┃
-│ mo║  One place to read: ↵ opens the review window, as d does. The review is ended there,     ║   ┃
-│ ct║  with d.                                                                                 ║   ┃
-│ wh╚═ ↵ read the change   m merge   f ask for a fix   z later   x seen   i write ═════════════╝   ┃
+│   ║  A stopped lead leaves the tree at last                                                  ║━┓ ┃
+│   ║                                                                                          ║ ┃ ┃
+│   ║  ASKED     you, 2 h ago · your words, as you wrote them                                  ║ ┃ ┃
+╰─ ?║    “Retirer de l'arbre un lead arrêté, sans perdre ses missions.”                        ║━┛ ┃
+╭─ a║    the first sentence of 3 lines · v the whole request, as it was written                ║─╮ ┃
+│ ◉ ║                                                                                          ║ │ ┃
+│ Ba║  DONE      what absent-birds said in its last report · its word, not a proof             ║ │ ┃
+│ mi║    Le lead arrêté quitte l'arbre, ses missions restent.                                  ║─╯ ┃
+│ Th║    the start of what it said · o its conversation                                        ║   ┃
+│ ru║                                                                                          ║   ┃
+│ re║  TO KNOW   what volee checked itself                                                     ║   ┃
+│ br║    check         ✓ tested on this result   cargo test, 12 min ago                        ║   ┃
+│ mi║    size          +32 −5 · 2 files · 1 commit · 2 parts                                   ║   ┃
+│ ro║    your reading  1 of 2 files read                                                       ║   ┃
+│ mo║    start with    crates/tree/tests/leave.rs (code)                                       ║   ┃
+│ ct║                                                                                          ║   ┃
+│ wh╚═ ↵ read   m merge   f fix   z later   x seen   i write   o talk   v request   a explain ═╝   ┃
 ╰ M answer  ↵ open ────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TO REVIEW   esc back to the tree  │ M Messages 3  J Journal  W Worktrees  H History  │ ? keys

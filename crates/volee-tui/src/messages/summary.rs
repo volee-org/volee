@@ -195,7 +195,28 @@ fn know(app: &App, item: &Item, summary: &WorkSummary, width: usize, out: &mut V
     let facts = &summary.facts;
     let text = |words: String| vec![span(words, fg(theme::TEXT))];
     match super::request::proof(app, item) {
-        Some((proof, _)) => fact(out, "check", vec![proof]),
+        Some((proof, _)) => {
+            // Then what the daemon says of it: the command, when, at which
+            // commit. How to declare a check is said where a work is open.
+            let says = app
+                .agent(&item.session)
+                .and_then(|agent| agent.proof.as_ref());
+            let rest = says
+                .and_then(|proof| proof.says.split_once(':'))
+                .map(|(_, rest)| {
+                    rest.split(" (")
+                        .next()
+                        .unwrap_or_default()
+                        .trim()
+                        .to_owned()
+                })
+                .filter(|rest| !rest.is_empty());
+            let mut line = vec![proof];
+            if let Some(rest) = rest {
+                line.push(span(format!("   {}", honest(&rest)), fg(theme::DIM)));
+            }
+            fact(out, "check", line);
+        }
         None => fact(
             out,
             "check",
@@ -283,8 +304,12 @@ pub(super) fn parts(app: &App, item: &Item, width: usize) -> Option<Vec<Line>> {
 pub(super) fn state(app: &App, session: &str) -> Option<Span> {
     let review = app.agent(session)?.to_review.as_ref()?;
     let why = honest(review.why.as_deref()?);
+    // "back: <why>", as the review window says it: this is To review.
+    let back = why
+        .strip_prefix("back in To review: ")
+        .map(|why| format!("back: {why}"));
     Some(if review.waits {
-        span(format!("↺ {why}"), fg(theme::PEACH))
+        span(format!("↺ {}", back.unwrap_or(why)), fg(theme::PEACH))
     } else {
         span(format!("✓ {why}"), fg(theme::GREEN))
     })

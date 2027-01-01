@@ -201,6 +201,9 @@ fn title(words: &str) -> Line {
     Line::of(vec![span(words, bold(theme::MAUVE))])
 }
 
+/// Under that many rows, a finished work keeps them all for its three parts.
+const SMALL: u16 = 30;
+
 /// The request in `area`: as airy as it can be, else scrolled, with what `Enter`
 /// does always under it.
 fn request(app: &mut App, buffer: &mut Buffer, area: Rect, item: &Item) {
@@ -209,7 +212,12 @@ fn request(app: &mut App, buffer: &mut Buffer, area: Rect, item: &Item) {
         return;
     }
     let columns = usize::from(area.width);
-    let enter = enter(app, item, columns);
+    let mut enter = enter(app, item, columns);
+    // On a small screen the three parts of a finished work come before the
+    // sentence on where a change is read: the line of keys says it.
+    if area.height < SMALL && item.kind == Kind::ToRead && app.has_parts(&item.session) {
+        enter.clear();
+    }
     let foot = u16::try_from(enter.len()).unwrap_or(1).min(area.height - 1);
     let body = Rect {
         height: area.height - foot,
@@ -320,7 +328,17 @@ pub(super) fn proof(app: &App, item: &Item) -> Option<(Span, Span)> {
         "unknown" => ("not checked", "not checked"),
         word => (word, proof.short()),
     };
-    Some((span(word, style), span(short, style)))
+    // Its sign first, as in the review window: a colour alone says nothing.
+    let sign = match proof.key.as_str() {
+        "tested" => "✓",
+        "failed" => "✗",
+        "changed" => "≠",
+        _ => "○",
+    };
+    Some((
+        span(format!("{sign} {word}"), style),
+        span(format!("{sign} {short}"), style),
+    ))
 }
 
 /// What a work added and removed, in their colors, on the ground of Messages.

@@ -1049,6 +1049,13 @@ impl App {
             if status.waits_for_you() || status.is_to_read() {
                 return Some(format!("{name} left this list."));
             }
+            // Approved elsewhere than in the window that says so itself.
+            let approved = agent.to_review.as_ref().is_some_and(|review| !review.waits);
+            if approved && item.kind == Kind::ToRead {
+                return Some(format!(
+                    "{name} left this list: you approved it as it is now."
+                ));
+            }
             self.words(agent, status)
         } else {
             "volee lists it no more".to_owned()

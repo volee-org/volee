@@ -120,7 +120,7 @@ fn the_heading_says_that_nobody_waits_and_each_line_why_it_is_there() {
         for choice in ["Merge it", "Ask for a correction", "Keep it for later"] {
             assert!(!shown.contains(choice), "{size:?} {choice}: {shown}");
         }
-        assert!(shown.contains("↵ read the change"), "{size:?}: {shown}");
+        assert!(shown.contains("↵ read"), "{size:?}: {shown}");
         assert!(shown.contains("2 to review"), "{size:?}: {shown}");
         assert!(shown.contains("To review"), "{size:?}: {shown}");
     }
@@ -204,9 +204,25 @@ fn one_line_of_keys_says_what_can_be_done_and_the_digits_are_gone() {
         !wide.contains("choose") && !wide.contains("c context"),
         "{wide}"
     );
+    // At 100 columns every letter is still there, with shorter words, and
+    // the three parts have the rows of the sentence that the keys say.
     let narrow = screen(&mut app, (100, 30));
-    for keys in ["↵ read the change", "m merge", "f ask for a fix"] {
+    for keys in [
+        "↵ read",
+        "m merge",
+        "f fix",
+        "z later",
+        "x seen",
+        "i write",
+        "o talk",
+        "v request",
+        "a explain",
+    ] {
         assert!(narrow.contains(keys), "{keys}: {narrow}");
+    }
+    assert!(!narrow.contains("One place to read"), "{narrow}");
+    for part in ["TO KNOW", "check  ", "size  "] {
+        assert!(narrow.contains(part), "{part}: {narrow}");
     }
     // A digit and the old letter of the context choose nothing, and say so.
     for (code, words) in [
@@ -374,7 +390,7 @@ fn an_approved_work_leaves_to_review_and_comes_back_with_its_reason() {
     select(&mut app, DONE);
     let shown = screen(&mut app, (200, 60));
     assert!(
-        shown.contains("↺ back in To review: lib.rs changed since you approved"),
+        shown.contains("↺ back: lib.rs changed since you approved"),
         "{shown}"
     );
 }
@@ -395,7 +411,7 @@ fn what_an_approval_says_is_on_the_line_of_the_work() {
     let mut app = on(snapshot);
     for size in [(200, 60), (100, 30)] {
         let shown = screen(&mut app, size);
-        assert!(shown.contains("↺ back in To review"), "{size:?}: {shown}");
+        assert!(shown.contains("↺ back: "), "{size:?}: {shown}");
     }
 }
 
@@ -458,7 +474,7 @@ fn the_arrows_walk_the_finished_work_and_n_goes_back_to_what_waits() {
 fn enter_with_nothing_chosen_opens_the_change_of_the_work_to_read() {
     let mut app = on(night());
     let shown = screen(&mut app, USUAL);
-    assert!(shown.contains("↵ read the change"), "{shown}");
+    assert!(shown.contains("↵ read"), "{shown}");
     let effect = key(&mut app, KeyCode::Enter);
     assert_eq!(app.overlay, Some(Overlay::Review));
     assert!(
@@ -591,13 +607,13 @@ fn the_line_of_a_work_says_its_size_and_the_proof_of_its_check() {
         let (width, height) = size;
         insta::assert_snapshot!(format!("to_review_proof_{width}x{height}"), shown);
         if size.0 < 90 {
-            let whole = "+32 −5 · 2 files · 1 commit · tested on this result";
+            let whole = "+32 −5 · 2 files · 1 commit · ✓ tested on this result";
             assert!(shown.contains(whole), "{size:?}: {shown}");
             continue;
         }
         // The work on screen says both whole, among what volee checked.
         for whole in [
-            "check         tested on this result",
+            "check         ✓ tested on this result",
             "size          +32 −5 · 2 files · 1 commit",
         ] {
             assert!(shown.contains(whole), "{size:?} {whole}: {shown}");
@@ -679,22 +695,28 @@ fn only_what_the_daemon_says_tested_reads_as_tested() {
         let mut snapshot = night();
         let agent = snapshot.agents.iter_mut().find(|a| a.session_id == DONE);
         agent.unwrap().proof = Some(proof.clone());
+        // Each with its sign, as in the review window.
+        let sign = match key {
+            "changed" => "≠",
+            "failed" => "✗",
+            _ => "○",
+        };
         for size in SIZES {
             let mut app = on(snapshot.clone());
             let shown = screen(&mut app, size);
             assert!(!shown.contains("tested on this result"), "{key} {size:?}");
             if size.0 < 90 {
                 // Over the three parts, whole too: never cut to one word.
-                let whole = format!("+32 −5 · 2 files · 1 commit · {}", proof.word());
+                let whole = format!("+32 −5 · 2 files · 1 commit · {sign} {}", proof.word());
                 assert!(shown.contains(&whole), "{key} {size:?}: {shown}");
                 continue;
             }
             // Its own words, whole, among what volee checked itself.
-            let whole = format!("check         {}", proof.word());
+            let whole = format!("check         {sign} {}", proof.word());
             assert!(shown.contains(&whole), "{key} {size:?}: {shown}");
-            let short = format!("+32 −5 · {}", proof.short());
-            let long = format!("+32 −5 · {}", proof.word());
-            let files = format!("+32 −5 · 2 files · {}", proof.word());
+            let short = format!("+32 −5 · {sign} {}", proof.short());
+            let long = format!("+32 −5 · {sign} {}", proof.word());
+            let files = format!("+32 −5 · 2 files · {sign} {}", proof.word());
             let on_the_line = [short, long, files];
             assert!(
                 on_the_line

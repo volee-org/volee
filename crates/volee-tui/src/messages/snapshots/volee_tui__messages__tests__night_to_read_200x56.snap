@@ -49,7 +49,7 @@ expression: "screen(&mut app, size)"
 │ repo     volee      ║                                                             │                                                                                            ║                     ┃
 │ branch   actions-dae║                                                             │ One place to read: ↵ opens the review window, as d does. The review is ended there, with   ║                     ┃
 │ mission  volee-0-25-║                                                             │ d.                                                                                         ║                     ┃
-│ role     worker     ╚═ ↵ read the change   m merge   f ask for a fix   z later   x seen   i write   o its conversation   v the request   a the explanation   u undo ═══════════╝                     ┃
+│ role     worker     ╚═ ↵ read   m merge   f fix   z later   x seen   i write   o talk   v request   a explain   u undo   ↑↓ next ══════════════════════════════════════════════╝                     ┃
 │ model    Opus 5.5              │┃                                                                                                                                                                    ┃
 │ ctx      38%                   │┃                                                                                                                                                                    ┃
 │ where    a terminal            │┃                                                                                                                                                                    ┃
