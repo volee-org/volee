@@ -146,3 +146,24 @@ again alone, with `make.mjs`, once the limit is reset, and `films.json` says mea
       that means something new has its card and its row read again too.
 - [ ] **The version and its date**: a new part at the top of `project/whats-new`, in both languages. `films.json`
       says which volee each film shows.
+
+## The story film of the README
+
+`story.mjs` makes one film of one work, from its launch to its merge, for the README. It is apart from the scenes
+above: its agent is played by `story.py` (a stand-in `claude` and the hooks a real session sends, with the helpers
+of the journeys), so no model is called, and the project it works in is invented. volee is the real program, with
+a home, a daemon and a hook port of its own.
+
+```sh
+node docs/films/story.mjs film --volee <binary> --take <folder>
+node docs/films/story.mjs draw --take <folder> --out assets/readme/story --language en
+node docs/films/story.mjs draw --take <folder> --out assets/readme/story --language fr
+```
+
+`film` keeps every screen with its time (the take). `draw` makes the film from a take: the screens as volee drew
+them, and above them a band, not part of volee, that says the step, its keys and one sentence. One take gives the
+film in each language. The terminal is 120 columns wide, the least at which the review window shows its files
+beside the change. Two things differ from a real agent, and the film says that the agent is played: its
+conversation is empty, so the film leaves it at once; and its session ends when its work is finished, so volee
+hands the remark over by resuming it. The explanation of a change and the AI review are a model's words: they are
+not in this film.
