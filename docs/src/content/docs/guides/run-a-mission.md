@@ -1,0 +1,145 @@
+---
+title: Run a mission
+description: Follow one goal from its first action to its end, with one agent or several.
+---
+
+A **mission** is a goal, the agents that work on it, and the list of what
+they have to do. volee opens one each time you give work, even to a single agent.
+
+With several agents, one of them is the **coordinator**: it splits the goal between the others, the
+**workers**, and follows them. [Roles](roles.md) says when that is worth it, and when a single agent is enough.
+
+## Start a mission with a coordinator
+
+1. In volee, press `space`, `a`, `m`, one after the other.
+2. In `what`, write the goal. The coordinator makes the parts itself.
+3. In `repositories`, `space` ticks each project it touches.
+4. Read the command under **WILL RUN**, then `↵`.
+
+You choose two models here: the one of the coordinator, and, on the lines *its agents*, the one of
+the agents it starts.
+
+If you have [a lead](work-with-a-lead.md), an agent that starts the others for you, tell it the goal
+instead: it opens the mission.
+
+The coordinator is told not to write code, and volee does not check it: it keeps the terminal. It is
+also told not to go over three workers at once without your yes. Each one uses your quota.
+
+![In the window of a new mission, a goal is typed: Let people ask for a refund. The name comes by itself. A second project is ticked beside the first, and the command that will run is below. After Enter, the mission is in the tree, at work.](../../../../public/films/mission-start.webp)
+*Two projects are ticked, and **WILL RUN** shows the command. `↵` starts the mission. The demo starts nothing for real, and says so. The tree shows the new mission alone, and `tab` lists the others.*
+
+## See where it is
+
+<!-- re-read with the next release: the state of a mission: "finished" only once nobody works there, else "1 finished
+· 1 working" or "3 at work". `+` goes closer step by step, and a mission that is zoomed has what is of its coordinator
+above its agents. A mission stays one line and one card when two coordinators are linked to it: the second is under
+the first, as one of its agents. Known limit: the zoom on that other coordinator still shows the actions of the
+mission. The films that show the tree are made again. -->
+
+`+` on the mission shows what it has to do: its **actions**.
+
+| Mark | The action |
+| --- | --- |
+| `✓` | It is done, with who did it and what came of it |
+| `●` | An agent is on it |
+| `○` | It was asked for. It starts by itself when an agent is free |
+| `?` | An agent proposed it. It starts only if you, or the agent in charge, choose it |
+
+`↑` `↓` choose one, and `o` opens its whole result.
+
+![In the tree, a mission is one line: 1 done, 3 next. The view comes closer and lists its actions: the first is done, with its result, and the agent proposes three others. Then the view goes back.](../../../../public/films/mission-actions.webp)
+*`✓` is done, and its result is _to read_. _Nothing written yet_: no file was changed. Each `?` is only proposed, and waits for a choice.*
+
+## Change its course
+
+| You would like to | Do this |
+| --- | --- |
+| Add something | `a` in the mission, and say what. It waits its turn |
+| Start what an agent proposed | `s` on that action |
+| Say something to its coordinator | Select the coordinator, `w`, and write |
+| Give the mission a clearer name | Select the mission, then `space`, `a`, `n`. Its branch keeps the first name |
+
+The same can be typed:
+
+```sh
+# Its actions, each with its number:
+volee mission show refunds
+# One more:
+volee mission ask refunds \
+  "Send an e-mail once accepted"
+# Action 4 off the list, if it is not done:
+volee mission drop refunds 4
+```
+
+## One branch for each project
+
+A mission makes one branch in each project it touches, named `mission/` and the name of the
+mission. The workers bring what they do into it, piece by piece. When two of them change the same
+file, volee tells both. [Who settles the conflict](when-changes-conflict.md#between-two-workers-of-a-mission)
+
+![In the tree, the mission start-guide has two actions under way, and two agents at work. The plus key opens the mission: what was asked, then its two actions. Later, the same view says Ready to merge, shop-api into main, and both agents have finished: each action has a tick and what its agent did. The minus key goes back to the tree, where the mission says 2 done.](../../../../public/films/deliver.webp)
+*Two agents deliver into the branch of the mission, and one change is left to read. About twenty seconds are cut. Real agents, in the auto mode of Claude Code, in a trial project where a few commands were allowed in advance.*
+
+**To deliver, an agent runs two commands** that volee asks of it: `git rebase` on the branch of the mission, then
+`volee deliver`. In the auto mode of Claude Code, it happens that Claude Code refuses the first one: *Permission for
+this action was denied by the Claude Code auto mode classifier*. The agent then asks you a question, and **nothing
+is delivered until you have answered**. [Answer an agent](answer-an-agent.md)
+
+<!-- to try: what the agent does after each answer to that question. -->
+
+So you have **one change to read for each project**, whether two or six agents worked on it. It
+shows under **TO READ** when everybody has finished. [Read and merge its work](read-and-merge.md)
+
+Nothing reaches your own branch until you merge.
+
+## Prepare a version
+
+This is optional. If your project numbers its versions with git tags, such as `v1.4.0`, volee can keep what is
+found for the next one in the same place:
+
+```sh
+volee fix web \
+  "The menu does not close on a phone"
+```
+
+The first one opens the mission of the next version, `web-1.4.1`. The others add to it. You, or any
+agent that finds a problem on its way, can type it.
+
+**The release is its last action, and it never starts by itself.** `V` (`shift` and `v`) on the mission shows the
+number, which you can change, then `release`, which asks for your `y`. It is offered when nothing is
+left to do and no test failed. If volee did not see the tests pass, it says so before you confirm.
+
+**It says *tests not known*?** volee believes only a plain command that runs all the tests, such as
+`npm test`, after the last change. With `npm test | tail`, or a part of the tests, it cannot tell. Ask
+the agent to run them all again, with the plain command.
+
+The agent then pushes, tags and publishes. It is told to ask for your yes before each of these steps.
+**volee checks who started the release, not that the agent asked.** A lead may start one too, and
+if you [let it answer for you](work-with-a-lead.md#let-it-answer-questions-for-you), its yes to the agent
+counts as yours.
+
+## Close the mission
+
+`space`, `a`, `c` closes it. The window says first what stops, what goes and what stays.
+Its coordinator cannot close it, and a lead does it only when you ask.
+[Tidy up](tidy-up.md#close-a-mission)
+
+## When something does not go as planned
+
+**The coordinator says nothing.** It rests while its workers work: volee wakes it when one of them
+finishes. Open it with `↵` to read what it said last.
+
+**An action says `no result yet`.** Its agent finished its turn without a report. Its commits are there: read
+them, or write to it with `w`.
+
+**An action says `not received`.** The agent did not get it. `s` on that action sends it again.
+
+**Two agents wait for each other.** Tell the coordinator, with `w`: deciding between them is its
+work.
+
+**A worker asks whether to deliver.** Claude Code refused it a command volee asks for: [nothing is delivered until you
+answer](#one-branch-for-each-project).
+
+## Next
+
+[Read and merge its work](read-and-merge.md), once it is ready.

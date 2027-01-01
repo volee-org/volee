@@ -1,0 +1,244 @@
+<!-- La page d'accueil en français, dans le même ordre que home.en.md. Preuves dans
+     proofs.md. Les mots de l'interface restent en anglais, tels qu'à l'écran. -->
+
+# volee, la tour de contrôle de vos agents de code
+
+volee est un orchestrateur d'agents de code pour votre terminal. Il montre quel agent a besoin de
+vous, réunit ce qui attend votre réponse, et vérifie avant de fusionner ou de supprimer une copie.
+Parlez à chacun quand vous voulez.
+
+*Libre et gratuit. macOS et Linux. L'interface est en anglais.*
+
+Agent pris en charge aujourd'hui : Claude Code.
+
+Boutons : **Jouer la démo** · **Installer**
+
+## Voyez-le à l'œuvre
+
+### 1. Un agent vous attend
+
+Le rouge vous le dit : `search-spike` a une question depuis 4 minutes. Vous pouvez l'ouvrir et
+répondre là, comme pour n'importe quel agent. Les autres continuent, et votre silence n'autorise
+rien.
+
+### 2. Vous parlez à un agent
+
+Vous parlez à n'importe quel agent, quand vous voulez : `refunds-web` travaille et ne vous attend
+pas. `↵` ouvre sa conversation : vous pouvez la lire. `i` permet de lui écrire, et il s'occupe de votre
+demande. `ctrl+q` arrête d'écrire, `esc` revient à l'arbre.
+
+### 3. Vous voyez tout ce qui vous attend
+
+`M` ouvre Messages : ce que plusieurs agents attendent de vous, réuni pour que rien ne se perde.
+Vous pouvez répondre ici, ou dans la conversation. Pour `search-spike`, `1` choisit et `↵` envoie.
+Pendant cinq secondes, `u` reprend votre réponse. Ensuite, l'agent se remet au travail.
+
+### 4. Vous donnez votre avis
+
+`refunds-web`, celui à qui vous avez parlé, voudrait savoir quels mots vous préférez sur son
+bouton. Il est en jaune : il n'est pas bloqué, rien ne presse. Choisissez, ou écrivez vos propres mots. Un avis n'est
+jamais une autorisation.
+
+### 5. Vous lisez le changement
+
+`docs-fix` a fini. `o` ouvre son résultat : ce qu'il a fait et ce qu'il laisse ouvert. `d` ouvre
+le diff. Rien n'est encore dans `main`. Une erreur ? `f` demande une correction.
+
+### 6. Vous fusionnez
+
+`m` ouvre le travail entier, avec son risque : faible, car il n'a touché qu'à la documentation.
+Encore `m` montre le commit exact et où il va. `y` le fusionne, `esc` ne change rien. Si la
+branche a bougé depuis, volee refuse. La branche reste, et le journal garde la trace.
+
+## Le problème
+
+Un agent, c'est facile à suivre. Avec quatre, dans trois projets, vous passez d'un terminal
+à l'autre. L'un attend depuis dix minutes que vous répondiez à sa question. Un autre a
+fini, et vous ne savez pas ce qu'il a changé. Les deux derniers modifient peut-être le même
+fichier.
+
+Les agents écrivent vite. Ce qui manque, c'est votre attention. volee répond à trois
+questions, à tout moment :
+
+- **Qui m'attend ?** Avec son nom et depuis quand.
+- **Qu'est-ce qui est fini ?** Avec ce qui a changé et ce qui reste à faire.
+- **Qui travaille sur quoi ?** Et pour qui.
+
+## Il trouve vos projets, vous choisissez
+
+1. volee regarde quels outils sont là, et où une IA a déjà travaillé.
+2. Si vous voulez, une IA complète la liste. Elle n'a aucun outil pour modifier un fichier.
+3. Vous validez chaque projet. Rien n'est ajouté avant.
+
+[Le premier démarrage, écran par écran](start/first-start.md)
+
+## Votre façon de travailler
+
+**Lancez vos agents comme aujourd'hui, et volee montre qui a besoin de vous.** Vous pouvez en rester
+là. Le reste est là si vous le voulez, et rien n'est une étape à atteindre.
+
+- **Une seule tâche.** Vous parlez à un agent, comme aujourd'hui.
+- **Plusieurs tâches sans lien.** Chacune peut avoir son **worker**, dans sa propre copie du projet,
+  pour qu'ils ne se gênent pas.
+- **Trop de choses à suivre.** Un **lead** peut vous aider. Vous lui dites ce que vous voulez. Il
+  lance les workers et vous tient au courant. Lui-même ne code pas.
+- **Un objectif trop gros pour un seul agent**, ou sur plusieurs projets. Un **coordinateur** peut le
+  partager entre des workers et les suivre jusqu'au bout.
+
+Quel que soit votre choix, une demande d'autorisation vous arrive directement, et vous pouvez ouvrir
+n'importe quel agent pour lui parler. [Ce que vous pouvez ajouter, et ce dont vous pouvez vous
+passer](guides/your-way.md)
+
+## Une mission, une branche
+
+Quand vous confiez un travail depuis volee, il entre dans une **mission** : un résultat que vous
+voulez obtenir. Tapez `espace`, `a`, `w` et décrivez-le : volee montre la commande qu'il va lancer, puis démarre un agent sur une copie
+séparée de votre projet.
+
+Pour un travail plus grand, `espace`, `a`, `m` peut le partager entre plusieurs agents. Quel que
+soit leur nombre, une mission a **une seule branche par dépôt**. Le premier agent y travaille
+directement, les autres y livrent leur travail. Quand deux changements se
+croisent, c'est le deuxième agent à livrer qui règle le conflit, pas vous. Une fois que tous
+ont fini, vous lisez un seul changement par dépôt et vous le fusionnez une seule fois.
+
+## Une question, ou juste votre avis
+
+**Un agent bloqué**, `◉` rouge, ne peut pas continuer sans vous. Il passe avant tout le reste,
+et une question déclenche aussi un son. Répondez dans sa conversation, ou dans Messages, qui
+les réunit toutes : la première réponse compte. Votre silence ne vaut jamais accord.
+
+**Un agent qui voudrait votre avis**, `◐` jaune, continue de travailler. Il peut vous montrer
+une page, une image ou un fichier. Il passe après ceux qui sont bloqués et ne sonne que si
+vous le voulez. Là aussi, vous pouvez répondre dans sa conversation.
+
+## Avant de fusionner ou d'effacer
+
+- **Vous fusionnez ce que vous avez lu.** Si la branche a bougé depuis, volee refuse.
+- **Pas de fusion automatique**, sauf si vous l'activez, projet par projet, et jamais pour un
+  changement que vos règles classent à haut risque.
+- **Pas d'effacement forcé.** La copie du projet où travaille un agent reste tant qu'elle
+  contient du travail sans commit, ou un agent. Les fichiers que git ignore la gardent aussi,
+  sauf si vous acceptez de les perdre ou si une compilation les refait.
+- **Pas de `git push`** de la part de volee.
+
+**Les limites.** volee n'est pas un bac à sable : un agent peut faire tout ce que ses propres
+autorisations permettent, et dans un mode qui les accorde sans demander, comme `auto` dans
+Claude Code, volee ne voit passer aucune demande. Un « lead », un agent que vous mettez à la
+tête des autres, peut fusionner leur travail : il a pour consigne de ne le faire que si vous le
+demandez. [Est-ce sans danger ?](security.md) dit tout.
+
+## Réglez-le à votre goût
+
+`,` ouvre les réglages. Vous choisissez ce qui vous appelle : quels sons, une notification, un
+rappel, des heures de silence. Ce qui décide à votre place ou utilise votre quota : la
+relecture automatique, et si un lead peut répondre aux questions pour vous. Et l'apparence :
+le thème, les animations. Un changement s'applique tout de suite. `tab` passe à l'agent
+sélectionné : son modèle, son niveau d'effort, son mode d'autorisation.
+
+Vous préférez un fichier ? `config.lua` l'emporte toujours, et volee n'y touche plus une fois
+qu'il existe :
+
+```lua
+-- ~/.config/volee/config.lua
+return {
+  repos = {
+    api = { path = "~/code/api", base = "develop", merge = "squash" },
+  },
+  review = { auto = false },                 -- pas de relecture par IA sans vous
+  sound  = { quiet_hours = "22:00-08:00" },
+  lead   = { answers = false },              -- les questions vous attendent
+}
+```
+
+## Avec quoi il marche
+
+| Agent | Ce qui marche |
+| --- | --- |
+| **Claude Code** 2.1.330 ou plus récent | Tout ce qui est sur cette page. [Ce que volee fait avec lui](agents.md#claude-code) |
+
+| Terminal | Ce qui marche |
+| --- | --- |
+| **N'importe quel terminal** | Tout ce qui est sur cette page. Un agent lancé depuis volee s'ouvre dans volee. Si vous l'avez lancé vous-même dans une autre fenêtre, vous voyez son état, `w` lui écrit, et vous pouvez lui répondre depuis Messages ; pour ouvrir aussi sa conversation, [passez-le d'abord en arrière-plan](agents.md#larrière-plan) |
+| **Rex, tmux, tuios, herdr** | Vous lisez aussi les agents qui tournent dans leurs panneaux, vous leur écrivez, et `p` vous y emmène |
+| **Zellij** | Comme n'importe quel terminal : volee ne sait pas vous emmener à un panneau |
+
+| Votre projet | Ce qui marche |
+| --- | --- |
+| **Sur GitHub** | Tout ce qui est sur cette page. volee fusionne la pull request ouverte avec `gh`, la commande de GitHub |
+| **Chez un autre hébergeur de code**, comme GitLab | Tout, sauf la fusion : vous la faites là-bas. [Ce qui change](code-hosts.md) |
+| **Seulement sur votre machine** | Tout ce qui est sur cette page. La fusion se fait sur place, sans pull request |
+
+## Quand vous vous éloignez
+
+Après cinq minutes sans une touche, vos agents deviennent de petits oiseaux dans un grand
+chêne : celui qui travaille tisse son nid, celui qui vous attend devient rose vif et appelle.
+C'est juste pour le plaisir : n'importe quelle touche ramène votre écran, `b` les fait venir
+quand vous voulez, et cela se désactive. [Les oiseaux, état par état](guides/birds.md)
+
+## Installer
+
+```sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/releases/latest/download/volee-cli-installer.sh | sh
+```
+
+- **macOS**, Apple Silicon ou Intel.
+- **Linux**, x86_64 ou ARM64, avec glibc 2.35 ou plus récent (Ubuntu 22.04, Debian 12).
+- **git** 2.40 ou plus récent, et [votre agent](agents.md).
+- `gh`, connecté, pour fusionner les projets qui sont sur GitHub. Chez [un autre hébergeur de
+  code](code-hosts.md), vous fusionnez là-bas.
+
+Pas de version Windows. Pour regarder avant de relier quoi que ce soit, `volee demo` ouvre la
+vraie interface avec des agents inventés : il n'en lance aucun et ne coûte rien.
+
+**Vous reliez votre agent une seule fois.** La première fois, `volee` regarde votre machine et
+demande avant d'écrire quoi que ce soit. Si vous êtes d'accord, il ajoute ses propres lignes aux
+réglages de votre agent. Ensuite, lancez vos agents comme d'habitude : ils apparaissent dans
+volee. [Premiers pas](first-steps.md) va de là à votre première fusion.
+
+## Questions fréquentes
+
+Qui fusionne, que devient un conflit, comment volee est testé : [d'autres questions](questions.md).
+
+### Est-ce que ça envoie mon code quelque part ?
+
+volee n'a ni serveur ni compte. Mais il lance `claude`, avec votre propre compte Claude. Le
+début de la tâche de chaque agent part chez Anthropic, pour écrire la ligne qui dit à quoi sert
+l'agent. Un changement fini y part aussi quand vous demandez une relecture par IA, ou à chaque
+fois si la relecture automatique est activée : vous l'avez cochée au premier démarrage, ou vous
+avez sauté cette étape. Les deux se coupent.
+
+### Est-ce que ça coûte des tokens ?
+
+Suivre vos agents : non. Ce qui utilise votre quota Claude : cette ligne sur chaque agent (un
+appel court à un petit modèle), les relectures par IA, et l'aide d'une IA au premier démarrage
+si vous l'acceptez. De plus, tout ce qui parvient à un agent au repos le fait repartir : un
+message, le compte rendu d'un agent sous ses ordres, l'action suivante d'une mission.
+
+### Faut-il tmux, ou un autre multiplexeur ?
+
+Non. volee marche dans un terminal ordinaire. Si vous utilisez déjà Rex, tmux, tuios ou herdr,
+il retrouve vos agents dans leurs panneaux.
+
+### Que se passe-t-il si je ferme volee ?
+
+Vos agents continuent. `q` ferme l'écran, et un petit programme reste en arrière-plan pour
+suivre ce qui se passe. S'il s'arrête aussi, vos agents posent leurs questions dans leur
+propre terminal, comme si volee n'existait pas.
+
+### Puis-je tout enlever ?
+
+Oui. `volee agents remove` retire ses lignes des réglages de votre agent et laisse les vôtres.
+Il reste ensuite à supprimer le programme et deux dossiers. Vos projets, vos branches et les
+copies où les agents ont travaillé restent. [Les commandes](security.md#tout-enlever).
+
+### Dois-je changer ma façon de travailler ?
+
+Non. Lancez vos agents dans vos projets comme avant, et volee les montre. Les missions et les
+leads sont là pour le jour où vous en voudrez.
+
+### Un agent peut-il répondre à ma place ?
+
+Jamais pour une autorisation. Pour une question, seulement un lead, seulement pour les agents
+sous ses ordres, et seulement si vous l'avez permis : c'est désactivé au départ. volee vérifie
+quel programme l'appelle. Cela arrête un agent qui va trop loin, pas un programme fait pour se
+faire passer pour vous.

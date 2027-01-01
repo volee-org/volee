@@ -1,0 +1,149 @@
+---
+title: Mener une mission
+description: Suivre un objectif de la première action à la dernière, avec un agent ou plusieurs.
+---
+
+Une **mission**, c'est un objectif, les agents qui y travaillent et la liste de ce qu'ils ont à faire.
+volee en ouvre une chaque fois que vous confiez un travail, même à un seul agent.
+
+Avec plusieurs agents, l'un d'eux est le **coordinateur** : il répartit l'objectif entre les autres, les
+**workers**, et suit leur travail. [Les rôles](roles.md) dit quand cela en vaut la peine, et quand un seul agent suffit.
+
+## Lancer une mission avec un coordinateur
+
+1. Dans volee, tapez `espace`, `a`, `m`, l'un après l'autre.
+2. Dans `what` (quoi), écrivez l'objectif. Le coordinateur le découpe lui-même.
+3. Dans `repositories` (les projets), cochez chaque projet concerné avec `espace`.
+4. Lisez la commande sous **WILL RUN** (ce qui va être lancé), puis tapez `↵`.
+
+Vous choisissez ici deux modèles : celui du coordinateur et, sur les lignes *its agents* (ses agents),
+celui des agents qu'il lance.
+
+Si vous avez [un lead](work-with-a-lead.md), un agent qui lance les autres pour vous, dites-lui plutôt
+l'objectif : c'est lui qui ouvre la mission.
+
+Deux consignes du coordinateur ne sont pas vérifiées par volee : ne pas écrire de code, et ne pas dépasser
+trois workers à la fois sans votre accord. Chaque worker utilise votre quota.
+
+![Dans la fenêtre d'une nouvelle mission, un objectif est tapé : Let people ask for a refund. Le nom vient tout seul. Un deuxième projet est coché à côté du premier, et la commande qui sera lancée est écrite en dessous. Après Entrée, la mission est dans l'arbre, au travail.](../../../../../public/films/mission-start.webp)
+*Deux projets sont cochés, et **WILL RUN** montre la commande. `↵` lance la mission. La démo ne lance rien en vrai, et le dit. L'arbre montre la nouvelle mission seule, et `tab` donne la liste des autres.*
+
+## Voir où elle en est
+
+<!-- re-read with the next release: the state of a mission: "finished" only once nobody works there, else "1 finished
+· 1 working" or "3 at work". `+` goes closer step by step, and a mission that is zoomed has what is of its coordinator
+above its agents. A mission stays one line and one card when two coordinators are linked to it: the second is under
+the first, as one of its agents. Known limit: the zoom on that other coordinator still shows the actions of the
+mission. The films that show the tree are made again. -->
+
+`+` sur la mission montre ce qu'elle a à faire : ses **actions**.
+
+| Signe | L'action |
+| --- | --- |
+| `✓` | Est faite : vous voyez qui l'a faite et ce que cela a donné |
+| `●` | Est en cours : un agent y travaille |
+| `○` | A été demandée. Elle démarre d'elle-même quand un agent est libre |
+| `?` | Est proposée par un agent. Elle ne démarre que si vous, ou l'agent responsable, la choisissez |
+
+`↑` `↓` en sélectionnent une, et `o` ouvre son résultat en entier.
+
+![Dans l'arbre, une mission tient sur une ligne : une action faite, trois à venir. La vue se rapproche et donne la liste : la première est faite, avec son résultat, et l'agent en propose trois autres. Puis la vue recule.](../../../../../public/films/mission-actions.webp)
+*`✓` est fait, et son résultat est à lire (_to read_). _Nothing written yet_ (rien d'écrit) : aucun fichier n'a changé. Chaque `?` n'est que proposé, et attend un choix.*
+
+## Réorienter la mission
+
+| Pour | Faites |
+| --- | --- |
+| Ajouter quelque chose | `a` dans la mission, puis dites quoi. L'action attend son tour |
+| Lancer ce qu'un agent a proposé | `s` sur cette action |
+| Dire quelque chose au coordinateur | Sélectionnez le coordinateur, tapez `w` et écrivez |
+| Donner à la mission un nom plus clair | Sélectionnez la mission, puis `espace`, `a`, `n`. Sa branche garde le premier nom |
+
+Vous pouvez faire la même chose avec des commandes :
+
+```sh
+# Ses actions, avec leur numéro :
+volee mission show refunds
+# Une de plus :
+volee mission ask refunds \
+  "Envoie un e-mail une fois accepté"
+# Retire l'action 4, si elle n'est pas faite :
+volee mission drop refunds 4
+```
+
+## Une branche par projet
+
+Une mission crée une branche dans chaque projet qu'elle touche, nommée `mission/` suivi du nom de la
+mission. Les workers y livrent leur travail, morceau par morceau. Quand deux d'entre eux modifient le
+même fichier, volee les prévient tous les deux. [Qui règle le conflit](when-changes-conflict.md#entre-deux-workers-dune-mission)
+
+![Dans l'arbre, la mission start-guide a deux actions en cours, et deux agents au travail. La touche plus ouvre la mission : ce qui est demandé, puis ses deux actions. Plus tard, la même vue dit Ready to merge (prêt à fusionner), shop-api vers main, et les deux agents ont fini : chaque action a sa coche et ce que son agent a fait. La touche moins revient à l'arbre, où la mission dit 2 done (2 faites).](../../../../../public/films/deliver.webp)
+*Deux agents livrent dans la branche de la mission, et il reste un seul changement à lire. Une vingtaine de secondes sont coupées. Ce sont de vrais agents, dans le mode auto de Claude Code, dans un projet d'essai où quelques commandes étaient autorisées d'avance.*
+
+**Pour livrer, un agent lance deux commandes** que volee lui demande : `git rebase` sur la branche de la mission, puis
+`volee deliver`. Dans le mode auto de Claude Code, il arrive que Claude Code lui refuse la première : *Permission for
+this action was denied by the Claude Code auto mode classifier* (cette action a été refusée par le mode auto de Claude
+Code). L'agent vous pose alors une question, et **rien n'est livré tant que vous n'avez pas répondu**. [Répondre à un
+agent](answer-an-agent.md)
+
+<!-- to try: what the agent does after each answer to that question. -->
+
+Vous avez donc **un seul changement à lire par projet**, que deux agents ou six y aient travaillé. Il
+apparaît sous **TO READ** (à lire) quand tout le monde a fini. [Lire un travail et le
+fusionner](read-and-merge.md)
+
+Tant que vous n'avez pas fusionné, votre propre branche ne change pas.
+
+## Préparer une version
+
+C'est facultatif. Si votre projet numérote ses versions avec des étiquettes git, comme `v1.4.0`, volee peut réunir
+au même endroit tout ce qu'il faut corriger pour la prochaine :
+
+```sh
+volee fix web \
+  "Le menu reste ouvert sur un téléphone"
+```
+
+La première fois, cette commande ouvre la mission de la prochaine version, `web-1.4.1`. Ensuite, chaque
+`volee fix` y ajoute une action. Vous pouvez lancer cette commande, et un agent qui trouve un
+problème en chemin le peut aussi.
+
+**La publication est la dernière action, et elle ne démarre jamais d'elle-même.** `V` (`maj` et `v`) sur
+la mission montre le numéro, que vous pouvez changer, puis `release` (publier), qui demande votre `y`. Ce
+choix est proposé quand il ne reste rien à faire et qu'aucun test n'a échoué. Si volee n'a pas vu les
+tests réussir, il vous le dit avant que vous confirmiez.
+
+**L'écran affiche *tests not known* (résultat des tests inconnu) ?** volee ne se fie qu'à une commande simple
+qui lance tous les tests, comme `npm test`, après le dernier changement. Avec `npm test | tail`, ou une partie
+des tests seulement, il ne peut pas savoir. Demandez à l'agent de tous les relancer, avec la commande simple.
+
+L'agent pousse ensuite les commits, pose l'étiquette et publie. Sa consigne est de demander votre accord
+avant chacune de ces opérations. **volee vérifie qui a lancé la publication, mais pas que l'agent vous a demandé votre accord.** Un
+lead peut aussi en lancer une, et si vous [le laissez répondre pour
+vous](work-with-a-lead.md#le-laisser-répondre-aux-questions-pour-vous), son oui à l'agent vaut le vôtre.
+
+## Clore la mission
+
+`espace`, `a`, `c` la clôt. La fenêtre dit d'abord ce qui sera arrêté, supprimé ou gardé.
+Le coordinateur ne peut pas clore sa mission, et un lead ne doit le faire que si vous le demandez.
+[Ranger](tidy-up.md#clore-une-mission)
+
+## Quand tout ne se passe pas comme prévu
+
+**Le coordinateur ne dit rien.** Il est au repos pendant que ses workers travaillent : volee le réveille
+quand l'un d'eux a fini. Ouvrez-le avec `↵` pour lire ce qu'il a dit en dernier.
+
+**Une action dit `no result yet`** (pas encore de résultat). Son agent a fini son tour sans compte rendu. Ses
+commits sont là : lisez-les, ou écrivez à l'agent avec `w`.
+
+**Une action dit `not received`** (pas reçue). Elle n'est pas arrivée jusqu'à l'agent. `s` sur cette action la
+renvoie.
+
+**Deux agents s'attendent l'un l'autre.** Dites-le au coordinateur, avec `w` : c'est à lui de trancher.
+
+**Un worker demande s'il doit livrer.** Claude Code lui a refusé une commande que volee demande : [rien n'est livré tant
+que vous n'avez pas répondu](#une-branche-par-projet).
+
+## Ensuite
+
+[Lire un travail et le fusionner](read-and-merge.md), une fois qu'il est prêt.

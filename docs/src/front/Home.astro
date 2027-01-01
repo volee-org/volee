@@ -1,0 +1,80 @@
+---
+// The home page, in one language. Every word comes from texts/: see text.mjs.
+import '../styles/tokens.css';
+import './css/frame.css';
+import './css/opening.css';
+import './css/demo.css';
+import './css/sections.css';
+import '../styles/pictures.css';
+import Card from '../components/Card.astro';
+import ThemeScript from '../components/ThemeScript.astro';
+import { inLang } from '../components/lang.mjs';
+import { BASE } from '../../site/pages.mjs';
+import { textIn } from './text.mjs';
+import Ask from './parts/Ask.astro';
+import Away from './parts/Away.astro';
+import Demo from './parts/Demo.astro';
+import Foot from './parts/Foot.astro';
+import Guard from './parts/Guard.astro';
+import Install from './parts/Install.astro';
+import Missions from './parts/Missions.astro';
+import Opening from './parts/Opening.astro';
+import Top from './parts/Top.astro';
+import Problem from './parts/Problem.astro';
+import Questions from './parts/Questions.astro';
+import Roles from './parts/Roles.astro';
+import Start from './parts/Start.astro';
+import Settings from './parts/Settings.astro';
+import Works from './parts/Works.astro';
+
+const { lang } = Astro.props, t = textIn(lang), home = lang === 'fr' ? `${BASE}fr/` : BASE;
+const plain = (html) => html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, '\u00a0').replace(/&amp;/g, '&');
+const title = plain(t('h1')), about = plain(t('about')), at = (path) => new URL(path, Astro.site).href;
+---
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <title>{title}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={about} />
+    <link rel="canonical" href={at(home)} />
+    <link rel="alternate" hreflang="en" href={at(inLang(Astro.url, 'en'))} />
+    <link rel="alternate" hreflang="fr" href={at(inLang(Astro.url, 'fr'))} />
+    <link rel="alternate" hreflang="x-default" href={at(inLang(Astro.url, 'en'))} />
+    <link rel="preload" href={`${BASE}fonts/pixelify-sans.woff2`} as="font" type="font/woff2" crossorigin />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={about} />
+    <meta property="og:url" content={at(home)} />
+    <meta property="og:site_name" content="volee" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href={`${BASE}favicon.svg`} type="image/svg+xml" />
+    <Card />
+    <ThemeScript />
+    <script is:inline>document.documentElement.dataset.demo = matchMedia('(min-width: 1000px) and (min-height: 560px)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'scroll' : 'still';</script>
+  </head>
+  <body>
+    <a class="skip" href="#main" set:html={t('skip')} />
+    <Top t={t} home={home} />
+    <main id="main">
+      <Opening t={t} />
+      <Demo t={t} />
+      <canvas id="post" aria-hidden="true" hidden></canvas>
+      <Problem t={t} />
+      <Start t={t} />
+      <Roles t={t} lang={lang} />
+      <Missions t={t} />
+      <Ask t={t} />
+      <Guard t={t} />
+      <Settings t={t} />
+      <Works t={t} />
+      <Away t={t} />
+      <Install t={t} />
+      <Questions t={t} />
+    </main>
+    <Foot t={t} home={home} />
+    <p class="sr" id="voice" role="status"></p>
+    <script>import './scripts/page.js';</script>
+  </body>
+</html>

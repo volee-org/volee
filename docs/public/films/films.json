@@ -1,0 +1,129 @@
+{
+  "answer-a-permission": {
+    "width": 930,
+    "height": 970,
+    "seconds": 9,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "answer-a-question": {
+    "width": 930,
+    "height": 970,
+    "seconds": 9.2,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "birds": {
+    "width": 2430,
+    "height": 1618,
+    "seconds": 9,
+    "volee": "volee 0.30.0 (9f98088)"
+  },
+  "close": {
+    "width": 930,
+    "height": 838,
+    "seconds": 10.2,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "conflict": {
+    "width": 930,
+    "height": 1102,
+    "seconds": 14.9,
+    "volee": "volee 0.30.0 (9f98088)"
+  },
+  "conflict-solved": {
+    "width": 930,
+    "height": 1102,
+    "seconds": 5.4,
+    "volee": "volee 0.30.0 (9f98088)"
+  },
+  "deliver": {
+    "width": 930,
+    "height": 1102,
+    "seconds": 9.6,
+    "note": "Two real agents, on the haiku model, in the auto mode of Claude Code. The home of the trial allowed in advance: Edit, Write, Read, and the commands cd, git, grep, cat, head, tail, ls, volee, echo, printf, pwd, npm, node, wc, od, sed, sort, true, test. Without the last eleven, the auto mode refused the rebase volee asks for, two runs out of four, and the agent asked the person instead of delivering.",
+    "volee": "volee 0.30.0 (9f98088)"
+  },
+  "first-start": {
+    "width": 930,
+    "height": 1102,
+    "seconds": 9.2,
+    "volee": "volee 0.30.0 (9f98088)"
+  },
+  "fix": {
+    "width": 930,
+    "height": 970,
+    "seconds": 8,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "journal": {
+    "width": 930,
+    "height": 706,
+    "seconds": 6.6,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "launch": {
+    "width": 930,
+    "height": 870,
+    "seconds": 11.5,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "look-around": {
+    "width": 930,
+    "height": 970,
+    "seconds": 8.9,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "merge": {
+    "width": 930,
+    "height": 970,
+    "seconds": 6.6,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "mission-actions": {
+    "width": 930,
+    "height": 904,
+    "seconds": 7.1,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "mission-start": {
+    "width": 930,
+    "height": 870,
+    "seconds": 10.8,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "read": {
+    "width": 930,
+    "height": 970,
+    "seconds": 7.2,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "settings": {
+    "width": 930,
+    "height": 970,
+    "seconds": 8.9,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "talk": {
+    "width": 930,
+    "height": 1102,
+    "seconds": 11.8,
+    "volee": "volee 0.30.0 (9f98088)"
+  },
+  "theme": {
+    "width": 930,
+    "height": 970,
+    "seconds": 9.8,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "tree": {
+    "width": 930,
+    "height": 738,
+    "seconds": 8.3,
+    "volee": "volee 0.29.0 (4342519)"
+  },
+  "worktrees": {
+    "width": 930,
+    "height": 970,
+    "seconds": 8.5,
+    "volee": "volee 0.29.0 (4342519)"
+  }
+}

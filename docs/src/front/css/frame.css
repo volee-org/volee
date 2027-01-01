@@ -1,0 +1,19 @@
+/* The ground of the home page, its top bar, and what every part of it shares. */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 1rem; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 400 .9375rem/1.55 var(--body); overflow-wrap: break-word; }
+h1, h2, h3, h4, p, ul, ol, pre, figure, table, dl, dd { margin: 0; } ul, ol { padding: 0; list-style: none; }
+h1, h2 { font-family: var(--head); font-variant-ligatures: none; font-weight: 500; line-height: 1.1; text-wrap: balance; } h3 { font-size: 1rem; font-weight: 650; line-height: 1.35; }
+b, strong { font-weight: 650; } code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; }
+:not(pre) > code { font-size: .88em; padding: .05em .3em; background: var(--chip); -webkit-box-decoration-break: clone; box-decoration-break: clone; } kbd { display: inline-block; min-width: 1.5em; padding: 0 .35em; text-align: center; font-size: .82em; font-weight: 700; line-height: 1.6; background: var(--main); color: var(--on-main); }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .2em; } a:hover { text-decoration-thickness: 2px; }
+button { font: inherit; color: inherit; cursor: pointer; } canvas { display: block; image-rendering: pixelated; } [hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--main); outline-offset: 2px; }
+.nb { white-space: nowrap; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: 1rem; top: -4rem; z-index: 9; padding: .5rem 1rem; background: var(--main); color: var(--on-main); } .skip:focus { top: .5rem; }
+
+/* ---- the top bar ---- */
+.top { display: flex; align-items: center; gap: .25rem; height: 2.875rem; padding: 0 1.5rem; } .top .logo { display: block; margin-right: 1.25rem; } .top .logo svg { display: block; height: 22px; }
+.top nav { display: flex; margin-right: auto; } .top nav a { padding: .5rem .625rem; white-space: nowrap; text-decoration: none; font-weight: 550; color: var(--soft); } .top nav a:hover, .top nav [aria-current] { color: var(--ink); text-decoration: underline; }
+.pause[aria-pressed="false"] .is-off, .pause[aria-pressed="true"] .is-on { display: none; }

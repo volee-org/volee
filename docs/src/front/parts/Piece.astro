@@ -1,0 +1,5 @@
+---
+// A piece of the screen of volee. scripts/pieces.js draws it, at most `most` letters wide.
+const { show, most } = Astro.props;
+---
+<div class="piece" data-piece={show} data-most={most} lang="en"></div>

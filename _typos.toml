@@ -2,10 +2,6 @@
 [files]
 extend-exclude = [
     "target/",
-    "docs/book/",
-    "docs/theme/",
-    "docs/mermaid.min.js",
-    "docs/mermaid-init.js",
     "*.gif",
     "*.svg",
     "crates/*/tests/fixtures/",
@@ -15,6 +11,18 @@ extend-exclude = [
     "crates/volee-daemon/src/waits/words/",
     # French sentences, written inside the explanation of a change.
     "crates/volee-proto/src/said.rs",
+    "docs/package-lock.json",
+    # French pages of the site.
+    "docs/src/content/docs/fr/",
+    "docs/src/content/i18n/fr.json",
+    "docs/src/pages/fr/",
+    "docs/site/pages.mjs",
+    # Fingerprints of the English pages.
+    "docs/scripts/check-twins.json",
+    "docs/src/front/texts/*.fr.*",
+    "docs/src/front/demo/guide.fr.js",
+    "docs/src/pictures/",
+    "docs/src/pages/404.astro",
     # Terminal captures: color codes split the words.
     "*.ansi",
 ]

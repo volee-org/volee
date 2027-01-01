@@ -1,0 +1,7 @@
+---
+const { t } = Astro.props;
+---
+<section class="wrap" id="works">
+  <h2 set:html={t('works.h')} />
+  <div class="tables"><div set:html={t('works.b1')} /><div set:html={t('works.b2')} /><div class="across" set:html={t('works.b3')} /></div>
+</section>

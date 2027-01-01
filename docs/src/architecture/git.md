@@ -36,7 +36,7 @@ repositories, also under a deliberately hostile git configuration.
 ## The base branch
 
 Which branch that is follows one rule for the whole of volee
-([the rule](../guide/configuration.md#the-base-branch),
+([the rule](../content/docs/reference/settings.md#the-base-branch),
 [ADR 0018](../adr/0018-base-of-a-branch.md)).
 
 Delivery evidence compares an agent's branch with its base branch (`main`,
@@ -131,7 +131,8 @@ A merge is the one place volee changes a repository
 ([ADR 0013](../adr/0013-merge-and-fix-requests.md)).
 A repository whose `origin` is on a forge gets its pull request merged through
 `gh` (a draft is marked ready; the method is the repository's `merge` setting,
-else the first one the forge allows). Any other repository gets a merge commit of
+else the first one the forge allows). On a host `gh` does not work with, the merge is refused
+([code hosts](../content/docs/reference/code-hosts.md)). Any other repository gets a merge commit of
 the branch into its base in the main checkout, which must have the base checked
 out and be clean. Nothing is forced and no branch is deleted. A local merge is
 verified (the tip is part of the base), a forge merge is verified by asking the
@@ -148,10 +149,12 @@ never the proof of a removal: the worktree is read again first.
 ## Removing a worktree
 
 Removing a worktree is asked for in the
-[Worktrees view](../guide/interface.md), and volee never forces it. It refuses to remove the main checkout, a locked
+[Worktrees view](../content/docs/reference/keys.md#worktrees), and volee never forces it. It refuses to remove the main checkout, a locked
 worktree, a worktree with uncommitted changes or untracked files, and a detached
 `HEAD` that no local branch contains, since those commits could be lost with the
 worktree: what `origin` had at the last fetch may be gone from there. The daemon refuses too when a program
 runs in it, or when it cannot tell. Ignored files are deleted with it, so
 one that holds some a build does not make again
-([ADR 0028](../adr/0028-closing-a-mission-tidies.md#what-a-build-makes-again)) is kept too. The branch is always kept.
+([ADR 0028](../adr/0028-closing-a-mission-tidies.md#what-a-build-makes-again)) is kept too. The branch is always kept here. Closing a mission also deletes the local branch
+volee made for a worker, once its work is proven in the base, and the Journal keeps the command that
+brings it back ([ADR 0035](../adr/0035-closing-deletes-proven-branches.md)).

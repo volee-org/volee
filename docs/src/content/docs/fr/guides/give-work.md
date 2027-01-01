@@ -1,0 +1,141 @@
+---
+title: Confier un travail à un agent
+description: Lancer un agent depuis volee, lui parler quand vous voulez et lui demander la suite.
+---
+
+## Lancer un agent
+
+1. Dans volee, tapez `espace`, `a`, `w`, l'un après l'autre.
+2. Dites ce que vous voulez, avec vos mots. `repository` est le projet où il travaille.
+3. Lisez la commande sous **WILL RUN** (ce qui va être lancé). `ctrl+o` la montre en entier.
+4. Lancez l'agent avec `↵`. Sa conversation s'ouvre dans volee.
+
+volee appelle cela une **mission** : un objectif, et l'agent qui y travaille. `tab`
+et les flèches changent le reste : son nom, son modèle, son niveau d'effort (le temps qu'il passe à
+réfléchir).
+
+<!-- re-read with the next release: a first agent in a project that Claude Code does not trust. -->
+
+La première fois dans un projet, votre agent peut demander si vous faites confiance au dossier.
+Répondez-lui dans sa conversation. S'il ne démarre pas et que la raison est *Workspace not trusted* (dossier non approuvé),
+tapez `claude` une fois dans ce projet, choisissez *Yes, I trust this folder* (oui, je fais confiance à ce dossier), puis relancez.
+
+**Vous n'êtes pas obligé de lancer vos agents ainsi.** Celui que vous ouvrez vous-même dans un terminal
+apparaît aussi dans volee. Une mission apporte en plus une copie séparée, une branche et une liste
+d'actions.
+
+![Le menu s'ouvre avec espace, puis a et w. Dans la fenêtre d'une nouvelle mission, une phrase est tapée : Show the empty state. Le nom show-empty-state vient tout seul. Après Entrée, un nouvel agent est dans l'arbre.](../../../../../public/films/launch.webp)
+*volee tire le nom de vos mots. La démo ne lance rien, et le dit : en vrai, la conversation de l'agent s'ouvre. L'arbre ne montre que son groupe, et `tab` donne la liste complète.*
+
+## Écrire une bonne demande
+
+L'agent voit votre projet, mais pas ce que vous avez en tête. Trois choses l'aident :
+
+- **Ce que vous voulez voir à la fin**, pas seulement ce qu'il faut changer : « le total ne compte plus
+  les lignes remboursées, et un test le montre ».
+- **Ce à quoi il ne doit pas toucher.**
+- **« Fais un commit de ton travail »**, si les consignes de votre projet disent aux agents de ne pas en
+  faire. Pour volee, un travail n'est fini qu'une fois dans un commit.
+
+## Savoir où il travaille
+
+L'agent travaille dans une copie séparée de votre projet, sur sa propre branche : `mission/`, suivi du nom
+de la mission. Vos fichiers ne bougent pas, et vous pouvez continuer à travailler.
+
+La copie part de ce qui est **dans un commit** sur votre branche de base, ou de la version en ligne de
+cette branche si elle a des commits que la vôtre n'a pas. Le reste n'y arrive pas tout seul :
+
+- **Vos changements sans commit.** Si l'agent en a besoin, faites d'abord un commit.
+- **Les paquets du projet.** `W` (`maj` et `w`) liste les copies. Là, `p` permet à volee d'installer les
+  paquets dans chaque nouvelle copie. Il montre les commandes exactes et ne les lance qu'avec votre
+  accord.
+- **Les fichiers que git ignore**, comme `.env.local`. La même fenêtre les propose, un par un. **Il y a une
+  exception : ceux que votre projet liste dans un fichier nommé `.worktreeinclude` sont copiés sans que volee
+  vous le demande.** [Ce qu'un agent peut alors lire](../start/security.md#ce-quil-lit-et-ce-quil-écrit).
+
+## Lui parler quand vous voulez
+
+**Vous n'avez pas à attendre qu'il vous demande quelque chose.** `↵` ouvre sa conversation, et rien de
+ce que vous tapez ne lui parvient. Tapez `i` pour lui écrire et `ctrl+q` pour cesser d'écrire. Un second
+`ctrl+q` ferme la conversation.
+
+![Dans l'arbre, l'agent install-guide a fini. Entrée ouvre sa conversation, en lecture : son changement du README et son compte rendu. La touche i fait passer la ligne du bas de NORMAL à INSERT, et la phrase Which file did you change? (quel fichier as-tu changé ?) est tapée, puis envoyée avec Entrée. L'agent répond : seulement README.md, à la ligne 7. Ctrl+q une fois ramène à NORMAL, une fois de plus à l'arbre.](../../../../../public/films/talk.webp)
+*L'agent avait fini : une question suffit à le remettre au travail. À la fin, le `push it` gris sur son invite est une suggestion de Claude Code : personne ne l'a tapé. L'attente de la réponse, deux secondes, est coupée. C'est un vrai agent, dans un projet d'essai.*
+
+`w` écrit à l'agent sélectionné sans l'ouvrir. Voici ce que devient votre message :
+
+| L'agent | Votre message |
+| --- | --- |
+| Travaille | Il le lit dès qu'il a fini ce qu'il est en train de faire. Rien n'est interrompu |
+| Est au repos | Il se remet au travail |
+| Attend votre réponse | Votre message attend que vous ayez répondu : [répondez d'abord](answer-an-agent.md) |
+| Est arrêté | volee le relance, dans la même conversation |
+
+Un `✉` reste à côté de son nom jusqu'à ce que le message soit arrivé. Si vous fermez la fenêtre avant
+d'envoyer, votre texte est gardé.
+
+## Demander la suite
+
+<!-- re-read with the next release: `+` goes closer step by step: from the overview to the cards, then into the agent,
+where volee shows what has finished, how and when, then its last actions. To check: "`+` on its card shows its
+actions". -->
+
+Ce que vous demandez à un agent est une **action** : une ligne dans la liste de sa mission. Quand elle est
+faite, la ligne du haut dit `1 to read` (1 à lire), même s'il n'y a rien à fusionner, par exemple quand
+vous aviez posé une question. `o` ouvre le résultat et ce qui pourrait venir ensuite.
+
+- Choisissez avec son chiffre une action que l'agent propose, et lancez-la avec `↵`. **Rien de ce qu'il
+  propose ne démarre tout seul** : c'est vous qui choisissez, ou l'agent qui le dirige.
+- Demandez autre chose avec `a`. Pendant que l'agent travaille, `+` sur sa carte montre ses actions, et
+  `a` en ajoute une : elle démarre d'elle-même quand l'agent est libre.
+
+C'est le même agent qui continue : il se souvient donc de ce qu'il a fait.
+
+<!-- PICTURE: a result with its next steps. Recorded screen: missions__tests__result_100x30. -->
+
+## Changer son modèle, ou ce qu'il peut faire
+
+Sélectionnez l'agent, puis tapez `,` et `tab` : vous pouvez changer son modèle, son niveau d'effort et son
+mode d'autorisation. volee attend que l'agent soit au repos, l'arrête, puis le relance dans la même
+conversation. La fenêtre dit d'abord ce que vous perdriez : du texte tapé et pas envoyé, un serveur que
+l'agent a laissé tourner et qui serait arrêté.
+
+Claude Code peut ensuite montrer l'agent deux fois dans `claude agents` : la session en cours et l'ancienne, arrêtée.
+**Ne supprimez pas l'ancienne** : les deux partagent un même dossier, qui pourrait partir avec elle.
+
+## Quand le travail est trop gros pour un seul agent
+
+`espace`, `a`, `m` lance un **coordinateur** : un agent qui répartit l'objectif entre plusieurs autres,
+dans un ou plusieurs projets. Vous n'avez toujours qu'une seule branche à lire et à fusionner par projet.
+[Mener une mission](run-a-mission.md)
+
+Pour confier plusieurs tâches sans rapport depuis une seule conversation, [travaillez avec un
+lead](work-with-a-lead.md). Vous hésitez ? [Les rôles](roles.md).
+
+**Chaque agent utilise votre quota.** On demande à ceux qui distribuent le travail de ne pas dépasser
+trois agents à la fois sans votre accord, mais volee ne le vérifie pas.
+
+<details><summary>volee refuse de le lancer</summary>
+
+La raison est écrite en rouge. Le plus souvent, le nom est déjà pris, par un agent, une mission ou une
+branche : `tab` prend le nom libre qu'il propose, `↵` lance. Un nom ne sert jamais deux fois, pour que
+deux agents ne travaillent jamais dans la même copie.
+
+</details>
+
+<details><summary>Depuis un script, ou un terminal</summary>
+
+```sh
+volee launch worker shop-api cart-total \
+  "Ne compte plus les lignes remboursées"
+volee tell cart-total "Garde l'ancien arrondi"
+```
+
+[Toutes les commandes](../reference/commands.md).
+
+</details>
+
+## Ensuite
+
+Il vous demande quelque chose ? [Répondre à un agent](answer-an-agent.md). Il a fini ?
+[Lire un travail et le fusionner](read-and-merge.md).

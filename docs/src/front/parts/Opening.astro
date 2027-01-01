@@ -1,0 +1,18 @@
+---
+import Command from './Command.astro';
+const { t } = Astro.props;
+---
+<div class="open">
+  <div class="pitch">
+    <h1 set:html={t('h1')} />
+    <p class="sub" set:html={t('sub')} />
+    <Command t={t} id="cmd" />
+    <p class="today" set:html={t('today')} />
+    <div class="doors"><a class="play" id="play" href="#demo" set:html={t('play')} /><a href="#install" set:html={t('toinstall')} /></div>
+    <p class="free" set:html={t('free')} />
+  </div>
+  <div class="oak">
+    <canvas id="oak" role="img" aria-label={t('oakalt')}></canvas>
+    <div id="ask-bird" hidden><span class="sr" set:html={t('birdsr')} /><span aria-hidden="true"><b set:html={t('bird')} /><i set:html={t('birdname')} /></span></div>
+  </div>
+</div>

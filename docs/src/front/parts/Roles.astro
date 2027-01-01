@@ -1,0 +1,13 @@
+---
+// Four situations, each with its drawing and its sentence.
+import { panels } from '../../pictures/roles.mjs';
+const { t, lang } = Astro.props;
+---
+<section class="wrap" id="roles">
+  <h2 set:html={t('roles.h')} />
+  <p set:html={t('roles.b1')} />
+  <ul class="roles-four">
+    {panels(lang).map((drawing, i) => <li><Fragment set:html={drawing} /><p set:html={t(`roles.b2.${i + 1}`)} /></li>)}
+  </ul>
+  <p set:html={t('roles.b3')} />
+</section>

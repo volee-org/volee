@@ -237,15 +237,15 @@ dist plan                       # optional: must announce vX.Y.Z
 internal crate in `[workspace.dependencies]` and `Cargo.lock`.
 Then point the install instructions at the new version: the "latest release"
 sentence and the `cargo install --tag` line of `README.md` and
-`docs/src/guide/installation.md`. `git diff --stat` must list `Cargo.toml`,
+`docs/src/content/docs/start/installation.md`. `git diff --stat` must list `Cargo.toml`,
 `Cargo.lock`, `CHANGELOG.md`, `README.md` and
-`docs/src/guide/installation.md`, and nothing else. (Since 0.20.0 both pages
+`docs/src/content/docs/start/installation.md`, and nothing else. (Since 0.20.0 both pages
 use `releases/latest` and name no version: there is nothing to change there.)
 
 If the release changes the database (`crates/volee-store/src/migrations.rs`),
 an older volee refuses it afterwards. Say so in the changelog, and copy your own
 state before you install
-([going back](docs/src/guide/installation.md#going-back-to-an-older-version)).
+([going back](docs/src/content/docs/reference/update.md#going-back-to-an-older-version)).
 
 Read the new section of `CHANGELOG.md`. Each entry is the title of a pull
 request merged since the last release (pull requests are squash-merged, so the
@@ -386,7 +386,7 @@ reviews, and another one can start beside it. In this order:
    `ps -p <pid>` shows nothing. Not `kill -9`: it may be merging.
    `pgrep -fl 'volee[^ ]* daemon run'` must show no other one of yours.
 4. Copy the state and the configuration
-   ([going back](docs/src/guide/installation.md#going-back-to-an-older-version)),
+   ([going back](docs/src/content/docs/reference/update.md#going-back-to-an-older-version)),
    and only now write in `config.lua` the keys the old version does not know.
 5. Install (the command above), then `volee --version`, `volee daemon start` and
    `volee daemon status`: the new version, no `config   not used`, and as many
@@ -404,7 +404,7 @@ program.
 A daemon started at login (`volee daemon install`) only starts at login, so it
 does not come in between.
 
-Finally, check that the [installation guide](docs/src/guide/installation.md)
+Finally, check that the [installation guide](docs/src/content/docs/start/installation.md)
 and the README still describe what was released.
 
 ## When something goes wrong

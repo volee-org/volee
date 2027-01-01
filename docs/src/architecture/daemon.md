@@ -25,7 +25,7 @@ then writes in the Journal what it cuts.
 ## Agents
 
 The daemon lists Claude Code's sessions with `claude agents --json` every
-[`agents.poll_interval`](../guide/configuration.md#agents) seconds, and again
+[`agents.poll_interval`](../content/docs/reference/settings.md#agents) seconds, and again
 shortly after a hook event. git is read after each listing, on its own: a
 state shows as soon as it is listed, and what acts on the work waits for git.
 Each session is joined to two other sources
@@ -53,7 +53,7 @@ A directory git cannot read gives an agent without git facts.
 
 ### Finished work
 
-The `finished` [rule](../reference/rules.md) decides. The built-in one says an
+The `finished` [rule](../content/docs/reference/rules.md) decides. The built-in one says an
 agent has finished work when it is not busy, its newest sign of life is a stop
 that came after its last activity, and its branch has at least one commit the
 base does not have, even as a patch, and is not merged.
@@ -92,11 +92,11 @@ An agent that waits for the person in its words has `waits_for_person` in the sn
 what it declared with `waits.declare`, or what the daemon reads in the last message of
 its turn (`waits/words.rs`, a pure function).
 
-Questions asked with [`ask_human`](../reference/mcp.md) are stored and wait
+Questions asked with [`ask_human`](../content/docs/reference/mcp.md) are stored and wait
 without a limit. When no interface is open, or none has the focus (`ui.focus`), the
 daemon sends a system notification for each new request and each new wait. Whether or not one is open, it plays a
 sound for a new question ([ADR 0032](../adr/0032-sound-when-an-agent-needs-you.md),
-[`sound`](../guide/configuration.md#sound)).
+[`sound`](../content/docs/reference/settings.md#sound)).
 
 ## Rules
 
@@ -116,7 +116,7 @@ on.
 
 ## Review
 
-When finished work appears, the daemon asks Claude Code's `/code-review` for an
+When finished work appears, unless the automatic review is off (`review.auto`), the daemon asks Claude Code's `/code-review` for an
 opinion on the branch: read-only, in the agent's worktree, with no hooks, in a
 session the agents view ignores. Findings are stored per branch tip. They never
 gate anything ([ADR 0011](../adr/0011-pre-review.md)).
@@ -221,8 +221,8 @@ defaults are in `volee-config` (`settings.rs`), without any file.
 ## Leads and missions
 
 What volee launches is recorded: who is a lead, a coordinator or a worker, for
-whom, and which missions are closed. A mission is closed by you, or by an
-agent you asked ([ADR 0019](../adr/0019-closing-a-mission.md),
+whom, and which missions are closed. A mission is closed by you, or by the lead
+above it ([ADR 0019](../adr/0019-closing-a-mission.md),
 [ADR 0028](../adr/0028-closing-a-mission-tidies.md)).
 
 A mission is told apart by the name it was opened with, everywhere and for good. The name
@@ -240,7 +240,7 @@ appended, erased after 14 days once the summary of their session is stored,
 comments, reviews and their findings, risk overrides, the one-line description
 of each agent ([ADR 0033](../adr/0033-agent-description.md)), and caches (merged
 branches, pull requests). A newer volee upgrades it the first time it opens it,
-and an older one then refuses it ([going back](../guide/installation.md#going-back-to-an-older-version)). A database written by volee 0.18 is left untouched.
+and an older one then refuses it ([going back](../content/docs/reference/update.md#going-back-to-an-older-version)). A database written by volee 0.18 is left untouched.
 
 The store asks SQLite for its stable planner: a statement keeps the plan it was
 prepared with, whatever is bound to it. Without it, a statement that reads
