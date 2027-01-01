@@ -17,6 +17,9 @@ With your yes, volee adds its own lines to `~/.claude/settings.json`. Through th
 Claude Code tells volee what happens in a session: it starts, it asks, it ends its turn. The rest
 of the file is kept. A session that is already open takes them at its next turn.
 
+Each line is a command, `<path of volee> hook <event>`, for each of 18 events of Claude Code. `VOLEE_HOOK=1` marks
+them, so that volee knows its own lines again and removes only those.
+
 | Command | What it does |
 | --- | --- |
 | `volee agents setup --dry-run` | Says what would be written, and writes nothing |
@@ -45,7 +48,7 @@ Even in `auto`, questions and finished work reach you.
 
 `manual` is also called `default`. To start a session in it:
 `claude --permission-mode default`. For an agent volee
-started, `,` then `tab` changes its mode: volee stops it and starts it again on the same
+started, `S` changes its mode: volee stops it and starts it again on the same
 conversation.
 
 ### The background
@@ -53,13 +56,13 @@ conversation.
 Claude Code can keep a session running with no terminal. What you start from volee runs
 that way, except in a [multiplexer](multiplexers.md), where it opens in a tab.
 
-<!-- re-read with the next release: known limit: after the left arrow in a session that has no role in volee, the
-command it left in the background goes on, and volee no longer shows it. -->
-
 A session you opened yourself in a plain terminal shows its state in volee. You can write to
 it with `w`, and answer it from Messages. To open its conversation there too, press `←` at its empty prompt: Claude Code moves
 it to the background. Then `↵` opens it in volee. In Rex, tmux, tuios or herdr, you do not
 need this: volee finds its pane.
+
+After `←` in a session that has no role in volee, a command it left in the background goes on, and volee no longer
+shows it: it is a known limit.
 
 Claude Code can stop a background session after an hour or more of rest. Nothing is lost: write to it
 with `w`, and it starts again on the same conversation.

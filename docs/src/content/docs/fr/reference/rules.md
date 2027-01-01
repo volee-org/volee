@@ -164,14 +164,6 @@ dispose des modules Lua `table`, `string`, `utf8` et `math`, et de `os.time`, `o
 
 ## Fusionner tout seul
 
-<!-- re-read with the next release: an automatic merge will wait for the checks of the pull request: refused when a
-check fails or cannot be read, done once those that run pass, after two readings a minute apart (the Journal says once
-that it waits). Right after a push, volee waits two minutes before it says that a project has no checks. A lead is
-held to the same, and a merge you ask for does not change. "It does not wait for the checks" becomes wrong, and the
-advice to make them required is read again. Known limit: a check listed for the first time more than a minute after
-the others passed is not waited for, unless the host requires it. To check: "It happens once, when the agent
-finished". -->
-
 volee ne fusionne jamais sans vous, sauf si vous le demandez deux fois, dans votre **propre** fichier : par une règle, et par
 la liste des projets où il en a le droit.
 
@@ -187,7 +179,18 @@ return {
 - Nommez chaque projet par son propre dossier, pas par la copie d'un agent.
 - **Un changement à haut risque n'est jamais fusionné tout seul**, quoi que dise la règle.
 - Rien n'est fusionné sur une base que volee a [devinée](settings.md#la-branche-de-base).
-- Cela se fait une seule fois, quand l'agent a fini, et le Journal donne votre raison.
+- C'est jugé quand l'agent a fini, et le Journal donne votre raison.
+- **Il lui faut les vérifications de la pull request.** La fusion est refusée quand une vérification échoue ou est
+  illisible, et attend tant qu'elles tournent. Des vérifications réussies sont lues deux fois, à une minute d'écart,
+  et le Journal dit une fois qu'il attend. Juste après un push, volee attend deux minutes avant de dire qu'un projet
+  n'a pas de vérifications.
+- **Dans un projet qui [déclare une vérification](signs.md#la-preuve-dun-travail)**, seul ce qui est `tested on this
+  result` est fusionné.
+- **[Les bonnes pratiques](../guides/good-practice.md#la-fusion-automatique) décident par projet.** Un projet de cette
+  liste est fusionné comme avant jusqu'à ce que vous choisissiez quelque chose pour `auto_merge` dans ce projet.
+
+Une vérification listée pour la première fois plus d'une minute après la réussite des autres n'est pas attendue, sauf
+si votre hébergeur de code l'exige : c'est une limite connue.
 
 Pour l'arrêter sur un projet, retirez-le de la liste. La fusion elle-même est [celle que vous faites avec
 `m`](../guides/read-and-merge.md#fusionner).

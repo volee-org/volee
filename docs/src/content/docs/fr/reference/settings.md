@@ -175,6 +175,10 @@ Ce n'est plus `/code-review` de Claude Code, que vous pouvez toujours lancer vou
 la 0.34.0, la session de relecture avait un shell limité aux commandes git et lisait les réglages de la copie :
 [passez à la 0.34.0 si vous utilisez la relecture par IA](../start/security.md#si-vous-utilisez-la-relecture-par-ia-passez-à-la-0340).
 
+Que la session ne puisse pas lire hors de la copie qu'elle relit est mesuré sur Claude Code 2.1.358, et aucune option
+de Claude Code ne le promet. Les serveurs MCP de votre compte sont listés à la session, et n'ont pas été appelés en
+deux essais.
+
 #### L'explication d'un changement
 
 La même session peut expliquer un changement avant que vous lisiez son diff : ce qui change, pourquoi, cinq endroits
@@ -194,6 +198,9 @@ la fenêtre de relecture](../guides/read-and-merge.md#demander-à-une-ia-de-lexp
   sur la demande de volee.
 - **Vous seul demandez**, et vous seul arrêtez une écriture. Un agent peut lire ce qui est écrit.
 - **Pas au-dessus de 250 Ko de diff.** Rien n'est alors demandé, et volee le dit.
+
+Deux limites connues de la 0.34.0 : en français, une ligne d'une explication peut commencer par `:`, et les noms du
+code gardent leurs accents graves dans le texte qu'une session a écrit.
 
 #### Ce que la session lit de votre projet
 

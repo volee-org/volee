@@ -73,11 +73,37 @@ que si vous tapez `e`, et il refuse une adresse faite pour ressembler à une aut
 
 ## L'aide au premier démarrage
 
-Seulement si vous l'acceptez, une session de Claude Code cherche vos projets. volee lui demande de n'ouvrir que ce qui
-décrit un projet, et de rester hors des clés, des identifiants, des fichiers `.env` et de `~/.config`. **Rien ne
-l'empêche de lire plus**, avec vos droits et vos réglages. Elle n'a aucun outil pour modifier un fichier, et Claude Code
-vous demande avant une commande, sauf si vos réglages l'autorisent. `m` fait cette étape à la main, sans IA. [Ce qu'elle
-peut lire](../start/first-start.md#ce-quelle-peut-lire)
+Seulement si vous l'acceptez, une session de Claude Code cherche vos projets. Depuis la 0.32.0, elle a quatre outils
+et aucun serveur MCP, et un hook de volee juge chacun de ses appels d'outil avant que vos propres réglages soient lus.
+Elle liste des dossiers, lit les fichiers qui décrivent un projet sous votre dossier personnel, et lance deux
+commandes de volee. Tout le reste lui est refusé, et un hook qui échoue refuse.
+
+- Elle voit quand même les noms de vos fichiers et dossiers, et elle lit ces fichiers en entier. Ce qu'elle lit part
+  chez Anthropic.
+- Des réglages imposés par une organisation peuvent couper les hooks.
+- Elle n'a aucun outil pour modifier un fichier.
+- `m` fait cette étape à la main, sans IA.
+
+[Ce que peuvent faire les sessions d'IA de volee](../start/security.md#ce-que-peuvent-faire-les-sessions-dia-de-volee)
+
+## La relecture par IA et l'explication
+
+volee ne les lance que quand vous le demandez, ou quand vous avez activé la relecture automatique. Depuis la 0.34.0,
+la session ne fait que lire : trois outils, pas de shell, aucun outil qui écrit, aucun outil réseau, aucun outil d'un
+serveur MCP, aucun hook, et un plafond sur son coût. Elle charge vos propres réglages Claude Code, jamais ceux de la
+copie qu'elle lit.
+
+- Qu'elle ne puisse pas lire hors de la copie qu'elle relit, et qu'elle ne charge pas le `CLAUDE.md` de cette copie,
+  est mesuré sur Claude Code 2.1.358. Aucune option de Claude Code ne le promet.
+- Les serveurs MCP de votre compte sont listés à la session. Ils n'ont pas été appelés en deux essais.
+
+[Ce qu'est la session, et ce qu'elle lit](settings.md#la-relecture-par-ia)
+
+## Ce que git lance
+
+Quand la configuration git d'un projet nomme elle-même un programme (un surveillant de fichiers, un filtre, une
+commande ssh, un hook), git le lance quand volee lit l'état de ce projet, comme le fait tout git à cet endroit. volee
+ne les coupe pas encore, sauf pour ce que lit la relecture : c'est une limite connue de la 0.34.0.
 
 ## Un programme fait pour tromper
 

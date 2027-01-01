@@ -17,6 +17,9 @@ Avec votre accord, volee ajoute ses propres lignes à `~/.claude/settings.json`.
 volee quand une session démarre, demande quelque chose ou finit son tour. Le reste du fichier ne change pas. Une
 session déjà ouverte en tient compte dès son prochain tour.
 
+Chaque ligne est une commande, `<path of volee> hook <event>`, pour chacun des 18 événements de Claude Code.
+`VOLEE_HOOK=1` les marque, pour que volee reconnaisse ses propres lignes et ne retire que celles-là.
+
 | Commande | Ce qu'elle fait |
 | --- | --- |
 | `volee agents setup --dry-run` | Dit ce qui serait écrit, sans rien écrire |
@@ -44,20 +47,20 @@ volee ne peut vous montrer une demande d'autorisation que si Claude Code la fait
 Même en `auto`, vous voyez les questions et les travaux finis.
 
 `manual` s'appelle aussi `default`. Pour lancer une session dans ce mode : `claude --permission-mode default`. Pour un
-agent lancé par volee, `,` puis `tab` change son mode : volee l'arrête, puis le relance dans la même conversation.
+agent lancé par volee, `S` change son mode : volee l'arrête, puis le relance dans la même conversation.
 
 ### L'arrière-plan
 
 Claude Code peut faire tourner une session sans terminal, en arrière-plan. C'est ainsi que tournent les
 agents que vous lancez depuis volee, sauf dans un [multiplexeur](multiplexers.md), où ils s'ouvrent dans un onglet.
 
-<!-- re-read with the next release: known limit: after the left arrow in a session that has no role in volee, the
-command it left in the background goes on, and volee no longer shows it. -->
-
 Une session que vous avez ouverte vous-même dans un terminal ordinaire montre son état dans volee. Vous pouvez lui
 écrire avec `w` et lui répondre depuis Messages. Pour ouvrir aussi sa conversation, allez dans son terminal et tapez
 `←` quand la zone de saisie est vide : Claude Code la passe en arrière-plan. Ensuite, `↵` l'ouvre dans volee. Dans Rex,
 tmux, tuios ou herdr, ce n'est pas nécessaire : volee trouve son panneau.
+
+Après `←` dans une session qui n'a pas de rôle dans volee, une commande qu'elle a laissée en arrière-plan continue,
+et volee ne la montre plus : c'est une limite connue.
 
 Claude Code peut arrêter une session en arrière-plan après une heure de repos ou plus. Rien n'est perdu :
 écrivez-lui avec `w`, et elle reprend dans la même conversation.

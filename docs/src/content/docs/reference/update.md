@@ -41,16 +41,12 @@ cp -Rp ~/.config/volee ~/volee-config-0.29.0
 **Never copy to a name that exists already**: the new copy would go inside the old one, without a word,
 and going back would give you the old one.
 
-<!-- re-read with the next release: the next release does not change the database: its number does not join this list.
--->
-
-The versions that change it are 0.22.0, 0.23.0, 0.24.0, 0.26.0 and 0.30.0.
+The versions that change it are 0.22.0, 0.23.0, 0.24.0, 0.26.0, 0.30.0 and 0.32.0. Between two of them nothing
+changes: 0.30.0 opens the database of 0.31.0, and 0.32.0 opens the one of 0.33.0 and of 0.34.0. No version before
+0.32.0 opens the database of 0.32.0: it says `the database schema is version 19, newer than the version 17 this
+volee supports`.
 
 ## Going back to an older version
-
-<!-- re-read with the next release: going back from the next release: still stop the daemon and copy the folder first.
-The version before does not know a setting chosen in volee over a line of config.lua, so that choice does not count
-there; and an installation made with the next release has the automatic review on again under the version before. -->
 
 1. Close every volee, then stop the daemon: `volee daemon stop`.
 2. If one of the versions above is between the two, put your copies back in place of the two folders. Here, from 0.30.0 to 0.29.0. The first two names must
@@ -72,6 +68,20 @@ there; and an installation made with the next release has the automatic review o
 4. Type `volee`.
 
 What volee noted since the copy is lost. Your agents, your projects and your branches are not touched.
+
+An older volee does not know what a newer one added, and says nothing of it:
+
+- **Before 0.34.0**, the explanations of a change and the language of the AI you chose are ignored. They are kept
+  in files beside the database. The review session of these versions has a shell:
+  [what that means](../start/security.md#if-you-use-the-ai-review-update-to-0340).
+- **Before 0.33.0**, a lead you gave another name is shown with the name of its launch again, and the files you
+  marked read and your remarks stay where they are, unread.
+- **Before 0.31.0**, a setting you chose in volee over a line of `config.lua` does not count: the line wins. An
+  installation made with 0.31.0 or later has the automatic review on again.
+- **Before 0.25.0**, avoid going back while missions are open: they may lose their actions.
+
+An older volee also ignores a whole `config.lua` that has a name it does not know, such as `ai`, `practice` or
+`share`.
 
 An older volee refuses a `config.lua` with a setting it does not know, and then works with the
 defaults. `volee config check` names the line to take out.

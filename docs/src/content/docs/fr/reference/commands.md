@@ -306,7 +306,8 @@ pas répondre à votre place, sauf si c'est un lead à qui vous [l'avez permis](
 | `--taken-by <who>` | `volee release` | L'agent ou la branche qui a repris le travail de ce worker. La copie et la branche du worker restent. Un lead ne peut pas le dire, seulement le coordinateur ou vous |
 
 Ces commandes sont à vous. Un agent ne peut pas les lancer, sauf un lead, pour le travail sous ses ordres, et un
-coordinateur, pour `volee release`.
+coordinateur, pour `volee release`. `volee release` dit une attente que volee ne faisait que supposer avant un avis
+dont la demande est connue : c'est une limite connue.
 
 ## Mettre volee en place
 

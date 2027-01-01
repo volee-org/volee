@@ -50,20 +50,19 @@ fois `gh` connecté là-bas : `gh auth login --hostname <votre hébergeur>`. Nou
 
 ### État des vérifications
 
-<!-- re-read with the next release: an automatic merge will wait for the checks of the pull request: refused when a
-check fails or cannot be read, done once those that run pass, after two readings a minute apart (the Journal says once
-that it waits). Right after a push, volee waits two minutes before it says that a project has no checks. A lead is
-held to the same, and a merge you ask for does not change. "It does not wait for the checks" becomes wrong, and the
-advice to make them required is read again. Known limit: a check listed for the first time more than a minute after
-the others passed is not waited for, unless the host requires it. -->
+volee ne le montre pas : regardez la pull request avant de fusionner.
 
-volee ne le montre pas : regardez la pull request avant de fusionner. Votre propre fusion, et une [fusion
-automatique](../guides/read-and-merge.md), n'attendent pas les vérifications, sauf si GitHub lui-même les
-exige. Un [lead](../guides/work-with-a-lead.md), lui, ne peut pas fusionner tant qu'elles échouent ou tournent encore.
-Mais si volee n'en voit aucune, le lead peut fusionner.
+- **Une fusion que vous demandez** n'attend pas les vérifications. Ce que GitHub lui-même exige vaut toujours.
+- **Une [fusion automatique](rules.md#fusionner-tout-seul)** en a besoin : elle est refusée quand une vérification
+  échoue ou est illisible, et attend tant qu'elles tournent. Des vérifications réussies sont lues deux fois, à une
+  minute d'écart.
+- **Un [lead](../guides/work-with-a-lead.md)** à qui vous avez demandé de fusionner est tenu à la même règle, et
+  s'entend dire de redemander plus tard tant qu'elles tournent.
+- **Juste après un push**, volee attend deux minutes avant de dire qu'un projet n'a pas de vérifications.
 
-**Avant d'activer la fusion automatique**, rendez ces vérifications obligatoires sur GitHub, pour la branche de base.
-Rien ne pourra alors y entrer sans elles.
+Une vérification listée pour la première fois plus d'une minute après la réussite des autres n'est pas attendue, sauf
+si GitHub l'exige. Donc, **avant d'activer la fusion automatique**, rendez vos vérifications obligatoires sur GitHub,
+pour la branche de base. Rien ne pourra alors y entrer sans elles.
 
 ### Ranger
 

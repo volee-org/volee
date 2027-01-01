@@ -51,19 +51,17 @@ work once `gh` is signed in there: `gh auth login --hostname <your host>`. We ha
 
 ### State of the checks
 
-<!-- re-read with the next release: an automatic merge will wait for the checks of the pull request: refused when a
-check fails or cannot be read, done once those that run pass, after two readings a minute apart (the Journal says once
-that it waits). Right after a push, volee waits two minutes before it says that a project has no checks. A lead is
-held to the same, and a merge you ask for does not change. "It does not wait for the checks" becomes wrong, and the
-advice to make them required is read again. Known limit: a check listed for the first time more than a minute after
-the others passed is not waited for, unless the host requires it. -->
+volee does not show it: look at the pull request before you merge.
 
-volee does not show it: look at the pull request before you merge. Your own merge, and an
-[automatic one](../guides/read-and-merge.md), do not wait for the checks. What GitHub itself requires still
-holds. A [lead](../guides/work-with-a-lead.md) is refused while they fail or still run. When GitHub shows volee no
-check, the lead is not refused.
+- **A merge you ask for** does not wait for the checks. What GitHub itself requires still holds.
+- **An [automatic merge](rules.md#merge-by-itself)** needs them: it is refused when a check fails or cannot be read,
+  and waits while they run. Passing checks are read twice, a minute apart.
+- **A [lead](../guides/work-with-a-lead.md)** you asked to merge is held to the same, and is told to ask again later
+  while they run.
+- **Right after a push**, volee waits two minutes before it says that a project has no checks.
 
-**Before you turn on automatic merging**, make these checks required on GitHub, for the base branch.
+A check listed for the first time more than a minute after the others passed is not waited for, unless GitHub
+requires it. So **before you turn on automatic merging**, make your checks required on GitHub, for the base branch.
 Then nothing goes in without them.
 
 ### Tidy up

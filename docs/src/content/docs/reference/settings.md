@@ -174,6 +174,10 @@ This is no longer `/code-review` of Claude Code, which you can still run yoursel
 Before 0.34.0 the review session had a shell limited to git commands and read the settings of the copy:
 [update if you use the AI review](../start/security.md#if-you-use-the-ai-review-update-to-0340).
 
+That the session cannot read outside the copy it reviews is measured on Claude Code 2.1.358, and no option of
+Claude Code promises it. The MCP servers of your account are listed to the session, and were not called in two
+tries.
+
 #### The explanation of a change
 
 The same session can explain a change before you read its diff: what changes, why, at most five places to look at
@@ -193,6 +197,9 @@ window](../guides/read-and-merge.md#ask-an-ai-to-explain-it-or-to-read-it-too), 
   of volee.
 - **Only you ask**, and only you stop a writing. An agent can read what is written.
 - **Not above 250 KB of diff.** Nothing is asked then, and volee says so.
+
+Two known limits of 0.34.0: in French, a line of an explanation may begin with `:`, and names of the code keep
+their backticks in the text a session wrote.
 
 #### What the session reads of your project
 

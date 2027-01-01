@@ -29,14 +29,10 @@ volee theme set nord
 The background stays the one of your terminal. In the window of the themes, `b` changes to the
 background of the theme.
 
-<!-- re-read with the next release: config.lua no longer wins. What you choose in volee wins over it, both are shown,
-r goes back to the file, and volee never writes that file. The window of the themes will say "config.lua sets theme =
-"nord": the one you keep here wins over it." `volee theme ls` will say "…: `theme set` wins over it.", or "chosen in
-volee; config.lua says "nord": `volee config reset theme` goes back to it." `theme set` will no longer refuse a key of
-config.lua. -->
-
-A theme written in [`config.lua`](settings.md#at-the-top) wins over the one you choose here. With the
-variable `NO_COLOR`, volee has no color at all.
+The theme you choose here, or with `volee theme set`, [wins over the one of
+`config.lua`](settings.md#what-you-choose-in-volee-wins), and changes every open window of volee at once. The window
+says what the file sets, and `volee config reset theme` goes back to it. With the variable `NO_COLOR`, volee has no
+color at all.
 
 ## With Rex on your Mac
 
@@ -46,7 +42,8 @@ If the app Rex is installed, three more themes follow what you chose there: `rex
 ## Where the colors come from
 
 These projects are under the MIT License. Their notices are in
-[THIRD-PARTY-NOTICES.md](../../../../../THIRD-PARTY-NOTICES.md).
+[THIRD-PARTY-NOTICES.md](../../../../../THIRD-PARTY-NOTICES.md). The same file has the notices of the grammars that color code
+in the review window, each with its license.
 
 | Themes | Project |
 | --- | --- |

@@ -72,11 +72,35 @@ when you press `e`, and refuses an address made to look like another.
 
 ## The help at the first start
 
-Only if you accept it, a Claude Code session looks for your projects. volee asks it to open only what describes a
-project, and to stay out of keys, credentials, `.env` files and `~/.config`. **Nothing prevents it from reading more**,
-with your rights and your settings. It has no tool to edit a file, and Claude Code asks you before a command, unless
-your settings allow it. `m` does this step by hand, without an AI. [What it can
-read](../start/first-start.md#what-it-can-read)
+Only if you accept it, a Claude Code session looks for your projects. Since 0.32.0 it has four tools and no MCP
+server, and a hook of volee judges each of its tool calls before your own settings are read. It lists folders, reads
+the files that describe a project under your home, and runs two volee commands. Anything else is refused, and a hook
+that fails refuses.
+
+- It does see the names of your files and folders, and it reads those files whole. What it reads goes to Anthropic.
+- Settings imposed by an organisation can turn hooks off.
+- It has no tool to edit a file.
+- `m` does this step by hand, without an AI.
+
+[What the AI sessions of volee may do](../start/security.md#what-the-ai-sessions-of-volee-may-do)
+
+## The AI review and the explanation
+
+volee starts them only when you ask, or when you turned the automatic review on. Since 0.34.0 the session only
+reads: three tools, no shell, no tool that writes, no network tool, no tool of an MCP server, no hook, and a
+ceiling on its cost. It loads your own Claude Code settings and never those of the copy it reads.
+
+- That it cannot read outside the copy it reviews, and does not load the `CLAUDE.md` of that copy, is measured on
+  Claude Code 2.1.358. No option of Claude Code promises it.
+- The MCP servers of your account are listed to the session. They were not called in two tries.
+
+[What the session is, and what it reads](settings.md#the-ai-review)
+
+## What git runs
+
+When the git configuration of a project itself names a program (a filesystem monitor, a filter, an ssh command, a
+hook), git runs it when volee reads the state of that project, as any git does there. volee does not switch them
+off yet, except for what the review reads: it is a known limit of 0.34.0.
 
 ## A program built to deceive
 

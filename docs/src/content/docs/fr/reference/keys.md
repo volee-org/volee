@@ -212,7 +212,7 @@ l'agent montré.
 ## To review, sur R
 
 Le travail fini, une ligne par travail : son sujet, depuis combien de temps il est là, et dessous le nom de son agent,
-la taille de son changement et la [preuve de sa vérification](signs.md). À côté, le travail en trois parties : ce qui
+la taille de son changement et la [preuve de sa vérification](signs.md#la-preuve-dun-travail). À côté, le travail en trois parties : ce qui
 était **demandé**, ce que l'agent dit avoir **fait**, et ce que volee a vérifié lui-même, **à savoir** avant de lire.
 Une ligne de touches dit ce que vous pouvez faire ; celles qui ne tiennent pas partent par la droite.
 

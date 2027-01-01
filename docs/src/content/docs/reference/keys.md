@@ -212,7 +212,7 @@ to the agent shown.
 ## To review, on R
 
 The finished work, one line each: what it is about, how long it has been there, and under it the name of its
-agent, the size of its change and the [proof of its check](signs.md). Beside it, the work in
+agent, the size of its change and the [proof of its check](signs.md#the-proof-of-a-work). Beside it, the work in
 three parts: what was **asked**, what the agent says it **did**, and what volee checked itself, **to know** before
 you read. One line of keys says what you can do; those that do not fit leave from the right.
 

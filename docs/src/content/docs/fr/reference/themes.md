@@ -28,14 +28,10 @@ volee theme set nord
 
 Le fond reste celui de votre terminal. Dans la fenêtre des thèmes, `b` passe au fond du thème.
 
-<!-- re-read with the next release: config.lua no longer wins. What you choose in volee wins over it, both are shown,
-r goes back to the file, and volee never writes that file. The window of the themes will say "config.lua sets theme =
-"nord": the one you keep here wins over it." `volee theme ls` will say "…: `theme set` wins over it.", or "chosen in
-volee; config.lua says "nord": `volee config reset theme` goes back to it." `theme set` will no longer refuse a key of
-config.lua. -->
-
-Un thème écrit dans [`config.lua`](settings.md#en-haut-du-fichier) l'emporte sur celui que vous choisissez ici. Avec la variable
-`NO_COLOR`, volee n'a aucune couleur.
+Le thème que vous choisissez ici, ou avec `volee theme set`, [l'emporte sur celui de
+`config.lua`](settings.md#ce-que-vous-choisissez-dans-volee-lemporte), et change aussitôt toutes les fenêtres ouvertes
+de volee. La fenêtre dit ce que fixe le fichier, et `volee config reset theme` y revient. Avec la variable `NO_COLOR`,
+volee n'a aucune couleur.
 
 ## Avec Rex sur votre Mac
 
@@ -45,7 +41,8 @@ Si l'application Rex est installée, trois thèmes de plus suivent ce que vous y
 ## D'où viennent les couleurs
 
 Ces projets sont sous licence MIT. Leurs mentions sont dans
-[THIRD-PARTY-NOTICES.md](../../../../../../THIRD-PARTY-NOTICES.md) (en anglais).
+[THIRD-PARTY-NOTICES.md](../../../../../../THIRD-PARTY-NOTICES.md) (en anglais). Le même fichier contient les mentions des grammaires qui
+colorent le code dans la fenêtre de relecture, chacune avec sa licence.
 
 | Thèmes | Projet |
 | --- | --- |

@@ -164,14 +164,6 @@ half a second, 10 million steps or 16 MB of memory is stopped.
 
 ## Merge by itself
 
-<!-- re-read with the next release: an automatic merge will wait for the checks of the pull request: refused when a
-check fails or cannot be read, done once those that run pass, after two readings a minute apart (the Journal says once
-that it waits). Right after a push, volee waits two minutes before it says that a project has no checks. A lead is
-held to the same, and a merge you ask for does not change. "It does not wait for the checks" becomes wrong, and the
-advice to make them required is read again. Known limit: a check listed for the first time more than a minute after
-the others passed is not waited for, unless the host requires it. To check: "It happens once, when the agent
-finished". -->
-
 volee never merges without you, unless you ask for it twice, in **your own** file: with a rule, and
 with the list of the projects where it may.
 
@@ -187,7 +179,17 @@ return {
 - Name each project by its own folder, not by the copy of an agent.
 - **A high risk change never merges by itself**, whatever the rule says.
 - Nothing merges on a base that volee [guessed](settings.md#the-base-branch).
-- It happens once, when the agent finished, and the Journal gives your reason.
+- It is judged when the agent has finished, and the Journal gives your reason.
+- **It needs the checks of the pull request.** It is refused when a check fails or cannot be read, and waits while
+  they run. Passing checks are read twice, a minute apart, and the Journal says once that it waits. Right after a
+  push, volee waits two minutes before it says that a project has no checks.
+- **In a project that [declares a check](signs.md#the-proof-of-a-work)**, only what is `tested on this result`
+  merges.
+- **[Good practice](../guides/good-practice.md#the-automatic-merge) decides per project.** A project of this list
+  merges as before until you choose something for `auto_merge` in that project.
+
+A check listed for the first time more than a minute after the others passed is not waited for, unless your code
+host requires it: it is a known limit.
 
 To stop it for a project, take it off the list. The merge itself is [the one you do with
 `m`](../guides/read-and-merge.md#merge).

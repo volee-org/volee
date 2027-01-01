@@ -41,16 +41,12 @@ cp -Rp ~/.config/volee ~/volee-config-0.29.0
 **Ne copiez jamais vers un nom qui existe déjà** : la nouvelle copie irait à l'intérieur de l'ancienne sans
 avertissement, et c'est l'ancienne que vous retrouveriez en revenant en arrière.
 
-<!-- re-read with the next release: the next release does not change the database: its number does not join this list.
--->
-
-Les versions qui changent la base sont 0.22.0, 0.23.0, 0.24.0, 0.26.0 et 0.30.0.
+Les versions qui changent la base sont 0.22.0, 0.23.0, 0.24.0, 0.26.0, 0.30.0 et 0.32.0. Entre deux d'entre elles,
+rien ne change : la 0.30.0 ouvre la base de la 0.31.0, et la 0.32.0 ouvre celle de la 0.33.0 et de la 0.34.0. Aucune
+version d'avant la 0.32.0 n'ouvre la base de la 0.32.0 : elle dit `the database schema is version 19, newer than the
+version 17 this volee supports`.
 
 ## Revenir à une version plus ancienne
-
-<!-- re-read with the next release: going back from the next release: still stop the daemon and copy the folder first.
-The version before does not know a setting chosen in volee over a line of config.lua, so that choice does not count
-there; and an installation made with the next release has the automatic review on again under the version before. -->
 
 1. Fermez tous les volee, puis arrêtez le daemon : `volee daemon stop`.
 2. Si une des versions ci-dessus est entre les deux, remettez vos copies à la place des deux dossiers. Ici, de la 0.30.0 à
@@ -72,6 +68,22 @@ there; and an installation made with the next release has the automatic review o
 4. Tapez `volee`.
 
 Ce que volee a noté depuis la copie est perdu. Vos agents, vos projets et vos branches ne sont pas touchés.
+
+Un volee plus ancien ne connaît pas ce qu'un plus récent a ajouté, et n'en dit rien :
+
+- **Avant la 0.34.0**, les explications d'un changement et la langue de l'IA que vous avez choisie sont ignorées.
+  Elles sont gardées dans des fichiers à côté de la base. La session de relecture de ces versions a un shell :
+  [ce que cela veut dire](../start/security.md#si-vous-utilisez-la-relecture-par-ia-passez-à-la-0340).
+- **Avant la 0.33.0**, un lead à qui vous avez donné un autre nom reprend le nom de son lancement, et les fichiers
+  que vous avez marqués comme lus et vos remarques restent où ils sont, sans être lus.
+- **Avant la 0.31.0**, un réglage que vous avez choisi dans volee par-dessus une ligne de `config.lua` ne compte
+  pas : la ligne l'emporte. Une installation faite avec la 0.31.0 ou une version suivante retrouve la relecture
+  automatique activée.
+- **Avant la 0.25.0**, évitez de revenir en arrière tant que des missions sont ouvertes : elles peuvent perdre leurs
+  actions.
+
+Un volee plus ancien ignore aussi tout un `config.lua` qui a un nom qu'il ne connaît pas, comme `ai`, `practice` ou
+`share`.
 
 Si votre `config.lua` contient un réglage que l'ancienne version ne connaît pas, elle refuse le fichier et tourne avec les
 valeurs de départ. `volee config check` donne la ligne à enlever.

@@ -301,7 +301,8 @@ answer in your place, unless it is a lead you [allowed to](../guides/work-with-a
 | `--taken-by <who>` | `volee release` | Another agent or branch went on with its work: its copy and its branch stay. A lead cannot say so, only the coordinator or you |
 
 These commands are yours. An agent is refused, except a lead for the work under it, and a coordinator
-for `volee release`.
+for `volee release`. `volee release` says a wait volee only guessed before an opinion that is known to be asked: it
+is a known limit.
 
 ## Set volee up
 
