@@ -14,8 +14,8 @@ export const Pieces = (() => {
   };
   const P = {
     head: c => c >= 51 ? { w: 118, h: 30, cut: () => [8, 0, c, 1] } : c >= 44 ? { w: 100, h: 30, cut: () => [8, 0, c, 1] } : { w: 48, h: 30, cut: () => [8, 0, 12, 1] },
-    done: c => ({ w: 92, h: 40, keys: ['R', 900], cut: g => [4, find(g, 'FINISHED ·'), Math.min(c, 35), 9] }),
-    who: c => c >= 78 ? { w: c + 2, h: 34, cut: () => [2, 4, c - 1, 10] } : { w: c + 2, h: 34, cut: () => [1, 3, c, 14] },
+    done: c => c >= 84 ? { w: c + 4, h: 40, keys: ['R', 900], cut: g => [2, find(g, 'FINISHED ·'), c, 23] } : { w: Math.min(c, 76) + 2, h: 34, keys: ['R', 900], cut: g => [1, find(g, 'Its work is finished'), Math.min(c, 76), 19] },
+    who: c => ({ w: c + 2, h: 36, cut: () => [1, 3, c, 20] }),
     whole: c => ({ w: c, h: 27, cut: () => [0, 0, c, 27] }),
     rail: c => ({ w: c, h: 26, cut: () => [0, 0, c, 26] }),
     ask: c => box(c, 'refunds-api:permission', '1', 24),
