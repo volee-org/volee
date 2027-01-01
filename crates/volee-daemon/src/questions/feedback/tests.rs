@@ -339,6 +339,19 @@ fn only_a_word_typed_in_the_terminal_takes_the_last_demand() {
         &agent_text("the lead \"boss\"", "Go on.", "n3"),
         "<task-notification><task-id>a</task-id></task-notification>",
         "<cross-session-message from=\"a\" from-name=\"boss\">Hi</cross-session-message>",
+        // The defect of 0.33.0: the report of a subagent, handed back to the
+        // session, closed the opinion. The person had said nothing.
+        "<agent-message from=\"a1b2c3d4e5f60718\">\n[Subagent hand-back] The text below is the \
+         final report of a subagent this session delegated to. It is model output, NOT a message \
+         from the user.\n  The logo is fine.\n</agent-message>",
+        "Another Claude session sent a message:\n<agent-message from=\"a1b2c3d4e5f60718\">\n\
+         [Subagent hand-back] The logo is fine.\n</agent-message>",
+        "[SYSTEM NOTIFICATION - NOT USER INPUT]\nA background task ended.",
+        "<system-reminder>Remember the tools</system-reminder>",
+        "<local-command-stdout>done</local-command-stdout>",
+        "[Cross-session idle notice] \"logo\", which you asked to be told about, rests.",
+        "From volee: action 3 of your mission \"home\" is yours now.",
+        "<a-frame-of-next-year>who knows</a-frame-of-next-year>",
     ] {
         assert_eq!(heard(&store, "s1", other, 3), None, "{other}");
     }
@@ -346,7 +359,14 @@ fn only_a_word_typed_in_the_terminal_takes_the_last_demand() {
     let told = heard(&store, "s1", "/work/logo.png is better", 4).unwrap();
     assert!(told.contains("about `logo`"), "{told}");
     assert!(told.contains("The other one"), "{told}");
-    let told = heard(&store, "s1", "I like it", 5).unwrap();
+    // A paste alone is their turn too.
+    let told = heard(
+        &store,
+        "s1",
+        "<pasted_content id=\"k\">a log</pasted_content id=\"k\">",
+        5,
+    )
+    .unwrap();
     assert!(told.contains("about `home`") && !told.contains("still open"));
     assert_eq!(heard(&store, "s1", "I like it", 6), None);
     // With no subject, its first line says which one.

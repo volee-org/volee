@@ -60,7 +60,20 @@ blocked.
    - the person writes to that agent, in volee or in its terminal. The agent is told, with that same
      message, which demand it is taken for (its last one), and to ask again if it was about something
      else. A command (`/clear`, `/compact`) is not an answer, nor is what answers another thing:
-     another opinion, a question it waits on, a request to fix finished work. A message sent from
+     another opinion, a question it waits on, a request to fix finished work. **Nor is what the
+     person did not send** (amended in 0.34.0, after a defect of 0.33.0: the report of a subagent
+     handed back to the session was taken as the person's answer, and closed an opinion they had
+     not seen). A session receives as a prompt everything Claude Code and volee deliver to it: the
+     report of a subagent (`<agent-message>`, `[Subagent hand-back]`), a message of another session
+     (`<cross-session-message>`), a notification (`<task-notification>`, `[SYSTEM NOTIFICATION -
+     NOT USER INPUT]`, `[Cross-session idle notice]`), a reminder (`<system-reminder>`), a command
+     and its output (`<command-name>`, `<local-command-stdout>`), the words of volee (`From
+     volee`). One function says who sent a prompt (`crate::spoken::read`), for the opinions, the
+     waits (ADR 0065), the description of a task and the notes of a lead; **in doubt it is not the
+     person**: a text that starts with a tag volee does not know ends nothing. A message the
+     person sent with a paste in it is theirs and is an answer, even with no typed word; only what
+     they typed is read as their own words, and a paste Claude Code does not mark cannot be told
+     from them. A message sent from
      volee closes it when it arrives, not when it is sent. In between the demand leaves the list, and
      it comes back, with why, when the message does not arrive;
    - the person sets it aside (`x`): nothing is sent;

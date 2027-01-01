@@ -68,27 +68,7 @@ pub(crate) enum Opener {
     Agent,
 }
 
-/// Claude Code's envelope around what comes from another session.
-const ENVELOPE: &str = "<cross-session-message";
-/// What it may write before it.
-const WRAPPED: &str = "Another Claude session";
-
-/// The attributes and the words of an [`ENVELOPE`], when `prompt` is one.
-fn envelope(prompt: &str) -> Option<(&str, &str)> {
-    let text = prompt.trim_start();
-    if !text.starts_with(ENVELOPE) && !text.starts_with(WRAPPED) {
-        return None;
-    }
-    let (_, inside) = text.split_once(ENVELOPE)?;
-    inside.split_once('>')
-}
-
-/// The name the envelope gives to the session that wrote.
-fn named(attributes: &str) -> Option<&str> {
-    let (_, after) = attributes.split_once("from-name=\"")?;
-    let (name, _) = after.split_once('"')?;
-    Some(name).filter(|name| !name.is_empty())
-}
+use crate::spoken::{envelope, named};
 
 /// The name of the agent that wrote `prompt`, when an agent did and says it.
 pub(crate) fn writer(prompt: &str) -> Option<String> {
@@ -103,37 +83,17 @@ pub(crate) fn writer(prompt: &str) -> Option<String> {
 }
 
 impl Opener {
-    /// Who wrote `prompt`. Who carries the words says it first: an agent may
-    /// quote what volee signs the person's with.
+    /// Who wrote `prompt`, as [`crate::spoken::read`] says: the one place that
+    /// tells the person from what Claude Code and volee deliver to a session.
     pub(crate) fn of(prompt: &str, first: bool) -> Self {
-        use crate::actions::fix::{FROM_AN_AGENT, FROM_THE_PERSON, MARK};
-        let inside = envelope(prompt);
-        // volee has no name to give there.
-        if inside.is_some_and(|(attributes, _)| named(attributes).is_some()) {
-            return Self::Agent;
-        }
-        let text = inside.map_or(prompt, |(_, words)| words).trim_start();
-        let said = text.lines().next().unwrap_or_default();
-        let body = text
-            .split_once("</cross-session-message>")
-            .map_or(text, |(words, _)| words);
-        let signed = body.trim_end().rsplit('\n').next().unwrap_or_default();
-        let machine = ["<task-notification", "<system-reminder", "<local-"];
-        if text.starts_with(FROM_THE_PERSON) {
-            Self::Person
-        } else if said.contains(FROM_AN_AGENT) {
-            Self::Agent
-        } else if signed.starts_with(MARK)
-            || text.starts_with(crate::reports::LETTER)
-            || machine.iter().any(|start| text.starts_with(start))
-        {
-            Self::Machine
-        } else if inside.is_some() {
-            Self::Agent
-        } else if first {
-            Self::Task
-        } else {
-            Self::Person
+        use crate::spoken::Sender;
+        let read = crate::spoken::read(prompt);
+        match read.sender {
+            Sender::Agent => Self::Agent,
+            Sender::Machine => Self::Machine,
+            // What volee relays is the person's word, at any time.
+            Sender::Person if first && !read.relayed => Self::Task,
+            Sender::Person => Self::Person,
         }
     }
 

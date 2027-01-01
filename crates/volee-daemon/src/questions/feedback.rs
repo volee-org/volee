@@ -24,7 +24,6 @@ use volee_proto::web::{self, MAX_ADDRESS, NotOpened};
 use volee_store::{Asking, Ended, Feedback, NewFeedback, Store};
 
 use super::{MAX_OPTION, Questions, stored};
-use crate::actions::fix::typed_by_the_person;
 use crate::acts::{caller_of, now_ms};
 use crate::delegation::{Caller, person_only};
 use crate::error::DaemonError;
@@ -507,22 +506,14 @@ fn answer_text(asked: &NewFeedback, words: &str) -> String {
 
 // ---- a word of the person ----------------------------------------------------------
 
-/// Whether the person typed `prompt` in the terminal of the agent, to tell it
-/// something. What came through volee answers what volee knows, and a command says
-/// nothing to the agent.
+/// Whether the person said `prompt` to the agent in its terminal: their turn,
+/// even when it is only a paste. What came through volee answers what volee
+/// knows, a command says nothing to the agent, and what Claude Code or volee
+/// deliver to the session (the report of a subagent handed back, a message of
+/// another session, a notification) is not the person: [`crate::spoken::read`]
+/// decides, and in doubt it is not them.
 fn typed(prompt: &str) -> bool {
-    let mut words = prompt.split_whitespace();
-    let Some(first) = words.next() else {
-        return false;
-    };
-    // `/clear`, and not the path of a file.
-    let command = first
-        .strip_prefix('/')
-        .is_some_and(|rest| !rest.contains('/'));
-    !command
-        && !first.starts_with("<command-")
-        && crate::waits::Opener::of(prompt, false).is_the_person()
-        && typed_by_the_person(prompt).is_none()
+    crate::spoken::read(prompt).said_here()
 }
 
 /// What an agent reads with a word of the person that ended its demand `one`,

@@ -132,21 +132,24 @@ pub(crate) fn is_brief(request: &str) -> bool {
 /// volee's or a bare command, and long enough to say something. Of a request
 /// volee relayed, only what the person typed counts.
 pub(crate) fn request_text(text: &str) -> Option<String> {
-    let text = crate::actions::fix::typed_by_the_person(text).unwrap_or(text);
+    use crate::spoken::Sender;
+    let read = crate::spoken::read(text);
+    let typed;
+    let text = match read.sender {
+        // What volee and Claude Code deliver says nothing of the task.
+        Sender::Machine => return None,
+        // An agent above may give the task: its words are read as they are.
+        Sender::Agent => text,
+        // Of the person, only what they typed: not what they pasted.
+        Sender::Person => {
+            typed = read.typed;
+            typed.as_str()
+        }
+    };
     if text.contains(crate::reports::LETTER) {
         return None;
     }
     let text = text.trim();
-    let lowered = text.to_lowercase();
-    let machine = [
-        "<task-notification",
-        "<system-reminder",
-        "<command-",
-        "<local-",
-    ];
-    if machine.iter().any(|prefix| lowered.starts_with(prefix)) {
-        return None;
-    }
     if text.starts_with('/') && !text.contains(char::is_whitespace) {
         return None;
     }
