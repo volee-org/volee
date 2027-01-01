@@ -325,6 +325,55 @@ fn each_part_says_whose_word_it_is() {
     assert!(app.summary_of(OTHER).is_none());
 }
 
+/// What the daemon says approved as it is now leaves To review and every
+/// count, at the next snapshot; when it says the work is back, it is.
+#[test]
+fn an_approved_work_leaves_to_review_and_comes_back_with_its_reason() {
+    use volee_proto::ui::ToReview;
+    let says = |waits: bool, why: &str| {
+        let mut snapshot = night();
+        for agent in &mut snapshot.agents {
+            if agent.session_id == DONE {
+                agent.to_review = Some(ToReview {
+                    waits,
+                    why: Some(why.to_owned()),
+                });
+            }
+        }
+        snapshot
+    };
+    let mut app = on(night());
+    assert_eq!(finished(&app), [DONE, OTHER]);
+    assert_eq!(app.counts().1, 2);
+    // Approved with one file edited and not committed: it holds, and leaves.
+    app.take(says(
+        false,
+        "approved at 4f1c2ab, 1 file edited and not committed",
+    ));
+    assert_eq!(finished(&app), [OTHER]);
+    assert_eq!(app.counts().1, 1);
+    let shown = screen(&mut app, (200, 60));
+    assert!(
+        shown.contains("✓ 1 to review") && shown.contains("1 to review ·"),
+        "{shown}"
+    );
+    let agent = app.agent(DONE).unwrap();
+    assert!(!app.own_status(agent).is_to_read());
+    // That file changes: the daemon says it is back, and why.
+    app.take(says(
+        true,
+        "back in To review: lib.rs changed since you approved",
+    ));
+    assert_eq!(finished(&app), [DONE, OTHER]);
+    assert_eq!(app.counts().1, 2);
+    select(&mut app, DONE);
+    let shown = screen(&mut app, (200, 60));
+    assert!(
+        shown.contains("↺ back in To review: lib.rs changed since you approved"),
+        "{shown}"
+    );
+}
+
 /// An approval is said on the line of its work and over its parts.
 #[test]
 fn what_an_approval_says_is_on_the_line_of_the_work() {

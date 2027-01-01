@@ -862,7 +862,7 @@ impl App {
             // What it left is still there, whether it runs or not.
             return if self.is_stuck(agent) {
                 Status::Stuck
-            } else if agent.finished && !self.is_seen(agent) {
+            } else if agent.finished && !self.set_down(agent) {
                 Status::Finished
             } else if self.has_result(agent) {
                 Status::Result
@@ -893,7 +893,7 @@ impl App {
             _ if agent.interrupted.is_some() => Status::Interrupted,
             // Before what it left to read: stuck is not finished.
             _ if self.is_stuck(agent) => Status::Stuck,
-            _ if agent.finished && !self.is_seen(agent) => Status::Finished,
+            _ if agent.finished && !self.set_down(agent) => Status::Finished,
             _ if self.has_result(agent) => Status::Result,
             // At rest with its work in the base; the commit tells it from a
             // branch with nothing on it yet.
@@ -1123,6 +1123,15 @@ impl App {
         let (plus, minus) = (changes.insertions, changes.deletions);
         let branch = agent.branch.as_deref().unwrap_or_default();
         format!("{branch} {ahead} {files} +{plus} -{minus}")
+    }
+
+    /// Whether the finished work of `agent` no longer waits to be read: the
+    /// person said they saw it, or approved it as it is now (ADR 0089). The
+    /// daemon says the second, and says when the work is back: one more
+    /// commit, or a file not committed that is no longer what it was.
+    pub(crate) fn set_down(&self, agent: &UiAgent) -> bool {
+        let approved = agent.to_review.as_ref().is_some_and(|review| !review.waits);
+        approved || self.is_seen(agent)
     }
 
     /// Whether the person said they saw the finished work of `agent`, as it is
