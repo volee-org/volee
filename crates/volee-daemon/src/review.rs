@@ -172,7 +172,7 @@ impl Reviewer for ClaudeReviewer {
 
 /// The most that is kept of what one program printed: a session that never
 /// ends its answer does not fill the memory of the daemon.
-const MOST_PRINTED: u64 = 16 * 1024 * 1024;
+pub(crate) const MOST_PRINTED: u64 = 16 * 1024 * 1024;
 
 pub(crate) fn drain<R: Read + Send + 'static>(
     stream: Option<R>,

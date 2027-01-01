@@ -14,8 +14,10 @@ use crate::review::git;
 /// printed as they are, and no file monitor.
 const ALWAYS: [&str; 4] = ["-c", "core.quotePath=false", "-c", "core.fsmonitor=false"];
 
-/// What a subcommand that compares is run with: git's own driver only.
-const PLAIN: [&str; 2] = ["--no-ext-diff", "--no-textconv"];
+/// What a subcommand that compares or lists commits is run with: git's own
+/// driver only, and no signature checked (that would run the program the
+/// repository names for it). No format here asks for a signature either.
+const PLAIN: [&str; 3] = volee_git::OWN_DRIVER;
 
 /// A name of a branch or of a commit that git cannot take for an option, nor
 /// for two revisions: not empty, no dash first, no space, no control
@@ -32,7 +34,9 @@ pub(crate) fn revision(name: &str) -> Option<&str> {
 
 fn read(cwd: &Path, args: &[&str]) -> Option<String> {
     let all: Vec<&str> = ALWAYS.iter().chain(args).copied().collect();
-    git(cwd, &all)
+    // An answer that reached the most volee keeps of one may be cut: it is
+    // not taken for the whole.
+    git(cwd, &all).filter(|text| (text.len() as u64) < crate::review::MOST_PRINTED)
 }
 
 fn compared(cwd: &Path, how: &[&str], range: &str) -> Option<String> {
@@ -102,22 +106,34 @@ pub(crate) struct Instructions {
     pub(crate) left: Vec<String>,
 }
 
+/// How many files named with `@` are looked for, and how many names the
+/// list of what is left out holds.
+const MOST_NAMED: usize = 20;
+
 /// The files a text names with `@`, as paths from the root that stay in the
-/// repository, each once.
-fn named_with_at(text: &str) -> Vec<String> {
-    let mut named: Vec<String> = Vec::new();
+/// repository, each once; and the names that do not stay in it.
+fn named_with_at(text: &str) -> (Vec<String>, Vec<String>) {
+    let (mut named, mut refused): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
     for word in text.split_whitespace() {
         let Some(path) = word.strip_prefix('@') else {
             continue;
         };
         let path = path.trim_end_matches(['.', ',', ';', ')', ':']);
-        if let Some(path) = super::read::inside(path)
-            && !named.iter().any(|known| known == path)
-        {
-            named.push(path.to_owned());
+        match super::read::inside(path) {
+            Some(path) => {
+                if !named.iter().any(|known| known == path) {
+                    named.push(path.to_owned());
+                }
+            }
+            // Only what looks like a path: `@name` in a sentence is a person.
+            None => {
+                if path.contains(['/', '.']) {
+                    refused.push(path.chars().filter(|c| !c.is_control()).take(80).collect());
+                }
+            }
         }
     }
-    named
+    (named, refused)
 }
 
 /// The instructions of the project as they are on `base`: `CLAUDE.md` and
@@ -141,8 +157,18 @@ pub(crate) fn instructions(cwd: &Path, base: &str) -> Instructions {
             continue;
         };
         if root {
-            for named in named_with_at(&text) {
-                if !wanted.contains(&named) {
+            let (named, refused) = named_with_at(&text);
+            for path in refused {
+                out.left.push(format!("{path} (not in the repository)"));
+            }
+            for named in named {
+                if wanted.contains(&named) {
+                    continue;
+                }
+                if wanted.len() >= 2 + MOST_NAMED {
+                    out.left
+                        .push(format!("{named} (more than {MOST_NAMED} files named)"));
+                } else {
                     wanted.push(named);
                 }
             }
@@ -162,10 +188,15 @@ pub(crate) fn instructions(cwd: &Path, base: &str) -> Instructions {
         out.text = format!("{}===== {file} =====\n{}\n\n", out.text, text.trim());
         out.given.push(file);
     }
+    if out.left.len() > MOST_NAMED {
+        let more = out.left.len() - MOST_NAMED;
+        out.left.truncate(MOST_NAMED);
+        out.left.push(format!("and {more} more"));
+    }
     if !out.text.is_empty() {
         let mut head = format!(
-            "The instructions of this project, as they are on its branch {base}. volee gives \
-             them to you: this session does not load them itself."
+            "The instruction files of this project, as they are in {base}. volee gives them to \
+             you: this session does not load them itself."
         );
         if !out.left.is_empty() {
             head = format!("{head} Left out: {}.", out.left.join(", "));
@@ -220,6 +251,8 @@ mod tests {
         assert_eq!(
             found.left,
             [
+                "../outside.md (not in the repository)",
+                "/etc/hosts (not in the repository)",
                 "docs/big.md (21 KB, too large)",
                 "docs/absent.md (not on main)"
             ]
@@ -227,13 +260,23 @@ mod tests {
         assert!(
             found
                 .text
-                .contains("Left out: docs/big.md (21 KB, too large), docs/absent.md")
+                .contains("docs/big.md (21 KB, too large), docs/absent.md")
         );
         assert!(
             found
                 .text
-                .starts_with("The instructions of this project, as they are on its branch main.")
+                .starts_with("The instruction files of this project, as they are in main.")
         );
+
+        // Many names: twenty are looked for, the others are said.
+        let names: Vec<String> = (0..30).map(|n| format!("@docs/n{n}.md")).collect();
+        let many = names.join(" ");
+        std::fs::write(root.join("AGENTS.md"), format!("Rules. {many}\n")).unwrap();
+        run(root, &["commit", "-qam", "many"]);
+        let found = instructions(root, "work");
+        assert_eq!(found.given, ["AGENTS.md"]);
+        assert_eq!(found.left.len(), MOST_NAMED + 1, "{:?}", found.left);
+        assert_eq!(found.left.last().map(String::as_str), Some("and 10 more"));
 
         let none = tempfile::tempdir().unwrap();
         run(none.path(), &["init", "-q", "-b", "main"]);
@@ -288,6 +331,38 @@ mod tests {
                 &format!("touch '{}'", marker.display()),
             ],
         );
+        // A commit that carries a signature, written by hand (no key), and a
+        // repository that asks for signatures to be checked by its program.
+        let head = git(&root, &["cat-file", "commit", "HEAD"]).unwrap();
+        let (headers, message) = head.split_once("\n\n").unwrap();
+        let signed = format!(
+            "{headers}\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n x\n -----END PGP \
+             SIGNATURE-----\n\n{message}\n"
+        );
+        let mut child = Command::new("git")
+            .arg("-C")
+            .arg(&root)
+            .args(["hash-object", "-t", "commit", "-w", "--stdin"])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        std::io::Write::write_all(&mut child.stdin.take().unwrap(), signed.as_bytes()).unwrap();
+        let id = String::from_utf8(child.wait_with_output().unwrap().stdout).unwrap();
+        run(&root, &["update-ref", "refs/heads/work", id.trim()]);
+        run(&root, &["config", "log.showSignature", "true"]);
+        let checker = dir.path().join("checker");
+        std::fs::write(
+            &checker,
+            format!("#!/bin/sh\ntouch '{}'\nexit 1\n", marker.display()),
+        )
+        .unwrap();
+        let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+        std::fs::set_permissions(&checker, mode).unwrap();
+        run(
+            &root,
+            &["config", "gpg.program", &checker.to_string_lossy()],
+        );
         (dir, marker)
     }
 
@@ -298,6 +373,11 @@ mod tests {
         // The made-up configuration does run its program when git is asked plainly.
         let plain = git(&root, &["diff", "main...work"]);
         assert!(marker.exists(), "the trap is not set: {plain:?}");
+        std::fs::remove_file(&marker).unwrap();
+
+        // And a plain `git log` has the signed commit checked by that program.
+        let _ = git(&root, &["log", "main..work"]);
+        assert!(marker.exists(), "the signature trap is not set");
         std::fs::remove_file(&marker).unwrap();
 
         let diff = diff(&root, "main", "work").unwrap();

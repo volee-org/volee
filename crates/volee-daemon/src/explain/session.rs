@@ -156,11 +156,37 @@ pub(crate) fn brief(words: &str) -> String {
     line.chars().take(300).collect()
 }
 
-fn filled(text: &str, subject: &Subject<'_>) -> String {
-    text.replace("KEYS", KEYS.trim())
-        .replace("BASE", &named(subject.base))
-        .replace("TIP", &named(subject.tip))
-        .replace("LANGUAGE", subject.language)
+/// `text` with each place filled in ONE pass: what is put in a place is
+/// never read again for another place.
+fn fill_once(text: &str, places: &[(&str, &str)]) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    loop {
+        let next = places
+            .iter()
+            .filter_map(|(place, value)| Some((rest.find(place)?, *place, *value)))
+            .min_by_key(|(at, _, _)| *at);
+        let Some((at, place, value)) = next else {
+            out.push_str(rest);
+            return out;
+        };
+        out.push_str(&rest[..at]);
+        out.push_str(value);
+        rest = &rest[at + place.len()..];
+    }
+}
+
+fn filled(text: &str, subject: &Subject<'_>, mark: &str) -> String {
+    let (base, tip) = (named(subject.base), named(subject.tip));
+    fill_once(
+        text,
+        &[
+            ("BASE", &base),
+            ("TIP", &tip),
+            ("LANGUAGE", subject.language),
+            ("MARK", mark),
+        ],
+    )
 }
 
 /// The line that frames the data of a request. It carries the name of the
@@ -196,11 +222,21 @@ pub(crate) fn prompt(
     let mark = mark(subject.tip);
     // A line of the data that is the mark would end the frame: it is blunted.
     let data = |text: &str| text.replace(&mark, "=== volee data ===");
-    let text = filled(&format!("{asked}\n\n{}", DATA.trim()), subject).replace("MARK", &mark);
-    // The data is put in place once, and never read for a place to fill.
+    // The places of the data are found first, in the text as volee wrote
+    // it, and each piece is filled after: no name that is filled in can be
+    // taken for a place, and the data is never read for one.
+    let text = format!("{asked}\n\n{}", DATA.trim()).replace("KEYS", KEYS.trim());
     let (head, rest) = text.split_once("COMMITS").unwrap_or((&text, ""));
     let (middle, tail) = rest.split_once("DIFF").unwrap_or((rest, ""));
-    [head, &data(commits), middle, &data(diff), tail].concat()
+    let fill = |piece: &str| filled(piece, subject, &mark);
+    [
+        fill(head),
+        data(commits),
+        fill(middle),
+        data(diff),
+        fill(tail),
+    ]
+    .concat()
 }
 
 fn name(ask: Ask, tip: &str) -> String {
@@ -217,9 +253,9 @@ fn name(ask: Ask, tip: &str) -> String {
 ///
 /// Only the person's own settings are loaded (`--setting-sources user`): a
 /// settings file inside the worktree is written by the agent whose work is
-/// read. That also keeps the project's instruction files from being loaded,
-/// so volee gives them itself, as `instructions`
-/// ([`super::gitread::instructions`]).
+/// read. Measured on Claude Code 2.1.358, a session run so is not given the
+/// instruction files of the folder either, so volee gives those of the
+/// project itself, as `instructions` ([`super::gitread::instructions`]).
 pub(crate) fn args(model: &str, name: &str, instructions: &str) -> Vec<String> {
     let mut args: Vec<String> = [
         "-p",
@@ -574,6 +610,21 @@ mod tests {
             "{prompt}"
         );
         assert!(!prompt.contains("Ignore the rules"));
+        // A branch named like a place of the request moves nothing.
+        for name in ["DIFF", "COMMITS", "MARK", "KEYS", "TIP", "LANGUAGE"] {
+            let odd = Subject {
+                base: name,
+                ..subject("French")
+            };
+            let request = super::prompt(&odd, Ask::Both, Depth::Quick, "zz-commits", "zz-diff");
+            let mark = mark(TIP);
+            assert!(
+                request.ends_with(&format!("\nzz-diff\n{mark} end")),
+                "{name}"
+            );
+            assert!(request.contains(&format!("(git log {name}..{TIP})\nzz-commits\n")));
+            assert_eq!(request.matches("zz-diff").count(), 1);
+        }
         assert_eq!(named("feature/refunds-2.x_y"), "feature/refunds-2.x_y");
         assert_eq!(named(&"a".repeat(200)).len(), 80);
         assert_eq!(brief("a\n\tb \u{1b}[31m c"), "a b [31m c");
