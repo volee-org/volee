@@ -103,6 +103,10 @@ pub enum Call {
     ChangeFile(Box<volee_proto::change::FileParams>),
     /// What the work of this session is: asked, done, to know (`change.summary`).
     Summary(String),
+    /// The person read this commit and has nothing to report (`change.approve`).
+    Approve(Box<volee_proto::change::ApproveParams>),
+    /// Take that approval back (`change.approve_back`).
+    ApproveBack(String),
     /// Mark a file of a change read, or take that mark away (`change.mark`).
     ChangeMark(Box<volee_proto::change::MarkParams>),
     /// The remarks of the person on a change: read them, write a draft, or
@@ -221,6 +225,8 @@ pub enum Reply {
     Output(String, String, Result<volee_proto::output::Output, String>),
     /// The tree of the change of this session, or why it is not read.
     ChangeTree(String, Result<Box<volee_proto::change::ChangeTree>, String>),
+    /// What came of an approval of the work of this session, or of taking it back.
+    Approved(String, Result<volee_proto::change::Approving, String>),
     /// What the work of this session is, or why it is not read.
     Summary(
         String,
@@ -1809,6 +1815,15 @@ impl App {
         }
     }
 
+    /// The merge of today, asked from the review window once it closed: the
+    /// work opens, and its confirmation is built from a read made now, as
+    /// `m` on an open work does.
+    pub(crate) fn merge_asked_from_the_review(&mut self, session: String) -> Effect {
+        let _work = self.open_work(session.clone());
+        self.act.busy = Some("reading the work to merge…");
+        Effect::Call(Call::MergeRead(session))
+    }
+
     /// `x`: `session` does not wait for the person since `since`. The screen says so
     /// now, and takes it back if the daemon does not.
     pub(crate) fn not_waiting(&mut self, session: String, since: i64) -> Effect {
@@ -2003,6 +2018,7 @@ impl App {
             Reply::ChangeTree(session, read) => return self.change_tree_read(&session, read),
             Reply::ChangeFile(asked, read) => return self.change_file_read(&asked, read),
             Reply::Summary(session, read) => return self.change_summary_read(&session, read),
+            Reply::Approved(session, answer) => return self.change_approved(&session, answer),
             Reply::ChangeMark(asked, marked) => return self.change_marked(&asked, marked),
             Reply::Remarks(asked, answer) => return self.remarks_answered(&asked, *answer),
             Reply::Message(id, read) => self.message_read(&id, read),

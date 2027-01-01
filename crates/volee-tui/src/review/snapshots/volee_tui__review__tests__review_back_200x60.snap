@@ -1,0 +1,64 @@
+---
+source: crates/volee-tui/src/review/tests.rs
+expression: text
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                                   ✓ 1 to review   3 at work · 2 missions
+╔═ Review ══ Documents the orders endpoints · docs-api · mission checkout · shop-docs · docs/orders → main · +625 −130 ════════════════════════════════════════════════════════════════════ esc close ═╗
+║ ↺ back: 3 commits since you approved 1a2b3c4, 2 files edited and not committed   w shows only what changed since your approval                                                                       ║
+║ ASKED    “Let a customer be refunded from the order page, with the reason kept.”   you, 2 h ago · your words                                                                    v the whole request  ║
+║ DONE     docs-api says: Endpoint, policy and gateway written, migration 0042 added, the old refund path removed. Left open: gift cards.                                                              ║
+║ TO KNOW  volee checked: ✓ tested on this result: bun test, 212 passed, at 4f1c2ab   ·   16 files · +625 −130 · 5 commits   ·   3 parts touched   ·   start with order_page.test.ts (tests)           ║
+║ 14 files to read · 2 folded                                                                                                                                                         d end the review ║
+║────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────║
+║ FILES  in reading order · T plain tree     │ M packages/payments/src/gateway.ts   +16 −4                                                                               file 11 of 14 · change 1 of 5 ║
+║                                            │                                                                                                                                                         ║
+║ TESTS · 2                                  │ @@ -38,6 +38,18 @@ export class PaymentGateway {                                                                                                        ║
+║  ▾ packages/api/tests/orders/              │  38  38     async capture(orderId: string, amount: Money): Promise<Capture> {                                                                           ║
+║    ○ M order_page.test.ts           +12 −2 │  39  39       const order = await this.orders.find(orderId);                                                                                            ║
+║  ▾ packages/api/tests/refunds/             │▌ 40     −     return this.client.capture(order.paymentId, amount);                                                                                      ║
+║    ○ A create_refund.test.ts           +84 │      40 +     const capture = await this.client.capture(order.paymentId, amount);                                                                       ║
+║                                            │      41 +     await this.ledger.record("capture", order.id, amount);                                                                                    ║
+║ INTERFACES AND DATA · 3                    │      42 +     return capture;                                                                                                                           ║
+║  ▾ packages/api/                           │  41  43     }                                                                                                                                           ║
+║    ○ M openapi.yaml                    +46 │  42  44                                                                                                                                                 ║
+║  ▾ packages/db/migrations/                 │      45 +   async refund(orderId: string, amount: Money, reason: RefundReason): Promise<Refund> {                                                       ║
+║    ○ A 0042_refunds.sql                +31 │      46 +     const order = await this.orders.find(orderId);                                                                                            ║
+║  ▾ packages/db/                            │      47 +     if (amount.cents > order.captured.cents) {                                                                                                ║
+║    ○ M schema.prisma                 +3 −1 │      48 +       throw new RefundTooLarge(order.id, amount);                                                                                             ║
+║                                            │      49 +     }                                                                                                                                         ║
+║ CODE · 8                                   │      50 +     const refund = await this.client.refund(order.paymentId, amount);                                                                         ║
+║  ▾ packages/api/src/orders/                │      51 +     await this.ledger.record("refund", order.id, amount);                                                                                     ║
+║    ○ D legacy_refund.ts                −57 │      52 +     return refund;                                                                                                                            ║
+║    ○ M order.ts                     +18 −6 │      53 +   }                                                                                                                                           ║
+║  ▾ packages/api/src/refunds/               │      54 +                                                                                                                                               ║
+║    ○ A policy.ts                       +41 │  43  55     async void(orderId: string): Promise<void> {                                                                                                ║
+║    ○ A service.ts                      +96 │ @@ -71,10 +83,10 @@ export class PaymentGateway {                                                                                                       ║
+║  ▾ packages/api/src/                       │  71  83     private async retry<T>(call: () => Promise<T>): Promise<T> {                                                                                ║
+║    ○ M routes.ts                    +14 −1 │  72     −     for (let attempt = 0; attempt < 3; attempt++) {                                                                                           ║
+║  ▾ packages/payments/src/                  │      84 +     for (let attempt = 0; attempt < this.retries; attempt++) {                                                                                ║
+║▌   ○ M gateway.ts                   +16 −4 │  73  85         try {                                                                                                                                   ║
+║    ○ R client.ts → stripe_client.ts  +3 −3 │  74  86           return await call();                                                                                                                  ║
+║  ▾ packages/ledger/src/                    │  75  87         } catch (error) {                                                                                                                       ║
+║    ○ M entry.rs                      +9 −3 │  76     −         if (!isTransient(error)) throw error;                                                                                                 ║
+║                                            │      88 +         if (!isTransient(error) || attempt === this.retries - 1) throw error;                                                                 ║
+║ CONFIGURATION · 1                          │      89 +         await sleep(backoff(attempt));                                                                                                        ║
+║  ▾ packages/payments/                      │  77  90         }                                                                                                                                       ║
+║    ○ M package.json                  +2 −1 │  78  91       }                                                                                                                                         ║
+║                                            │  79     −     throw new Error("unreachable");                                                                                                           ║
+║ FOLDED · 2 · lock, generated               │  80  92     }                                                                                                                                           ║
+║    ▸ M bun.lock                    +38 −12 │                                                                                                                                                         ║
+║    ▸ M packages/api/src/generate… +212 −40 │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW   tab next file   ] [ next, previous change   space read   c remark   t tree   d end the review   u side by side   T plain tree   ? keys   esc close

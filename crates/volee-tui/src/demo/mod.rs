@@ -511,6 +511,32 @@ impl App {
                 });
                 self.reply(Reply::ChangeTree(asked.session_id, Ok(tree)))
             }
+            // An approval is kept nowhere in the demo: it says what volee would.
+            Call::Approve(asked) => {
+                let approved = volee_proto::change::Approved {
+                    approval: volee_proto::change::Approval {
+                        commit: asked.tip.clone(),
+                        at: volee_core::time::Timestamp::from_millis(self.now),
+                        ..Default::default()
+                    },
+                    since: Some(0),
+                    ..Default::default()
+                };
+                let answer = volee_proto::change::Approving {
+                    ok: true,
+                    approved: Some(approved),
+                    note: None,
+                };
+                self.reply(Reply::Approved(asked.session_id.clone(), Ok(answer)))
+            }
+            Call::ApproveBack(session) => {
+                let answer = volee_proto::change::Approving {
+                    ok: true,
+                    approved: None,
+                    note: None,
+                };
+                self.reply(Reply::Approved(session, Ok(answer)))
+            }
             Call::Summary(session) => {
                 let summary = Box::new(crate::review::sample::summary(&session, self.now));
                 self.reply(Reply::Summary(session, Ok(summary)))

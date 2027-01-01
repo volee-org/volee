@@ -1379,6 +1379,25 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
                 let _ = sender.send(Message::Reply(Box::new(reply)));
                 return;
             }
+            Call::Approve(params) => {
+                let session = params.session_id.clone();
+                let answer = blocking::call::<volee_proto::change::Approve>(&socket, *params, slow)
+                    .map_err(|error| error.to_string());
+                let reply = Reply::Approved(session, answer);
+                let _ = sender.send(Message::Reply(Box::new(reply)));
+                return;
+            }
+            Call::ApproveBack(session) => {
+                let params = volee_proto::change::ApproveBackParams {
+                    session_id: session.clone(),
+                };
+                let answer =
+                    blocking::call::<volee_proto::change::ApproveBack>(&socket, params, slow)
+                        .map_err(|error| error.to_string());
+                let reply = Reply::Approved(session, answer);
+                let _ = sender.send(Message::Reply(Box::new(reply)));
+                return;
+            }
             Call::ChangeFile(params) => {
                 let read =
                     blocking::call::<volee_proto::change::File>(&socket, (*params).clone(), slow)

@@ -10,7 +10,8 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr;
-use volee_proto::change::{Piece, Told, Voice, WorkSummary, Writer, from};
+use volee_proto::change::{Piece, RemarkState, Told, Voice, WorkSummary, Writer, from};
+use volee_proto::said::Said;
 
 use super::Window;
 use crate::app::{App, Effect};
@@ -80,6 +81,12 @@ fn says(told: &Told, name: &str) -> String {
     }
 }
 
+/// A sentence of a report on one line: the marks of its code are taken off,
+/// the names stay. The whole report, on `v`, keeps them.
+fn plain(text: &str) -> String {
+    text.replace('`', "")
+}
+
 /// One line of what volee checked: a fact of another voice says so.
 fn fact(piece: &Piece) -> String {
     match piece.voice {
@@ -135,12 +142,12 @@ fn label(word: &str) -> (String, Style) {
 }
 
 /// ASKED, DONE and TO KNOW, one line each.
-fn three(summary: &WorkSummary, name: &str, now: i64) -> [Vec<(String, Style)>; 3] {
+fn three(summary: &WorkSummary, name: &str, now: i64, said: &Said) -> [Vec<(String, Style)>; 3] {
     let (text, dim, faint) = (fg(theme::TEXT), fg(theme::DIM), fg(theme::FAINT));
     let asked = match &summary.asked {
         Some(asked) => vec![
             label("ASKED"),
-            (format!("\u{201c}{}\u{201d}", asked.shown()), text),
+            (said.quoted(asked.shown()), text),
             (format!("   {}", whose(asked, now)), dim),
         ],
         None => vec![
@@ -152,7 +159,7 @@ fn three(summary: &WorkSummary, name: &str, now: i64) -> [Vec<(String, Style)>; 
         Some(done) => vec![
             label("DONE"),
             (format!("{} ", says(done, name)), dim),
-            (done.shown().to_owned(), text),
+            (plain(done.shown()), text),
         ],
         None => vec![
             label("DONE"),
@@ -187,7 +194,12 @@ fn short(summary: &WorkSummary, name: &str) -> Vec<(String, Style)> {
     let mut line = Vec::new();
     if let (Some((sign, style)), Some(proof)) = (proof(summary), &summary.facts.proof) {
         line.push((format!("{sign} "), style));
-        line.push((proof.word().to_owned(), text));
+        // "unknown" alone would read as an unknown work.
+        let word = match proof.key.as_str() {
+            "unknown" => "not checked",
+            _ => proof.word(),
+        };
+        line.push((word.to_owned(), text));
         line.push((" · ".to_owned(), faint));
     }
     let files = summary.facts.counts.files;
@@ -197,7 +209,7 @@ fn short(summary: &WorkSummary, name: &str) -> Vec<(String, Style)> {
     match summary.done.first() {
         Some(done) => {
             line.push((format!("{} ", says(done, name)), dim));
-            line.push((done.shown().to_owned(), text));
+            line.push((plain(done.shown()), text));
         }
         None => line.push(("it said nothing volee can read".to_owned(), faint)),
     }
@@ -205,6 +217,19 @@ fn short(summary: &WorkSummary, name: &str) -> Vec<(String, Style)> {
 }
 
 impl Window {
+    /// What the work is about, in one line: the one of its summary, else the
+    /// one volee has for its agent.
+    pub(super) fn subject(&self, agent: Option<&volee_proto::ui::UiAgent>) -> Option<String> {
+        let read = match &self.summary {
+            Known::Read(summary) => summary.subject.as_ref(),
+            _ => None,
+        };
+        let known = read.or_else(|| agent.and_then(|agent| agent.description.as_ref()));
+        known
+            .map(|subject| subject.text.trim().to_owned())
+            .filter(|text| !text.is_empty())
+    }
+
     /// The lines the summary takes at the top of the window.
     pub(super) fn summary_rows(wide: bool) -> u16 {
         if wide { ROWS } else { 1 }
@@ -258,6 +283,15 @@ pub(super) fn under(
     inside: Rect,
     wide: bool,
 ) -> Rect {
+    // Where the work is, when there is something to say: approved, back
+    // after an approval, every file read.
+    let mut inside = inside;
+    if let Some((words, style)) = window.state_line(app.now, !wide) {
+        let width = inside.width.saturating_sub(2);
+        put(buffer, inside.x + 1, inside.y, width, &words, style);
+        inside.y += 1;
+        inside.height = inside.height.saturating_sub(1);
+    }
     let taken = draw(app, window, buffer, inside, wide);
     Rect {
         y: inside.y + taken,
@@ -312,7 +346,10 @@ fn draw(app: &App, window: &Window, buffer: &mut Buffer, inside: Rect, wide: boo
         );
         return rows;
     }
-    let lines = three(summary, &window.name, app.now);
+    // The quotation marks are those of the person's language.
+    let language = app.snapshot.language.as_ref();
+    let said = Said::for_language(language.and_then(|language| language.told()));
+    let lines = three(summary, &window.name, app.now, &said);
     for (at, line) in lines.iter().enumerate() {
         let y = inside.y + size(at);
         if y >= inside.y + rows {
@@ -393,6 +430,44 @@ fn request_lines(
     lines
 }
 
+/// What the agent left open, its commits and the remarks of the person: what
+/// stood beside the diff before the summary came on top.
+fn work_lines(window: &Window, width: usize) -> Vec<(String, Style)> {
+    let (text, dim) = (fg(theme::TEXT), fg(theme::DIM));
+    let mut lines: Vec<(String, Style)> = Vec::new();
+    let title = |lines: &mut Vec<(String, Style)>, words: String| {
+        lines.push((String::new(), text));
+        lines.push((words, dim));
+    };
+    if let Some(work) = &window.work {
+        if !work.open_points.is_empty() {
+            title(&mut lines, "LEFT OPEN  what volee noticed".to_owned());
+            let points = work.open_points.iter();
+            let wrapped = points.flat_map(|point| wrap(&format!("· {point}"), width));
+            lines.extend(wrapped.map(|line| (line, text)));
+        }
+        if !work.commits.is_empty() {
+            title(&mut lines, format!("COMMITS · {}", work.commits.len()));
+            lines.extend(work.commits.iter().map(|commit| (commit.clone(), text)));
+        }
+    }
+    if !window.remarks.is_empty() {
+        title(&mut lines, format!("REMARKS · {}", window.remarks.len()));
+        for remark in &window.remarks {
+            let state = match remark.state {
+                RemarkState::Draft => "draft",
+                RemarkState::Sent => "sent",
+                RemarkState::Answered => "answered",
+                RemarkState::Closed => "closed",
+                RemarkState::Unknown => "?",
+            };
+            let place = super::remarks::place(&remark.anchor);
+            lines.push((format!("{} {place}  {state}", remark.number), text));
+        }
+    }
+    lines
+}
+
 /// The whole request over the window, when `v` opened it.
 pub(super) fn draw_request(app: &App, window: &mut Window, buffer: &mut Buffer, area: Rect) {
     let (Some(request), Known::Read(summary)) = (window.request, &window.summary) else {
@@ -403,13 +478,14 @@ pub(super) fn draw_request(app: &App, window: &mut Window, buffer: &mut Buffer, 
     };
     let width = REQUEST.min(area.width.saturating_sub(4));
     let inner = usize::from(width.saturating_sub(6));
-    let narrow = area.width < super::WIDE;
     // Whose words they are comes first, on a line of its own.
     let mut lines = vec![
         (whose(asked, app.now), fg(theme::DIM)),
         (String::new(), fg(theme::DIM)),
     ];
-    lines.extend(request_lines(summary, &window.name, inner, narrow));
+    // The whole report under the request, and what stood beside the diff.
+    lines.extend(request_lines(summary, &window.name, inner, true));
+    lines.extend(work_lines(window, inner));
     let most = area.height.saturating_sub(6);
     let rows = size(lines.len()).min(most);
     let title = match &asked.by {

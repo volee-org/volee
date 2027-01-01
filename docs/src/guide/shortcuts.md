@@ -244,7 +244,9 @@ The change of a finished work, file by file. `?` there shows these keys.
 | `s` | Send every remark as one fix request: it shows it and asks first |
 | `↵` | Show a folded file; load the rest of a long diff |
 | `D` | Your own diff tool, when one is installed. The review is there again when you quit it |
-| `v` | The whole request, as it was written: `j` `k` scroll, `y` copies it, any other key closes |
+| `v` | The whole request, as it was written, then the whole report of the agent, what volee checked, what is left open, the commits and your remarks: `j` `k` scroll, `y` copies the request, any other key closes |
+| `d` | End the review: nothing to report, nothing to report and merge, or send your remarks. Once approved: merge it, or take the approval back |
+| `w` | On a work that came back after your approval: only what changed since, or the whole change again |
 | `?` | The keys of the review; any key closes them, and does nothing else |
 | `esc`, `q` | Close |
 
@@ -254,6 +256,11 @@ goes back and the draft stays. `↵` on an empty text removes a remark that was 
 Before the remarks are sent: `↑` `↓` or `1` to `3` choose (send them, add a word for the
 whole change first, not yet), `↵` does what is chosen, page down shows the rest of the
 request, `esc` not yet. Only `↵` on the first choice sends.
+
+The end of a review, on `d`: `↑` `↓` or `1` to `3` choose, `↵` does what is chosen, `esc`
+not yet, and any other key does nothing. Files that are not read are named there, and
+hold nothing. Merging from there asks the same confirmation as `m` on an open work:
+`y` merges, `esc` cancels.
 
 Where no diff tool is named in `config.lua` and lazygit is installed, a small window
 asks which one: `↑` `↓` choose between volee and lazygit, `↵` opens, `esc` closes.

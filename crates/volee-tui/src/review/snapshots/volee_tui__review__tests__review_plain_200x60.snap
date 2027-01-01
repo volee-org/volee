@@ -3,11 +3,11 @@ source: crates/volee-tui/src/review/tests.rs
 expression: text
 ---
  VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                                   ✓ 1 to review   3 at work · 2 missions
-╔═ Review ══ docs-api · mission checkout · shop-docs · docs/orders → main · +625 −130 ═════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗
+╔═ Review ══ Documents the orders endpoints · docs-api · mission checkout · shop-docs · docs/orders → main · +625 −130 ════════════════════════════════════════════════════════════════════ esc close ═╗
 ║ ASKED    “Let a customer be refunded from the order page, with the reason kept.”   you, 2 h ago · your words                                                                    v the whole request  ║
 ║ DONE     docs-api says: Endpoint, policy and gateway written, migration 0042 added, the old refund path removed. Left open: gift cards.                                                              ║
 ║ TO KNOW  volee checked: ✓ tested on this result: bun test, 212 passed, at 4f1c2ab   ·   16 files · +625 −130 · 5 commits   ·   3 parts touched   ·   start with order_page.test.ts (tests)           ║
-║ 14 files to read · 2 folded                                                                                                                                                                          ║
+║ 14 files to read · 2 folded                                                                                                                                                         d end the review ║
 ║────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────║
 ║ FILES  in reading order · T plain tree     │ M packages/db/schema.prisma   +3 −1   plain: unknown language                                                              file 5 of 14 · change 1 of 1 ║
 ║                                            │                                                                                                                                                         ║
@@ -61,4 +61,4 @@ expression: text
 ║                                            │                                                                                                                                                         ║
 ║                                            │                                                                                                                                                         ║
 ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
- REVIEW   tab next file   ] [ next, previous change   space read   c remark   t tree   u side by side   T plain tree   ? keys   esc close
+ REVIEW   tab next file   ] [ next, previous change   space read   c remark   t tree   d end the review   u side by side   T plain tree   ? keys   esc close

@@ -9,7 +9,8 @@ use ratatui::crossterm::event::{
 use ratatui::layout::Rect;
 use ratatui::style::Modifier;
 use volee_proto::change::{
-    Anchor, Group, LineKind, MarkParams, Marked, Remark, RemarkState, Remarks, Sending, Side,
+    Anchor, Approved, Approving, Group, LineKind, MarkParams, Marked, Remark, RemarkState, Remarks,
+    Sending, Side,
 };
 
 use super::diff::{self, Row};
@@ -65,6 +66,32 @@ fn serve(app: &mut App, mut effect: Option<Effect>) -> Option<Effect> {
             Call::Summary(session) => {
                 let summary = Box::new(sample::summary(&session, app.now));
                 app.reply(Reply::Summary(session, Ok(summary)))
+            }
+            // The daemon keeps the approval of the commit that was read.
+            Call::Approve(asked) => {
+                let approved = Approved {
+                    approval: volee_proto::change::Approval {
+                        commit: asked.tip.clone(),
+                        at: volee_core::time::Timestamp::from_millis(app.now),
+                        ..Default::default()
+                    },
+                    since: Some(0),
+                    ..Approved::default()
+                };
+                let answer = Approving {
+                    ok: true,
+                    approved: Some(approved),
+                    note: None,
+                };
+                app.reply(Reply::Approved(asked.session_id.clone(), Ok(answer)))
+            }
+            Call::ApproveBack(session) => {
+                let answer = Approving {
+                    ok: true,
+                    approved: None,
+                    note: None,
+                };
+                app.reply(Reply::Approved(session, Ok(answer)))
             }
             // The closing words of the agent: the fixture has none.
             Call::Work(_) => None,
@@ -1070,8 +1097,12 @@ fn a_remark_on_a_file_in_the_tree_and_on_the_whole_change() {
     assert_eq!(kept()[1].anchor, Anchor::Change);
     let text = screen(&mut app, LARGE.0, LARGE.1);
     assert!(text.contains("2 remarks to send"), "{text}");
+    // The list of the remarks is with the whole request, on `v`.
+    keys(&mut app, "v");
+    let text = screen(&mut app, LARGE.0, LARGE.1);
     assert!(text.contains("REMARKS · 2"), "{text}");
     assert!(text.contains("2 the whole change  draft"), "{text}");
+    keys(&mut app, "x");
 
     // On a folder there is no file to remark on, and it is said.
     key(&mut app, KeyCode::Left);
@@ -1675,13 +1706,12 @@ fn v_opens_the_whole_request_as_it_was_written() {
         );
         assert!(text.contains("y copy   esc close"), "{text}");
         insta::assert_snapshot!(name, text);
-        // On a narrow screen the rest of the summary is there too, whole, a
-        // page further.
+        // The whole report and what volee checked are under the request: a
+        // page further on a small screen.
         keys(&mut app, "  ");
         let further = screen(&mut app, size.0, size.1);
-        assert_eq!(
+        assert!(
             further.contains("TO KNOW  what volee checked itself"),
-            size == SMALL,
             "{further}"
         );
         keys(&mut app, "g");
@@ -1698,4 +1728,305 @@ fn v_opens_the_whole_request_as_it_was_written() {
             "the key that closes does nothing else"
         );
     }
+}
+
+#[test]
+fn d_opens_three_choices_and_says_the_files_that_are_not_read() {
+    for (size, name) in [(LARGE, "review_end_200x60"), (SMALL, "review_end_100x30")] {
+        let mut app = on_the_gateway(size);
+        keys(&mut app, " ");
+        let text = screen(&mut app, size.0, size.1);
+        assert!(text.contains(if size == LARGE {
+            "d end the review"
+        } else {
+            "d end"
+        }));
+        keys(&mut app, "d");
+        let text = screen(&mut app, size.0, size.1);
+        assert!(text.contains("End the review of docs-api"), "{text}");
+        // What is not read is said, and holds nothing.
+        assert!(text.contains("You read 1 of 14 files. 13 are not read, and that holds nothing:"));
+        assert!(
+            text.contains("order_page.test.ts, create_refund.test.ts"),
+            "{text}"
+        );
+        assert!(text.contains("▸ 1 Nothing to report"), "{text}");
+        assert!(text.contains("  2 Nothing to report, and merge"), "{text}");
+        assert!(text.contains("  3 Send my remarks"), "{text}");
+        assert!(
+            text.contains("volee keeps that you approved 4f1c2ab"),
+            "{text}"
+        );
+        assert!(
+            text.contains("↵ does what is chosen   1-3 choose   esc not yet"),
+            "{text}"
+        );
+        insta::assert_snapshot!(name, text);
+        // A letter typed by habit ends nothing, and esc leaves everything.
+        assert_eq!(press(&mut app, KeyCode::Char('m')), None);
+        assert!(app.review.end.is_some());
+        assert_eq!(press(&mut app, KeyCode::Esc), None);
+        assert!(app.review.end.is_none());
+        assert_eq!(app.overlay, Some(Overlay::Review), "the window stays");
+    }
+}
+
+#[test]
+fn nothing_to_report_approves_the_commit_that_was_read() {
+    let mut app = on_the_gateway(LARGE);
+    keys(&mut app, "d");
+    let asked = press(&mut app, KeyCode::Char('1'));
+    // The tip the window read, whole: a branch that moved since is refused.
+    let Some(Effect::Call(Call::Approve(params))) = &asked else {
+        panic!("{asked:?}");
+    };
+    assert_eq!(
+        (params.session_id.as_str(), params.tip.as_str()),
+        (DONE, sample::tree().to.as_str())
+    );
+    // `d` again while the daemon writes: it waits.
+    keys(&mut app, "d");
+    assert!(app.review.end.is_none());
+    assert_eq!(
+        app.note.as_deref(),
+        Some("The daemon is writing your approval: one moment.")
+    );
+    serve(&mut app, asked);
+    assert_eq!(
+        app.note.as_deref(),
+        Some("approved at 4f1c2ab: the work left To review.")
+    );
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(text.contains(
+        "✓ approved at 4f1c2ab by you, <1 m ago · not merged · the branch did not move since"
+    ));
+    assert!(
+        text.contains("d merge it, or take the approval back"),
+        "{text}"
+    );
+    insta::assert_snapshot!("review_approved_200x60", text);
+
+    // Approved: `d` offers the merge of today, or to take the approval back.
+    keys(&mut app, "d");
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(
+        text.contains("▸ 1 Merge it") && text.contains("2 Take the approval back"),
+        "{text}"
+    );
+    let back = press(&mut app, KeyCode::Char('2'));
+    assert!(matches!(&back, Some(Effect::Call(Call::ApproveBack(session))) if session == DONE));
+    serve(&mut app, back);
+    assert_eq!(
+        app.note.as_deref(),
+        Some("The approval is taken back: the work is in To review again.")
+    );
+    assert!(!screen(&mut app, LARGE.0, LARGE.1).contains("approved at"));
+}
+
+#[test]
+fn a_refusal_of_the_daemon_is_one_line_with_its_reason() {
+    let mut app = on_the_gateway(LARGE);
+    keys(&mut app, "d");
+    let asked = press(&mut app, KeyCode::Enter);
+    assert!(matches!(&asked, Some(Effect::Call(Call::Approve(_)))));
+    let refused = Approving {
+        ok: false,
+        approved: None,
+        note: Some("Not approved: docs-api is still at work".to_owned()),
+    };
+    app.reply(Reply::Approved(DONE.to_owned(), Ok(refused)));
+    assert_eq!(
+        app.note.as_deref(),
+        Some("Not approved: docs-api is still at work")
+    );
+    assert_eq!(app.overlay, Some(Overlay::Review));
+    assert!(app.review.approved().is_none());
+
+    keys(&mut app, "d");
+    let asked = press(&mut app, KeyCode::Enter);
+    assert!(asked.is_some());
+    app.reply(Reply::Approved(
+        DONE.to_owned(),
+        Err("the daemon does not answer".to_owned()),
+    ));
+    assert_eq!(
+        app.note.as_deref(),
+        Some("Not approved: the daemon does not answer")
+    );
+}
+
+#[test]
+fn nothing_to_report_and_merge_asks_the_merge_of_today_and_no_other() {
+    let mut app = on_the_gateway(LARGE);
+    keys(&mut app, "d");
+    let asked = press(&mut app, KeyCode::Char('2'));
+    assert!(matches!(&asked, Some(Effect::Call(Call::Approve(_)))));
+    // Approved: the window closes and the work is read for the confirmation of `m`.
+    let Some(Effect::Call(Call::Approve(params))) = asked else {
+        unreachable!()
+    };
+    let approved = Approved {
+        approval: volee_proto::change::Approval {
+            commit: params.tip.clone(),
+            ..Default::default()
+        },
+        since: Some(0),
+        ..Approved::default()
+    };
+    let answer = Approving {
+        ok: true,
+        approved: Some(approved),
+        note: None,
+    };
+    let next = app.reply(Reply::Approved(DONE.to_owned(), Ok(answer)));
+    assert!(
+        matches!(&next, Some(Effect::Call(Call::MergeRead(session))) if session == DONE),
+        "{next:?}"
+    );
+    assert_eq!(app.overlay, None, "the review closed for the confirmation");
+    assert_eq!(
+        app.note.as_deref(),
+        Some("approved at 4f1c2ab: the work left To review.")
+    );
+    // Refused: nothing is merged and the window stays.
+    let mut app = on_the_gateway(LARGE);
+    keys(&mut app, "d");
+    press(&mut app, KeyCode::Char('2'));
+    let refused = Approving {
+        ok: false,
+        approved: None,
+        note: Some("Not approved: the branch moved since it was read".to_owned()),
+    };
+    assert_eq!(
+        app.reply(Reply::Approved(DONE.to_owned(), Ok(refused))),
+        None
+    );
+    assert_eq!(app.overlay, Some(Overlay::Review));
+}
+
+#[test]
+fn send_my_remarks_is_what_s_does_and_with_none_it_says_so() {
+    let mut app = on_the_gateway(LARGE);
+    keys(&mut app, "d3");
+    assert!(app.review.send.is_none());
+    assert!(
+        app.note.is_some(),
+        "with no draft it says why nothing is sent"
+    );
+    remark(&mut app, 'c', "why three times");
+    keys(&mut app, "d");
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    // The remarks come first when there are some.
+    assert!(text.contains("▸ 3 Send my 1 remark"), "{text}");
+    assert!(text.contains("1 remark is a draft."), "{text}");
+    assert!(text.contains("Your draft is kept, not sent."), "{text}");
+    key(&mut app, KeyCode::Enter);
+    assert!(
+        app.review.send.is_some(),
+        "the fix request is shown first, as s does"
+    );
+}
+
+#[test]
+fn one_line_offers_to_end_when_every_file_is_read_and_nothing_opens_by_itself() {
+    for (size, words) in [
+        (
+            LARGE,
+            "nothing to report, nothing to report and merge, or your remarks.",
+        ),
+        (SMALL, "nothing to report, merge, or remarks."),
+    ] {
+        let mut app = on_the_gateway(size);
+        let text = screen(&mut app, size.0, size.1);
+        assert!(!text.contains("Every file is read"), "{text}");
+        for file in &mut app.review.tree.as_mut().unwrap().files {
+            file.read = true;
+        }
+        let counts = &mut app.review.tree.as_mut().unwrap().counts;
+        counts.read = counts.files - counts.folded;
+        let text = screen(&mut app, size.0, size.1);
+        assert!(
+            text.contains("✓ Every file is read. d ends the review:"),
+            "{text}"
+        );
+        assert!(text.contains(words), "{text}");
+        assert!(app.review.end.is_none(), "nothing opens by itself");
+        if size == LARGE {
+            insta::assert_snapshot!("review_all_read_200x60", text);
+        } else {
+            insta::assert_snapshot!("review_all_read_100x30", text);
+        }
+        keys(&mut app, "d");
+        assert!(screen(&mut app, size.0, size.1).contains("You read every file: 14 of 14."));
+    }
+}
+
+#[test]
+fn a_work_back_after_an_approval_says_why_and_w_shows_what_changed_since() {
+    let mut app = on_the_gateway(LARGE);
+    let mut summary = sample::summary(DONE, app.now);
+    summary.facts.approved = Some(Approved {
+        approval: volee_proto::change::Approval {
+            commit: "1a2b3c4d5e6f".to_owned(),
+            ..Default::default()
+        },
+        since: Some(3),
+        uncommitted: 2,
+        ..Approved::default()
+    });
+    app.review.summary_asked = true;
+    app.reply(Reply::Summary(DONE.to_owned(), Ok(Box::new(summary))));
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(
+        text.contains(
+            "↺ back: 3 commits since you approved 1a2b3c4, 2 files edited and not committed"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains("w shows only what changed since your approval"),
+        "{text}"
+    );
+    insta::assert_snapshot!("review_back_200x60", text);
+    // `w` reads the tree again, from the approved commit.
+    let asked = press(&mut app, KeyCode::Char('w'));
+    let Some(Effect::Call(Call::ChangeTree(params))) = &asked else {
+        panic!("{asked:?}");
+    };
+    assert_eq!(params.since.as_deref(), Some("1a2b3c4d5e6f"));
+    serve(&mut app, asked);
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(
+        text.contains("shown: what changed since your approval · w the whole change"),
+        "{text}"
+    );
+    let asked = press(&mut app, KeyCode::Char('w'));
+    assert!(
+        matches!(&asked, Some(Effect::Call(Call::ChangeTree(params))) if params.since.is_none())
+    );
+
+    // With nothing approved, `w` says what it is for.
+    let mut app = on_the_gateway(LARGE);
+    keys(&mut app, "w");
+    assert!(
+        app.note
+            .as_deref()
+            .is_some_and(|note| note.starts_with("w shows what changed since"))
+    );
+}
+
+#[test]
+fn the_request_is_quoted_as_the_language_of_the_person_quotes() {
+    let mut app = on_the_gateway(LARGE);
+    assert!(screen(&mut app, LARGE.0, LARGE.1).contains("\u{201c}Let a customer be refunded"));
+    app.snapshot.language = Some(Box::new(volee_proto::language::AiLanguage {
+        value: "French".to_owned(),
+        chosen: true,
+        ..Default::default()
+    }));
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(
+        text.contains("\u{ab}\u{a0}Let a customer be refunded"),
+        "{text}"
+    );
 }

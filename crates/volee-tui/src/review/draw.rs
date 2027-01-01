@@ -24,8 +24,6 @@ use crate::theme::{self, bold, fg};
 
 /// The columns of the tree beside the diff.
 const TREE: u16 = 44;
-/// The columns of the work beside the diff.
-const WORK: u16 = 40;
 /// The smallest inside the window is drawn in.
 const LEAST: (u16, u16) = (40, 6);
 
@@ -588,7 +586,7 @@ fn place_words(window: &Window, short: bool) -> String {
 }
 
 /// A commit as it is written short.
-fn short(commit: &str) -> &str {
+pub(super) fn short(commit: &str) -> &str {
     commit.get(..7).unwrap_or(commit)
 }
 
@@ -854,90 +852,6 @@ pub(super) fn remark_words(remark: &Remark) -> String {
     format!("Remark {}, {state}: {text}{then}", remark.number)
 }
 
-/// A title of the column of the work.
-fn title(buffer: &mut Buffer, room: Rect, y: &mut u16, words: &str) -> bool {
-    if *y + 1 >= room.bottom() {
-        return false;
-    }
-    put(buffer, room.x, *y, room.width, words, bold(theme::MAUVE));
-    *y += 1;
-    true
-}
-
-/// The work beside the diff: the closing words of the agent, what it left
-/// open, its commits, and what comes after the reading.
-fn work_column(window: &Window, buffer: &mut Buffer, room: Rect) {
-    let wide = usize::from(room.width);
-    let mut y = room.y;
-    let write = |buffer: &mut Buffer, y: &mut u16, lines: Vec<String>, most: usize, style| {
-        for line in lines.into_iter().take(most) {
-            if *y >= room.bottom() {
-                return;
-            }
-            put(buffer, room.x, *y, room.width, &line, style);
-            *y += 1;
-        }
-        *y += 1;
-    };
-    let count = window.remarks.len();
-    if count > 0 && title(buffer, room, &mut y, &format!("REMARKS · {count}")) {
-        let mut lines: Vec<String> = window
-            .remarks
-            .iter()
-            .map(|remark| {
-                let state = match remark.state {
-                    RemarkState::Draft => "draft",
-                    RemarkState::Sent => "sent",
-                    RemarkState::Answered => "answered",
-                    RemarkState::Closed => "closed",
-                    RemarkState::Unknown => "?",
-                };
-                let place = remarks::place(&remark.anchor);
-                // The end of a path is its name: it is what stays.
-                let most = wide.saturating_sub(state.len() + 6);
-                let skip = place.chars().count().saturating_sub(most);
-                let place: String = place.chars().skip(skip).collect();
-                format!("{} {place}  {state}", remark.number)
-            })
-            .collect();
-        let drafts = window.drafts();
-        lines.truncate(8);
-        if drafts > 0 {
-            // It asks first: what is written here is what the key starts.
-            lines.push(if drafts == 1 {
-                "s asks to send the draft".to_owned()
-            } else {
-                format!("s asks to send the {drafts} drafts")
-            });
-        }
-        write(buffer, &mut y, lines, 9, fg(theme::TEXT));
-    }
-    let Some(work) = &window.work else {
-        return;
-    };
-    if !work.summary.trim().is_empty() && title(buffer, room, &mut y, "THE WORK") {
-        write(
-            buffer,
-            &mut y,
-            wrap(work.summary.trim(), wide),
-            10,
-            fg(theme::TEXT),
-        );
-    }
-    if !work.open_points.is_empty() && title(buffer, room, &mut y, "LEFT OPEN") {
-        let points = work.open_points.iter();
-        let wrapped = points.flat_map(|point| wrap(&format!("· {point}"), wide));
-        write(buffer, &mut y, wrapped.collect(), 6, fg(theme::TEXT));
-    }
-    let commits = format!("COMMITS · {}", work.commits.len());
-    if !work.commits.is_empty() && title(buffer, room, &mut y, &commits) {
-        write(buffer, &mut y, work.commits.clone(), 8, fg(theme::DIM));
-    }
-    if window.tool && title(buffer, room, &mut y, "THEN") {
-        crate::draw::windows::keys(buffer, room.x, y, room.width, "D your diff tool");
-    }
-}
-
 /// What the line under the title says of the whole change, or what the
 /// window waits for.
 fn status(window: &Window, short: bool) -> (String, Style) {
@@ -1019,8 +933,10 @@ fn status(window: &Window, short: bool) -> (String, Style) {
 
 /// What is written on the frame after the name of the window.
 fn frame_words(app: &App, window: &Window, short: bool) -> String {
-    let mut words = vec![window.name.clone()];
     let agent = app.agent(&window.session);
+    // What the work is about comes first, when volee has a line for it.
+    let mut words: Vec<String> = window.subject(agent).into_iter().collect();
+    words.push(window.name.clone());
     if !short {
         if let Some(mission) = agent.and_then(|agent| agent.mission.as_deref()) {
             words.push(format!("mission {mission}"));
@@ -1047,7 +963,7 @@ fn frame_words(app: &App, window: &Window, short: bool) -> String {
 
 /// The keys of the window, over it.
 fn help(buffer: &mut Buffer, area: Rect) {
-    const LINES: [&str; 17] = [
+    const LINES: [&str; 19] = [
         "tab  ⇧tab     the next file that is read, the one before",
         "] [           the next change, the one before; goes on in the next file",
         "↑ ↓  j k      one line; in the tree, one file",
@@ -1061,7 +977,9 @@ fn help(buffer: &mut Buffer, area: Rect) {
         "s             send every remark as one fix request: it shows it and asks first",
         "↵             show a folded file; load the rest of a long diff",
         "D             your own diff tool, when one is installed",
-        "v             the whole request, as it was written; y copies it",
+        "v             the whole request, the report and the commits; y copies",
+        "d             end the review: nothing to report, merge, or your remarks",
+        "w             only what changed since your approval, or the whole change",
         "wheel         moves the column it is over",
         "click         a file: shows it     a line: puts the cursor there",
         "esc  q        close",
@@ -1104,6 +1022,7 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer, area: Rect) {
     }
     remarks::draw(&mut window, buffer, at);
     summary::draw_request(app, &mut window, buffer, at);
+    super::end::draw(&window, buffer, at);
     *app.review = window;
 }
 
@@ -1153,13 +1072,15 @@ fn whole(app: &App, window: &mut Window, buffer: &mut Buffer, at: Rect, inside: 
 
     let (words, style) = status(window, !wide);
     let in_tree = window.on_the_tree(width);
-    let mut room = inside.width.saturating_sub(2);
-    if !wide {
-        let other = if in_tree { "t diff" } else { "t tree" };
-        let x = inside.right().saturating_sub(size(other.width()) + 1);
-        crate::draw::windows::keys(buffer, x, inside.y, size(other.width()), other);
-        room = x.saturating_sub(inside.x + 2);
-    }
+    // How the review ends, where the line of its reading ends.
+    let other = match (wide, in_tree) {
+        (true, _) => "d end the review",
+        (false, true) => "d end   t diff",
+        (false, false) => "d end   t tree",
+    };
+    let x = inside.right().saturating_sub(size(other.width()) + 1);
+    crate::draw::windows::keys(buffer, x, inside.y, size(other.width()), other);
+    let room = x.saturating_sub(inside.x + 2);
     put(buffer, inside.x + 1, inside.y, room, &words, style);
 
     let top = inside.y + 1;
@@ -1175,10 +1096,6 @@ fn whole(app: &App, window: &mut Window, buffer: &mut Buffer, at: Rect, inside: 
     let rule = "─".repeat(usize::from(inside.width));
     put(buffer, inside.x, top, inside.width, &rule, fg(theme::FAINT));
     let tree_wide = TREE.min(inside.width / 3);
-    // The work comes beside the diff once the daemon read it.
-    let beside = window.work.is_some() || !window.remarks.is_empty();
-    let with_work = width >= TWO_COLUMNS && !window.two && beside;
-    let work_wide = if with_work { WORK } else { 0 };
     let between = |buffer: &mut Buffer, x: u16| {
         put(buffer, x, top, 1, "┬", fg(theme::FAINT));
         for y in top + 1..inside.bottom() {
@@ -1199,11 +1116,10 @@ fn whole(app: &App, window: &mut Window, buffer: &mut Buffer, at: Rect, inside: 
     // The wheel moves the tree from anywhere in its column.
     window.view.tree = tree;
 
-    let after = if with_work { work_wide + 1 } else { 0 };
     let diff = Rect::new(
         tree.right() + 1,
         below.y,
-        below.width.saturating_sub(tree_wide + 1 + after),
+        below.width.saturating_sub(tree_wide + 1),
         below.height,
     );
     diff_heading(window, buffer, Rect { height: 1, ..diff });
@@ -1215,16 +1131,6 @@ fn whole(app: &App, window: &mut Window, buffer: &mut Buffer, at: Rect, inside: 
     );
     if diff_lines(window, buffer, lines, !in_tree) {
         waits_for_colours(app);
-    }
-    if with_work {
-        between(buffer, diff.right());
-        let work = Rect::new(
-            diff.right() + 2,
-            below.y,
-            work_wide.saturating_sub(2),
-            below.height,
-        );
-        work_column(window, buffer, work);
     }
 }
 
@@ -1267,6 +1173,9 @@ pub(crate) fn keys(app: &App) -> String {
     }
     if window.request.is_some() {
         return "j k scroll   y copy   esc close".to_owned();
+    }
+    if window.end.is_some() {
+        return "↵ does what is chosen   1-3 choose   esc not yet".to_owned();
     }
     let tree_order = if window.plain {
         "T reading order"
@@ -1321,6 +1230,7 @@ pub(crate) fn keys(app: &App) -> String {
             keys.push(if long { &send.0 } else { &send.1 });
         }
         keys.push("t tree");
+        keys.push(if long { "d end the review" } else { "d end" });
         if app.width >= TWO_COLUMNS {
             keys.push(if window.side {
                 "u one column"

@@ -561,6 +561,14 @@ impl App {
             | Call::Disk
             | Call::Tuning(_)
             | Call::Projects => return None,
+            Call::Approve(asked) => Deed::asked(format!(
+                "your approval of the work of {}",
+                self.whose(&asked.session_id)
+            )),
+            Call::ApproveBack(session) => Deed::asked(format!(
+                "your approval of the work of {}, taken back",
+                self.whose(session)
+            )),
             Call::Aside(asked) => {
                 asked.tip.as_ref()?;
                 Deed::asked_long(format!("{} set aside", folder(&asked.path)))

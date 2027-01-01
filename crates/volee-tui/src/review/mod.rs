@@ -12,6 +12,7 @@
 
 mod diff;
 mod draw;
+mod end;
 mod remarks;
 pub(crate) mod sample;
 mod summary;
@@ -148,6 +149,17 @@ pub(crate) struct Window {
     summary_asked: bool,
     /// The whole request is open over the window.
     request: Option<summary::Request>,
+    /// The choices that end the review are open over the window.
+    end: Option<end::End>,
+    /// What was chosen, on its way to the daemon.
+    approving: Option<end::Choice>,
+    /// The merge of today was chosen: the window closes for its confirmation.
+    leaves_to_merge: bool,
+    /// The work is back after an approval: what it is is asked first, so that
+    /// the window opens on what changed since.
+    back: bool,
+    /// The approved commit, when only what changed after it is shown.
+    since: Option<String>,
     /// Every file by its path, not the reading order.
     plain: bool,
     folds: tree::Folds,
@@ -619,6 +631,11 @@ impl App {
             cwd: agent.cwd.clone(),
             tool: self.their_diff_tool(),
             work: work.cloned().map(Box::new),
+            back: agent
+                .to_review
+                .as_ref()
+                .and_then(|to_review| to_review.why.as_deref())
+                .is_some_and(|why| why.starts_with("back in To review")),
             tree_follows: true,
             ..Window::default()
         };
@@ -650,9 +667,13 @@ impl App {
             if window.asked_tree || window.why.is_some() {
                 return None;
             }
+            if window.back && !std::mem::replace(&mut window.summary_asked, true) {
+                return Some(Effect::Call(Call::Summary(window.session.clone())));
+            }
             window.asked_tree = true;
             return Some(Effect::Call(Call::ChangeTree(TreeParams {
                 session_id: window.session.clone(),
+                since: window.since.clone(),
                 ..TreeParams::default()
             })));
         }
@@ -727,8 +748,8 @@ impl App {
         if window.send.is_some() {
             return window.send_key(key);
         }
-        if window.request.is_some() {
-            return window.request_key(key);
+        if window.request.is_some() || window.end.is_some() {
+            return self.over_the_review(key);
         }
         let tree = window.on_the_tree(width);
         let page = isize::try_from(usize::from(window.view.text.height).max(2) - 1).unwrap_or(1);
@@ -779,6 +800,8 @@ impl App {
             }
             KeyCode::Char('D') => return self.their_diff(),
             KeyCode::Char('v') => window.open_request(),
+            KeyCode::Char('d') => window.open_end(),
+            KeyCode::Char('w') => window.turn_since(),
             KeyCode::Char('c') => window.remark(tree, false),
             KeyCode::Char('C') => window.remark(tree, true),
             // It asks first, always: nothing leaves on this key.
@@ -929,6 +952,12 @@ impl App {
             Ok(summary) => summary::Known::Read(summary),
             Err(why) => summary::Known::Failed(why),
         };
+        // Back after an approval, and not read yet: only what changed since.
+        if window.back && window.tree.is_none() && window.can_show_since() {
+            window.since = window
+                .approved()
+                .map(|approved| approved.approval.commit.clone());
+        }
         self.next_review()
     }
 

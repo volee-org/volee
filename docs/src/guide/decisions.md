@@ -192,7 +192,50 @@ whose word it is:
   result, the size of the change, the parts it touches and the file to start with.
 
 On a narrow screen the three are one line (the check, the files, the start of what the
-agent says), and `v` opens them whole with the request.
+agent says), and `v` opens them whole with the request. Under the request, `v` also has
+the whole report of the agent, what it left open, its commits and your remarks.
+
+### Ending the review
+
+A review is ended where it is read. `d` in the window opens three choices:
+
+```text
+╔═ End the review of refunds-api ═════════════════════════════════════════════════════════╗
+║ You read 3 of 12 files. 9 are not read, and that holds nothing:                         ║
+║ ledger.ts, stripe_client.ts, routes.ts, legacy_refund.ts, openapi.yaml, …               ║
+║ 2 remarks are drafts.                                                                   ║
+║                                                                                         ║
+║   1 Nothing to report                                                                   ║
+║     The work leaves To review. volee keeps that you approved 4f1c2ab, and brings the    ║
+║     work back if the branch moves. Your 2 drafts are kept, not sent.                    ║
+║                                                                                         ║
+║   2 Nothing to report, and merge                                                        ║
+║     The same, then the merge of mission/refunds into main is asked once more, as m asks ║
+║     today.                                                                              ║
+║                                                                                         ║
+║ ▸ 3 Send my 2 remarks                                                                   ║
+║     As one fix request, which you read word for word first. The work stays in To review ║
+║     until refunds-api answers.                                                          ║
+╚═ ↵ does what is chosen   1-3 choose   esc not yet ══════════════════════════════════════╝
+```
+
+- **Nothing to report** approves the commit you read, and only that one: it is what
+  `volee review <agent> --approve` does. The daemon refuses while the agent is still at
+  work, or when the branch moved since the window read it, and the window says why in
+  one line.
+- **Nothing to report, and merge** approves, then closes the window on the confirmation
+  of `m`: there is one way to merge, and `y` is still yours to press.
+- **Send my remarks** is `s`: the fix request is shown word for word first.
+
+Files that are not read are named, and hold nothing. Nothing opens by itself: when every
+file is read, one line at the top says that `d` ends the review.
+
+Once approved, the first line says `✓ approved at 4f1c2ab by you, 12 min ago`, and `d`
+offers to merge or to take the approval back. When the branch moves afterwards, the work
+is back in To review and the line says why (`↺ back: 3 commits since you approved
+4f1c2ab, 2 files edited and not committed`). The window then opens on what changed since
+your approval when the approved commit is still in the branch; `w` shows the whole change,
+and `w` again what changed since.
 
 The picture below is of an earlier version, without these lines.
 
