@@ -13,6 +13,7 @@
 [![Docs](https://img.shields.io/badge/docs-volee--org.github.io-8839ef)](https://volee-org.github.io/volee/)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license)
 [![MSRV](https://img.shields.io/badge/MSRV-1.90-orange)](https://github.com/volee-org/volee/blob/main/Cargo.toml)
+[![Status: beta](https://img.shields.io/badge/status-beta-yellow)](#beta)
 
 </div>
 
@@ -22,6 +23,13 @@ read, questions to answer and permissions to grant, at moments you do not
 choose. volee watches them all, shows who works for whom, and puts what needs
 you one key away. It works in a plain terminal: Rex, tmux, tuios and herdr are
 optional adapters.
+
+<a id="beta"></a>
+**volee is in beta.** It is used for real every day, but nothing is final.
+
+- Screens, keys, settings and commands may change from one version to the next. There are defects, and each version says its known limits in the [CHANGELOG](CHANGELOG.md).
+- Keep your work in git, read before you merge, read the CHANGELOG before an update, and [say what breaks](https://github.com/volee-org/volee/issues).
+- The safety promises do not change: they are what [SECURITY.md](SECURITY.md) and the [docs](https://volee-org.github.io/volee/) say, no more.
 
 <p align="center">
   <img src="docs/src/images/tour/hero.gif" alt="volee demo: the tree of agents, the list, a filter, Messages" width="860">
