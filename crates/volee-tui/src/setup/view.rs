@@ -202,6 +202,9 @@ pub(crate) fn draw(wizard: &Wizard, context: &Context<'_>, buffer: &mut Buffer, 
         *first = (format!("  ↑ {} more above", skip + 1), fg(theme::DIM));
     }
     write(buffer, inside, inside.y, &shown);
+    if wizard.step == Step::Language {
+        quiet_hint(buffer, inside);
+    }
     let at = inside
         .bottom()
         .saturating_sub(u16::try_from(keys.len()).unwrap_or(1));
@@ -237,6 +240,26 @@ pub(crate) fn draw(wizard: &Wizard, context: &Context<'_>, buffer: &mut Buffer, 
             "any key closes",
             fg(theme::DIM),
         );
+    }
+}
+
+/// The hint beside the field of the language is grey, as in the window asked
+/// once: a line has one style here, and the field is bright.
+fn quiet_hint(buffer: &mut Buffer, inside: Rect) {
+    let hint = crate::language::HINT;
+    let wide = u16::try_from(hint.chars().count()).unwrap_or(u16::MAX);
+    for y in inside.y..inside.bottom() {
+        let row: String = (inside.x..inside.right())
+            .map(|x| buffer[(x, y)].symbol().to_owned())
+            .collect();
+        let Some(byte) = row.find(hint) else { continue };
+        let from = inside.x + u16::try_from(row[..byte].chars().count()).unwrap_or(0);
+        for x in from..(from + wide).min(inside.right()) {
+            let cell = &mut buffer[(x, y)];
+            cell.set_style(fg(theme::DIM));
+            cell.modifier.remove(ratatui::style::Modifier::BOLD);
+        }
+        return;
     }
 }
 

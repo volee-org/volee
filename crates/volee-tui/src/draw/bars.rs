@@ -594,6 +594,8 @@ fn over(app: &App) -> Option<&'static str> {
             Overlay::Leader(_) => "esc close   ⌫ back",
             Overlay::Output => "esc back",
             Overlay::Themes(_) | Overlay::Sound(_) | Overlay::Wait(_) => "↵ keep   esc back",
+            // Its keys are said once, in the window: `esc` does not only close it.
+            Overlay::LanguageQuestion(_) => "",
             _ => "esc close",
         });
     }
