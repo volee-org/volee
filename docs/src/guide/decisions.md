@@ -105,10 +105,11 @@ its work over To review: `esc` comes back to its line there.
 
 Its heading is **Finished · nobody waits for an answer**. Each line is titled by what the
 work is about, with the name of its agent, the size of its change and the proof of its check
-under it (`cart-totals · +32 −5 · tested on this result`); where the list is narrow the
-files leave first, then the long words (`+32 −5 · tested`), and the proof is said only when
-volee knows it. A work you approved says so on a line of its own, and one that came back
-after an approval says why (`↺ back in To review: 1 commit since you approved`). Work that
+under it, with its sign (`cart-totals · +32 −5 · ✓ tested on this result`; `≠` when the
+branch moved since the check, `✗` when it failed, `○` otherwise); where the list is narrow
+the files leave first, then the long words (`+32 −5 · ✓ tested`), and the proof is said only
+when volee knows it. A work you approved says so on a line of its own, and one that came back
+after an approval says why (`↺ back: 1 commit since you approved`). Work that
 only said what came of an action says that instead.
 
 Beside the list, the work under the cursor is in three parts, and each says whose word it is:
@@ -118,17 +119,21 @@ Beside the list, the work under the cursor is in three parts, and each says whos
   you` for an action you asked in volee, `launched by you` for a task you launched an agent
   with (and `<agent> wrote it, you launched it` when an agent wrote it), the name of the
   agent that wrote it otherwise, and `volee cannot tell who wrote it` when nothing proves
-  any of these. Both windows say it in the same words. `v` shows the whole request, and `y` copies it there.
+  any of these. Both windows say it in the same words. `v` shows the whole request, and `y`
+  copies it there.
 - **Done**: what the agent said in its last report. It is its word, not a proof, and the
   line says so.
 - **To know**: what volee checked itself. Whether the check ran on this very result, the
   size of the change, how much of it you have read, the file to start with, and your
-  approval when there is one.
+  approval when there is one. On a narrow screen a fact that is too long goes on under
+  itself: nothing of it is cut.
 
 Under them one line of keys: `↵` reads the change, `m` merges (the first `m` opens the work,
 the next one asks, then merges), `f` asks for a fix, `z` keeps it for later, `x` says you
 saw it, `i` writes to the agent, `o` opens its conversation, `v` shows the request and `a`
-the explanation. There is one place to read a change: `↵`, `d` and `a` open the same
+the explanation. Where the line is too narrow for these words, shorter ones stand for the
+same letters (`↵ read`, `f fix`, `o talk`, `v request`, `a explain`). There is one place to
+read a change: `↵`, `d` and `a` open the same
 [review window](#reading-the-change), and a review is ended there.
 
 **Seen** (`x`) puts it away: it leaves this list and every count (the top line, the tree, the list,
