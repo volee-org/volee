@@ -101,10 +101,10 @@ is there if you want it, and none of it is a step to reach.
 - **One task.** You talk to one agent, as you do today.
 - **Several unrelated tasks.** They can each have a **worker**, an agent that does one task, in its own copy of the project, so
   that they do not get in each other's way.
-- **Too much to follow.** A **lead** can help: an agent you talk to, which runs the others. You tell it what you want. It opens the missions, starts the workers,
-  tells you where things are, and does not code.
-- **One goal too big for one agent**, or over several projects. A **coordinator** can split it
-  between workers, and follow them to the end.
+- **One mission, without a lead.** A goal too large for one agent, or over several projects: you open the
+  mission yourself, and its **coordinator** shares it out between workers.
+- **Several goals.** A **lead** follows all your missions at once: an agent you talk to, which opens them for
+  you, tells you where things are, and does not code.
 
 Whatever you choose, a permission comes straight to you, and you can write to any agent.
 [What you can add, and what you can do without](guides/your-way.md)

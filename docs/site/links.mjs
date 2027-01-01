@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { OF, architecture } from '../src/pictures/architecture.mjs';
 import { adapters } from '../src/pictures/adapters.mjs';
 import { flow, isFlow } from '../src/pictures/flow.mjs';
-import { roles } from '../src/pictures/roles.mjs';
+import { alone, roles } from '../src/pictures/roles.mjs';
 import { screen } from '../src/pictures/screens.mjs';
 import { whoDoesWhat } from '../src/pictures/who-does-what.mjs';
 import { birdPicture, birdsBar } from './birds.mjs';
@@ -60,7 +60,7 @@ export function siteMarkdown(logger) {
     const lang = file.startsWith(DOCS + 'fr/') ? 'fr' : 'en';
     /* `<!-- PICTURE: roles ... -->` in a page is the place of that drawing; so for a screen. The other
        comments are for who writes the pages: they are not published. */
-    const draw = (node, ctx) => { const raw = node.value.startsWith('<!-- PICTURE: birds,') ? birdsBar(lang) : node.value.startsWith('<!-- PICTURE: roles') ? roles(lang) : node.value.startsWith('<!-- PICTURE: adapters') ? adapters(lang) : node.value.startsWith('<!-- PICTURE: who-does-what') ? whoDoesWhat(lang) : screen(node.value, lang), kept = raw || node.value.replace(/<!--[\s\S]*?-->/g, ''); if (!kept.trim()) ctx.removeNode(node); else if (kept !== node.value) ctx.replaceNode(node, { raw: kept, mdxExpressions: false }); };
+    const draw = (node, ctx) => { const raw = node.value.startsWith('<!-- PICTURE: birds,') ? birdsBar(lang) : node.value.startsWith('<!-- PICTURE: roles') ? roles(lang) : /^<!-- PICTURE: (one-mission|lead-missions)\b/.test(node.value) ? alone(node.value.match(/PICTURE: ([a-z-]+)/)[1], lang) : node.value.startsWith('<!-- PICTURE: adapters') ? adapters(lang) : node.value.startsWith('<!-- PICTURE: who-does-what') ? whoDoesWhat(lang) : screen(node.value, lang), kept = raw || node.value.replace(/<!--[\s\S]*?-->/g, ''); if (!kept.trim()) ctx.removeNode(node); else if (kept !== node.value) ctx.replaceNode(node, { raw: kept, mdxExpressions: false }); };
     /* The one Mermaid diagram has its drawing for the site. */
     const diagram = (node, ctx) => {
       if (isFlow(node.value)) return ctx.replaceNode(node, { raw: flow(lang), mdxExpressions: false });
