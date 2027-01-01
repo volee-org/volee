@@ -652,8 +652,6 @@ pub(crate) async fn give_seat(
     (record.taken_by, record.left_by) = (None, None);
     crate::launches::not_said(&mut record);
     crate::launches::from_client(&mut record, caller == Caller::Person);
-    // Read before the launch is given the number of a new action.
-    record.asked_by = crate::launches::asked_by(&record, &snapshot, &caller);
     let live = crate::acts::facts(shared).await?.live;
     let store = crate::ui::launch_store(shared)?;
     let preparations = missions::preparations(shared);
@@ -667,6 +665,11 @@ pub(crate) async fn give_seat(
             missions::not_closing(&store, mission)?;
         }
         let mut launches = store.open()?;
+        // Read before the launch is given the number of a new action, and kept
+        // only on a launch that never had a row.
+        if !store.was_written(&record.id)? {
+            crate::launches::Who::of(&record, &snapshot, &caller, &launches).note(&mut record);
+        }
         let all = missions::Launches {
             store: &store,
             snapshot: &snapshot,

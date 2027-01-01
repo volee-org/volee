@@ -51,11 +51,17 @@ pub struct LaunchRecord {
     #[serde(default)]
     pub task: Option<String>,
     /// Who launched it with that task, as the daemon saw who called when the
-    /// launch was first written: the person, or an agent. `None`: nobody can
-    /// tell, as for a launch written before volee kept it. Only the daemon
-    /// writes it, and what a client says here is not read.
+    /// launch was first written: the person, or an agent. It says who launched,
+    /// never who wrote the task. `None`: nobody can tell, as for a launch
+    /// written before volee kept it. Only the daemon writes it, and what a
+    /// client says here is not read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asked_by: Option<crate::work::Asker>,
+    /// The agent that wrote the task, when the daemon keeps those words itself
+    /// (an action an agent asked or proposed, what one said came of it) and the
+    /// task holds them. Only the daemon writes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub written_by: Option<crate::work::Asker>,
     /// The directory it was launched in.
     pub cwd: PathBuf,
     /// The closed mission that left it behind: closing that mission again

@@ -225,6 +225,14 @@ fn told_text(text: &mut String, title: &str, told: &Told, whole: bool) {
         Writer::Agent { name } => format!("written by the agent {}", one_line(name)),
         Writer::Unknown => "volee cannot tell who wrote it".to_owned(),
     };
+    // Who launched is a fact of its own: it never says who wrote the text.
+    let by = match &told.launched {
+        Some(Writer::Person) => format!("launched by you, {by}"),
+        Some(Writer::Agent { name }) if told.by != (Writer::Agent { name: name.clone() }) => {
+            format!("launched by the agent {}, {by}", one_line(name))
+        }
+        _ => by,
+    };
     let _ = writeln!(
         text,
         "{title:<8} {}: {by}, read in {}",
@@ -712,6 +720,28 @@ mod tests {
             by: Writer::Person,
             ..Told::default()
         };
+        let launched = Told {
+            by: Writer::Unknown,
+            launched: Some(Writer::Person),
+            ..asked.clone()
+        };
+        let mut printed = String::new();
+        told_text(&mut printed, "ASKED", &launched, false);
+        assert!(
+            printed.contains("launched by you, volee cannot tell who wrote it"),
+            "{printed}"
+        );
+        let started = Told {
+            by: Writer::agent(Some("lead".to_owned())),
+            ..launched
+        };
+        let mut printed = String::new();
+        told_text(&mut printed, "ASKED", &started, false);
+        assert!(
+            printed.contains("launched by you, written by the agent lead")
+                && !printed.contains("by you,  "),
+            "{printed}"
+        );
         let done = Told {
             sentence: "endpoint and policy written".to_owned(),
             whole: "endpoint and policy written".to_owned(),

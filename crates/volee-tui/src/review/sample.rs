@@ -624,6 +624,7 @@ pub(crate) fn summary(session: &str, now: i64) -> volee_proto::change::WorkSumma
             by: Writer::Person,
             at: Some(now - 2 * 3_600_000),
             line: None,
+            ..Told::default()
         }),
         done: vec![Told {
             sentence: first(REPORT),
@@ -634,6 +635,7 @@ pub(crate) fn summary(session: &str, now: i64) -> volee_proto::change::WorkSumma
             by: Writer::Unknown,
             at: Some(now - 9 * 60_000),
             line: None,
+            ..Told::default()
         }],
         know: vec![
             fact(proof.says.clone(), from::CHECK),

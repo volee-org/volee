@@ -1031,9 +1031,14 @@ impl LaunchStore {
         &self,
         record: LaunchRecord,
         from: Option<u32>,
-        by: Option<volee_proto::work::Asker>,
+        who: crate::launches::Who,
     ) -> Result<bool, String> {
-        self.with(|store| crate::launches::told_by(store, record, from, by, crate::acts::now_ms()))
+        self.with(|store| crate::launches::told_by(store, record, from, who, crate::acts::now_ms()))
+    }
+
+    /// Whether the launch `id` has a row, open or not, read or not.
+    pub(crate) fn was_written(&self, id: &str) -> Result<bool, String> {
+        self.with(|store| crate::launches::was_written(store, id))
     }
 
     /// Opens the launch of a worker, unless `coordinator` was closed: what it is

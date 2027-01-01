@@ -6567,6 +6567,7 @@ async fn an_agent_with_no_hook_of_its_launch_is_what_the_person_says() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_launch_keeps_who_launched_it_as_the_daemon_saw_it() {
     use volee_proto::work::Asker;
+    const ITS_WORDS: &str = "Count the totals of every cart\nand round them once";
     let world = start().await;
     // The person, from a shell of theirs.
     world.launched("cart", None, common::a_process()).await;
@@ -6577,7 +6578,9 @@ async fn a_launch_keeps_who_launched_it_as_the_daemon_saw_it() {
     };
     let summary = world.client.call::<volee_proto::change::Summary>(params);
     let asked = summary.await.unwrap().asked.unwrap();
-    assert_eq!(asked.by, volee_proto::change::Writer::Person);
+    // Launched by them, and not their words for that.
+    assert_eq!(asked.launched, Some(volee_proto::change::Writer::Person));
+    assert_eq!(asked.by, volee_proto::change::Writer::Unknown);
     assert!(asked.whole.starts_with("Do cart") && asked.at.is_some());
     // A lead: its session, and never the person, whatever its call says.
     let boss = world.lead("boss").await;
@@ -6587,6 +6590,7 @@ async fn a_launch_keeps_who_launched_it_as_the_daemon_saw_it() {
             session_id: None,
             parent: Some("boss".to_owned()),
             asked_by: Some(Asker::person()),
+            task: Some(ITS_WORDS.to_owned()),
             ..world.worker("totals")
         };
         world.seat(forged).await.unwrap();
@@ -6601,6 +6605,21 @@ async fn a_launch_keeps_who_launched_it_as_the_daemon_saw_it() {
     };
     world.says(&late, ITS, true).await.unwrap();
     assert_eq!(world.kept("cart").asked_by, Some(Asker::person()));
+    // The person starts what that lead wrote, and their client gives no number of
+    // an action: started by them, and not their words.
+    let started = LaunchRecord {
+        task: Some(format!(
+            "{ITS_WORDS}\n\nWhat was done right before:\nNothing yet"
+        )),
+        ..world.worker("again")
+    };
+    world.seat(started).await.unwrap();
+    let again = world.kept("again");
+    assert_eq!(again.asked_by, Some(Asker::person()));
+    assert_eq!(
+        again.written_by.and_then(|by| by.session).as_deref(),
+        Some("boss")
+    );
     // A launch with no task has nobody's words.
     let silent = LaunchRecord {
         task: None,
@@ -6608,6 +6627,30 @@ async fn a_launch_keeps_who_launched_it_as_the_daemon_saw_it() {
     };
     world.seat(silent).await.unwrap();
     assert_eq!(world.kept("quiet").asked_by, None);
+}
+
+/// A caller volee cannot tell launches: nobody is kept as who launched, by a seat
+/// and by a record put, and the summary says nobody.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_launch_by_somebody_volee_cannot_tell_keeps_nobody() {
+    let world = start_called(Duration::from_millis(100), common::detached).await;
+    let mut written = 0;
+    {
+        let _nobody = common::from_nowhere();
+        if world.seat(world.worker("cart")).await.is_ok() {
+            assert_eq!(world.kept("cart").asked_by, None);
+            written += 1;
+        }
+        let lead = LaunchRecord {
+            kind: Place::Lead,
+            ..world.worker("boss")
+        };
+        if world.client.call::<RecordsPut>(lead).await.is_ok() {
+            assert_eq!(world.kept("boss").asked_by, None);
+            written += 1;
+        }
+    }
+    assert!(written > 0, "neither call was taken: nothing was checked");
 }
 
 /// A session opened from the screen of an agent, before volee knew which one the agent is.

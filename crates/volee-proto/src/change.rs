@@ -451,6 +451,12 @@ pub struct Told {
     /// When, in milliseconds since the Unix epoch, when that is known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub at: Option<i64>,
+    /// Who launched the agent with this text, when the daemon saw who called:
+    /// "launched by you". It is not who wrote it ([`Self::by`]): the person
+    /// may launch what an agent wrote, and a launch never makes a text their
+    /// own words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub launched: Option<Writer>,
     /// The same in one line, in the person's language, when somebody wrote
     /// one. Never for the person's own words ([`Self::own_words`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -397,17 +397,17 @@ pub(crate) async fn told(
 ) -> Result<bool, DaemonError> {
     let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
     crate::launches::from_client(&mut record, caller == Caller::Person);
-    let by = crate::launches::asked_by(&record, &snapshot, &caller);
     let store = crate::ui::launch_store(shared)?;
     let told = blocking(move || {
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
         let launches = store.open().map_err(DaemonError::Unavailable)?;
+        let who = crate::launches::Who::of(&record, &snapshot, &caller, &launches);
         if !launches.iter().any(|known| known.id == record.id) {
             may_add(&store, &snapshot, &caller, &launches, &record)
                 .map_err(DaemonError::InvalidParams)?;
         }
         store
-            .told(record, peer, by)
+            .told(record, peer, who)
             .map_err(DaemonError::Unavailable)
     });
     told.await?

@@ -160,6 +160,29 @@ impl Said<'_> {
         agent.shown.clone().or_else(|| agent.name.clone())
     }
 
+    /// Who launched `launch`, as the daemon saw who called.
+    fn launched(&self, launch: &LaunchRecord) -> Option<Writer> {
+        launch.asked_by.as_ref().map(|asker| self.asker(asker))
+    }
+
+    /// Who wrote the task of `launch`. An agent whose words the daemon keeps,
+    /// and the task holds them; else the agent that launched it. **Never the
+    /// person for having launched it**: they may have started what an agent
+    /// wrote, so with nobody else proven it is not known. A launch without
+    /// the fact (an older one, a caller nobody could tell) was asked by the
+    /// session above when its client knew one.
+    fn wrote(&self, launch: &LaunchRecord) -> Writer {
+        let above = launch.launched_by.as_deref().or(launch.parent.as_deref());
+        if let Some(agent) = &launch.written_by {
+            return self.asker(agent);
+        }
+        match (&launch.asked_by, above) {
+            (Some(by), _) if !by.is_person() => self.asker(by),
+            (None, Some(session)) => Writer::agent(self.name_of(session)),
+            _ => Writer::Unknown,
+        }
+    }
+
     /// Who an action is by. The daemon checked who asked when it wrote the
     /// action: with no session it is the person. The word `volee` is no
     /// session, and nobody's words.
@@ -190,6 +213,7 @@ fn told(text: &str, voice: Voice, from: &str, by: Writer, at: Option<i64>) -> Op
         from: from.to_owned(),
         by,
         at,
+        launched: None,
         // No model is asked here: a line in the person's language comes later.
         line: None,
     })
@@ -219,27 +243,30 @@ fn asked_of(said: &Said) -> Option<Told> {
             return Some(asked);
         }
     }
+    let launch = said.launch;
     if let Some(action) = said.action() {
         let text = action.words.as_deref().unwrap_or(&action.goal);
-        let by = said.asker(&action.by);
-        if let Some(asked) = request(text, from::ACTION, by, Some(action.at)) {
+        // An action this launch made has the words of its task: who launched
+        // is not who wrote them.
+        let made_here = launch.filter(|launch| {
+            launch.asked_by.is_some()
+                && (launch.launched_for.as_ref()).is_some_and(|made| made.action == action.id)
+        });
+        let by = match made_here {
+            Some(launch) => said.wrote(launch),
+            None => said.asker(&action.by),
+        };
+        if let Some(mut asked) = request(text, from::ACTION, by, Some(action.at)) {
+            asked.launched = made_here.and_then(|launch| said.launched(launch));
             return Some(asked);
         }
     }
-    if let Some(launch) = said.launch
+    if let Some(launch) = launch
         && let Some(task) = launch.task.as_deref()
     {
-        let above = launch.launched_by.as_deref().or(launch.parent.as_deref());
-        // The daemon kept who called when the launch was written: the person,
-        // or an agent, whose words are never shown as the person's. A launch
-        // without that fact (an older one, a caller nobody could tell) keeps
-        // the session above when its client knew one, and is not known else.
-        let by = match (&launch.asked_by, above) {
-            (Some(asker), _) => said.asker(asker),
-            (None, Some(session)) => Writer::agent(said.name_of(session)),
-            (None, None) => Writer::Unknown,
-        };
-        if let Some(asked) = request(task, from::LAUNCH_TASK, by, said.launched_at) {
+        let by = said.wrote(launch);
+        if let Some(mut asked) = request(task, from::LAUNCH_TASK, by, said.launched_at) {
+            asked.launched = said.launched(launch);
             return Some(asked);
         }
     }
@@ -447,16 +474,39 @@ mod tests {
         assert_eq!(own_words.by, Writer::Unknown);
         assert!(!own_words.own_words());
 
-        // The daemon saw the person launch it: their words, with the time.
-        let theirs = LaunchRecord {
+        // The daemon saw the person launch it: launched by them, with the
+        // time, and never their words for that: nobody proved who wrote it,
+        // even with an agent above.
+        let by_the_person = [None, Some("s-lead".to_owned())].map(|parent| LaunchRecord {
             asked_by: Some(Asker::person()),
-            ..own.clone()
-        };
-        known.launch = Some(&theirs);
+            parent,
+            ..launch.clone()
+        });
         known.launched_at = Some(1_700);
-        let typed = asked_of(&known).unwrap();
-        assert_eq!((typed.by.clone(), typed.at), (Writer::Person, Some(1_700)));
-        assert!(typed.own_words());
+        for theirs in &by_the_person {
+            known.launch = Some(theirs);
+            let started = asked_of(&known).unwrap();
+            assert_eq!(started.launched, Some(Writer::Person));
+            assert_eq!(
+                (started.by.clone(), started.at),
+                (Writer::Unknown, Some(1_700))
+            );
+            assert!(!started.own_words());
+        }
+        // The task holds words the daemon keeps as an agent's: that agent
+        // wrote it, the person launched it.
+        let started = LaunchRecord {
+            asked_by: Some(Asker::person()),
+            written_by: Some(Asker::agent("s-lead", "lead")),
+            parent: None,
+            ..launch.clone()
+        };
+        known.launch = Some(&started);
+        let both = asked_of(&known).unwrap();
+        assert_eq!(
+            (both.by.clone(), both.launched.clone()),
+            (lead.clone(), Some(Writer::Person))
+        );
         // It saw an agent launch it: that agent, whatever session is above,
         // and never the person.
         let its = LaunchRecord {
@@ -466,7 +516,10 @@ mod tests {
         };
         known.launch = Some(&its);
         let by_an_agent = asked_of(&known).unwrap();
-        assert_eq!(by_an_agent.by, lead);
+        assert_eq!(
+            (by_an_agent.by.clone(), by_an_agent.launched.clone()),
+            (lead.clone(), Some(lead.clone()))
+        );
         assert!(!by_an_agent.own_words());
         known.launched_at = None;
         // An agent named as the person is an agent.
