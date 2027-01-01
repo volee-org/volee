@@ -109,7 +109,8 @@ The same agent goes on, so it remembers what it did.
 
 Select it, then `S` (`shift` and `s`): its model, its effort, its permission mode. `←` and `→` choose, and nothing
 changes before `↵`. volee waits until the agent rests, stops it, and starts it again on the same conversation. The window says first what
-would be lost: words typed at its prompt and not sent, a server it left running, which stops.
+would be lost: words typed at its prompt and not sent, a server it left running, which stops. The temporary files
+of its session are kept: when there are some, the window says how many and where.
 
 Claude Code may then list the agent twice in `claude agents`, the old session being stopped. **Leave the
 old one there**: both share one folder, and removing the old one can remove that folder.

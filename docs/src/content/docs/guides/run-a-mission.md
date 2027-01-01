@@ -58,7 +58,7 @@ its agents. A known limit: the closer view of that second coordinator still show
 | Add something | `a` in the mission, and say what. It waits its turn |
 | Start what an agent proposed | `s` on that action |
 | Say something to its coordinator | Select the coordinator, `w`, and write |
-| Give the mission a clearer name | Select the mission, then `space`, `a`, `n`. Its branch keeps the first name |
+| Give the mission a clearer name | Select the mission, then `space`, `a`, `n`, or the line `name` in the settings of its coordinator (`S`). Its branch keeps the first name |
 
 The same can be typed:
 
@@ -132,6 +132,9 @@ volee can also propose to close a mission that is over, or close it by itself if
 
 **The coordinator says nothing.** It rests while its workers work: volee wakes it when one of them
 finishes. Open it with `↵` to read what it said last.
+
+**A mission says `! stuck`.** Its agent last said that it is stuck. The mission is not counted as finished work,
+until a later action is done. Open the agent to read what it tried.
 
 **An action says `no result yet`.** Its agent finished its turn without a report. Its commits are there: read
 them, or write to it with `w`.

@@ -62,7 +62,8 @@ défile, et son cadre compte les agents hors de vue, en rouge quand l'un d'eux v
   Ensuite, c'est vous qu'il attend.
 - **Le lead est informé du reste.** Quand un agent sous ses ordres finit, échoue ou demande quelque chose,
   volee prévient le lead et le réveille s'il est au repos. Pour garder les comptes rendus jusqu'à son
-  prochain tour, changez *reports* (comptes rendus) dans les réglages (`,`).
+  prochain tour, changez *reports* (comptes rendus) dans les réglages (`,`). Un agent arrêté par une limite
+  d'utilisation fait un seul compte rendu, et ne réveille personne : réveiller le lead dépenserait ce qui reste.
 - `+` rapproche la vue de ce que vous avez sélectionné, un cran à la fois : une mission, puis un agent et ses
   dernières actions.
 

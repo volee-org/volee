@@ -102,8 +102,8 @@ comes back in another language than the one asked, volee says so.
   it](give-work.md#change-its-model-or-what-it-may-do)
 - **For every agent of one role**, write your own instructions: one file for each role (lead, coordinator,
   worker) in the folder `instructions`, beside `config.lua`. They are read at each launch and put before those of
-  volee, which never rewrites them. `volee instructions` says where the files are. An agent that already runs
-  is told nothing.
+  volee, which never rewrites them. `volee instructions` says where the files are, and so does the last line of the settings, *your instructions*:
+  `e` opens the file shown. An agent that already runs is told nothing.
 
 <details><summary>Read what volee tells an agent</summary>
 

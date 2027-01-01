@@ -147,6 +147,7 @@ grow from an old cut.
 | `↵` | Open its conversation |
 | `n` | Open what waits for you |
 | `m` | Read the whole message of the bubble |
+| `S` | Open the settings of the selected agent |
 | `esc` | Come back |
 
 `?` lists the others. They are all in [Keys](../reference/keys.md#birds).

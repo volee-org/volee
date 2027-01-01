@@ -105,8 +105,8 @@ Quand une réponse revient dans une autre langue que celle demandée, volee le d
   implique](give-work.md#changer-son-modèle-ou-ce-quil-peut-faire)
 - **Pour tous les agents d'un rôle**, écrivez vos propres consignes : un fichier par rôle (lead, coordinateur,
   worker) dans le dossier `instructions`, à côté de `config.lua`. Elles sont lues à chaque lancement et placées
-  avant celles de volee, qui ne les réécrit jamais. `volee instructions` dit où sont les fichiers. Un agent déjà
-  lancé n'est prévenu de rien.
+  avant celles de volee, qui ne les réécrit jamais. `volee instructions` dit où sont les fichiers, et la dernière ligne des réglages aussi, *your instructions* (vos
+  consignes) : `e` ouvre le fichier affiché. Un agent déjà lancé n'est prévenu de rien.
 
 <details><summary>Lire ce que volee dit à un agent</summary>
 

@@ -61,7 +61,7 @@ les actions de la mission.
 | Ajouter quelque chose | `a` dans la mission, puis dites quoi. L'action attend son tour |
 | Lancer ce qu'un agent a proposé | `s` sur cette action |
 | Dire quelque chose au coordinateur | Sélectionnez le coordinateur, tapez `w` et écrivez |
-| Donner à la mission un nom plus clair | Sélectionnez la mission, puis `espace`, `a`, `n`. Sa branche garde le premier nom |
+| Donner à la mission un nom plus clair | Sélectionnez la mission, puis `espace`, `a`, `n`, ou la ligne `name` dans les réglages de son coordinateur (`S`). Sa branche garde le premier nom |
 
 Vous pouvez faire la même chose avec des commandes :
 
@@ -139,6 +139,9 @@ volee peut aussi proposer de clore une mission terminée, ou la clore de lui-mê
 
 **Le coordinateur ne dit rien.** Il est au repos pendant que ses workers travaillent : volee le réveille
 quand l'un d'eux a fini. Ouvrez-le avec `↵` pour lire ce qu'il a dit en dernier.
+
+**Une mission dit `! stuck`** (bloquée). Son agent a dit en dernier qu'il est bloqué. La mission n'est pas comptée
+comme un travail fini, tant qu'une action suivante n'est pas faite. Ouvrez l'agent pour lire ce qu'il a essayé.
 
 **Une action dit `no result yet`** (pas encore de résultat). Son agent a fini son tour sans compte rendu. Ses
 commits sont là : lisez-les, ou écrivez à l'agent avec `w`.

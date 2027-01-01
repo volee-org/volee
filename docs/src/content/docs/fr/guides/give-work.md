@@ -115,7 +115,8 @@ C'est le même agent qui continue : il se souvient donc de ce qu'il a fait.
 Sélectionnez l'agent, puis tapez `S` (`maj` et `s`) : vous pouvez changer son modèle, son niveau d'effort et son
 mode d'autorisation. `←` et `→` choisissent, et rien ne change avant `↵`. volee attend que l'agent soit au repos,
 l'arrête, puis le relance dans la même conversation. La fenêtre dit d'abord ce que vous perdriez : du texte tapé et pas envoyé, un serveur que
-l'agent a laissé tourner et qui serait arrêté.
+l'agent a laissé tourner et qui serait arrêté. Les fichiers temporaires de sa session sont gardés : quand il y en
+a, la fenêtre dit combien et où.
 
 Claude Code peut ensuite montrer l'agent deux fois dans `claude agents` : la session en cours et l'ancienne, arrêtée.
 **Ne supprimez pas l'ancienne** : les deux partagent un même dossier, qui pourrait partir avec elle.

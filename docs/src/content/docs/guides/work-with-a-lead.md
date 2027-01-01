@@ -58,7 +58,8 @@ agents out of sight, in red when one of them waits for you.
   it waits for you.
 - **The lead hears the rest.** When an agent under it ends, fails or asks, volee tells the lead,
   and wakes it if it rests. To keep the reports for its next turn, change *reports* in the
-  settings (`,`).
+  settings (`,`). An agent that a usage limit stopped makes one report, and wakes nobody: waking the lead
+  would spend what is left.
 - `+` goes closer to what you selected, one step at a time: a mission, then one agent and its last actions.
 
 `M` (`shift` and `m`), then `tab`, shows what the agents wrote to one another. You do not have to read it.

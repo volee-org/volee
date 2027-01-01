@@ -152,6 +152,7 @@ peut pousser d'une ancienne coupe.
 | `↵` | Ouvrir sa conversation |
 | `n` | Ouvrir ce qui vous attend |
 | `m` | Lire en entier le message de la bulle |
+| `S` | Ouvrir les réglages de l'agent sélectionné |
 | `esc` | Revenir |
 
 `?` donne les autres touches. Elles sont toutes dans [Les touches](../reference/keys.md#les-oiseaux).
