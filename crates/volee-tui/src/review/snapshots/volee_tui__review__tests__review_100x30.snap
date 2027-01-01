@@ -5,7 +5,7 @@ expression: text
  VOLEE   ◉ 1 waits for you  api-orders                                               ✓ 1 to review
 ╔═ Review ══ Documents the orders endpoints · docs-api · +625 −130 ════════════════════ esc close ═╗
 ║ ✓ tested on this result · 16 files · docs-api says: Endpoint, policy and gateway w…  v the work  ║
-║ 14 files to read · 2 folded                                                       d end   t tree ║
+║ 14 files to read · 2 folded                                             a explain  d end  t tree ║
 ║ ‹ routes.ts   M gateway.ts +16 −4   stripe_client.ts ›                      file 11/14 · chg 2/5 ║
 ║ @@ -38,6 +38,18 @@ export class PaymentGateway {                                                 ║
 ║  38  38     async capture(orderId: string, amount: Money): Promise<Capture> {                    ║

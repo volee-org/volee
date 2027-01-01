@@ -13,6 +13,7 @@
 mod diff;
 mod draw;
 mod end;
+mod explain;
 mod remarks;
 pub(crate) mod sample;
 mod summary;
@@ -151,6 +152,10 @@ pub(crate) struct Window {
     request: Option<summary::Request>,
     /// The choices that end the review are open over the window.
     end: Option<end::End>,
+    /// The explanation is shown in place of the diff.
+    explain: Option<Box<explain::Pane>>,
+    /// The line of the file shown to go to, once its diff is read.
+    goto: Option<u32>,
     /// What was chosen, on its way to the daemon.
     approving: Option<end::Choice>,
     /// The merge of today was chosen: the window closes for its confirmation.
@@ -661,7 +666,7 @@ impl App {
     /// What to ask of the daemon now, if anything: the tree first, then the
     /// diff of the file shown, one request at a time, and last the closing
     /// words of the agent when the work was not open under the window.
-    fn next_review(&mut self) -> Option<Effect> {
+    pub(super) fn next_review(&mut self) -> Option<Effect> {
         let window = &mut *self.review;
         if window.tree.is_none() {
             if window.asked_tree || window.why.is_some() {
@@ -748,7 +753,7 @@ impl App {
         if window.send.is_some() {
             return window.send_key(key);
         }
-        if window.request.is_some() || window.end.is_some() {
+        if window.request.is_some() || window.end.is_some() || window.explain.is_some() {
             return self.over_the_review(key);
         }
         let tree = window.on_the_tree(width);
@@ -801,6 +806,7 @@ impl App {
             KeyCode::Char('D') => return self.their_diff(),
             KeyCode::Char('v') => window.open_request(),
             KeyCode::Char('d') => window.open_end(),
+            KeyCode::Char('a') => return window.open_explain(),
             KeyCode::Char('w') => window.turn_since(),
             KeyCode::Char('c') => window.remark(tree, false),
             KeyCode::Char('C') => window.remark(tree, true),
@@ -935,6 +941,10 @@ impl App {
             }
             Err(why) => window.why = Some(why),
         }
+        // Opened on the explanation: what the daemon holds of it is read first.
+        if window.tree.is_some() && window.explain_waits() {
+            return Some(Effect::Call(Call::Explain(window.session.clone())));
+        }
         self.next_review()
     }
 
@@ -948,15 +958,21 @@ impl App {
         if session != window.session || !window.summary_asked {
             return None;
         }
+        let first = matches!(window.summary, summary::Known::Waiting);
         window.summary = match read {
             Ok(summary) => summary::Known::Read(summary),
             Err(why) => summary::Known::Failed(why),
         };
-        // Back after an approval, and not read yet: only what changed since.
-        if window.back && window.tree.is_none() && window.can_show_since() {
+        // Back after an approval: only what changed since is shown first. When
+        // the whole change was read before this was known, it is read again,
+        // once: `w` gives the whole change back.
+        if first && window.since.is_none() && window.can_show_since() {
             window.since = window
                 .approved()
                 .map(|approved| approved.approval.commit.clone());
+            if window.tree.is_some() || window.asked_tree {
+                window.read_again();
+            }
         }
         self.next_review()
     }
@@ -989,6 +1005,7 @@ impl App {
             (Err(why), _) => window.said = Some(format!("The rest was not read: {why}")),
         }
         window.landed();
+        window.arrive();
         self.review_says();
         self.next_review()
     }

@@ -656,3 +656,221 @@ pub(crate) fn summary(session: &str, now: i64) -> volee_proto::change::WorkSumma
         notes: Vec::new(),
     }
 }
+
+/// The change is not explained yet: the three things to ask, each with what
+/// it would cost.
+pub(crate) fn not_explained() -> volee_proto::explain::ExplainView {
+    use volee_proto::explain::{Ask, Estimate, ExplainView, State};
+    let estimate = |ask, seconds, read_tokens, written_tokens| Estimate {
+        ask,
+        seconds,
+        read_tokens,
+        written_tokens,
+        sessions: 32,
+    };
+    ExplainView {
+        state: State::Nothing,
+        tip: Some(TO.to_owned()),
+        diff_bytes: 48 * 1024,
+        estimates: vec![
+            estimate(Ask::Both, 35, 180_000, 7000),
+            estimate(Ask::Explain, 30, 45_000, 5000),
+            estimate(Ask::Review, 20, 90_000, 3500),
+        ],
+        language: "English".to_owned(),
+        when: "on_a_key".to_owned(),
+        ..ExplainView::default()
+    }
+}
+
+/// The one path of the invented explanation: eight links, one not found.
+fn flow() -> volee_proto::explain::Flow {
+    use volee_proto::explain::{Flow, Step};
+    let step = |from: &str, verb: &str, to: &str, file: &str, line, found| Step {
+        from: from.to_owned(),
+        verb: verb.to_owned(),
+        to: to.to_owned(),
+        file: file.to_owned(),
+        line,
+        name: to.to_owned(),
+        found,
+    };
+    let service = "packages/api/src/refunds/service.ts";
+    Flow {
+        title: "The path of a refund".to_owned(),
+        steps: vec![
+            step(
+                "order page",
+                "sends",
+                "POST /orders/:id/refunds",
+                "packages/api/src/routes.ts",
+                88,
+                true,
+            ),
+            step("routes", "calls", "RefundService.create", service, 24, true),
+            step(
+                "RefundService",
+                "asks",
+                "RefundPolicy.allows",
+                "packages/api/src/refunds/policy.ts",
+                12,
+                true,
+            ),
+            step(
+                "RefundService",
+                "refunds through",
+                "PaymentGateway.refund",
+                GATEWAY,
+                45,
+                true,
+            ),
+            step(
+                "PaymentGateway",
+                "calls",
+                "StripeClient.refund",
+                "packages/payments/src/stripe_client.ts",
+                61,
+                true,
+            ),
+            step(
+                "PaymentGateway",
+                "records",
+                "ledger.record",
+                GATEWAY,
+                51,
+                true,
+            ),
+            step(
+                "ledger",
+                "writes in",
+                "table refunds",
+                "packages/db/migrations/0042_refunds.sql",
+                3,
+                true,
+            ),
+            step(
+                "RefundService",
+                "tells",
+                "notifyCustomer",
+                service,
+                71,
+                false,
+            ),
+        ],
+        found: 7,
+        other_paths: vec![
+            "listing the refunds of an order".to_owned(),
+            "the form of the order page".to_owned(),
+        ],
+        parts: 3,
+        steps_left: 0,
+        paths_left: 0,
+    }
+}
+
+/// The explanation a review session would have written of the invented
+/// change, with one link of its flow that is not in the code.
+pub(crate) fn explained() -> volee_proto::explain::ExplainView {
+    use volee_proto::explain::{Cost, Explanation, ModelUse, Place, State};
+    let place = |file: &str, line, says: &str| Place {
+        file: file.to_owned(),
+        line,
+        says: says.to_owned(),
+    };
+    let explanation = Explanation {
+        what: "A customer can be refunded from the order page. The route POST \
+               /orders/:id/refunds calls RefundService.create, which asks RefundPolicy.allows \
+               whether the amount is allowed, then goes through PaymentGateway.refund. Each \
+               refund is written in the table refunds, made by the migration \
+               0042_refunds.sql. The old path, legacy_refund.ts, is removed."
+            .to_owned(),
+        why: "The request: refund without going through support. The refund goes through \
+              PaymentGateway and not a service of its own, to keep one place that talks to \
+              the payment provider: it is the decision the agent declared."
+            .to_owned(),
+        places: vec![
+            place(
+                GATEWAY,
+                47,
+                "The check compares with the captured amount, not with what is left after \
+                 other refunds: two whole refunds would pass.",
+            ),
+            place(
+                "packages/db/migrations/0042_refunds.sql",
+                3,
+                "A new table: the foreign key to orders and the index on order_id are to be \
+                 checked before anything.",
+            ),
+            place(
+                "packages/api/src/refunds/policy.ts",
+                12,
+                "The rule of 30 days is written in the code, and the request spoke of a setting.",
+            ),
+        ],
+        not_in_it: "Gift cards are not covered, the agent says so itself. notifyCustomer is \
+                    named in the report and is not in the code."
+            .to_owned(),
+        flow: Some(flow()),
+        language_asked: "English".to_owned(),
+        language_back: Some("en".to_owned()),
+        cost: Cost {
+            seconds: 41,
+            read_tokens: 227_000,
+            written_tokens: 7000,
+            models: vec![ModelUse {
+                model: "claude-haiku-5-5".to_owned(),
+                ..ModelUse::default()
+            }],
+            usd: Some(0.019),
+            ..Cost::default()
+        },
+        ..Explanation::default()
+    };
+    volee_proto::explain::ExplainView {
+        state: State::Written,
+        of: Some(TO.to_owned()),
+        current: true,
+        explanation: Some(explanation),
+        ..not_explained()
+    }
+}
+
+/// The parts the invented change touches, and the link it adds.
+pub(crate) fn parts() -> volee_proto::change::Parts {
+    use volee_proto::change::{Link, LinkChange, Part, PartKind, Parts};
+    let part = |name: &str, files, added, removed| Part {
+        name: name.to_owned(),
+        path: format!("packages/{name}"),
+        kind: PartKind::Npm,
+        files,
+        added,
+        removed,
+        new: false,
+        gone: false,
+    };
+    let link = |from: &str, to: &str, change| Link {
+        from: from.to_owned(),
+        to: to.to_owned(),
+        change,
+    };
+    Parts {
+        from: FROM.to_owned(),
+        to: TO.to_owned(),
+        parts: vec![
+            part("web", 0, 0, 0),
+            part("api", 8, 311, 66),
+            part("payments", 3, 21, 8),
+            part("db", 1, 31, 0),
+        ],
+        links: vec![
+            link("web", "api", LinkChange::Kept),
+            link("api", "payments", LinkChange::Kept),
+            link("api", "db", LinkChange::Kept),
+            link("payments", "db", LinkChange::Added),
+        ],
+        declared: 4,
+        touched: 3,
+        outside: 2,
+        notes: Vec::new(),
+    }
+}

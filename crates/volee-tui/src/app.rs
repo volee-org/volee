@@ -2227,7 +2227,12 @@ impl App {
             form.whole = !form.whole;
             return None;
         }
-        if control && (self.filtering || self.overlay.is_some() || self.setup.is_some()) {
+        // The explanation of a review has one: ctrl+x stops its writing.
+        let explaining = self.overlay == Some(Overlay::Review) && self.review.explaining();
+        if control
+            && !explaining
+            && (self.filtering || self.overlay.is_some() || self.setup.is_some())
+        {
             return None;
         }
         if self.setup.is_some() && self.overlay.is_none() {

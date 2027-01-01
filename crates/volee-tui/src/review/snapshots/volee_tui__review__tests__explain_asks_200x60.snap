@@ -1,0 +1,64 @@
+---
+source: crates/volee-tui/src/review/tests.rs
+expression: text
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                                   ✓ 1 to review   3 at work · 2 missions
+╔═ Review ══ Documents the orders endpoints ══ Explanation ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ esc back to the diff ══╗
+║ No explanation of this change yet. Nothing was asked, nothing was spent.                                                                                                                             ║
+║ Your setting: only on a key · , changes when it is written                                                                                                                                           ║
+║                                                                                                                                                                                                      ║
+║ ASK THE REVIEW SESSION   the price is said before, nothing leaves before ↵                                                                                                                           ║
+║                                                                                                                                                                                                      ║
+║ ▸ 1 The explanation and the review, in one pass                                                                                                                                                      ║
+║     remarks at their line, then what changes and why · about 35 s · about 180,000 tokens read, 7,000 written                                                                                         ║
+║                                                                                                                                                                                                      ║
+║   2 The explanation alone                                                                                                                                                                            ║
+║     what changes, why, what to look at first, a path if it helps · about 30 s · about 45,000 tokens read, 5,000 written                                                                              ║
+║                                                                                                                                                                                                      ║
+║   3 The review alone                                                                                                                                                                                 ║
+║     remarks at their line · about 20 s · about 90,000 tokens read, 3,500 written                                                                                                                     ║
+║                                                                                                                                                                                                      ║
+║ The time first, then the tokens, which count in your quota: a few cents at most as an equivalent. A read-only session: it reads the change at 4f1c2ab and writes nothing in the repository. What it  ║
+║ writes is kept for this commit: opening it again costs nothing.                                                                                                                                      ║
+║ from the last 32 sessions of this machine                                                                                                                                                            ║
+║                                                                                                                                                                                                      ║
+║ It will be written in English · , to change it                                                                                                                                                       ║
+║                                                                                                                                                                                                      ║
+║ ↵ ask for both   1-3 choose   esc back to the diff                                                                                                                                                   ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ EXPLANATION   ↵ ask   1-3 choose   esc back to the diff

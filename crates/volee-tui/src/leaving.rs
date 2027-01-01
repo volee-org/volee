@@ -560,7 +560,18 @@ impl App {
             | Call::Worktrees
             | Call::Disk
             | Call::Tuning(_)
+            | Call::Explain(_)
+            | Call::ExplainFollow(_)
+            | Call::Parts(_)
             | Call::Projects => return None,
+            Call::ExplainAsk(asked) => Deed::asked_long(format!(
+                "the explanation of the work of {}",
+                self.whose(&asked.session_id)
+            )),
+            Call::ExplainStop(session) => Deed::asked(format!(
+                "the explanation of the work of {}, stopped",
+                self.whose(session)
+            )),
             Call::Approve(asked) => Deed::asked(format!(
                 "your approval of the work of {}",
                 self.whose(&asked.session_id)

@@ -258,6 +258,7 @@ The change of a finished work, file by file. `?` there shows these keys.
 | `v` | The whole request, as it was written, then the whole report of the agent, what volee checked, what is left open, the commits and your remarks: `j` `k` scroll, `y` copies the request, any other key closes |
 | `d` | End the review: nothing to report, nothing to report and merge, or send your remarks. Once approved: merge it, or take the approval back |
 | `w` | On a work that came back after your approval: only what changed since, or the whole change again |
+| `a` | The explanation of the AI, in place of the diff. It asks nothing by itself: the three things to ask come first, each with its cost |
 | `?` | The keys of the review; any key closes them, and does nothing else |
 | `esc`, `q` | Close |
 
@@ -272,6 +273,21 @@ The end of a review, on `d`: `↑` `↓` or `1` to `3` choose, `↵` does what i
 not yet, and any other key does nothing. Files that are not read are named there, and
 hold nothing. Merging from there asks the same confirmation as `m` on an open work:
 `y` merges, `esc` cancels.
+
+The explanation, on `a`. Before it is asked: `↑` `↓` or `1` to `3` choose (the
+explanation and the review in one pass, the explanation alone, the review alone), `↵`
+asks, `esc` goes back to the diff; nothing leaves before `↵`. While it is written: `esc`
+goes back to the diff and the writing goes on, `ctrl+x` stops it. Once written:
+
+| Key | What it does |
+| --- | --- |
+| `j` `k`, `↑` `↓` | A place to look at first; on the flow, one of its steps |
+| `↵` | Open that line in the diff |
+| `h` `l`, `←` `→` | The text, the parts touched, the flow |
+| page up, page down | One screen |
+| `y` | Copy the drawings as Mermaid text |
+| `a` | Ask again: the three choices and their cost, first |
+| `esc`, `q` | Back to the diff |
 
 Where no diff tool is named in `config.lua` and lazygit is installed, a small window
 asks which one: `↑` `↓` choose between volee and lazygit, `↵` opens, `esc` closes.

@@ -891,7 +891,9 @@ fn status(window: &Window, short: bool) -> (String, Style) {
     // What waits for `s`, before what a short line would cut.
     let drafts = window.drafts();
     if drafts > 0 {
-        parts.push(format!("{} to send", remarks::counted(drafts)));
+        // The list of the remarks is with the whole request.
+        let lists = if short { "" } else { " · v lists them" };
+        parts.push(format!("{} to send{lists}", remarks::counted(drafts)));
     }
     let first = parts.len();
     if counts.folded > 0 {
@@ -963,7 +965,7 @@ fn frame_words(app: &App, window: &Window, short: bool) -> String {
 
 /// The keys of the window, over it.
 fn help(buffer: &mut Buffer, area: Rect) {
-    const LINES: [&str; 19] = [
+    const LINES: [&str; 20] = [
         "tab  ⇧tab     the next file that is read, the one before",
         "] [           the next change, the one before; goes on in the next file",
         "↑ ↓  j k      one line; in the tree, one file",
@@ -979,6 +981,7 @@ fn help(buffer: &mut Buffer, area: Rect) {
         "D             your own diff tool, when one is installed",
         "v             the whole request, the report and the commits; y copies",
         "d             end the review: nothing to report, merge, or your remarks",
+        "a             the explanation of the AI: it asks first, and says the cost",
         "w             only what changed since your approval, or the whole change",
         "wheel         moves the column it is over",
         "click         a file: shows it     a line: puts the cursor there",
@@ -1013,7 +1016,9 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let inside = open_at(buffer, at, "Review");
     let mut window = std::mem::take(&mut *app.review);
     window.view = super::View::default();
-    if inside.width >= LEAST.0 && inside.height >= LEAST.1 {
+    if window.explaining() {
+        super::explain::draw(app, &mut window, buffer, at);
+    } else if inside.width >= LEAST.0 && inside.height >= LEAST.1 {
         window.settle(area.width);
         whole(app, &mut window, buffer, at, inside, area.width);
     }
@@ -1074,9 +1079,9 @@ fn whole(app: &App, window: &mut Window, buffer: &mut Buffer, at: Rect, inside: 
     let in_tree = window.on_the_tree(width);
     // How the review ends, where the line of its reading ends.
     let other = match (wide, in_tree) {
-        (true, _) => "d end the review",
-        (false, true) => "d end   t diff",
-        (false, false) => "d end   t tree",
+        (true, _) => "a the explanation   d end the review",
+        (false, true) => "a explain  d end  t diff",
+        (false, false) => "a explain  d end  t tree",
     };
     let x = inside.right().saturating_sub(size(other.width()) + 1);
     crate::draw::windows::keys(buffer, x, inside.y, size(other.width()), other);
@@ -1176,6 +1181,9 @@ pub(crate) fn keys(app: &App) -> String {
     }
     if window.end.is_some() {
         return "↵ does what is chosen   1-3 choose   esc not yet".to_owned();
+    }
+    if let Some(keys) = super::explain::keys(window) {
+        return keys;
     }
     let tree_order = if window.plain {
         "T reading order"

@@ -185,17 +185,20 @@ impl Window {
             });
             return;
         }
-        let mut said = match &answer.approved {
-            Some(approved) if approved.holds() => {
+        // Said once: when the approval does not hold, the daemon's own note
+        // says why, and the first line of the window keeps the rest.
+        let said = match (&answer.approved, &answer.note) {
+            (Some(approved), _) if approved.holds() => {
                 format!("{}: the work left To review.", approved.says())
             }
-            Some(approved) => approved.says(),
-            None => "The approval is taken back: the work is in To review again.".to_owned(),
+            (Some(approved), None) => approved.says(),
+            (Some(approved), Some(note)) => format!("approved at {}. {note}", approved.short()),
+            (None, note) => {
+                let back = "The approval is taken back: the work is in To review again.";
+                note.as_ref()
+                    .map_or_else(|| back.to_owned(), |note| format!("{back} {note}"))
+            }
         };
-        if let Some(note) = &answer.note {
-            let stop = if said.ends_with('.') { "" } else { "." };
-            said = format!("{said}{stop} {note}");
-        }
         self.said = Some(said);
         if let Known::Read(summary) = &mut self.summary {
             summary.facts.approved = answer.approved;
@@ -287,12 +290,26 @@ impl Window {
     }
 }
 
-/// The names of the files that are not read, in reading order.
+/// The names of the files that are not read, in reading order: the path
+/// when two files of the change have the same name.
 fn unread(window: &Window) -> Vec<&str> {
-    let files = window.files().iter();
+    let name = |path: &'_ str| path.rsplit('/').next().unwrap_or(path).to_owned();
+    let files = window.files();
+    let twice = |path: &str| {
+        let same = files.iter().filter(|file| name(&file.path) == name(path));
+        same.count() > 1
+    };
     files
+        .iter()
         .filter(|file| !file.read && !window.folded(file))
-        .map(|file| file.path.rsplit('/').next().unwrap_or(&file.path))
+        .map(|file| {
+            let path = file.path.as_str();
+            if twice(path) {
+                path
+            } else {
+                path.rsplit('/').next().unwrap_or(path)
+            }
+        })
         .collect()
 }
 
@@ -309,17 +326,27 @@ fn words(window: &Window, choice: Choice) -> (String, String) {
     let base = base.as_deref().unwrap_or("its base");
     match choice {
         Choice::Nothing => {
+            let beside = window.tree.as_ref().map(|tree| &tree.not_committed);
+            let edited = beside.map_or(0, volee_proto::change::NotCommitted::count);
+            // It never promises what will not happen: a state volee cannot
+            // keep is said before the choice.
+            let leaves = match beside.and_then(|beside| beside.stays.as_deref()) {
+                Some(why) => format!(
+                    "The work stays in To review: {why} volee keeps that you approved {short}."
+                ),
+                None if edited > 0 => format!(
+                    "The work leaves To review. volee keeps that you approved {short} and what is not committed as it is now, and brings the work back if the branch moves or if that changes."
+                ),
+                None => format!(
+                    "The work leaves To review. volee keeps that you approved {short}, and brings the work back if the branch moves."
+                ),
+            };
             let kept = match drafts {
                 0 => String::new(),
                 1 => " Your draft is kept, not sent.".to_owned(),
                 n => format!(" Your {n} drafts are kept, not sent."),
             };
-            (
-                "Nothing to report".to_owned(),
-                format!(
-                    "The work leaves To review. volee keeps that you approved {short}, and brings the work back if the branch moves.{kept}"
-                ),
-            )
+            ("Nothing to report".to_owned(), format!("{leaves}{kept}"))
         }
         Choice::NothingAndMerge => (
             "Nothing to report, and merge".to_owned(),
@@ -377,6 +404,24 @@ fn lines(window: &Window, end: End, width: usize) -> Vec<(String, Style)> {
     }
     if let Some(approved) = window.approved() {
         lines.push((format!("{}.", approved.says()), text));
+    }
+    // What is edited and not committed, by its names, before any choice.
+    if let Some(beside) = window.tree.as_ref().map(|tree| &tree.not_committed)
+        && beside.count() > 0
+    {
+        let (files, it) = match beside.count() {
+            1 => ("1 file is".to_owned(), "It is"),
+            n => (format!("{n} files are"), "They are"),
+        };
+        let said = format!(
+            "{files} edited and not committed: {}. {it} not in what you approve.",
+            beside.says()
+        );
+        lines.extend(
+            wrap(&said, width)
+                .into_iter()
+                .map(|line| (line, fg(theme::YELLOW))),
+        );
     }
     for (place, choice) in window.choices().into_iter().enumerate() {
         lines.push((String::new(), text));
@@ -450,6 +495,10 @@ impl App {
         let window = &mut *self.review;
         if window.request.is_some() {
             return window.request_key(key);
+        }
+        if window.explain.is_some() {
+            let effect = window.explain_key(key);
+            return effect.or_else(|| self.next_review());
         }
         let effect = window.end_key(key);
         effect.or_else(|| self.leave_to_merge())

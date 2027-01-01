@@ -212,6 +212,50 @@ On a narrow screen the three are one line (the check, the files, the start of wh
 agent says), and `v` opens them whole with the request. Under the request, `v` also has
 the whole report of the agent, what it left open, its commits and your remarks.
 
+### The explanation, on a
+
+`a` in the window shows the explanation of the change in place of the diff. It is an
+opinion of the AI, said to be one, and it is never asked without you: the first screen
+says that nothing was asked and nothing spent, then the three things to ask, each with
+what it costs (the seconds to wait first, then the tokens, which are your quota):
+
+```text
+║ No explanation of this change yet. Nothing was asked, nothing was spent.                ║
+║                                                                                         ║
+║ ASK THE REVIEW SESSION   the price is said before, nothing leaves before ↵              ║
+║                                                                                         ║
+║ ▸ 1 The explanation and the review, in one pass                                         ║
+║     about 35 s · about 180,000 tokens read, 7,000 written                               ║
+║   2 The explanation alone                                                               ║
+║   3 The review alone                                                                    ║
+```
+
+`↵` asks what is chosen. While the session writes, the first line says for how long;
+`esc` goes back to the diff and the writing goes on (the review says when it is there),
+`ctrl+x` stops it. What it wrote is kept for that commit: opening it again costs nothing,
+and one more commit makes it say of which commit it is.
+
+Once written, it has three parts:
+
+- **the text**: what changes, why, what to look at first and what is not in it. `j` `k`
+  choose a place, `↵` opens that line in the diff;
+- **the parts touched**, drawn by volee from git and the manifests, with no model: a
+  heavy frame for a part the change touches, a light one for a part it only depends on,
+  and each link, the new ones apart;
+- **the flow**, one path drawn by the AI. volee opens each file at that commit and looks
+  for the name on that line: a link is `✓` found or `✗` not found, drawn dotted, and the
+  count is said ("7 of 8 links found"). A drawing whose links all exist can still forget
+  the one that matters: it stays an opinion, and holds nothing.
+
+On a wide screen the text and the drawings are side by side; on a narrow one `h` `l` go
+from one to the next. `y` copies the drawings as Mermaid text; `a` asks again, after the
+same three choices and their cost. A small change (one part, no link changed) has no
+drawing of the parts, and the session draws a flow only when one helps.
+
+Everything volee says inside the explanation is in your language when volee has its
+sentences (English and French today); the frame of the window and the bottom line stay
+English. Names of the code, paths and commits stay as they are.
+
 ### Ending the review
 
 A review is ended where it is read. `d` in the window opens three choices:

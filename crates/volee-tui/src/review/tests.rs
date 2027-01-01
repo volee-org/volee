@@ -67,6 +67,20 @@ fn serve(app: &mut App, mut effect: Option<Effect>) -> Option<Effect> {
                 let summary = Box::new(sample::summary(&session, app.now));
                 app.reply(Reply::Summary(session, Ok(summary)))
             }
+            // What the daemon holds of the explanation: nothing, until it is
+            // asked; then what a session would have written.
+            Call::Explain(session) => {
+                let view = Box::new(sample::not_explained());
+                app.reply(Reply::Explained(session, Ok(view)))
+            }
+            Call::ExplainAsk(asked) => {
+                let view = Box::new(sample::explained());
+                app.reply(Reply::Explained(asked.session_id.clone(), Ok(view)))
+            }
+            Call::Parts(asked) => {
+                let parts = Box::new(sample::parts());
+                app.reply(Reply::Parts(asked.session_id.clone(), Ok(parts)))
+            }
             // The daemon keeps the approval of the commit that was read.
             Call::Approve(asked) => {
                 let approved = Approved {
@@ -2029,4 +2043,333 @@ fn the_request_is_quoted_as_the_language_of_the_person_quotes() {
         text.contains("\u{ab}\u{a0}Let a customer be refunded"),
         "{text}"
     );
+}
+
+#[test]
+fn a_opens_the_three_asks_with_their_cost_and_nothing_leaves_before_enter() {
+    for (size, name) in [
+        (LARGE, "explain_asks_200x60"),
+        (SMALL, "explain_asks_100x30"),
+    ] {
+        let mut app = on_the_gateway(size);
+        let text = screen(&mut app, size.0, size.1);
+        assert!(text.contains(if size == LARGE {
+            "a the explanation"
+        } else {
+            "a explain"
+        }));
+        // `a` reads what the daemon holds: no session is asked.
+        let asked = press(&mut app, KeyCode::Char('a'));
+        assert!(matches!(&asked, Some(Effect::Call(Call::Explain(session))) if session == DONE));
+        assert_eq!(serve(&mut app, asked), None);
+        let text = screen(&mut app, size.0, size.1);
+        let said = volee_proto::said::Said::for_language(Some("English"));
+        assert!(text.contains(&said.none_yet()), "{text}");
+        assert!(text.contains(&said.ask_title().to_uppercase()), "{text}");
+        for ask in volee_proto::explain::Ask::ALL {
+            assert!(text.contains(&said.ask(ask)), "{text}");
+        }
+        assert!(
+            text.contains("EXPLANATION   ↵ ask   1-3 choose   esc back to the diff"),
+            "{text}"
+        );
+        assert!(text.contains("══ Explanation"), "{text}");
+        insta::assert_snapshot!(name, text);
+        // Moving and choosing ask nothing.
+        assert_eq!(press(&mut app, KeyCode::Char('j')), None);
+        assert_eq!(press(&mut app, KeyCode::Char('3')), None);
+        assert_eq!(press(&mut app, KeyCode::Char('2')), None);
+        let asked = press(&mut app, KeyCode::Enter);
+        let Some(Effect::Call(Call::ExplainAsk(params))) = &asked else {
+            panic!("{asked:?}");
+        };
+        assert_eq!(params.ask, volee_proto::explain::Ask::Explain);
+        assert!(!params.again);
+        // esc goes back to the diff.
+        press(&mut app, KeyCode::Esc);
+        assert!(!app.review.explaining());
+        assert_eq!(app.overlay, Some(Overlay::Review));
+    }
+}
+
+#[test]
+fn a_written_explanation_at_the_two_sizes_with_its_text_parts_and_flow() {
+    for (size, name) in [(LARGE, "explain_200x60"), (SMALL, "explain_100x30")] {
+        let mut app = on_the_gateway(size);
+        keys(&mut app, "a");
+        key(&mut app, KeyCode::Enter);
+        let text = screen(&mut app, size.0, size.1);
+        let said = volee_proto::said::Said::for_language(Some("English"));
+        assert!(text.contains(&said.opinion()), "{text}");
+        assert!(
+            text.contains("WHAT CHANGES") && text.contains("LOOK AT FIRST"),
+            "{text}"
+        );
+        assert!(
+            text.contains("▸ 1 packages/payments/src/gateway.ts:47"),
+            "{text}"
+        );
+        insta::assert_snapshot!(name, text);
+        if size == LARGE {
+            // Beside the text: the parts, drawn by volee, and the flow.
+            assert!(
+                text.contains("THE PARTS TOUCHED") && text.contains("┏━ api"),
+                "{text}"
+            );
+            assert!(text.contains("payments ┈┈▶ db"), "{text}");
+            assert!(text.contains(&said.links_found(7, 8, "4f1c2ab")), "{text}");
+            assert!(text.contains("✗ not found refunds/service.ts:71"), "{text}");
+        } else {
+            // One at a time: `l` goes to the parts, then to the flow.
+            assert!(text.contains("1/3   h l"), "{text}");
+            keys(&mut app, "l");
+            let parts = screen(&mut app, size.0, size.1);
+            assert!(
+                parts.contains("THE PARTS TOUCHED") && parts.contains("┏━ api"),
+                "{parts}"
+            );
+            insta::assert_snapshot!("explain_parts_100x30", parts);
+            keys(&mut app, "l");
+            let flow = screen(&mut app, size.0, size.1);
+            assert!(flow.contains("THE PATH OF A REFUND"), "{flow}");
+            assert!(flow.contains(&said.links_found(7, 8, "4f1c2ab")), "{flow}");
+            insta::assert_snapshot!("explain_flow_100x30", flow);
+            keys(&mut app, "hh");
+        }
+        // `y` copies the drawings as Mermaid text, the link not found dotted.
+        let copied = press(&mut app, KeyCode::Char('y'));
+        let Some(Effect::Copy(mermaid)) = &copied else {
+            panic!("{copied:?}");
+        };
+        assert!(mermaid.starts_with("flowchart LR\n"), "{mermaid}");
+        assert!(mermaid.contains("-.->|\"tells\"|") && mermaid.contains("payments -.-> db"));
+        // `a` again asks again, and says so to the daemon.
+        keys(&mut app, "a");
+        let again = press(&mut app, KeyCode::Enter);
+        assert!(matches!(&again, Some(Effect::Call(Call::ExplainAsk(params))) if params.again));
+    }
+}
+
+#[test]
+fn enter_on_a_place_opens_that_line_in_the_diff() {
+    let mut app = on_the_gateway(LARGE);
+    keys(&mut app, "a");
+    key(&mut app, KeyCode::Enter);
+    // The second place is in a file that is not read yet.
+    keys(&mut app, "j");
+    key(&mut app, KeyCode::Enter);
+    assert!(!app.review.explaining());
+    let shown = app.review.shown().map(|file| file.path.clone());
+    assert_eq!(
+        shown.as_deref(),
+        Some("packages/db/migrations/0042_refunds.sql")
+    );
+    let read = app.review.diff().expect("its diff was asked and read");
+    let row = &read.rows(app.review.two).rows[app.review.line];
+    let at = row.at().expect("a line of the diff");
+    assert_eq!(read.diff.hunks[at.hunk].lines[at.line].new, Some(3));
+
+    // A line the change did not touch is said, and a file that is not in it.
+    keys(&mut app, "a");
+    app.review.go_to(sample::GATEWAY, 9999);
+    assert!(
+        app.review
+            .said
+            .as_deref()
+            .is_some_and(|said| said.starts_with("Line 9999 is not"))
+    );
+    app.review.go_to("nowhere.ts", 1);
+    assert_eq!(
+        app.review.said.as_deref(),
+        Some("nowhere.ts is not in this change.")
+    );
+}
+
+#[test]
+fn while_it_is_written_the_pane_says_since_when_and_ctrl_x_stops_it() {
+    use volee_proto::explain::{ExplainView, State};
+    let mut app = on_the_gateway(SMALL);
+    keys(&mut app, "a");
+    let writing = ExplainView {
+        state: State::Writing,
+        since: Some(app.now - 21_000),
+        ..sample::not_explained()
+    };
+    // The view is read again while the session writes: asked once.
+    let follow = app.reply(Reply::Explained(
+        DONE.to_owned(),
+        Ok(Box::new(writing.clone())),
+    ));
+    assert!(matches!(&follow, Some(Effect::Call(Call::ExplainFollow(session))) if session == DONE));
+    assert_eq!(
+        app.reply(Reply::Explained(DONE.to_owned(), Ok(Box::new(writing)))),
+        None
+    );
+    let text = screen(&mut app, SMALL.0, SMALL.1);
+    let said = volee_proto::said::Said::for_language(Some("English"));
+    assert!(text.contains(&said.writing(21)), "{text}");
+    assert!(
+        text.contains("esc back to the diff, it goes on   ctrl+x stop it"),
+        "{text}"
+    );
+    insta::assert_snapshot!("explain_writing_100x30", text);
+    // Enter asks nothing more while it is written.
+    assert_eq!(press(&mut app, KeyCode::Enter), None);
+    app.now += 2 * crate::act::GUARD_MS;
+    let stop = app.key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::CONTROL));
+    assert!(matches!(&stop, Some(Effect::Call(Call::ExplainStop(session))) if session == DONE));
+    // Closed while it is written: it goes on, and the review says when it is there.
+    press(&mut app, KeyCode::Esc);
+    assert!(!app.review.explaining());
+    app.reply(Reply::Explained(
+        DONE.to_owned(),
+        Ok(Box::new(sample::explained())),
+    ));
+    assert_eq!(
+        app.note.as_deref(),
+        Some("The explanation is written: a shows it.")
+    );
+}
+
+#[test]
+fn the_pane_is_in_the_language_of_the_person_and_a_small_change_has_no_drawing() {
+    use volee_proto::explain::State;
+    let mut app = on_the_gateway(SMALL);
+    keys(&mut app, "a");
+    let mut view = sample::explained();
+    view.language = "français".to_owned();
+    let explanation = view.explanation.as_mut().unwrap();
+    explanation.language_asked = "français".to_owned();
+    explanation.flow = None;
+    app.reply(Reply::Explained(
+        DONE.to_owned(),
+        Ok(Box::new(view.clone())),
+    ));
+    // One part touched and no link changed: nothing to draw.
+    let mut parts = sample::parts();
+    parts.parts.truncate(2);
+    parts.links.clear();
+    parts.touched = 1;
+    app.reply(Reply::Parts(DONE.to_owned(), Ok(Box::new(parts))));
+    let text = screen(&mut app, SMALL.0, SMALL.1);
+    let said = volee_proto::said::Said::for_language(Some("français"));
+    assert!(text.contains(&said.opinion()), "{text}");
+    assert!(
+        text.contains(&said.word("what").unwrap().to_uppercase()),
+        "{text}"
+    );
+    assert!(text.contains(&said.hint("ask again")), "{text}");
+    // The frame and the bottom line stay English.
+    assert!(
+        text.contains("esc back to the diff") && text.contains("a ask again"),
+        "{text}"
+    );
+    assert!(text.contains("1/1"), "{text}");
+    insta::assert_snapshot!("explain_french_small_change_100x30", text);
+
+    // A change too large is said, and nothing can be asked.
+    view.state = State::TooLarge;
+    view.explanation = None;
+    view.diff_bytes = 300 * 1024;
+    app.reply(Reply::Explained(DONE.to_owned(), Ok(Box::new(view))));
+    let text = screen(&mut app, SMALL.0, SMALL.1);
+    let large = said.too_large(300, 250);
+    assert!(text.contains(large.split(':').next().unwrap()), "{text}");
+    assert_eq!(press(&mut app, KeyCode::Enter), None);
+}
+
+#[test]
+fn what_is_not_committed_is_named_before_the_choices_and_nothing_is_promised_in_doubt() {
+    use volee_proto::change::NotCommitted;
+    let mut app = on_the_gateway(LARGE);
+    app.review.tree.as_mut().unwrap().not_committed = NotCommitted {
+        names: vec!["src/app.py".to_owned(), "notes.md".to_owned()],
+        more: 0,
+        stays: None,
+    };
+    keys(&mut app, "d");
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(
+        text.contains("2 files are edited and not committed: src/app.py and notes.md."),
+        "{text}"
+    );
+    assert!(text.contains("what is not committed as it is"), "{text}");
+    assert!(text.contains("The work leaves To review."), "{text}");
+    insta::assert_snapshot!("review_end_not_committed_200x60", text);
+
+    // The daemon cannot keep that state: the work will stay, and it is said before.
+    keys(&mut app, "x");
+    press(&mut app, KeyCode::Esc);
+    app.review.tree.as_mut().unwrap().not_committed.stays =
+        Some("git did not answer about the files that are not committed.".to_owned());
+    keys(&mut app, "d");
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(
+        text.contains("The work stays in To review: git did not answer"),
+        "{text}"
+    );
+    assert!(!text.contains("The work leaves To review"), "{text}");
+}
+
+#[test]
+fn the_window_can_be_opened_on_the_explanation_and_nothing_is_asked_of_a_session() {
+    let mut app = app();
+    app.selected = Some(DONE.to_owned());
+    let asked = app.open_review_explained(DONE);
+    assert!(
+        matches!(&asked, Some(Effect::Call(Call::ChangeTree(_)))),
+        "{asked:?}"
+    );
+    assert!(app.review.explaining());
+    // The change is read, then what the daemon holds of the explanation.
+    let Some(Effect::Call(Call::ChangeTree(params))) = asked else {
+        unreachable!()
+    };
+    let tree = Box::new(sample::tree());
+    let next = app.reply(Reply::ChangeTree(params.session_id, Ok(tree)));
+    assert!(matches!(&next, Some(Effect::Call(Call::Explain(session))) if session == DONE));
+    assert_eq!(serve(&mut app, next), None);
+    let text = screen(&mut app, SMALL.0, SMALL.1);
+    let said = volee_proto::said::Said::for_language(Some("English"));
+    assert!(text.contains(&said.none_yet()), "{text}");
+    // esc goes back to the diff, which is then read.
+    let file = press(&mut app, KeyCode::Esc);
+    assert!(
+        matches!(&file, Some(Effect::Call(Call::ChangeFile(_)))),
+        "{file:?}"
+    );
+}
+
+#[test]
+fn a_work_that_came_back_opens_on_what_changed_since_the_approval() {
+    let mut app = on_the_gateway(LARGE);
+    // The summary comes after the whole change was read, and says it came back.
+    app.review.summary = super::summary::Known::Waiting;
+    let mut summary = sample::summary(DONE, app.now);
+    summary.facts.approved = Some(Approved {
+        approval: volee_proto::change::Approval {
+            commit: "1a2b3c4d5e6f".to_owned(),
+            ..Default::default()
+        },
+        since: Some(1),
+        ..Approved::default()
+    });
+    let asked = app.reply(Reply::Summary(DONE.to_owned(), Ok(Box::new(summary))));
+    let Some(Effect::Call(Call::ChangeTree(params))) = &asked else {
+        panic!("{asked:?}");
+    };
+    assert_eq!(params.since.as_deref(), Some("1a2b3c4d5e6f"));
+    serve(&mut app, asked);
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(
+        text.contains("shown: what changed since your approval · w the whole change"),
+        "{text}"
+    );
+    // `w` gives the whole change, and it stays: nothing turns it back.
+    let whole = press(&mut app, KeyCode::Char('w'));
+    assert!(
+        matches!(&whole, Some(Effect::Call(Call::ChangeTree(params))) if params.since.is_none())
+    );
+    serve(&mut app, whole);
+    assert!(app.review.since.is_none());
 }

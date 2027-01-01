@@ -565,6 +565,7 @@ fn mode(app: &App) -> (String, Color) {
         (_, Some(Overlay::Diff(_))) => ("DIFF", theme::YELLOW),
         (_, Some(Overlay::Update(_))) => ("UPDATE", theme::YELLOW),
         (_, Some(Overlay::Output)) => ("OUTPUT", theme::YELLOW),
+        (_, Some(Overlay::Review)) if app.review.explaining() => ("EXPLANATION", theme::MAUVE),
         (_, Some(Overlay::Review)) => ("REVIEW", theme::MAUVE),
         _ if app.filtering => ("FILTER", theme::YELLOW),
         _ => {
@@ -606,7 +607,7 @@ pub(super) fn bottom(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let (mode, color) = mode(app);
     let y = area.y;
     let mode = format!(" {mode} ");
-    let mut x = put(buffer, area.x, y, 12, &mode, badge(color)) + 2;
+    let mut x = put(buffer, area.x, y, 13, &mode, badge(color)) + 2;
     let end = area.right().saturating_sub(1);
     // An answer takes the line until the next key, and what volee is doing until
     // it is done, unless a window already says it.

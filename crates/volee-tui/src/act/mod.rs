@@ -107,6 +107,16 @@ pub enum Call {
     Approve(Box<volee_proto::change::ApproveParams>),
     /// Take that approval back (`change.approve_back`).
     ApproveBack(String),
+    /// What volee holds of the explanation of this work (`explain.get`).
+    Explain(String),
+    /// Ask the review session for it (`explain.request`): only on `↵`.
+    ExplainAsk(Box<volee_proto::explain::ExplainAsk>),
+    /// Stop the session that writes it (`explain.stop`).
+    ExplainStop(String),
+    /// Read it again every second while the session writes.
+    ExplainFollow(String),
+    /// The parts a change touches (`change.parts`).
+    Parts(Box<volee_proto::change::PartsParams>),
     /// Mark a file of a change read, or take that mark away (`change.mark`).
     ChangeMark(Box<volee_proto::change::MarkParams>),
     /// The remarks of the person on a change: read them, write a draft, or
@@ -225,6 +235,13 @@ pub enum Reply {
     Output(String, String, Result<volee_proto::output::Output, String>),
     /// The tree of the change of this session, or why it is not read.
     ChangeTree(String, Result<Box<volee_proto::change::ChangeTree>, String>),
+    /// The explanation of the work of this session, as the daemon holds it.
+    Explained(
+        String,
+        Result<Box<volee_proto::explain::ExplainView>, String>,
+    ),
+    /// The parts the work of this session touches.
+    Parts(String, Result<Box<volee_proto::change::Parts>, String>),
     /// What came of an approval of the work of this session, or of taking it back.
     Approved(String, Result<volee_proto::change::Approving, String>),
     /// What the work of this session is, or why it is not read.
@@ -2026,6 +2043,8 @@ impl App {
                 return self.change_summary_read(&session, read);
             }
             Reply::Approved(session, answer) => return self.change_approved(&session, answer),
+            Reply::Explained(session, read) => return self.change_explained(&session, read),
+            Reply::Parts(session, read) => self.change_parts_read(&session, read),
             Reply::ChangeMark(asked, marked) => return self.change_marked(&asked, marked),
             Reply::Remarks(asked, answer) => return self.remarks_answered(&asked, *answer),
             Reply::Message(id, read) => self.message_read(&id, read),

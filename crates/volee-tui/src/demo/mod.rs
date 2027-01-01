@@ -385,7 +385,11 @@ impl App {
                 self.changed(|now, _| now.opinions.retain(|card| card.id != id))
             }
             // Nothing runs out in the demo.
-            Call::Extend(_) | Call::Projects | Call::TakeBack(..) | Call::LeaveEnded(_) => None,
+            Call::Extend(_)
+            | Call::Projects
+            | Call::TakeBack(..)
+            | Call::LeaveEnded(_)
+            | Call::ExplainFollow(_) => None,
             Call::TuneCancel(session) => {
                 let moved = self.changed(|snapshot, _| {
                     if let Some(agent) = find(snapshot, &session) {
@@ -536,6 +540,20 @@ impl App {
                     note: None,
                 };
                 self.reply(Reply::Approved(session, Ok(answer)))
+            }
+            // The explanation of the invented change: nothing is asked of a
+            // session, the demo says what one would have written.
+            Call::Explain(session) | Call::ExplainStop(session) => {
+                let view = Box::new(crate::review::sample::not_explained());
+                self.reply(Reply::Explained(session, Ok(view)))
+            }
+            Call::ExplainAsk(asked) => {
+                let view = Box::new(crate::review::sample::explained());
+                self.reply(Reply::Explained(asked.session_id.clone(), Ok(view)))
+            }
+            Call::Parts(asked) => {
+                let parts = Box::new(crate::review::sample::parts());
+                self.reply(Reply::Parts(asked.session_id.clone(), Ok(parts)))
             }
             Call::Summary(session) => {
                 let summary = Box::new(crate::review::sample::summary(&session, self.now));
