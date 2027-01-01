@@ -21,11 +21,11 @@ faites confiance.
 
 ## Changer les réglages d'un agent
 
-Le modèle, l'effort et le mode d'autorisation d'une session Claude Code se fixent à son démarrage. volee
+Le modèle, le niveau d'effort et le mode d'autorisation d'une session Claude Code se fixent à son démarrage. volee
 attend donc que l'agent soit au repos, l'arrête, puis le relance dans sa conversation. Les programmes
 qu'il avait laissés tourner, un serveur par exemple, sont arrêtés aussi : volee en donne d'abord la liste,
 et redemande votre accord si un autre est apparu. Ce qui était tapé et pas envoyé est perdu. Si l'agent ne
-redémarre pas, volee remet ses anciens réglages, une seule fois, et dit pourquoi. S'il ne peut pas savoir
+repart pas, volee remet ses anciens réglages, une seule fois, et dit pourquoi. S'il ne peut pas savoir
 si l'agent tourne, il ne lance rien et vous le dit.
 
 ## Supprimer une copie
@@ -59,11 +59,11 @@ aux programmes laissés de s'arrêter, un par un, mais seulement s'il a la preuv
 
 Tant que vous n'avez pas dit que vous faites confiance à ce projet, ses règles peuvent relever un
 risque, mais ni l'abaisser ni permettre une fusion. Deux choses restent entre leurs mains : elles peuvent
-désactiver la relecture par l'IA pour ce projet et décider de ce qui compte comme un travail fini.
+désactiver la relecture par IA pour ce projet et décider de ce qui compte comme un travail fini.
 
 ## Dans une mission
 
-Ce qu'un agent livre rejoint la branche de la mission sans qu'on vous le demande. volee ne fait
+Ce qu'un worker livre rejoint la branche de la mission sans qu'on vous le demande. volee ne fait
 avancer votre branche de base que par une fusion.
 
 ## Ce qu'un agent vous montre
@@ -80,7 +80,7 @@ commandes de volee. Tout le reste lui est refusé, et un hook qui échoue refuse
 
 - Elle voit quand même les noms de vos fichiers et dossiers, et elle lit ces fichiers en entier. Ce qu'elle lit part
   chez Anthropic.
-- Des réglages imposés par une organisation peuvent couper les hooks.
+- Des réglages imposés par une organisation peuvent désactiver les hooks.
 - Elle n'a aucun outil pour modifier un fichier.
 - `m` fait cette étape à la main, sans IA.
 
@@ -103,7 +103,7 @@ copie qu'elle lit.
 
 Quand la configuration git d'un projet nomme elle-même un programme (un surveillant de fichiers, un filtre, une
 commande ssh, un hook), git le lance quand volee lit l'état de ce projet, comme le fait tout git à cet endroit. volee
-ne les coupe pas encore, sauf pour ce que lit la relecture : c'est une limite connue de la 0.34.0.
+ne les désactive pas encore, sauf pour ce que lit la relecture : c'est une limite connue de la 0.34.0.
 
 ## Un programme fait pour tromper
 

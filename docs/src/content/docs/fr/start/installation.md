@@ -29,7 +29,7 @@ Les programmes suivants sont facultatifs. volee s'en sert s'ils sont là :
 
 | Programme | Ce qu'il apporte |
 | --- | --- |
-| [`gh`](https://cli.github.com), connecté avec `gh auth login` | Fusionner dans un projet hébergé sur GitHub, et voir le numéro de ses pull requests (les demandes de fusion) |
+| [`gh`](https://cli.github.com), connecté avec `gh auth login` | Fusionner un projet hébergé sur GitHub, et voir le numéro de ses pull requests (les demandes de fusion) |
 | [delta](https://github.com/dandavison/delta) | Voir les changements (le « diff ») avec le code en couleurs |
 | [lazygit](https://github.com/jesseduffield/lazygit) | Une autre façon de regarder un changement |
 | [Rex, tmux, tuios ou herdr](../reference/multiplexers.md) | Aller dans le panneau où tourne un agent |
@@ -126,7 +126,7 @@ volee agents setup
 ```
 
 La seconde commande ajoute les lignes de volee aux réglages de votre agent et garde le reste. Une
-session déjà ouverte en tient compte dès votre message suivant. [Ce qu'elle écrit,
+session déjà ouverte les prend à son prochain tour. [Ce qu'elle écrit,
 exactement](../reference/agents.md#ce-que-volee-écrit-dans-ses-réglages)
 
 ## Compléter les commandes avec tab

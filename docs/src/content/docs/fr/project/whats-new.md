@@ -40,7 +40,7 @@ volee a vérifié, chaque ligne avec le nom de qui le dit.
 **Limites connues :**
 
 - Quand la configuration git d'un projet nomme un programme (un moniteur de fichiers, un filtre, une commande ssh,
-  un hook), git le lance quand volee lit l'état de ce projet, comme tout git le fait là. volee ne les coupe pas
+  un hook), git le lance quand volee lit l'état de ce projet, comme tout git le fait là. volee ne les désactive pas
   encore, sauf pour ce que lit la relecture.
 - Que la session de relecture ne puisse pas lire hors de la copie qu'elle relit est mesuré sur Claude Code 2.1.358,
   et aucune option de Claude Code ne le promet. Les serveurs MCP de votre compte lui sont listés ; ils n'ont pas été
@@ -75,7 +75,7 @@ que vous voyez avant son envoi.
 proposé à un moment calme, et seulement là où vous l'avez choisi. [Les bonnes pratiques](../guides/good-practice.md)
 
 - Vous choisissez une position, pour tout, pour un projet ou pour une mission : volee s'en occupe, volee propose, ou
-  jamais. Une partie est retenue exprès dans cette version : elle est coupée, ou elle demande d'abord.
+  jamais. Une partie est retenue exprès dans cette version : elle est désactivée, ou elle demande d'abord.
 - Les missions closes ont leur propre page, History (`H`).
 - Chaque rôle a des consignes que vous pouvez lire et compléter.
 - L'IA du premier démarrage est encadrée : [un hook de volee lui refuse ce qu'on ne lui a pas demandé de
@@ -109,7 +109,7 @@ qui garde sa place quoi qu'il fasse. Sous une carte, vous lisez ce que l'agent l
 
 - La base de données ne change pas. Revenir à la 0.30.0 demande quand même [une copie faite
   avant](../reference/update.md#avant-de-mettre-à-jour-si-vous-risquez-de-vouloir-revenir).
-- La relecture automatique est coupée tant que vous ne l'avez pas choisie, sur une installation neuve : elle utilise
+- La relecture automatique est désactivée tant que vous ne l'avez pas choisie, sur une installation neuve : elle utilise
   votre quota. Une installation qui tourne déjà la garde activée.
 - La colonne ROLE a quitté la liste : le rôle se lit à l'endroit où est la ligne.
 - Une vérification listée pour la première fois plus d'une minute après la réussite de toutes les autres n'est pas

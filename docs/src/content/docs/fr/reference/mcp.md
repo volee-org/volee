@@ -58,8 +58,8 @@ Un agent peut avoir trois sujets ouverts à la fois, pas plus.
 ## Lui répondre
 
 Sa question arrive dans Messages avec les autres, et [vous y répondez de la même
-façon](../guides/answer-an-agent.md). Elle attend aussi longtemps qu'il le
-faut : la limite d'un jour ne vaut que pour les questions de Claude Code.
+façon](../guides/answer-an-agent.md). Elle attend aussi longtemps que vous
+voulez : la limite d'un jour ne vaut que pour les questions de Claude Code.
 
 **Rien ne réveille l'agent quand vous répondez.** Il lit votre réponse quand il appelle `read_answers`. volee lui demande
 de le faire quand il commence une tâche, après une question, et avant de finir.

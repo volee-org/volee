@@ -8,7 +8,7 @@ Tout marche sans aucun réglage. Pour changer quelque chose, il y a trois façon
 - **dans volee** : tapez `,`. Vous y trouvez les réglages que l'on change le plus, et chaque changement
   s'applique aussitôt ;
 - **depuis un terminal** : `volee config set` change les mêmes réglages, sauf un ;
-- **dans un fichier**, `~/.config/volee/config.lua`. Il en propose davantage.
+- **dans un fichier**, `~/.config/volee/config.lua`. Il en contient davantage.
 
 volee crée `config.lua` quand il n'y en a pas, pendant le premier démarrage ou avec `volee config init`. Il ne modifie
 jamais un fichier qui existe.
@@ -61,7 +61,7 @@ Avec `,`, ou avec `volee config set <name> <value>`.
 | Nom | Ce que c'est | Au départ |
 | --- | --- | --- |
 | `lead.answers` | [Le lead répond pour vous](../guides/work-with-a-lead.md#le-laisser-répondre-aux-questions-pour-vous). Pas avec `volee config set` | désactivé |
-| `review.auto` | La relecture automatique : une IA relit chaque travail fini, sans que vous le demandiez, sur votre quota. `on` (activée) ou `off` (éteinte) | éteinte. Une installation d'avant la 0.31.0 la garde activée |
+| `review.auto` | La relecture automatique : une IA relit chaque travail fini, sans que vous le demandiez, sur votre quota. `on` (activée) ou `off` (désactivée) | désactivée. Une installation d'avant la 0.31.0 la garde activée |
 | `review.explain` | Quand [l'explication d'un changement](#lexplication-dun-changement) est écrite sans que vous la demandiez : `on_a_key` (jamais), `several_parts` (plusieurs parties) ou `always` (toujours) | `on_a_key` |
 | `ai.language` | [La langue dans laquelle l'IA vous écrit](../guides/make-it-yours.md#la-langue-de-lia). Aussi avec `volee language` | une supposition |
 | `reports` | Quand un agent finit, l'agent qui le dirige est réveillé (`wake`), l'apprend à son prochain tour (`wait`) ou n'en sait rien (`none`) | `wake` |
@@ -71,7 +71,7 @@ Avec `,`, ou avec `volee config set <name> <value>`.
 | `sound.permission` | Le son d'une demande d'autorisation, ou `none` | `none` |
 | `sound.opinion` | Le son d'une demande d'avis, ou `none` | `none` |
 | `sound.finished` | Le son d'un travail fini, ou `none` | `none` |
-| `notifications` | Une notification quand vous ne regardez pas volee (`unseen`), quand il est fermé (`closed`), ou jamais (`none`) | `unseen` |
+| `notifications` | Une notification quand vous ne regardez pas volee (`unseen`), quand aucun volee n'est ouvert (`closed`), ou jamais (`none`) | `unseen` |
 | `sound.remind_after` | Le nombre de minutes avant que volee vous rappelle ce qui attend. `0` pour jamais | 30 |
 | `sound.quiet_hours` | Des heures sans son ni notification, comme `22:00-08:00` | aucune |
 | `theme` | [Les couleurs](themes.md) | `auto` |
@@ -85,7 +85,7 @@ Par exemple, pour activer la relecture automatique :
 volee config set review.auto on
 ```
 
-La relecture automatique éteinte ne lance plus rien, même pas une relecture qui attendait. Une relecture déjà en
+La relecture automatique désactivée ne lance plus rien, même pas une relecture qui attendait. Une relecture déjà en
 cours va au bout. Réactivée, elle lit ce qui finit à partir de là : pour le reste, demandez avec `r`.
 
 [Les bonnes pratiques](#practice) se choisissent aussi dans volee, sur leur propre page des réglages (`,` puis `tab`),
@@ -93,7 +93,7 @@ ou avec `volee practice`.
 
 `volee config ls` affiche ces réglages et dit d'où vient chaque valeur. Aucun agent ne peut les changer : volee regarde
 qui l'appelle. Un script sans terminal peut changer le thème, les animations, les oiseaux et les sons, mais ni le
-rappel ni les heures calmes. Le reste demande un terminal à vous, et `lead.answers` la fenêtre ou `config.lua`.
+rappel ni les heures de silence. Le reste demande un terminal à vous, et `lead.answers` la fenêtre ou `config.lua`.
 
 :::caution
 Un agent qui peut lancer n'importe quelle commande sur votre machine peut quand même modifier `config.lua`, comme tous vos
@@ -128,8 +128,8 @@ nom et des réglages. Les projets ajoutés avec `volee repos add` n'ont besoin d
 | `path` | obligatoire | Le dossier du projet. `~` est accepté |
 | `base` | volee la trouve | La branche à laquelle le travail est comparé et dans laquelle il est fusionné |
 | `merge` | la première que permet votre hébergeur de code | Comment une pull request est fusionnée : `"merge"`, `"squash"` ou `"rebase"` |
-| `check` | aucune | La commande qui dit si un travail sur le projet passe, lancée depuis la racine d'une copie. volee ne la lance jamais : il voit un agent la lancer, et dit avant une fusion si ce qui est livré est bien ce qui a passé. `volee repos check <name> "<command>"` la déclare sans ce fichier, et l'emporte |
-| `versions` | volee le devine | `true` si une correction va dans la [prochaine version](../guides/run-a-mission.md#préparer-une-version). Au départ, oui quand la dernière étiquette ressemble à `v1.2.3` |
+| `check` | aucune | La commande qui dit si un travail sur le projet passe, lancée depuis la racine d'une copie. volee ne la lance jamais : il voit un agent la lancer, et dit avant une fusion si ce qui est livré est bien ce sur quoi elle a réussi. `volee repos check <name> "<command>"` la déclare sans ce fichier, et l'emporte |
+| `versions` | volee le trouve | `true` si une correction va dans la [prochaine version](../guides/run-a-mission.md#préparer-une-version). Au départ, oui quand la dernière étiquette ressemble à `v1.2.3` |
 
 #### La branche de base
 
@@ -188,8 +188,8 @@ la fenêtre de relecture](../guides/read-and-merge.md#demander-à-une-ia-de-lexp
 
 - **Son coût est dit avant.** Les secondes d'abord, puis les tokens, qui comptent dans votre quota. L'équivalent en
   argent n'est jamais une facture. Après, elle dit ce qu'elle a vraiment coûté et quel modèle a répondu.
-- **Elle est gardée pour le commit.** Redemander pour le même commit ne demande rien. Après un commit de plus, elle
-  est encore affichée, dite de l'ancien commit.
+- **Elle est gardée pour le commit.** La redemander pour le même commit ne lance aucune demande. Après un commit de plus, elle
+  est encore affichée, avec la mention qu'elle date de l'ancien commit.
 - **volee vérifie ce qu'il peut.** Chaque endroit doit exister à ce commit, et chaque lien du parcours doit avoir son
   nom sur cette ligne précise. Un lien introuvable est gardé, marqué et compté, comme dans `4 of 5 links found`. Le
   reste est l'avis d'un modèle, et c'est dit.
@@ -253,7 +253,7 @@ la nomment, la plus précise l'emporte.
 Les noms sont `heavy_session`, `model_by_task`, `quiet_reports`, `agents_at_once`, `coordinator_worth`,
 `auto_merge`, `old_guessed_waits`, `close_finished`, `stuck_agent`, `share_machine` et `hand_over`.
 [Ce que fait chacune](../guides/good-practice.md#les-pratiques). `same_file` protège le travail : aucune position ne
-l'éteint.
+la désactive.
 
 - **Vous seul le changez**, dans volee ou avec `volee practice` : aucun agent ne le peut. Ce que vous y choisissez va
   dans `settings.json` et l'emporte sur cette ligne, et `r` y revient.
@@ -282,7 +282,7 @@ commande en arrière-plan ou un autre terminal ne sont pas comptés. À partir d
 
 Les deux sont relus quand vous enregistrez le fichier. Seule l'action suivante d'une mission attend, là où un agent
 est au repos : aucune commande n'est retardée, refusée ou arrêtée. Une attente dure 15 minutes au plus, finit
-d'elle-même quand une suite finit, quand les suites ne peuvent pas être comptées et quand le daemon redémarre, et `U`
+d'elle-même quand une suite finit, quand les suites ne peuvent pas être comptées et quand le daemon est relancé, et `U`
 la laisse partir. Une action que vous avez lancée vous-même n'est jamais retenue.
 
 ### lead
@@ -405,7 +405,7 @@ Une touche, c'est `ctrl` ou `alt` avec une autre, comme `"alt+n"`.
 | `days` | `14` | Le nombre de jours pendant lesquels volee garde le détail de ce que vos agents lui ont envoyé. `0` pour toujours |
 
 Ce que vous avez décidé est gardé, quel que soit son âge : le Journal, les missions, les questions et leurs réponses. Le
-texte des anciennes commandes et des messages entre agents s'efface.
+texte des anciens appels d'outils et des messages entre agents s'efface.
 
 ### hooks
 
@@ -450,7 +450,7 @@ n'est que dans `config.lua`.
 `sides.json`, dans le dossier où volee garde ce dont il se souvient ([`VOLEE_STATE_DIR`](environment.md)), contient le
 côté de l'arbre de chaque mission, pour que personne ne bouge d'un lancement au suivant. `sides.lock`, à côté, est
 tenu par la fenêtre qui écrit. Les perdre ne coûte que les côtés. `view.json`, dans le même dossier, garde l'arbre ou
-la liste, la distance de l'arbre, l'ordre de la liste et ce qui y est replié.
+la liste, à quelle distance l'arbre est vu, l'ordre de la liste et ce qui y est replié.
 
 Si volee ne peut pas lire un de ses fichiers, il le dit, le laisse tel quel et choisit la prudence : aucun son, pas de
 relecture automatique (sauf s'il se souvient que vous l'avez choisie), et le lead ne répond pas pour vous.

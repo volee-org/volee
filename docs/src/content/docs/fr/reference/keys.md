@@ -711,7 +711,7 @@ sans rien enregistrer.
 | --- | --- |
 | `↑` `↓`, ou `k` `j` | Passe à une autre ligne |
 | `←` `→`, ou `h` `l` | Change le volume, ou le son |
-| `espace` | Active ou coupe |
+| `espace` | Active ou désactive |
 | `p`, ou `t` | Joue le son |
 | `↵` | Garde le réglage |
 | `esc`, ou `q` | Ne change rien |

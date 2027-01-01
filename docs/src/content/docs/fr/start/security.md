@@ -11,7 +11,7 @@ Cette page parle de volee utilisé avec Claude Code.
 | Votre question | La réponse |
 | --- | --- |
 | Peut-il autoriser une commande sans moi ? | **Non.** Votre silence ne vaut jamais un oui, et si un agent essaie de répondre à votre place, volee refuse |
-| Envoie-t-il mon code quelque part ? | **Oui, à Anthropic, avec votre propre compte Claude.** Sans vous le demander, il envoie le début de la tâche de chaque agent. Il envoie aussi les changements quand vous demandez une relecture par IA ou une explication, ou à chaque fois si vous avez activé la relecture automatique : sur une installation neuve, elle est coupée tant que vous ne l'avez pas choisie. À nous, il n'envoie rien : nous n'avons aucun serveur |
+| Envoie-t-il mon code quelque part ? | **Oui, à Anthropic, avec votre propre compte Claude.** Sans vous le demander, il envoie le début de la tâche de chaque agent. Il envoie aussi les changements quand vous demandez une relecture par IA ou une explication, ou à chaque fois si vous avez activé la relecture automatique : sur une installation neuve, elle est désactivée tant que vous ne l'avez pas choisie. À nous, il n'envoie rien : nous n'avons aucun serveur |
 | Peut-il fusionner sans moi ? | **Seulement si vous l'activez**, projet par projet. Il fusionne alors les changements à faible risque, ou davantage si vos règles le permettent, mais jamais un changement à haut risque. Il attend les vérifications de la pull request chez votre [hébergeur de code](../reference/code-hosts.md), et la fusion est refusée quand l'une échoue ou ne peut pas être lue. Une vérification qui apparaît plus d'une minute après la réussite des autres n'est pas attendue, sauf si elle est obligatoire là-bas : rendez obligatoires celles qui comptent, pour la branche où vous fusionnez |
 | Un agent peut-il fusionner ? | **Oui, un « lead »**, c'est-à-dire un agent que vous mettez à la tête d'autres agents. Il ne peut fusionner que leur travail. Sa consigne est d'attendre que vous le demandiez, mais volee ne peut pas vérifier que vous l'avez fait |
 | Quelqu'un sur le réseau peut-il l'atteindre ? | **Non.** Il n'écoute que sur votre machine |
@@ -53,10 +53,10 @@ Mais il lance trois programmes qui vont sur le réseau avec vos identifiants :
 | Ce qui part | Quand | Pour l'arrêter |
 | --- | --- | --- |
 | **Vers Anthropic :** le début de la tâche d'un agent, pour écrire la ligne qui dit à quoi il sert | **Activé au départ.** Une fois par agent, puis de nouveau si sa tâche change | `descriptions`, plus bas |
-| **Vers Anthropic :** les changements d'un travail fini, pour une relecture ou une explication par une deuxième IA | Quand vous la demandez. Toute seule seulement si vous l'avez activée : sur une installation neuve, la relecture est coupée tant que vous ne l'avez pas choisie, et une explication n'est écrite que sur une touche. Une installation plus ancienne que la 0.31.0 garde la relecture activée | *automatic review* et *explanation of a change*, dans les réglages |
+| **Vers Anthropic :** les changements d'un travail fini, pour une relecture ou une explication par une deuxième IA | Quand vous la demandez. Toute seule seulement si vous l'avez activée : sur une installation neuve, la relecture est désactivée tant que vous ne l'avez pas choisie, et une explication n'est écrite que sur une touche. Une installation plus ancienne que la 0.31.0 garde la relecture activée | *automatic review* et *explanation of a change*, dans les réglages |
 | **Vers Anthropic :** un compte rendu, un message, votre avis ou l'action suivante, à un agent au repos | Quand un agent qu'il dirige finit ou pose une question, quand quelqu'un lui écrit, quand vous répondez | *reports*, dans les réglages, pour les comptes rendus seulement |
 | **Vers Anthropic :** les noms et emplacements de vos projets, et ce qu'ouvre l'IA du premier démarrage : les fichiers qui décrivent un projet, comme son README. [Un hook de volee lui refuse le reste](#ce-que-peuvent-faire-les-sessions-dia-de-volee) | Seulement si vous acceptez [de l'aide au premier démarrage](first-start.md#3-une-ia-complète-la-liste-si-vous-le-voulez) | Tapez `m` sur cet écran : vous choisissez vos projets à la main, sans IA |
-| **Vers GitHub :** des questions sur vos pull requests, et la demande d'en fusionner une | Pendant que des agents travaillent sur des branches ; quand vous fusionnez | Sans `gh`, rien n'y part, mais volee ne peut pas fusionner dans un projet hébergé sur GitHub. [Chez un autre hébergeur](../reference/code-hosts.md), il ne fusionne jamais |
+| **Vers GitHub :** des questions sur vos pull requests, et la demande d'en fusionner une | Pendant que des agents travaillent sur des branches ; quand vous fusionnez | Sans `gh`, rien n'y part, mais volee ne peut pas fusionner un projet hébergé sur GitHub. [Chez un autre hébergeur](../reference/code-hosts.md), il ne fusionne jamais |
 | **Vers l'hébergeur de votre projet :** un `git fetch`, et la liste de ses étiquettes | Avant que volee lance un agent ; pendant qu'une mission (un objectif et ses agents) prépare une version | Aucun réglage ne l'arrête |
 
 Tout ce qui part vers Anthropic compte dans votre quota Claude. La ligne qui décrit un agent
@@ -85,7 +85,7 @@ volee lance lui-même des sessions Claude Code pour trois choses. Ce qu'elles li
 
 - **La relecture et l'explication d'un changement.** Depuis la 0.34.0, c'est une seule sorte de session, et elle ne
   fait que lire : trois outils (`Read`, `Grep`, `Glob`), pas de shell, aucun outil qui écrit, aucun outil réseau,
-  aucun outil d'un serveur MCP, les hooks coupés, et un plafond à son coût. volee lit lui-même les commits et le diff
+  aucun outil d'un serveur MCP, les hooks désactivés, et un plafond à son coût. volee lit lui-même les commits et le diff
   et les donne dans la demande, comme des données écrites par d'autres. Seuls vos propres réglages Claude Code sont
   chargés, jamais ceux de la copie qu'elle lit, et les consignes du projet sont celles de la branche où vous
   fusionnez. Elle ne lance pas vos tests.
@@ -99,7 +99,7 @@ volee lance lui-même des sessions Claude Code pour trois choses. Ce qu'elles li
   `AGENTS.md`, `GEMINI.md`, `.git/HEAD`, `package.json`, `Cargo.toml`, `pyproject.toml`, `go.mod`) et lance deux
   commandes de volee. Tout le reste lui est refusé, et un hook qui échoue refuse.
   - Elle voit quand même les noms de vos fichiers et dossiers, et elle lit ces fichiers en entier.
-  - Des réglages imposés par une organisation peuvent couper les hooks.
+  - Des réglages imposés par une organisation peuvent désactiver les hooks.
   - `m` sur cet écran fait l'étape sans IA.
 - **La ligne qui dit à quoi sert un agent.** Un appel court à un petit modèle, sans outil.
 
@@ -148,8 +148,8 @@ temps](../reference/promises.md#ce-quil-garde-et-combien-de-temps)
   peut se faire passer pour vous.
 - **Une relecture qui laisse passer une erreur.** Ce n'est qu'un avis. Le niveau de risque n'est
   qu'un avis, lui aussi : il suit des règles simples, comme la taille du changement et les fichiers touchés.
-- **Un programme que nomme la configuration git d'un projet** : un moniteur de fichiers, un filtre, une commande
-  ssh, un hook. git le lance quand volee lit l'état de ce projet, comme tout git le fait là. volee ne les coupe pas
+- **Un programme que nomme la configuration git d'un projet** : un surveillant de fichiers, un filtre, une commande
+  ssh, un hook. git le lance quand volee lit l'état de ce projet, comme tout git le fait là. volee ne les désactive pas
   encore, sauf pour ce que lit la relecture. C'est une limite connue de la 0.34.0.
 - **Une version falsifiée.** L'installeur vérifie que le fichier est arrivé entier, si votre
   machine a `sha256sum`. Les versions ne sont pas signées.
@@ -187,7 +187,7 @@ anglais).
   il le fait sans vous le demander :
   - Claude Code a démarré par erreur une copie d'une session : volee arrête cette copie ;
   - le travail d'un agent est livré, et l'agent qui le dirige le dit : il est arrêté, avec les programmes qu'il a laissés ;
-  - un lead change le modèle ou l'effort d'un agent, qui reprend ensuite la même conversation ;
+  - un lead change le modèle ou le niveau d'effort d'un agent, qui reprend ensuite la même conversation ;
   - un lead clôt une mission : ses agents sont arrêtés, avec les programmes qu'ils ont laissés.
 
 [Chaque promesse en détail](../reference/promises.md)
@@ -198,7 +198,7 @@ volee regarde quel programme s'adresse à lui. En cas de doute, il considère qu
 
 - **Vous seul** pouvez autoriser une commande, changer ce qu'un agent a le droit de faire ou donner un
   avis.
-- **Un lead** peut fusionner le travail des agents sous ses ordres et changer leur modèle ou leur effort. Il
+- **Un lead** peut fusionner le travail des agents sous ses ordres et changer leur modèle ou leur niveau d'effort. Il
   peut clore une mission sous ses ordres, ou une mission qu'aucun lead en marche ne dirige. Il n'autorise
   jamais une commande. Il ne répond aux questions de ses agents que si vous l'avez permis : son oui vaut alors
   le vôtre, même pour publier.
@@ -261,4 +261,4 @@ s'en sert.
 </details>
 
 **Ce qui reste, parce que c'est à vous :** vos projets, les copies où des agents ont
-travaillé et leurs branches, les sessions de vos agents, et les agents encore ouverts.
+travaillé et leurs branches, les sessions de vos agents, et les agents encore en marche.

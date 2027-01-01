@@ -7,7 +7,7 @@ volee est un orchestrateur d'agents de code pour votre terminal. Il montre quel 
 vous, réunit ce qui attend votre réponse, et vérifie avant de fusionner ou de supprimer une copie.
 Parlez à chacun quand vous voulez.
 
-*Libre et gratuit. macOS et Linux. L'interface est en anglais.*
+*Libre et open source. macOS et Linux. L'interface est en anglais.*
 
 Agent pris en charge aujourd'hui : Claude Code.
 
@@ -25,7 +25,7 @@ rien.
 
 ### 2. Vous parlez à un agent
 
-Vous parlez à n'importe quel agent, quand vous voulez : `refunds-web` travaille et ne vous attend
+Vous pouvez parler à n'importe quel agent, à tout moment : `refunds-web` travaille et ne vous attend
 pas. `↵` ouvre sa conversation : vous pouvez la lire. `i` permet de lui écrire, et il s'occupe de votre
 demande. `ctrl+q` arrête d'écrire, `esc` revient à l'arbre.
 
@@ -33,18 +33,18 @@ demande. `ctrl+q` arrête d'écrire, `esc` revient à l'arbre.
 
 `M` ouvre Messages : ce que plusieurs agents attendent de vous, réuni pour que rien ne se perde.
 Vous pouvez répondre ici, ou dans la conversation. Pour `search-spike`, `1` choisit et `↵` envoie.
-Pendant cinq secondes, `u` reprend votre réponse. Ensuite, l'agent se remet au travail.
+Pendant cinq secondes, `u` reprend votre réponse. Ensuite, il continue, avec votre réponse.
 
 ### 4. Vous donnez votre avis
 
 `refunds-web`, celui à qui vous avez parlé, voudrait savoir quels mots vous préférez sur son
-bouton. Il est en jaune : il n'est pas bloqué, rien ne presse. Choisissez, ou écrivez vos propres mots. Un avis n'est
+bouton. Il est en jaune : il n'est pas bloqué, donc rien ne prend de retard. Choisissez, ou écrivez vos propres mots. Un avis n'est
 jamais une autorisation.
 
 ### 5. Vous lisez le changement
 
-`docs-fix` a fini. `o` ouvre son résultat : ce qu'il a fait et ce qu'il laisse ouvert. `d` ouvre
-le diff. Rien n'est encore dans `main`. Une erreur ? `f` demande une correction.
+`docs-fix` a fini. `o` ouvre son résultat : ce qu'il a fait et ce qu'il reste à faire. `d` ouvre
+le diff. Rien n'est encore dans `main`. Quelque chose ne va pas ? `f` demande une correction.
 
 ### 6. Vous fusionnez
 
@@ -66,7 +66,7 @@ questions, à tout moment :
 - **Qu'est-ce qui est fini ?** Avec ce qui a changé et ce qui reste à faire.
 - **Qui travaille sur quoi ?** Et pour qui.
 
-## Les bonnes pratiques, sans y penser
+## Les bonnes pratiques, suivies pour vous
 
 Bien travailler avec des agents obéit à quelques règles, et la plupart sont dans la documentation de
 Claude Code. volee s'en occupe pour vous : il propose, ou il fait là où vous l'avez choisi, et chacune
@@ -78,7 +78,7 @@ se désactive.
 | Le plus gros modèle pour toutes les tâches, ou un modèle changé en cours de route | Un modèle et un effort proposés quand vous lancez un agent, d'après les mots de sa tâche. Le vôtre l'emporte toujours |
 | Deux agents modifient le même fichier, et vous l'apprenez à la fusion | Chaque agent a sa propre copie. volee le dit quand vous en lancez un, et prévient les deux workers d'une mission |
 | Un agent essaie une troisième voie, puis une quatrième, sans rien dire | Il dit qu'il est bloqué après deux essais, et volee propose de confier l'action à un agent neuf |
-| Un lead traîne des jours de conversation à chaque réveil | volee lui propose une conversation neuve avec ce qu'il a gardé, et une touche y ramène |
+| Un lead traîne des jours de conversation à chaque réveil | volee propose une conversation neuve avec ce qu'il a gardé, et une touche y ramène |
 
 [Chaque pratique, et comment la désactiver](guides/good-practice.md). [Comment nous avons mesuré, et ce
 qui va contre volee](project/how-we-measured.md).
@@ -128,7 +128,7 @@ les réunit toutes : la première réponse compte. Votre silence ne vaut jamais 
 
 **Un agent qui voudrait votre avis**, `◐` jaune, continue de travailler. Il peut vous montrer
 une page, une image ou un fichier. Il passe après ceux qui sont bloqués et ne sonne que si
-vous le voulez. Là aussi, vous pouvez répondre dans sa conversation.
+vous le voulez. Là aussi, vous pouvez simplement le lui dire.
 
 ## Avant de fusionner ou d'effacer
 
@@ -164,7 +164,7 @@ return {
   repos = {
     api = { path = "~/code/api", base = "develop", merge = "squash" },
   },
-  review = { auto = false },                 -- pas de relecture par IA sans vous
+  review = { auto = false },                 -- pas de relecture par IA sauf si vous la demandez
   sound  = { quiet_hours = "22:00-08:00" },
   lead   = { answers = false },              -- les questions vous attendent
 }
@@ -180,7 +180,7 @@ return {
 | --- | --- |
 | **N'importe quel terminal** | Tout ce qui est sur cette page. Un agent lancé depuis volee s'ouvre dans volee. Si vous l'avez lancé vous-même dans une autre fenêtre, vous voyez son état, `w` lui écrit, et vous pouvez lui répondre depuis Messages ; pour ouvrir aussi sa conversation, [passez-le d'abord en arrière-plan](agents.md#larrière-plan) |
 | **Rex, tmux, tuios, herdr** | Vous lisez aussi les agents qui tournent dans leurs panneaux, vous leur écrivez, et `p` vous y emmène |
-| **Zellij** | Comme n'importe quel terminal : volee ne sait pas vous emmener à un panneau |
+| **Zellij** | Comme n'importe quel terminal : volee ne peut pas vous emmener à un panneau |
 
 | Votre projet | Ce qui marche |
 | --- | --- |
@@ -215,7 +215,7 @@ demande avant d'écrire quoi que ce soit. Si vous êtes d'accord, il ajoute ses 
 réglages de votre agent. Ensuite, lancez vos agents comme d'habitude : ils apparaissent dans
 volee. [Premiers pas](first-steps.md) va de là à votre première fusion.
 
-## Questions fréquentes
+## Questions
 
 Qui fusionne, que devient un conflit, comment volee est testé : [d'autres questions](questions.md).
 
@@ -225,9 +225,9 @@ volee n'a ni serveur ni compte. Mais il lance `claude`, avec votre propre compte
 début de la tâche de chaque agent part chez Anthropic, pour écrire la ligne qui dit à quoi sert
 l'agent. Un changement fini y part aussi quand vous en demandez une relecture par IA ou une
 explication, ou à chaque fois si vous avez activé la relecture automatique : sur une installation neuve,
-elle est coupée tant que vous ne l'avez pas choisie. Tout cela se coupe.
+elle est désactivée tant que vous ne l'avez pas choisie. Tout cela se désactive.
 
-### Est-ce que ça coûte des tokens ?
+### Est-ce que ça utilise mes tokens ?
 
 Suivre vos agents : non. Ce qui utilise votre quota Claude : cette ligne sur chaque agent (un
 appel court à un petit modèle), les relectures par IA et l'explication d'un changement, et l'aide d'une IA au premier démarrage

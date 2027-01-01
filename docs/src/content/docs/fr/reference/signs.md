@@ -22,7 +22,7 @@ Un seul tableau pour les deux écrans : l'arbre de vos agents, et [les oiseaux](
 | `✓` vert, *finished* (fini) | Il a fini son tour et laissé des commits, ou donné le résultat de sa tâche sans commit | ![](../../../../../public/birds/to-read.webp) [Fier, près d'un œuf](../guides/birds.md#son-travail-est-à-lire) | [Lisez son travail](../guides/read-and-merge.md), ou sa réponse |
 | `◉` jaune, *asked* (a demandé), et un nom | Il a posé une question à l'agent qui le dirige | [Il est posé, éveillé](../guides/birds.md#éveillé-et-rien-ne-vous-est-demandé) | Rien. Après cinq minutes sans réponse, c'est à vous de répondre |
 | `◉` rouge, *1 waits*, *2 wait* (1 attend, 2 attendent) | Il est au repos, et des agents sous ses ordres vous attendent | Il dort. Ceux qui attendent sont rose vif | Répondez-leur |
-| `●` *working* | Il est au travail | ![](../../../../../public/birds/working.webp) [Il tisse son nid](../guides/birds.md#il-travaille) | Rien |
+| `●` *working* (au travail) | Il travaille | ![](../../../../../public/birds/working.webp) [Il tisse son nid](../guides/birds.md#il-travaille) | Rien |
 | `✓` gris, *merged* (fusionné) | Il est au repos, et son travail est fusionné | ![](../../../../../public/birds/merged.webp) [Fier, près d'une moitié de coquille](../guides/birds.md#son-travail-est-fusionné) | Rien |
 | `○` *idle* (au repos) | Il est là, sans rien à faire | ![](../../../../../public/birds/resting.webp) [Il dort](../guides/birds.md#il-est-au-repos) | Rien |
 | `◌` *ended* (terminé) | Sa session est terminée. `.` montre ou cache ces agents-là | Aucun. Un lead qui dirige des agents, ou un agent d'une mission ouverte, garde son oiseau, endormi | Rien |
@@ -169,8 +169,8 @@ chose parmi cinq, dans To review, au-dessus de la touche de fusion, dans le dét
 
 | Signe et mot | Quand |
 | --- | --- |
-| `✓` *tested on this result* (testé sur ce résultat) | La vérification a passé sur exactement les fichiers qui sont livrés |
-| `≠` *changed since the test* (changé depuis le test) | Elle a passé, et des fichiers diffèrent depuis : leur nombre est dit |
+| `✓` *tested on this result* (testé sur ce résultat) | La vérification a réussi sur exactement les fichiers qui sont livrés |
+| `≠` *changed since the test* (changé depuis le test) | Elle a réussi, et des fichiers diffèrent depuis : leur nombre est dit |
 | `✗` *the check failed* (la vérification a échoué) | Sa dernière exécution a échoué |
 | `○` *never tested* (jamais testé) | Aucune exécution n'a été vue |
 | `○` *unknown* (inconnu) | volee ne peut pas le dire, et dit pourquoi |

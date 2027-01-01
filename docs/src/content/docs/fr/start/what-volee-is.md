@@ -19,8 +19,8 @@ attention qui ne suit plus.
 
 ## Ce qu'il fait
 
-- **Il montre qui est là.** Vos agents, ce que fait chacun et pour qui il travaille, même ceux que vous
-  avez lancés sans volee.
+- **Il montre qui est là.** Vos agents, ce que fait chacun et pour qui il travaille. Vous n'êtes
+  pas obligé de lancer vos agents avec volee.
 - **Il les ouvre.** Vous parlez à un agent quand vous voulez, qu'il vous ait demandé quelque chose ou
   non, sans chercher son terminal. Si vous l'avez lancé vous-même dans un terminal ordinaire, il faut
   d'abord [une manipulation](../reference/agents.md#larrière-plan).
@@ -37,7 +37,7 @@ attention qui ne suit plus.
   travailler](../guides/your-way.md).
 
 ![Dans l'arbre, la sélection part d'un worker en rouge, qui attend une autorisation. Elle monte au coordinateur de sa mission, puis au lead, et redescend jusqu'au worker.](../../../../../public/films/tree.webp)
-*Suivez la sélection : un worker, son coordinateur, puis le lead qui les dirige.*
+*Suivez la sélection : un worker, son coordinateur, puis le lead au-dessus d'eux.*
 
 ## Ce qu'il ne fait pas
 

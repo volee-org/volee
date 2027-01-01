@@ -7,7 +7,7 @@ description: Les questions qu'on se pose d'abord, avec une réponse courte et un
 
 Non. Votre agent écrit le code et en fait des commits, dans sa propre copie du projet. volee le
 fusionne et supprime les copies, après avoir contrôlé que rien ne sera perdu. Pour fusionner dans votre branche principale, il faut votre
-oui, celui d'un lead à qui vous l'avez demandé, ou vos règles de fusion automatique. Dans une mission, le coordinateur peut faire partir un
+accord, celui d'un lead à qui vous l'avez demandé, ou vos règles de fusion automatique. Dans une mission, le coordinateur peut faire partir un
 worker, avec sa copie, quand tout son travail est livré.
 
 Deux exceptions. Un agent a un terminal et pourrait lancer git lui-même : ce sont alors ses autorisations et votre hébergeur de code qui
@@ -37,9 +37,9 @@ volee n'a ni serveur ni compte. Mais il lance `claude`, avec votre propre compte
 début de la tâche de chaque agent part chez Anthropic, pour écrire la ligne qui dit à quoi sert
 l'agent. Un changement fini y part aussi quand vous en demandez une relecture par IA ou une
 explication, ou à chaque fois si vous avez activé la relecture automatique : sur une installation neuve,
-elle est coupée tant que vous ne l'avez pas choisie. Tout cela se coupe.
+elle est désactivée tant que vous ne l'avez pas choisie. Tout cela se désactive.
 
-## Est-ce que ça coûte des tokens ?
+## Est-ce que ça utilise mes tokens ?
 
 Suivre vos agents : non. Ce qui utilise votre quota Claude : cette ligne sur chaque agent (un
 appel court à un petit modèle), les relectures par IA et l'explication d'un changement, et l'aide d'une IA au premier démarrage
