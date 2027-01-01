@@ -145,6 +145,15 @@ pub(crate) fn price_text(view: &ExplainView, who: &str) -> String {
 
 /// Where the explanation is, when it is not simply written.
 fn where_it_is(text: &mut String, view: &ExplainView, said: &Said, who: &str) {
+    // What the daemon says of the ask itself: who may ask, why nothing was
+    // asked. It comes first, as it was written.
+    let refused = matches!(view.state, State::Nothing | State::Written | State::Writing);
+    if let (true, Some(message)) = (refused, &view.message) {
+        let _ = writeln!(text, "{who}: {}", printable(message));
+        if view.state == State::Nothing {
+            return;
+        }
+    }
     match view.state {
         State::Nothing => {
             let _ = writeln!(text, "{who}: {} {}", said.none_yet(), said.nothing_spent());
@@ -511,6 +520,14 @@ mod tests {
             explain_text(&nothing, "a", true),
             "a: Pas encore d'explication pour ce changement. Rien n'a \u{e9}t\u{e9} demand\u{e9}, rien \
              d\u{e9}pens\u{e9}.\n"
+        );
+        let refused = ExplainView {
+            message: Some("only the person asks for an explanation".into()),
+            ..ExplainView::default()
+        };
+        assert_eq!(
+            explain_text(&refused, "a", true),
+            "a: only the person asks for an explanation\n"
         );
         let failed = ExplainView {
             state: State::Failed,

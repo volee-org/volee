@@ -210,9 +210,14 @@ pub(crate) fn diff_of(target: &Target, tip: &str) -> Option<String> {
 }
 
 fn too_large(diff_bytes: u64) -> String {
+    let least = if diff_bytes >= crate::review::MOST_PRINTED {
+        "at least "
+    } else {
+        ""
+    };
     format!(
-        "the diff is {} KB, more than the {} KB one session is asked to explain: nothing is \
-         asked. The parts touched stay.",
+        "the diff is {least}{} KB, more than the {} KB one session is asked to explain: nothing \
+         is asked. The parts touched stay.",
         diff_bytes / 1024,
         MOST_DIFF_BYTES / 1024
     )
@@ -255,11 +260,15 @@ impl Explains {
         if let Some(size) = self.known().sizes.get(&key) {
             return *size;
         }
-        let diff = diff_of(target, tip);
-        let Some(diff) = diff else {
-            return 0;
+        let size = match diff_of(target, tip) {
+            Some(diff) => diff.len() as u64,
+            // Git reads the two commits and gives no diff: it is more than
+            // volee keeps of one answer, so it is at least that large.
+            None if gitread::count(&target.cwd, &target.base, tip).is_some() => {
+                crate::review::MOST_PRINTED
+            }
+            None => return 0,
         };
-        let size = diff.len() as u64;
         let mut known = self.known();
         if known.sizes.len() > 400 {
             known.sizes.clear();
