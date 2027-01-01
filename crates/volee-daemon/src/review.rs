@@ -226,17 +226,27 @@ pub(crate) fn parse_output(stdout: &str) -> Result<ReviewOutput, String> {
 /// marker, emoji, backticks or separator around it. Text that has no such
 /// line gives no finding; the raw text is kept by the caller.
 pub(crate) fn parse_findings(text: &str, cwd: &Path) -> Vec<NewFinding> {
+    parse_findings_at(text, cwd, &mut |_, _| None)
+}
+
+/// [`parse_findings`], for a review that names a function where a line
+/// number is expected (`path:refund`). Such a finding is never lost: it is
+/// kept on its file, with the name it gave at the head of its text, and on
+/// the line `defined` gives for that name in that file, when it gives one.
+pub(crate) fn parse_findings_at(
+    text: &str,
+    cwd: &Path,
+    defined: &mut dyn FnMut(&str, &str) -> Option<u32>,
+) -> Vec<NewFinding> {
     let lines: Vec<&str> = text.lines().collect();
-    let starts: Vec<(usize, String, Option<u32>, &str)> = lines
+    let starts: Vec<(usize, Place, &str)> = lines
         .iter()
         .enumerate()
-        .filter_map(|(index, line)| {
-            locate(line).map(|(file, number, rest)| (index, file, number, rest))
-        })
+        .filter_map(|(index, line)| locate(line).map(|(place, rest)| (index, place, rest)))
         .collect();
     let canonical = cwd.canonicalize().ok();
     let mut findings = Vec::new();
-    for (position, (index, file, number, rest)) in starts.iter().enumerate() {
+    for (position, (index, place, rest)) in starts.iter().enumerate() {
         let end = starts
             .get(position + 1)
             .map_or(lines.len(), |next| next.0)
@@ -254,9 +264,15 @@ pub(crate) fn parse_findings(text: &str, cwd: &Path) -> Vec<NewFinding> {
         if summary.is_empty() {
             continue;
         }
+        let file = relative(&place.file, cwd, canonical.as_deref());
+        let mut line = place.line;
+        if let Some(name) = &place.name {
+            line = defined(&file, name);
+            summary = format!("`{name}`: {summary}");
+        }
         findings.push(NewFinding {
-            file: relative(file, cwd, canonical.as_deref()),
-            line: *number,
+            file,
+            line,
             severity: severity_of(&lowered).to_owned(),
             summary,
             failure_scenario: scenario.filter(|text| !text.is_empty()),
@@ -265,27 +281,65 @@ pub(crate) fn parse_findings(text: &str, cwd: &Path) -> Vec<NewFinding> {
     findings
 }
 
-/// The file, the line and the rest of a line that opens a finding.
-fn locate(line: &str) -> Option<(String, Option<u32>, &str)> {
+/// Where a finding says it is.
+#[derive(Debug, PartialEq, Eq)]
+struct Place {
+    file: String,
+    line: Option<u32>,
+    /// The name given where a line number is expected.
+    name: Option<String>,
+}
+
+/// The line of `text` where `name` is defined, when exactly one line looks
+/// like its definition: the name as a whole word, followed by `(`, on a line
+/// that opens a body or carries a word that declares a function.
+pub(crate) fn defined_once(text: &str, name: &str) -> Option<u32> {
+    let bare = name.rsplit(['.', ':']).next().unwrap_or(name);
+    if bare.is_empty() {
+        return None;
+    }
+    let part = |c: char| c.is_alphanumeric() || c == '_';
+    let defines = |line: &str| {
+        let declared = ["fn ", "def ", "function ", "func ", "sub "]
+            .iter()
+            .any(|word| line.contains(word));
+        let opens = line.trim_end().ends_with(['{', ':']);
+        (declared || opens)
+            && line.match_indices(bare).any(|(at, found)| {
+                !line[..at].chars().next_back().is_some_and(part)
+                    && line[at + found.len()..].trim_start().starts_with('(')
+            })
+    };
+    let mut found = text
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| defines(line))
+        .map(|(index, _)| index + 1);
+    let first = found.next()?;
+    found.next().is_none().then(|| u32::try_from(first).ok())?
+}
+
+/// The place and the rest of a line that opens a finding.
+fn locate(line: &str) -> Option<(Place, &str)> {
     let mut offset = 0;
     for (index, word) in line.split(' ').enumerate() {
         let end = offset + word.len();
         if index > 6 {
             break;
         }
-        if let Some((file, number)) = path_and_line(word) {
-            return Some((file, number, &line[end..]));
+        if let Some(place) = path_and_line(word) {
+            return Some((place, &line[end..]));
         }
         offset = end + 1;
     }
     None
 }
 
-fn path_and_line(word: &str) -> Option<(String, Option<u32>)> {
+fn path_and_line(word: &str) -> Option<Place> {
     let trimmed = word.trim_matches(|c: char| "`()[]*,:;".contains(c));
     let (file, tail) = trimmed.rsplit_once(':')?;
     let digits: String = tail.chars().take_while(char::is_ascii_digit).collect();
-    if digits.is_empty() || file.is_empty() || file.contains(char::is_whitespace) {
+    if file.is_empty() || file.contains(char::is_whitespace) {
         return None;
     }
     let name = file.rsplit('/').next().unwrap_or(file);
@@ -293,7 +347,29 @@ fn path_and_line(word: &str) -> Option<(String, Option<u32>)> {
     if !extension.chars().next().is_some_and(char::is_alphabetic) {
         return None;
     }
-    Some((file.to_owned(), digits.parse().ok()))
+    if !digits.is_empty() {
+        return Some(Place {
+            file: file.to_owned(),
+            line: digits.parse().ok(),
+            name: None,
+        });
+    }
+    // A name where the line is expected: only for a path with a folder, so
+    // that a word of a sentence is not taken for one.
+    let named = tail
+        .chars()
+        .next()
+        .is_some_and(|c| c.is_alphabetic() || c == '_')
+        && tail
+            .chars()
+            .all(|c| c.is_alphanumeric() || "_.$".contains(c))
+        && file.contains('/')
+        && !file.contains("//");
+    named.then(|| Place {
+        file: file.to_owned(),
+        line: None,
+        name: Some(tail.to_owned()),
+    })
 }
 
 fn scenario_after(text: &str) -> Option<&str> {
@@ -358,14 +434,25 @@ fn relative(file: &str, cwd: &Path, canonical: Option<&Path>) -> String {
         .to_owned()
 }
 
-/// Merges the findings of several reviewers: the same file and line once.
+/// Merges the findings of several reviewers: what a later one says of a
+/// file and a line an earlier one already reported is said once. Two
+/// findings of one reviewer are both kept, and so is one with no line.
 pub(crate) fn merge_findings(groups: Vec<Vec<NewFinding>>) -> Vec<NewFinding> {
-    let mut seen: HashSet<(String, Option<u32>)> = HashSet::new();
-    groups
-        .into_iter()
-        .flatten()
-        .filter(|finding| seen.insert((finding.file.clone(), finding.line)))
-        .collect()
+    let mut seen: HashSet<(String, u32)> = HashSet::new();
+    let mut merged = Vec::new();
+    for group in groups {
+        let new: Vec<NewFinding> = group
+            .into_iter()
+            .filter(|finding| {
+                finding
+                    .line
+                    .is_none_or(|line| !seen.contains(&(finding.file.clone(), line)))
+            })
+            .collect();
+        seen.extend(new.iter().filter_map(|f| Some((f.file.clone(), f.line?))));
+        merged.extend(new);
+    }
+    merged
 }
 
 // ---------------------------------------------------------------------------
@@ -900,7 +987,11 @@ impl Reviews {
                 session_name: format!("{SESSION_PREFIX}-{}-{level}", &tip[..tip.len().min(8)]),
             };
             let output = self.reviewer.review(&request)?;
-            groups.push(parse_findings(&output.text, &target.cwd));
+            let mut defined = |file: &str, name: &str| {
+                let text = git(&target.cwd, &["show", &format!("{tip}:{file}")])?;
+                defined_once(&text, name)
+            };
+            groups.push(parse_findings_at(&output.text, &target.cwd, &mut defined));
             raw.push(format!("## {level}\n{}", output.text.trim()));
             cost = match (cost, output.cost_usd) {
                 (Some(a), Some(b)) => Some(a + b),
@@ -1045,6 +1136,81 @@ mod tests {
         assert_eq!(findings[0].summary, "rename x");
         assert_eq!(findings[1].severity, "pre_existing");
         assert_eq!(findings[1].summary, "old unwrap");
+    }
+
+    /// A real answer of `/code-review low` (Claude Code 2.1.358, haiku): three
+    /// of its four findings name a function where the line is expected.
+    #[test]
+    fn a_finding_that_names_a_function_and_no_line_is_never_lost() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/explain/medium-review-no-lines.txt"
+        );
+        let text = std::fs::read_to_string(path)
+            .unwrap()
+            .replace("{DASH}", "\u{2014}");
+        let source = "export class PaymentGateway {\n  async refund(order, amount) {\n    \
+                      return this.client.refund(order.id);\n  }\n}\n";
+        let mut defined = |file: &str, name: &str| {
+            file.ends_with("gateway.ts")
+                .then(|| defined_once(source, name))?
+        };
+        let findings = parse_findings_at(&text, Path::new("/w"), &mut defined);
+        let found: Vec<(&str, Option<u32>, &str)> = findings
+            .iter()
+            .map(|f| (f.file.as_str(), f.line, f.severity.as_str()))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("packages/api/src/refunds/policy.ts", Some(11), "important"),
+                ("packages/payments/src/gateway.ts", Some(2), "important"),
+                ("packages/api/src/refunds/service.ts", None, "important"),
+                ("packages/payments/src/gateway.ts", Some(2), "nit"),
+            ]
+        );
+        assert!(
+            findings[1].summary.starts_with("`refund`: "),
+            "{}",
+            findings[1].summary
+        );
+        assert!(
+            findings[2]
+                .summary
+                .starts_with("`create`: le remboursement part")
+        );
+        // Two findings of one reviewer on one function are two findings.
+        assert_eq!(merge_findings(vec![findings.clone()]).len(), 4);
+        // With nothing to find the name in, all four are kept on their file.
+        let kept = parse_findings(&text, Path::new("/w"));
+        assert_eq!(kept.len(), 4);
+        assert_eq!(kept.iter().filter(|f| f.line.is_none()).count(), 3);
+    }
+
+    #[test]
+    fn a_name_is_on_a_line_only_when_one_line_defines_it() {
+        let text = "fn refund(order) {\n  check(order);\n}\nfn check(order) {\n}\n\
+                    def check(x):\n  refund(x)\n";
+        assert_eq!(
+            defined_once(text, "refund"),
+            Some(1),
+            "the call is not a definition"
+        );
+        assert_eq!(defined_once(text, "Gateway.refund"), Some(1));
+        assert_eq!(defined_once(text, "check"), None, "two definitions");
+        assert_eq!(defined_once(text, "absent"), None);
+        assert_eq!(defined_once(text, "fund"), None, "a part of a name");
+    }
+
+    #[test]
+    fn a_word_of_a_sentence_is_not_a_finding_without_a_line() {
+        for prose in [
+            "see v1.2:beta for more",
+            "README.md:intro says it",
+            "https://example.com/a.html:top - nit - x",
+        ] {
+            assert_eq!(parse_findings(prose, Path::new("/w")), [], "{prose}");
+        }
     }
 
     #[test]
