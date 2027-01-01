@@ -649,7 +649,7 @@ impl Said {
         }
     }
 
-    /// "It failed: <why>". The reason is the program's own words, as they
+    /// "It failed: why". The reason is the program's own words, as they
     /// are.
     #[must_use]
     pub fn failed(&self, why: &str) -> String {
