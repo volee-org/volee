@@ -186,6 +186,9 @@ montre la commande sous **WILL RUN** (ce qui va être lancé). `↵` la lance.
 
 Commencez petit : « ajoute une ligne sur l'installation dans le README, et fais un commit ».
 
+Plus tard, si vous choisissez d'avoir un lead, un agent à qui vous parlez et qui dirige les autres, il fait la même
+chose à partir d'une phrase de vous. [Travailler avec un lead](../guides/work-with-a-lead.md)
+
 L'agent travaille sur une copie séparée de votre projet : vos propres fichiers ne bougent pas. Cette copie est
 dans un nouveau dossier du projet, `.claude/`, que `git status` montre ensuite. L'agent s'ouvre dans volee. S'il demande si vous faites confiance au dossier, choisissez *Yes, I trust this folder* dans sa
 conversation. Revenez lui parler quand vous voulez, avec `↵` puis `i`.

@@ -11,6 +11,14 @@ With several agents, one of them is the **coordinator**: it splits the goal betw
 
 ## Start a mission with a coordinator
 
+There are two ways, and both give the same mission.
+
+**With a lead, say it to the lead.** A [lead](work-with-a-lead.md) is an agent you talk to, which runs the others.
+Tell it what you want, in your own words: it opens the mission, and puts a coordinator in charge when the goal is
+large. A lead is a choice: without one, the keys below do the same.
+
+**Yourself, with the keys:**
+
 1. In volee, press `space`, `a`, `m`, one after the other.
 2. In `what`, write the goal. The coordinator makes the parts itself.
 3. In `repositories`, `space` ticks each project it touches.

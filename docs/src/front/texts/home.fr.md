@@ -103,7 +103,7 @@ là. Le reste est là si vous le voulez, et rien n'est une étape à atteindre.
 - **Plusieurs tâches sans lien.** Chacune peut avoir son **worker**, un agent qui fait une seule tâche, dans sa propre copie du projet,
   pour qu'ils ne se gênent pas.
 - **Trop de choses à suivre.** Un **lead** peut vous aider : un agent à qui vous parlez, et qui dirige les autres. Vous lui dites ce que vous voulez. Il
-  lance les workers et vous tient au courant. Lui-même ne code pas.
+  ouvre les missions, lance les workers et vous tient au courant. Lui-même ne code pas.
 - **Un objectif trop gros pour un seul agent**, ou sur plusieurs projets. Un **coordinateur** peut le
   partager entre des workers et les suivre jusqu'au bout.
 
@@ -117,7 +117,9 @@ Quand vous confiez un travail depuis volee, il entre dans une **mission** : un r
 voulez obtenir. Tapez `espace`, `a`, `w` et décrivez-le : volee montre la commande qu'il va lancer, puis démarre un agent sur une copie
 séparée de votre projet.
 
-Pour un travail plus grand, `espace`, `a`, `m` peut le partager entre plusieurs agents. Quel que
+Avec un lead, vous le lui dites à lui, et il ouvre la mission : la même.
+
+Pour un travail plus grand, le lead, ou vous avec `espace`, `a`, `m`, peut le partager entre plusieurs agents. Quel que
 soit leur nombre, une mission a **une seule branche par dépôt**. Le premier agent y travaille
 directement, les autres y livrent leur travail. Quand deux changements se
 croisent, c'est le deuxième agent à livrer qui règle le conflit, pas vous. Une fois que tous

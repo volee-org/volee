@@ -5,6 +5,9 @@ description: Start an agent from volee, talk to it when you like, and give it th
 
 ## Start an agent
 
+With a [lead](work-with-a-lead.md), an agent you talk to and which runs the others, you can say what you want to
+it: it starts the agent, in a mission of its own. Yourself, with or without a lead:
+
 1. In volee, press `space`, `a`, `w`, one after the other.
 2. Say what you want, in your own words. `repository` is the project it works in.
 3. Read the command under **WILL RUN**. `ctrl+o` shows all of it.
@@ -118,8 +121,8 @@ old one there**: both share one folder, and removing the old one can remove that
 
 ## When the work is too big for one
 
-`space`, `a`, `m` starts a **coordinator** instead: an agent that splits the goal between several
-others, in one project or more. Each project still ends with one branch to read and merge.
+Say it to your lead if you have one, or press `space`, `a`, `m`: both start a **coordinator**, an agent that splits
+the goal between several others, in one project or more. Each project still ends with one branch to read and merge.
 [Run a mission](run-a-mission.md)
 
 To hand out several unrelated things from one conversation, [work with a lead](work-with-a-lead.md).

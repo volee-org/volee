@@ -70,7 +70,8 @@ de l'agent : dans Messages, `o` l'ouvre. Un agent peut aussi demander votre avis
 attendre.
 
 **Mission.** Un objectif à atteindre, et les agents qui y travaillent, chacun
-dans sa propre copie du projet. Une mission peut n'avoir qu'un seul agent.
+dans sa propre copie du projet. Une mission peut n'avoir qu'un seul agent. Vous en ouvrez une vous-même, ou un
+[lead](../guides/work-with-a-lead.md) l'ouvre à partir de ce que vous lui dites, si vous avez choisi d'en avoir un.
 
 **Lead.** Un agent qui distribue le travail aux autres et les suit. Vous lui dites ce que vous
 voulez. Vous n'en avez pas besoin pour commencer.

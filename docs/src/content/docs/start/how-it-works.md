@@ -68,7 +68,8 @@ question for a day. After that, only the agent's conversation takes the answer: 
 opinion, and go on without waiting.
 
 **Mission.** Something you want done: a goal, and the agents that work on it, each
-in its own copy of the project. A mission can have a single agent.
+in its own copy of the project. A mission can have a single agent. You open one yourself, or a
+[lead](../guides/work-with-a-lead.md) opens it from what you tell it, if you chose to have one.
 
 **Lead.** An agent that hands out the work to others, and follows them. You tell it what you
 want. You need none to start.

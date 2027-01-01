@@ -39,6 +39,10 @@ Pour chaque demande, il ouvre une **mission** : un objectif, et l'agent qui y tr
 gros, il le confie à un **coordinateur**, qui le répartit entre plusieurs agents. Les tâches
 indépendantes avancent en même temps.
 
+C'est la même mission que celle que vous ouvrez vous-même avec `espace`, `a`, `w` ou `espace`, `a`, `m`, et vous
+pouvez toujours en ouvrir une ainsi sous votre lead. Le lead ouvre des missions et lance des agents sans vous
+demander. Il ne fusionne un travail, et ne clôt une mission, que si vous le lui demandez.
+
 `↵` puis `i` vous ramène à lui à tout moment. `w` lui écrit sans ouvrir sa conversation.
 
 Vous pouvez ouvrir de la même façon les agents sous ses ordres et leur parler vous-même. Si vous changez

@@ -36,6 +36,10 @@ Talk to it as you would to a person who runs a team:
 For each thing it opens a **mission**: a goal, and the agent that works on it. When the goal is
 large, it puts a **coordinator** in charge, an agent that shares the goal between several others. Things that do not depend on each other are done at the same time.
 
+It is the same mission as the one you open yourself with `space`, `a`, `w` or `space`, `a`, `m`, and you can still
+open one that way under your lead. The lead opens missions and starts agents without asking you. It merges a work,
+and closes a mission, only when you ask it to.
+
 `↵` then `i` brings you back to it at any time. `w` writes to it without opening its conversation.
 
 You can open the agents under it in the same way, and talk to them yourself. If you change what one

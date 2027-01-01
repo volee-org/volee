@@ -101,7 +101,7 @@ is there if you want it, and none of it is a step to reach.
 - **One task.** You talk to one agent, as you do today.
 - **Several unrelated tasks.** They can each have a **worker**, an agent that does one task, in its own copy of the project, so
   that they do not get in each other's way.
-- **Too much to follow.** A **lead** can help: an agent you talk to, which runs the others. You tell it what you want. It starts the workers,
+- **Too much to follow.** A **lead** can help: an agent you talk to, which runs the others. You tell it what you want. It opens the missions, starts the workers,
   tells you where things are, and does not code.
 - **One goal too big for one agent**, or over several projects. A **coordinator** can split it
   between workers, and follow them to the end.
@@ -114,7 +114,9 @@ Whatever you choose, a permission comes straight to you, and you can write to an
 When you give work from volee, it goes into a **mission**: one thing you want done. Press `space`,
 `a`, `w` and say what: volee shows the command it will run, then starts one agent on a separate copy of your project.
 
-For something larger, `space`, `a`, `m` can share it between several agents. However many they
+With a lead, you say it to the lead instead, and it opens the mission: the same one.
+
+For something larger, the lead, or you with `space`, `a`, `m`, can share it between several agents. However many they
 are, a mission has **one branch per repository**. The first agent works right on it, and the
 others deliver to it. When two changes meet, the second agent to
 deliver settles the conflict, not you. Once everyone is done, you read one change per

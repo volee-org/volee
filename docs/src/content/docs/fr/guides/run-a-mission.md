@@ -11,6 +11,14 @@ Avec plusieurs agents, l'un d'eux est le **coordinateur** : il répartit l'objec
 
 ## Lancer une mission avec un coordinateur
 
+Il y a deux façons, et les deux donnent la même mission.
+
+**Avec un lead, dites-le au lead.** Un [lead](work-with-a-lead.md) est un agent à qui vous parlez, et qui dirige
+les autres. Dites-lui ce que vous voulez, avec vos mots : il ouvre la mission, et la confie à un coordinateur quand
+l'objectif est gros. Un lead est un choix : sans lead, les touches ci-dessous font la même chose.
+
+**Vous-même, avec les touches :**
+
 1. Dans volee, tapez `espace`, `a`, `m`, l'un après l'autre.
 2. Dans `what` (quoi), écrivez l'objectif. Le coordinateur le découpe lui-même.
 3. Dans `repositories` (les projets), cochez chaque projet concerné avec `espace`.
