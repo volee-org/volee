@@ -184,6 +184,23 @@ pub(crate) fn estimates(diff_bytes: u64, figures: &[Figure]) -> Vec<Estimate> {
         .collect()
 }
 
+/// The diff of `tip` against the base of `target`, as git itself computes
+/// it: a worktree is written by an agent, so no program its configuration
+/// names (a diff driver, a text conversion) is run to read it.
+fn diff_of(target: &Target, tip: &str) -> Option<String> {
+    let range = format!("{}...{tip}", target.base);
+    git(
+        &target.cwd,
+        &[
+            "diff",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-color",
+            &range,
+        ],
+    )
+}
+
 fn too_large(diff_bytes: u64) -> String {
     format!(
         "the diff is {} KB, more than the {} KB one session is asked to explain: nothing is \
@@ -230,7 +247,7 @@ impl Explains {
         if let Some(size) = self.known().sizes.get(&key) {
             return *size;
         }
-        let diff = git(&target.cwd, &["diff", &format!("{}...{tip}", target.base)]);
+        let diff = diff_of(target, tip);
         let Some(diff) = diff else {
             return 0;
         };
@@ -449,10 +466,7 @@ impl Explains {
         } else {
             let range = format!("{}..{}", target.base, work.tip);
             let commits = git(&target.cwd, &["log", "--format=%h %s%n%b", &range]);
-            let diff = git(
-                &target.cwd,
-                &["diff", &format!("{}...{}", target.base, work.tip)],
-            );
+            let diff = diff_of(target, &work.tip);
             let (Some(commits), Some(diff)) = (commits, diff) else {
                 return Err(Failure::Failed("git could not read the change".to_owned()));
             };
