@@ -101,7 +101,7 @@ const BANDS = {
     says: { sentence: "votre phrase", remark: "votre remarque" },
     steps: [
       ["Lancez un travail", "Dites ce que vous voulez en une phrase. volee montre la commande, puis la lance."],
-      ["L’agent travaille", "Il travaille dans sa propre copie du projet. Sa carte dit ce qu’il fait."],
+      ["L’agent travaille", "Il travaille à part, sans toucher à vos fichiers. Sa carte dit ce qu’il fait."],
       ["Il demande, vous répondez", "Il veut lancer une commande. Vous la lisez dans Messages et répondez d’une touche."],
       ["Son travail est fini", "To review dit ce que vous avez demandé, ce que l’agent dit avoir fait, ce que volee a vérifié."],
       ["Lisez le changement", "Tout le changement, fichier par fichier, en commençant par les tests."],
