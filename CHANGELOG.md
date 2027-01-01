@@ -7,6 +7,66 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 It is generated from the commit history with [git-cliff](https://git-cliff.org):
 see [RELEASING.md](RELEASING.md).
 
+## [0.34.0] - 2027-01-01
+
+A finished work is read with what it is said before its diff: what was asked, what the agent says it did and what volee checked. A small model can explain a change before you read it, on a key, and everything an AI writes to you follows one language that you choose. The AI review is now a session volee starts itself.
+
+Upgrading:
+
+- **The database does not change**: 0.34.0 reads and writes the database of 0.33.0 as it is, and 0.33.0 opens it afterwards. What is new is kept in files beside the database (the explanations, the language chosen); an older volee ignores them.
+- **Restart the daemon, then quit and run volee again in every window**: `volee daemon stop && volee daemon start`. Your agents keep running.
+- **You are asked one thing, once**: the language the AI writes to you in. `esc` keeps what volee guesses.
+- **`config.lua` has two new keys, both optional**: `review.explain` (`on_a_key` by default) and `ai.language`.
+
+### What changed in your hands
+
+- **The review window says what the work is before its diff**: what was asked, what the agent says it did, and what volee checked, each line with whose word it is. volee says who wrote a request only when a fact says it ("volee cannot tell who wrote it" otherwise).
+- **To review shows a finished work in three parts over one line of keys**: asked, done, to know; `↵` opens the review window, as `d` does.
+- **`d` ends a review where it is read**: in the review window, `d` approves what you read; volee keeps the commit you approved, and the work comes back to To review when the agent commits again ("approved at <commit>, 1 commit since: it waits to be read again"). From a shell: `volee review <agent> --approve` and `--approve-back`. A work with changes that are not committed is approved as it is, and volee says so before.
+- **The code of the review window is coloured**, after the first paint, and so are the types of your project: where the grammar of the language names a type, and in Rust a name that begins with a capital and has a small letter.
+- **The keys.** In the review window, `a` shows the explanation in place of the diff and `r` the AI review, in the same pane: nothing is asked before `↵`. In To review, `a` opens the review window on the explanation and `v` shows the whole request as it was written.
+- **The counts**: the lines a work added are green, the lines it removed a quieter red. Red stays for who waits and for what failed. "not committed" replaces "dirty".
+
+### The AI review
+
+- `r` in the review window and `review.auto` work as before from your side: the same key, the same place for the findings, the same setting. What runs changed: a session volee starts itself, with a request volee writes, that reads the change. **This is no longer Claude Code's `/code-review`; you can still run it yourself** in a session of your own.
+- **Quick and thorough.** One reviewer reads quickly (six findings at most). A second one, which a high risk change has by default, reads thoroughly (twelve at most). The keys of the rules did not change: `reviewers` and `high_reviewers`.
+- The review reads the change, the root `CLAUDE.md` and `AGENTS.md` and the files they name with `@`. It does not run your tests.
+- "Nothing found" always says what was read, and a diff too large for one request names the files left out.
+
+### The explanation of a change (new)
+
+- The same session can explain a change before you read its diff: what it does, why, at most five places to look at first, what is not in it, and, when it helps, one path through the code. In the review window, the key `a`; from a shell: `volee review <agent> --explain`, `--with-review` (the review in the same session), `--again`, `--price`, `--stop-explain`.
+- **Nothing is written until you ask.** The setting `review.explain` has three values: only on a key (the default, for everybody), when a work touches several parts, always. Ahead of time it shares one session with the automatic review: never two sessions for one commit.
+- **What it costs is said before you ask**: the seconds first, then the tokens, which count in your quota; money as an equivalent, never a bill. Measured, the explanation alone: 21 s and 38,000 tokens read for a small change, 29 s and 69,000 for a medium one, 40 s and 279,000 for a large one; with the review in the same session: 19 s and 53,000, 35 s and 73,000, 33 s and 138,000. After, it says what it really cost and which model answered. Your own machine's figures replace these as soon as it has some.
+- **volee checks what it can.** Each place must be a file and a line of that commit. Each link of the path must have its name on that exact line: a link not found is kept, marked and counted ("4 of 5 links found"). The rest is an opinion of a model, said to be one, and it gates nothing.
+- **The parts touched.** Under the explanation, volee draws the parts of the project a change touches and the links between them, from git and the manifests of the project, with no model. The files that are in no part have a box of their own: no file of the change is left out.
+- **Kept for the commit.** Asking again for the same commit asks nothing. After one more commit it is still shown, said to be of the older commit, until you ask again.
+- Above 250 KB of diff nothing is asked, and volee says so. Only you ask and stop; an agent can read what is written.
+
+### The language of the AI (new)
+
+- One setting for the language an AI writes to you in: the agents volee starts are told it, and the review and the explanation follow it. `volee language` says what it is and how volee knows it; `volee language <name>` chooses it. Unset, it is a guess, and said to be one. **An install that exists is asked once.**
+- **Asked first, and once.** A new install is asked in the first step of the guided start: one field, filled with what volee guesses (the language setting of Claude Code, else English), `↵` keeps what is written as your choice, `esc` passes and the guess stays a guess, `ctrl+c` quits (every letter is text there). An install that existed is asked once, in a window over the tree at a calm moment after the update: never on top of a question that waits, after the good-practice question, and never again once answered or passed.
+- **In the Settings (`,`).** Two new lines under "who decides": the explanation of a change, with its three values and what each spends, and the language of the AI: your choice, or the guess said as a guess with where it comes from; `↵` types it, `r` goes back to the guess. A choice made in volee is kept over a line of `config.lua`, as for every setting.
+- Inside an explanation, volee's own sentences are in your language when it is English or French; for another language they are in English, one line says so, and the model translates the few fixed words. Names of the code are never translated. volee's own screens stay in English.
+- When an answer came back in another language than the one asked, volee says "asked in X, came back in Y": your own Claude Code instructions are read by every session and can win over volee's request.
+
+### Fixed
+
+- A request relayed by an agent counts as yours only when volee can prove that the words are yours.
+- **The findings of a review that answered with a list in JSON were lost.** Both forms are read now.
+- A finding that names a function and no line is no longer lost; a finding is kept with its line only when that line is in that file at that commit.
+- A work stays in To review on any doubt about what was approved.
+
+### Known limits
+
+- In the review window a line longer than its column ends with `…`: `u` shows one column, twice as wide, and `D` opens your own diff tool.
+- In the drawing of the parts, the word of an arrow may be cut, and a part that is not touched but depends on a touched one is not drawn.
+- `u` takes the last answer back in To review, and chooses one or two columns in the review window.
+- In French, a line of an explanation may begin with ":".
+- Names of the code keep their backticks in the text a session wrote.
+
 ## [0.33.0] - 2026-12-31
 
 The work of an agent is now read as a pull request: a window with the tree of the change beside its diff, where you mark the files you have read and write remarks that leave together as one fix request, shown to you before it goes. Finished work has a window of its own, To review, apart from what waits for an answer. With several leads the tree shows one at a time, with a tab for each. And volee costs less while your agents work than 0.31.0 did, where 0.32.0 cost about twice as much.
@@ -1625,6 +1685,7 @@ volee v0.1.0
 - Mark the interface, messaging and views milestones done ([#52](https://github.com/volee-org/volee/pull/52))
 - Start the daemon in the first step of the guide, and say what tidy removes ([#56](https://github.com/volee-org/volee/pull/56))
 
+[0.34.0]: https://github.com/volee-org/volee/compare/v0.33.0...v0.34.0
 [0.33.0]: https://github.com/volee-org/volee/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/volee-org/volee/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/volee-org/volee/compare/v0.30.0...v0.31.0
