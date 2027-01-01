@@ -15,7 +15,7 @@ travailler](your-way.md) passe d'abord.
 
 ## Un agent, une tâche : une mission
 
-Vous avez une chose à faire : réparer les liens morts d'un guide. Appuyez sur `espace`, `a`, `w`, écrivez
+Vous avez une chose à faire : réparer les liens morts d'un guide. Tapez `espace`, `a`, `w`, écrivez
 la phrase, puis `↵`. volee lance un **agent**, une session de Claude Code, et ouvre une **mission** pour
 lui. [Confier un travail à un agent](give-work.md)
 
@@ -68,7 +68,7 @@ volee launch worker . links-fr \
 5. La liste de gauche a toujours une seule ligne : la mission.
 
 Chaque agent apporte son travail dans la branche de la mission : à la fin, il y a [une seule branche à
-relire](run-a-mission.md#une-branche-par-projet).
+lire](run-a-mission.md#une-branche-par-projet).
 
 Personne n'a encore la charge de cette mission. Vous l'avez demandée, donc c'est vous.
 
@@ -137,7 +137,7 @@ volee mission coordinate links --back
 ```
 
 La mission est de nouveau à vous. Le coordinateur apprend qu'il ne coordonne plus rien. Sa session
-reste jusqu'à ce que vous l'arrêtiez.
+reste jusqu'à ce que vous y mettiez fin.
 
 **Quand cela n'en vaut pas la peine.** Avec un seul agent, jamais : volee ne le propose pas. Avec deux
 agents dont les tâches ne se croisent pas, vous pouvez vous en passer. Un coordinateur ajoute environ un
@@ -153,7 +153,7 @@ coordinateur. [Mener une mission](run-a-mission.md)
 ## Le lead
 
 Un **lead** est la session à qui vous parlez. Vous lui dites ce que vous voulez, comme cela vient. Il
-ouvre les missions, et vous dit où en sont les choses. volee le prévient quand un agent sous lui finit
+ouvre les missions, et vous tient au courant. volee le prévient quand un agent sous lui finit
 un tour.
 
 Un coordinateur s'occupe d'une mission. Un lead s'occupe de tout ce que vous demandez, pendant des
@@ -214,9 +214,9 @@ appelle toutes *launched* (**lancé**), et les montre sous la carte de leur agen
 | Comparer | Un worker | Une chose lancée |
 | --- | --- | --- |
 | Ce que c'est | Une session de Claude Code | Une commande, un sous-agent ou un programme, dans la session d'un agent |
-| Lancé par | Vous, un lead ou un coordinateur, avec volee | Son agent |
+| Lancé par | Vous, un lead ou un coordinateur, en passant par volee | Son agent |
 | Il a | Une carte, une copie du projet, une branche, une action | Une ligne sous la carte de son agent |
-| Vous pouvez | L'ouvrir, lui écrire, relire son travail | Lire ce qu'elle écrit |
+| Vous pouvez | L'ouvrir, lui écrire, lire son travail | Lire ce qu'elle écrit |
 
 volee n'en lance aucune et n'en arrête aucune. Il les montre.
 
@@ -251,7 +251,7 @@ Les états :
 | --- | --- |
 | `◉` rouge | Vous attend : une autorisation, une question |
 | Un signe qui tourne | Travaille |
-| `✓` vert | A fini : il y a un travail à relire |
+| `✓` vert | A fini : il y a quelque chose à lire |
 | `○` | Est au repos |
 | `✗` rouge | A échoué |
 | `◐` jaune | Aimerait votre avis, et continue |
@@ -262,7 +262,7 @@ Les cadres :
 | --- | --- |
 | Double | Un lead |
 | Simple, aux coins carrés | Une mission |
-| Léger, aux coins ronds | Un worker |
+| Léger, aux coins arrondis | Un worker |
 | En tirets | Une session seule |
 
 Un **agent** d'une mission est appelé **worker** dès qu'il a écrit du code. [Tous les
@@ -293,7 +293,7 @@ La liste de gauche montre les leads, les missions et les sessions seules. Les wo
 | Donner un rôle à une session que j'ai déjà | Un lien | `L` |
 | Voir ce qu'un agent a lancé | La fenêtre de ce qu'il a lancé | `O` |
 | Répondre à l'agent qui attend | Messages | `M` |
-| Relire ce qui est fini | To review (à relire) | `R` |
+| Lire ce qui est fini | To review (à relire) | `R` |
 
 ## Les mots
 
@@ -315,5 +315,5 @@ La liste de gauche montre les leads, les missions et les sessions seules. Les wo
 
 - [Qui fait quoi](who-does-what.md) : ce qui est une IA, ce qui est volee, et ce que vous seul faites.
 - [Ce qu'un lead peut faire à votre place](work-with-a-lead.md#ce-quun-lead-peut-faire-à-votre-place).
-- [Relire et fusionner son travail](read-and-merge.md), puis [clore la mission](tidy-up.md#clore-une-mission).
+- [Lire un travail et le fusionner](read-and-merge.md), puis [clore la mission](tidy-up.md#clore-une-mission).
 - [Ce que volee ne peut pas empêcher](../start/security.md#ce-que-volee-ne-peut-pas-empêcher).

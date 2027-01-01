@@ -113,6 +113,11 @@
 | stuck: what an agent or an action is when the agent says it cannot go on after two failed tries. The screen says `stuck` | coincé : un agent coincé, une action coincée, après deux essais ratés | bloqué |
 | blocked: what is held because it waits on something else (you, an answer), and the state the birds call `blocked` | bloqué | coincé |
 | helper (an agent inside a session) | un assistant | |
+| subagent | un sous-agent : un assistant que Claude Code fait tourner dans la session d'un agent | |
+| launched (what an agent started itself; the screen says `launched`) | lancé : ce qu'un agent a lancé, une chose lancée | |
+| the rail | la liste de gauche | le rail |
+| on their own (the screen says `ON THEIR OWN`) | seules : une session seule, sans rôle | isolées, autonomes |
+| to read (a finished work) | lire ; « relire » seulement pour la fenêtre de relecture et To review (à relire) | |
 | to hand over (an agent, to another mission) | passer à une autre mission | transmettre |
 | filesystem monitor | un surveillant de fichiers | un moniteur |
 | badge | une pastille | un badge |
