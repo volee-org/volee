@@ -6,9 +6,9 @@ description: What your agents do, what volee does without any AI, and what waits
 **Your agent writes the code. volee merges it, and removes the copies.** The agent is an AI. volee is a program with
 fixed rules: when it checks, merges or removes, no AI takes part. It needs a yes first:
 
-- **To merge into your main branch**, yours, or the one of a lead you asked. Your automatic merging rules can give it too, if
+- **To merge into your main branch**, yours, or the one of a [lead](roles.md) you asked. Your automatic merging rules can give it too, if
   you turned them on.
-- **To remove a copy**, yours or a lead's. In a mission, the coordinator can also let a worker go, with its copy, once
+- **To remove a copy**, yours or a lead's. In a mission, the [coordinator](roles.md) can also let a [worker](roles.md) go, with its copy, once
   all its work is delivered.
 
 A lead, a coordinator and a worker are agents with a role, and a mission is one goal, given to one or more agents: [Who is who](roles.md) shows each of them on the screen.

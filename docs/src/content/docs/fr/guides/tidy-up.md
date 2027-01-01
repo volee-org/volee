@@ -19,7 +19,7 @@ copies dont le travail est fusionné sont supprimées. **Tout ce dont la fusion 
 conservé**, et la fenêtre dit pourquoi.
 
 volee refuse de clore une mission tant qu'un de ses agents travaille ou attend votre réponse. Un agent ne peut
-jamais clore sa propre mission : c'est vous qui le faites, ou [un lead](work-with-a-lead.md) quand vous le lui
+jamais clore sa propre mission : c'est vous qui le faites, ou [un lead](work-with-a-lead.md), un agent qui parle avec vous et suit tout, quand vous le lui
 demandez. volee ne vérifie pas que vous l'avez demandé.
 
 Il refuse aussi quand personne ne peut dire ce qui serait perdu. Rien n'est arrêté, et le message dit quoi faire :

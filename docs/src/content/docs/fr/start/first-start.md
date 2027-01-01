@@ -148,7 +148,7 @@ Une IA peut proposer d'ignorer un projet : regardez aussi les `✗`.
 Si des sessions sont ouvertes, ou si vous n'avez pas de lead, l'écran *your sessions* (vos sessions) suit.
 
 - **Pour chaque session ouverte**, sous *PROPOSED BY THE AI* (proposé par l'IA), l'IA propose un [rôle](../guides/roles.md), avec la raison : lead, coordinateur,
-  worker (un agent qui fait une partie du travail d'une mission), ou *on its own* (seule). `←` et `→` le changent, `espace` laisse la session sans rôle. La session continue :
+  worker (chacun des trois est un agent : seul son rôle change), ou *on its own* (seule). `←` et `→` le changent, `espace` laisse la session sans rôle. La session continue :
   seule sa place dans volee change.
 - ***Create your lead*** (créer votre lead), sous *YOU HAVE NO LEAD YET* (vous n'avez pas encore de lead), est coché, mais **un lead est facultatif** : `espace` décoche la ligne,
   volee marche aussi bien sans, et vous pourrez en lancer un n'importe quel jour. Un [lead](../guides/work-with-a-lead.md) est un agent à qui vous parlez et qui distribue le travail à

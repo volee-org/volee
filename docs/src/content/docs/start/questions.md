@@ -6,8 +6,8 @@ description: The questions people ask first, with a short answer and a link to t
 ## Is it Claude that merges and removes folders?
 
 No. Your agent writes the code and commits it, in its own copy of the project. volee merges it and
-removes the copies, and checks first that nothing would be lost. Merging into your main branch takes your yes, the one of a lead
-you asked, or your automatic merging rules. In a mission, the coordinator can let a worker go, with its copy, once all its work is
+removes the copies, and checks first that nothing would be lost. Merging into your main branch takes your yes, the one of a [lead](../guides/roles.md)
+you asked, or your automatic merging rules. In a mission, the [coordinator](../guides/roles.md) can let a [worker](../guides/roles.md) go, with its copy, once all its work is
 delivered.
 
 Two exceptions. An agent has a terminal, and could run git itself: its permissions and your code host then protect you, not volee.

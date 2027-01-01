@@ -262,7 +262,7 @@ off.
   `auto_merge` act by themselves only where they are set apart by their name. `auto_merge` also acts in a project
   that `auto_merge_repos` of your [rules](rules.md) lists, until you choose something for it in that project.
 - **Some are only proposed in 0.34.0, whatever you choose.** A fresh conversation for a heavy lead
-  (`heavy_session`) and a coordinator for a mission that grows (`coordinator_worth`) wait for your yes.
+  (`heavy_session`) and a [coordinator](../guides/roles.md) for a mission that grows (`coordinator_worth`) wait for your yes.
   `hand_over` does nothing but by your command, `volee mission handover`.
 - **Whatever you choose**, volee never deletes work, merges on checks that fail, still run or cannot be read, or
   publishes without your yes.

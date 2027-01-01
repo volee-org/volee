@@ -58,7 +58,7 @@ que vous voyez avant son envoi.
 
 - Le travail fini a sa propre fenêtre, To review (`R`), à part de ce qui attend une réponse.
 - Avec plusieurs leads, l'arbre en montre un à la fois, avec un onglet pour chacun : `]` et `[` changent d'onglet.
-- `volee rename <lead> <new name>` donne un autre nom à un lead.
+- `volee rename <lead> <new name>` donne un autre nom à un [lead](../guides/roles.md).
 - volee coûte moins pendant que vos agents travaillent que la 0.31.0, là où la 0.32.0 coûtait environ deux fois plus.
 
 **À savoir :**
@@ -98,7 +98,7 @@ proposé à un moment calme, et seulement là où vous l'avez choisi. [Les bonne
 **Le nouvel arbre.** Un tronc au milieu, votre lead en haut, une branche par mission, et chaque agent sur une carte
 qui garde sa place quoi qu'il fasse. Sous une carte, vous lisez ce que l'agent lance.
 
-- `+` s'approche et `-` revient, de la vue d'ensemble aux cartes, puis dans un lead, une mission ou un worker.
+- `+` s'approche et `-` revient, de la vue d'ensemble aux cartes, puis dans un lead, une mission ou un [worker](../guides/roles.md).
 - `s` change l'ordre de la liste, qui est le même arbre mis en lignes.
 - Vous pouvez changer chaque réglage dans volee, même s'il est écrit dans `config.lua` : votre choix l'emporte, les
   deux valeurs sont affichées, et `r` revient au fichier, que volee n'écrit jamais.

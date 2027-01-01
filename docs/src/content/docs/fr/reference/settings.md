@@ -264,7 +264,7 @@ la désactive.
   agit aussi dans un projet que liste `auto_merge_repos` de vos [règles](rules.md), jusqu'à ce que vous choisissiez
   quelque chose pour lui dans ce projet.
 - **Certaines sont seulement proposées dans la 0.34.0, quel que soit votre choix.** Une conversation neuve pour un
-  lead devenu lourd (`heavy_session`) et un coordinateur pour une mission qui grandit (`coordinator_worth`) attendent
+  lead devenu lourd (`heavy_session`) et un [coordinateur](../guides/roles.md) pour une mission qui grandit (`coordinator_worth`) attendent
   votre accord. `hand_over` ne fait rien, sauf par votre commande, `volee mission handover`.
 - **Quel que soit votre choix**, volee ne supprime jamais un travail, ne fusionne jamais sur des vérifications qui
   échouent, tournent encore ou sont illisibles, et ne publie jamais sans votre accord.

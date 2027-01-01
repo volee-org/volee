@@ -160,7 +160,7 @@ The volee window is not concerned.
 
 <details><summary>A worker of a mission does not deliver</summary>
 
-To deliver, it runs `git rebase` on the branch of the mission, then `volee deliver`. In the auto mode of Claude Code,
+A [worker](roles.md) is an agent that does one task in one project. To deliver, it runs `git rebase` on the branch of the mission, then `volee deliver`. In the auto mode of Claude Code,
 it happens that Claude Code refuses the first one. The agent then asks you a question: look in Messages.
 [One branch for each project](run-a-mission.md#one-branch-for-each-project)
 

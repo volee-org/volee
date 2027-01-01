@@ -85,7 +85,7 @@ connecter. C'est inutile : `gh` ne connaît que GitHub. À la place :
 
 1. Tapez `w` et demandez à l'agent : « pousse ta branche ». Il ne pousse rien de lui-même.
 2. Ouvrez la demande de fusion et fusionnez-la chez votre hébergeur.
-3. Dans votre projet, lancez `git fetch`. volee ne le fait lui-même qu'avant de lancer un worker.
+3. Dans votre projet, lancez `git fetch`. volee ne le fait lui-même qu'avant de lancer un [worker](../guides/roles.md).
 
 volee lit alors dans git que le travail est fusionné. Si votre hébergeur a réuni ou réécrit les commits (*squash*,
 *rebase*), la ligne de l'agent ne le dit qu'une fois sa session terminée.

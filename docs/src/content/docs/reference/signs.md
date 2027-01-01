@@ -25,7 +25,7 @@ One table for both screens: the tree of your agents, and [the birds](../guides/b
 | `●` *working* | It is at work | ![](../../../../public/birds/working.webp) [It weaves its nest](../guides/birds.md#working) | Nothing |
 | `✓` gray, *merged* | It rests, and its work is merged | ![](../../../../public/birds/merged.webp) [Proud, beside half of a shell](../guides/birds.md#merged) | Nothing |
 | `○` *idle* | It is there, with nothing to do | ![](../../../../public/birds/resting.webp) [It sleeps](../guides/birds.md#resting) | Nothing |
-| `◌` *ended* | Its session is over. `.` shows or hides these | None. A lead with agents under it, or an agent of an open mission, keeps its bird, asleep | Nothing |
+| `◌` *ended* | Its session is over. `.` shows or hides these | None. A [lead](../guides/roles.md) with agents under it, or an agent of an open mission, keeps its bird, asleep | Nothing |
 
 While animations are on, the `●` of an agent at work is a small wheel of dots that turns.
 
@@ -35,7 +35,7 @@ word of an agent that waits for you comes before its name. To miss nothing, trus
 screen, or Messages (`M`, that is `shift` and `m`).
 
 **A mission says *finished*, in green, only once nobody works in it.** Until then it has the sign of work:
-`1 finished · 1 working`, or `3 at work` when its coordinator has ended its own turn. A mission whose agent is
+`1 finished · 1 working`, or `3 at work` when its [coordinator](../guides/roles.md) has ended its own turn. A mission whose agent is
 stuck says `! stuck`, and is not finished work. When a coordinator has something to read while its agents work,
 the list says only `1 at work`: it is a known limit.
 
@@ -68,7 +68,7 @@ It is said three times, and never by a color, which stays for the state and for 
 | --- | --- | --- |
 | A lead | `◆ LEAD` | Double, and the widest card. Double still, in the color of the selection |
 | A mission | `▣ MISSION` | Single, square corners. Thick |
-| A worker | None | Light, round corners. Thick |
+| A [worker](../guides/roles.md) | None | Light, round corners. Thick |
 | A session on its own | None | Dashes, linked to nothing. Thick dashes |
 
 When the card is narrow the word leaves before the name is cut, and the sign stays. The same signs are before the

@@ -46,7 +46,7 @@ started.
 volee asks an agent to quit:
 
 - when you confirm it;
-- when its mission is closed, by you or by a lead;
+- when its mission is closed, by you or by a [lead](../guides/roles.md);
 - when the agent above it says that its work is delivered;
 - when its settings change, for a few seconds.
 
@@ -62,7 +62,7 @@ what counts as finished work.
 
 ## Inside a mission
 
-What a worker delivers joins the mission's own branch without asking. volee moves your base branch
+What a [worker](../guides/roles.md) delivers joins the mission's own branch without asking. volee moves your base branch
 only by a merge.
 
 ## What an agent shows you

@@ -45,7 +45,7 @@ The daemon reads them once, when it starts. A value that is not a number is igno
 | --- | --- | --- |
 | `VOLEE_GUESSED_WAIT_OLD_SECS` | After how many seconds a wait volee only guessed is old | 24 hours |
 | `VOLEE_CLOSE_AFTER_SECS` | How many seconds after it ends a finished mission is closed, where you chose that. Never under 10 | 10 minutes |
-| `VOLEE_FRESH_HEAVY_TOKENS` | From how many tokens the conversation of a lead is heavy, whatever its model | 200,000 to 300,000, by the model |
+| `VOLEE_FRESH_HEAVY_TOKENS` | From how many tokens the conversation of a [lead](../guides/roles.md) is heavy, whatever its model | 200,000 to 300,000, by the model |
 | `VOLEE_FRESH_QUIET_SECS` | After your yes to a fresh conversation, how many seconds since your last word to the lead volee waits | 2 minutes |
 | `VOLEE_SHARE_HOLD_SECS` | How many seconds the next action of a mission is held at most, while whole test runs go on. Never above 15 minutes | 15 minutes |
 
@@ -99,5 +99,5 @@ If another tool starts agents on your machine, it can say who works for whom in 
 
 - `<pane>` is the id of a Rex pane, its `REX_BLOCK`. The session is enough when you have it.
 - A mission is open when `status` is `"open"` or is not there. Any other word closes it.
-- A worker belongs to the mission it names, or to the lead of its `lead_block`.
+- A [worker](../guides/roles.md) belongs to the mission it names, or to the lead of its `lead_block`.
 - Every field can be left out. What volee does not understand is ignored.

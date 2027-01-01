@@ -93,7 +93,7 @@ volee holds a permission for an hour, and a question for a day. After that, or i
 only the agent's own conversation can take the answer. The request stays in Messages meanwhile, and
 says so: `o` takes you to it.
 
-One exception, off until you turn it on: [a lead](work-with-a-lead.md), an agent in charge of others, [may answer questions](work-with-a-lead.md#what-a-lead-may-do-in-your-place)
+One exception, off until you turn it on: [a lead](work-with-a-lead.md), an agent that talks with you and follows everything, [may answer questions](work-with-a-lead.md#what-a-lead-may-do-in-your-place)
 for the agents under it. Never permissions.
 
 <details><summary>You are in the conversation of another agent</summary>

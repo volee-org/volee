@@ -172,11 +172,11 @@ a ouverts, la sortie de chaque commande. C'est son **contexte**. Trois choses so
 - **Il se remplit.** Il a une taille, et un long travail l'atteint.
 - **Il est renvoyé à chaque tour.** Toute la conversation repart vers le modèle chaque fois que l'agent agit, donc
   le prix d'un tour suit la taille de la conversation.
-- **Plein, il perd le fil.** Un agent qui garde tout mélange ce qui compte maintenant avec ce qui comptait il y a
-  une heure.
+- **Long, il est résumé.** Claude Code compacte de lui-même une conversation avant que son contexte soit plein : ce
+  qui a été dit il y a une heure est alors un résumé, pas les mots.
 
-[Claude Code le dit de ses propres sessions](https://code.claude.com/docs/en/best-practices), et explique
-[ce qu'elles coûtent](https://code.claude.com/docs/en/costs).
+Claude Code dit les deux premières de ses propres sessions, dans [ce qu'elles coûtent](https://code.claude.com/docs/en/costs).
+Pour en savoir plus, ses [bonnes pratiques](https://code.claude.com/docs/en/best-practices).
 
 ### Un agent qui garde tout, ou le même travail réparti
 

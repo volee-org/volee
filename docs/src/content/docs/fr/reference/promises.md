@@ -47,7 +47,7 @@ de créer si l'agent n'a jamais démarré.
 volee demande à un agent de se fermer :
 
 - quand vous le confirmez ;
-- quand sa mission est close, par vous ou par un lead ;
+- quand sa mission est close, par vous ou par un [lead](../guides/roles.md) ;
 - quand l'agent qui le dirige dit que son travail est livré ;
 - quand ses réglages changent, le temps de le relancer.
 
@@ -63,7 +63,7 @@ désactiver la relecture par IA pour ce projet et décider de ce qui compte comm
 
 ## Dans une mission
 
-Ce qu'un worker livre rejoint la branche de la mission sans qu'on vous le demande. volee ne fait
+Ce qu'un [worker](../guides/roles.md) livre rejoint la branche de la mission sans qu'on vous le demande. volee ne fait
 avancer votre branche de base que par une fusion.
 
 ## Ce qu'un agent vous montre

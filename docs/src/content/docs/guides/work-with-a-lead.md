@@ -167,11 +167,11 @@ the output of each command. That is its **context**. Three things are true of it
 - **It fills.** It has a size, and a long work reaches it.
 - **It is sent again at each turn.** The whole conversation goes back to the model every time the agent acts, so
   the price of a turn follows the size of the conversation.
-- **A full one loses the thread.** An agent that holds everything mixes up what matters now with what mattered an
-  hour ago.
+- **A long one is summed up.** Claude Code compacts a conversation by itself before its context is full: what
+  was said an hour ago is then a summary, not the words.
 
-[Claude Code says it of its own sessions](https://code.claude.com/docs/en/best-practices), and explains
-[what they cost](https://code.claude.com/docs/en/costs).
+Claude Code says the first two of its own sessions, in [what they cost](https://code.claude.com/docs/en/costs).
+Read more in its [best practices](https://code.claude.com/docs/en/best-practices).
 
 ### One agent that holds everything, or the same work shared out
 

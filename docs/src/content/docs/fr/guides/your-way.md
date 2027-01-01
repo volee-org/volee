@@ -24,8 +24,8 @@ voulez.
 | --- | --- | --- | --- |
 | [Un agent lancé depuis volee](give-work.md) : `espace`, `a`, `w` | Il travaille dans sa propre copie du projet. Vos fichiers ne bougent pas | Vous voulez continuer à travailler pendant ce temps | Vous le voulez dans votre dossier, sous vos yeux |
 | Plusieurs à la fois : les mêmes touches, une fois pour chacun | Ils n'écrasent pas les fichiers des autres | Les tâches n'ont aucun rapport entre elles | Une tâche a besoin du résultat d'une autre : un seul agent les fait à la suite |
-| [Un coordinateur](run-a-mission.md) : `espace`, `a`, `m` | Il partage un objectif entre plusieurs agents. Vous lisez un seul changement par projet | Les parties peuvent avancer en même temps, ou touchent plusieurs projets | Un seul agent peut faire les parties l'une après l'autre |
-| [Un lead](work-with-a-lead.md) : `espace`, `a`, `l` | Il lance les autres agents, les suit et vous tient au courant | Vous passez votre temps à dire à vos agents quoi faire ensuite | Vous aimez les suivre vous-même |
+| [Un coordinateur](run-a-mission.md) : `espace`, `a`, `m` | Un agent qui mène une mission : il partage un objectif entre plusieurs agents. Vous lisez un seul changement par projet | Les parties peuvent avancer en même temps, ou touchent plusieurs projets | Un seul agent peut faire les parties l'une après l'autre |
+| [Un lead](work-with-a-lead.md) : `espace`, `a`, `l` | Un agent qui parle avec vous et suit tout : il lance les autres agents, les suit et vous tient au courant | Vous passez votre temps à dire à vos agents quoi faire ensuite | Vous aimez les suivre vous-même |
 
 Chaque agent que vous ajoutez utilise votre quota, un coordinateur et un lead aussi. [Qui est qui](roles.md) montre
 chacun à l'écran.

@@ -105,9 +105,9 @@ side as in the tree of your agents.
 
 | Picture | The bird | Your agent |
 | --- | --- | --- |
-| ![](../../../../public/birds/lead.webp) | The biggest, with a crest, at the top of the trunk | A [lead](roles.md), in charge of the others |
-| ![](../../../../public/birds/coordinator.webp) | At the start of a branch, with a scarf | A coordinator, in charge of one goal |
-| ![](../../../../public/birds/worker.webp) | Smaller, further along the same branch, by its nest | A worker of that goal |
+| ![](../../../../public/birds/lead.webp) | The biggest, with a crest, at the top of the trunk | A [lead](roles.md), an agent that talks with you and follows everything |
+| ![](../../../../public/birds/coordinator.webp) | At the start of a branch, with a scarf | A coordinator, an agent that leads one mission |
+| ![](../../../../public/birds/worker.webp) | Smaller, further along the same branch, by its nest | A worker, an agent that does one task in one project |
 | ![](../../../../public/birds/alone.webp) | At the start of a branch, without a scarf | The only agent of its mission |
 
 An agent has the same color in Messages and here. A pale cap tells two agents of the same color apart.

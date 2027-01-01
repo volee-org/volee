@@ -6,10 +6,10 @@ description: Ce que font vos agents, ce que volee fait sans aucune IA, et ce qui
 **Votre agent écrit le code. volee le fusionne et supprime les copies.** L'agent est une IA. volee est un programme aux
 règles fixes : quand il vérifie, fusionne ou supprime, aucune IA n'intervient. Il lui faut d'abord un oui :
 
-- **Pour fusionner dans votre branche principale**, le vôtre, ou celui d'un lead à qui vous l'avez demandé. Vos règles de fusion
+- **Pour fusionner dans votre branche principale**, le vôtre, ou celui d'un [lead](roles.md) à qui vous l'avez demandé. Vos règles de fusion
   automatique peuvent aussi le donner, si vous les avez activées.
-- **Pour supprimer une copie**, le vôtre ou celui d'un lead. Dans une mission, le coordinateur peut aussi faire partir un
-  worker, avec sa copie, quand tout son travail est livré.
+- **Pour supprimer une copie**, le vôtre ou celui d'un lead. Dans une mission, le [coordinateur](roles.md) peut aussi faire partir un
+  [worker](roles.md), avec sa copie, quand tout son travail est livré.
 
 Un lead, un coordinateur et un worker sont des agents qui ont un rôle, et une mission est un objectif, confié à un ou plusieurs agents : [Qui est qui](roles.md) montre chacun à l'écran.
 

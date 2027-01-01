@@ -21,7 +21,7 @@ The conversations Claude Code kept for the repository of volee itself, from 21 N
 | Projects | 1 |
 
 Only numbers were read: the count of tokens of each request, its time, its model, and what opened each turn. No text of a
-conversation was read. Which session was a lead, a coordinator or a worker comes from volee's own records: 1 lead, 17
+conversation was read. Which session was a lead, a coordinator or a worker ([each is an agent](../guides/roles.md)) comes from volee's own records: 1 lead, 17
 coordinators and 74 workers, and 91 sessions with no role recorded.
 
 These sessions are of one kind. One model made 60 % of the requests. Claude Code compacted each conversation at about

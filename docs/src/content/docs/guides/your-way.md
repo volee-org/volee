@@ -23,8 +23,8 @@ Each line stands alone. You can take one without the others, for one task only, 
 | --- | --- | --- | --- |
 | [An agent started from volee](give-work.md): `space`, `a`, `w` | It works in its own copy of the project. Your files do not move | You want to go on working meanwhile | You want it in your own folder, in front of you |
 | Several at once: the same keys, once for each | They do not overwrite each other's files | The tasks have nothing to do with each other | One task needs the result of another: a single agent does them in turn |
-| [A coordinator](run-a-mission.md): `space`, `a`, `m` | It splits one goal between several agents. You read one change for each project | The parts can move forward at the same time, or cover several projects | One agent can do the parts in turn |
-| [A lead](work-with-a-lead.md): `space`, `a`, `l` | It starts the other agents, follows them, and tells you where things are | You spend your time telling your agents what comes next | You like to follow them yourself |
+| [A coordinator](run-a-mission.md): `space`, `a`, `m` | An agent that leads one mission: it splits one goal between several agents. You read one change for each project | The parts can move forward at the same time, or cover several projects | One agent can do the parts in turn |
+| [A lead](work-with-a-lead.md): `space`, `a`, `l` | An agent that talks with you and follows everything: it starts the other agents, follows them, and tells you where things are | You spend your time telling your agents what comes next | You like to follow them yourself |
 
 Each agent you add uses your quota, a coordinator and a lead too. [Who is who](roles.md) shows each of them on the screen.
 

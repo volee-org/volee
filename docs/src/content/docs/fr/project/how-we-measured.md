@@ -21,7 +21,7 @@ Les conversations que Claude Code a gardées pour le dépôt de volee lui-même,
 | Projets | 1 |
 
 Seuls des nombres ont été lus : le compte des tokens de chaque requête, son heure, son modèle, et ce qui a ouvert chaque
-tour. Aucun texte de conversation n'a été lu. Le rôle de chaque session (lead, coordinateur ou worker) vient des
+tour. Aucun texte de conversation n'a été lu. Le rôle de chaque session (lead, coordinateur ou worker : [chacun est un agent](../guides/roles.md)) vient des
 registres de volee : 1 lead, 17 coordinateurs et 74 workers, et 91 sessions sans rôle enregistré.
 
 Ces sessions se ressemblent toutes. Un seul modèle a fait 60 % des requêtes. Claude Code compactait chaque conversation

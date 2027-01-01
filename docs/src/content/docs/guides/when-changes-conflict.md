@@ -10,7 +10,7 @@ There is a conflict when two changes touch the same place of a file: git cannot 
 
 ## Between two workers of a mission
 
-A [mission](roles.md#the-goal-grows) can have several agents, the workers, and a coordinator that directs them. They all bring their work into one branch, the branch of the mission. The second to arrive has the conflict:
+A [mission](roles.md#the-goal-grows) can have several workers, agents that each do one task in one project, and a coordinator, an agent that leads the mission. They all bring their work into one branch, the branch of the mission. The second to arrive has the conflict:
 
 1. The first one's commits are in that branch.
 2. The second delivers. volee refuses, because the branch has commits that this worker does not have. Nothing has changed.

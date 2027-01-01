@@ -96,8 +96,8 @@ Depuis Messages, vous avez une heure pour répondre à une demande d'autorisatio
 question. Passé ce délai, ou si volee s'arrête, vous ne pouvez plus répondre que dans la conversation de
 l'agent. La demande reste dans Messages, qui vous le dit, et `o` vous emmène au bon endroit.
 
-Il y a une seule exception, désactivée au départ : [un lead](work-with-a-lead.md), c'est-à-dire un
-agent à la tête des autres, [peut répondre aux
+Il y a une seule exception, désactivée au départ : [un lead](work-with-a-lead.md), c'est-à-dire
+un agent qui parle avec vous et suit tout, [peut répondre aux
 questions](work-with-a-lead.md#ce-quun-lead-peut-faire-à-votre-place) des agents sous lui. Il ne répond
 jamais aux demandes d'autorisation.
 

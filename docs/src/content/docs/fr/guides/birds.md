@@ -110,9 +110,9 @@ que dans l'arbre de vos agents.
 
 | Image | L'oiseau | Votre agent |
 | --- | --- | --- |
-| ![](../../../../../public/birds/lead.webp) | Le plus gros, avec une huppe, en haut du tronc | Un [lead](roles.md), à la tête des autres |
-| ![](../../../../../public/birds/coordinator.webp) | Au début d'une branche, avec une écharpe | Un coordinateur, responsable d'un objectif |
-| ![](../../../../../public/birds/worker.webp) | Plus petit, plus loin sur la même branche, près de son nid | Un worker, chargé d'une partie de cet objectif |
+| ![](../../../../../public/birds/lead.webp) | Le plus gros, avec une huppe, en haut du tronc | Un [lead](roles.md), un agent qui parle avec vous et suit tout |
+| ![](../../../../../public/birds/coordinator.webp) | Au début d'une branche, avec une écharpe | Un coordinateur, un agent qui mène une mission |
+| ![](../../../../../public/birds/worker.webp) | Plus petit, plus loin sur la même branche, près de son nid | Un worker, un agent qui fait une tâche dans un projet |
 | ![](../../../../../public/birds/alone.webp) | Au début d'une branche, sans écharpe | L'unique agent de sa mission |
 
 Un agent a la même couleur ici et dans Messages. Une calotte pâle distingue deux agents de la même couleur.

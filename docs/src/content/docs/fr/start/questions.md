@@ -7,8 +7,8 @@ description: Les questions qu'on se pose d'abord, avec une réponse courte et un
 
 Non. Votre agent écrit le code et en fait des commits, dans sa propre copie du projet. volee le
 fusionne et supprime les copies, après avoir contrôlé que rien ne sera perdu. Pour fusionner dans votre branche principale, il faut votre
-accord, celui d'un lead à qui vous l'avez demandé, ou vos règles de fusion automatique. Dans une mission, le coordinateur peut faire partir un
-worker, avec sa copie, quand tout son travail est livré.
+accord, celui d'un [lead](../guides/roles.md) à qui vous l'avez demandé, ou vos règles de fusion automatique. Dans une mission, le [coordinateur](../guides/roles.md) peut faire partir un
+[worker](../guides/roles.md), avec sa copie, quand tout son travail est livré.
 
 Deux exceptions. Un agent a un terminal et pourrait lancer git lui-même : ce sont alors ses autorisations et votre hébergeur de code qui
 vous protègent, pas volee. Et quand vous quittez une session avec `/exit`, Claude Code peut proposer de supprimer sa copie. [Qui fait quoi](../guides/who-does-what.md)

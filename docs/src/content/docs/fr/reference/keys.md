@@ -14,7 +14,7 @@ second `m` montre ce qui serait fusionné, et `y` le fusionne.
 | --- | --- |
 | `↵` | Ouvre un agent, pour le lire. Là, `i` lui écrit |
 | `M` | Ouvre Messages, où vous répondez aux agents qui vous attendent |
-| `L` | Met une session que vous avez lancée vous-même sous un lead ou dans une mission |
+| `L` | Met une session que vous avez lancée vous-même sous un [lead](../guides/roles.md) ou dans une mission |
 | `espace` | Ouvre le menu : tout ce qui sert à créer, à clore ou à arrêter |
 
 Une majuscule se tape avec `maj` : `M`, c'est `maj` et `m`. `s` et `S` font des choses différentes. `espace a w` veut dire
@@ -75,7 +75,7 @@ la touche.
 | `←` `→` | Dans la liste et dans le rail : replie, déplie |
 | `↵` | Sur un titre de la liste ou une partie du rail : replie, déplie |
 | `s` | Dans la liste : change l'ordre. Le plus urgent d'abord, le plus récent d'abord, par nom |
-| `+` `-` | Dans l'arbre : rapproche, ou éloigne. De la vue d'ensemble aux cartes, puis dans un lead, une mission ou un worker. Une mission vue de près dit en phrases où elle en est, au-dessus de ses agents ; un agent vu de près a ce qu'il fait tourner et ses dernières actions. Sur une mission qu'un seul agent fait, `+` montre ses actions |
+| `+` `-` | Dans l'arbre : rapproche, ou éloigne. De la vue d'ensemble aux cartes, puis dans un lead, une mission ou un [worker](../guides/roles.md). Une mission vue de près dit en phrases où elle en est, au-dessus de ses agents ; un agent vu de près a ce qu'il fait tourner et ses dernières actions. Sur une mission qu'un seul agent fait, `+` montre ses actions |
 | `.` | Montre ou cache les sessions terminées |
 | `/` | Ne montre que certains agents. Voir [le filtre](#le-filtre) |
 | `esc` | Efface le filtre ; sinon quitte le zoom ; sinon revient du rail |
@@ -435,7 +435,7 @@ il peut se faire maintenant.
 | --- | --- | --- |
 | `espace a l` | *new lead* | Une session à qui vous parlez |
 | `espace a w` | *new mission* | Dites quoi : un seul agent fait tout |
-| `espace a m` | *coordinated* | Son coordinateur lance plusieurs agents |
+| `espace a m` | *coordinated* | Son [coordinateur](../guides/roles.md) lance plusieurs agents |
 | `espace a s` | *write to it* | Écrit à l'agent sans l'ouvrir, comme `w` |
 | `espace a r` | *resume…* | Reprend ceux qu'un redémarrage ou une coupure a arrêtés, comme `A` |
 | `espace a a` | *link…* | Met l'agent sélectionné sous un lead, comme `L` |

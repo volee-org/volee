@@ -101,7 +101,7 @@ comes back in another language than the one asked, volee says so.
   select it, then `S` (`shift` and `s`). [What the change does to
   it](give-work.md#change-its-model-or-what-it-may-do)
 - **For every agent of one role**, write your own instructions: one file for each [role](roles.md) (lead, coordinator,
-  worker, the agent that does one part of the work of a mission) in the folder `instructions`, beside `config.lua`. They are read at each launch and put before those of
+  worker: each one is an agent, and only its role changes) in the folder `instructions`, beside `config.lua`. They are read at each launch and put before those of
   volee, which never rewrites them. `volee instructions` says where the files are, and so does the last line of the settings, *your instructions*:
   `e` opens the file shown. An agent that already runs is told nothing.
 

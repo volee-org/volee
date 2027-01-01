@@ -18,7 +18,7 @@ Closing stops its agents, all at rest by then, and the programs they left runnin
 merged. **What is not proven merged stays**, with the reason.
 
 It is refused while one of its agents works, or waits for your answer. An agent can never close its
-own mission: you do it, or [a lead](work-with-a-lead.md) when you ask it to. volee does not check that
+own mission: you do it, or [a lead](work-with-a-lead.md), an agent that talks with you and follows everything, when you ask it to. volee does not check that
 you asked.
 
 It is refused too when nobody can say what would be lost. Nothing is stopped, and the message says what to do:

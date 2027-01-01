@@ -140,7 +140,7 @@ An AI may propose to ignore a project: look at the `✗` too.
 If sessions are open, or if you have no lead, the screen *your sessions* follows.
 
 - **For each open session**, under *PROPOSED BY THE AI*, the AI proposes a [role](../guides/roles.md), with the reason: lead, coordinator,
-  worker (an agent that does one part of the work of a mission), or *on its own*. `←` and `→` change it, `space` leaves the session without a role. The session goes on: only
+  worker (each of the three is an agent: only its role changes), or *on its own*. `←` and `→` change it, `space` leaves the session without a role. The session goes on: only
   its place in volee changes.
 - ***Create your lead***, under *YOU HAVE NO LEAD YET*, is ticked, but **a lead is optional**: `space` unticks it, volee works as well without one,
   and you can start one any day. A

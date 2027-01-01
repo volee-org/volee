@@ -53,7 +53,7 @@ the files you have read, and your remarks leave together as one fix request, sho
 
 - Finished work has a window of its own, To review (`R`), apart from what waits for an answer.
 - With several leads, the tree shows one at a time, with a tab for each: `]` and `[` change the tab.
-- `volee rename <lead> <new name>` gives a lead another name.
+- `volee rename <lead> <new name>` gives a [lead](../guides/roles.md) another name.
 - volee costs less while your agents work than 0.31.0 did, where 0.32.0 cost about twice as much.
 
 **To know:**
@@ -92,7 +92,7 @@ proposed at a calm moment, and only where you chose so. [Good practice](../guide
 **The new tree.** A trunk in the middle, your lead on top, a branch for each mission, and every agent on a card that
 keeps its place whatever it does. Under a card you read what the agent runs.
 
-- `+` goes closer and `-` goes back, from the overview to the cards, then into a lead, a mission or a worker.
+- `+` goes closer and `-` goes back, from the overview to the cards, then into a lead, a mission or a [worker](../guides/roles.md).
 - `s` changes the order of the list, which is the same tree put in lines.
 - You can change every setting in volee, even one written in `config.lua`: your choice wins, both values are shown,
   and `r` goes back to the file, which volee never writes.

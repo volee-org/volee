@@ -25,7 +25,7 @@ Un seul tableau pour les deux écrans : l'arbre de vos agents, et [les oiseaux](
 | `●` *working* (au travail) | Il travaille | ![](../../../../../public/birds/working.webp) [Il tisse son nid](../guides/birds.md#il-travaille) | Rien |
 | `✓` gris, *merged* (fusionné) | Il est au repos, et son travail est fusionné | ![](../../../../../public/birds/merged.webp) [Fier, près d'une moitié de coquille](../guides/birds.md#son-travail-est-fusionné) | Rien |
 | `○` *idle* (au repos) | Il est là, sans rien à faire | ![](../../../../../public/birds/resting.webp) [Il dort](../guides/birds.md#il-est-au-repos) | Rien |
-| `◌` *ended* (terminé) | Sa session est terminée. `.` montre ou cache ces agents-là | Aucun. Un lead qui dirige des agents, ou un agent d'une mission ouverte, garde son oiseau, endormi | Rien |
+| `◌` *ended* (terminé) | Sa session est terminée. `.` montre ou cache ces agents-là | Aucun. Un [lead](../guides/roles.md) qui dirige des agents, ou un agent d'une mission ouverte, garde son oiseau, endormi | Rien |
 
 Tant que les animations sont actives, le `●` d'un agent au travail est une petite roue de points qui tourne.
 
@@ -35,7 +35,7 @@ le mot d'un agent qui vous attend passe avant son nom. Pour ne rien manquer, fie
 principal, ou à Messages (`M`, c'est-à-dire `maj` et `m`).
 
 **Une mission dit *finished*, en vert, seulement quand plus personne n'y travaille.** Avant, elle a le signe du
-travail : `1 finished · 1 working`, ou `3 at work` quand son coordinateur a fini son propre tour. Une mission dont un
+travail : `1 finished · 1 working`, ou `3 at work` quand son [coordinateur](../guides/roles.md) a fini son propre tour. Une mission dont un
 agent est coincé dit `! stuck`, et n'est pas un travail fini. Quand un coordinateur a quelque chose à lire pendant que
 ses agents travaillent, la liste dit seulement `1 at work` : c'est une limite connue.
 
@@ -69,7 +69,7 @@ C'est dit trois fois, et jamais par une couleur, qui reste à l'état et à l'ag
 | --- | --- | --- |
 | Un lead | `◆ LEAD` | Double, et la carte la plus large. Toujours double, dans la couleur de la sélection |
 | Une mission | `▣ MISSION` | Simple, coins carrés. Épais |
-| Un worker | Aucun | Léger, coins arrondis. Épais |
+| Un [worker](../guides/roles.md) | Aucun | Léger, coins arrondis. Épais |
 | Une session seule | Aucun | Tirets, reliée à rien. Tirets épais |
 
 Quand la carte est étroite, le mot part avant que le nom soit coupé, et le signe reste. Les mêmes signes précèdent les

@@ -45,7 +45,7 @@ message is printed.
 | Command | What it does |
 | --- | --- |
 | `volee launch worker <repository> <name> "<task>"` | One agent, for one task |
-| `volee launch mission <name> "<objective>" --repo <repository>` | A coordinator, for one goal and several agents |
+| `volee launch mission <name> "<objective>" --repo <repository>` | A coordinator, an agent that leads one mission, for one goal and several agents |
 | `volee launch lead <name> ["<first task>"]` | A [lead](../guides/work-with-a-lead.md) |
 
 `<repository>` is a name that `volee repos ls` gives, or a folder. For example:

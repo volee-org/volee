@@ -167,7 +167,7 @@ L'écran de volee, lui, n'est pas concerné.
 
 <details><summary>Un worker d’une mission ne livre pas</summary>
 
-Pour livrer, il lance `git rebase` sur la branche de la mission, puis `volee deliver`. Dans le mode auto de Claude Code,
+Un [worker](roles.md) est un agent qui fait une tâche dans un projet. Pour livrer, il lance `git rebase` sur la branche de la mission, puis `volee deliver`. Dans le mode auto de Claude Code,
 il arrive que Claude Code lui refuse la première. L'agent vous pose alors une question : regardez dans Messages.
 [Une branche par projet](run-a-mission.md#une-branche-par-projet)
 

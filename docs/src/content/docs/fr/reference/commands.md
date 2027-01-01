@@ -45,7 +45,7 @@ laquelle un agent a été coupé après que vous lui avez dit quelque chose, qua
 | Commande | Ce qu'elle fait |
 | --- | --- |
 | `volee launch worker <repository> <name> "<task>"` | Lance un agent, pour une tâche |
-| `volee launch mission <name> "<objective>" --repo <repository>` | Lance un coordinateur, pour un objectif et plusieurs agents |
+| `volee launch mission <name> "<objective>" --repo <repository>` | Lance un coordinateur, un agent qui mène une mission, pour un objectif et plusieurs agents |
 | `volee launch lead <name> ["<first task>"]` | Lance un [lead](../guides/work-with-a-lead.md) |
 
 `<repository>` est un nom que donne `volee repos ls`, ou un dossier. Par exemple :

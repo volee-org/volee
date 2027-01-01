@@ -65,8 +65,9 @@ built to pass for you: see [What volee trusts](#what-volee-trusts).
 - **A worktree goes only with evidence that nothing in it would be lost, and never
   by force.** A change that is not committed, a file git does not know, or a folder volee
   cannot read keeps it.
-  - It goes when you or a lead ask, when its mission is closed, when its worker is
-    released, or when what it was made for did not start.
+  - It goes when you or a lead (an agent that talks with you and follows everything) ask,
+    when its mission is closed, when its worker (an agent that does one task in one
+    project) is released, or when what it was made for did not start.
   - A lead can ask it for the agents under it only. It can also close a mission that
     has no running lead above it, and the worktrees of that mission go by the same rule.
   - A file git ignores keeps it too, unless you agree to lose it or it is in a folder
@@ -80,7 +81,8 @@ built to pass for you: see [What volee trusts](#what-volee-trusts).
     under it or under no lead: the worktree goes, the branch stays.
 - **A worker of a mission is released only once its work is proven to be in the branch
   of the mission.** Releasing it ends its session, then removes the worktree it had for itself.
-  You can ask it, and so can the coordinator of its mission or the lead above it.
+  You can ask it, and so can the coordinator of its mission (an agent that leads one mission) or the lead
+  above it.
   - volee refuses while the worker works, waits for an answer, or has something not committed
     or not delivered. It refuses an agent while you have the conversation of that worker open.
   - `--taken-by` is for work that somebody else went on with. Only you or the coordinator can

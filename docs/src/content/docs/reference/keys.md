@@ -14,7 +14,7 @@ what would be merged, and `y` merges it.
 | --- | --- |
 | `↵` | Opens an agent, to read it. There, `i` writes to it |
 | `M` | Opens Messages, where you answer the agents that wait for you |
-| `L` | Puts a session you started yourself under a lead or in a mission |
+| `L` | Puts a session you started yourself under a [lead](../guides/roles.md) or in a mission |
 | `space` | Opens the menu: everything that creates, closes or ends |
 
 A capital letter is typed with `shift`: `M` is `shift` and `m`. `s` and `S` do different things.
@@ -75,7 +75,7 @@ These also work in a window over the tree, where that window does not use the ke
 | `←` `→` | In the list and in the rail: fold, unfold |
 | `↵` | On a heading of the list or a part of the rail: fold, unfold |
 | `s` | In the list: another order. Most urgent first, latest first, by name |
-| `+` `-` | In the tree: closer, or farther. From the overview to the cards, then into a lead, a mission or a worker. A mission seen closer says in sentences where it is, above its agents; an agent seen closer has what it runs and its last actions. On a mission that one agent does, `+` shows its actions |
+| `+` `-` | In the tree: closer, or farther. From the overview to the cards, then into a lead, a mission or a [worker](../guides/roles.md). A mission seen closer says in sentences where it is, above its agents; an agent seen closer has what it runs and its last actions. On a mission that one agent does, `+` shows its actions |
 | `.` | Shows or hides the sessions that ended |
 | `/` | Shows only some agents. See [the filter](#the-filter) |
 | `esc` | Removes the filter; else leaves the zoom; else comes back from the rail |
@@ -432,7 +432,7 @@ it can be done now.
 | --- | --- | --- |
 | `space a l` | *new lead* | A session you talk to |
 | `space a w` | *new mission* | Say what: one agent does it all |
-| `space a m` | *coordinated* | Its coordinator starts several agents |
+| `space a m` | *coordinated* | Its [coordinator](../guides/roles.md) starts several agents |
 | `space a s` | *write to it* | Without opening it, as `w` does |
 | `space a r` | *resume…* | Those a restart or a cut ended, as `A` does |
 | `space a a` | *link…* | Puts the selected one under a lead, as `L` does |

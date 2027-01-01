@@ -85,7 +85,7 @@ Signing in changes nothing here: `gh` only knows GitHub.
 
 1. Press `w` and ask the agent: "push your branch". It does not push by itself.
 2. Open the merge request, and merge it on your host.
-3. In your project, run `git fetch`. volee does it only before it starts a worker there.
+3. In your project, run `git fetch`. volee does it only before it starts a [worker](../guides/roles.md) there.
 
 volee then reads in git that the work is merged. If your host squashed or rebased the commits, the
 line of the agent says so only once its session has ended.
