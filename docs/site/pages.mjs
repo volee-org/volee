@@ -26,6 +26,7 @@ export const GROUPS = [
   ]],
   ['Every day', 'Tous les jours', [
     ['guides/your-way', 'Your way of working', 'Votre façon de travailler'],
+    ['guides/good-practice', 'Good practice', 'Les bonnes pratiques'],
     ['guides/answer-an-agent', 'Answer an agent', 'Répondre à un agent'],
     ['guides/give-work', 'Give work to an agent', 'Confier un travail'],
     ['guides/roles', 'Roles', 'Les rôles'],
@@ -57,6 +58,7 @@ export const GROUPS = [
   ['Project', 'Le projet', [
     ['project/whats-new', 'What’s new', 'Les nouveautés'],
     ['project/how-volee-is-tested', 'How volee is tested', 'Comment volee est testé'],
+    ['project/how-we-measured', 'How we measured', 'Comment nous avons mesuré'],
     ['project/roadmap', 'Roadmap', 'La feuille de route'],
     ['project/contributing', 'Contributing', 'Contribuer'],
   ]],
