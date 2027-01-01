@@ -434,21 +434,20 @@ pub struct Told {
     /// is in the language of the text. What a screen shows, and says so,
     /// when there is no [`Self::line`].
     pub sentence: String,
-    /// The whole text, as volee has it.
+    /// The whole text, as volee has it, [`WHOLE_MAX`] characters at most.
     pub whole: String,
-    /// volee keeps only the start of a very long request: `whole` is that
-    /// start.
+    /// `whole` is only the start of the text: volee keeps the start of a
+    /// very long request, and sends [`WHOLE_MAX`] characters at most.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub cut: bool,
     /// Whose voice it is: the request, or the word of the agent.
     pub voice: Voice,
     /// Where volee read it: one of the words of [`from`].
     pub from: String,
-    /// Who wrote it: `person`, or the name of the agent that did. `None`
-    /// when volee cannot tell: a prompt of a session says its text, not who
-    /// typed it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub by: Option<String>,
+    /// Who wrote it. Not known unless a fact says it: a prompt of a session
+    /// says its text, not who typed it.
+    #[serde(default)]
+    pub by: Writer,
     /// When, in milliseconds since the Unix epoch, when that is known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub at: Option<i64>,
@@ -463,7 +462,7 @@ impl Told {
     /// again in other words or in another language.
     #[must_use]
     pub fn own_words(&self) -> bool {
-        self.by.as_deref() == Some(BY_THE_PERSON)
+        self.by == Writer::Person
     }
 
     /// What a screen shows on one line: the line in the person's language
@@ -478,8 +477,35 @@ impl Told {
     }
 }
 
-/// The value of [`Told::by`] for what the person wrote themselves.
-pub const BY_THE_PERSON: &str = "person";
+/// Who wrote a text. A type, not a name: an agent called "person" is an
+/// agent.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "who", rename_all = "snake_case")]
+pub enum Writer {
+    /// The person, and a fact says so: the daemon proved who asked.
+    Person,
+    /// An agent, by the name it is shown with.
+    Agent {
+        /// Its name.
+        name: String,
+    },
+    /// Nobody can tell. Never shown as the person's words.
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+
+impl Writer {
+    /// The agent `name`, or nobody known when it has none.
+    #[must_use]
+    pub fn agent(name: Option<String>) -> Self {
+        name.map_or(Self::Unknown, |name| Self::Agent { name })
+    }
+}
+
+/// The most characters of a text that travel in [`Told::whole`]: a longer
+/// one is cut there, and [`Told::cut`] says so.
+pub const WHOLE_MAX: usize = 8_000;
 
 /// What volee checked itself of a work, as values: the lines of
 /// [`WorkSummary::know`] say the same in words.

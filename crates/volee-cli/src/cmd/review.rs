@@ -9,9 +9,9 @@ use std::fmt::Write as _;
 
 use anyhow::Result;
 use volee_proto::change::{
-    Approve, ApproveBack, ApproveBackParams, ApproveParams, Approving, BY_THE_PERSON, ChangeTree,
-    File, FileChange, FileDiff, FileParams, Group, GroupCount, LineKind, LinkChange, Parts,
-    PartsParams, Status, Summary, SummaryParams, Told, TouchedParts, Tree, TreeParams, WorkSummary,
+    Approve, ApproveBack, ApproveBackParams, ApproveParams, Approving, ChangeTree, File,
+    FileChange, FileDiff, FileParams, Group, GroupCount, LineKind, LinkChange, Parts, PartsParams,
+    Status, Summary, SummaryParams, Told, TouchedParts, Tree, TreeParams, WorkSummary, Writer,
     folders,
 };
 use volee_proto::methods::Empty;
@@ -185,10 +185,10 @@ fn read_in(from: &str) -> &str {
 /// One text somebody wrote, under its label: who wrote it and where volee
 /// read it, then its first sentence as written, or the whole text.
 fn told_text(text: &mut String, title: &str, told: &Told, whole: bool) {
-    let by = match told.by.as_deref() {
-        Some(BY_THE_PERSON) => "written by you".to_owned(),
-        Some(name) => format!("written by {}", one_line(name)),
-        None => "volee cannot tell who wrote it".to_owned(),
+    let by = match &told.by {
+        Writer::Person => "written by you".to_owned(),
+        Writer::Agent { name } => format!("written by the agent {}", one_line(name)),
+        Writer::Unknown => "volee cannot tell who wrote it".to_owned(),
     };
     let _ = writeln!(
         text,
@@ -674,7 +674,7 @@ mod tests {
             whole: "Let a customer be refunded from the order page. Keep the reason.".to_owned(),
             voice: Voice::Request,
             from: from::LAUNCH_TASK.to_owned(),
-            by: Some(BY_THE_PERSON.to_owned()),
+            by: Writer::Person,
             ..Told::default()
         };
         let done = Told {
@@ -682,7 +682,7 @@ mod tests {
             whole: "endpoint and policy written".to_owned(),
             voice: Voice::Agent,
             from: from::RESULT.to_owned(),
-            by: Some("refunds-api".to_owned()),
+            by: Writer::agent(Some("refunds-api".to_owned())),
             ..Told::default()
         };
         let summary = WorkSummary {
@@ -702,7 +702,7 @@ mod tests {
             ASKED    the request: written by you, read in the task it was launched with\n           \
             \u{201c}Let a customer be refunded from the order page\u{201d}  \
             (its first sentence, as written: --whole prints all of it)\n\n\
-            DONE     its word, not a proof: written by refunds-api, read in what it said when it \
+            DONE     its word, not a proof: written by the agent refunds-api, read in what it said when it \
             ended its action\n           \u{201c}endpoint and policy written\u{201d}\n\n\
             TO KNOW  checked by volee\n           12 files  [git]\n";
         assert_eq!(text, wanted);
@@ -713,6 +713,20 @@ mod tests {
             ),
             "{whole}"
         );
+
+        // An agent wrote these texts: what acts on a terminal is not printed.
+        let mut planted = summary.clone();
+        let escape = "done\u{1b}[2J\u{1b}]0;owned\u{7}\u{202e} and more\rover";
+        planted.done[0].whole = escape.to_owned();
+        planted.done[0].sentence = escape.to_owned();
+        planted.done[0].by = Writer::agent(Some("refunds\u{1b}[31m-api".to_owned()));
+        planted.know[0].text = "12 files\u{1b}[8m".to_owned();
+        planted.notes = vec!["a note\u{1b}[1A".to_owned()];
+        for whole in [false, true] {
+            let printed = summary_text(&planted, "cart\u{1b}[0m", whole);
+            let acts = |c: char| (c.is_control() && c != '\n') || c == '\u{202e}';
+            assert!(!printed.contains(acts), "{printed:?}");
+        }
 
         let nothing = summary_text(&WorkSummary::default(), "cart-totals", false);
         assert!(

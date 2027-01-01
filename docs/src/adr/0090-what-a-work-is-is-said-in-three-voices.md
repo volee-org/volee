@@ -41,11 +41,15 @@ whose voice it is and where volee read it.** `change.summary`, and from a shell
    with its source: the proof of the check, the files, lines and commits (git), the parts
    touched when there are several (the manifests), the first file in reading order, how
    many files are read (the marks), what is approved.
-4. **A text is carried as it was written**, with who wrote it: the whole text, its first
-   sentence cut cleanly, `person` or the name of the agent, or nobody when volee cannot
-   tell. A launch or a mission nobody is above was asked by the person; an action names
-   who asked. **A prompt of a session says its text and not who typed it**: for the
-   first request of a session volee names nobody.
+4. **A text is carried as it was written**, with who wrote it as a type, never as a
+   name: the person, an agent with its name, or not known (an agent called "person" is an
+   agent). **It is the person's only when a fact says so**: an action whose asker the
+   daemon checked. A launch or a mission with an agent above was asked by that agent. With
+   nobody above, the person typed it or an agent did from a session nobody could name:
+   volee says "cannot tell who wrote it", and never shows it as the person's words. A
+   prompt of a session says its text and not who typed it. The text that travels is 8000
+   characters at most and says when it is cut; its first sentence is cut cleanly. A shell
+   prints none of the characters that act on a terminal.
 5. **One line in the person's language may stand beside a text** (`Told.line`: the line,
    its language, who wrote it and when), for a request written by an agent and for the
    report of an agent. **The person's own words are quoted as they wrote them, never said

@@ -19,7 +19,7 @@ use std::sync::Arc;
 
 use volee_git::GitCli;
 use volee_proto::change::{
-    BY_THE_PERSON, Facts, Piece, SummaryParams, Told, TreeParams, Voice, WorkSummary, from,
+    Facts, Piece, SummaryParams, Told, TreeParams, Voice, WHOLE_MAX, WorkSummary, Writer, from,
 };
 use volee_proto::methods::AgentCard;
 use volee_proto::records::LaunchRecord;
@@ -155,25 +155,32 @@ impl Said<'_> {
         agent.shown.clone().or_else(|| agent.name.clone())
     }
 
-    /// Who an action is by: the person, or an agent by its name.
-    fn asker(&self, asker: &Asker) -> Option<String> {
-        match &asker.session {
-            None => Some(BY_THE_PERSON.to_owned()),
-            Some(session) => asker.name.clone().or_else(|| self.name_of(session)),
+    /// Who an action is by. The daemon checked who asked when it wrote the
+    /// action: with no session it is the person. The word `volee` is no
+    /// session, and nobody's words.
+    fn asker(&self, asker: &Asker) -> Writer {
+        match asker.session.as_deref() {
+            None => Writer::Person,
+            Some("volee") => Writer::Unknown,
+            Some(session) => Writer::agent(asker.name.clone().or_else(|| self.name_of(session))),
         }
     }
 }
 
 /// A text as it was written, with its first sentence.
-fn told(text: &str, voice: Voice, from: &str, by: Option<String>, at: Option<i64>) -> Option<Told> {
-    let whole = text.trim();
-    if whole.is_empty() {
+fn told(text: &str, voice: Voice, from: &str, by: Writer, at: Option<i64>) -> Option<Told> {
+    let text = text.trim();
+    if text.is_empty() {
         return None;
     }
+    // What travels is bounded, and says when it is cut.
+    let end = text.char_indices().nth(WHOLE_MAX).map(|(at, _)| at);
+    let whole = end.map_or(text, |end| &text[..end]);
     Some(Told {
         sentence: crate::describe::first_sentence(whole, SENTENCE),
         whole: whole.to_owned(),
-        cut: from == from::FIRST_PROMPT && whole.chars().count() >= crate::digest::REQUEST,
+        cut: end.is_some()
+            || (from == from::FIRST_PROMPT && text.chars().count() >= crate::digest::REQUEST),
         voice,
         from: from.to_owned(),
         by,
@@ -183,7 +190,7 @@ fn told(text: &str, voice: Voice, from: &str, by: Option<String>, at: Option<i64
     })
 }
 
-fn request(text: &str, from: &str, by: Option<String>, at: Option<i64>) -> Option<Told> {
+fn request(text: &str, from: &str, by: Writer, at: Option<i64>) -> Option<Told> {
     told(text, Voice::Request, from, by, at)
 }
 
@@ -197,10 +204,11 @@ fn asked_of(said: &Said) -> Option<Told> {
         let objective = mission
             .and_then(|mission| mission.objective.as_deref())
             .or_else(|| agent.and_then(|agent| agent.objective.as_deref()));
-        // Whoever opened it: the lead above, or the person.
+        // The lead above opened it. With nobody above, the person did or an
+        // agent whose session was not known: nothing proves which.
         let by = match mission.and_then(|mission| mission.parent.as_deref()) {
-            Some(parent) => said.name_of(parent),
-            None => Some(BY_THE_PERSON.to_owned()),
+            Some(parent) => Writer::agent(said.name_of(parent)),
+            None => Writer::Unknown,
         };
         if let Some(asked) = objective.and_then(|text| request(text, from::OBJECTIVE, by, None)) {
             return Some(asked);
@@ -217,9 +225,12 @@ fn asked_of(said: &Said) -> Option<Told> {
         && let Some(task) = launch.task.as_deref()
     {
         let above = launch.launched_by.as_deref().or(launch.parent.as_deref());
+        // A launch keeps the session above when its client knew one. With
+        // none, the person typed the task or an agent did from a session
+        // nobody could name: not known, and never shown as the person's.
         let by = match above {
-            Some(session) => said.name_of(session),
-            None => Some(BY_THE_PERSON.to_owned()),
+            Some(session) => Writer::agent(said.name_of(session)),
+            None => Writer::Unknown,
         };
         if let Some(asked) = request(task, from::LAUNCH_TASK, by, None) {
             return Some(asked);
@@ -229,7 +240,7 @@ fn asked_of(said: &Said) -> Option<Told> {
     request(
         said.first_prompt.as_deref()?,
         from::FIRST_PROMPT,
-        None,
+        Writer::Unknown,
         None,
     )
 }
@@ -237,9 +248,10 @@ fn asked_of(said: &Said) -> Option<Told> {
 /// DONE: what the agent said when it ended its action, then the last words
 /// of its conversation when they say something else.
 fn done_of(said: &Said) -> Vec<Told> {
-    let name = said
-        .agent
-        .and_then(|agent| agent.shown.clone().or_else(|| agent.name.clone()));
+    let name = Writer::agent(
+        said.agent
+            .and_then(|agent| agent.shown.clone().or_else(|| agent.name.clone())),
+    );
     let mut done: Vec<Told> = Vec::new();
     if let Some(action) = said.action()
         && let Some(result) = action.result.as_deref()
@@ -413,16 +425,23 @@ mod tests {
         );
         assert!(asked.whole.ends_with("until the migration ran."));
         assert_eq!(asked.from, from::LAUNCH_TASK);
-        assert_eq!(asked.by.as_deref(), Some("lead"), "the lead above wrote it");
+        let lead = Writer::agent(Some("lead".to_owned()));
+        assert_eq!(asked.by, lead, "the lead above wrote it");
 
-        // Launched by nobody above: the person asked.
+        // Launched with nobody above: the person, or an agent nobody could
+        // name. Not known, and never shown as the person's words.
         let own = LaunchRecord {
             parent: None,
             ..launch.clone()
         };
         known.launch = Some(&own);
-        let own_words = asked_of(&known).unwrap();
-        assert_eq!(own_words.by.as_deref(), Some(BY_THE_PERSON));
+        let mut own_words = asked_of(&known).unwrap();
+        assert_eq!(own_words.by, Writer::Unknown);
+        assert!(!own_words.own_words());
+        // An agent named as the person is an agent.
+        own_words.by = Writer::agent(Some("person".to_owned()));
+        assert!(!own_words.own_words());
+        own_words.by = Writer::Person;
         // The person's own words are shown as written, whatever line there is.
         let mut with_line = own_words.clone();
         with_line.line = Some(volee_proto::change::Restated {
@@ -432,13 +451,21 @@ mod tests {
         assert!(with_line.own_words());
         assert_eq!(with_line.shown(), own_words.sentence);
         let mut of_an_agent = with_line.clone();
-        of_an_agent.by = Some("lead".to_owned());
+        of_an_agent.by = lead;
         assert_eq!(of_an_agent.shown(), "Rembourser un client");
 
         // No launch: the first prompt, and nobody is named for it.
         known.launch = None;
         let asked = asked_of(&known).unwrap();
-        assert_eq!((asked.from.as_str(), asked.by), (from::FIRST_PROMPT, None));
+        assert_eq!(
+            (asked.from.as_str(), asked.by),
+            (from::FIRST_PROMPT, Writer::Unknown)
+        );
+        // What travels is bounded, and says when it is cut.
+        known.first_prompt = Some("word ".repeat(WHOLE_MAX));
+        let long = asked_of(&known).unwrap();
+        assert!(long.cut);
+        assert_eq!(long.whole.chars().count(), WHOLE_MAX);
         known.first_prompt = None;
         assert_eq!(asked_of(&known), None);
     }
@@ -474,7 +501,10 @@ mod tests {
         let asked = asked_of(&known).unwrap();
         assert_eq!(asked.sentence, "Count the tax in the total of a cart");
         assert_eq!(asked.from, from::ACTION);
-        assert_eq!(asked.by.as_deref(), Some("checkout-coordinator"));
+        assert_eq!(
+            asked.by,
+            Writer::agent(Some("checkout-coordinator".to_owned()))
+        );
         assert_eq!(asked.at, Some(1_000));
 
         let done = done_of(&known);
@@ -493,7 +523,7 @@ mod tests {
             ]
         );
         assert!(done.iter().all(|piece| piece.voice == Voice::Agent));
-        assert_eq!(done[0].by.as_deref(), Some("cart-totals"));
+        assert_eq!(done[0].by, Writer::agent(Some("cart-totals".to_owned())));
         // A sentence of two words is not one: the next goes with it.
         assert_eq!(
             done[1].sentence,
@@ -517,7 +547,7 @@ mod tests {
         let asked = asked_of(&said(&agents, &missions)).unwrap();
         assert_eq!(asked.whole, "A cart shows what will be paid.");
         assert_eq!(asked.from, from::OBJECTIVE);
-        assert_eq!(asked.by.as_deref(), Some(BY_THE_PERSON));
+        assert_eq!(asked.by, Writer::Unknown, "nobody above proves nothing");
         assert!(done_of(&said(&agents, &missions)).is_empty());
     }
 
