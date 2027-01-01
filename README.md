@@ -14,6 +14,7 @@
 [Documentation en français](https://volee-org.github.io/volee/fr/start/what-volee-is/)
 
 [![CI](https://github.com/volee-org/volee/actions/workflows/ci.yml/badge.svg)](https://github.com/volee-org/volee/actions/workflows/ci.yml)
+[![Status: beta](https://img.shields.io/badge/status-beta-yellow)](#beta)
 
 </div>
 
@@ -31,6 +32,13 @@ not know what it changed.
 volee puts your agents on one screen, and can hand out the work to them. It gathers what waits for
 your answer, finished work included, and checks before it merges their work or removes a copy. Open
 any agent and talk to it when you like.
+
+<a id="beta"></a>
+**volee is in beta.** It is used for real every day, but nothing is final.
+
+- Screens, keys, settings and commands may change from one version to the next. There are defects, and each version says its known limits in the [CHANGELOG](CHANGELOG.md).
+- Keep your work in git, read before you merge, read the CHANGELOG before an update, and [say what breaks](https://github.com/volee-org/volee/issues).
+- The safety promises do not change: they are what [SECURITY.md](SECURITY.md) and the [docs](https://volee-org.github.io/volee/) say, no more.
 
 ## Try it
 

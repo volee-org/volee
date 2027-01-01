@@ -1,6 +1,6 @@
 // The words of the home page. The sections are in texts/home.<lang>.md, written as a page to
 // read; the few words of the frame are in texts/words.<lang>.json. Each piece gets a name:
-//   h1, sub, free, today       the opening
+//   h1, sub, free, today, beta the opening
 //   demo.h, demo               a section: its title, and its text before the first ###
 //   demo.1.h, demo.1           the first ### of the section, and its text
 //   guard.b2, guard.b2.1       the second block of a section, the first line of that list
@@ -72,7 +72,7 @@ function read(lang) {
   const { inline, blocks } = reader(lang), T = { ...WORDS[lang] }, [opening, ...sections] = HOME[lang].replace(/^<!--[\s\S]*?-->\s*/, '').split(/^## /m);
   if (sections.length !== SECTIONS.length) throw new Error(`home.${lang}.md has ${sections.length} sections, the page shows ${SECTIONS.length}`);
   T.h1 = inline(/^# (.*)$/m.exec(opening)[1]);
-  [T.sub, T.free, T.today] = opening.replace(/^# .*$/m, '').trim().split(/\n\n+/).map((p) => inline(p.replace(/\n/g, ' ')));
+  [T.sub, T.free, T.today, T.beta] = opening.replace(/^# .*$/m, '').trim().split(/\n\n+/).map((p) => inline(p.replace(/\n/g, ' ')));
   T.free = T.free.replace(/<\/?em>/g, '');
   sections.forEach((section, n) => {
     const key = SECTIONS[n], [title, ...rest] = section.split('\n'), [own, ...parts] = rest.join('\n').split(/^### /m), all = blocks(own);

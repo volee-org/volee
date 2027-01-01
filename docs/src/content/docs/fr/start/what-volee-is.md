@@ -66,7 +66,7 @@ again. -->
 | Vous travaillez sur macOS ou Linux, dans un terminal | Vous êtes sur Windows |
 | Votre agent est Claude Code | Vous utilisez un autre agent : voir [Les agents](../reference/agents.md) |
 | Vous voulez lire avant de fusionner | Vous voulez des agents qui fusionnent sans vous : volee peut le faire pour les changements que vos règles jugent peu risqués, mais il n'est pas fait pour cela |
-| Un programme jeune, avant la 1.0, ne vous gêne pas | Il vous faut une version qui promet de ne pas changer |
+| Un programme jeune, [en bêta](#volee-est-en-bêta), ne vous gêne pas | Il vous faut une version qui promet de ne pas changer |
 
 Un autre outil vous conviendrait peut-être mieux : [Existe-t-il d'autres
 outils ?](questions.md#existe-t-il-dautres-outils-)
@@ -74,6 +74,18 @@ outils ?](questions.md#existe-t-il-dautres-outils-)
 Certains agents s'accordent eux-mêmes les autorisations, comme Claude Code dans son
 [mode](../reference/agents.md#les-modes-dautorisation) `auto`. Leurs demandes n'arrivent alors pas
 jusqu'à volee, mais vous y voyez toujours leurs questions et leurs travaux finis.
+
+## volee est en bêta
+
+volee sert pour de vrai tous les jours, mais rien n'est définitif.
+
+- **Ce que cela veut dire.** Les écrans, les touches, les réglages et les commandes peuvent changer d'une version à la
+  suivante. Il y a des défauts, et chaque version dit ses limites connues dans [Les nouveautés](../project/whats-new.md)
+  et dans le [CHANGELOG](https://github.com/volee-org/volee/blob/main/CHANGELOG.md).
+- **Ce qu'il faut faire.** Gardez votre travail dans git, lisez avant de fusionner, lisez le CHANGELOG avant une mise à
+  jour, et [dites ce qui casse](https://github.com/volee-org/volee/issues).
+- **Ce qui ne change pas.** Les promesses de sécurité : ce sont celles que dit [Est-ce sans danger ?](security.md), pas
+  plus.
 
 ## Ensuite
 

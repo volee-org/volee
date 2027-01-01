@@ -60,8 +60,8 @@ Whatever you choose, these wait for your yes, given for that act:
 - publishing: a tag, a release, a push to your main branch;
 - stopping an agent that works, changing what it may do, or answering in your place.
 
-volee is used for real every day, but nothing here is final: the names, the settings and the sizes may change from one
-version to the next. This list does not change because of it.
+volee is [in beta](../start/what-volee-is.md#volee-is-in-beta): the names, the settings and the sizes on this page may change
+from one version to the next. This list does not change because of it.
 
 ## The practices
 

@@ -33,18 +33,16 @@ among these trials. [How volee is tested](../project/how-volee-is-tested.md)
 
 ## Does it send my code somewhere?
 
-<!-- re-read with the next release: the automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. -->
-
 volee has no server and no account. But it runs `claude`, with your own Claude account. The
 start of each agent's task goes to Anthropic, to write the line that says what
-the agent is for. A finished change goes there too when you ask for an AI review, or each
-time if automatic review is on: you ticked it at the first start, or you skipped that step. Both
-can be switched off.
+the agent is for. A finished change goes there too when you ask for an AI review or for an
+explanation of it, or each time if you turned the automatic review on: on a new installation it is off
+until you choose it. All of it can be switched off.
 
 ## Does it use my tokens?
 
 Watching your agents: no. These use your Claude quota: that line about each agent (a short
-call to a small model), AI reviews, and the help of an AI at the first start if you accept
+call to a small model), AI reviews and the explanation of a change, and the help of an AI at the first start if you accept
 it. And whatever reaches a resting agent starts it again: a message, a report from an agent
 under it, the next action of a mission.
 

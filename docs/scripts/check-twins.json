@@ -2,7 +2,7 @@
   "guides/answer-an-agent": "193b96a55e03",
   "guides/birds": "eca7de664db0",
   "guides/give-work": "0f985a65216f",
-  "guides/good-practice": "e583708d09c2",
+  "guides/good-practice": "96ade54b8c5f",
   "guides/make-it-yours": "4f8180ef2b84",
   "guides/read-and-merge": "e5cd4b7c51d6",
   "guides/roles": "6e57960e9157",
@@ -13,7 +13,7 @@
   "guides/who-does-what": "1594c1522e05",
   "guides/work-with-a-lead": "4dfec0c73eba",
   "guides/your-way": "84de756d2759",
-  "home": "5c0f9a9ab3e0",
+  "home": "c2d6409bf329",
   "project/how-volee-is-tested": "a29b6220cb53",
   "project/how-we-measured": "a8c73cfd7ce8",
   "project/whats-new": "6c83b8e6d9d2",
@@ -33,8 +33,8 @@
   "start/first-start": "3928251492f7",
   "start/first-steps": "97265a8cc803",
   "start/how-it-works": "35462f30522f",
-  "start/installation": "46d7015c0a55",
-  "start/questions": "56e1a590c804",
+  "start/installation": "5fa38634f4e6",
+  "start/questions": "8801ee8d2882",
   "start/security": "6203fb6ff47e",
-  "start/what-volee-is": "e86adf065855"
+  "start/what-volee-is": "508495c90c1c"
 }

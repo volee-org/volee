@@ -13,6 +13,8 @@ curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/release
 suivez les [Premiers pas](first-steps.md) : vous y relierez aussi votre agent. Le reste de cette page
 ne sert qu'en cas de besoin.
 
+volee est en [bêta](what-volee-is.md#volee-est-en-bêta) : lisez le [CHANGELOG](https://github.com/volee-org/volee/blob/main/CHANGELOG.md) avant une mise à jour.
+
 ## Ce qu'il vous faut
 
 | Programme | Version | Pour vérifier |
@@ -112,11 +114,7 @@ peut pas marcher si une ligne dit `MISSING` (absent). Les autres manques ne l'en
 
 ## Relier votre agent
 
-<!-- remove with the next release: where to type volee the first time. The session of the AI starts in an empty
-folder of volee's own. -->
-
 **Vous n'avez rien à faire ici** : [la première fois que vous tapez `volee`](first-start.md), il le fait avec vous.
-Tapez-le dans un dossier vide : [les commandes à copier](first-steps.md#ouvrir-volee-pour-la-première-fois).
 
 Si vous avez sauté cette étape, ou dans un script, lancez :
 

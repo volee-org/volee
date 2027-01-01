@@ -66,13 +66,23 @@ again. -->
 | You work on macOS or Linux, in a terminal | You are on Windows |
 | Your agent is Claude Code | Your agent is another one: see [Agents](../reference/agents.md) |
 | You want to read before you merge | You want agents that merge without you: volee can, for changes your rules call low risk, but it is not made for that |
-| You accept a young program, before 1.0 | You need a version that promises not to change |
+| You accept a young program, [in beta](#volee-is-in-beta) | You need a version that promises not to change |
 
 Another tool may suit you better: [Are there other tools?](questions.md#are-there-other-tools)
 
 Does your agent grant permissions by itself, as Claude Code does in its `auto`
 [mode](../reference/agents.md#permission-modes)? Then no request reaches volee. Questions and
 finished work still do.
+
+## volee is in beta
+
+volee is used for real every day, but nothing is final.
+
+- **What it means.** Screens, keys, settings and commands may change from one version to the next. There are defects,
+  and each version says its known limits in [What's new](../project/whats-new.md) and in the [CHANGELOG](https://github.com/volee-org/volee/blob/main/CHANGELOG.md).
+- **What to do.** Keep your work in git, read before you merge, read the CHANGELOG before an update, and [say what
+  breaks](https://github.com/volee-org/volee/issues).
+- **What does not change.** The safety promises: they are what [Is it safe?](security.md) says, no more.
 
 ## Next
 

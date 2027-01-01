@@ -1,5 +1,5 @@
-<!-- The home page, in the order it is read. Written for 0.30.0; every claim is in
-     proofs.md, under the same title. The words in `code` are those of the screen.
+<!-- The home page, in the order it is read. Read again for 0.34.0: every claim is read in
+     the code, a decision or the CHANGELOG. The words in `code` are those of the screen.
      "Supported agent today" stands beside the install command, always in sight: nobody
      installs volee without knowing it. -->
 
@@ -12,6 +12,8 @@ you like.
 *Free and open source. macOS and Linux.*
 
 Supported agent today: Claude Code.
+
+volee is in beta: it is used for real every day, but nothing is final. [What that means](what-volee-is.md#volee-is-in-beta)
 
 Buttons: **Play the demo** · **Install**
 
@@ -145,10 +147,11 @@ do so only when you ask. [Is it safe?](security.md) says all of it.
 `,` opens the settings. You choose what calls you: which sounds, a notification, a
 reminder, quiet hours. What decides in your place, or uses your quota: the automatic
 review, and whether a lead may answer questions for you. How it looks: the theme, the
-animations. A change holds at once. `tab` goes to the selected agent: its model, its
-effort, its permission mode.
+animations. A change holds at once. `tab` goes to [good practice](guides/good-practice.md), and `S`
+opens the settings of the selected agent: its model, its effort, its permission mode.
 
-Prefer a file? `config.lua` always wins, and volee never edits it once it is there:
+Prefer a file? `config.lua` says the same things. What you choose in volee wins over its line, and
+volee never edits that file once it is there:
 
 ```lua
 -- ~/.config/volee/config.lua
@@ -215,14 +218,14 @@ Who merges, what happens with conflicts, how volee is tested: [more questions](q
 
 volee has no server and no account. But it runs `claude`, with your own Claude account. The
 start of each agent's task goes to Anthropic, to write the line that says what
-the agent is for. A finished change goes there too when you ask for an AI review, or each
-time if automatic review is on: you ticked it at the first start, or you skipped that step. Both
-can be switched off.
+the agent is for. A finished change goes there too when you ask for an AI review or for an
+explanation of it, or each time if you turned the automatic review on: on a new installation it is off
+until you choose it. All of it can be switched off.
 
 ### Does it use my tokens?
 
 Watching your agents: no. These use your Claude quota: that line about each agent (a short
-call to a small model), AI reviews, and the help of an AI at the first start if you accept
+call to a small model), AI reviews and the explanation of a change, and the help of an AI at the first start if you accept
 it. And whatever reaches a resting agent starts it again: a message, a report from an agent
 under it, the next action of a mission.
 

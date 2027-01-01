@@ -6,7 +6,7 @@ import { REPO } from '../../../site/pages.mjs';
 const { t, home } = Astro.props;
 ---
 <header class="top">
-  <a class="logo" href={home} aria-label="volee"><Logo /></a>
+  <a class="logo" href={home} aria-label={t('name')}><Logo /></a>
   <nav aria-label={t('nav')}>
     <a href="#demo" set:html={t('nav.how')} />
     <a href="#guard" set:html={t('nav.safe')} />

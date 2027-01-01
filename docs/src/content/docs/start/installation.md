@@ -12,6 +12,8 @@ curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/release
 **You will see** `Type volee to start`. Open a new terminal, then follow the [First
 steps](first-steps.md): they connect your agent too. The rest of this page is there if you need it.
 
+volee is in [beta](what-volee-is.md#volee-is-in-beta): read the [CHANGELOG](https://github.com/volee-org/volee/blob/main/CHANGELOG.md) before an update.
+
 ## What you need
 
 | Program | Version | To check |
@@ -110,11 +112,7 @@ Only a line that says `MISSING` stops volee from working.
 
 ## Connect your agent
 
-<!-- remove with the next release: where to type volee the first time. The session of the AI starts in an empty
-folder of volee's own. -->
-
-**There is nothing to do here**: [the first time you type `volee`](first-start.md), it does this with you. Type it in
-an empty folder: [the commands to copy](first-steps.md#open-volee-for-the-first-time).
+**There is nothing to do here**: [the first time you type `volee`](first-start.md), it does this with you.
 
 If you skipped it, or for a script, by hand:
 

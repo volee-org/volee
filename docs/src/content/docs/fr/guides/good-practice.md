@@ -55,32 +55,32 @@ Chaque réponse est une ligne du Journal, avec la façon de l'annuler.
 
 ## Ce que volee ne fait jamais seul
 
-Quel que soit votre choix, ces gestes attendent votre oui, donné pour ce geste-là :
+Quel que soit votre choix, ces gestes attendent votre accord, donné pour ce geste-là :
 
 - supprimer un travail dont rien ne prouve qu'il existe ailleurs ;
 - fusionner alors qu'un contrôle échoue, tourne encore ou ne peut pas être lu ;
 - publier : une étiquette, une version, un envoi sur votre branche principale ;
 - arrêter un agent qui travaille, changer ce qu'il a le droit de faire, ou répondre à votre place.
 
-volee sert pour de vrai tous les jours, mais rien ici n'est définitif : les noms, les réglages et les tailles peuvent
-changer d'une version à la suivante. Cette liste, elle, ne change pas pour autant.
+volee est [en bêta](../start/what-volee-is.md#volee-est-en-bêta) : les noms, les réglages et les tailles de cette page
+peuvent changer d'une version à la suivante. Cette liste, elle, ne change pas pour autant.
 
 ## Les pratiques
 
 Chacune a un nom. C'est celui que vous donnez à `--only`, et celui que montre la page *good practice*.
 
-### Un rapport qui ne demande rien
+### Un compte rendu qui ne demande rien
 
-**Le problème.** Quand un agent finit son tour, l'agent placé au-dessus de lui reçoit un rapport. Un message qui arrive à
+**Le problème.** Quand un agent finit son tour, l'agent placé au-dessus de lui reçoit un compte rendu. Un message qui arrive à
 un agent au repos ouvre un nouveau tour, et Claude Code renvoie alors toute la conversation de cet agent.
 
-**Ce que fait volee.** Un rapport qui ne demande rien à l'agent du dessus attend son prochain tour, et part avec lui. Un
-exemple : un worker *vous* pose une question, et l'agent du dessus n'a rien à y faire. Les rapports qui arrivent en moins
-de 5 minutes partent ensemble. Un rapport dont l'agent du dessus a besoin le réveille toujours tout de suite. Un rapport
+**Ce que fait volee.** Un compte rendu qui ne demande rien à l'agent du dessus attend son prochain tour, et part avec lui. Un
+exemple : un worker *vous* pose une question, et l'agent du dessus n'a rien à y faire. Les comptes rendus qui arrivent en moins
+de 5 minutes partent ensemble. Un compte rendu dont l'agent du dessus a besoin le réveille toujours tout de suite. Un compte rendu
 en attente est affiché, et `espace`, `a`, `h` l'envoie maintenant, comme `volee report now`.
 
-**Votre choix :** `quiet_reports`. *volee looks after it* : comme ci-dessus. *volee proposes* : chaque rapport part tout de
-suite, et un conseil dit ce que ce réveil a renvoyé. *never* : chaque rapport part tout de suite.
+**Votre choix :** `quiet_reports`. *volee looks after it* : comme ci-dessus. *volee proposes* : chaque compte rendu part tout de
+suite, et un conseil dit ce que ce réveil a renvoyé. *never* : chaque compte rendu part tout de suite.
 
 **La source.** [Manage costs](https://code.claude.com/docs/en/costs), dans la documentation de Claude Code.
 
@@ -142,7 +142,7 @@ ramène.
 volee ne remplace rien quand quelque chose pourrait se perdre, et dit pourquoi : quelque chose tourne encore avec le lead,
 une question attend, vous êtes en train de lui écrire, ou ses notes sont plus anciennes que votre dernier mot.
 
-- **Dans cette version, seulement sur votre oui :** `espace`, `a`, `f`, ou `volee fresh <lead>`. `volee fresh <lead>
+- **Dans cette version, seulement avec votre accord :** `espace`, `a`, `f`, ou `volee fresh <lead>`. `volee fresh <lead>
   --back` revient en arrière. Personne n'a encore prouvé qu'un lead neuf travaille aussi bien que celui qu'il remplace.
 - **Seulement un lead que volee a lancé en arrière-plan.** Pour un lead ouvert dans votre propre terminal, volee prépare
   le résumé, et sa ligne vous dit d'y taper `/clear`.
@@ -167,7 +167,7 @@ travaillent dans la mission. Deux agents qui n'ont rien en commun ne reçoivent 
 l'état de la mission dans ses consignes. Personne n'est arrêté, et chaque agent apprend une fois, à sa prochaine étape, à
 qui il rend compte.
 
-- **Dans cette version, seulement sur votre oui :** `y` sur le conseil, ou `volee mission coordinate <mission>`. Lancé
+- **Dans cette version, seulement avec votre accord :** `y` sur le conseil, ou `volee mission coordinate <mission>`. Lancé
   tout seul, le coordinateur n'a pas encore été vu démarrer entièrement deux fois de suite.
 - **Le retour en arrière :** `volee mission coordinate <mission> --back`. Le coordinateur est prévenu, et c'est à vous de
   fermer sa session.
@@ -179,7 +179,7 @@ qui il rend compte.
 
 ### Le travail qui reste
 
-**Le problème.** Une mission se termine alors qu'un de ses agents garde des commits qui n'ont pas été livrés, et leur
+**Le problème.** Une mission finit alors qu'un de ses agents garde des commits qui n'ont pas été livrés, et leur
 place est dans une autre mission ouverte du même projet.
 
 **Ce que fait volee.** Dans cette version, seulement ce que vous demandez : `volee mission handover <agent>` fait de
@@ -210,7 +210,7 @@ action : volee ne lance et n'arrête personne.
 
 ### Une mission finie
 
-**Le problème.** Une mission terminée reste dans toutes les listes tant que vous ne l'avez pas
+**Le problème.** Une mission finie reste dans toutes les listes tant que vous ne l'avez pas
 [close](tidy-up.md#clore-une-mission).
 
 **Ce que fait volee.** Il dit qu'une mission est finie quand chaque action est faite, que personne n'y travaille, n'y
@@ -281,7 +281,7 @@ toutes liées.
   positions, un modèle pour chaque genre de tâche, le nombre d'agents à la fois, le coordinateur d'une mission qui
   grandit, la mission finie, le travail qui reste, l'agent qui se dit bloqué, et le même fichier, vu à travers git.
 - **Ce qui ne vaut pas :** tout ce que volee mesure à travers Claude Code. La taille d'une conversation, l'état de son
-  cache, un arrêt par le quota, une attente supposée, un test en cours. Donc pas de lead neuf, ni de rapport qui attend un
+  cache, un arrêt par le quota, une attente supposée, un test en cours. Donc pas de lead neuf, ni de compte rendu qui attend un
   moment moins coûteux.
 
 Un programme qui ne donne aucune mesure à volee ne reçoit aucun conseil. volee ne devine pas une taille d'après un nombre

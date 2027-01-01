@@ -1,5 +1,5 @@
-<!-- La page d'accueil en français, dans le même ordre que home.en.md. Preuves dans
-     proofs.md. Les mots de l'interface restent en anglais, tels qu'à l'écran. -->
+<!-- La page d'accueil en français, dans le même ordre que home.en.md. Chaque affirmation
+     se lit dans le code, une décision ou le CHANGELOG. Les mots de l'interface restent en anglais, tels qu'à l'écran. -->
 
 # volee, la tour de contrôle de vos agents de code
 
@@ -10,6 +10,8 @@ Parlez à chacun quand vous voulez.
 *Libre et gratuit. macOS et Linux. L'interface est en anglais.*
 
 Agent pris en charge aujourd'hui : Claude Code.
+
+volee est en bêta : il sert pour de vrai tous les jours, mais rien n'est définitif. [Ce que cela veut dire](what-volee-is.md#volee-est-en-bêta)
 
 Boutons : **Jouer la démo** · **Installer**
 
@@ -72,7 +74,7 @@ se désactive.
 
 | Sans volee | Avec volee |
 | --- | --- |
-| Chaque rapport réveille l'agent du dessus, qui renvoie toute sa conversation | Là où vous l'avez choisi, un rapport qui ne demande rien attend le prochain tour de l'agent du dessus |
+| Chaque compte rendu réveille l'agent du dessus, qui renvoie toute sa conversation | Là où vous l'avez choisi, un compte rendu qui ne demande rien attend le prochain tour de l'agent du dessus |
 | Le plus gros modèle pour toutes les tâches, ou un modèle changé en cours de route | Un modèle et un effort proposés quand vous lancez un agent, d'après les mots de sa tâche. Le vôtre l'emporte toujours |
 | Deux agents modifient le même fichier, et vous l'apprenez à la fusion | Chaque agent a sa propre copie. volee le dit quand vous en lancez un, et prévient les deux workers d'une mission |
 | Un agent essaie une troisième voie, puis une quatrième, sans rien dire | Il dit qu'il est bloqué après deux essais, et volee propose de confier l'action à un agent neuf |
@@ -149,11 +151,12 @@ demandez. [Est-ce sans danger ?](security.md) dit tout.
 `,` ouvre les réglages. Vous choisissez ce qui vous appelle : quels sons, une notification, un
 rappel, des heures de silence. Ce qui décide à votre place ou utilise votre quota : la
 relecture automatique, et si un lead peut répondre aux questions pour vous. Et l'apparence :
-le thème, les animations. Un changement s'applique tout de suite. `tab` passe à l'agent
-sélectionné : son modèle, son niveau d'effort, son mode d'autorisation.
+le thème, les animations. Un changement s'applique tout de suite. `tab` passe aux [bonnes
+pratiques](guides/good-practice.md), et `S` ouvre les réglages de l'agent sélectionné : son modèle, son niveau d'effort,
+son mode d'autorisation.
 
-Vous préférez un fichier ? `config.lua` l'emporte toujours, et volee n'y touche plus une fois
-qu'il existe :
+Vous préférez un fichier ? `config.lua` dit les mêmes choses. Ce que vous choisissez dans volee l'emporte
+sur sa ligne, et volee ne touche plus à ce fichier une fois qu'il existe :
 
 ```lua
 -- ~/.config/volee/config.lua
@@ -220,14 +223,14 @@ Qui fusionne, que devient un conflit, comment volee est testé : [d'autres quest
 
 volee n'a ni serveur ni compte. Mais il lance `claude`, avec votre propre compte Claude. Le
 début de la tâche de chaque agent part chez Anthropic, pour écrire la ligne qui dit à quoi sert
-l'agent. Un changement fini y part aussi quand vous demandez une relecture par IA, ou à chaque
-fois si la relecture automatique est activée : vous l'avez cochée au premier démarrage, ou vous
-avez sauté cette étape. Les deux se coupent.
+l'agent. Un changement fini y part aussi quand vous en demandez une relecture par IA ou une
+explication, ou à chaque fois si vous avez activé la relecture automatique : sur une installation neuve,
+elle est coupée tant que vous ne l'avez pas choisie. Tout cela se coupe.
 
 ### Est-ce que ça coûte des tokens ?
 
 Suivre vos agents : non. Ce qui utilise votre quota Claude : cette ligne sur chaque agent (un
-appel court à un petit modèle), les relectures par IA, et l'aide d'une IA au premier démarrage
+appel court à un petit modèle), les relectures par IA et l'explication d'un changement, et l'aide d'une IA au premier démarrage
 si vous l'acceptez. De plus, tout ce qui parvient à un agent au repos le fait repartir : un
 message, le compte rendu d'un agent sous ses ordres, l'action suivante d'une mission.
 

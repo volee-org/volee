@@ -33,18 +33,16 @@ partie de ces essais. [Comment volee est testé](../project/how-volee-is-tested.
 
 ## Est-ce que ça envoie mon code quelque part ?
 
-<!-- re-read with the next release: the automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. -->
-
 volee n'a ni serveur ni compte. Mais il lance `claude`, avec votre propre compte Claude. Le
 début de la tâche de chaque agent part chez Anthropic, pour écrire la ligne qui dit à quoi sert
-l'agent. Un changement fini y part aussi quand vous demandez une relecture par IA, ou à chaque
-fois si la relecture automatique est activée : vous l'avez cochée au premier démarrage, ou vous
-avez sauté cette étape. Les deux se coupent.
+l'agent. Un changement fini y part aussi quand vous en demandez une relecture par IA ou une
+explication, ou à chaque fois si vous avez activé la relecture automatique : sur une installation neuve,
+elle est coupée tant que vous ne l'avez pas choisie. Tout cela se coupe.
 
 ## Est-ce que ça coûte des tokens ?
 
 Suivre vos agents : non. Ce qui utilise votre quota Claude : cette ligne sur chaque agent (un
-appel court à un petit modèle), les relectures par IA, et l'aide d'une IA au premier démarrage
+appel court à un petit modèle), les relectures par IA et l'explication d'un changement, et l'aide d'une IA au premier démarrage
 si vous l'acceptez. De plus, tout ce qui parvient à un agent au repos le fait repartir : un
 message, le compte rendu d'un agent sous ses ordres, l'action suivante d'une mission.
 

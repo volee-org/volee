@@ -61,10 +61,10 @@ Chaque taille dont se sert volee est donc une valeur par défaut, et peut change
   (6 missions, de 32 à 89 %). Avec deux ou trois workers, environ un quart (8 missions, de 13 à 52 %). Un réveil coûtait
   autant chez un coordinateur que chez un lead : un coordinateur ne se rembourse donc pas en jetons. Ce qu'il apporte par
   ailleurs n'est dans aucun chiffre.
-- **Les messages entre agents sont la plus grosse part.** Les rapports et les réponses sont la façon dont volee fait
+- **Les messages entre agents sont la plus grosse part.** Les comptes rendus et les réponses sont la façon dont volee fait
   travailler les agents ensemble, et ils font 45 % du prix. Dans 29 % des réveils, l'agent a dit quelques mots et n'a rien
   fait.
-- **Retenir les rapports rapporte peut-être peu.** Entre 1,3 % et 12 % du total. Les chiffres ne peuvent pas dire où, dans
+- **Retenir les comptes rendus rapporte peut-être peu.** Entre 1,3 % et 12 % du total. Les chiffres ne peuvent pas dire où, dans
   cet intervalle, parce qu'ils ne disent pas quels messages auraient pu attendre.
 - **Claude Code en fait déjà une bonne part.** Sa propre compaction tient une conversation entre 160 000 et 367 000 jetons
   environ : 50 requêtes coûtent donc autant à la fin d'une session qu'au début. Et un repos de 5 à 60 minutes n'a rien
@@ -86,14 +86,14 @@ Chaque taille dont se sert volee est donc une valeur par défaut, et peut change
 
 ## Ce qui n'est pas mesuré
 
-- **La qualité.** Rien ne dit si une conversation neuve travaille aussi bien que celle qu'elle remplace, si un rapport
+- **La qualité.** Rien ne dit si une conversation neuve travaille aussi bien que celle qu'elle remplace, si un compte rendu
   retenu a fait attendre quelqu'un, ni si un coordinateur a rendu le travail meilleur. Aucune taille n'a été vérifiée en
   faisant la chose.
 - **Quelqu'un d'autre.** Une personne, un projet, une façon de travailler, presque toujours le même modèle.
 - **Un autre compte.** Là où le cache vit cinq minutes au lieu d'une heure, chaque « 55 minutes » devient 4.
 - **Un quota.** Aucune conversation n'en porte un, et la façon dont un quota pèse chaque sorte de jeton n'est pas
   publiée.
-- **Ce qu'était un message.** Un rapport, une question et une réponse se ressemblent dans les chiffres.
+- **Ce qu'était un message.** Un compte rendu, une question et une réponse se ressemblent dans les chiffres.
 - **Le lead.** Il n'y en avait qu'un. Tout chiffre sur un lead vient d'une seule session.
 - **Les grandes missions.** Une seule mission avait cinq workers, aucune n'en avait plus.
 - **Ce que Claude Code dépense hors d'une conversation.** Ses propres totaux dépassent de 3 à 4 % les requêtes qu'il

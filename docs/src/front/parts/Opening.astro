@@ -10,6 +10,7 @@ const { t } = Astro.props;
     <p class="today" set:html={t('today')} />
     <div class="doors"><a class="play" id="play" href="#demo" set:html={t('play')} /><a href="#install" set:html={t('toinstall')} /></div>
     <p class="free" set:html={t('free')} />
+    <p class="beta" set:html={t('beta')} />
   </div>
   <div class="oak">
     <canvas id="oak" role="img" aria-label={t('oakalt')}></canvas>
