@@ -214,8 +214,14 @@ fn name(ask: Ask, tip: &str) -> String {
 /// The arguments of a session, the same for the three requests but its
 /// name. The request is not among them: it holds a diff, which may be larger
 /// than one argument may be, and is given on the standard input.
-pub(crate) fn args(model: &str, name: &str) -> Vec<String> {
-    [
+///
+/// Only the person's own settings are loaded (`--setting-sources user`): a
+/// settings file inside the worktree is written by the agent whose work is
+/// read. That also keeps the project's instruction files from being loaded,
+/// so volee gives them itself, as `instructions`
+/// ([`super::gitread::instructions`]).
+pub(crate) fn args(model: &str, name: &str, instructions: &str) -> Vec<String> {
+    let mut args: Vec<String> = [
         "-p",
         "--permission-mode",
         "default",
@@ -224,6 +230,8 @@ pub(crate) fn args(model: &str, name: &str) -> Vec<String> {
         "--disallowedTools",
         "mcp__*",
         "--strict-mcp-config",
+        "--setting-sources",
+        "user",
         "--max-budget-usd",
         MOST_USD,
         "--model",
@@ -236,12 +244,16 @@ pub(crate) fn args(model: &str, name: &str) -> Vec<String> {
         "json",
     ]
     .map(str::to_owned)
-    .to_vec()
+    .to_vec();
+    if !instructions.trim().is_empty() {
+        args.extend(["--append-system-prompt".to_owned(), instructions.to_owned()]);
+    }
+    args
 }
 
 /// The arguments of the session that answers `ask` for `subject`.
-pub(crate) fn args_of(subject: &Subject<'_>, ask: Ask) -> Vec<String> {
-    args(subject.model, &name(ask, subject.tip))
+pub(crate) fn args_of(subject: &Subject<'_>, ask: Ask, instructions: &str) -> Vec<String> {
+    args(subject.model, &name(ask, subject.tip), instructions)
 }
 
 /// Reads `claude -p --output-format json`: the text and what it cost.
@@ -448,7 +460,7 @@ mod tests {
             (Ask::Explain, "volee-review-20d872b4-explain"),
             (Ask::Review, "volee-review-20d872b4-review"),
         ] {
-            let args = args_of(&subject("French"), ask);
+            let args = args_of(&subject("French"), ask, "");
             assert_eq!(
                 args,
                 [
@@ -460,6 +472,8 @@ mod tests {
                     "--disallowedTools",
                     "mcp__*",
                     "--strict-mcp-config",
+                    "--setting-sources",
+                    "user",
                     "--max-budget-usd",
                     "1.00",
                     "--model",
@@ -473,6 +487,12 @@ mod tests {
                 ]
             );
             assert!(crate::review::is_review_session(Some(name)));
+            let with = args_of(&subject("French"), ask, "Never join SQL.");
+            assert_eq!(with[..args.len()], args[..]);
+            assert_eq!(
+                with[args.len()..],
+                ["--append-system-prompt", "Never join SQL."]
+            );
             assert!(!args.iter().any(|arg| arg == "--allowedTools"));
             // No shell, so no command of git and no program a repository's
             // configuration names; no edit; no network; no way around.

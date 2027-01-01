@@ -330,6 +330,12 @@ mod tests {
             ("no such line\n## Explanations\n", None)
         );
         assert_eq!(cut("x\n**## Explanation**\ny").1, Some("y"));
+        // A finding may quote the line: the cut is at the last one.
+        let quoted =
+            "docs/a.md:3 - nit - the title\n## Explanation\nis twice\n\n## Explanation\n{}";
+        let (findings, explanation) = cut(quoted);
+        assert!(findings.ends_with("is twice\n\n") && findings.contains("## Explanation\nis"));
+        assert_eq!(explanation, Some("{}"));
     }
 
     #[test]

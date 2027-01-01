@@ -73,6 +73,8 @@ pub(crate) struct ReviewRequest {
     pub(crate) commits: String,
     /// The diff of the change, or the part of it one request can hold.
     pub(crate) diff: String,
+    /// The project's own instructions, as volee gives them.
+    pub(crate) instructions: String,
     /// The model name.
     pub(crate) model: String,
     /// The session name, which carries [`SESSION_PREFIX`].
@@ -124,7 +126,7 @@ impl ClaudeReviewer {
     /// The arguments of one run: three tools that read, no shell, no MCP
     /// server, no hook, a ceiling on its cost.
     pub(crate) fn args(request: &ReviewRequest) -> Vec<String> {
-        session::args(&request.model, &request.session_name)
+        session::args(&request.model, &request.session_name, &request.instructions)
     }
 
     /// What one run reads on its standard input.
@@ -637,6 +639,22 @@ fn read_line(whole: &str, given: &str, left: &[session::Left]) -> String {
             left.len()
         )
     }
+}
+
+/// Which instructions of the project the reviewers were given.
+fn rules_line(rules: &gitread::Instructions) -> String {
+    let mut line = if rules.given.is_empty() {
+        "The project has no CLAUDE.md nor AGENTS.md on its base branch: none was given.".to_owned()
+    } else {
+        format!(
+            "The project's instructions given, as they are on the base branch: {}.",
+            rules.given.join(", ")
+        )
+    };
+    if !rules.left.is_empty() {
+        line = format!("{line} Left out: {}.", rules.left.join(", "));
+    }
+    line
 }
 
 /// A file whose diff the request could not hold, said where findings are.
@@ -1157,7 +1175,8 @@ impl Reviews {
         // is said: nothing is cut in silence.
         let most = usize::try_from(volee_proto::explain::MOST_DIFF_BYTES).unwrap_or(usize::MAX);
         let (diff, left) = session::fit(&whole, most);
-        let mut raw = vec![read_line(&whole, &diff, &left)];
+        let rules = gitread::instructions(&target.cwd, &target.base);
+        let mut raw = vec![read_line(&whole, &diff, &left), rules_line(&rules)];
         let mut cost: Option<f64> = None;
         let mut groups = vec![left.iter().map(left_out).collect()];
         for level in LEVELS.iter().take(plan.reviewers.clamp(1, 2) as usize) {
@@ -1168,6 +1187,7 @@ impl Reviews {
                 level,
                 commits: commits.clone(),
                 diff: diff.clone(),
+                instructions: rules.text.clone(),
                 model: plan.model.clone(),
                 session_name: format!("{SESSION_PREFIX}-{}-{level}", &tip[..tip.len().min(8)]),
             };
@@ -1501,6 +1521,7 @@ mod tests {
             level: "medium",
             commits: "abc fix".into(),
             diff: "+x".into(),
+            instructions: "Never join SQL.".into(),
             model: "haiku".into(),
             session_name: "volee-review-abc-medium".into(),
         };
@@ -1512,6 +1533,11 @@ mod tests {
                 .any(|w| w == ["--disallowedTools", "mcp__*"])
         );
         assert!(args.iter().any(|a| a == "--strict-mcp-config"));
+        assert!(args.windows(2).any(|w| w == ["--setting-sources", "user"]));
+        assert!(
+            args.windows(2)
+                .any(|w| w == ["--append-system-prompt", "Never join SQL."])
+        );
         assert!(args.iter().any(|a| a == "--max-budget-usd"));
         assert!(args.iter().any(|a| a.contains("disableAllHooks")));
         for never in ["Bash", "plan", "/code-review", "--fix", "Edit"] {

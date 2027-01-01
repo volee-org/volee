@@ -120,6 +120,20 @@ impl Said {
         .to_owned()
     }
 
+    /// The name of a language inside a sentence: its own name in the language
+    /// of these sentences when volee knows it ("français", never `fr-FR`),
+    /// else what was typed.
+    fn name_of(&self, named: &str) -> String {
+        match (self.tongue, Tongue::of(named)) {
+            (Tongue::English, Some(Tongue::English)) => "English",
+            (Tongue::English, Some(Tongue::French)) => "French",
+            (Tongue::French, Some(Tongue::English)) => "anglais",
+            (Tongue::French, Some(Tongue::French)) => "français",
+            (_, None) => named.trim(),
+        }
+        .to_owned()
+    }
+
     fn number(&self, number: u64) -> String {
         figure(self.tongue, number)
     }
@@ -181,7 +195,7 @@ impl Said {
     pub fn of_commit(&self, tip: &str) -> String {
         match self.tongue {
             Tongue::English => format!("of {tip}"),
-            Tongue::French => format!("de {tip}"),
+            Tongue::French => format!("du commit {tip}"),
         }
     }
 
@@ -190,7 +204,7 @@ impl Said {
     pub fn not_current(&self, tip: &str) -> String {
         match self.tongue {
             Tongue::English => format!("of {tip}, not of the last commit"),
-            Tongue::French => format!("de {tip}, pas du dernier commit"),
+            Tongue::French => format!("du commit {tip}, pas du dernier"),
         }
     }
 
@@ -234,7 +248,7 @@ impl Said {
     pub fn answered_by(&self, model: &str) -> String {
         match self.tongue {
             Tongue::English => format!("answered by {model}"),
-            Tongue::French => format!("répondu par {model}"),
+            Tongue::French => format!("réponse de {model}"),
         }
     }
 
@@ -243,7 +257,10 @@ impl Said {
     pub fn equivalent(&self, usd: f64) -> String {
         match self.tongue {
             Tongue::English => format!("an equivalent of {usd:.3} USD, not a bill"),
-            Tongue::French => format!("l'équivalent de {usd:.3} USD, pas une facture"),
+            Tongue::French => format!(
+                "l'équivalent de {} USD, pas une facture",
+                format!("{usd:.3}").replace('.', ",")
+            ),
         }
     }
 
@@ -252,7 +269,7 @@ impl Said {
     pub fn cost_nothing(&self) -> String {
         self.pick(
             "already written for this commit: nothing was spent",
-            "déjà écrite pour ce commit : rien n'a été dépensé",
+            "déjà écrite pour ce commit\u{a0}: rien n'a été dépensé",
         )
     }
 
@@ -261,12 +278,13 @@ impl Said {
     /// "in French: the language chosen in volee", or the guess.
     #[must_use]
     pub fn language(&self, asked: &str, chosen: bool) -> String {
+        let asked = self.name_of(asked);
         match (self.tongue, chosen) {
             (Tongue::English, true) => format!("in {asked}: the language chosen in volee"),
             (Tongue::English, false) => format!("in {asked}: a guess, not yet chosen in volee"),
-            (Tongue::French, true) => format!("en {asked} : la langue choisie dans volee"),
+            (Tongue::French, true) => format!("en {asked}\u{a0}: la langue choisie dans volee"),
             (Tongue::French, false) => {
-                format!("en {asked} : supposée, pas encore choisie dans volee")
+                format!("en {asked}\u{a0}: langue supposée, pas encore choisie dans volee")
             }
         }
     }
@@ -274,6 +292,7 @@ impl Said {
     /// "asked in German, came back in French".
     #[must_use]
     pub fn came_back(&self, asked: &str, back: &str) -> String {
+        let (asked, back) = (self.name_of(asked), self.name_of(back));
         match self.tongue {
             Tongue::English => format!("asked in {asked}, came back in {back}"),
             Tongue::French => format!("demandée en {asked}, revenue en {back}"),
@@ -291,7 +310,7 @@ impl Said {
     pub fn plain_text(&self) -> String {
         self.pick(
             "the session did not answer in the form asked: its text, as it wrote it",
-            "la session n'a pas répondu dans la forme demandée : son texte, tel quel",
+            "la session n'a pas répondu dans la forme demandée\u{a0}: son texte, tel quel",
         )
     }
 
@@ -312,8 +331,10 @@ impl Said {
         match (self.tongue, dropped) {
             (Tongue::English, 1) => "1 place left out: not in the code at this commit".to_owned(),
             (Tongue::English, n) => format!("{n} places left out: not in the code at this commit"),
-            (Tongue::French, 1) => "1 endroit écarté : absent du code à ce commit".to_owned(),
-            (Tongue::French, n) => format!("{n} endroits écartés : absents du code à ce commit"),
+            (Tongue::French, 1) => "1 endroit écarté\u{a0}: absent du code à ce commit".to_owned(),
+            (Tongue::French, n) => {
+                format!("{n} endroits écartés\u{a0}: absents du code à ce commit")
+            }
         }
     }
 
@@ -380,8 +401,8 @@ impl Said {
         match (self.tongue, others) {
             (Tongue::English, 1) => "the AI names 1 more, not drawn:".to_owned(),
             (Tongue::English, n) => format!("the AI names {n} more, not drawn:"),
-            (Tongue::French, 1) => "l'IA en cite 1 autre, non dessiné :".to_owned(),
-            (Tongue::French, n) => format!("l'IA en cite {n} autres, non dessinés :"),
+            (Tongue::French, 1) => "l'IA en cite 1 autre, non dessiné\u{a0}:".to_owned(),
+            (Tongue::French, n) => format!("l'IA en cite {n} autres, non dessinés\u{a0}:"),
         }
     }
 
@@ -415,7 +436,7 @@ impl Said {
             ),
             Tongue::French => format!(
                 "volee a ouvert chaque fichier à {tip} et cherché le nom sur cette ligne. Un \
-                 dessin dont tous les liens existent peut encore oublier celui qui compte : \
+                 dessin dont tous les liens existent peut encore oublier celui qui compte\u{a0}: \
                  c'est un avis, et il ne bloque rien."
             ),
         }
@@ -426,8 +447,7 @@ impl Said {
     pub fn flow_not_asked(&self) -> String {
         self.pick(
             "not asked: it is drawn with the explanation, when the change has a path worth one",
-            "pas demandé : il est dessiné avec l'explication, quand le changement a un parcours \
-             qui le vaut",
+            "pas demandé\u{a0}: il est dessiné avec l'explication, quand un parcours aide à comprendre",
         )
     }
 
@@ -438,7 +458,7 @@ impl Said {
     pub fn none_yet(&self) -> String {
         self.pick(
             "No explanation of this change yet.",
-            "Pas encore d'explication de ce changement.",
+            "Pas encore d'explication pour ce changement.",
         )
     }
 
@@ -458,14 +478,14 @@ impl Said {
         let (english, french) = match value {
             "several_parts" => (
                 "ahead of time when several parts are touched",
-                "sans attendre quand plusieurs parties sont touchées",
+                "préparée d'avance quand plusieurs parties sont touchées",
             ),
-            "always" => ("always ahead of time", "toujours sans attendre"),
+            "always" => ("always ahead of time", "toujours préparée d'avance"),
             _ => ("only on a key", "seulement sur une touche"),
         };
         match self.tongue {
             Tongue::English => format!("Your setting: {english}"),
-            Tongue::French => format!("Votre réglage : {french}"),
+            Tongue::French => format!("Votre réglage\u{a0}: {french}"),
         }
     }
 
@@ -483,7 +503,7 @@ impl Said {
     pub fn price_first(&self) -> String {
         self.pick(
             "the price is said before, nothing leaves before ↵",
-            "le prix est dit avant, rien ne part avant ↵",
+            "le coût est affiché avant, rien ne part avant ↵",
         )
     }
 
@@ -539,18 +559,19 @@ impl Said {
     #[must_use]
     pub fn estimate_from(&self, sessions: u64) -> String {
         match (self.tongue, sessions) {
-            (Tongue::English, 0) => "the figures of volee's trial, until this machine has its own",
+            (Tongue::English, 0) => {
+                "the figures of volee's trial, until this machine has its own".to_owned()
+            }
             (Tongue::French, 0) => {
-                "les chiffres de l'essai de volee, en attendant ceux de cette machine"
+                "les chiffres de l'essai de volee, en attendant ceux de cette machine".to_owned()
             }
-            (Tongue::English, n) => {
-                return format!("the median of {n} session(s) of this machine");
-            }
+            (Tongue::English, 1) => "from the last session of this machine".to_owned(),
+            (Tongue::French, 1) => "d'après la dernière session de cette machine".to_owned(),
+            (Tongue::English, n) => format!("from the last {n} sessions of this machine"),
             (Tongue::French, n) => {
-                return format!("la médiane de {n} session(s) de cette machine");
+                format!("d'après les {n} dernières sessions de cette machine")
             }
         }
-        .to_owned()
     }
 
     /// The time first, then the tokens, and money as an equivalent.
@@ -559,7 +580,7 @@ impl Said {
         self.pick(
             "The time first, then the tokens, which count in your quota: a few cents at most as \
              an equivalent.",
-            "Le temps en premier, puis les jetons, qui comptent dans votre quota : quelques \
+            "Le temps en premier, puis les jetons, qui comptent dans votre quota\u{a0}: quelques \
              centimes au plus en équivalent.",
         )
     }
@@ -574,8 +595,8 @@ impl Said {
                  nothing."
             ),
             Tongue::French => format!(
-                "Une session en lecture seule : elle lit le changement à {tip} et n'écrit rien \
-                 dans le dépôt. Ce qu'elle écrit est gardé pour ce commit : le rouvrir ne coûte \
+                "Une session en lecture seule\u{a0}: elle lit le changement à {tip} et n'écrit rien \
+                 dans le dépôt. Ce qu'elle écrit est gardé pour ce commit\u{a0}: le rouvrir ne coûte \
                  rien."
             ),
         }
@@ -584,6 +605,7 @@ impl Said {
     /// "It will be written in French".
     #[must_use]
     pub fn will_be_in(&self, asked: &str) -> String {
+        let asked = self.name_of(asked);
         match self.tongue {
             Tongue::English => format!("It will be written in {asked}"),
             Tongue::French => format!("Elle sera écrite en {asked}"),
@@ -597,7 +619,7 @@ impl Said {
     pub fn writing(&self, seconds: u64) -> String {
         match self.tongue {
             Tongue::English => format!("Being written for {}\u{a0}s", self.number(seconds)),
-            Tongue::French => format!("S'écrit depuis {}\u{a0}s", self.number(seconds)),
+            Tongue::French => format!("En cours d'écriture depuis {}\u{a0}s", self.number(seconds)),
         }
     }
 
@@ -607,7 +629,7 @@ impl Said {
     pub fn failed(&self, why: &str) -> String {
         match self.tongue {
             Tongue::English => format!("It failed: {why}"),
-            Tongue::French => format!("Elle a échoué : {why}"),
+            Tongue::French => format!("Elle a échoué\u{a0}: {why}"),
         }
     }
 
@@ -621,7 +643,7 @@ impl Said {
                  asks nothing above {most} KB. The parts touched stay."
             ),
             Tongue::French => format!(
-                "Ce changement est trop grand pour être expliqué : un diff de {kilobytes} Ko, et \
+                "Ce changement est trop grand pour être expliqué\u{a0}: un diff de {kilobytes} Ko, et \
                  volee ne demande rien au-dessus de {most} Ko. Les parties touchées restent."
             ),
         }
@@ -632,7 +654,7 @@ impl Said {
     pub fn stopped(&self) -> String {
         self.pick(
             "It was stopped: nothing is kept of it.",
-            "Elle a été arrêtée : rien n'en est gardé.",
+            "Elle a été arrêtée\u{a0}: rien n'en est gardé.",
         )
     }
 
@@ -656,7 +678,7 @@ impl Said {
             "choose" => "choisir",
             "stop the writing" => "arrêter l'écriture",
             "back to the diff" => "retour au diff",
-            "changes when it is written" => "change quand elle est écrite",
+            "changes when it is written" => "pour choisir quand elle est écrite",
             "to change it" => "pour la changer",
             other => other,
         };
@@ -749,7 +771,7 @@ mod tests {
         );
         assert_eq!(
             french.other_paths(2),
-            "l'IA en cite 2 autres, non dessinés :"
+            "l'IA en cite 2 autres, non dessinés\u{a0}:"
         );
         assert_eq!(french.not_found_dotted(1), "1 introuvable, en pointillé");
         assert_eq!(
@@ -757,14 +779,40 @@ mod tests {
             "environ 35\u{a0}s · environ 180\u{a0}000 jetons lus, 7\u{a0}000 écrits"
         );
         assert_eq!(
-            french.came_back("allemand", "français"),
+            french.came_back("allemand", "fr"),
             "demandée en allemand, revenue en français"
         );
         assert_eq!(
             french.setting("on_a_key"),
-            "Votre réglage : seulement sur une touche"
+            "Votre réglage\u{a0}: seulement sur une touche"
         );
         assert_eq!(french.hint("ask again"), "redemander");
+        assert_eq!(
+            french.equivalent(0.019),
+            "l'équivalent de 0,019 USD, pas une facture"
+        );
+        assert_eq!(
+            english.equivalent(0.019),
+            "an equivalent of 0.019 USD, not a bill"
+        );
+        for typed in ["fr-FR", "Français", "french", "FR"] {
+            assert_eq!(
+                french.language(typed, true),
+                "en français\u{a0}: la langue choisie dans volee"
+            );
+            assert_eq!(english.will_be_in(typed), "It will be written in French");
+        }
+        assert_eq!(french.will_be_in("Deutsch"), "Elle sera écrite en Deutsch");
+        assert_eq!(french.of_commit("4f1c2ab"), "du commit 4f1c2ab");
+        assert_eq!(
+            french.estimate_from(1),
+            "d'après la dernière session de cette machine"
+        );
+        assert_eq!(
+            english.estimate_from(4),
+            "from the last 4 sessions of this machine"
+        );
+        assert_eq!(french.steps_drawn(12, 10), "12 étapes, 10 dessinées");
         assert_eq!(french.hint("unknown"), "unknown");
         assert_eq!(english.hint("ask again"), "ask again");
     }
@@ -815,6 +863,10 @@ mod tests {
             for sentence in all {
                 assert_ne!(sentence.trim(), "");
                 assert!(!sentence.contains('\u{2014}'), "{sentence}");
+                assert!(
+                    !sentence.contains(" :"),
+                    "a line could begin with a colon: {sentence}"
+                );
             }
         }
     }

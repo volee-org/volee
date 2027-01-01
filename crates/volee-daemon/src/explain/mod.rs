@@ -452,7 +452,11 @@ impl Explains {
         };
         let asked = Asked {
             cwd: target.cwd.clone(),
-            args: session::args_of(&subject, work.ask),
+            args: session::args_of(
+                &subject,
+                work.ask,
+                &gitread::instructions(&target.cwd, &target.base).text,
+            ),
             input: Some(session::prompt(
                 &subject,
                 work.ask,
