@@ -15,26 +15,26 @@ expression: "screen(app, width, height)"
 │ ▾ ON THEIR OWN ───────────║  WHO DECIDES ──────────────────────────────────────────────────── │ the lead answers for me                                        ║                           ┃
 │   ⠋ nightly-deps          ║  ▸ the lead answers for me    ‹ off ›                     default │                                                                ║                           ┃
 │   ○ try-ratatui           ║    automatic review             off                       default │ Let the lead answer in your place, even to publish or to       ║                           ┃
-│                           ║    reports                      wake                      default │ install?                                                       ║                           ┃
-│                           ║                                                                   │                                                                ║                           ┃
-│                           ║  TELLING YOU ──────────────────────────────────────────────────── │ It can never accept the permission of a tool, change this      ║rders ━ ▷1 ◉ permission ━┓ ┃
-│                           ║    sounds                       on                        default │ setting, or answer for the agent of another lead.              ║pytest tests/orders -q   ┃ ┃
-│                           ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯          default │                                                                ║18 ↑3                    ┃ ┃
-│                           ║      a question                 Glass                     default │ No agent that volee knows can turn it on. Written by a         ║ the orders API behind … ┃ ┃
-│                           ║      a permission               none                      default │ program, it counts in config.lua only, and the Journal says    ║rders                    ┃ ┃
-│                           ║      an opinion                 none                      default │ so.                                                            ║▰▱▱▱▱▱ 38%               ┃ ┃
-│                           ║      work to review             none                      default │                                                                ║m · M answer · ↵ open ━━━┛ ┃
-│                           ║    system notification          when unseen               default │ y yes, I let it   esc no                                       ║ totals             2 min  ┃
-│                           ║    remind me after              30 min                    default │                                                                ║h the build         4 min  ┃
-│                           ║    quiet hours                  none                      default │                                                                ║o test --workspace  5 min  ┃
-│                           ║                                                                   │                                                                ║                           ┃
-│                           ║  HOW IT LOOKS ─────────────────────────────────────────────────── │                                                                ║api ──────── ✓ finished ─╮ ┃
-│                           ║    theme                        auto                      default │                                                                ║ ↑1                      │ ┃
-│                           ║    animations                   on                        default │                                                                ║nts the orders endpoints │ ┃
-│                           ║    birds at rest                after 5 min               default │                                                                ║rders                    │ ┃
-│                           ║    plumage                      swallow                   default │                                                                ║▰▱▱▱▱▱ 38%               │ ┃
-│                           ║                                                                   │                                                                ║4.5                      │ ┃
-│                           ║                                                                   │                                                                ║─────────────────────────╯ ┃
+│                           ║    explanation of a change      only on a key             default │ install?                                                       ║                           ┃
+│                           ║    language of the AI           not known                 a guess │                                                                ║                           ┃
+│                           ║    reports                      wake                      default │ It can never accept the permission of a tool, change this      ║rders ━ ▷1 ◉ permission ━┓ ┃
+│                           ║                                                                   │ setting, or answer for the agent of another lead.              ║pytest tests/orders -q   ┃ ┃
+│                           ║  TELLING YOU ──────────────────────────────────────────────────── │                                                                ║18 ↑3                    ┃ ┃
+│                           ║    sounds                       on                        default │ No agent that volee knows can turn it on. Written by a         ║ the orders API behind … ┃ ┃
+│                           ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯          default │ program, it counts in config.lua only, and the Journal says    ║rders                    ┃ ┃
+│                           ║      a question                 Glass                     default │ so.                                                            ║▰▱▱▱▱▱ 38%               ┃ ┃
+│                           ║      a permission               none                      default │                                                                ║m · M answer · ↵ open ━━━┛ ┃
+│                           ║      an opinion                 none                      default │ y yes, I let it   esc no                                       ║ totals             2 min  ┃
+│                           ║      work to review             none                      default │                                                                ║h the build         4 min  ┃
+│                           ║    system notification          when unseen               default │                                                                ║o test --workspace  5 min  ┃
+│                           ║    remind me after              30 min                    default │                                                                ║                           ┃
+│                           ║    quiet hours                  none                      default │                                                                ║api ──────── ✓ finished ─╮ ┃
+│                           ║                                                                   │                                                                ║ ↑1                      │ ┃
+│                           ║  HOW IT LOOKS ─────────────────────────────────────────────────── │                                                                ║nts the orders endpoints │ ┃
+│                           ║    theme                        auto                      default │                                                                ║rders                    │ ┃
+│                           ║    animations                   on                        default │                                                                ║▰▱▱▱▱▱ 38%               │ ┃
+│                           ║    birds at rest                after 5 min               default │                                                                ║4.5                      │ ┃
+│                           ║    plumage                      swallow                   default │                                                                ║─────────────────────────╯ ┃
 │                           ║                                                                   │                                                                ║                           ┃
 ╰─ ? keys ──────────────────║                                                                   │                                                                ║                           ┃
 ╭─ api-orders ──────────────║                                                                   │                                                                ║                           ┃

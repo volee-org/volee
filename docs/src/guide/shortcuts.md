@@ -451,7 +451,8 @@ closes. A word is in the menu only when it can be done now.
 | --- | --- |
 | `↑` `↓`, `j` `k` | One line |
 | `←` `→`, `h` `l`, `space` | Change the value |
-| `r` | Back to what `config.lua` says, or to the default |
+| `r` | Back to what `config.lua` says, or to the default; on the language of the AI, back to the guess |
+| `↵` | On the language of the AI: type it. Then `↵` keeps it, `⌫` erases, `esc` leaves it as it was, and every letter is text |
 | `p` | On a sound: hear it |
 | `e` | Open it: `config.lua` at that line; on your instructions, the file |
 | `tab` | Next: good practice, then the settings again |

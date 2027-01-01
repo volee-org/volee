@@ -11,26 +11,26 @@ expression: "screen(app, width, height)"
 │ ▾ MI║  WHO DECIDES ────────────────────────────────────────────── │ the lead answers for me                    ║     ┃
 │   ▣ ║  ▸ the lead answers for me    ‹ off ›               default │                                            ║     ┃
 │   ▣ ║    automatic review             off                 default │ Let the lead answer in your place, even    ║     ┃
-│     ║    reports                      wake                default │ to publish or to install?                  ║     ┃
-│ ▾ ON║                                                             │                                            ║s ─┐ ┃
-│   ⠋ ║  TELLING YOU ────────────────────────────────────────────── │ It can never accept the permission of a    ║   │ ┃
-│   ○ ║    sounds                       on                  default │ tool, change this setting, or answer for   ║   │ ┃
-│     ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯    default │ the agent of another lead.                 ║   │ ┃
-│     ║      a question                 Glass               default │                                            ║   │ ┃
-│     ║      a permission               none                default │ No agent that volee knows can turn it on.  ║───┘ ┃
-│     ║      an opinion                 none                default │ Written by a program, it counts in         ║n ━┓ ┃
-│     ║      work to review             none                default │ config.lua only, and the Journal says so.  ║   ┃ ┃
-│     ║    system notification          when unseen         default │                                            ║8% ┃ ┃
-│     ║    remind me after              30 min              default │ y yes, I let it   esc no                   ║━━━┛ ┃
-│     ║    quiet hours                  none                default │                                            ║min  ┃
-│     ║                                                             │                                            ║min  ┃
-│     ║  HOW IT LOOKS ───────────────────────────────────────────── │                                            ║n ─╮ ┃
-│     ║    theme                        auto                default │                                            ║   │ ┃
-╰─ ? k║    animations                   on                  default │                                            ║   │ ┃
-╭─ api║    birds at rest                after 5 min         default │                                            ║   │ ┃
-│ ◉ pe║    plumage                      swallow             default │                                            ║   │ ┃
-│ Bash║                                                             │                                            ║───╯ ┃
-│ test║                                                             │                                            ║n ─╮ ┃
+│     ║    explanation of a change      only on a key       default │ to publish or to install?                  ║     ┃
+│ ▾ ON║    language of the AI           not known           a guess │                                            ║s ─┐ ┃
+│   ⠋ ║    reports                      wake                default │ It can never accept the permission of a    ║   │ ┃
+│   ○ ║                                                             │ tool, change this setting, or answer for   ║   │ ┃
+│     ║  TELLING YOU ────────────────────────────────────────────── │ the agent of another lead.                 ║   │ ┃
+│     ║    sounds                       on                  default │                                            ║   │ ┃
+│     ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯    default │ No agent that volee knows can turn it on.  ║───┘ ┃
+│     ║      a question                 Glass               default │ Written by a program, it counts in         ║n ━┓ ┃
+│     ║      a permission               none                default │ config.lua only, and the Journal says so.  ║   ┃ ┃
+│     ║      an opinion                 none                default │                                            ║8% ┃ ┃
+│     ║      work to review             none                default │ y yes, I let it   esc no                   ║━━━┛ ┃
+│     ║    system notification          when unseen         default │                                            ║min  ┃
+│     ║    remind me after              30 min              default │                                            ║min  ┃
+│     ║    quiet hours                  none                default │                                            ║n ─╮ ┃
+│     ║                                                             │                                            ║   │ ┃
+╰─ ? k║  HOW IT LOOKS ───────────────────────────────────────────── │                                            ║   │ ┃
+╭─ api║    theme                        auto                default │                                            ║   │ ┃
+│ ◉ pe║    animations                   on                  default │                                            ║   │ ┃
+│ Bash║    birds at rest                after 5 min         default │                                            ║───╯ ┃
+│ test║    plumage                      swallow             default │                                            ║n ─╮ ┃
 │ Run ║                                                             │                                            ║   │ ┃
 │ repo║                                                             │                                            ║2% │ ┃
 │ bran║                                                             │                                            ║   │ ┃

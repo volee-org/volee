@@ -8,14 +8,14 @@ expression: "screen(app, width, height)"
 ┃║  WHO DECIDES ────────────────────────────────────────────────────────────  ║┃
 ┃║  ▸ the lead answers for me    ‹ off ›                             default  ║┃
 ┃║    automatic review             off                               default  ║┃
+┃║    explanation of a change      only on a key                     default  ║┃
+┃║    language of the AI           not known                         a guess  ║┃
 ┃║    reports                      wake                              default  ║┃
 ┃║  TELLING YOU ────────────────────────────────────────────────────────────  ║┃
 ┃║    sounds                       on                                default  ║┃
 ┃║      volume                     70%                               default  ║┃
 ┃║      a question                 Glass                             default  ║┃
-┃║      a permission               none                              default  ║┃
-┃║      an opinion                 none                              default  ║┃
-┃║──────────────────────────────────────────────────────────────── ▾ 8 more ──║┃
+┃║─────────────────────────────────────────────────────────────── ▾ 10 more ──║┃
 ┃║  Let the lead answer in your place, even to publish or to install?         ║┃
 ┃║  It can never accept the permission of a tool, change this setting, or     ║┃
 ┃║  answer for the agent of another lead.                                     ║┃

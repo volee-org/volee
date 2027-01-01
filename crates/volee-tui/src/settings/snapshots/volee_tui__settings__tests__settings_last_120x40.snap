@@ -11,26 +11,26 @@ expression: "screen(app, width, height)"
 │ ▾ MI║  WHO DECIDES ────────────────────────────────────────────── │ plumage                                    ║     ┃
 │   ▣ ║    the lead answers for me      off             chosen here │                                            ║     ┃
 │   ▣ ║    automatic review             off                 default │ How the birds are drawn, the same          ║     ┃
-│     ║    reports                      wake                default │ everywhere.                                ║     ┃
-│ ▾ ON║                                                             │                                            ║s ─┐ ┃
-│   ⠋ ║  TELLING YOU ────────────────────────────────────────────── │                                            ║   │ ┃
-│   ○ ║    sounds                       on                  default │                                            ║   │ ┃
-│     ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯    default │                                            ║   │ ┃
-│     ║      a question                 Glass               default │                                            ║   │ ┃
-│     ║      a permission               Ping            chosen here │                                            ║───┘ ┃
-│     ║      an opinion                 none                default │                                            ║n ━┓ ┃
-│     ║      work to review             none                default │                                            ║   ┃ ┃
-│     ║    system notification          when unseen         default │                                            ║8% ┃ ┃
-│     ║    remind me after              30 min              default │                                            ║━━━┛ ┃
-│     ║    quiet hours                  none                default │                                            ║min  ┃
-│     ║                                                             │                                            ║min  ┃
-│     ║  HOW IT LOOKS ───────────────────────────────────────────── │                                            ║n ─╮ ┃
-│     ║    theme                        auto                default │                                            ║   │ ┃
-╰─ ? k║    animations                   on                  default │                                            ║   │ ┃
-╭─ api║    birds at rest                after 5 min         default │                                            ║   │ ┃
-│ ◉ pe║  ▸ plumage                    ‹ swallow ›           default │                                            ║   │ ┃
-│ Bash║                                                             │                                            ║───╯ ┃
-│ test║                                                             │                                            ║n ─╮ ┃
+│     ║    explanation of a change      only on a key       default │ everywhere.                                ║     ┃
+│ ▾ ON║    language of the AI           not known           a guess │                                            ║s ─┐ ┃
+│   ⠋ ║    reports                      wake                default │                                            ║   │ ┃
+│   ○ ║                                                             │                                            ║   │ ┃
+│     ║  TELLING YOU ────────────────────────────────────────────── │                                            ║   │ ┃
+│     ║    sounds                       on                  default │                                            ║   │ ┃
+│     ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯    default │                                            ║───┘ ┃
+│     ║      a question                 Glass               default │                                            ║n ━┓ ┃
+│     ║      a permission               Ping            chosen here │                                            ║   ┃ ┃
+│     ║      an opinion                 none                default │                                            ║8% ┃ ┃
+│     ║      work to review             none                default │                                            ║━━━┛ ┃
+│     ║    system notification          when unseen         default │                                            ║min  ┃
+│     ║    remind me after              30 min              default │                                            ║min  ┃
+│     ║    quiet hours                  none                default │                                            ║n ─╮ ┃
+│     ║                                                             │                                            ║   │ ┃
+╰─ ? k║  HOW IT LOOKS ───────────────────────────────────────────── │                                            ║   │ ┃
+╭─ api║    theme                        auto                default │                                            ║   │ ┃
+│ ◉ pe║    animations                   on                  default │                                            ║   │ ┃
+│ Bash║    birds at rest                after 5 min         default │                                            ║───╯ ┃
+│ test║  ▸ plumage                    ‹ swallow ›           default │                                            ║n ─╮ ┃
 │ Run ║                                                             │                                            ║   │ ┃
 │ repo║                                                             │                                            ║2% │ ┃
 │ bran║                                                             │                                            ║   │ ┃

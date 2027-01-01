@@ -43,6 +43,16 @@ The interface of volee is in English and stays so. This is only about what an AI
    always have the line. The date of a choice is kept the same way (`ai.language_at`). The
    field itself is a screen, and comes with the screens.
 
+   What is built of the screens: the Settings (`,`) have the line "language of the AI",
+   after the automatic review and the explanation of a change. It shows the choice
+   ("chosen by you") or the guess said to be one, with where the guess comes from (the
+   language setting of Claude Code, else English) and whether the question was passed. `↵`
+   opens the field on the line; what is typed is checked with the same rule and leaves as a
+   change of `ai.language`; `r` takes a choice back, and the guess holds again. The arrows
+   change nothing there: a language is typed. As for every setting, what is chosen in the
+   window is kept over a line of `config.lua`, and the window says both. The day of a choice
+   is not shown there yet.
+
 4. **The name is data, never an instruction.** It is told to models, so what the person
    typed is checked where it is kept and again where it is used
    (`volee_config::language::clean`): one line; no control character and no white space but

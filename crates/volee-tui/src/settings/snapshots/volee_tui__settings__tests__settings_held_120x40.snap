@@ -11,26 +11,26 @@ expression: "screen(app, width, height)"
 │ ▾ MI║  WHO DECIDES ────────────────────────────────────────────── │ the lead answers for me                    ║     ┃
 │   ▣ ║  ▸ the lead answers for me    ‹ on ›             config.lua │                                            ║     ┃
 │   ▣ ║    automatic review             off                 default │ When an agent asks you a question, the     ║     ┃
-│     ║    reports                      wake                default │ lead above it may answer. Its yes counts   ║     ┃
-│ ▾ ON║                                                             │ as yours, even to publish or to install.   ║s ─┐ ┃
-│   ⠋ ║  TELLING YOU ────────────────────────────────────────────── │                                            ║   │ ┃
-│   ○ ║    sounds                       on                  default │ Written in config.lua. What you choose     ║   │ ┃
-│     ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯    default │ here wins over it:                         ║   │ ┃
-│     ║      a question                 Glass               default │                                            ║   │ ┃
-│     ║      a permission               Ping            chosen here │ 12  lead = { answers = true },             ║───┘ ┃
-│     ║      an opinion                 none                default │                                            ║n ━┓ ┃
-│     ║      work to review             none                default │ It can never accept the permission of a    ║   ┃ ┃
-│     ║    system notification          when unseen         default │ tool, change this setting, or answer for   ║8% ┃ ┃
-│     ║    remind me after              30 min              default │ the agent of another lead.                 ║━━━┛ ┃
-│     ║    quiet hours                  none                default │                                            ║min  ┃
-│     ║                                                             │ No agent that volee knows can turn it on.  ║min  ┃
-│     ║  HOW IT LOOKS ───────────────────────────────────────────── │ Written by a program, it counts in         ║n ─╮ ┃
-│     ║    theme                        auto                default │ config.lua only, and the Journal says so.  ║   │ ┃
-╰─ ? k║    animations                   on                  default │                                            ║   │ ┃
-╭─ api║    birds at rest                after 5 min         default │                                            ║   │ ┃
-│ ◉ pe║    plumage                      swallow             default │                                            ║   │ ┃
-│ Bash║                                                             │                                            ║───╯ ┃
-│ test║                                                             │                                            ║n ─╮ ┃
+│     ║    explanation of a change      only on a key       default │ lead above it may answer. Its yes counts   ║     ┃
+│ ▾ ON║    language of the AI           not known           a guess │ as yours, even to publish or to install.   ║s ─┐ ┃
+│   ⠋ ║    reports                      wake                default │                                            ║   │ ┃
+│   ○ ║                                                             │ Written in config.lua. What you choose     ║   │ ┃
+│     ║  TELLING YOU ────────────────────────────────────────────── │ here wins over it:                         ║   │ ┃
+│     ║    sounds                       on                  default │                                            ║   │ ┃
+│     ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯    default │ 12  lead = { answers = true },             ║───┘ ┃
+│     ║      a question                 Glass               default │                                            ║n ━┓ ┃
+│     ║      a permission               Ping            chosen here │ It can never accept the permission of a    ║   ┃ ┃
+│     ║      an opinion                 none                default │ tool, change this setting, or answer for   ║8% ┃ ┃
+│     ║      work to review             none                default │ the agent of another lead.                 ║━━━┛ ┃
+│     ║    system notification          when unseen         default │                                            ║min  ┃
+│     ║    remind me after              30 min              default │ No agent that volee knows can turn it on.  ║min  ┃
+│     ║    quiet hours                  none                default │ Written by a program, it counts in         ║n ─╮ ┃
+│     ║                                                             │ config.lua only, and the Journal says so.  ║   │ ┃
+╰─ ? k║  HOW IT LOOKS ───────────────────────────────────────────── │                                            ║   │ ┃
+╭─ api║    theme                        auto                default │                                            ║   │ ┃
+│ ◉ pe║    animations                   on                  default │                                            ║   │ ┃
+│ Bash║    birds at rest                after 5 min         default │                                            ║───╯ ┃
+│ test║    plumage                      swallow             default │                                            ║n ─╮ ┃
 │ Run ║                                                             │                                            ║   │ ┃
 │ repo║                                                             │                                            ║2% │ ┃
 │ bran║                                                             │                                            ║   │ ┃

@@ -3,10 +3,15 @@
 use ratatui::crossterm::event::KeyCode;
 use serde_json::Value;
 use volee_config::settings::{NONE, shown};
+use volee_proto::language::KEY as LANGUAGE;
 use volee_proto::settings::{Setting, Source, find};
 use volee_sound::{Kind, Settings};
 
 use crate::app::{App, Effect, Overlay};
+use crate::language::{Field, Typed};
+
+/// When a finished work is explained without being asked.
+pub(super) const EXPLAIN: &str = volee_config::settings::EXPLAIN;
 
 /// The one setting whose change is asked twice.
 pub(super) const ANSWERS: &str = "lead.answers";
@@ -25,6 +30,8 @@ pub struct Window {
     /// The person's own instructions per role, read when the window opens:
     /// the row after the last setting.
     pub(super) own: Box<super::own::Files>,
+    /// The language of the AI, while it is typed on its line.
+    pub(super) typing: Option<Box<Field>>,
 }
 
 /// What a person reads of a setting.
@@ -52,6 +59,21 @@ pub(super) fn words(key: &str) -> Option<Words> {
             ],
         }),
         "review.auto" => ("automatic review", "Finished work is read by a small model as soon as it is there. It is an opinion: it stops nothing. When off, you ask for it with r."),
+        EXPLAIN => return Some(Words {
+            name: "explanation of a change",
+            about: "What a finished work changes, explained by a small model before you read the \
+                    diff. It is an opinion: it stops nothing. It uses your quota, and what one \
+                    costs is said before it is asked.",
+            limits: &[
+                "only on a key: nothing is spent until you press a on a work. The default.",
+                "when several parts: written ahead of time for a work that touches several \
+                 parts of the project, on a key for the others.",
+                "always: written ahead of time for every finished work. One was measured at \
+                 about half a minute and 40,000 to 300,000 tokens of the small model, a cent or \
+                 two as an equivalent.",
+            ],
+        }),
+        LANGUAGE => ("language of the AI", crate::language::ABOUT),
         "reports" => ("reports", "When an agent finishes, fails or asks, the one above it hears of it. \"wake\": at once, even when it rests. \"wait\": at its next turn."),
         "sound.enabled" => ("sounds", "The daemon plays them, even when this window is closed."),
         "sound.volume" => ("volume", "From 0 to 100."),
@@ -85,6 +107,12 @@ pub(super) fn said(key: &str, value: &Value) -> String {
             _ => format!("{minutes} min"),
         },
         ("notifications", Value::String(when)) if when != NONE => format!("when {when}"),
+        (EXPLAIN, Value::String(when)) => match when.as_str() {
+            "on_a_key" => "only on a key".to_owned(),
+            "several_parts" => "when several parts".to_owned(),
+            _ => when.clone(),
+        },
+        (LANGUAGE, Value::String(name)) if name.is_empty() => "a guess".to_owned(),
         _ => shown(value),
     }
 }
@@ -171,6 +199,14 @@ impl App {
         let at = window.at.min(settings - 1);
         let setting = self.snapshot.settings[at].clone();
         window.said = None;
+        if let Some(field) = window.typing.take() {
+            // The list may be another one since: what is typed is a language.
+            if setting.key == LANGUAGE {
+                return self.language_key(window, &setting, field, code);
+            }
+            self.overlay = Some(Overlay::Settings(window));
+            return None;
+        }
         if window.asks {
             window.asks = false;
             // The list may be another one since: a yes is for what was asked.
@@ -204,6 +240,13 @@ impl App {
             KeyCode::Right | KeyCode::Char('l' | ' ') => {
                 return self.settings_step(window, &setting, true);
             }
+            KeyCode::Enter if setting.key == LANGUAGE => {
+                if let Some(why) = &setting.refused {
+                    window.said = Some((false, why.clone()));
+                } else {
+                    window.typing = Some(Box::new(Field::of(self.snapshot.language.as_deref())));
+                }
+            }
             // What it goes back to may give the right: it is asked as well.
             KeyCode::Char('r')
                 if setting.key == ANSWERS
@@ -231,6 +274,28 @@ impl App {
                 );
             }
             _ => {}
+        }
+        self.overlay = Some(Overlay::Settings(window));
+        None
+    }
+
+    /// A key while the language is typed on its line: `↵` keeps it, `esc`
+    /// leaves the line as it was.
+    fn language_key(
+        &mut self,
+        mut window: Window,
+        setting: &Setting,
+        mut field: Box<Field>,
+        code: KeyCode,
+    ) -> Option<Effect> {
+        match field.key(code) {
+            Typed::Kept(name) => return self.set(window, setting, Some(name.into())),
+            Typed::Refused(why) => {
+                window.said = Some((false, why));
+                window.typing = Some(field);
+            }
+            Typed::Stay => window.typing = Some(field),
+            Typed::Left => {}
         }
         self.overlay = Some(Overlay::Settings(window));
         None
@@ -270,11 +335,17 @@ impl App {
         let now = (value.as_ref().or(below)).unwrap_or(&setting.default);
         let name = words(&setting.key).map_or(setting.key.as_str(), |words| words.name);
         let how = match (&value, below) {
+            (Some(_), _) if setting.key == LANGUAGE => ", your choice",
             (Some(_), _) => "",
             (None, Some(_)) => ", as config.lua says",
             (None, None) => ", the default",
         };
-        window.said = Some((true, format!("✓ {name}: {}{how}", said(&setting.key, now))));
+        let text = if setting.key == LANGUAGE && value.is_none() && below.is_none() {
+            format!("✓ {name}: back to the guess")
+        } else {
+            format!("✓ {name}: {}{how}", said(&setting.key, now))
+        };
+        window.said = Some((true, text));
         self.overlay = Some(Overlay::Settings(window));
         self.change_setting(&setting.key, value)
     }

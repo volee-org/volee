@@ -208,6 +208,12 @@ pub const CLOSED: &str = "closed";
 pub const ROWS: &[Row] = &[
     row(Group::Decides, &[Spec { guarded: true, ..spec("lead.answers", Kept::Settings, "lead.answers", Kind::Switch, OFF) }]),
     row(Group::Decides, &[Spec { costly: true, ..spec("review.auto", Kept::Settings, "review.auto", Kind::Switch, OFF) }]),
+    // When a finished work is explained without being asked (ADR 0092). Only on a key
+    // for everybody: nothing is spent that was not asked.
+    row(Group::Decides, &[spec(EXPLAIN, Kept::Settings, EXPLAIN, Kind::OneOf(EXPLAIN_WHEN), Literal::Word(EXPLAIN_WHEN_WORDS[0]))]),
+    // The language of the AI (ADR 0091). It is told to every agent: only the person
+    // changes it.
+    row(Group::Decides, &[spec(crate::language::KEY, Kept::Settings, crate::language::KEY, Kind::Language, Literal::Word(""))]),
     Row { key: "reports", group: Group::Decides, shape: Shape::Two(WAKE, WAIT), parts: &[
         spec("reports.enabled", Kept::Settings, "reports.enabled", Kind::Switch, ON),
         spec("reports.wake", Kept::Settings, "reports.wake", Kind::Switch, ON),
@@ -246,33 +252,13 @@ pub const ROWS: &[Row] = &[
 /// The keys that no row shows: a command changes them, under the same rules.
 /// The one that is missing on purpose is `sound.player`, a program volee runs:
 /// it is written in a file, by hand.
-const UNLISTED: &[Spec] = &[
-    harmless(spec(
-        "sound.name",
-        Kept::Sound,
-        "name",
-        Kind::Sound,
-        Literal::Word(""),
-    )),
-    // When a finished work is explained without being asked (ADR 0092). Only
-    // on a key for everybody: nothing is spent that was not asked.
-    spec(
-        EXPLAIN,
-        Kept::Settings,
-        EXPLAIN,
-        Kind::OneOf(EXPLAIN_WHEN),
-        Literal::Word(EXPLAIN_WHEN_WORDS[0]),
-    ),
-    // The language of the AI (ADR 0091): its line in the Settings comes with
-    // its screen. It is told to every agent: only the person changes it.
-    spec(
-        crate::language::KEY,
-        Kept::Settings,
-        crate::language::KEY,
-        Kind::Language,
-        Literal::Word(""),
-    ),
-];
+const UNLISTED: &[Spec] = &[harmless(spec(
+    "sound.name",
+    Kept::Sound,
+    "name",
+    Kind::Sound,
+    Literal::Word(""),
+))];
 
 /// The key that says when a finished work is explained without being asked.
 pub const EXPLAIN: &str = "review.explain";

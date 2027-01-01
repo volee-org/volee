@@ -172,7 +172,7 @@ after that hour ([what happens then](interface.md#a-question-volee-no-longer-hol
 | `auto` | `false` | `true`: review as soon as an agent has finished work, on your quota; `false`: only when you ask (`r`). |
 | `timeout` | `300` | Seconds one reviewer may run. |
 | `concurrency` | `1` | Reviews running at once. |
-| `explain` | `"on_a_key"` | When the explanation of a finished work is written without being asked: `"on_a_key"` (never), `"several_parts"` (when the work touches several parts), `"always"`. Also in the Settings; this line wins. |
+| `explain` | `"on_a_key"` | When the explanation of a finished work is written without being asked: `"on_a_key"` (never), `"several_parts"` (when the work touches several parts), `"always"`. Also in the Settings (`,`), line "explanation of a change", which says what each value spends; what you choose there is kept over this line, and `r` goes back to it. |
 
 The review is a session of Claude Code that volee starts in the agent's worktree, on
 your Claude account, with a request of its own. It can only read: three tools (`Read`,
@@ -209,7 +209,8 @@ volee review <agent> --explain --with-review   # the review too, in one session
 - **volee checks what it can.** Each place must exist at that commit. Each link of the
   path must have its name on that exact line: a link not found is kept, marked, and
   counted ("4 of 5 links found"). The rest is an opinion of a model, and is said to be.
-- **In your language.** The language of the AI you chose (`volee language`), names
+- **In your language.** The language of the AI you chose (`volee language`, or the line
+  "language of the AI" of the Settings, where `↵` lets you type it), names
   of the code left as they are. When the answer came back in another language, it says
   "asked in X, came back in Y": your own Claude Code instructions can win over volee's
   request.

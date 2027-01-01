@@ -5,11 +5,13 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr;
+use volee_proto::language::{AiLanguage, ENGLISH, KEY as LANGUAGE, OWN_INSTRUCTIONS, Whence};
 use volee_proto::settings::{Group, Setting, Source, find};
 
 use super::window::{
     ANSWERS, Window, beneath_sounds, in_config, is_heard, said, under_sounds, words,
 };
+use crate::act::draw::honest;
 use crate::app::App;
 use crate::draw::windows::{keep_the_colors, keys, open_at, wrap};
 use crate::draw::{put, windows};
@@ -216,7 +218,7 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
             .saturating_sub(if beside { 6 } else { 12 })
             .max(1),
     );
-    lines(app, buffer, list, at, beside, &window.own);
+    lines(app, buffer, list, at, beside, window);
     let room = if beside {
         let left = list.right() + 3;
         for y in whole.y + 1..whole.bottom() - 3 {
@@ -251,6 +253,12 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
         windows::foot(buffer, inside, &line.join("   "));
     } else if window.asks && current.key == ANSWERS {
         asks(buffer, room, current, beside);
+    } else if current.key == LANGUAGE {
+        let language = app.snapshot.language.as_deref();
+        language_detail(buffer, room, current, language, beside);
+        let keys = language_keys(window, current);
+        let inside = Rect::new(whole.x + 1, whole.y + 1, whole.width - 2, whole.height - 2);
+        windows::foot(buffer, inside, keys);
     } else {
         let asked = app.snapshot.still_asked();
         let asked = asked.filter(|_| current.key == ANSWERS);
@@ -264,14 +272,8 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
     }
 }
 
-fn lines(
-    app: &App,
-    buffer: &mut Buffer,
-    list: Rect,
-    at: usize,
-    beside: bool,
-    own: &super::own::Files,
-) {
+fn lines(app: &App, buffer: &mut Buffer, list: Rect, at: usize, beside: bool, window: &Window) {
+    let own = &window.own;
     let settings = &app.snapshot.settings;
     let items = items(settings, beside, own.listed());
     let room = usize::from(list.height);
@@ -295,6 +297,11 @@ fn lines(
                 );
                 let rest = line.right().saturating_sub(end + 1);
                 rule(buffer, end + 1, y, rest);
+            }
+            Item::Line(index, setting) if setting.key == LANGUAGE => {
+                let typing = window.typing.as_deref().filter(|_| *index == at);
+                let language = app.snapshot.language.as_deref();
+                language_row(buffer, line, setting, language, typing, *index == at);
             }
             Item::Line(index, setting) => {
                 one(buffer, line, setting, *index == at, sounds, beside);
@@ -385,6 +392,158 @@ fn one(buffer: &mut Buffer, at: Rect, setting: &Setting, here: bool, sounds: boo
             after: &after,
         },
     );
+}
+
+/// The keys of the line of the language: it is typed, and the arrows change
+/// nothing.
+fn language_keys(window: &Window, current: &Setting) -> &'static str {
+    if window.typing.is_some() {
+        return "↵ keep   type the language   ⌫ erase   esc leave it as it was";
+    }
+    match (current.refused.is_some(), current.source) {
+        (true, _) => "↑↓ line   esc close",
+        (_, Source::Chosen) if current.config.is_some() => {
+            "↑↓ line   ↵ type the language   r config.lua   e open it   esc close"
+        }
+        (_, Source::Chosen) => "↑↓ line   ↵ type the language   r back to the guess   esc close",
+        (_, Source::ConfigLua) => "↑↓ line   ↵ type the language   e open it   esc close",
+        (_, Source::Default) => "↑↓ line   ↵ type the language   esc close",
+    }
+}
+
+/// The line of the language of the AI: the choice, or the guess said to be
+/// one, or the field while it is typed.
+fn language_row(
+    buffer: &mut Buffer,
+    at: Rect,
+    setting: &Setting,
+    language: Option<&AiLanguage>,
+    typing: Option<&crate::language::Field>,
+    here: bool,
+) {
+    let name = words(LANGUAGE).map_or(LANGUAGE, |words| words.name);
+    let known = language.and_then(AiLanguage::told).map(honest);
+    let value = match (typing, known) {
+        (Some(field), _) => field.shown(),
+        (None, Some(name)) => name,
+        (None, None) if language.is_some() => ENGLISH.to_owned(),
+        (None, None) => "not known".to_owned(),
+    };
+    let chosen = language.is_some_and(|language| language.chosen);
+    let source = match (&setting.problem, typing, setting.source) {
+        (Some(_), _, _) => ("! see here", fg(theme::YELLOW)),
+        (_, Some(_), _) => ("↵ keep", fg(theme::LAVENDER)),
+        (_, _, Source::ConfigLua) => ("config.lua", fg(theme::PEACH)),
+        _ if chosen => ("chosen by you", fg(theme::LAVENDER)),
+        _ if here => ("a guess · ↵ to choose", fg(theme::YELLOW)),
+        _ => ("a guess", fg(theme::YELLOW)),
+    };
+    row(
+        buffer,
+        at,
+        &Line {
+            name,
+            value: &value,
+            style: bold(theme::TEXT),
+            source,
+            here,
+            dim: false,
+            // The arrows change nothing here: it is typed.
+            change: false,
+            after: "",
+        },
+    );
+}
+
+/// What the language of the AI is for, how it is known, and where a guess
+/// comes from.
+fn language_detail(
+    buffer: &mut Buffer,
+    room: Rect,
+    setting: &Setting,
+    language: Option<&AiLanguage>,
+    beside: bool,
+) {
+    let most = if beside { usize::MAX } else { UNDER };
+    let mut column = Column {
+        buffer,
+        room,
+        air: beside,
+    };
+    if beside {
+        column.say("language of the AI", 1, bold(theme::LAVENDER));
+    }
+    if let Some(problem) = &setting.problem {
+        column.say(problem, most, fg(theme::YELLOW));
+    }
+    if beside {
+        column.say(crate::language::ABOUT, most, fg(theme::TEXT));
+    }
+    let Some(language) = language else {
+        column.say(
+            "This daemon does not say which language it is: restart it.",
+            most,
+            fg(theme::YELLOW),
+        );
+        return;
+    };
+    let name = language.told().map_or_else(|| ENGLISH.to_owned(), honest);
+    column.say(
+        &format!("{name}   {}", honest(&language.known())),
+        2,
+        bold(theme::TEXT),
+    );
+    if let Some(refused) = &setting.refused {
+        column.say(refused, most, fg(theme::PEACH));
+    }
+    if language.chosen {
+        let wins = match (language.from, &setting.config) {
+            (Whence::ConfigLua, _) => "Written in config.lua. What you type here (↵) wins over it.",
+            (_, Some(_)) => "Typed here; config.lua says another: r to go back to it.",
+            _ => "Changed here (↵, then type); config.lua wins only while nothing is chosen here.",
+        };
+        column.say(wins, most, fg(theme::PEACH));
+        column.say(
+            "It applies to what is written afterwards: an agent at work keeps the language of \
+             its launch, and an explanation already written stays, and says its language.",
+            most,
+            fg(theme::DIM),
+        );
+    } else {
+        if beside {
+            column.say(
+                "Where the guess comes from, the first that answers:",
+                1,
+                fg(theme::TEXT),
+            );
+            let claude = language
+                .guess
+                .as_ref()
+                .filter(|guess| guess.from == Whence::ClaudeCode);
+            let first = claude.map_or_else(
+                || "  1 the language setting of Claude Code   says nothing".to_owned(),
+                |guess| {
+                    format!(
+                        "▸ 1 the language setting of Claude Code   says “{}”",
+                        honest(&guess.value)
+                    )
+                },
+            );
+            let air = std::mem::replace(&mut column.air, false);
+            column.say(&first, 1, fg(theme::TEXT));
+            column.air = air;
+            let mark = if claude.is_some() { " " } else { "▸" };
+            column.say(&format!("{mark} 2 {ENGLISH}"), 1, fg(theme::TEXT));
+        }
+        column.say(crate::language::asked(language), most, fg(theme::DIM));
+    }
+    for note in &language.notes {
+        column.say(&honest(note), most, fg(theme::YELLOW));
+    }
+    if beside {
+        let own = format!("Y{}.", &OWN_INSTRUCTIONS[1..]);
+        column.say(&own, most, fg(theme::DIM));
+    }
 }
 
 /// Ten cells, filled in proportion.
