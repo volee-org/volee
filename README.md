@@ -29,7 +29,6 @@ optional adapters.
 
 - Screens, keys, settings and commands may change from one version to the next. There are defects, and each version says its known limits in the [CHANGELOG](CHANGELOG.md).
 - Keep your work in git, read before you merge, read the CHANGELOG before an update, and [say what breaks](https://github.com/volee-org/volee/issues).
-- The safety promises do not change: they are what [SECURITY.md](SECURITY.md) and the [docs](https://volee-org.github.io/volee/) say, no more.
 
 <p align="center">
   <img src="docs/src/images/tour/hero.gif" alt="volee demo: the tree of agents, the list, a filter, Messages" width="860">

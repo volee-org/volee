@@ -13,7 +13,6 @@ key away.
 
 - Screens, keys, settings and commands may change from one version to the next. There are defects, and each version says its known limits in the [CHANGELOG](https://github.com/volee-org/volee/blob/main/CHANGELOG.md).
 - Keep your work in git, read before you merge, read the CHANGELOG before an update, and [say what breaks](https://github.com/volee-org/volee/issues).
-- The safety promises do not change: they are what [SECURITY.md](https://github.com/volee-org/volee/blob/main/SECURITY.md) and these pages say, no more.
 
 <figure class="tour">
   <img src="images/tour/hero.gif" alt="volee demo: moving along the tree of agents, the list, a filter, Messages">
