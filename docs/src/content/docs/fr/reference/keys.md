@@ -259,12 +259,12 @@ Le changement d'un travail fini, fichier par fichier. `?` y montre ces touches.
 | `s` | Envoie toutes les remarques en une seule demande de correction : la montre et demande d'abord |
 | `↵` | Montre un fichier replié, ou charge la suite d'un long diff |
 | `D` | Votre propre outil de diff, quand il y en a un d'installé. La relecture est de nouveau là quand vous le quittez |
-| `v` | Toute la demande telle qu'elle a été écrite, puis tout le compte rendu de l'agent, ce que volee a vérifié, ce qui reste ouvert, les commits et vos remarques |
+| `v` | Toute la demande telle qu'elle a été écrite, puis tout le compte rendu de l'agent, ce que volee a vérifié, ce qui reste à faire, les commits et vos remarques |
 | `d` | Finit la relecture : rien à signaler, rien à signaler et fusionner, ou envoyer vos remarques. Une fois approuvé : fusionner, ou retirer l'approbation |
 | `w` | Sur un travail revenu après votre approbation : seulement ce qui a changé depuis, ou de nouveau tout le changement |
 | `a` | [L'explication](#lexplication-sur-a) d'une IA, à la place du diff. Elle ne demande rien d'elle-même |
 | `r` | La relecture par IA, dans le même panneau que `a`. Rien ne part avant `↵` |
-| `?` | Les touches de la relecture. Une touche les ferme, et ne fait rien d'autre |
+| `?` | Les touches de la relecture. N'importe quelle touche les ferme, et ne fait rien d'autre |
 | `esc`, ou `q` | Ferme la fenêtre |
 
 - **Une ligne plus longue que sa colonne finit par `…`.** `u` montre une seule colonne, deux fois plus large, et `D`
@@ -335,7 +335,7 @@ Après `o`.
 | `esc`, ou `q` | Plus tard |
 
 Pour ajouter une action, un numéro ou un nom : tapez, `tab` ou `↓` passe à la ligne suivante, `↵` envoie, `ctrl+u`
-efface, `esc` annule. Une version prête demande avant d'être publiée : `y` la publie, `esc` attend.
+efface, `esc` annule. Une version prête demande confirmation avant d'être publiée : `y` la publie, `esc` attend.
 
 ## Ce qu'un agent a lancé, sur O
 
@@ -425,7 +425,7 @@ deux limites connues de la 0.34.0.
 
 ## Le menu, sur espace
 
-Des mots, chacun avec son aide : ce qui crée, range, clôt, arrête ou change l'interface. Une lettre entre dans un
+Des mots, chacun avec son aide : ce qui crée, classe, clôt, arrête ou change l'interface. Une lettre entre dans un
 groupe ou fait ce que dit le mot, `retour arrière` revient d'un pas, `esc` ferme. Un mot n'est dans le menu que quand
 il peut se faire maintenant.
 
@@ -452,7 +452,7 @@ il peut se faire maintenant.
 | `espace g m` | merge | Demande confirmation, puis fusionne ce que vous avez lu |
 | `espace o` | open | Tout ce que volee sait de l'agent |
 | `espace u s` | setup | Ce que volee a trouvé, et vos projets |
-| `espace u t` | theme | Choisir un thème, en le voyant au passage |
+| `espace u t` | theme | Choisir un thème, montré quand vous passez dessus |
 | `espace u n` | sound | Quel son, à quel volume, et l'écouter |
 | `espace u b` | birds | Après combien de temps ils viennent |
 | `espace u d` | demo | L'interface avec des agents inventés |
@@ -809,5 +809,5 @@ Plus tard, sur le même écran :
 | Triple clic | Copie toute la ligne |
 | `ctrl`+clic, ou `alt`+clic | Ouvre l'adresse web sous le pointeur |
 
-Pour sélectionner comme le fait votre terminal, gardez `maj` appuyée dans la plupart d'entre eux, ou `option` dans iTerm2. Le
+Pour sélectionner comme le fait votre terminal, gardez `maj` appuyée dans la plupart des terminaux, ou `option` dans iTerm2. Le
 réglage [`mouse`](settings.md#en-haut-du-fichier) rend la souris à votre terminal, ou change la façon de copier de volee.

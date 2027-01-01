@@ -79,5 +79,5 @@ versions](../../../../../../CHANGELOG.md) (en anglais).
 ## Voir par vous-même
 
 - [Les parcours](../../../../../../journeys/README.md) (en anglais), un par un, avec ce que chacun couvre.
-- [Ce qu'une version doit passer](../../../../../../RELEASING.md) (en anglais) avant de sortir.
+- [Ce qu'une version doit réussir](../../../../../../RELEASING.md) (en anglais) avant de sortir.
 - [Les contrôles de chaque changement](https://github.com/volee-org/volee/actions) (en anglais), avec leurs résultats.

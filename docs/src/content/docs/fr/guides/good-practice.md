@@ -58,8 +58,8 @@ Chaque réponse est une ligne du Journal, avec la façon de l'annuler.
 Quel que soit votre choix, ces gestes attendent votre accord, donné pour ce geste-là :
 
 - supprimer un travail dont rien ne prouve qu'il existe ailleurs ;
-- fusionner alors qu'un contrôle échoue, tourne encore ou ne peut pas être lu ;
-- publier : une étiquette, une version, un envoi sur votre branche principale ;
+- fusionner alors qu'une vérification échoue, tourne encore ou ne peut pas être lue ;
+- publier : une étiquette, une version, un push vers votre branche principale ;
 - arrêter un agent qui travaille, changer ce qu'il a le droit de faire, ou répondre à votre place.
 
 volee est [en bêta](../start/what-volee-is.md#volee-est-en-bêta) : les noms, les réglages et les tailles de cette page
@@ -89,7 +89,7 @@ suite, et un conseil dit ce que ce réveil a renvoyé. *never* : chaque compte r
 **Le problème.** Le plus gros modèle pour toutes les tâches consomme votre quota pour rien. Et changer de modèle au milieu
 d'une conversation n'est pas gratuit : chaque modèle a son propre cache, et toute la conversation est donc recalculée.
 
-**Ce que fait volee.** Quand vous lancez un agent depuis volee, la fenêtre remplit un modèle et un effort d'après les mots
+**Ce que fait volee.** Quand vous lancez un agent depuis volee, la fenêtre remplit un modèle et un niveau d'effort d'après les mots
 de la tâche, et dit pourquoi. Le modèle que vous nommez l'emporte toujours. volee ne change jamais de lui-même le modèle
 d'un agent.
 
@@ -133,8 +133,8 @@ Rien n'est arrêté.
 moins, mais un lead sait des choses que vous ne voulez pas perdre.
 
 **Ce que fait volee.** Les cartes montrent à quel point une conversation est remplie, et si son cache est `warm` (chaud)
-ou `cold` (froid). Quand un lead est lourd et au repos, volee lui propose une conversation neuve : le même nom, la même
-place, les mêmes agents sous lui. Le nouveau lead part de deux choses. D'abord un résumé que volee construit avec ce qu'il
+ou `cold` (froid). Quand un lead est lourd et au repos, volee propose pour lui une conversation neuve : le même nom, la même
+place, les mêmes agents sous lui. Le lead neuf part de deux choses. D'abord un résumé que volee construit avec ce qu'il
 a gardé : les missions, leurs actions, les agents, les questions en attente. Ensuite les notes du lead : volee lui demande
 une fois d'écrire ce que vous avez décidé. L'ancienne conversation est arrêtée, jamais supprimée, et une touche y
 ramène.
@@ -152,7 +152,7 @@ une question attend, vous êtes en train de lui écrire, ou ses notes sont plus 
 taille reste affichée.
 
 **La source.** [Best practices](https://code.claude.com/docs/en/best-practices). Les tailles viennent de [nos propres
-chiffres](../project/how-we-measured.md) : un lead est dit lourd à partir de 250 000 jetons environ, et de 120 000 une
+chiffres](../project/how-we-measured.md) : un lead est dit lourd à partir de 250 000 tokens environ, et de 120 000 une
 fois son cache froid.
 
 ### Un coordinateur quand la mission grandit
@@ -170,7 +170,7 @@ qui il rend compte.
 - **Dans cette version, seulement avec votre accord :** `y` sur le conseil, ou `volee mission coordinate <mission>`. Lancé
   tout seul, le coordinateur n'a pas encore été vu démarrer entièrement deux fois de suite.
 - **Le retour en arrière :** `volee mission coordinate <mission> --back`. Le coordinateur est prévenu, et c'est à vous de
-  fermer sa session.
+  mettre fin à sa session.
 
 **Votre choix :** `coordinator_worth`. *volee proposes* et *volee looks after it* : un conseil. *never* : rien n'est dit.
 
@@ -194,10 +194,10 @@ visait le mauvais agent et la mauvaise mission. Sa ligne dit `nothing` (rien).
 
 ### Un agent bloqué
 
-**Le problème.** Après deux essais manqués sur le même problème, une conversation est pleine de ce qui n'a pas marché, et
+**Le problème.** Après deux essais ratés sur le même problème, une conversation est pleine de ce qui n'a pas marché, et
 une conversation neuve fait mieux.
 
-**Ce que fait volee.** Les consignes de chaque worker lui disent de s'arrêter après deux essais manqués et de le dire,
+**Ce que fait volee.** Les consignes de chaque worker lui disent de s'arrêter après deux essais ratés et de le dire,
 avec `volee done --stuck`. Son action est alors montrée comme bloquée, pas comme faite, et sa mission n'est ni finie ni
 close. volee ne compte aucun essai et ne lit rien dans les mots de l'agent : seul l'agent le dit.
 
@@ -215,7 +215,7 @@ action : volee ne lance et n'arrête personne.
 
 **Ce que fait volee.** Il dit qu'une mission est finie quand chaque action est faite, que personne n'y travaille, n'y
 demande ni n'y attend quoi que ce soit, et que rien n'a changé depuis 10 minutes. La clôture est celle que vous feriez à
-la main. Elle se refuse en entier dès que quelque chose pourrait se perdre : un travail qui n'est pas dans sa base, un
+la main. Elle est refusée en entier dès que quelque chose pourrait se perdre : un travail qui n'est pas dans sa base, un
 changement qui n'est pas dans un commit, un agent qui n'est pas au repos.
 
 **Votre choix :** `close_finished`. *never* : rien. *volee proposes* : un conseil, dont le oui clôt la mission. *volee
@@ -229,23 +229,23 @@ un lead, et leurs conversations restent.
 
 **Le problème.** Un petit travail sans risque attend que vous appuyiez sur une touche.
 
-**Ce que fait volee.** Il peut fusionner un travail fini, de faible risque, dont les contrôles passent. Cela se choisit
+**Ce que fait volee.** Il peut fusionner un travail fini, à faible risque, dont les vérifications réussissent. Cela se choisit
 projet par projet.
 
 **Votre choix :** `auto_merge`. *never* : rien. *volee proposes* : dès qu'un travail passerait, un conseil dont le oui le
 fusionne. *volee looks after it*, seulement là où vous avez réglé cette pratique à part, par son nom, pour un projet : la
 fusion. Un projet que `auto_merge_repos` cite dans vos [règles](../reference/rules.md#fusionner-tout-seul) fusionne comme
-avant. Rien n'est fusionné quand des contrôles échouent, tournent encore ou ne peuvent pas être lus.
+avant. Rien n'est fusionné quand des vérifications échouent, tournent encore ou ne peuvent pas être lues.
 
 **La source.** Aucune dans la documentation de Claude Code : cette pratique est propre à volee.
 
 ### Une vieille supposition
 
 **Le problème.** volee lit parfois, dans les derniers mots d'un agent, qu'il semble vous attendre. C'est une supposition.
-Elle reste parmi ce qui vous attend tant que vous n'y avez pas répondu ou que vous ne l'avez pas écartée avec `x`, et les
+Elle reste parmi ce qui vous attend tant que vous n'y avez pas répondu ou que vous ne l'avez pas mise de côté avec `x`, et les
 anciennes s'accumulent.
 
-**Ce que fait volee.** Une supposition vieille de plus de 24 heures est écartée, exactement comme avec `x`. Rien n'est
+**Ce que fait volee.** Une supposition vieille de plus de 24 heures est mise de côté, exactement comme avec `x`. Rien n'est
 envoyé à l'agent, et il n'est pas arrêté. Le Journal dit de qui elle venait, et `volee waits --back <agent>` la montre de
 nouveau. Une vraie question, une autorisation, et ce qu'un agent a dit avec `volee waits` ne partent jamais ainsi.
 
@@ -259,7 +259,7 @@ agent. *never* : rien.
 **Le problème.** Plusieurs agents qui lancent tous leurs tests en même temps saturent les processeurs, et leurs
 compilations remplissent le disque.
 
-**Ce que fait volee.** Il compte les séries complètes de tests que vos agents disent avoir en cours. À partir de deux, la
+**Ce que fait volee.** Il compte les suites de tests entières que vos agents disent avoir en cours. À partir de deux, la
 ligne du haut le dit, à tout le monde. Là où vous l'avez choisi, l'action suivante d'une mission attend pendant ce temps :
 15 minutes au plus, et `U` la laisse partir. Aucune commande d'un agent n'est retardée, refusée ni arrêtée, et une action
 que vous avez lancée vous-même n'attend jamais. Cela ménage le disque et décide qui passe en premier. Cela ne fait gagner
@@ -267,7 +267,7 @@ aucune minute.
 
 **Votre choix :** `share_machine`. *never* : rien. *volee proposes* : un conseil. *volee looks after it*, seulement là où
 vous avez réglé cette pratique à part, par son nom : l'attente. `share.at_once` et `share.first`, dans `config.lua`, disent
-à partir de combien de séries et qui passe en premier.
+à partir de combien de suites et qui passe en premier.
 
 **La source.** Aucune dans la documentation de Claude Code : cette pratique est propre à volee, et mesurée sur une seule
 machine.

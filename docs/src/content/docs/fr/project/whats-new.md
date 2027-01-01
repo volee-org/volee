@@ -17,7 +17,7 @@ version avant de l'installer.
 **Un travail fini dit ce qu'il est avant son diff.** Ce qui était demandé, ce que l'agent dit avoir fait et ce que
 volee a vérifié, chaque ligne avec le nom de qui le dit.
 
-- **Si vous utilisez la relecture par IA, mettez à jour** : cette version ferme une faiblesse de la session de
+- **Si vous utilisez la relecture par IA, mettez à jour** : cette version corrige une faille de la session de
   relecture des versions 0.19.0 à 0.33.0.
   [Qui doit mettre à jour, et comment](../start/security.md#si-vous-utilisez-la-relecture-par-ia-passez-à-la-0340).
 - La relecture par IA est maintenant une session que volee lance lui-même, et qui ne fait que lire. `r` et la
@@ -39,7 +39,7 @@ volee a vérifié, chaque ligne avec le nom de qui le dit.
 
 **Limites connues :**
 
-- Quand la configuration git d'un projet nomme un programme (un moniteur de fichiers, un filtre, une commande ssh,
+- Quand la configuration git d'un projet nomme un programme (un surveillant de fichiers, un filtre, une commande ssh,
   un hook), git le lance quand volee lit l'état de ce projet, comme tout git le fait là. volee ne les désactive pas
   encore, sauf pour ce que lit la relecture.
 - Que la session de relecture ne puisse pas lire hors de la copie qu'elle relit est mesuré sur Claude Code 2.1.358,
@@ -58,7 +58,7 @@ que vous voyez avant son envoi.
 
 - Le travail fini a sa propre fenêtre, To review (`R`), à part de ce qui attend une réponse.
 - Avec plusieurs leads, l'arbre en montre un à la fois, avec un onglet pour chacun : `]` et `[` changent d'onglet.
-- `volee rename <lead> <nouveau nom>` donne un autre nom à un lead.
+- `volee rename <lead> <new name>` donne un autre nom à un lead.
 - volee coûte moins pendant que vos agents travaillent que la 0.31.0, là où la 0.32.0 coûtait environ deux fois plus.
 
 **À savoir :**
@@ -150,7 +150,7 @@ par-dessus, et `esc` vous ramène là où vous étiez.
 
 **Vous changez les réglages pendant que tout tourne.**
 
-- `,` ouvre les réglages de volee. Il n'y a aucun fichier à modifier, et rien à redémarrer.
+- `,` ouvre les réglages de volee. Il n'y a aucun fichier à modifier, et rien à relancer.
 - `tab`, dans cette fenêtre, ouvre ceux d'un agent : son modèle, son niveau d'effort, ce qu'il peut faire. L'agent
   garde sa conversation.
 - `espace a n` donne un meilleur nom à une mission.
@@ -211,7 +211,7 @@ côté un ancien travail, et rendu volee plus strict sur ce que vous seul décid
 **Vous restez dans volee.**
 
 - Les changements, et chaque agent, s'ouvrent à l'intérieur.
-- Un badge rouge dit que quelque chose vous attend pendant que vous êtes dans une conversation.
+- Une pastille rouge dit que quelque chose vous attend pendant que vous êtes dans une conversation.
 - Vous pouvez lire ce que vos agents s'écrivent.
 - volee marche aussi dans tuios, et utilise beaucoup moins votre processeur.
 

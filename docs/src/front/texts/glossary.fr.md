@@ -89,6 +89,23 @@
 | to start again, to resume | relancer, reprendre | redémarrer (réservé à l'ordinateur) |
 | release, version | une version | une release |
 | sandbox | un bac à sable | |
+| on, off (a setting) | activé, désactivé | coupé, éteint |
+| default | la valeur de départ ; au départ | la valeur par défaut |
+| token | un token | un jeton |
+| check (of a pull request, of a project) | une vérification | un contrôle |
+| whole test run | une suite de tests entière | une série de tests |
+| git tag | une étiquette | un tag |
+| what it left open | ce qui reste à faire | ce qui reste ouvert |
+| fix, fix request | une correction, une demande de correction | |
+| guess (a wait volee only guessed) | une supposition | |
+| to set aside a guess, an opinion (`x`) | mettre de côté | écarter |
+| advice | un conseil | |
+| fresh (conversation, agent, lead) | neuf : une conversation neuve, un agent neuf, un lead neuf | frais |
+| stuck (after two failed tries) | bloqué, après deux essais ratés | |
+| helper (an agent inside a session) | un assistant | |
+| to hand over (an agent, to another mission) | passer à une autre mission | transmettre |
+| filesystem monitor | un surveillant de fichiers | un moniteur |
+| badge | une pastille | un badge |
 | the birds, the oak, the nest | les oiseaux, le chêne, le nid | |
 | How to check | Pour vérifier | |
 | You will see | Vous verrez | |

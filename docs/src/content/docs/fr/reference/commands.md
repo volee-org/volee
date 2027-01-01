@@ -159,7 +159,7 @@ anglais.
 | `--dry-run` | `close`, `handover` | Dit ce qui serait arrêté, supprimé et gardé, ou ce qui serait fait. Ne change rien |
 | `--remove <copy>` | `close` | Supprime cette copie, même si elle contient des fichiers que git ignore : ils sont perdus. Répétez l'option pour une autre copie |
 | `--undone <numbers>` | `close` | Clôt la mission sans ces actions, demandées mais pas faites : `--undone 2,3` |
-| `--frozen` | `close` | Clôt la mission même si Claude Code indique que le coordinateur travaille encore, à condition que volee ait vu son tour se terminer |
+| `--frozen` | `close` | Clôt la mission même si son coordinateur est dit au travail, quand volee a vu qu'il a fini son tour |
 | `--finished` | `close` | Ne la clôt que si elle est entièrement finie : refuse, sans rien changer, dès qu'une copie resterait, qu'un agent serait laissé, qu'une action n'est pas faite ou qu'un accord est nécessaire. C'est ce que lance volee quand il [clôt lui-même une mission finie](../guides/good-practice.md#une-mission-finie) |
 | `--stop-nobody` | `close --finished` | Refuse aussi quand il faudrait arrêter un agent |
 | `--back` | `coordinate` | Le retour : la mission est de nouveau sous celui qui l'a demandée. Ses agents sont prévenus une fois. Le coordinateur apprend qu'il ne coordonne plus rien, et reste jusqu'à ce que vous y mettiez fin |
@@ -226,7 +226,7 @@ ne le peut pas.
   pour aucun des deux. Quand l'agent fait un nouveau commit, le travail attend d'être relu. Rien n'est fusionné.
 - **`--explain`** interroge la [session de relecture](settings.md#la-relecture-par-ia) quand ce commit n'a pas
   d'explication, ce qui consomme votre quota, et ne coûte rien la deuxième fois. Après un commit de plus, elle affiche
-  l'ancienne, dite de son commit, jusqu'à ce que vous redemandiez avec `--again`. Le coût affiché est un équivalent en
+  l'ancienne, avec la mention de son commit, jusqu'à ce que vous redemandiez avec `--again`. Le coût affiché est un équivalent en
   argent, jamais une facture. Rien n'est demandé pour un changement de plus de 250 Ko de diff.
 
 Approuver, retirer une approbation, demander une explication et en arrêter une n'appartiennent qu'à vous : tapées
@@ -322,7 +322,7 @@ dont la demande est connue : c'est une limite connue.
 | `volee repos ls` | Liste les projets que volee connaît |
 | `volee repos add <path>` | Ajoute un projet |
 | `volee repos rm <name>` | Oublie un projet. Ses fichiers ne sont pas touchés |
-| `volee repos check <name> "<command>"` | Déclare la commande qui dit si un travail sur un projet passe, ou affiche celle qui est déclarée. volee ne la lance jamais : il voit un agent la lancer, et dit avant une fusion si ce qui est livré est bien ce qui a passé |
+| `volee repos check <name> "<command>"` | Déclare la commande qui dit si un travail sur un projet passe, ou affiche celle qui est déclarée. volee ne la lance jamais : il voit un agent la lancer, et dit avant une fusion si ce qui est livré est bien ce sur quoi elle a réussi |
 | `volee completions <shell>` | Affiche ce qui complète les commandes avec tab : `bash`, `elvish`, `fish`, `powershell` ou `zsh` |
 
 | Option | Pour | Ce qu'elle fait |
