@@ -1027,8 +1027,13 @@ impl LaunchStore {
     }
 
     /// Writes what a client says of a launch; `false` when it was closed.
-    pub(crate) fn told(&self, record: LaunchRecord, from: Option<u32>) -> Result<bool, String> {
-        self.with(|store| crate::launches::told(store, record, from, crate::acts::now_ms()))
+    pub(crate) fn told(
+        &self,
+        record: LaunchRecord,
+        from: Option<u32>,
+        by: Option<volee_proto::work::Asker>,
+    ) -> Result<bool, String> {
+        self.with(|store| crate::launches::told_by(store, record, from, by, crate::acts::now_ms()))
     }
 
     /// Opens the launch of a worker, unless `coordinator` was closed: what it is

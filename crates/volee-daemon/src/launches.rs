@@ -5,7 +5,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use volee_proto::records::{LaunchRecord, SaidSession};
+use volee_proto::ui::Snapshot;
+use volee_proto::work::Asker;
 use volee_store::{Store, StoreError};
+
+use crate::delegation::Caller;
 
 /// The open launches, the oldest first.
 pub(crate) fn open(store: &Store) -> Result<Vec<LaunchRecord>, StoreError> {
@@ -157,7 +161,25 @@ pub(crate) fn not_said(record: &mut LaunchRecord) {
     record.actions = Vec::new();
     (record.version, record.wrote_at) = (None, None);
     (record.launched_by, record.starts_at) = (None, None);
+    record.asked_by = None;
     (record.plumage, record.first_turn, record.launched_for) = (None, None, None);
+}
+
+/// Who launched `record` with its task, as it is kept: what the daemon saw of
+/// whoever calls, never what the call says. The person, or the agent that
+/// calls; for one volee cannot tell, nothing, which reads as not known. A
+/// launch for an action that existed keeps nothing: its words are those of the
+/// action, which says itself who asked.
+pub(crate) fn asked_by(
+    record: &LaunchRecord,
+    snapshot: &Snapshot,
+    caller: &Caller,
+) -> Option<Asker> {
+    match caller {
+        _ if record.action.is_some() || record.task.is_none() => None,
+        Caller::Unknown(_) => None,
+        known => Some(crate::missions::asker(snapshot, known)),
+    }
 }
 
 /// What a client says of the session of a launch, as it is kept. The word of the
@@ -213,10 +235,23 @@ fn hear(known: &mut LaunchRecord, said: LaunchRecord) {
 /// the daemon decides is never a client's to say: a place, a branch, who has the
 /// work now. `false`, and nothing written, when it was closed while the client
 /// started its session, or by `from`, the process that says it, before.
+#[cfg(test)]
 pub(crate) fn told(
+    store: &Store,
+    record: LaunchRecord,
+    from: Option<u32>,
+    now: i64,
+) -> Result<bool, StoreError> {
+    told_by(store, record, from, None, now)
+}
+
+/// [`told`], with who launched it as the daemon saw it ([`asked_by`]): kept on
+/// a launch written for the first time, and never changed after.
+pub(crate) fn told_by(
     store: &Store,
     mut record: LaunchRecord,
     from: Option<u32>,
+    by: Option<Asker>,
     now: i64,
 ) -> Result<bool, StoreError> {
     if is_closed(store, &record.id, from)? {
@@ -234,6 +269,7 @@ pub(crate) fn told(
         (record.seat, record.done_at) = (None, None);
         (record.taken_by, record.left_by) = (None, None);
         not_said(&mut record);
+        record.asked_by = by;
     }
     store.put_launch(&record.id, &body(&record)?, now)?;
     Ok(true)

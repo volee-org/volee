@@ -6562,6 +6562,54 @@ async fn an_agent_with_no_hook_of_its_launch_is_what_the_person_says() {
     assert_eq!(world.kept("older").session_id.as_deref(), Some(ITS));
 }
 
+/// Who launched an agent with its task is what the daemon saw of whoever called, and
+/// never what the call says of itself.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_launch_keeps_who_launched_it_as_the_daemon_saw_it() {
+    use volee_proto::work::Asker;
+    let world = start().await;
+    // The person, from a shell of theirs.
+    world.launched("cart", None, common::a_process()).await;
+    assert_eq!(world.kept("cart").asked_by, Some(Asker::person()));
+    // ASKED says so: the task, as the person's own words.
+    let params = volee_proto::change::SummaryParams {
+        session_id: "cart".to_owned(),
+    };
+    let summary = world.client.call::<volee_proto::change::Summary>(params);
+    let asked = summary.await.unwrap().asked.unwrap();
+    assert_eq!(asked.by, volee_proto::change::Writer::Person);
+    assert!(asked.whole.starts_with("Do cart") && asked.at.is_some());
+    // A lead: its session, and never the person, whatever its call says.
+    let boss = world.lead("boss").await;
+    {
+        let _by = common::run_by(boss);
+        let forged = LaunchRecord {
+            session_id: None,
+            parent: Some("boss".to_owned()),
+            asked_by: Some(Asker::person()),
+            ..world.worker("totals")
+        };
+        world.seat(forged).await.unwrap();
+    }
+    let by = world.kept("totals").asked_by.unwrap();
+    assert_eq!(by.session.as_deref(), Some("boss"));
+    assert!(!by.is_person());
+    // What its client says later changes nothing, were it the person's.
+    let late = LaunchRecord {
+        asked_by: Some(Asker::agent("elsewhere", "somebody")),
+        ..world.kept("cart")
+    };
+    world.says(&late, ITS, true).await.unwrap();
+    assert_eq!(world.kept("cart").asked_by, Some(Asker::person()));
+    // A launch with no task has nobody's words.
+    let silent = LaunchRecord {
+        task: None,
+        ..world.worker("quiet")
+    };
+    world.seat(silent).await.unwrap();
+    assert_eq!(world.kept("quiet").asked_by, None);
+}
+
 /// A session opened from the screen of an agent, before volee knew which one the agent is.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_session_opened_from_the_screen_of_an_agent_is_not_that_agent() {

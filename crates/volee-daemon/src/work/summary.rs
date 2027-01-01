@@ -52,6 +52,8 @@ pub(crate) async fn summary(
             .iter()
             .flatten()
             .find(|record| record.is_of(&card.session_id));
+        let launched_at =
+            launch.and_then(|launch| launches.as_ref()?.opened_at(&launch.id).ok()?);
         let first_prompt = launches
             .as_ref()
             .and_then(|store| store.digest(&card.session_id).first_request.clone());
@@ -67,6 +69,7 @@ pub(crate) async fn summary(
             missions: &snapshot.missions,
             agents: &snapshot.agents,
             launch,
+            launched_at,
             first_prompt,
             last_words,
         };
@@ -123,6 +126,8 @@ struct Said<'a> {
     agents: &'a [UiAgent],
     /// The launch of the agent.
     launch: Option<&'a LaunchRecord>,
+    /// When that launch was first written.
+    launched_at: Option<i64>,
     /// The first request among the first prompts of its session.
     first_prompt: Option<String>,
     /// The last words of its conversation.
@@ -225,14 +230,16 @@ fn asked_of(said: &Said) -> Option<Told> {
         && let Some(task) = launch.task.as_deref()
     {
         let above = launch.launched_by.as_deref().or(launch.parent.as_deref());
-        // A launch keeps the session above when its client knew one. With
-        // none, the person typed the task or an agent did from a session
-        // nobody could name: not known, and never shown as the person's.
-        let by = match above {
-            Some(session) => Writer::agent(said.name_of(session)),
-            None => Writer::Unknown,
+        // The daemon kept who called when the launch was written: the person,
+        // or an agent, whose words are never shown as the person's. A launch
+        // without that fact (an older one, a caller nobody could tell) keeps
+        // the session above when its client knew one, and is not known else.
+        let by = match (&launch.asked_by, above) {
+            (Some(asker), _) => said.asker(asker),
+            (None, Some(session)) => Writer::agent(said.name_of(session)),
+            (None, None) => Writer::Unknown,
         };
-        if let Some(asked) = request(task, from::LAUNCH_TASK, by, None) {
+        if let Some(asked) = request(task, from::LAUNCH_TASK, by, said.launched_at) {
             return Some(asked);
         }
     }
@@ -398,6 +405,7 @@ mod tests {
             missions,
             agents,
             launch: None,
+            launched_at: None,
             first_prompt: None,
             last_words: None,
         }
@@ -438,6 +446,29 @@ mod tests {
         let mut own_words = asked_of(&known).unwrap();
         assert_eq!(own_words.by, Writer::Unknown);
         assert!(!own_words.own_words());
+
+        // The daemon saw the person launch it: their words, with the time.
+        let theirs = LaunchRecord {
+            asked_by: Some(Asker::person()),
+            ..own.clone()
+        };
+        known.launch = Some(&theirs);
+        known.launched_at = Some(1_700);
+        let typed = asked_of(&known).unwrap();
+        assert_eq!((typed.by.clone(), typed.at), (Writer::Person, Some(1_700)));
+        assert!(typed.own_words());
+        // It saw an agent launch it: that agent, whatever session is above,
+        // and never the person.
+        let its = LaunchRecord {
+            asked_by: Some(Asker::agent("s-lead", "lead")),
+            parent: None,
+            ..launch.clone()
+        };
+        known.launch = Some(&its);
+        let by_an_agent = asked_of(&known).unwrap();
+        assert_eq!(by_an_agent.by, lead);
+        assert!(!by_an_agent.own_words());
+        known.launched_at = None;
         // An agent named as the person is an agent.
         own_words.by = Writer::agent(Some("person".to_owned()));
         assert!(!own_words.own_words());

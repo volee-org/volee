@@ -652,6 +652,8 @@ pub(crate) async fn give_seat(
     (record.taken_by, record.left_by) = (None, None);
     crate::launches::not_said(&mut record);
     crate::launches::from_client(&mut record, caller == Caller::Person);
+    // Read before the launch is given the number of a new action.
+    record.asked_by = crate::launches::asked_by(&record, &snapshot, &caller);
     let live = crate::acts::facts(shared).await?.live;
     let store = crate::ui::launch_store(shared)?;
     let preparations = missions::preparations(shared);

@@ -44,9 +44,16 @@ whose voice it is and where volee read it.** `change.summary`, and from a shell
 4. **A text is carried as it was written**, with who wrote it as a type, never as a
    name: the person, an agent with its name, or not known (an agent called "person" is an
    agent). **It is the person's only when a fact says so**: an action whose asker the
-   daemon checked. A launch or a mission with an agent above was asked by that agent. With
-   nobody above, the person typed it or an agent did from a session nobody could name:
-   volee says "cannot tell who wrote it", and never shows it as the person's words. A
+   daemon checked, or **a launch whose caller the daemon checked**: when a launch is first
+   written, the daemon keeps with it who called (the person, or the agent that called, as
+   for a held question, ADR 0031), never what the call says of itself, and nothing when it
+   cannot tell. The task of a launch the person made is then their own words, and that of
+   a launch an agent made (a coordinator that starts a worker) is that agent's, never the
+   person's. A launch for an action that existed keeps nothing: the action says who asked.
+   A launch written before volee kept that fact, or by a caller it could not tell, is as
+   before: asked by the agent above when there is one, and with nobody above volee says
+   "cannot tell who wrote it", and never shows it as the person's words. A mission with an
+   agent above was asked by that agent. A session started by hand has no launch: a
    prompt of a session says its text and not who typed it. The text that travels is 8000
    characters at most and says when it is cut; its first sentence is cut cleanly. A shell
    prints none of the characters that act on a terminal.

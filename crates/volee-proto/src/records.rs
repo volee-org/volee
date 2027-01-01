@@ -50,6 +50,12 @@ pub struct LaunchRecord {
     /// The task it was given when it was launched, when it was given one.
     #[serde(default)]
     pub task: Option<String>,
+    /// Who launched it with that task, as the daemon saw who called when the
+    /// launch was first written: the person, or an agent. `None`: nobody can
+    /// tell, as for a launch written before volee kept it. Only the daemon
+    /// writes it, and what a client says here is not read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asked_by: Option<crate::work::Asker>,
     /// The directory it was launched in.
     pub cwd: PathBuf,
     /// The closed mission that left it behind: closing that mission again
@@ -507,6 +513,16 @@ pub struct CloseMissionParams {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A launch written before volee kept who launched it says nothing of it.
+    #[test]
+    fn an_older_launch_does_not_say_who_launched_it() {
+        let old = r#"{"id":"w","kind":"worker","name":"w","session_id":null,"mission":null,
+            "objective":null,"parent":null,"task":"Do it","cwd":"/r"}"#;
+        let read: LaunchRecord = serde_json::from_str(old).unwrap();
+        assert_eq!(read.asked_by, None);
+        assert!(!serde_json::to_string(&read).unwrap().contains("asked_by"));
+    }
 
     #[test]
     fn what_an_agent_is_about_to_read_is_never_printed() {
