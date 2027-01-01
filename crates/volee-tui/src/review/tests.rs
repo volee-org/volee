@@ -155,7 +155,7 @@ fn the_window_at_the_two_sizes() {
     let mut large = on_the_gateway(LARGE);
     keys(&mut large, "]jjjjjj");
     let text = screen(&mut large, LARGE.0, LARGE.1);
-    assert!(text.contains("file 10 of 12 · change 2 of 5"), "{text}");
+    assert!(text.contains("file 11 of 14 · change 2 of 5"), "{text}");
     assert!(text.contains("TESTS · 2") && text.contains("FOLDED · 2 · lock, generated"));
     insta::assert_snapshot!("review_200x60", text);
 
@@ -176,13 +176,13 @@ fn the_window_at_the_two_sizes() {
     let mut small = on_the_gateway(SMALL);
     keys(&mut small, "]jjjjjj");
     let text = screen(&mut small, SMALL.0, SMALL.1);
-    assert!(text.contains("file 10/12 · chg 2/5"), "{text}");
+    assert!(text.contains("file 11/14 · chg 2/5"), "{text}");
     insta::assert_snapshot!("review_100x30", text);
 
     keys(&mut small, "t");
     let text = screen(&mut small, SMALL.0, SMALL.1);
     assert!(
-        text.contains("CODE · 7") && text.contains("t diff"),
+        text.contains("CODE · 8") && text.contains("t diff"),
         "{text}"
     );
     insta::assert_snapshot!("review_tree_100x30", text);
@@ -194,18 +194,18 @@ fn tab_walks_the_files_that_are_read_and_stops_at_the_last() {
     let first = shown(&app);
     assert_eq!(first, "packages/api/tests/orders/order_page.test.ts");
     let mut seen = vec![first];
-    for _ in 0..11 {
+    for _ in 0..13 {
         key(&mut app, KeyCode::Tab);
         seen.push(shown(&app));
     }
     seen.dedup();
-    assert_eq!(seen.len(), 12, "{seen:?}");
+    assert_eq!(seen.len(), 14, "{seen:?}");
     // The folded ones are not on the way.
     assert!(!seen.iter().any(|path| path == "bun.lock"), "{seen:?}");
     key(&mut app, KeyCode::Tab);
     assert_eq!(app.note.as_deref(), Some("This is the last file."));
     key(&mut app, KeyCode::BackTab);
-    assert_eq!(shown(&app), seen[10]);
+    assert_eq!(shown(&app), seen[12]);
 }
 
 #[test]
@@ -303,7 +303,7 @@ fn the_tree_is_read_by_keyboard() {
     key(&mut app, KeyCode::Char('j'));
     assert_eq!(shown(&app), "packages/payments/src/stripe_client.ts");
     // A folded file is shown folded, and `↵` reads it all the same.
-    keys(&mut app, "jj");
+    keys(&mut app, "jjj");
     assert_eq!(shown(&app), "bun.lock");
     let text = screen(&mut app, LARGE.0, LARGE.1);
     assert!(text.contains("Folded: lock file."), "{text}");
@@ -312,7 +312,7 @@ fn the_tree_is_read_by_keyboard() {
     assert_eq!(app.review.focus, Focus::Diff);
     assert!(app.review.read.contains_key("bun.lock"));
     // A folder folds on `←` and opens again on `→`.
-    keys(&mut app, "tkkk");
+    keys(&mut app, "tkkkk");
     assert_eq!(shown(&app), sample::GATEWAY);
     key(&mut app, KeyCode::Left);
     assert!(matches!(app.review.at, Some(Stop::Folder(_))));
@@ -615,7 +615,7 @@ fn a_tab_goes_to_the_next_stop_and_nothing_reaches_the_terminal() {
     line.text = "\tif a {\u{1b}[31m\t}".to_owned();
     line.kind = LineKind::Added;
     line.changed = vec![volee_proto::change::Span { start: 1, end: 3 }];
-    let pieces = diff::pieces(&line);
+    let pieces = diff::pieces_by(&line, |byte| diff::changed_at(&line, byte));
     let text: String = pieces.iter().map(|(piece, _)| piece.as_str()).collect();
     assert_eq!(text, "    if a { [31m }");
     assert_eq!(pieces[1], ("if".to_owned(), true));
@@ -638,21 +638,21 @@ fn the_tree_in_reading_order_and_by_path() {
         titles,
         [
             "TESTS · 2",
-            "INTERFACES AND DATA · 2",
-            "CODE · 7",
+            "INTERFACES AND DATA · 3",
+            "CODE · 8",
             "CONFIGURATION · 1",
             "FOLDED · 2 · lock, generated"
         ]
     );
     let read = tree::reading(&sample, false);
-    assert_eq!(read.len(), 12);
+    assert_eq!(read.len(), 14);
     assert!(read.iter().all(|at| !sample.files[*at].group.folded()));
     // By path: one folder is written once, and nothing is left out.
     let plain = tree::rows(&sample, true, &Folds::default());
     let files = plain
         .iter()
         .filter(|row| matches!(row, tree::Row::File { .. }));
-    assert_eq!(files.count(), 14);
+    assert_eq!(files.count(), 16);
     let by_path = tree::reading(&sample, true);
     assert_eq!(sample.files[by_path[0]].path, "packages/api/openapi.yaml");
     // Many files: every folder starts folded, and counts what is under it.
@@ -678,7 +678,7 @@ fn the_tree_in_reading_order_and_by_path() {
     });
     assert_eq!(payments, Some((2, 19, 7)));
     assert_eq!(
-        tree::name(&sample.files[10], false),
+        tree::name(&sample.files[11], false),
         "client.ts → stripe_client.ts"
     );
     assert_eq!(WIDE, 120);
@@ -733,7 +733,7 @@ fn a_key_over_the_keys_of_the_window_only_closes_them() {
 fn space_marks_the_file_read_at_once_and_the_daemon_keeps_it() {
     let mut app = on_the_gateway(LARGE);
     let text = screen(&mut app, LARGE.0, LARGE.1);
-    assert!(text.contains("12 files to read"), "{text}");
+    assert!(text.contains("14 files to read"), "{text}");
     assert!(text.contains("○ M gateway.ts"), "{text}");
     assert!(super::keys(&app).contains("space read"));
 
@@ -745,7 +745,7 @@ fn space_marks_the_file_read_at_once_and_the_daemon_keeps_it() {
     assert!(asked.read);
     // Shown before the daemon answers.
     let text = screen(&mut app, LARGE.0, LARGE.1);
-    assert!(text.contains("1 of 12 files read ▰▱▱▱▱▱▱▱▱▱▱▱"), "{text}");
+    assert!(text.contains("1 of 14 files read ▰▱▱▱▱▱▱▱▱▱▱▱"), "{text}");
     assert!(text.contains("✓ M gateway.ts"), "{text}");
     assert!(super::keys(&app).contains("space not read"));
     let kept = Marked {
@@ -763,15 +763,15 @@ fn space_marks_the_file_read_at_once_and_the_daemon_keeps_it() {
     let asked = asked_mark(press(&mut app, KeyCode::Char(' ')));
     assert!(!asked.read);
     let text = screen(&mut app, LARGE.0, LARGE.1);
-    assert!(text.contains("12 files to read"), "{text}");
+    assert!(text.contains("14 files to read"), "{text}");
     assert!(text.contains("○ M gateway.ts"), "{text}");
 }
 
 #[test]
 fn the_count_of_files_read_at_the_two_sizes() {
     for (size, words) in [
-        (LARGE, "3 of 12 files read ▰▰▰▱▱▱▱▱▱▱▱▱"),
-        (SMALL, "3 of 12 read ▰▱▱▱▱▱"),
+        (LARGE, "3 of 14 files read ▰▰▱▱▱▱▱▱▱▱▱▱"),
+        (SMALL, "3 of 14 read ▰▱▱▱▱▱"),
     ] {
         let mut app = opened(size);
         for _ in 0..3 {
@@ -784,12 +784,12 @@ fn the_count_of_files_read_at_the_two_sizes() {
     }
     // Every file read: the bar is full, and only then.
     let mut app = opened(LARGE);
-    for _ in 0..12 {
+    for _ in 0..14 {
         key(&mut app, KeyCode::Char(' '));
         key(&mut app, KeyCode::Tab);
     }
     let text = screen(&mut app, LARGE.0, LARGE.1);
-    assert!(text.contains("12 of 12 files read ▰▰▰▰▰▰▰▰▰▰▰▰"), "{text}");
+    assert!(text.contains("14 of 14 files read ▰▰▰▰▰▰▰▰▰▰▰▰"), "{text}");
 }
 
 #[test]
@@ -805,7 +805,7 @@ fn a_window_opened_again_shows_what_the_daemon_kept() {
     let next = app.reply(Reply::ChangeTree(asked.session_id, Ok(tree)));
     serve(&mut app, next);
     let text = screen(&mut app, LARGE.0, LARGE.1);
-    assert!(text.contains("2 of 12 files read"), "{text}");
+    assert!(text.contains("2 of 14 files read"), "{text}");
     assert!(text.contains("✓ M gateway.ts"), "{text}");
     assert!(text.contains("✓ M openapi.yaml"), "{text}");
 }
@@ -835,7 +835,7 @@ fn a_mark_the_daemon_did_not_keep_is_undone_and_said() {
         assert!(!app.review.shown().unwrap().read, "{said}");
         assert_eq!(app.note.as_deref(), Some(said));
         let text = screen(&mut app, LARGE.0, LARGE.1);
-        assert!(text.contains("12 files to read"), "{text}");
+        assert!(text.contains("14 files to read"), "{text}");
     }
     // What the daemon says of a mark it kept is said too.
     let mut app = on_the_gateway(LARGE);
@@ -1325,4 +1325,206 @@ fn the_window_opened_again_shows_the_remarks_the_daemon_kept() {
     key(&mut app, KeyCode::Char('d'));
     let text = screen(&mut app, LARGE.0, LARGE.1);
     assert!(text.contains("1 remark to send"), "{text}");
+}
+
+/// The window on the file `path` of the sample.
+fn on_the_file(size: (u16, u16), path: &str) -> App {
+    let mut app = opened(size);
+    while app.review.shown().map(|file| file.path.as_str()) != Some(path) {
+        assert_eq!(key(&mut app, KeyCode::Tab), None);
+        assert_eq!(app.note, None, "tab stopped before {path}");
+    }
+    screen(&mut app, size.0, size.1);
+    app
+}
+
+/// The lines of the diff as they are on screen, each over the kinds of code
+/// its colours say: `k` a keyword, `s` a string, `c` a comment, `n` a number,
+/// `f` a function, `t` a type, `a` a name, and `^` a word that changed.
+fn kinds_on_screen(app: &mut App, size: (u16, u16)) -> String {
+    use super::syntax::Kind;
+    let mut buffer = Buffer::empty(Rect::new(0, 0, size.0, size.1));
+    crate::draw::draw(app, &mut buffer);
+    let letter = |kind: Kind| match kind {
+        Kind::Comment => 'c',
+        Kind::Keyword => 'k',
+        Kind::Text => 's',
+        Kind::Number => 'n',
+        Kind::Function => 'f',
+        Kind::Type => 't',
+        Kind::Name => 'a',
+    };
+    let mut inks = Vec::new();
+    for line in [LineKind::Context, LineKind::Added, LineKind::Removed] {
+        let look = super::draw::look(line);
+        for kind in Kind::ALL {
+            let style = super::draw::ink(kind, look);
+            inks.push(((style.fg, style.bg), letter(kind)));
+        }
+    }
+    let at = app.review.view.text;
+    let mut out = Vec::new();
+    for y in at.top()..at.bottom() {
+        let cells = (at.left()..at.right()).map(|x| &buffer[(x, y)]);
+        let text: String = cells.clone().map(ratatui::buffer::Cell::symbol).collect();
+        if text.trim().is_empty() {
+            continue;
+        }
+        let heading = text.trim_start().starts_with("@@");
+        let marks: String = cells
+            .map(|cell| {
+                // A comment is in italics, which tells it from the dim text
+                // of an unchanged line.
+                let italic = cell.modifier.contains(Modifier::ITALIC);
+                let found = inks.iter().find(|((fg, bg), letter)| {
+                    *fg == Some(cell.fg)
+                        && bg.is_none_or(|bg| bg == cell.bg)
+                        && (*letter == 'c') == italic
+                });
+                match found {
+                    // The sign of a line is no code.
+                    _ if [" ", "+", "−"].contains(&cell.symbol()) || heading => ' ',
+                    _ if cell.modifier.contains(Modifier::BOLD) => '^',
+                    Some((_, letter)) => *letter,
+                    None => ' ',
+                }
+            })
+            .collect();
+        out.push(text.trim_end().to_owned());
+        out.push(marks.trim_end().to_owned());
+    }
+    out.join("\n")
+}
+
+#[test]
+fn code_is_in_colours_in_one_column_and_side_by_side() {
+    let mut app = on_the_file(LARGE, sample::LEDGER);
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(text.contains("M packages/ledger/src/entry.rs"), "{text}");
+    assert!(!text.contains("plain:"), "{text}");
+    insta::assert_snapshot!("review_colours_200x60", kinds_on_screen(&mut app, LARGE));
+    keys(&mut app, "u");
+    assert!(app.review.two);
+    insta::assert_snapshot!(
+        "review_colours_side_by_side_200x60",
+        kinds_on_screen(&mut app, LARGE)
+    );
+    // TypeScript too, whose hunks start far from the first line.
+    let mut app = on_the_gateway(LARGE);
+    let kinds = kinds_on_screen(&mut app, LARGE);
+    assert!(kinds.contains("kkkkk kkkkk"), "{kinds}");
+}
+
+#[test]
+fn a_file_in_an_unknown_language_stays_plain_and_says_so() {
+    for size in [LARGE, SMALL] {
+        let mut app = on_the_file(size, sample::SCHEMA);
+        let text = screen(&mut app, size.0, size.1);
+        assert!(text.contains("plain: unknown language"), "{text}");
+        let kinds = kinds_on_screen(&mut app, size);
+        let coloured = kinds
+            .lines()
+            .skip(1)
+            .step_by(2)
+            .any(|marks| marks.contains(|mark: char| mark.is_ascii_lowercase()));
+        assert!(!coloured, "{kinds}");
+        if size == LARGE {
+            insta::assert_snapshot!("review_plain_200x60", text);
+        }
+    }
+}
+
+/// Every colour of code can be read on every ground of every shipped theme,
+/// light and dark: 4.5 to 1 on a plain, an added and a removed line, which
+/// is what WCAG 2 asks of body text (AA), and 3 to 1 for the words that
+/// changed, which are bold on a stronger ground (what it asks of bold text).
+#[test]
+fn every_colour_of_code_is_readable_on_every_ground_of_every_theme() {
+    use super::draw::{CONTRAST, ink, look};
+    use super::syntax::Kind;
+    use crate::theme::{self, palettes::SHIPPED};
+    const BOLD_WORDS: f32 = 3.0;
+    for (id, _, palette) in SHIPPED {
+        theme::activate(palette);
+        for line in [LineKind::Context, LineKind::Added, LineKind::Removed] {
+            let look = look(line);
+            let base: ratatui::style::Color = theme::BASE.into();
+            let ground = look.ground.unwrap_or(base);
+            for kind in Kind::ALL {
+                let color = ink(kind, look).fg.expect("a colour of code has a color");
+                let ratio = theme::contrast(color, ground).expect("shipped themes are RGB");
+                assert!(
+                    ratio >= CONTRAST,
+                    "{id}: {kind:?} on a {line:?} line is at {ratio:.2}"
+                );
+            }
+            if line == LineKind::Context {
+                continue;
+            }
+            // The rest of a changed line, and its words that changed.
+            for (style, least) in [(look.text, CONTRAST), (look.word, BOLD_WORDS)] {
+                let (text, on) = (style.fg.expect("a color"), style.bg.expect("a ground"));
+                let ratio = theme::contrast(text, on).expect("shipped themes are RGB");
+                assert!(ratio >= least, "{id}: {line:?} text is at {ratio:.2}");
+            }
+        }
+    }
+    theme::activate(theme::Palette::default());
+}
+
+#[test]
+fn a_theme_of_the_terminal_keeps_the_color_that_says_added_and_removed() {
+    use super::draw::{ink, look};
+    use super::syntax::Kind;
+    use crate::theme::{self, Appearance, Palette};
+    use ratatui::style::Color;
+    // The sixteen colors only the terminal knows: volee cannot mix a ground.
+    let palette = Palette {
+        appearance: Appearance::Dark,
+        text: Color::Indexed(7),
+        dim: Color::Indexed(8),
+        faint: Color::Indexed(8),
+        lavender: Color::Indexed(12),
+        mauve: Color::Indexed(5),
+        red: Color::Indexed(1),
+        green: Color::Indexed(2),
+        blue: Color::Indexed(4),
+        peach: Color::Indexed(3),
+        yellow: Color::Indexed(11),
+        base: Color::Indexed(0),
+    };
+    theme::activate(palette);
+    for (line, color) in [
+        (LineKind::Added, palette.green),
+        (LineKind::Removed, palette.red),
+    ] {
+        let look = look(line);
+        assert_eq!(look.ground, None);
+        for kind in Kind::ALL {
+            assert_eq!(ink(kind, look).fg, Some(color), "{kind:?} on {line:?}");
+        }
+    }
+    // An unchanged line takes the terminal's own colors, as they are.
+    let keyword = ink(Kind::Keyword, look(LineKind::Context));
+    assert_eq!(keyword.fg, Some(palette.mauve));
+    theme::activate(Palette::default());
+}
+
+#[test]
+fn the_words_that_changed_stand_out_over_the_colours() {
+    let mut app = on_the_file(LARGE, sample::LEDGER);
+    let kinds = kinds_on_screen(&mut app, LARGE);
+    let lines: Vec<&str> = kinds.lines().collect();
+    let at = lines
+        .iter()
+        .position(|line| line.contains("+     pub amount: Money,"))
+        .expect("the added line is on screen");
+    let (text, marks) = (lines[at], lines[at + 1]);
+    let word = text.find("Money").unwrap();
+    let column = text[..word].chars().count();
+    let marks: Vec<char> = marks.chars().collect();
+    assert_eq!(&marks[column..column + 5], ['^'; 5], "{kinds}");
+    // The keyword before it keeps its colour.
+    let keyword = text[..text.find("pub amount").unwrap()].chars().count();
+    assert_eq!(&marks[keyword..keyword + 3], ['k'; 3], "{kinds}");
 }

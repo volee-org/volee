@@ -19,6 +19,10 @@ const TO: &str = "4f1c2ab7d9e03a6c5b8f1d4e7a0c3b6d9e2f5a8c";
 pub(crate) const GATEWAY: &str = "packages/payments/src/gateway.ts";
 /// A file whose diff is longer than what is loaded at once.
 pub(crate) const LONG: &str = "packages/api/openapi.yaml";
+/// A file in another language, with a comment over two lines.
+pub(crate) const LEDGER: &str = "packages/ledger/src/entry.rs";
+/// A file in a language volee has no grammar for: it stays plain.
+pub(crate) const SCHEMA: &str = "packages/db/schema.prisma";
 
 fn file(path: &str, status: Status, added: u32, removed: u32, group: Group) -> FileChange {
     FileChange {
@@ -60,6 +64,7 @@ pub(crate) fn tree() -> ChangeTree {
             0,
             Interfaces,
         ),
+        file(SCHEMA, Modified, 3, 1, Interfaces),
         file(
             "packages/api/src/orders/legacy_refund.ts",
             Deleted,
@@ -79,6 +84,7 @@ pub(crate) fn tree() -> ChangeTree {
             3,
             Code,
         ),
+        file(LEDGER, Modified, 9, 3, Code),
         file(
             "packages/payments/package.json",
             Modified,
@@ -113,7 +119,7 @@ pub(crate) fn tree() -> ChangeTree {
             .sum::<u32>()
     };
     let counts = Counts {
-        files: 14,
+        files: 16,
         added: sum(|file| file.added),
         removed: sum(|file| file.removed),
         folded: 2,
@@ -285,6 +291,76 @@ fn gateway() -> Vec<Hunk> {
     vec![hunk(class, first), hunk(class, second)]
 }
 
+/// The diff of the ledger, in Rust: a comment over two lines, a string, a
+/// number, types and functions, for the colours of code.
+fn ledger() -> Vec<Hunk> {
+    let lines = vec![
+        same(12, 12, "/// One line of the ledger: what moved, and why."),
+        same(13, 13, "#[derive(Debug, Clone, PartialEq)]"),
+        same(14, 14, "pub struct Entry {"),
+        same(15, 15, "    pub order: OrderId,"),
+        removed(16, "    pub amount: i64,", Some(16), &["i64"]),
+        added(16, "    pub amount: Money,", Some(16), &["Money"]),
+        added(17, "    pub kind: Kind,", None, &[]),
+        same(17, 18, "}"),
+        same(18, 19, ""),
+        same(19, 20, "impl Entry {"),
+        removed(
+            20,
+            "    pub fn refund(order: OrderId, amount: i64) -> Self {",
+            Some(23),
+            &["i64", "Self"],
+        ),
+        removed(21, "        Self { order, amount: -amount }", None, &[]),
+        added(
+            21,
+            "    /* A refund is written as a negative amount,",
+            None,
+            &[],
+        ),
+        added(22, "       never as a removed line. */", None, &[]),
+        added(
+            23,
+            "    pub fn refund(order: OrderId, amount: Money) -> Result<Self, LedgerError> {",
+            Some(20),
+            &["Money", "Result<Self, LedgerError>"],
+        ),
+        added(24, "        if amount.cents == 0 {", None, &[]),
+        added(
+            25,
+            "            return Err(LedgerError::Empty(\"refund of 0\"));",
+            None,
+            &[],
+        ),
+        added(26, "        }", None, &[]),
+        added(
+            27,
+            "        Ok(Self { order, amount: amount.negated(), kind: Kind::Refund })",
+            None,
+            &[],
+        ),
+        same(22, 28, "    }"),
+        same(23, 29, "}"),
+    ];
+    vec![hunk("", lines)]
+}
+
+/// The diff of the schema, in a language volee does not colour.
+fn schema() -> Vec<Hunk> {
+    let lines = vec![
+        same(20, 20, "model Refund {"),
+        same(21, 21, "  id        String   @id @default(cuid())"),
+        same(22, 22, "  orderId   String"),
+        removed(23, "  amount    Int", Some(23), &["amount   "]),
+        added(23, "  amountCents Int", Some(23), &["amountCents"]),
+        added(24, "  currency  String   @default(\"EUR\")", None, &[]),
+        added(25, "  reason    String?", None, &[]),
+        same(24, 26, "  createdAt DateTime @default(now())"),
+        same(25, 27, "}"),
+    ];
+    vec![hunk("model Refund", lines)]
+}
+
 /// Lines that look like code, for the files nobody wrote: `count` of them,
 /// all added or all removed.
 fn invented(count: u32, gone: bool) -> Vec<Hunk> {
@@ -341,6 +417,8 @@ pub(crate) fn diff(path: &str, offset: u32) -> Option<FileDiff> {
     let (added_lines, removed_lines) = (file.added.unwrap_or(0), file.removed.unwrap_or(0));
     let mut hunks = match (path, file.status) {
         (GATEWAY, _) => gateway(),
+        (LEDGER, _) => ledger(),
+        (SCHEMA, _) => schema(),
         (_, Status::Added) => invented(added_lines, false),
         (_, Status::Deleted) => invented(removed_lines, true),
         _ => small(added_lines, removed_lines),
@@ -370,6 +448,29 @@ pub(crate) fn diff(path: &str, offset: u32) -> Option<FileDiff> {
         rest,
         ..FileDiff::default()
     })
+}
+
+/// The file a diff of the invented change was made of, as far as the diff
+/// tells: the lines it shows at their numbers, and nothing between them.
+/// `None` for any other change. The colours of code read it in the place of
+/// a file of a worktree, which an invented change has none of.
+pub(crate) fn whole(diff: &FileDiff) -> Option<String> {
+    if diff.from != FROM || diff.to != TO {
+        return None;
+    }
+    let shown = diff.hunks.iter().flat_map(|hunk| &hunk.lines);
+    let mut lines: Vec<&str> = Vec::new();
+    for line in shown {
+        let number = line.new.and_then(|number| usize::try_from(number).ok());
+        let Some(at) = number.and_then(|number| number.checked_sub(1)) else {
+            continue;
+        };
+        if lines.len() <= at {
+            lines.resize(at + 1, "");
+        }
+        lines[at] = &line.text;
+    }
+    Some(lines.join("\n"))
 }
 
 /// Says in `tree` which files are read, as the daemon does: `read` answers

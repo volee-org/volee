@@ -117,10 +117,12 @@ Three facts the plan did not have:
      before the first hunk are the same in both files. It stays in step as long as both
      sides leave a hunk in the same state; once they do not, the old lines of the hunks
      after it are plain.
-   - Without the file, only the lines whose state is known are coloured: a hunk that
-     starts at line 1 and those that follow it without a gap, which is the whole of an
-     added or a deleted file. When nothing else can be coloured the file is plain and
-     says so.
+   - Without the file, a diff is coloured only when it is one run of lines from
+     line 1 with no gap, which is the whole of an added or a deleted file. Any other is
+     plain and says so: half a file in colours would say nothing of why the other half
+     has none.
+   - The demonstration has no worktree: its made-up files are coloured from the lines
+     their diff shows, put at their numbers.
 6. **Plain when in doubt**, with one word in the first line of the diff:
 
    | The word | When | From the measures |
@@ -128,13 +130,19 @@ Three facts the plan did not have:
    | `plain: unknown language` | no grammar for its name | |
    | `plain: large file` | the last line shown is after line 5,000 | 5,000 lines of TypeScript take 1.2 s on a loaded machine |
    | `plain: long line` | a line of more than 1,000 bytes among those coloured | a line costs by its bytes: 8 ms for 1,000 bytes of TypeScript, and nobody reads such a line |
-   | `plain: slow to colour` | more than 2 seconds | above the slowest file the two other limits let in |
-   | `plain: file not at hand` | the file could not be read, and no hunk starts at line 1 | |
+   | `plain: slow to color` | more than 2 seconds | above the slowest file the two other limits let in |
+   | `plain: file not at hand` | the file could not be read or does not agree with the diff, and the diff is not one run of lines from line 1 | |
+   | `plain: not understood` | the grammar failed on a line | |
+
+   A line the daemon cut for its length (4,096 bytes) counts as a long line. The word
+   is written after the counts of the file; on a narrow screen it takes the place of
+   the name of the next file.
 7. **The colours are those of the theme.** Seven kinds of token are mapped to the roles
    of the palette, never to a theme of the library: keywords to the section colour
    (mauve), strings to green, numbers and constants to orange, functions to blue, types
    to yellow, tags, keys and attributes to the selection colour (lavender), comments to
-   the dim text. Red is not used: it is for who waits and for what failed, and for the
+   the dim text, in italics. A grammar decides what is what: Rust's own types (`u32`)
+   are keywords for it. Red is not used: it is for who waits and for what failed, and for the
    removed lines. The rest of a line keeps the colour it has today.
 8. **Readable on every ground.** A colour is drawn as the theme gives it when its
    contrast with the ground of the line is at least 4.5 to 1 (the WCAG level AA for body
@@ -161,7 +169,13 @@ Three facts the plan did not have:
   know where comments and strings start, shows and keeps nothing of it, and the daemon is
   not asked. A diff whose worktree is gone is coloured only where its hunks start at
   line 1.
-- The first TypeScript file of a session is plain for a third of a second.
+- The first TypeScript file of a session is plain for a third of a second (in a release
+  build; several seconds in a debug build, where the first file of a language may pass
+  the time limit and stay plain).
+- In tests the colours are computed in the drawing, with no thread and no time limit, so
+  that a snapshot is the same on every machine.
+- Two files are added to the demonstration: one in Rust, whose change starts a comment
+  of several lines, and one in a language volee has no grammar for.
 
 ## Alternatives considered
 

@@ -14,6 +14,7 @@ mod diff;
 mod draw;
 mod remarks;
 pub(crate) mod sample;
+mod syntax;
 #[cfg(test)]
 mod tests;
 mod tree;
@@ -66,6 +67,8 @@ pub(crate) struct Read {
     diff: FileDiff,
     one: diff::Rows,
     two: diff::Rows,
+    /// What names the colours of its lines ([`syntax::key`]).
+    colours: u64,
 }
 
 impl Read {
@@ -73,6 +76,7 @@ impl Read {
         Self {
             one: diff::unified(&diff),
             two: diff::side_by_side(&diff),
+            colours: syntax::key(&diff),
             diff,
         }
     }

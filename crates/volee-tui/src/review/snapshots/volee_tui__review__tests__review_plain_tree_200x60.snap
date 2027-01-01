@@ -3,10 +3,10 @@ source: crates/volee-tui/src/review/tests.rs
 expression: text
 ---
  VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                                   ✓ 1 to review   3 at work · 2 missions
-╔═ Review ══ docs-api · mission checkout · shop-docs · docs/orders → main · +613 −126 ═════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗
-║ 12 files to read · 2 folded                                                                                                                                                                          ║
+╔═ Review ══ docs-api · mission checkout · shop-docs · docs/orders → main · +625 −130 ═════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗
+║ 14 files to read · 2 folded                                                                                                                                                                          ║
 ║────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────║
-║ FILES  plain tree · T reading order        │ M packages/payments/src/gateway.ts   +16 −4                                                                               file 11 of 12 · change 2 of 5 ║
+║ FILES  plain tree · T reading order        │ M packages/payments/src/gateway.ts   +16 −4                                                                               file 13 of 14 · change 2 of 5 ║
 ║                                            │                                                                                                                                                         ║
 ║    ▸ M bun.lock                    +38 −12 │ @@ -38,6 +38,18 @@ export class PaymentGateway {                                                                                                        ║
 ║  ▾ packages/api/                           │  38  38     async capture(orderId: string, amount: Money): Promise<Capture> {                                                                           ║
@@ -27,15 +27,15 @@ expression: text
 ║    ○ A create_refund.test.ts           +84 │      52 +     return refund;                                                                                                                            ║
 ║  ▾ packages/db/migrations/                 │      53 +   }                                                                                                                                           ║
 ║    ○ A 0042_refunds.sql                +31 │      54 +                                                                                                                                               ║
-║  ▾ packages/payments/                      │  43  55     async void(orderId: string): Promise<void> {                                                                                                ║
-║    ○ M package.json                  +2 −1 │ @@ -71,10 +83,10 @@ export class PaymentGateway {                                                                                                       ║
-║  ▾ packages/payments/src/                  │  71  83     private async retry<T>(call: () => Promise<T>): Promise<T> {                                                                                ║
-║▌   ○ M gateway.ts                   +16 −4 │  72     −     for (let attempt = 0; attempt < 3; attempt++) {                                                                                           ║
-║    ○ R client.ts → stripe_client.ts  +3 −3 │      84 +     for (let attempt = 0; attempt < this.retries; attempt++) {                                                                                ║
-║                                            │  73  85         try {                                                                                                                                   ║
-║                                            │  74  86           return await call();                                                                                                                  ║
-║                                            │  75  87         } catch (error) {                                                                                                                       ║
-║                                            │  76     −         if (!isTransient(error)) throw error;                                                                                                 ║
+║  ▾ packages/db/                            │  43  55     async void(orderId: string): Promise<void> {                                                                                                ║
+║    ○ M schema.prisma                 +3 −1 │ @@ -71,10 +83,10 @@ export class PaymentGateway {                                                                                                       ║
+║  ▾ packages/ledger/src/                    │  71  83     private async retry<T>(call: () => Promise<T>): Promise<T> {                                                                                ║
+║    ○ M entry.rs                      +9 −3 │  72     −     for (let attempt = 0; attempt < 3; attempt++) {                                                                                           ║
+║  ▾ packages/payments/                      │      84 +     for (let attempt = 0; attempt < this.retries; attempt++) {                                                                                ║
+║    ○ M package.json                  +2 −1 │  73  85         try {                                                                                                                                   ║
+║  ▾ packages/payments/src/                  │  74  86           return await call();                                                                                                                  ║
+║▌   ○ M gateway.ts                   +16 −4 │  75  87         } catch (error) {                                                                                                                       ║
+║    ○ R client.ts → stripe_client.ts  +3 −3 │  76     −         if (!isTransient(error)) throw error;                                                                                                 ║
 ║                                            │      88 +         if (!isTransient(error) || attempt === this.retries - 1) throw error;                                                                 ║
 ║                                            │      89 +         await sleep(backoff(attempt));                                                                                                        ║
 ║                                            │  77  90         }                                                                                                                                       ║

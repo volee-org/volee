@@ -265,6 +265,28 @@ column.
 Added and removed lines have their sign, `+` and `−`, as well as their color, and the
 words that changed are bold: the diff reads the same on a screen with no color.
 
+Code is in colors, in one column and side by side: keywords, strings, numbers,
+functions, types and comments each take a color of your [theme](../reference/themes.md),
+made lighter or darker where it would not read well on the green or the red of a line.
+The diff is shown at once, plain, and its colors come a moment later: a large file never
+makes the window wait. volee knows some 220 languages, those of `bat` and `delta`. When
+it does not color a file, one word after the counts of the file says why:
+
+| The word | Why |
+| --- | --- |
+| `plain: unknown language` | volee has no grammar for this file |
+| `plain: large file` | the change reaches past line 5,000 |
+| `plain: long line` | a line of more than 1,000 bytes |
+| `plain: slow to color` | coloring it took more than two seconds |
+| `plain: file not at hand` | the file is no longer in the worktree, or is not the one the diff was made from |
+| `plain: not understood` | the grammar failed on a line |
+
+To know where a comment or a string of several lines starts, volee reads the file in the
+worktree of the agent, up to the last line shown; it keeps nothing of it. With a theme
+that follows the colors of your terminal, added and removed lines keep their green and
+their red, and only the lines around them are colored. The decision is
+[ADR 0088](../adr/0088-code-is-coloured-after-the-first-paint.md).
+
 On an agent still at work, `d` opens your diff tool as before: what it did is not
 committed yet, so there is no change to read.
 

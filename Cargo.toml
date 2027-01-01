@@ -47,6 +47,8 @@ schemars = "1.2.3"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["preserve_order"] }
 sha2 = { version = "0.11.1", default-features = false }
+# The grammars of code (ADR 0088): only the parser and the pure Rust engine.
+syntect = { version = "5.3.0", default-features = false, features = ["parsing", "regex-fancy"] }
 tempfile = "3.27.0"
 terminal-colorsaurus = "1.0.3"
 thiserror = "2.0.21"
@@ -54,6 +56,7 @@ toml = { version = "1.2.3", default-features = false, features = ["parse", "serd
 tokio = "1.54.1"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt"] }
+two-face = { version = "0.5.3", default-features = false, features = ["syntect-fancy"] }
 tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
 ulid = "3.0.0"
 unicode-segmentation = "1.14.0"

@@ -1,0 +1,64 @@
+---
+source: crates/volee-tui/src/review/tests.rs
+expression: text
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                                   ✓ 1 to review   3 at work · 2 missions
+╔═ Review ══ docs-api · mission checkout · shop-docs · docs/orders → main · +625 −130 ═════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗
+║ 14 files to read · 2 folded                                                                                                                                                                          ║
+║────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────║
+║ FILES  in reading order · T plain tree     │ M packages/db/schema.prisma   +3 −1   plain: unknown language                                                              file 5 of 14 · change 1 of 1 ║
+║                                            │                                                                                                                                                         ║
+║ TESTS · 2                                  │ @@ -20,6 +20,8 @@ model Refund                                                                                                                          ║
+║  ▾ packages/api/tests/orders/              │  20  20   model Refund {                                                                                                                                ║
+║    ○ M order_page.test.ts           +12 −2 │  21  21     id        String   @id @default(cuid())                                                                                                     ║
+║  ▾ packages/api/tests/refunds/             │  22  22     orderId   String                                                                                                                            ║
+║    ○ A create_refund.test.ts           +84 │▌ 23     −   amount    Int                                                                                                                               ║
+║                                            │      23 +   amountCents Int                                                                                                                             ║
+║ INTERFACES AND DATA · 3                    │      24 +   currency  String   @default("EUR")                                                                                                          ║
+║  ▾ packages/api/                           │      25 +   reason    String?                                                                                                                           ║
+║    ○ M openapi.yaml                    +46 │  24  26     createdAt DateTime @default(now())                                                                                                          ║
+║  ▾ packages/db/migrations/                 │  25  27   }                                                                                                                                             ║
+║    ○ A 0042_refunds.sql                +31 │                                                                                                                                                         ║
+║  ▾ packages/db/                            │                                                                                                                                                         ║
+║▌   ○ M schema.prisma                 +3 −1 │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║ CODE · 8                                   │                                                                                                                                                         ║
+║  ▾ packages/api/src/orders/                │                                                                                                                                                         ║
+║    ○ D legacy_refund.ts                −57 │                                                                                                                                                         ║
+║    ○ M order.ts                     +18 −6 │                                                                                                                                                         ║
+║  ▾ packages/api/src/refunds/               │                                                                                                                                                         ║
+║    ○ A policy.ts                       +41 │                                                                                                                                                         ║
+║    ○ A service.ts                      +96 │                                                                                                                                                         ║
+║  ▾ packages/api/src/                       │                                                                                                                                                         ║
+║    ○ M routes.ts                    +14 −1 │                                                                                                                                                         ║
+║  ▾ packages/payments/src/                  │                                                                                                                                                         ║
+║    ○ M gateway.ts                   +16 −4 │                                                                                                                                                         ║
+║    ○ R client.ts → stripe_client.ts  +3 −3 │                                                                                                                                                         ║
+║  ▾ packages/ledger/src/                    │                                                                                                                                                         ║
+║    ○ M entry.rs                      +9 −3 │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║ CONFIGURATION · 1                          │                                                                                                                                                         ║
+║  ▾ packages/payments/                      │                                                                                                                                                         ║
+║    ○ M package.json                  +2 −1 │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║ FOLDED · 2 · lock, generated               │                                                                                                                                                         ║
+║    ▸ M bun.lock                    +38 −12 │                                                                                                                                                         ║
+║    ▸ M packages/api/src/generate… +212 −40 │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW   tab next file   ] [ next, previous change   space read   c remark   t tree   u side by side   T plain tree   ? keys   esc close
