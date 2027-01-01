@@ -44,6 +44,8 @@ fn same_beside_agents(a: &Snapshot, b: &Snapshot) -> bool {
         && a.disk_low == b.disk_low
         && a.machine == b.machine
         && a.unreadable == b.unreadable
+        // Asked, chosen or guessed: an interface that opens next must know.
+        && a.language == b.language
 }
 
 /// Only git says that work is finished. The work of a mission is on its
@@ -94,6 +96,31 @@ mod tests {
         after.practice.said.asked = true;
         assert!(!same(&before, &after) && !looks_the_same(&before, &after));
         assert!(looks_the_same(&before, &before.clone()));
+    }
+
+    /// The language of the AI moves alone: passed, chosen or guessed again,
+    /// with nothing else new. An interface that opens next must be told, or
+    /// the question asked once comes a second time.
+    #[test]
+    fn a_change_of_the_language_of_the_ai_is_a_change_to_show() {
+        use volee_proto::language::{AiLanguage, Asked};
+        let with = |asked: Asked, value: &str| Snapshot {
+            language: Some(Box::new(AiLanguage {
+                value: value.to_owned(),
+                asked,
+                ..AiLanguage::default()
+            })),
+            ..Snapshot::default()
+        };
+        let never = with(Asked::Never, "English");
+        for after in [
+            with(Asked::Skipped, "English"),
+            with(Asked::Never, "french"),
+            Snapshot::default(),
+        ] {
+            assert!(!same(&never, &after) && !looks_the_same(&never, &after));
+        }
+        assert!(same(&never, &never.clone()));
     }
 
     #[test]
