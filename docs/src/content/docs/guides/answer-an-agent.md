@@ -19,14 +19,18 @@ closes by itself.
 
 ## Answer from Messages
 
-1. `M` opens it. You see the request you select, whole, and all that waits: a list on the left, or a row of signs
-   at the top in a narrow terminal, with `◉` to answer and `✓` to read.
+1. `M` opens it. You see the request you select, whole, and all that waits under **TO ANSWER**: a list on the
+   left, or a row of signs at the top in a narrow terminal. Finished work is not there: it holds nobody up, and
+   [`R` has it](read-and-merge.md).
 2. A digit chooses an answer. Nothing has left yet.
 3. `↵` sends it.
 4. For five seconds, `u` takes it back.
 
 `n` goes to the next request. The one you leave comes back later. `o` opens the conversation of the
 agent, to answer there or to see what led to its question.
+
+A request that leaves the list while you are on it says why, as volee sees it: `working`, or `its mission is
+closed`.
 
 ![Messages opens on an agent that asks to run make migrate. Allow, this time only is chosen, then sent. A bar counts five seconds, and volee says that the answer arrived.](../../../../public/films/answer-a-permission.webp)
 *`1` only chooses. After `↵`, the answer waits five seconds before it leaves: `u` takes it back. The film cuts that wait, where the picture darkens.*
@@ -102,12 +106,39 @@ it, and the last line says so. `esc` gives the conversation back as it was.
 
 <details><summary>An agent waits, but asked nothing</summary>
 
-<!-- re-read with the next release: after x, volee will say "Set aside: <name> does not wait for you." x will also work from the open conversation of the agent, in NORMAL, and a key that only works in the tree will say so. -->
-
 Some agents end with "tell me when I can go on" and no real question. volee reads it in their
 last words, in English or in French, and says *seems to wait for you*. If the agent works for another
 one, that one has five minutes to answer first. It is a guess. Open
-the agent, or write to it with `w`: it gets your words at once. `x` says that it was not waiting.
+the agent, or write to it with `w`: it gets your words at once.
+
+`x` says that it was not waiting, from the tree or in its conversation. volee answers `Set aside`, and sends
+nothing to the agent. The line comes back if the agent says it again.
+
+A guess that nobody answered grows old. volee sets it aside by itself after 24 hours only if you chose so, in
+[good practice](good-practice.md#an-old-guess).
+
+A question that an agent asked the agent above it, and that nobody answered, comes to you too. That one is not a
+guess, and volee never sets it aside.
+
+</details>
+
+<details><summary>You stopped an agent, and it did not go on</summary>
+
+You press `esc` while an agent does what you just told it. If it does not go on within a minute, its card and
+Messages say `interrupted`, with no sound: you may be writing what comes next.
+
+In Messages, `1` tells it to go on with what you last told it, and `2` or `x` sets the line aside. The line leaves
+by itself as soon as the agent works again.
+
+</details>
+
+<details><summary>An action that nobody does</summary>
+
+In a [mission](run-a-mission.md), a step can be asked of a new agent that never comes, or that is gone. Messages
+lists it under `NOBODY DOES IT`, and the top line counts it.
+
+Each line says what was asked and why. You launch a new agent, drop the action, or give it to an agent that is
+free, when there is one. volee gives none of them to an agent by itself, and they make no sound.
 
 </details>
 
@@ -147,4 +178,4 @@ takes it for answered. Nothing is lost. Answer in the conversation.
 
 ## Next
 
-It has finished? [Read and merge its work](read-and-merge.md).
+It has finished? [Read and merge its work](read-and-merge.md). [Every key of Messages](../reference/keys.md)

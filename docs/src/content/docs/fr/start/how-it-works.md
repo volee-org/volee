@@ -46,7 +46,8 @@ Ce qui manque aujourd'hui est dans [la feuille de route](../../project/roadmap.m
 
 **Agent.** Une IA au travail sur votre code, dans sa propre session. Celui que vous avez ouvert
 vous-même compte autant que celui que volee a lancé. Ici, c'est
-[Claude Code](../reference/agents.md#claude-code).
+[Claude Code](../reference/agents.md#claude-code). Ce qu'un agent fait tourner, une commande en arrière-plan par
+exemple, est écrit sous sa carte. Un échec y reste, en rouge.
 
 **Daemon.** Le petit programme qui écoute en arrière-plan, sur votre machine seulement. Vous ne le
 voyez jamais. Ce que vous regardez, c'est l'écran de volee, dans votre terminal.
@@ -60,9 +61,10 @@ Pendant qu'il est arrêté, vos agents travaillent et vous posent leurs question
 terminal.
 
 **Décision.** Quelque chose qui vous attend : une autorisation (« puis-je lancer cette commande ? »),
-une question (« laquelle de ces deux solutions ? ») ou un travail fini à lire. volee les réunit au
-même endroit et les y montre tant qu'elles n'ont pas de réponse. Vous répondez là ou dans
-la conversation de l'agent, et la première réponse compte. Depuis volee, vous avez une heure pour
+une question (« laquelle de ces deux solutions ? ») ou un travail fini à lire. volee réunit ce qui attend une
+réponse dans une fenêtre, Messages, et le travail fini dans une autre, To review. Chaque chose y reste tant que
+vous ne vous en êtes pas occupé. Vous répondez dans Messages ou dans la conversation de l'agent, et la première
+réponse compte. Depuis volee, vous avez une heure pour
 répondre à une autorisation, un jour pour une question. Ensuite, il faut répondre dans la conversation
 de l'agent : dans Messages, `o` l'ouvre. Un agent peut aussi demander votre avis et continuer sans
 attendre.
@@ -82,8 +84,8 @@ rôles](../guides/roles.md) disent qui fait quoi.
 2. Il veut installer un paquet et demande une autorisation. volee vous montre la demande. L'agent
    attend.
 3. Vous l'autorisez, une fois. L'agent continue.
-4. Il finit, avec trois commits. volee consulte git et vous montre le travail : ce qui a changé, le
-   risque estimé par des règles simples, ce qui n'est pas fait.
+4. Il finit, avec trois commits. volee consulte git et vous montre le travail : ce qui était demandé, ce que
+   l'agent dit avoir fait, ce que volee a vérifié lui-même, puis ce qui a changé, fichier par fichier.
 5. Vous demandez une correction. Elle arrive. Vous fusionnez le commit que vous avez lu.
 
 Et si vous étiez parti déjeuner à l'étape 2 ? Rien n'a été décidé : l'agent attend toujours. Après une heure, il
@@ -100,6 +102,10 @@ referait pas. S'il en trouve, il garde la copie et dit pourquoi.
 
 *Pour vérifier : pendant qu'un agent travaille, lancez `volee daemon stop`. L'agent continue dans son
 propre terminal.*
+
+**Rien de lui-même, sauf si vous le choisissez.** volee peut faire quelques gestes sans vous, comme clore une
+mission terminée. Chacun est un choix à trois positions : volee le fait, volee le propose, ou jamais.
+[Les bonnes pratiques](../guides/good-practice.md)
 
 ## Ensuite
 

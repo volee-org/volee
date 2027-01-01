@@ -19,14 +19,18 @@ disparaît alors de l'autre endroit.
 
 ## Répondre depuis Messages
 
-1. Ouvrez Messages avec `M`. Vous voyez la demande sélectionnée, en entier, et tout ce qui vous attend : une liste à
-   gauche ou, dans un terminal étroit, une rangée de signes en haut, avec `◉` pour répondre et `✓` pour lire.
+1. Ouvrez Messages avec `M`. Vous voyez la demande sélectionnée, en entier, et tout ce qui vous attend sous
+   **TO ANSWER** (à répondre) : une liste à gauche ou, dans un terminal étroit, une rangée de signes en haut. Le
+   travail fini n'y est pas : il ne fait attendre personne, et [`R` le réunit](read-and-merge.md).
 2. Choisissez une réponse avec son chiffre. Rien n'est encore parti.
 3. Envoyez-la avec `↵`.
 4. Pendant cinq secondes, `u` annule l'envoi.
 
 `n` passe à la demande suivante. Celle que vous laissez de côté reviendra. `o` ouvre la conversation de
 l'agent, pour y répondre ou pour voir ce qui a mené à sa question.
+
+Une demande qui quitte la liste pendant que vous êtes dessus dit pourquoi, tel que volee le voit : `working` (au
+travail), ou `its mission is closed` (sa mission est fermée).
 
 ![Messages s'ouvre sur un agent qui demande à lancer make migrate. L'autorisation pour cette fois est choisie, puis envoyée. Une barre compte cinq secondes, et volee dit que la réponse est arrivée.](../../../../../public/films/answer-a-permission.webp)
 *`1` ne fait que choisir. Après `↵`, la réponse attend cinq secondes avant de partir : `u` la reprend. Le film coupe cette attente, là où l'image s'assombrit.*
@@ -108,13 +112,41 @@ la conversation, telle que vous l'aviez laissée.
 
 <details><summary>Un agent attend, mais n’a rien demandé</summary>
 
-<!-- re-read with the next release: after x, volee will say "Set aside: <name> does not wait for you." x will also work from the open conversation of the agent, in NORMAL, and a key that only works in the tree will say so. -->
-
 Certains agents finissent par « dites-moi quand je peux continuer », sans poser de vraie question. volee
 le lit dans leurs derniers mots, en anglais ou en français, et affiche *seems to wait for you* (semble
 vous attendre). Si l'agent travaille pour un autre agent, celui-ci a cinq minutes pour répondre avant
 vous. Ce n'est qu'une supposition. Ouvrez l'agent, ou écrivez-lui avec `w` : il reçoit vos mots aussitôt.
-S'il n'attendait pas, dites-le avec `x`.
+
+S'il n'attendait pas, dites-le avec `x`, depuis l'arbre ou dans sa conversation. volee répond `Set aside` (mis
+de côté), et n'envoie rien à l'agent. La ligne revient si l'agent le redit.
+
+Une supposition à laquelle personne n'a répondu vieillit. volee la met de côté de lui-même au bout de 24 heures
+seulement si vous l'avez choisi, dans [les bonnes pratiques](good-practice.md#une-vieille-supposition).
+
+Une question qu'un agent a posée à l'agent au-dessus de lui, et à laquelle personne n'a répondu, vous revient
+aussi. Celle-là n'est pas une supposition, et volee ne la met jamais de côté.
+
+</details>
+
+<details><summary>Vous avez arrêté un agent, et il n’a pas repris</summary>
+
+Vous tapez `esc` pendant qu'un agent fait ce que vous venez de lui dire. S'il ne reprend pas dans la minute, sa
+carte et Messages disent `interrupted` (interrompu), sans faire de bruit : vous êtes peut-être en train
+d'écrire la suite.
+
+Dans Messages, `1` lui dit de reprendre ce que vous lui avez dit en dernier, et `2` ou `x` met la ligne de côté.
+La ligne part d'elle-même dès que l'agent retravaille.
+
+</details>
+
+<details><summary>Une action que personne ne fait</summary>
+
+Dans une [mission](run-a-mission.md), une étape peut être demandée à un nouvel agent qui ne vient jamais, ou qui
+est parti. Messages la montre sous `NOBODY DOES IT` (personne ne la fait), et la ligne du haut la compte.
+
+Chaque ligne dit ce qui était demandé et pourquoi. Vous lancez un nouvel agent, vous abandonnez l'action, ou vous
+la donnez à un agent libre, quand il y en a un. volee n'en donne aucune à un agent de lui-même, et elles ne font
+aucun bruit.
 
 </details>
 
@@ -157,4 +189,4 @@ conversation.
 
 ## Ensuite
 
-Il a fini ? [Lisez son travail et fusionnez-le](read-and-merge.md).
+Il a fini ? [Lisez son travail et fusionnez-le](read-and-merge.md). [Toutes les touches de Messages](../reference/keys.md)

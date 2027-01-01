@@ -39,79 +39,49 @@ C'est la vraie interface, avec des agents inventés. Répondez-leur, ouvrez-les,
 travail : rien de tout cela n'existe. La démo ne lance aucun agent et ne coûte rien.
 L'interface est en anglais.
 
-<!-- re-read with the next release: the tree is drawn around a trunk at every width: the lead on top, a branch for
-each mission on one side of the trunk, and a card for each agent that keeps its place whatever the agent does. Under a
-card, what the agent runs. A narrow terminal no longer shows an indented list. The films that show the tree are made
-again. -->
+Le milieu de l'écran est un arbre : le lead en haut, une branche par mission, et une carte par agent. Une carte
+garde sa place quoi que fasse son agent, et ce que l'agent fait tourner est écrit dessous.
 
-Les films de ce guide sont pris dans un terminal étroit, pour rester lisibles sur un téléphone. Dans un terminal plus
-large, les mêmes écrans montrent plus de choses à la fois : vos agents à gauche, et une carte pour chacun dans l'arbre.
+Les films de ce guide sont pris dans un terminal étroit, pour rester lisibles sur un téléphone. Un terminal plus
+large ajoute la liste de vos agents à gauche, et plus de lignes sur chaque carte.
 
-Trois touches suffisent pour l'instant : `M` réunit ce que les agents attendent de vous, `?` donne
-les touches de l'écran où vous êtes, `q` ferme. Les majuscules se tapent avec `maj` : `M`, c'est `maj` et
-`m`.
+Quatre touches suffisent pour l'instant : `M` réunit ce que les agents vous demandent, `R` le travail qu'ils ont
+fini, `?` donne les touches de l'écran où vous êtes, `q` ferme. Les majuscules se tapent avec `maj` : `M`, c'est
+`maj` et `m`.
 
-![volee s'ouvre sur des agents inventés, présentés en arbre. La sélection descend jusqu'à docs-fix, qui a fini. Messages s'ouvre sur lui et propose la suite, puis se ferme, et l'arbre revient.](../../../../../public/films/look-around.webp)
+![volee s'ouvre sur des agents inventés, présentés en arbre de cartes. La sélection va sur refunds-api, qui demande une permission. Messages s'ouvre sur sa demande, puis se ferme, et l'arbre revient.](../../../../../public/films/look-around.webp)
 *`M` s'ouvre sur l'agent sélectionné, quand il attend quelque chose de vous. `esc` ramène toujours en arrière.*
 
 **Vous retrouverez**, après `q`, votre propre terminal. Rien n'a changé sur votre machine.
 
 ## Ouvrir volee pour la première fois
 
-<!-- remove with the next release: where to type volee the first time. The session of the AI starts in an empty
-folder of volee's own. -->
-
-Sur l'un des écrans, une IA peut vous aider. Commencez dans un dossier vide, où elle n'a rien à lire
-([pourquoi](first-start.md#ce-quelle-peut-lire)) :
-
-```sh
-mkdir -p ~/volee-start && cd ~/volee-start
-claude
-```
-
-Claude Code demande si vous faites confiance à ce dossier. Choisissez *Yes, I trust this folder* (oui, je fais confiance à ce
-dossier) avec `↓`, puis `↵` : la réponse déjà sélectionnée peut être *No, exit* (non, quitter). Quittez ensuite avec `/exit`.
-Sans cet accord, l'IA ne peut pas démarrer. Dans le même dossier :
-
 ```sh
 volee
 ```
 
-Après cette première fois, tapez `volee` où vous voulez.
+Tapez-le où vous voulez. La première fois, quelques petits écrans se suivent. Rien ne change dans vos réglages ni
+dans vos projets sans votre accord.
 
-La première fois, quatre petits écrans se suivent. Rien ne change dans vos réglages ni dans vos projets sans votre
-accord.
-
-1. **Ce qu'il a trouvé.** Votre agent, git, et le nombre de projets où une IA a travaillé.
-2. **Les couleurs.** Choisissez un thème : l'écran change à mesure que vous parcourez la liste.
-3. **Vos choix.** *connect volee to Claude Code* (relier volee à Claude Code) est coché :
+1. **La langue de l'IA.** Un seul champ : la langue dans laquelle vos agents vous écrivent. Il contient ce que
+   volee suppose. `↵` garde ce qui est écrit, `esc` passe. Les écrans de volee, eux, restent en anglais.
+2. **Ce qu'il a trouvé.** Votre agent, git, et le nombre de projets où une IA a travaillé.
+3. **Les couleurs.** Choisissez un thème : l'écran change à mesure que vous parcourez la liste.
+4. **Les bonnes pratiques.** Ce que volee peut faire de lui-même. Trois choix : *volee looks after it* (volee
+   s'en occupe), *volee proposes* (volee propose), *never* (jamais). Le curseur est sur *volee proposes* : volee ne
+   fait alors rien de lui-même, il conseille seulement, et une touche dit oui.
+   [Ce que fait chaque choix](../guides/good-practice.md)
+5. **Vos choix.** *connect volee to Claude Code* (relier volee à Claude Code) est coché :
    volee ajoute ses propres lignes dans `~/.claude/settings.json`, pour que vos agents le
    préviennent quand ils vous attendent. La relecture automatique, elle, n'est pas cochée : une
    deuxième IA lirait chaque travail fini, sur votre quota Claude. `espace` coche ou décoche,
-   `o` montre les fichiers, `↵` puis `y` enregistre. **Allez jusqu'à ce `y`** : si vous quittez avant,
-   la relecture automatique est activée.
-4. **Vos projets.** Une IA peut les trouver pour vous : elle lit, n'a aucun outil pour modifier un
-   fichier et utilise votre quota Claude. volee lui demande de n'ouvrir que ce qui décrit un projet, et [rien ne
-   l'empêche de lire plus](first-start.md#ce-quelle-peut-lire). C'est vous qui validez la liste. Sinon, tapez `m` et
-   cochez-les vous-même, sans IA.
-
-<!-- re-read with the next release: the screen of the AI changes its words. At 100x30, in this order:
-"↵ opens a session here, in volee. volee asks it to read only the marks of projects. Nothing prevents it from reading
-more, with your rights and settings. m does this step by hand, with no AI."
-"The marks are README, CLAUDE.md and the like; it is asked to stay out of keys, credentials, .env files and ~/.config.
-It has no tool to edit files; Claude Code asks before a command, unless your settings allow it. volee follows the
-session here. It uses your account's quota."
-"m  no AI: tick the projects yourself"
-At 80x24: the first three lines, then "↓ 5 more below".
-The session starts in an empty folder of volee's own, wherever volee was typed: "It starts in an empty folder of
-volee's own: Claude Code asks once if you trust it." When Claude Code does not start it, the screen says "Not started
-yet. Claude Code says: <the whole reason of Claude Code> · It often asks you to trust volee's empty folder first: t
-opens Claude Code there, in volee. Answer, close it, and the session starts. m goes on without an AI." The reason seen
-for real: "Workspace not trusted. Run `claude` in <folder>/first-start once and accept the trust prompt, then retry."
-The keys: "↵ start it again   t open Claude Code there   m by hand   c check again   esc skip". t opens "Trust this
-folder?" in volee, with "No, exit" chosen already; after the answer, a window says "the program ended · … esc closes".
-Seen for real: No brings back to that screen, Yes starts the session. Not seen: that screen at 80x24. The page will
-say: press t once, and volee never answers in your place. -->
+   `o` montre les fichiers, `↵` puis `y` enregistre.
+6. **Vos projets.** Une IA peut les trouver pour vous, sur votre quota Claude. Elle liste vos dossiers et ne lit
+   que les fichiers qui décrivent un projet : volee refuse le reste, quoi que permettent vos propres réglages
+   ([ce qu'elle peut lire](first-start.md#ce-quelle-peut-lire)). Elle démarre dans un dossier vide, propre à
+   volee, et Claude Code demande une fois si vous faites confiance à ce dossier : `t` ouvre sa question dans volee,
+   et la réponse vous appartient. C'est vous qui validez la liste. Sinon, tapez `m` et cochez les projets
+   vous-même, sans IA.
 
 **L'écran affiche *No project seen* (aucun projet vu) ?** Il ne liste que les projets où une IA a déjà
 travaillé. Continuez avec `↵`. Vous ajouterez le vôtre plus tard, depuis un terminal, en donnant son
@@ -132,12 +102,9 @@ dit `the account's hooks cover every session`.
 
 Que regarde volee, et que peut lire cette IA ? [Le premier démarrage](first-start.md) le dit en détail.
 
-<!-- re-read with the next release: the automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. -->
-
-Vous pouvez sortir à chaque étape avec `esc`. Pour changer la liste plus tard, tapez `espace`, `u`, `s`. **Si vous
-sortez avant d'avoir enregistré vos choix, la relecture automatique est activée** : les changements de
-chaque travail fini partent chez Anthropic, avec votre compte Claude, et comptent dans votre quota. Pour
-la désactiver, tapez `,` et allez sur *automatic review* (relecture automatique).
+Vous pouvez sortir à chaque étape avec `esc`. Pour changer la liste plus tard, tapez `espace`, `u`, `s`. La
+relecture automatique reste désactivée tant que vous ne la cochez pas : pour la changer plus tard, tapez `,` et
+allez sur *automatic review* (relecture automatique).
 
 **Vous préférez la ligne de commande, ou un seul projet ?** `volee agents setup --dry-run` dit
 ce qui serait écrit, et `volee agents setup` l'écrit. Ajoutez `--project .` pour vous limiter au projet
@@ -145,19 +112,18 @@ où vous êtes.
 
 ## Lire l'écran
 
-<!-- re-read with the next release: the list is the tree put in lines: a branch before each name, no column for the
-role (it is read where the row is, and ◆ is before the name of what leads), and `s` changes its order. To check: "The
-tree shows only the group of the agent you selected", and the list hidden under 100 columns. -->
-
 - **La ligne du haut** nomme les agents qui vous attendent et dit depuis quand. Si elle ne nomme personne,
-  aucun agent n'est bloqué.
+  aucun agent n'est bloqué. À droite, elle compte les travaux finis que vous n'avez pas encore lus.
 - **À gauche**, vos agents, chacun avec son état. Dans un terminal de moins de 100 colonnes, cette liste est cachée :
   `tab` l'ouvre.
-- **Au milieu**, vos agents encore : en arbre, qui montre qui travaille pour qui, ou en liste. volee commence par
-  la liste quand vous avez ouvert tous vos agents vous-même. `v` passe de l'un à l'autre.
-  L'arbre ne montre que le groupe de l'agent sélectionné, la liste les montre tous.
-- **La ligne du bas** donne les touches : `M` Messages (tout ce qui vous attend), `J` Journal (ce qui a été décidé), `W`
-  Worktrees (les copies où travaillent les agents).
+- **Au milieu**, vos agents encore, en arbre de cartes, qui montre qui travaille pour qui. `v` en fait une liste,
+  une ligne par agent, et revient à l'arbre.
+- **La ligne du bas** donne les touches : `M` Messages (qui vous attend), `R` To review (le travail fini), `J`
+  Journal (ce qui a été décidé), `W` Worktrees (les copies où travaillent les agents), `H` History (les missions
+  que vous avez fermées).
+
+Avec deux leads ou plus, l'arbre montre un lead à la fois. Une rangée d'onglets les nomme, et `]` et `[` passent
+de l'un à l'autre. [Toutes les touches, écran par écran](../reference/keys.md)
 
 Trois signes à connaître : un `◉` rouge vous attend, un `◐` jaune voudrait votre avis mais
 continue, un `✓` vert a fini. [Tous les autres, et quoi faire](../reference/signs.md#létat-dun-agent).
@@ -210,8 +176,8 @@ projet) : vérifiez-la, `←` `→` en changent. Le vôtre n'y est pas ? Tapez `
 `tab`, et tapez son dossier, par exemple `~/practice`. volee trouve un nom et
 montre la commande sous **WILL RUN** (ce qui va être lancé). `↵` la lance.
 
-![Le menu s'ouvre avec espace, puis a et w. Dans la fenêtre d'une nouvelle mission, une phrase est tapée : Show the empty state. Le nom show-empty-state vient tout seul. Après Entrée, un nouvel agent est dans l'arbre.](../../../../../public/films/launch.webp)
-*volee tire le nom de vos mots. La démo ne lance rien, et le dit : en vrai, la conversation de l'agent s'ouvre. L'arbre ne montre que son groupe, et `tab` donne la liste complète.*
+![Le menu s'ouvre avec espace, puis a et w. Dans la fenêtre d'une nouvelle mission, une phrase est tapée : Show the empty state. Le nom show-empty-state vient tout seul. Après Entrée, une nouvelle carte est dans l'arbre.](../../../../../public/films/launch.webp)
+*volee tire le nom de vos mots. La démo ne lance rien, et le dit : en vrai, la conversation de l'agent s'ouvre.*
 
 Commencez petit : « ajoute une ligne sur l'installation dans le README, et fais un commit ».
 
@@ -219,8 +185,8 @@ L'agent travaille sur une copie séparée de votre projet : vos propres fichiers
 dans un nouveau dossier du projet, `.claude/`, que `git status` montre ensuite. L'agent s'ouvre dans volee. S'il demande si vous faites confiance au dossier, choisissez *Yes, I trust this folder* dans sa
 conversation. Revenez lui parler quand vous voulez, avec `↵` puis `i`.
 
-**Vous verrez** son nom sur l'écran principal. Dans la liste de gauche, il est sous *MISSIONS* : c'est ainsi que volee
-appelle un travail que vous confiez. `●` veut dire qu'il travaille.
+**Vous verrez** sa carte dans l'arbre, qui dit `working` (au travail). Dans la liste de gauche, il est sous
+*MISSIONS* : c'est ainsi que volee appelle un travail que vous confiez.
 
 Un seul agent suffit pour commencer. Le jour où vous en voudrez plusieurs, lisez [les
 rôles](../guides/roles.md).
@@ -229,44 +195,37 @@ rôles](../guides/roles.md).
 
 Fusionner, c'est faire entrer le travail de l'agent dans votre branche principale. **Ici, rien n'est fusionné tant
 que vous n'avez pas tapé `m`, puis `y`.** (Une [règle ou un lead](security.md#qui-peut-dire-oui) peuvent
-aussi fusionner, une fois que vous les avez mis en place.) Dans Messages, le premier choix s'appelle
-*Merge it* (le fusionner), mais il ne fait qu'ouvrir le travail.
+aussi fusionner, une fois que vous les avez mis en place.)
 
-Quand l'agent a fait son commit et fini son tour, la ligne du haut dit `1 to read` (1 à lire). `M`
-montre son travail sous **TO READ** (à lire), ou par un `✓` dans la rangée du haut si votre terminal est étroit. `1`, puis `↵`, l'ouvre. **Vous verrez :**
+Quand l'agent a fait son commit et fini son tour, la ligne du haut dit `✓ 1 to review` (1 à relire). `R` ouvre
+**To review**, avec son travail sur une ligne. **Vous verrez :**
 
-- Le résumé, le risque estimé, les fichiers.
-- **Ce qui reste à faire**, s'il y a quelque chose : une étape oubliée, des tests en échec. *no test run seen*, à
-  côté des fichiers, veut dire que volee n'a vu personne lancer les tests.
-- Avec `d`, les changements. `q` les ferme, pas `esc`. Si vous avez lazygit, volee demande
-  d'abord avec quoi les ouvrir, et `↵` choisit sa propre vue. Avec `f`, vous demandez une correction, dans vos mots.
+- **Ce qu'est ce travail**, en trois parties : ce qui a été demandé, ce que l'agent dit avoir fait, et ce que
+  volee a vérifié lui-même.
+- Avec `↵`, les changements, fichier par fichier, comme on lit une pull request. `esc` les ferme.
+- Avec `m`, d'abord le travail entier : son résumé, le risque estimé, ses fichiers, et **ce qui reste à faire**,
+  s'il y a quelque chose : une étape oubliée, des tests en échec. *no test run seen*, à côté des fichiers, veut
+  dire que volee n'a vu personne lancer les tests.
+- Avec `f`, vous demandez une correction, dans vos mots.
 
-![Dans Messages, le premier choix d'un travail fini est envoyé. Le travail s'ouvre, avec son résumé, son risque, ce qu'il laisse ouvert et ses fichiers.](../../../../../public/films/read.webp)
-*Rien n'est encore fusionné : _Merge it_ (le fusionner) ouvre seulement le travail, pour que vous le lisiez. C'est `m`, puis `y`, qui le fusionne.*
+<!-- film: to-review -->
 
 **Votre projet n'existe que sur votre machine, comme celui d'exercice ?** Quand le résultat vous
-convient, tapez `m`, puis `y`.
+convient, tapez `m` sur le travail ouvert, puis `y`.
 
 **Votre projet est sur GitHub ?** Le travail y entre par une pull request (une demande de fusion), et volee
 a besoin de `gh`, la commande de GitHub, connectée à votre compte.
 
 1. Un agent lancé par volee ne doit rien pousser vers GitHub de lui-même : c'est écrit dans ses
    consignes. Tapez `w` et demandez-lui : « pousse ta branche et ouvre une pull request ».
-2. Quand il dit que c'est fait, rouvrez son travail : `M`, `1`, `↵`.
-3. Tapez `m`, puis `y`.
+2. Quand il dit que c'est fait, rouvrez son travail : `R`, puis `m`.
+3. Tapez encore `m`, puis `y`.
 
 **Votre projet est chez un autre hébergeur de code**, comme GitLab ? [Vous fusionnez
 là-bas](../reference/code-hosts.md#sur-gitlab-ou-un-autre-hébergeur).
 
-**Vous verrez** `Merged` (fusionné), avec le nom de la branche de destination. La ligne du haut peut encore dire
-`1 to read` : c'est maintenant le compte rendu de l'agent. Ouvrez-le avec `M`, `1`, `↵`, et `✓ merged` s'affiche
-à côté de l'agent. volee fusionne exactement ce que vous avez lu et n'efface aucune branche.
-
-<!-- remove with the next release: the wrong words on the bottom line after a merge opened from Messages. -->
-
-Avec la 0.30.0, la ligne du bas peut dire *That request is gone... Nothing was sent.* (cette demande n'est plus
-là, rien n'a été envoyé). **Votre travail est quand même fusionné** si la fenêtre dit `Merged`, ou si le Journal
-(`J`) le dit.
+**Vous verrez** `Merged` (fusionné), avec le nom de la branche de destination. volee fusionne exactement ce que
+vous avez lu et n'efface aucune branche.
 
 Et vos fichiers à vous ?
 

@@ -46,7 +46,8 @@ What is not there today is in [the roadmap](../project/roadmap.md).
 
 **Agent.** An AI at work on your code, in a session of its own. One you opened
 yourself counts as much as one volee started. Here, it is
-[Claude Code](../reference/agents.md#claude-code).
+[Claude Code](../reference/agents.md#claude-code). What an agent runs, such as a command in the background, is
+listed under its card. A failure stays there, in red.
 
 **Daemon.** The small program that listens, in the background, on your machine
 only. You never look at it. What you look at is volee's screen, in your terminal.
@@ -60,8 +61,9 @@ While it is stopped, your agents work, and ask you in their own terminals.
 
 **Decision.** Something that waits for you: a permission ("may I run this
 command?"), a question ("which of these two?") or finished work to read. volee
-gathers them in one place, and shows them there until they have an answer. You can answer there, or in the
-agent's own conversation: the first answer counts. From volee, a permission can be answered for an hour, and a
+gathers what waits for an answer in one window, Messages, and finished work in another, To review. Each stays
+there until you have dealt with it. You can answer in Messages, or in the agent's own conversation: the first
+answer counts. From volee, a permission can be answered for an hour, and a
 question for a day. After that, only the agent's conversation takes the answer: in Messages, `o` opens it. An agent can also ask for your
 opinion, and go on without waiting.
 
@@ -79,8 +81,8 @@ That is all you need. When several agents work together, [the roles](../guides/r
 2. It wants to install a package, and asks for a permission. volee holds the
    request and shows it to you. The agent waits.
 3. You allow it, once. The agent goes on.
-4. It finishes, with three commits. volee reads git and shows you the work: what
-   changed, how risky it looks by simple rules, what is not done.
+4. It finishes, with three commits. volee reads git and shows you the work: what was asked, what the agent says
+   it did, what volee checked itself, then what changed, file by file.
 5. You ask for a correction. It comes. You merge the commit you read.
 
 Were you at lunch at step 2? Nothing was decided: the agent is still waiting. After an hour, it waits in its own
@@ -97,6 +99,10 @@ that no build makes again. Otherwise it keeps it, and says why.
 
 *How to check: with an agent at work, run `volee daemon stop`. The agent goes on
 in its own terminal.*
+
+**Nothing by itself, unless you choose it.** volee can do a few things without you, such as closing a mission that
+is over. Each is a choice with three positions: volee does it, volee proposes it, or never.
+[Good practice](../guides/good-practice.md)
 
 ## Next
 

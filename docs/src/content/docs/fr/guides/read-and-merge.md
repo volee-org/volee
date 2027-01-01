@@ -66,7 +66,8 @@ changements d'un fichier à côté.
 - `space` (la barre d'espace) marque un fichier comme lu. La première ligne les compte : `3 of 12 files read`
   (3 fichiers lus sur 12). La marque tombe toute seule quand l'agent change de nouveau ce fichier. Elle est à
   vous : un agent ne peut pas en poser.
-- `u` met l'ancien et le nouveau côte à côte, dans un terminal d'au moins 160 colonnes.
+- `u` met l'ancien et le nouveau côte à côte, dans un terminal d'au moins 160 colonnes. Dans To review, la même
+  touche reprend votre dernière réponse, comme dans Messages.
 - **Les lignes ajoutées sont vertes et les lignes retirées sont rouges**, chacune avec son signe, `+` ou `−` :
   le changement se lit donc aussi sur un écran sans couleur. Le code lui-même prend les couleurs de votre
   [thème](../reference/themes.md). Un très gros fichier reste sans couleur, et un mot dit pourquoi.

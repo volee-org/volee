@@ -61,7 +61,8 @@ agent changes, as a code host shows a pull request: the files on the left, the c
 - `tab` goes to the next file, `]` and `[` to the next change and the one before.
 - `space` marks a file as read. The first line counts them: `3 of 12 files read`. The mark falls by itself when
   the agent changes that file again. It is yours: an agent cannot set one.
-- `u` shows the old and the new side by side, in a terminal of 160 columns or more.
+- `u` shows the old and the new side by side, in a terminal of 160 columns or more. In To review, the same key
+  takes your last answer back, as it does in Messages.
 - **Added lines are green and removed lines are red**, each with its sign, `+` or `−`, so the change reads on
   a screen with no color too. The code itself is in the colors of your [theme](../reference/themes.md). A very
   large file stays plain, and one word says why.

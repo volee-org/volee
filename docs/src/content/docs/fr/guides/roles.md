@@ -84,7 +84,8 @@ consigne.
 > fais pareil pour la facture.
 
 **Ce que vous voyez.** Son nom, sous *MISSIONS* dans la liste de gauche : dans volee, tout travail que vous
-confiez est une **mission**, même avec un seul agent. Un `✓` vert signale un travail à lire.
+confiez est une **mission**, même avec un seul agent. Sa carte dit `✓ finished` (fini) quand il y a un travail à
+lire.
 
 ## Vous ne voulez plus tout suivre : un lead
 
@@ -124,8 +125,14 @@ Une autre consigne lui dit de ne fusionner et de ne clore une mission que si vou
 
 Le mercredi, vous ajoutez un objectif dans la même conversation. Le lead connaît déjà les autres.
 
-**Ce que vous voyez.** Au milieu de l'écran, le lead en haut, et sous lui tous les agents qu'il a
-lancés. Vous lui parlez dans sa conversation, et c'est là qu'il vous rend compte.
+**Ce que vous voyez.** Au milieu de l'écran, le lead en haut, et sous lui une branche par mission, avec une carte
+par agent. Vous lui parlez dans sa conversation, et c'est là qu'il vous rend compte.
+
+Un lead qui vous parle pendant des jours porte une longue conversation, qui coûte plus cher à chaque tour. volee
+peut lui en donner [une neuve](good-practice.md#un-lead-devenu-lourd), si vous le choisissez.
+
+**Avec un deuxième lead**, l'arbre montre un lead à la fois. Une rangée d'onglets les nomme : `]` et `[` passent
+de l'un à l'autre, et `v` donne la liste de tous les agents.
 
 ## Un gros objectif : un coordinateur
 
@@ -160,10 +167,8 @@ sa consigne.
 **Ce que vous voyez.** La mission, et ses workers en dessous. À la fin, un seul changement
 à lire par projet, quel que soit le nombre de workers.
 
-<!-- re-read with the next release: the tree is drawn around a trunk at every width: the lead on top, a branch for
-each mission on one side of the trunk, and a card for each agent that keeps its place whatever the agent does. Under a
-card, what the agent runs. A narrow terminal no longer shows an indented list. The films that show the tree are made
-again. -->
+**Elle a commencé avec un seul worker, et elle a grandi ?** Inutile de recommencer : volee peut placer [un
+coordinateur au-dessus des agents déjà là](good-practice.md#un-coordinateur-quand-la-mission-grandit).
 
 ![Dans l'arbre, la sélection part d'un worker en rouge, qui attend une autorisation. Elle monte au coordinateur de sa mission, puis au lead, et redescend jusqu'au worker.](../../../../../public/films/tree.webp)
 *Suivez la sélection : un worker, son coordinateur, puis le lead qui les dirige.*
@@ -172,11 +177,12 @@ again. -->
 
 Les trois étapes sont les mêmes, quel que soit l'agent qui a fait le travail :
 
-1. **Lire.** `M` (`maj` et `m`) ouvre Messages : les travaux finis sont sous **TO READ** (à lire).
+1. **Lire.** `R` (`maj` et `r`) ouvre To review (à relire) : chaque travail fini y tient sur une ligne.
 2. **Fusionner.** Dans le travail ouvert, `m`, puis `y`. [Lire un travail et le
    fusionner](read-and-merge.md)
 3. **Clore.** Sélectionnez la mission, puis `espace`, `a`, `c`. Ses agents au repos sont arrêtés, et les
-   copies dont le travail est fusionné sont supprimées. [Ranger](tidy-up.md#clore-une-mission)
+   copies dont le travail est fusionné sont supprimées. La mission quitte l'écran, et `H` garde sa ligne.
+   [Ranger](tidy-up.md#clore-une-mission)
 
 Si vous avez un lead, demandez-lui les deux dernières : « fusionne les remboursements, puis clos la
 mission ». Le lead lui-même reste là pour vos objectifs suivants. Pour l'arrêter, sélectionnez-le,

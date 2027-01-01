@@ -96,7 +96,7 @@ told not to push.
 > the invoice.
 
 **What you see.** Its name, under *MISSIONS* in the list on the left: in volee, any work you hand out is a
-**mission**, even with a single agent. A green `✓` says that there is something to read.
+**mission**, even with a single agent. Its card says `✓ finished` when there is something to read.
 
 ## You no longer want to follow it all: a lead
 
@@ -133,8 +133,14 @@ It is also told to merge or close only when you ask, but **volee does not check 
 
 On Wednesday, you add a goal in the same conversation. The lead knows the others.
 
-**What you see.** In the middle of the screen, the lead at the top, and under it all the agents it
-started. You ask, and it reports, in its conversation.
+**What you see.** In the middle of the screen, the lead at the top, and under it a branch for each mission, with a
+card for each agent. You ask, and it reports, in its conversation.
+
+A lead that talks with you for days carries a long conversation, which costs more at each turn. volee can give
+it [a fresh one](good-practice.md#a-lead-that-has-grown-heavy), if you choose so.
+
+**With a second lead**, the tree shows one lead at a time. A row of tabs names them: `]` and `[` go from one to
+the next, and `v` lists everybody.
 
 ## One big goal: a coordinator
 
@@ -166,10 +172,8 @@ one change for each project.
 **What you see.** The mission, and its workers under it. At the end, one change to read
 for each project, however many workers there were.
 
-<!-- re-read with the next release: the tree is drawn around a trunk at every width: the lead on top, a branch for
-each mission on one side of the trunk, and a card for each agent that keeps its place whatever the agent does. Under a
-card, what the agent runs. A narrow terminal no longer shows an indented list. The films that show the tree are made
-again. -->
+**It started with one worker, and it grew?** You need not start again: volee can put [a coordinator above the
+agents that are there](good-practice.md#a-coordinator-when-a-mission-grows).
 
 ![In the tree, the selection starts on a worker in red, which waits for a permission. It goes up to the coordinator of its mission, up again to the lead, then back down to the worker.](../../../../public/films/tree.webp)
 *Follow the selection: a worker, its coordinator, then the lead above them.*
@@ -178,10 +182,11 @@ again. -->
 
 The three steps are the same, whoever did the work:
 
-1. **Read.** `M` (`shift` and `m`) opens Messages: finished work is under **TO READ**.
+1. **Read.** `R` (`shift` and `r`) opens To review: each finished work is on one line there.
 2. **Merge.** In the open work, `m`, then `y`. [Read and merge its work](read-and-merge.md)
 3. **Close.** Select the mission, then `space`, `a`, `c`. Its agents at rest are stopped, and the
-   copies whose work is merged are removed. [Tidy up](tidy-up.md#close-a-mission)
+   copies whose work is merged are removed. The mission leaves the screen, and `H` keeps its line.
+   [Tidy up](tidy-up.md#close-a-mission)
 
 With a lead, you can ask it for the last two: "merge the refunds, then close the mission".
 The lead itself stays for your next goals. To end it, select it, then `space`, `a`, `k`, and `y`.
