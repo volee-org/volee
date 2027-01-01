@@ -164,7 +164,9 @@ function keysIn(place) {
   if (constant) return new Set([constant[1]]);
   const found = all.filter((one) => one.name === name);
   if (found.length === 0) throw new Error(`${place} is not in the code any more: see check-names-list.mjs`);
-  return new Set(found.flatMap((one) => [...keysOf(one)]));
+  // `if c == 'O'` names a key too, and so does `('h', _) =>`.
+  const compared = found.flatMap((one) => [...one.body.matchAll(/\bc == '([!-~])'|\('([!-~])', (?:_|true)\) =>/g)].map((match) => match[1] ?? match[2]));
+  return new Set(found.flatMap((one) => [...keysOf(one)]).concat(compared));
 }
 
 // ---- What the pages say ----
@@ -407,7 +409,11 @@ const keysPage = reference("keys");
 const everyKey = new Set(rustFiles(join(source, "crates/volee-tui/src"))
   .filter((path) => !/tests?\.rs$|\/tests\//.test(path))
   .flatMap((path) => functions(read(path)).flatMap((one) => [...keysOf(one)]))
-  .concat([...keysIn("gestures.rs")]));
+  .concat([...keysIn("gestures.rs")])
+  // A key held in a named constant: `const KEY: char = 'U';`.
+  .concat(rustFiles(join(source, "crates/volee-tui/src"))
+    .filter((path) => !/tests?\.rs$|\/tests\//.test(path))
+    .flatMap((path) => [...read(path).text.matchAll(/const [A-Z_]+: char = '([!-~])'/g)].map((match) => match[1]))));
 if (options.dump) {
   for (const [title, { read: places }] of Object.entries(SCREENS)) {
     console.log(`${title}: ${[...new Set(places.flatMap((place) => [...keysIn(place)]))].join(" ")}`);

@@ -131,6 +131,7 @@ export const MOVED = {
   'guide/installation': ['start/installation', { 'going-back-to-an-older-version': 'reference/update' }],
   'guide/concepts': 'start/how-it-works',
   'guide/interface': 'reference/keys',
+  'guide/shortcuts': 'reference/keys', // published with 0.33.0 and 0.34.0
   'guide/birds': 'guides/birds',
   'guide/decisions': 'guides/read-and-merge',
   'guide/multiplexers': 'reference/multiplexers',

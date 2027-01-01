@@ -1,5 +1,5 @@
-// Every address of the first site (mdBook, at v0.28.0), and the page it must lead
-// to now. It never gets shorter: people, and volee itself, have written them down.
+// Every address of the first site (mdBook, from v0.28.0 to v0.34.0), and the page it must
+// lead to now. It never gets shorter: people, and volee itself, have written them down.
 
 export const OLD_ADDRESSES = {
   "index.html": "",
@@ -10,6 +10,7 @@ export const OLD_ADDRESSES = {
   "guide/getting-started.html": "start/first-steps/",
   "guide/concepts.html": "start/how-it-works/",
   "guide/interface.html": "reference/keys/",
+  "guide/shortcuts.html": "reference/keys/",
   "guide/birds.html": "guides/birds/",
   "guide/decisions.html": "guides/read-and-merge/",
   "guide/multiplexers.html": "reference/multiplexers/",
@@ -94,6 +95,25 @@ export const OLD_ADDRESSES = {
   "adr/0068-a-mission-has-another-name.html": "adr/0068-a-mission-has-another-name/",
   "adr/0069-messages-is-a-box-and-a-story.html": "adr/0069-messages-is-a-box-and-a-story/",
   "adr/0070-agents-share-the-work.html": "adr/0070-agents-share-the-work/",
+  "adr/0071-the-tree-is-the-only-screen.html": "adr/0071-the-tree-is-the-only-screen/",
+  "adr/0072-an-agent-asks-what-you-think.html": "adr/0072-an-agent-asks-what-you-think/",
+  "adr/0073-text-is-selected-from-the-keyboard-too.html": "adr/0073-text-is-selected-from-the-keyboard-too/",
+  "adr/0074-what-a-command-writes-is-shown.html": "adr/0074-what-a-command-writes-is-shown/",
+  "adr/0078-each-role-has-instructions-of-its-own.html": "adr/0078-each-role-has-instructions-of-its-own/",
+  "adr/0079-volee-looks-after-good-practice.html": "adr/0079-volee-looks-after-good-practice/",
+  "adr/0080-a-heavy-lead-is-replaced-by-a-fresh-one.html": "adr/0080-a-heavy-lead-is-replaced-by-a-fresh-one/",
+  "adr/0081-what-the-setup-session-reads-is-enforced.html": "adr/0081-what-the-setup-session-reads-is-enforced/",
+  "adr/0082-closed-missions-have-a-page-of-their-own.html": "adr/0082-closed-missions-have-a-page-of-their-own/",
+  "adr/0083-an-act-reads-again-before-it-acts.html": "adr/0083-an-act-reads-again-before-it-acts/",
+  "adr/0084-a-fresh-coordinator-when-a-mission-grows.html": "adr/0084-a-fresh-coordinator-when-a-mission-grows/",
+  "adr/0085-the-work-that-is-left-is-handed-over.html": "adr/0085-the-work-that-is-left-is-handed-over/",
+  "adr/0086-the-work-is-read-as-a-pull-request.html": "adr/0086-the-work-is-read-as-a-pull-request/",
+  "adr/0087-a-lead-is-shown-with-another-name.html": "adr/0087-a-lead-is-shown-with-another-name/",
+  "adr/0088-code-is-coloured-after-the-first-paint.html": "adr/0088-code-is-coloured-after-the-first-paint/",
+  "adr/0089-a-review-is-ended-where-it-is-read.html": "adr/0089-a-review-is-ended-where-it-is-read/",
+  "adr/0090-what-a-work-is-is-said-in-three-voices.html": "adr/0090-what-a-work-is-is-said-in-three-voices/",
+  "adr/0091-what-volee-writes-for-the-person-is-in-their-language.html": "adr/0091-what-volee-writes-for-the-person-is-in-their-language/",
+  "adr/0092-a-change-is-explained-where-it-is-read.html": "adr/0092-a-change-is-explained-where-it-is-read/",
   "adr/template.html": "adr/",
   "project/roadmap.html": "project/roadmap/",
   "project/contributing.html": "project/contributing/",
