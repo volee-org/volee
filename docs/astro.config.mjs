@@ -1,6 +1,7 @@
 // The site of volee: https://volee-org.github.io/volee/. See site/pages.mjs for its menu.
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import { frenchSpaces } from './site/french.mjs';
 import { oneEnglishPage, voleeSite } from './site/integration.mjs';
 import { BASE, REPO, sidebar } from './site/pages.mjs';
 
@@ -10,6 +11,7 @@ export default defineConfig({
   trailingSlash: 'always',
   integrations: [
     oneEnglishPage(), // before the search is made
+    frenchSpaces(), // before the search too: it reads the words as the reader sees them
     starlight({
       title: 'volee',
       description: 'volee, the control tower for your coding agents: a coding agent orchestrator that shows who needs you, and checks before it merges.',

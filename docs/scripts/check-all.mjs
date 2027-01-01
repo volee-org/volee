@@ -10,7 +10,7 @@ import { spawnSync } from "node:child_process";
 import { docs } from "./check-pages.mjs";
 
 const failed = [];
-for (const script of ["check-twins.mjs", "build", "check:text", "check:links", "check-languages.mjs", "check:names", "check:browser"]) {
+for (const script of ["check-twins.mjs", "build", "check:text", "check:links", "check-languages.mjs", "check-french.mjs", "check:names", "check:browser"]) {
   console.log(`\n== ${script}`);
   const [program, ...words] = script.endsWith(".mjs") ? [process.execPath, `scripts/${script}`] : ["npm", "run", "--silent", script];
   const { status } = spawnSync(program, words, { cwd: docs, stdio: "inherit" });
