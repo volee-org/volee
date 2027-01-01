@@ -3237,7 +3237,7 @@ Screen 23 again: the same two summaries in the person's language at the top of t
 
 ## 29. The guided start asks the language of the AI first
 
-New: the first step of the guided start asks in which language the person wants to speak with the AI. One free text field, filled with a guess that the line under it explains, so `↵` is enough. The two lists say what that language covers and what it does not: volee's screens stay English, and what goes into a repository follows the repository's rules.
+New: the first step of the guided start asks in which language the person wants to speak with the AI. One free text field, filled with a guess that the line under it explains, so `↵` is enough. The two lists say what that language covers and what it does not: volee's screens stay English, and what goes into a repository follows the repository's rules. Drawn again under the same number after it was approved, for two corrections: `esc` keeps the guess, which the Settings then show as a guess (screen 31), and English is only for an install with no guess at all; and the line about a repository is wrapped instead of cut.
 
 `29-guided-start-language-large.png` (200x60)
 
@@ -3259,11 +3259,13 @@ New: the first step of the guided start asks in which language the person wants 
                                              ┃                                                                                                            ┃
                                              ┃  It is not:                                                                                                ┃
                                              ┃    · the language of volee: its screens stay in English                                                    ┃
-                                             ┃    · the language of what goes into a repository: code, commits and documents follow the rules of each re  ┃
+                                             ┃    · the language of what goes into a repository: code, commits and documents follow the rules of each     ┃
+                                             ┃      repository                                                                                            ┃
                                              ┃    · a translation of the code: its names are never translated                                             ┃
                                              ┃                                                                                                            ┃
-                                             ┃  Everything the AI writes to you is in that language until you change it, in the settings (,). volee       ┃
-                                             ┃  deduces nothing in silence: without an answer here it writes in English, and says so.                     ┃
+                                             ┃  Everything the AI writes to you is in that language until you change it, in the settings (,). If you      ┃
+                                             ┃  skip, the guess is kept and shown there as a guess, not as your choice. With no guess at all, volee       ┃
+                                             ┃  writes in English, and says so.                                                                           ┃
                                              ┃                                                                                                            ┃
                                              ┃                                                                                                            ┃
                                              ┃                                                                                                            ┃
@@ -3298,9 +3300,7 @@ New: the first step of the guided start asks in which language the person wants 
                                              ┃                                                                                                            ┃
                                              ┃                                                                                                            ┃
                                              ┃                                                                                                            ┃
-                                             ┃                                                                                                            ┃
-                                             ┃                                                                                                            ┃
-                                             ┃  ↵ keep “français”   type another language   ⌫ erase   esc skip: English                                   ┃
+                                             ┃  ↵ keep “français”   type another language   ⌫ erase   esc skip: stays a guess                             ┃
                                              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  SETUP    1 of 7 · the language of the AI                                                                                                                                         ↵ keep   esc skip
 ```
@@ -3326,18 +3326,18 @@ New: the first step of the guided start asks in which language the person wants 
   ┃                                                                                              ┃
   ┃  It is not:                                                                                  ┃
   ┃    · the language of volee: its screens stay in English                                      ┃
-  ┃    · what goes into a repository: code, commits, documents follow its rules                  ┃
+  ┃    · the language of what goes into a repository: code, commits and documents follow the     ┃
+  ┃      rules of each repository                                                                ┃
   ┃    · a translation of the code: its names are never translated                               ┃
   ┃                                                                                              ┃
   ┃  Everything the AI writes to you is in that language until you change it, in the settings    ┃
-  ┃  (,). volee deduces nothing in silence: without an answer here it writes in English, and     ┃
-  ┃  says so.                                                                                    ┃
+  ┃  (,). If you skip, the guess is kept and shown there as a guess, not as your choice. With    ┃
+  ┃  no guess at all, volee writes in English, and says so.                                      ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
-  ┃                                                                                              ┃
-  ┃  ↵ keep “français”   type another language   ⌫ erase   esc skip: English                     ┃
+  ┃  ↵ keep “français”   type another language   ⌫ erase   esc skip: stays a guess               ┃
   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  SETUP    1 of 7 · the language of the AI                                     ↵ keep   esc skip
 ```
