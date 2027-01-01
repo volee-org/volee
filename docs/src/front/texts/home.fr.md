@@ -98,6 +98,7 @@ qui va contre volee](project/how-we-measured.md).
 
 **Lancez vos agents comme aujourd'hui, et volee montre qui a besoin de vous.** Vous pouvez en rester
 là. Le reste est là si vous le voulez, et rien n'est une étape à atteindre.
+Lead, coordinateur, worker : chacun est un agent, la même session Claude Code. Seul son rôle change : ce qui lui est demandé.
 
 - **Une seule tâche.** Vous parlez à un agent, comme aujourd'hui.
 - **Plusieurs tâches sans lien.** Chacune peut avoir son **worker**, un agent qui fait une seule tâche, dans sa propre copie du projet,

@@ -16,7 +16,7 @@ An older version, from 0.19.0 to 0.33.0, with the AI review in use:
 | Can it allow a command without me? | **No.** Silence is never a yes, and when an agent tries to answer for you, volee refuses |
 | Does it send my code somewhere? | **Yes, to Anthropic, through your own Claude account.** Without being asked: the beginning of each agent's task. The changes themselves, when you ask for an AI review or an explanation, or each time if you turned the automatic review on: on a new installation it is off until you choose it. Never to us: volee has no server |
 | Can it merge without me? | **Not by itself, unless you turn it on**, project by project. Then low risk changes, or more if your own rules say so; never one rated high. It waits for the checks of the pull request on your [code host](../reference/code-hosts.md), and is refused when one fails or cannot be read. A check that appears more than a minute after the others passed is not waited for, unless it is required there: make the ones that count required, for the branch you merge into |
-| Can an agent merge? | **Yes, a lead**: an agent you put in charge of others, for their work only. It is told to do so only when you ask, and volee cannot check that you did |
+| Can an agent merge? | **Yes, a lead**: an agent that talks with you and follows everything, for the work under it only. It is told to do so only when you ask, and volee cannot check that you did |
 | Can someone on the network reach it? | **No.** It listens on your machine only |
 | Does it stop an agent that goes wrong? | **No.** volee is not a sandbox. See [what it cannot prevent](#what-volee-cannot-prevent) |
 

@@ -6,14 +6,48 @@ description: Follow one goal from its first action to its end, with one agent or
 A **mission** is a goal, the agents that work on it, and the list of what
 they have to do. volee opens one each time you give work, even to a single agent.
 
-With several agents, one of them is the **coordinator**: it splits the goal between the others, the
-**workers**, which each do one part of the work, and follows them. [Who is who](roles.md) shows a mission that grows, and says when a coordinator is worth it.
+A mission is not an agent: it has agents. With several agents, one of them is the **coordinator**, an agent that
+leads one mission: it splits the goal between the others, the **workers**, agents that each do one task in one
+project, and follows them. [Who is who](roles.md) shows a mission that grows, and says when a coordinator is worth it.
+
+## One mission, without a lead
+
+A mission needs no lead. You open it, you follow it, you merge it: nobody stands between you and its agents.
+
+<!-- DRAWING (site-merge): "One mission, without a lead": you, then the coordinator, then two workers in the frame
+     of the mission. The fourth drawing of the home page. -->
+
+**When it is enough.** You have one goal, and you want to follow it yourself.
+
+**How to open it.** `space`, `a`, `w` for one agent in one project, or `space`, `a`, `m` for a coordinator and
+its workers: [the steps are below](#start-a-mission-with-a-coordinator).
+
+**What you do yourself, that a lead would do:**
+
+| You | How | More |
+| --- | --- | --- |
+| Answer the agents | `M` opens Messages, where you answer those that wait for you | [Answer an agent](answer-an-agent.md) |
+| Follow | The tree, and `+` to go closer to a mission or an agent | [See where it is](#see-where-it-is) |
+| Give the next step | `w` writes to an agent, `↵` then `i` opens its conversation | [Change its course](#change-its-course) |
+| Read and merge | `m` on a finished work | [Read and merge its work](read-and-merge.md) |
+| Close | `space`, `a`, `c` | [Close the mission](#close-the-mission) |
+
+A permission comes to you in both cases: a lead never allows a command.
+
+**Put a lead above it later.** Select the coordinator of the mission and press `L`: the window puts the session
+under a lead. From a shell, `volee link <session> mission <name> --lead <lead>` records the same thing. Nothing is
+typed into the agents and nothing moves: the branch, the copies and the work stay as they are. What changes is who
+hears: from then on volee tells the lead when the mission ends, fails or asks, and the lead can give it the next
+action. [Put your own sessions under it](work-with-a-lead.md#put-your-own-sessions-under-it)
+
+**When a lead becomes worth it.** Several goals at once, or you no longer want to follow each one. It is a choice,
+not a step: [a day with a lead](work-with-a-lead.md).
 
 ## Start a mission with a coordinator
 
 There are two ways, and both give the same mission.
 
-**With a lead, say it to the lead.** A [lead](work-with-a-lead.md) is an agent you talk to, which runs the others.
+**With a lead, say it to the lead.** A [lead](work-with-a-lead.md) is an agent that talks with you and follows everything.
 Tell it what you want, in your own words: it opens the mission, and puts a coordinator in charge when the goal is
 large. [A day with a lead, from a wish to a merge](work-with-a-lead.md#from-a-wish-to-a-merge) follows one. This
 page is the mission in detail. A lead is a choice: without one, the keys below do the same.

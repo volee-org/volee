@@ -97,6 +97,7 @@ against volee](project/how-we-measured.md).
 
 **Start your agents as you do today, and volee shows who needs you.** You can stop there. The rest
 is there if you want it, and none of it is a step to reach.
+Lead, coordinator, worker: each one is an agent, the same Claude Code session. Only its role changes: what it is asked to do.
 
 - **One task.** You talk to one agent, as you do today.
 - **Several unrelated tasks.** They can each have a **worker**, an agent that does one task, in its own copy of the project, so

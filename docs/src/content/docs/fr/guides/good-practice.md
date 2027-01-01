@@ -67,6 +67,10 @@ peuvent changer d'une version à la suivante. Cette liste, elle, ne change pas p
 
 ## Les pratiques
 
+Lead, coordinateur, worker : chacun est un agent, la même session Claude Code. Seul son rôle change, c'est-à-dire
+ce qui lui est demandé. Un **lead** est un agent qui parle avec vous et suit tout, un **coordinateur** un agent qui
+mène une mission, un **worker** un agent qui fait une tâche dans un projet. [Qui est qui](roles.md)
+
 Chacune a un nom. C'est celui que vous donnez à `--only`, et celui que montre la page *good practice*.
 
 ### Un compte rendu qui ne demande rien

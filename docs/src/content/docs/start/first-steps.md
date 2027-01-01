@@ -42,6 +42,10 @@ One limit of this demo: it shows the same invented change for every finished wor
 `+15 −12` for `docs-fix`, and its review shows a larger change, asked in other words. With your own
 agents, each work shows its own change.
 
+Lead, coordinator, worker: each one is an agent, the same Claude Code session. Only its role changes, that is,
+what it is asked to do. A **lead** is an agent that talks with you and follows everything, a **coordinator** an
+agent that leads one mission, a **worker** an agent that does one task in one project. [Who is who](../guides/roles.md)
+
 The middle of the screen is a tree: the lead on top, a branch for each mission, and a card for each agent. A card
 keeps its place whatever its agent does, and what the agent runs is listed under it.
 
@@ -173,7 +177,7 @@ and type its folder, such as `~/practice`. volee finds a name, and shows the com
 
 Start small: "add a line about installation to the README, and commit it".
 
-Later, if you choose to have a lead, an agent you talk to and which runs the others, it does the same from a
+Later, if you choose to have a lead, an agent that talks with you and follows everything, it does the same from a
 sentence of yours. [Work with a lead](../guides/work-with-a-lead.md)
 
 The agent works on a separate copy of your project: your own files do not move. That copy is in a new folder of

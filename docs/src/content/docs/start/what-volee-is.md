@@ -39,6 +39,10 @@ it was in. The agents are fast. What runs out is your attention.
 ![In the tree, the selection starts on a worker in red, which waits for a permission. It goes up to the coordinator of its mission, up again to the lead, then back down to the worker.](../../../../public/films/tree.webp)
 *Follow the selection: a worker, its coordinator, then the lead above them.*
 
+Lead, coordinator, worker: each one is an agent, the same Claude Code session. Only its role changes, that is,
+what it is asked to do. A **lead** is an agent that talks with you and follows everything, a **coordinator** an
+agent that leads one mission, a **worker** an agent that does one task in one project. [Who is who](../guides/roles.md)
+
 ## What it does not do
 
 - **It is not an AI.** The agents are yours, with your own account and your own

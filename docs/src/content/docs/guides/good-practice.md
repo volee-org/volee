@@ -65,6 +65,10 @@ from one version to the next. This list does not change because of it.
 
 ## The practices
 
+Lead, coordinator, worker: each one is an agent, the same Claude Code session. Only its role changes, that is,
+what it is asked to do. A **lead** is an agent that talks with you and follows everything, a **coordinator** an
+agent that leads one mission, a **worker** an agent that does one task in one project. [Who is who](roles.md)
+
 Each one has a name. It is the name you give to `--only`, and the one the page *good practice* shows.
 
 ### A report that asks nothing

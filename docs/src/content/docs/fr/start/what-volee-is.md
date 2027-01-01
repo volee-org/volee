@@ -39,6 +39,10 @@ attention qui ne suit plus.
 ![Dans l'arbre, la sélection part d'un worker en rouge, qui attend une autorisation. Elle monte au coordinateur de sa mission, puis au lead, et redescend jusqu'au worker.](../../../../../public/films/tree.webp)
 *Suivez la sélection : un worker, son coordinateur, puis le lead au-dessus d'eux.*
 
+Lead, coordinateur, worker : chacun est un agent, la même session Claude Code. Seul son rôle change, c'est-à-dire
+ce qui lui est demandé. Un **lead** est un agent qui parle avec vous et suit tout, un **coordinateur** un agent qui
+mène une mission, un **worker** un agent qui fait une tâche dans un projet. [Qui est qui](../guides/roles.md)
+
 ## Ce qu'il ne fait pas
 
 - **Ce n'est pas une IA.** Les agents sont les vôtres, avec votre compte et vos réglages.

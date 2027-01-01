@@ -3,8 +3,8 @@ title: Travailler avec un lead, du souhait à la fusion
 description: Une journée avec un lead, de ce que vous demandez à ce que vous fusionnez, qui fait quoi à chaque moment, et pourquoi le travail est réparti entre plusieurs agents.
 ---
 
-Un **lead** est un agent à qui vous parlez, qui en lance d'autres pour vous, suit leur travail et vous tient au
-courant. Vous dites ce que vous voulez ; il distribue le travail ; vous lisez et vous fusionnez. Cette page suit un
+Un **lead** est un agent qui parle avec vous et suit tout : il en lance d'autres pour vous, suit leur travail et
+vous tient au courant. C'est un agent comme les autres, la même session Claude Code : seul son rôle change. Vous dites ce que vous voulez ; il distribue le travail ; vous lisez et vous fusionnez. Cette page suit un
 travail de sa première phrase à sa fin, puis dit qui fait quoi, pourquoi le travail est réparti, et quand ne pas le
 faire.
 
@@ -50,13 +50,13 @@ avec des choix à cocher.
 
 ### 2. Le lead choisit, écrit la tâche et lance
 
-Tout travail entre dans une **mission** : un nom, un objectif, les agents qui y travaillent et la liste de ce
-qu'ils ont à faire. Le lead regarde d'abord les missions ouvertes : quand l'une couvre déjà le sujet, il demande
+Tout travail entre dans une **mission** : un nom, un objectif, une branche, et la liste de ce qu'il y a à faire.
+Une mission n'est pas un agent : elle a des agents. Le lead regarde d'abord les missions ouvertes : quand l'une couvre déjà le sujet, il demande
 là. Sinon il en ouvre une, sous l'une de deux formes :
 
-- **Un agent, dans un projet.** Le lead lance un **worker**, un agent qui fait le travail.
-- **Plusieurs agents, ou plusieurs projets.** Le lead lance un **coordinateur** : un agent qui découpe l'objectif,
-  donne chaque partie à un worker, et les suit jusqu'au bout.
+- **Un agent, dans un projet.** Le lead lance un **worker**, un agent qui fait une tâche dans un projet.
+- **Plusieurs agents, ou plusieurs projets.** Le lead lance un **coordinateur**, un agent qui mène une mission : il
+  découpe l'objectif, donne chaque partie à un worker, et les suit jusqu'au bout.
 
 Ici l'objectif touche deux projets, donc le lead ouvre la mission `links` avec un coordinateur. Il écrit l'objectif
 pour qu'il se suffise à lui-même : les agents sous ses ordres ne voient pas votre conversation avec le lead.
@@ -65,9 +65,10 @@ C'est la même mission que celle que vous ouvrez vous-même avec `espace`, `a`, 
 pouvez toujours en ouvrir une ainsi sous votre lead. Le lead ouvre des missions et lance des agents sans vous
 demander d'abord.
 
-### 3. La mission prépare le lieu de travail
+### 3. volee prépare le lieu de travail pour la mission
 
-Cette partie est celle de volee, un programme aux règles fixes, et aucune IA n'y prend part :
+Cette partie est celle de volee. volee est un programme aux règles fixes, pas un agent, et aucune IA n'y prend
+part :
 
 - **Une branche pour la mission dans chaque projet**, ici `mission/links`.
 - **Une copie du projet pour chaque worker**, pour que deux agents n'écrivent jamais dans le même dossier. Le
@@ -134,18 +135,19 @@ vous avez choisi dans les réglages que volee clôt les missions finies.
 
 ## Qui fait quoi
 
-Les lignes sont les moments d'un travail. « volee » est le programme : ce qu'il fait, aucune IA ne le fait.
+Les lignes sont les moments d'un travail. La mission elle-même ne fait rien : c'est un objectif, une branche et une
+liste. « volee » est le programme : ce qu'il fait, aucune IA ne le fait.
 
-| Moment | Vous | Le lead | La mission et son coordinateur | Les workers |
+| Moment | Vous | Le lead (un agent) | Le coordinateur de la mission (un agent) | Les workers (des agents) |
 | --- | --- | --- | --- | --- |
-| Décider l'objectif | Vous le dites, avec vos mots | Demande ce qui lui manque, et écrit un objectif qui se suffit à lui-même | Le coordinateur le découpe en parties, une pour chaque worker | Reçoivent une partie chacun |
-| Préparer le lieu de travail | Vous acceptez une fois les commandes qui préparent une copie | Rien | volee crée la branche de la mission et une copie pour chaque worker, et lance les commandes que vous avez acceptées. Le coordinateur dit quels fichiers sont à qui | Démarrent dans une copie qui est prête |
-| Écrire du code | Si vous voulez | Non : il lui est dit de ne pas le faire, et il démarre sans ses outils d'édition | Non : il est dit au coordinateur de ne pas le faire | Oui |
-| Tester | Si vous voulez | Non | Le coordinateur vérifie le travail quand un compte rendu arrive | Testent ce qu'ils touchent, puis lancent tous les tests une fois tous les commits faits. volee lit le résultat |
-| Suivre | L'arbre montre qui travaille pour qui | Lit les comptes rendus de ses missions | Le coordinateur lit les comptes rendus de ses workers. volee porte chaque compte rendu | Finissent chaque tour par un compte rendu |
-| Répondre à une question | Oui, toujours | Seulement si vous l'avez activé, et seulement pour les agents sous ses ordres | Le coordinateur répond aux questions techniques de ses workers, et tranche quand deux d'entre eux veulent le même fichier | Demandent |
+| Décider l'objectif | Vous le dites, avec vos mots | Demande ce qui lui manque, et écrit un objectif qui se suffit à lui-même | Le découpe en parties, une pour chaque worker | Reçoivent une partie chacun |
+| Préparer le lieu de travail | Vous acceptez une fois les commandes qui préparent une copie | Rien | Dit quels fichiers sont à qui. Avant cela volee, qui n'est pas un agent, crée la branche de la mission et une copie pour chaque worker, et lance les commandes que vous avez acceptées | Démarrent dans une copie qui est prête |
+| Écrire du code | Si vous voulez | Non : il lui est dit de ne pas le faire, et il démarre sans ses outils d'édition | Non : il lui est dit de ne pas le faire | Oui |
+| Tester | Si vous voulez | Non | Vérifie le travail quand un compte rendu arrive | Testent ce qu'ils touchent, puis lancent tous les tests une fois tous les commits faits. volee lit le résultat |
+| Suivre | L'arbre montre qui travaille pour qui | Lit les comptes rendus de ses missions | Lit les comptes rendus de ses workers. volee porte chaque compte rendu | Finissent chaque tour par un compte rendu |
+| Répondre à une question | Oui, toujours | Seulement si vous l'avez activé, et seulement pour les agents sous ses ordres | Répond aux questions techniques de ses workers, et tranche quand deux d'entre eux veulent le même fichier | Demandent |
 | Autoriser une commande | Vous seul | Jamais | Jamais | Jamais |
-| Lire le travail | Oui | D'après les comptes rendus | Le coordinateur le vérifie. [Une relecture par IA](ai-review.md) si vous en demandez une | Non |
+| Lire le travail | Oui | D'après les comptes rendus | Le vérifie. [Une relecture par IA](ai-review.md) si vous en demandez une | Non |
 | Fusionner | Oui | Seulement quand vous le demandez. volee refuse quand les derniers tests ont échoué | Jamais | Livrent dans la branche de la mission, jamais dans votre branche principale |
 | Clore la mission | Oui | Seulement sur votre oui | Jamais, même si un autre agent le demande | Jamais |
 
@@ -216,7 +218,8 @@ Aucun chiffre ici ne dit que répartir coûte moins ou plus qu'un seul agent : c
 - **Une journée avec une seule chose à faire.** Un lead est utile quand il y a plus à suivre que vous ne le pouvez.
 - **Un quota serré.** Chaque agent de plus est une conversation de plus.
 
-Un agent sans lead reste une façon entière d'utiliser volee, et bien des journées ne demandent rien d'autre :
+Un agent sans lead reste une façon entière d'utiliser volee, et bien des journées ne demandent rien d'autre. De même
+[une mission, sans lead](run-a-mission.md#une-mission-sans-lead) :
 [confiez un travail à un agent](give-work.md), ou lancez vos agents comme aujourd'hui et laissez volee montrer qui
 attend. [Votre façon de travailler](your-way.md)
 

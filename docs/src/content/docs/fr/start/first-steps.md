@@ -43,6 +43,10 @@ dit donc `+15 −12` pour `docs-fix`, et sa relecture montre un changement plus 
 mots. Avec vos propres agents, chaque travail montre son propre changement.
 L'interface est en anglais.
 
+Lead, coordinateur, worker : chacun est un agent, la même session Claude Code. Seul son rôle change, c'est-à-dire
+ce qui lui est demandé. Un **lead** est un agent qui parle avec vous et suit tout, un **coordinateur** un agent qui
+mène une mission, un **worker** un agent qui fait une tâche dans un projet. [Qui est qui](../guides/roles.md)
+
 Le milieu de l'écran est un arbre : le lead en haut, une branche par mission, et une carte par agent. Une carte
 garde sa place quoi que fasse son agent, et ce que l'agent fait tourner est écrit dessous.
 
@@ -186,7 +190,7 @@ montre la commande sous **WILL RUN** (ce qui va être lancé). `↵` la lance.
 
 Commencez petit : « ajoute une ligne sur l'installation dans le README, et fais un commit ».
 
-Plus tard, si vous choisissez d'avoir un lead, un agent à qui vous parlez et qui dirige les autres, il fait la même
+Plus tard, si vous choisissez d'avoir un lead, un agent qui parle avec vous et suit tout, il fait la même
 chose à partir d'une phrase de vous. [Travailler avec un lead](../guides/work-with-a-lead.md)
 
 L'agent travaille sur une copie séparée de votre projet : vos propres fichiers ne bougent pas. Cette copie est

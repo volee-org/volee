@@ -6,15 +6,50 @@ description: Suivre un objectif de la première action à la dernière, avec un 
 Une **mission**, c'est un objectif, les agents qui y travaillent et la liste de ce qu'ils ont à faire.
 volee en ouvre une chaque fois que vous confiez un travail, même à un seul agent.
 
-Avec plusieurs agents, l'un d'eux est le **coordinateur** : il répartit l'objectif entre les autres, les
-**workers**, qui font chacun une partie du travail, et suit leur travail. [Qui est qui](roles.md) montre une mission qui grandit, et dit quand un coordinateur en vaut la peine.
+Une mission n'est pas un agent : elle a des agents. Avec plusieurs agents, l'un d'eux est le **coordinateur**, un
+agent qui mène une mission : il répartit l'objectif entre les autres, les **workers**, des agents qui font chacun
+une tâche dans un projet, et suit leur travail. [Qui est qui](roles.md) montre une mission qui grandit, et dit quand un coordinateur en vaut la peine.
+
+## Une mission, sans lead
+
+Une mission n'a pas besoin de lead. Vous l'ouvrez, vous la suivez, vous la fusionnez : personne ne se tient entre
+vous et ses agents.
+
+<!-- DRAWING (site-merge): "One mission, without a lead": you, then the coordinator, then two workers in the frame
+     of the mission. The fourth drawing of the home page. -->
+
+**Quand cela suffit.** Vous avez un seul objectif, et vous voulez le suivre vous-même.
+
+**Comment l'ouvrir.** `espace`, `a`, `w` pour un agent dans un projet, ou `espace`, `a`, `m` pour un coordinateur
+et ses workers : [les étapes sont plus bas](#lancer-une-mission-avec-un-coordinateur).
+
+**Ce que vous faites vous-même, et qu'un lead ferait :**
+
+| Vous | Comment | En savoir plus |
+| --- | --- | --- |
+| Répondre aux agents | `M` ouvre Messages, où vous répondez à ceux qui vous attendent | [Répondre à un agent](answer-an-agent.md) |
+| Suivre | L'arbre, et `+` pour vous rapprocher d'une mission ou d'un agent | [Voir où elle en est](#voir-où-elle-en-est) |
+| Donner l'étape suivante | `w` écrit à un agent, `↵` puis `i` ouvre sa conversation | [Réorienter la mission](#réorienter-la-mission) |
+| Lire et fusionner | `m` sur un travail fini | [Lire et fusionner](read-and-merge.md) |
+| Clore | `espace`, `a`, `c` | [Clore la mission](#clore-la-mission) |
+
+Une autorisation vient à vous dans les deux cas : un lead n'autorise jamais une commande.
+
+**Mettre un lead au-dessus plus tard.** Sélectionnez le coordinateur de la mission et tapez `L` : la fenêtre place
+la session sous un lead. Depuis un shell, `volee link <session> mission <name> --lead <lead>` enregistre la même
+chose. Rien n'est tapé dans les agents et rien ne bouge : la branche, les copies et le travail restent tels quels.
+Ce qui change, c'est qui est prévenu : désormais volee dit au lead quand la mission finit, échoue ou demande, et le
+lead peut lui donner l'action suivante.
+[Mettre vos propres sessions sous ses ordres](work-with-a-lead.md#mettre-vos-propres-sessions-sous-ses-ordres)
+
+**Quand un lead en vaut la peine.** Plusieurs objectifs à la fois, ou vous ne voulez plus suivre chacun. C'est un
+choix, pas une étape : [une journée avec un lead](work-with-a-lead.md).
 
 ## Lancer une mission avec un coordinateur
 
 Il y a deux façons, et les deux donnent la même mission.
 
-**Avec un lead, dites-le au lead.** Un [lead](work-with-a-lead.md) est un agent à qui vous parlez, et qui dirige
-les autres. Dites-lui ce que vous voulez, avec vos mots : il ouvre la mission, et la confie à un coordinateur quand
+**Avec un lead, dites-le au lead.** Un [lead](work-with-a-lead.md) est un agent qui parle avec vous et suit tout. Dites-lui ce que vous voulez, avec vos mots : il ouvre la mission, et la confie à un coordinateur quand
 l'objectif est gros. [Une journée avec un lead, du souhait à la fusion](work-with-a-lead.md#du-souhait-à-la-fusion)
 en suit une. Cette page est la mission en détail. Un lead est un choix : sans lead, les touches ci-dessous font la même chose.
 

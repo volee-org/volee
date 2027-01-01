@@ -5,7 +5,7 @@ description: Lancer un agent depuis volee, lui parler quand vous voulez et lui d
 
 ## Lancer un agent
 
-Avec un [lead](work-with-a-lead.md), un agent à qui vous parlez et qui dirige les autres, vous pouvez lui dire ce
+Avec un [lead](work-with-a-lead.md), un agent qui parle avec vous et suit tout, vous pouvez lui dire ce
 que vous voulez : il lance l'agent, dans une mission à lui. Vous-même, avec ou sans lead :
 
 1. Dans volee, tapez `espace`, `a`, `w`, l'un après l'autre.
@@ -128,7 +128,7 @@ Claude Code peut ensuite montrer l'agent deux fois dans `claude agents` : la ses
 ## Quand le travail est trop gros pour un seul agent
 
 Dites-le à votre lead si vous en avez un, ou tapez `espace`, `a`, `m` : les deux lancent un **coordinateur**, un
-agent qui répartit l'objectif entre plusieurs autres, dans un ou plusieurs projets. Vous n'avez toujours qu'une seule branche à lire et à fusionner par projet.
+agent qui mène une mission : il répartit l'objectif entre plusieurs autres, dans un ou plusieurs projets. Vous n'avez toujours qu'une seule branche à lire et à fusionner par projet.
 [Mener une mission](run-a-mission.md)
 
 Pour confier plusieurs tâches sans rapport depuis une seule conversation, [travaillez avec un
