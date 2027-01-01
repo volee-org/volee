@@ -90,7 +90,8 @@ vous](#il-est-au-repos).
 - **Son mot :** *idle* (sans rien à faire). Lumière lavande.
 - **Votre agent :** est une session qui n'a encore rien dit. Ou bien il a posé une question à l'agent au-dessus
   de lui, et attend cette réponse. Ou bien la limite de votre quota le retient : il n'a pas échoué, et personne ne
-  peut rien pour lui tant que la limite n'est pas remise à zéro.
+  peut rien pour lui tant que la limite n'est pas remise à zéro. Ou bien il a dit qu'il est coincé :
+  [lisez ce qu'il a essayé](good-practice.md#un-agent-coincé).
 - **Vous :** rien à faire. Rien ne vous est demandé.
 
 Ces postures sont celles de l'hirondelle, les plumes que vous avez au départ. Avec les deux autres, regardez le

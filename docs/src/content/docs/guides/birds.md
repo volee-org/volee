@@ -86,6 +86,7 @@ Three states need you, and come first. A bird at rest may also have [something f
 - **Its word:** *idle*. Lavender light.
 - **Your agent:** is a session that said nothing yet. Or it asked the agent above it, and waits for that answer.
   Or the limit of your quota holds it: it did not fail, and nobody can do anything for it until the limit is reset.
+  Or it said that it is stuck: [read what it tried](good-practice.md#an-agent-that-is-stuck).
 - **You:** nothing. Nothing is asked of you.
 
 These are the postures of the swallow, the feathers you have at first. With the two others, look at the
