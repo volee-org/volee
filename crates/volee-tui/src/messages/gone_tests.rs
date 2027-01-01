@@ -46,7 +46,7 @@ fn mission(closed: bool) -> MissionCard {
     }
 }
 
-/// On the finished work, with its first answer chosen.
+/// On the finished work, read.
 fn on_the_work() -> App {
     let mut now = night();
     now.missions = vec![mission(false)];
@@ -55,8 +55,6 @@ fn on_the_work() -> App {
     app.come_to(Some(DONE.to_owned()));
     screen(&mut app, USUAL);
     app.now += 1_000;
-    key(&mut app, KeyCode::Char('1'));
-    assert!(app.inbox_item().unwrap().at.is_some());
     app.now += GUARD_MS;
     app
 }
@@ -64,7 +62,7 @@ fn on_the_work() -> App {
 /// The merge of that work, asked for and confirmed.
 fn merging() -> App {
     let mut app = on_the_work();
-    key(&mut app, KeyCode::Enter);
+    key(&mut app, KeyCode::Char('m'));
     let tip = ("abc".to_owned(), Some("main".to_owned()));
     app.act.mode = Mode::Merge {
         session: DONE.to_owned(),
@@ -110,7 +108,7 @@ fn a_merge_from_to_review_is_not_said_to_be_gone() {
         app.key(KeyCode::Char('j').into());
         screen(&mut app, size);
     }
-    for c in "1\nmy".chars() {
+    for c in "mmy".chars() {
         app.now += 1_000;
         let code = if c == '\n' {
             KeyCode::Enter
@@ -147,7 +145,7 @@ fn what_the_window_says_is_not_said_again() {
 #[test]
 fn a_correction_sent_from_messages_is_not_said_again() {
     let mut app = on_the_work();
-    key(&mut app, KeyCode::Enter);
+    key(&mut app, KeyCode::Char('f'));
     app.act.mode = Mode::Fix {
         session: DONE.to_owned(),
         text: "shorter".to_owned(),
@@ -187,7 +185,7 @@ fn what_somebody_else_did_is_said_as_it_is() {
         for step in 0..3 {
             let mut app = on_the_work();
             if step > 0 {
-                key(&mut app, KeyCode::Enter);
+                key(&mut app, KeyCode::Char('m'));
             }
             if step > 1 {
                 app.act.mode = Mode::Merge {

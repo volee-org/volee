@@ -204,24 +204,35 @@ A conversation (after `↵` there):
 
 ## To review, on R
 
-The finished work, one line each: its name, how long it has been there, and under it the
-size of its change and the proof of its check.
+The finished work, one line each: what it is about, how long it has been there, and under
+it the name of its agent, the size of its change and the proof of its check. Beside it, the
+work in three parts: what was **asked**, what the agent says it **did**, and what volee
+checked itself, **to know** before you read. One line of keys says what you can do; the
+ones that do not fit leave from the right.
+
+A letter means one thing here and in [the review window](#the-review-window-on-d), which
+each opens from the other.
 
 | Key | What it does |
 | --- | --- |
 | `↑` `↓`, `j` `k` | The next work, the one before |
-| `↵`, with nothing chosen | The changes: [the review window](#the-review-window-on-d) |
-| `d` | The same |
-| `1` to `9` | Choose what to do with it: merge it, read the change, ask for a correction, keep it for later, seen (put it away) |
-| `↵`, once chosen | Do it. The last line says what it does now. "Read the change" opens [the work](#an-open-work): its summary, files and commits |
+| `↵`, `d` | Read the change: [the review window](#the-review-window-on-d). The review is ended there, with `d` |
+| `a` | The explanation of the change: the review window, where `a` asks for it |
+| `v` | The whole request, as it was written; `v` or `esc` again for the three parts. `y` copies it |
 | `m` | Merge: the first `m` opens the work, the next one asks |
 | `f` `r` | Ask for a fix, ask for the AI review |
+| `i` | Write to the agent |
 | `o` | Its conversation |
-| `c` | The context |
-| `x` | It does not wait for me |
+| `x` | Seen: put it away |
+| `z` | Keep it for later, and go to the next |
 | `u` | Undo |
 | `ctrl+d` `ctrl+u`, page down and up | Scroll what is long |
 | `esc`, `q` | Back to the tree |
+
+Until 0.33.0 five numbered choices did this, a digit then `↵`. The digits choose nothing
+on a finished work now, and say so. `c` showed the last messages of the agent: the three
+parts, `v` and `o` say more, and `c` is a remark wherever a change is read. The result of
+an action of a mission, which has no change to read, keeps its numbered choices.
 
 ## The review window, on d
 

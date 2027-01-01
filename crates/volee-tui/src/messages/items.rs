@@ -81,9 +81,7 @@ pub(crate) enum Go {
     Terminal,
     /// An option of the question on screen.
     Option(usize),
-    Merge,
     Read,
-    Fix,
     Open,
     /// Finished work stays in the list, for later.
     Later,
@@ -835,32 +833,10 @@ impl App {
                 ),
             ));
         }
-        item.choices = vec![
-            choice(
-                "Merge it",
-                format!("Its work opens first: there, m asks, then merges into {base}."),
-                Go::Merge,
-            ),
-            choice(
-                "Read the change",
-                "It opens here. Nothing changes.",
-                Go::Read,
-            ),
-            choice(
-                "Ask for a correction",
-                "You write what is wrong, on the next screen.",
-                Go::Fix,
-            ),
-            later(),
-            choice(
-                "Seen: put it away",
-                format!(
-                    "It leaves this list and the counts. Its worktree stays in Worktrees \
-                     until its work is in {base}."
-                ),
-                Go::Seen,
-            ),
-        ];
+        // No list of choices: the three parts say what it is, and one line of
+        // keys what can be done (ADR 0090).
+        item.ask = String::new();
+        item.choices = Vec::new();
     }
 }
 

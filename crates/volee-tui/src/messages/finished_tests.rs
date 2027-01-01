@@ -7,7 +7,7 @@ use volee_proto::report::{Held, HeldWhy, ReportView};
 use volee_proto::ui::Snapshot;
 
 use super::night::night;
-use super::tests::{SIZES, USUAL, answer, inbox, key, later, screen, select};
+use super::tests::{SIZES, USUAL, inbox, key, later, screen, select};
 use crate::act::Call;
 use crate::app::{App, Effect, Overlay};
 use crate::drawer::Drawer;
@@ -18,7 +18,71 @@ const OTHER: &str = "take-over";
 fn on(snapshot: Snapshot) -> App {
     let mut app = inbox(snapshot);
     select(&mut app, DONE);
+    read(&mut app);
     app
+}
+
+/// What the daemon would say the work under the cursor is: the person's own
+/// words in their language, the word of the agent, and volee's facts.
+pub(super) fn parts(session: &str) -> volee_proto::change::WorkSummary {
+    use volee_proto::change::{Counts, Facts, Group, Told, Voice, WorkSummary, Writer, from};
+    let whole = "Retirer de l'arbre un lead arrêté, sans perdre ses missions.\n\nGarder \
+                 son nom dans l'historique.\nNe rien fermer d'autre.";
+    WorkSummary {
+        session_id: session.to_owned(),
+        tip: Some("4f1c2ab".to_owned()),
+        asked: Some(Told {
+            sentence: "Retirer de l'arbre un lead arrêté, sans perdre ses missions.".to_owned(),
+            whole: whole.to_owned(),
+            voice: Voice::Request,
+            from: from::LAUNCH_TASK.to_owned(),
+            by: Writer::Person,
+            at: Some(crate::fixture::NOW - 2 * 3_600_000),
+            ..Told::default()
+        }),
+        done: vec![Told {
+            sentence: "Le lead arrêté quitte l'arbre, ses missions restent.".to_owned(),
+            whole: "Le lead arrêté quitte l'arbre, ses missions restent. Tous les tests passent."
+                .to_owned(),
+            voice: Voice::Agent,
+            from: from::RESULT.to_owned(),
+            by: Writer::Agent {
+                name: session.to_owned(),
+            },
+            ..Told::default()
+        }],
+        facts: Facts {
+            commits: 1,
+            counts: Counts {
+                files: 2,
+                added: 32,
+                removed: 5,
+                read: 1,
+                ..Counts::default()
+            },
+            to_read: 2,
+            parts: Some(2),
+            start: Some("crates/tree/tests/leave.rs".to_owned()),
+            start_group: Some(Group::default()),
+            ..Facts::default()
+        },
+        ..WorkSummary::default()
+    }
+}
+
+/// The daemon answers what the work under the cursor is.
+fn read(app: &mut App) {
+    if let Some(session) = app.summary_wanted() {
+        app.reply(crate::act::Reply::Summary(
+            session.clone(),
+            Ok(Box::new(parts(&session))),
+        ));
+    }
+}
+
+/// A key that reads what the next work is, and sends nothing else.
+fn reads(effect: Option<&Effect>, session: &str) -> bool {
+    matches!(effect, Some(Effect::Call(Call::Summary(asked))) if asked == session)
 }
 
 fn finished(app: &App) -> Vec<String> {
@@ -38,29 +102,25 @@ fn the_heading_says_that_nobody_waits_and_each_line_why_it_is_there() {
                 shown.contains("nobody waits for an answer"),
                 "{size:?}: {shown}"
             );
+            // Whose word the report is may take two lines where it is narrow.
+            for part in ["ASKED", "DONE", "TO KNOW", "its word, not a"] {
+                assert!(shown.contains(part), "{size:?} {part}: {shown}");
+            }
             assert!(
-                shown.contains("1 commit is not in main"),
+                shown.contains("you, 2 h ago · your words, as you wrote them"),
+                "{size:?}: {shown}"
+            );
+            assert!(
+                shown.contains("« Retirer de l'arbre un lead arrêté"),
                 "{size:?}: {shown}"
             );
         }
-        assert!(
-            !shown.contains("TO READ") && !shown.contains("to read"),
-            "{size:?}: {shown}"
-        );
-        let said = shown.replace(['║', '\n'], " ");
-        let said = said.split_whitespace().collect::<Vec<_>>().join(" ");
-        assert!(
-            said.contains("Finished, nobody waits for an answer: 1 commit is not in main."),
-            "{size:?}: {shown}"
-        );
-        for choice in [
-            "Merge it",
-            "Ask for a correction",
-            "Keep it for later",
-            "Seen: put it away",
-        ] {
-            assert!(shown.contains(choice), "{size:?} {choice}: {shown}");
+        assert!(!shown.contains("TO READ"), "{size:?}: {shown}");
+        // The five long choices are gone: one line of keys says what can be done.
+        for choice in ["Merge it", "Ask for a correction", "Keep it for later"] {
+            assert!(!shown.contains(choice), "{size:?} {choice}: {shown}");
         }
+        assert!(shown.contains("↵ read the change"), "{size:?}: {shown}");
         assert!(shown.contains("2 to review"), "{size:?}: {shown}");
         assert!(shown.contains("To review"), "{size:?}: {shown}");
     }
@@ -71,7 +131,11 @@ fn seen_takes_it_out_of_the_list_and_of_every_count_until_its_work_changes() {
     let mut app = on(night());
     assert_eq!(finished(&app), [DONE, OTHER]);
     assert_eq!(app.counts().1, 2);
-    assert_eq!(answer(&mut app, '5'), None, "nothing is sent to anybody");
+    let effect = key(&mut app, KeyCode::Char('x'));
+    assert!(
+        reads(effect.as_ref(), OTHER),
+        "nothing is sent to anybody: {effect:?}"
+    );
     assert_eq!(finished(&app), [OTHER]);
     assert_eq!(app.counts().1, 1);
     for size in SIZES {
@@ -106,7 +170,8 @@ fn seen_takes_it_out_of_the_list_and_of_every_count_until_its_work_changes() {
 #[test]
 fn later_keeps_it_and_goes_to_the_next() {
     let mut app = on(night());
-    assert_eq!(answer(&mut app, '4'), None);
+    let effect = key(&mut app, KeyCode::Char('z'));
+    assert!(reads(effect.as_ref(), OTHER), "{effect:?}");
     assert_eq!(finished(&app), [DONE, OTHER], "it stays");
     assert_eq!(app.counts().1, 2);
     let said = app.note.clone().unwrap_or_default();
@@ -115,14 +180,168 @@ fn later_keeps_it_and_goes_to_the_next() {
     assert!(app.kept.seen.is_empty());
 }
 
+/// One line of keys in place of the five choices: what fits is shown, the
+/// first ones last to go.
 #[test]
-fn the_bottom_says_what_enter_does_with_each_choice() {
+fn one_line_of_keys_says_what_can_be_done_and_the_digits_are_gone() {
     let mut app = on(night());
-    for (digit, verb) in [('4', "keep for later"), ('5', "put away")] {
-        key(&mut app, KeyCode::Char(digit));
+    let wide = screen(&mut app, (200, 60));
+    for keys in [
+        "↵ read the change",
+        "m merge",
+        "f ask for a fix",
+        "z later",
+        "x seen",
+        "i write",
+        "o its conversation",
+        "v the request",
+        "a the explanation",
+        "↑↓ next work",
+    ] {
+        assert!(wide.contains(keys), "{keys}: {wide}");
+    }
+    assert!(
+        !wide.contains("choose") && !wide.contains("c context"),
+        "{wide}"
+    );
+    let narrow = screen(&mut app, (100, 30));
+    for keys in ["↵ read the change", "m merge", "f ask for a fix"] {
+        assert!(narrow.contains(keys), "{keys}: {narrow}");
+    }
+    // A digit and the old letter of the context choose nothing, and say so.
+    for (code, words) in [
+        ('1', "The digits are gone here"),
+        ('5', "The digits are gone here"),
+        ('c', "c is a remark"),
+    ] {
         later(&mut app, crate::act::GUARD_MS);
-        let shown = screen(&mut app, USUAL);
-        assert!(shown.contains(&format!("↵ {verb}")), "{verb}: {shown}");
+        assert_eq!(key(&mut app, KeyCode::Char(code)), None);
+        let said = screen(&mut app, (200, 60));
+        assert!(said.contains(words), "{code}: {said}");
+        assert_eq!(finished(&app), [DONE, OTHER]);
+        assert_eq!(app.act.mode, crate::act::Mode::None);
+    }
+}
+
+/// `v` shows the whole request as it was written, and gives the parts back.
+#[test]
+fn v_shows_the_whole_request_and_back() {
+    let mut app = on(night());
+    let parts = screen(&mut app, (200, 60));
+    assert!(
+        parts.contains("the first sentence of 3 lines · v the whole request"),
+        "{parts}"
+    );
+    assert!(!parts.contains("Garder son nom"), "{parts}");
+    assert_eq!(key(&mut app, KeyCode::Char('v')), None);
+    let whole = screen(&mut app, (200, 60));
+    for words in [
+        "Garder son nom dans l'historique.",
+        "Ne rien fermer d'autre.",
+        "v back to the three parts",
+    ] {
+        assert!(whole.contains(words), "{words}: {whole}");
+    }
+    assert!(!whole.contains("TO KNOW"), "{whole}");
+    // `y` copies it as it was written, and sends nothing to anybody.
+    let copied = key(&mut app, KeyCode::Char('y'));
+    assert!(
+        matches!(&copied, Some(Effect::Copy(text)) if text.ends_with("Ne rien fermer d'autre.")),
+        "{copied:?}"
+    );
+    key(&mut app, KeyCode::Char('v'));
+    assert!(screen(&mut app, (200, 60)).contains("TO KNOW"));
+    // Going to another work leaves it.
+    key(&mut app, KeyCode::Char('v'));
+    key(&mut app, KeyCode::Down);
+    read(&mut app);
+    assert!(screen(&mut app, (200, 60)).contains("TO KNOW"));
+}
+
+/// `a` opens the same window as `↵` and `d`: the explanation is read there.
+#[test]
+fn a_opens_the_review_window_for_the_explanation() {
+    let mut app = on(night());
+    let effect = key(&mut app, KeyCode::Char('a'));
+    assert_eq!(app.overlay, Some(Overlay::Review));
+    assert!(
+        matches!(&effect, Some(Effect::Call(Call::ChangeTree(asked))) if asked.session_id == DONE)
+    );
+}
+
+/// Whose word each part is, and what is said when nobody knows or nothing is read.
+#[test]
+fn each_part_says_whose_word_it_is() {
+    use volee_proto::change::Writer;
+    let mut app = on(night());
+    let mut told = parts(DONE);
+    told.asked.as_mut().unwrap().by = Writer::Unknown;
+    app.reply(crate::act::Reply::Summary(
+        DONE.to_owned(),
+        Ok(Box::new(told.clone())),
+    ));
+    let shown = screen(&mut app, (200, 60));
+    assert!(
+        shown.contains("ASKED     volee cannot tell who wrote it"),
+        "{shown}"
+    );
+    assert!(!shown.contains("your words"), "{shown}");
+    told.asked.as_mut().unwrap().by = Writer::Agent {
+        name: "birds-nests".to_owned(),
+    };
+    told.done.clear();
+    app.reply(crate::act::Reply::Summary(
+        DONE.to_owned(),
+        Ok(Box::new(told)),
+    ));
+    let shown = screen(&mut app, (200, 60));
+    assert!(
+        shown.contains("ASKED     birds-nests, 2 h ago · its words"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("DONE      it said nothing volee can read"),
+        "{shown}"
+    );
+    // The daemon that cannot say: its reason, and the keys still work.
+    app.reply(crate::act::Reply::Summary(
+        DONE.to_owned(),
+        Err("git does not answer".to_owned()),
+    ));
+    let shown = screen(&mut app, (200, 60));
+    assert!(
+        shown.contains("volee could not read what this work is"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("git does not answer") && shown.contains("↵ read the change"),
+        "{shown}"
+    );
+    // An answer for a work the cursor left is dropped.
+    app.reply(crate::act::Reply::Summary(
+        OTHER.to_owned(),
+        Ok(Box::new(parts(OTHER))),
+    ));
+    assert!(app.summary_of(OTHER).is_none());
+}
+
+/// An approval is said on the line of its work and over its parts.
+#[test]
+fn what_an_approval_says_is_on_the_line_of_the_work() {
+    use volee_proto::ui::ToReview;
+    let mut snapshot = night();
+    for agent in &mut snapshot.agents {
+        if agent.session_id == DONE {
+            agent.to_review = Some(ToReview {
+                waits: true,
+                why: Some("back in To review: 1 commit since you approved 4f1c2ab".to_owned()),
+            });
+        }
+    }
+    let mut app = on(snapshot);
+    for size in [(200, 60), (100, 30)] {
+        let shown = screen(&mut app, size);
+        assert!(shown.contains("↺ back in To review"), "{size:?}: {shown}");
     }
 }
 
@@ -136,7 +355,11 @@ fn to_review_has_the_finished_work_and_messages_has_none_of_it() {
     assert_eq!(app.requests(), app.to_answer());
     let finished = |line: &String| line == DONE || line == OTHER;
     assert!(!app.requests().iter().any(finished));
-    assert_eq!(key(&mut app, KeyCode::Char('R')), None);
+    let effect = key(&mut app, KeyCode::Char('R'));
+    assert!(
+        reads(effect.as_ref(), DONE),
+        "it reads what the first work is: {effect:?}"
+    );
     assert!(app.drawn(Drawer::ToReview));
     assert_eq!(app.requests(), [DONE, OTHER]);
     assert_eq!(app.line_here(), Some(DONE));
@@ -163,7 +386,7 @@ fn the_arrows_walk_the_finished_work_and_n_goes_back_to_what_waits() {
     assert_eq!(app.line_here(), Some(OTHER), "the list ends there");
     key(&mut app, KeyCode::Char('k'));
     assert_eq!(app.line_here(), Some(DONE));
-    let keys = screen(&mut app, USUAL);
+    let keys = screen(&mut app, (200, 60));
     assert!(keys.contains("↑↓ next work"), "{keys}");
     // `n` is for who waits: it leaves the finished work for Messages.
     key(&mut app, KeyCode::Char('n'));
@@ -181,7 +404,7 @@ fn the_arrows_walk_the_finished_work_and_n_goes_back_to_what_waits() {
 fn enter_with_nothing_chosen_opens_the_change_of_the_work_to_read() {
     let mut app = on(night());
     let shown = screen(&mut app, USUAL);
-    assert!(shown.contains("↵ changes"), "{shown}");
+    assert!(shown.contains("↵ read the change"), "{shown}");
     let effect = key(&mut app, KeyCode::Enter);
     assert_eq!(app.overlay, Some(Overlay::Review));
     assert!(
@@ -313,24 +536,29 @@ fn the_line_of_a_work_says_its_size_and_the_proof_of_its_check() {
         let shown = screen(&mut app, size);
         let (width, height) = size;
         insta::assert_snapshot!(format!("to_review_proof_{width}x{height}"), shown);
-        // The work on screen says both whole, beside its name.
-        let whole = "+32 −5 · 2 files · 1 commit · tested on this result";
-        assert!(shown.contains(whole), "{size:?}: {shown}");
         if size.0 < 90 {
             continue;
+        }
+        // The work on screen says both whole, among what volee checked.
+        for whole in [
+            "check         tested on this result",
+            "size          +32 −5 · 2 files · 1 commit",
+        ] {
+            assert!(shown.contains(whole), "{size:?} {whole}: {shown}");
         }
         // In the list each line has its size, and its proof in the words
         // that fit: never the count of commits, which the request says.
         let lines: Vec<&str> = shown.lines().collect();
-        let under = |name: &str| {
+        // Each line is titled by what its work is about.
+        let under = |subject: &str| {
             let at = lines
                 .iter()
-                .position(|line| line.contains(&format!("✓ {name}")));
+                .position(|line| line.contains(&format!("✓ {subject}")));
             // Inside the window, left of the line that parts it in two.
             let inside = lines[at.unwrap() + 1].split('║').nth(1).unwrap();
             inside.split('│').next().unwrap().to_owned()
         };
-        let (done, other) = (under(DONE), under(OTHER));
+        let (done, other) = (under("A stopped"), under("The design"));
         assert!(done.contains("+32 −5"), "{size:?}: {done}");
         assert!(done.contains("tested"), "{size:?}: {done}");
         assert!(other.contains("changed"), "{size:?}: {other}");
@@ -339,14 +567,20 @@ fn the_line_of_a_work_says_its_size_and_the_proof_of_its_check() {
         assert!(!done.contains("commit"), "{size:?}: {done}");
         if size.0 >= 200 {
             // The files left first: the proof keeps its agreed words.
-            assert!(done.contains("+32 −5 · tested on this result"), "{done}");
+            assert!(
+                done.contains("absent-birds · +32 −5 · tested on this result"),
+                "{done}"
+            );
             assert!(other.contains("changed since the test"), "{other}");
         }
     }
     // A daemon that says nothing of the check: the size alone, and no word.
     let mut app = on(night());
     let shown = screen(&mut app, USUAL);
-    assert!(shown.contains("+32 −5 · 2 files · 1 commit  "), "{shown}");
+    assert!(
+        shown.contains("check         volee knows no check for this work"),
+        "{shown}"
+    );
     assert!(
         !shown.contains("tested") && !shown.contains("unknown"),
         "{shown}"
@@ -393,12 +627,12 @@ fn only_what_the_daemon_says_tested_reads_as_tested() {
             let mut app = on(snapshot.clone());
             let shown = screen(&mut app, size);
             assert!(!shown.contains("tested on this result"), "{key} {size:?}");
-            // Its own words, whole beside the work on screen.
-            let whole = format!("1 commit · {}", proof.word());
-            assert!(shown.contains(&whole), "{key} {size:?}: {shown}");
             if size.0 < 90 {
                 continue;
             }
+            // Its own words, whole, among what volee checked itself.
+            let whole = format!("check         {}", proof.word());
+            assert!(shown.contains(&whole), "{key} {size:?}: {shown}");
             let short = format!("+32 −5 · {}", proof.short());
             let long = format!("+32 −5 · {}", proof.word());
             let files = format!("+32 −5 · 2 files · {}", proof.word());
@@ -410,5 +644,18 @@ fn only_what_the_daemon_says_tested_reads_as_tested() {
                 "{key} {size:?}: {shown}"
             );
         }
+    }
+}
+
+/// The two sizes the pictures of this screen were approved at.
+#[test]
+fn the_three_parts_at_the_sizes_of_the_pictures() {
+    for (width, height) in [(200, 60), (100, 30)] {
+        let mut app = on(proven());
+        let shown = screen(&mut app, (width, height));
+        insta::assert_snapshot!(format!("three_parts_{width}x{height}"), shown);
+        key(&mut app, KeyCode::Char('v'));
+        let whole = screen(&mut app, (width, height));
+        insta::assert_snapshot!(format!("whole_request_{width}x{height}"), whole);
     }
 }

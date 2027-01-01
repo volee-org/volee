@@ -9,18 +9,18 @@ expression: "screen(&mut app, 100, 30)"
 ║  ──────────────────────────────────────────────────────────────────────────────────────────────  ║
 ║   FINISHED · 2                      │    ^>     docs-api · worker of checkout                    ║
 ║   nobody waits for an answer        │    DA     ✓ has finished · 26 min                          ║
-║  ▌  ^>   ✓ docs-api         26 min  │           +40 −0 · 2 files · 1 commit                      ║
-║  ▌  DA   +40 −0 · 2 files           │                                                            ║
-║                                     │ Finished, nobody waits for an answer: 1 commit is not in   ║
-║     ^>   ✓ pay-worker       26 min  │ main. Merge it, ask for a correction, keep it for later,   ║
-║     PW   +40 −0 · 2 files           │ or say you saw it.                                         ║
+║  ▌  ^>   ✓ Documents the…   26 min  │           +40 −0 · 2 files · 1 commit                      ║
+║  ▌  DA   docs-api · +40 −0          │                                                            ║
+║                                     │ Documents the orders endpoints                             ║
+║     ^>   ✓ Documents the…   26 min  │                                                            ║
+║     PW   pay-worker · +40 −0        │ ASKED     reading what this work is…                       ║
 ║                                     │                                                            ║
-║                                     │    1 Merge it                                              ║
-║                                     │    2 Read the change                                       ║
-║                                     │    3 Ask for a correction                                  ║
-║                                     │    4 Keep it for later                                     ║
-║                                     │    5 Seen: put it away                                     ║
-║                                     │    i write to it                                           ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │                                                            ║
 ║                                     │                                                            ║
 ║                                     │                                                            ║
 ║                                     │                                                            ║
@@ -30,5 +30,5 @@ expression: "screen(&mut app, 100, 30)"
 ║                                     │                                                            ║
 ║                                     │                                                            ║
 ║                                     │ This just came: read it first.                             ║
-╚═ 1-5 choose   ↑↓ next work   ↵ changes   m merge   i write   d changes   o its conversation ═════╝
+╚═ ↵ read the change   m merge   f ask for a fix   z later   x seen   i write   v the request ═════╝
  TO REVIEW   esc back to the tree  │ M Messages 1  J Journal  W Worktrees  H History  │ ? keys

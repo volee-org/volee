@@ -71,6 +71,10 @@ struct Entry {
     under: (String, Style),
     /// For finished work, what stands in the place of `under`.
     work: Option<Work>,
+    /// For finished work, what it is about: its title, with its agent under.
+    subject: Option<String>,
+    /// What an approval says of it: approved, or back and why.
+    state: Option<Span>,
     right: Vec<Span>,
     on: bool,
     /// How much it is dimmed.
@@ -171,7 +175,14 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer, area: Rect) {
         request::draw(app, buffer, under);
         return;
     }
-    let left = if area.width >= WIDE { 44 } else { 34 };
+    // To review titles each work by its subject, with its agent, its size
+    // and the proof of its check under it: it takes more room where there is.
+    let review = app.drawn(crate::drawer::Drawer::ToReview);
+    let left = match area.width {
+        width if width >= WIDE + 20 && review => 58,
+        width if width >= WIDE => 44,
+        _ => 34,
+    };
     let list = Rect {
         width: left,
         ..area
@@ -200,6 +211,8 @@ fn entries(app: &App) -> Vec<Entry> {
     let entry = |item: Item| {
         let (glyph, color, _) = item.kind.look();
         let on = flown.is_none() && Some(&item.line) == here.as_ref();
+        // A finished work is titled by what it is about: its agent comes under.
+        let by_subject = item.kind == Kind::ToRead && app.has_parts(&item.session);
         // Why it is there: the request beside says what can be done.
         let under = if item.there.is_empty() {
             item.title.clone()
@@ -211,6 +224,8 @@ fn entries(app: &App) -> Vec<Entry> {
             group: Group::of(item.kind),
             glyph: (glyph, color),
             work: Work::of(app, &item).filter(|_| item.kind == Kind::ToRead),
+            subject: by_subject.then(|| item.title.clone()),
+            state: super::summary::state(app, &item.session).filter(|_| by_subject),
             under: (under, soft()),
             on,
             dim: 0.0,
@@ -244,6 +259,8 @@ fn entries(app: &App) -> Vec<Entry> {
             group: Group::Answered,
             glyph,
             work: None,
+            subject: None,
+            state: None,
             under: (words, fg(theme::DIM)),
             right: vec![right],
             on: flown.as_ref() == Some(&given.id),
@@ -310,6 +327,9 @@ fn rows(app: &mut App, buffer: &mut Buffer, area: Rect, entries: &[Entry]) {
             }
         }
         all.extend([Row::Of(at, 0), Row::Of(at, 1)]);
+        if entry.state.is_some() {
+            all.push(Row::Of(at, 2));
+        }
         if airy {
             all.push(Row::Blank);
         }
@@ -390,15 +410,37 @@ fn entry(app: &mut App, buffer: &mut Buffer, area: Rect, entry: &Entry, part: u1
         let color = color_of(app, &entry.session);
         let style = if entry.on { bold(color) } else { fg(color) };
         let (glyph, tint) = entry.glyph;
+        let title = entry.subject.as_deref().unwrap_or(&entry.name);
         let spans = [
             span(format!("{glyph} "), fg(tint)),
-            span(cut(&entry.name, room), style),
+            span(cut(title, room), style),
         ];
         write(buffer, x, area.y, from, &spans);
     } else {
         let room = usize::from(end.saturating_sub(x + 1));
-        if let Some(work) = &entry.work {
-            write(buffer, x, area.y, end, &work.spans(room));
+        if let Some(state) = entry.state.as_ref().filter(|_| part == 2) {
+            write(
+                buffer,
+                x,
+                area.y,
+                end,
+                &[span(cut(&state.0, room), state.1)],
+            );
+        } else if let Some(work) = &entry.work {
+            // Its agent, small, then the size and the proof in what is left.
+            let mut spans = Vec::new();
+            if entry.subject.is_some() {
+                let name = cut(&entry.name, room.min(18));
+                spans.push(span(format!("{name} · "), fg(theme::DIM)));
+            }
+            let left = room.saturating_sub(width(&spans));
+            spans.extend(work.spans(left));
+            // The size and the proof before the name, where all do not fit:
+            // the name is beside, over the three parts.
+            if width(&spans) > room {
+                spans = work.spans(room);
+            }
+            write(buffer, x, area.y, end, &spans);
         } else {
             let (words, style) = &entry.under;
             write(buffer, x, area.y, end, &[span(cut(words, room), *style)]);

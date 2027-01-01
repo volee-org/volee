@@ -1117,7 +1117,7 @@ impl App {
 
     /// What the finished work of `agent` is now: its commits and its lines. The
     /// same work has the same mark, and work that changed has another.
-    fn work_mark(agent: &UiAgent) -> String {
+    pub(crate) fn work_mark(agent: &UiAgent) -> String {
         let changes = agent.changes.unwrap_or_default();
         let (ahead, files) = (changes.ahead, changes.files);
         let (plus, minus) = (changes.insertions, changes.deletions);

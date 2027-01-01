@@ -9,36 +9,36 @@ expression: "screen(&mut app, size)"
 │   ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────  ║   ┃
 │ ▾ ║   FINISHED · 2                      │    ^>     absent-birds · worker of birds-nests                         ║   ┃
 │   ║   nobody waits for an answer        │    AB     ✓ has finished · 6 h                                         ║   ┃
-│   ║  ▌  ^>   ✓ absent-birds        6 h  │           +32 −5 · 2 files · 1 commit                                  ║   ┃
-│   ║  ▌  AB   +32 −5 · 2 files           │                                                                        ║   ┃
-│   ║                                     │ Finished, nobody waits for an answer: 1 commit is not in main. Merge   ║─┐ ┃
-│   ║     ^>   ✓ take-over           9 d  │ it, ask for a correction, keep it for later, or say you saw it.        ║ │ ┃
-│   ║     TO   +128 −0 · 1 file           │                                                                        ║ │ ┃
-│   ║                                     │    1 Merge it                                                          ║ │ ┃
-│   ║                                     │      Its work opens first: there, m asks, then merges into main.       ║ │ ┃
-│   ║                                     │                                                                        ║─┘ ┃
-│   ║                                     │    2 Read the change                                                   ║━┓ ┃
-│   ║                                     │      It opens here. Nothing changes.                                   ║ ┃ ┃
-│   ║                                     │                                                                        ║ ┃ ┃
-│   ║                                     │    3 Ask for a correction                                              ║ ┃ ┃
-│   ║                                     │      You write what is wrong, on the next screen.                      ║ ┃ ┃
+│   ║  ▌  ^>   ✓ A stopped lead…     6 h  │           +32 −5 · 2 files · 1 commit                                  ║   ┃
+│   ║  ▌  AB   absent-birds · +32 −5      │                                                                        ║   ┃
+│   ║                                     │ A stopped lead leaves the tree at last                                 ║─┐ ┃
+│   ║     ^>   ✓ The design to…      9 d  │                                                                        ║ │ ┃
+│   ║     TO   take-over · +128 −0        │ ASKED     you, 2 h ago · your words, as you wrote them                 ║ │ ┃
+│   ║                                     │   « Retirer de l'arbre un lead arrêté, sans perdre ses missions. »     ║ │ ┃
+│   ║                                     │   the first sentence of 3 lines · v the whole request, as it was       ║ │ ┃
+│   ║                                     │   written                                                              ║─┘ ┃
+│   ║                                     │                                                                        ║━┓ ┃
+│   ║                                     │ DONE      what absent-birds said in its last report · its word, not a  ║ ┃ ┃
+│   ║                                     │           proof                                                        ║ ┃ ┃
+│   ║                                     │   Le lead arrêté quitte l'arbre, ses missions restent.                 ║ ┃ ┃
+│   ║                                     │   the start of what it said · o its conversation                       ║ ┃ ┃
 │   ║                                     │                                                                        ║━┛ ┃
-│   ║                                     │    4 Keep it for later                                                 ║─╮ ┃
-│   ║                                     │      It stays in this list.                                            ║ │ ┃
-│   ║                                     │                                                                        ║ │ ┃
-╰─ ?║                                     │    5 Seen: put it away                                                 ║ │ ┃
-╭─ a║                                     │      It leaves this list and the counts. Its worktree stays in         ║─╯ ┃
-│ ◉ ║                                     │      Worktrees until its work is in main.                              ║   ┃
+│   ║                                     │ TO KNOW   what volee checked itself                                    ║─╮ ┃
+│   ║                                     │   check         volee knows no check for this work                     ║ │ ┃
+│   ║                                     │   size          +32 −5 · 2 files · 1 commit · 2 parts                  ║ │ ┃
+╰─ ?║                                     │   your reading  1 of 2 files read                                      ║ │ ┃
+╭─ a║                                     │   start with    crates/tree/tests/leave.rs (code)                      ║─╯ ┃
+│ ◉ ║                                     │                                                                        ║   ┃
 │ Ba║                                     │                                                                        ║   ┃
-│ mi║                                     │    i write to it                                                       ║   ┃
+│ mi║                                     │                                                                        ║   ┃
 │ Th║                                     │                                                                        ║   ┃
 │ ru║                                     │                                                                        ║   ┃
 │ re║                                     │                                                                        ║   ┃
 │ br║                                     │                                                                        ║   ┃
 │ mi║                                     │                                                                        ║   ┃
 │ ro║                                     │                                                                        ║   ┃
-│ mo║                                     │                                                                        ║   ┃
-│ ct║                                     │ ↵ opens its changes, as d does. A digit chooses what to do with it.    ║   ┃
-│ wh╚═ 1-5 choose   ↑↓ next work   ↵ changes   m merge   i write   d changes   o its conversation ═════════════════╝   ┃
+│ mo║                                     │ One place to read: ↵ opens the review window, as d does. The review    ║   ┃
+│ ct║                                     │ is ended there, with d.                                                ║   ┃
+│ wh╚═ ↵ read the change   m merge   f ask for a fix   z later   x seen   i write   v the request ═════════════════╝   ┃
 ╰ M answer  ↵ open ────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TO REVIEW   esc back to the tree  │ M Messages 3  J Journal  W Worktrees  H History  │ ? keys

@@ -759,8 +759,7 @@ fn the_cursor_of_to_review_takes_the_place_of_a_line_that_left() {
     // Its work is read, then merged from the card: the card stays.
     screen(&mut app);
     app.now += READ_MS;
-    keys(&mut app, "2");
-    key(&mut app, KeyCode::Enter);
+    keys(&mut app, "m");
     assert!(matches!(app.act.mode, Mode::Work(_)));
     for agent in &mut snapshot.agents {
         if agent.session_id == merged {
@@ -992,7 +991,12 @@ fn the_merge_confirmation_names_the_tip_read_at_m_not_the_one_on_screen() {
 fn r_leaves_an_open_work_for_to_review() {
     let mut app = reading();
     assert!(matches!(app.act.mode, Mode::Work(_)));
-    assert_eq!(keys(&mut app, "R"), None);
+    // It reads what the work under the cursor is, and sends nothing.
+    let read = keys(&mut app, "R");
+    assert!(
+        matches!(read, Some(Effect::Call(Call::Summary(_)))),
+        "{read:?}"
+    );
     assert!(app.drawn(crate::drawer::Drawer::ToReview));
     assert!(matches!(app.act.mode, Mode::None));
 }

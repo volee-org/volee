@@ -448,6 +448,15 @@ fn whole(app: &App, item: &Item, width: usize, room: Room) -> Vec<Line> {
         tabs(item, width, &mut out);
     }
     blank(&mut out, room >= Room::Close);
+    // A finished work: what it is, in three parts, or its whole request.
+    if app.inbox.whole && item.kind == Kind::ToRead && app.has_parts(&item.session) {
+        out.extend(super::summary::whole_request(app, item, width));
+        return out;
+    }
+    if let Some(parts) = super::summary::parts(app, item, width) {
+        out.extend(parts);
+        return out;
+    }
     // The parts of the text: all of them are on screen before an answer leaves.
     let mut part = 0;
     let mut read = |out: &mut Vec<Line>, line: Line| {
@@ -727,6 +736,9 @@ fn enter(app: &App, item: &Item, width: usize) -> Vec<Line> {
         return told("This just came: read it first.");
     }
     let chosen = item.chosen();
+    if chosen == Chosen::Nothing && item.kind == Kind::ToRead && app.has_parts(&item.session) {
+        return told(super::summary::ONE_PLACE);
+    }
     if chosen == Chosen::Nothing {
         return told(if item.several() {
             "Tick one answer or several: nothing leaves without ↵."
@@ -748,8 +760,6 @@ fn enter(app: &App, item: &Item, width: usize) -> Vec<Line> {
         Some(
             Go::Read
                 | Go::Open
-                | Go::Merge
-                | Go::Fix
                 | Go::Later
                 | Go::Seen
                 | Go::Resume

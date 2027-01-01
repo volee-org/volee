@@ -461,6 +461,8 @@ pub struct Act {
     pub(crate) shown: diff::Shown,
     /// The finished work on screen.
     pub(crate) work: Option<WorkView>,
+    /// What the finished work under the cursor of To review is, in three parts.
+    pub(crate) summary: Option<Box<crate::messages::summary::Known>>,
     /// The texts sent, until the answer to each comes.
     pub(crate) sent: Vec<Sent>,
     /// When the window that closes a mission said what closing does.
@@ -2017,7 +2019,12 @@ impl App {
             Reply::Output(session, id, read) => self.output_read(&session, &id, read),
             Reply::ChangeTree(session, read) => return self.change_tree_read(&session, read),
             Reply::ChangeFile(asked, read) => return self.change_file_read(&asked, read),
-            Reply::Summary(session, read) => return self.change_summary_read(&session, read),
+            // One answer for two places: the three parts of To review, and
+            // the top of the review window.
+            Reply::Summary(session, read) => {
+                self.summary_read(session.clone(), read.clone());
+                return self.change_summary_read(&session, read);
+            }
             Reply::Approved(session, answer) => return self.change_approved(&session, answer),
             Reply::ChangeMark(asked, marked) => return self.change_marked(&asked, marked),
             Reply::Remarks(asked, answer) => return self.remarks_answered(&asked, *answer),
@@ -2115,7 +2122,7 @@ impl App {
                     self.selected = Some(line);
                 }
                 self.arm();
-                None
+                self.read_summary()
             }
         }
     }
@@ -2163,6 +2170,10 @@ impl App {
     pub fn refresh(&self) -> Option<Effect> {
         match &self.act.mode {
             Mode::Work(session) => Some(Effect::Call(Call::Work(session.clone()))),
+            // A finished work that changed is read again before the journal.
+            _ if self.on_the_inbox() && self.summary_wanted().is_some() => self
+                .summary_wanted()
+                .map(|session| Effect::Call(Call::Summary(session))),
             _ if self.drawn(Drawer::Journal) || self.on_the_inbox() => {
                 Some(Effect::Call(Call::Journal))
             }

@@ -99,24 +99,41 @@ top line says who waits for you, in red, and how much is to review, quietly; the
 names `M Messages` and `R To review` with their counts, and the frame of each window names
 the key of the other. Messages says on its first line how much To review has. `n` and `N`
 go to what waits and never to finished work: in To review, `↑` and `↓` go from one work to
-the next, a digit chooses what to do with it, and `↵` with nothing chosen opens
+the next, one line of keys says what you can do with it, and `↵` opens
 [its change](#reading-the-change). `o` on a finished agent, in the tree or the list, opens
 its work over To review: `esc` comes back to its line there.
 
-Its heading is **Finished · nobody waits for an answer**. Each line says, under the name of
-the agent, the size of its change and the proof of its check (`+32 −5 · 2 files · tested on
-this result`); where the list is narrow the files leave first, then the long words (`+32 −5
-· tested`), and the proof is said only when volee knows it. Work that only said what came of
-an action says that instead. The request beside it says how many commits are not in its
-base, and what you can do: merge it, read the change, ask for a correction, keep it for
-later, or say that you saw it. `m` on a line opens the work first; the next `m` asks, then
-merges.
+Its heading is **Finished · nobody waits for an answer**. Each line is titled by what the
+work is about, with the name of its agent, the size of its change and the proof of its check
+under it (`cart-totals · +32 −5 · tested on this result`); where the list is narrow the
+files leave first, then the long words (`+32 −5 · tested`), and the proof is said only when
+volee knows it. A work you approved says so on a line of its own, and one that came back
+after an approval says why (`↺ back in To review: 1 commit since you approved`). Work that
+only said what came of an action says that instead.
 
-**Seen** puts it away: it leaves this list and every count (the top line, the tree, the list,
+Beside the list, the work under the cursor is in three parts, and each says whose word it is:
+
+- **Asked**: the first sentence of the request, in the words and the language it was written
+  in. `you · your words, as you wrote them` when volee can prove that you wrote it, the name
+  of the agent that wrote it otherwise, and `volee cannot tell who wrote it` when nothing
+  proves either. `v` shows the whole request, and `y` copies it there.
+- **Done**: what the agent said in its last report. It is its word, not a proof, and the
+  line says so.
+- **To know**: what volee checked itself. Whether the check ran on this very result, the
+  size of the change, how much of it you have read, the file to start with, and your
+  approval when there is one.
+
+Under them one line of keys: `↵` reads the change, `m` merges (the first `m` opens the work,
+the next one asks, then merges), `f` asks for a fix, `z` keeps it for later, `x` says you
+saw it, `i` writes to the agent, `o` opens its conversation, `v` shows the request and `a`
+the explanation. There is one place to read a change: `↵`, `d` and `a` open the same
+[review window](#reading-the-change), and a review is ended there.
+
+**Seen** (`x`) puts it away: it leaves this list and every count (the top line, the tree, the list,
 the birds), and nothing is sent to anybody. Its worktree stays in
 [Worktrees](interface.md#the-windows) as long as nothing proves that its work is in its base,
 and work that changes afterwards (one more commit) is new again. volee keeps the mark with
-how you arranged the views, on this machine. **Keep it for later** leaves it where it is,
+how you arranged the views, on this machine. **Later** (`z`) leaves it where it is,
 and goes to the next work.
 The count of the top line is therefore what you did not see yet.
 

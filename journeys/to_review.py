@@ -59,25 +59,27 @@ def run(j):
         return [line for line in ui.screen().splitlines() if line.strip()][-1]
 
     def on_line():
-        """The line of To review the cursor is on, or ''."""
-        return next((line for line in C.inside(ui) if "▌" in line and "✓" in line), "")
+        """The lines of To review the cursor is on (what the work is about, then its agent
+        and its size), or ''."""
+        return " ".join(line for line in C.inside(ui) if "▌" in line)
 
     def listed():
         """The works of To review, in the order of its list: `a` and `b`."""
         found = []
         for line in C.inside(ui):
             for key, worker in workers.items():
-                if "✓ " + worker.name[:12] in line and key not in found:
+                # Its agent is named under what the work is about, left of the three parts.
+                if worker.name[:12] + " · +" in line.split("│")[0] and key not in found:
                     found.append(key)
         return found
 
-    def chosen(digit):
-        """Presses a digit once the line was there long enough, as volee asks: whether it is
-        taken, which the bottom of the window says by what ↵ then does."""
+    def pressed(key, *words):
+        """Presses a key once the line was there long enough, as volee asks: whether the
+        window then says these words."""
         ui.lacks("This just came", timeout=10)
         for _ in range(3):
-            ui.keys(digit)
-            if ui.lacks("↵ changes", timeout=2):
+            ui.keys(key)
+            if ui.sees(*words, timeout=3):
                 return True
         return False
 
@@ -117,9 +119,14 @@ def run(j):
     ui.keys("R")
     j.require("R opens To review from Messages", j.wait(lambda: C.window(ui) == "To review", 15),
               ui.screen())
-    j.require("it has the two works, with what can be done with one",
+    j.require("it has the two works, with one line of keys for what can be done with one",
               ui.card("2 to review", workers["a"].name[:12], workers["b"].name[:12],
-                      "+1 −0", "1 Merge it", "5 Seen"), ui.screen())
+                      "+1 −0", "↵ read the change", "m merge", "f ask for a fix"), ui.screen())
+    j.check("the work under the cursor is in three parts",
+            ui.sees("ASKED", "DONE", "TO KNOW", "what volee checked itself", timeout=20),
+            ui.screen())
+    j.check("and the five numbered choices are gone",
+            "Merge it" not in ui.screen() and "Keep it for later" not in ui.screen(), ui.screen())
     inside = "\n".join(C.inside(ui))
     j.check("and no question", "Which fruit?" not in inside, inside)
     j.check("it says how many wait in Messages", "M Messages 1" in inside, inside)
@@ -147,7 +154,7 @@ def run(j):
 
     # ---- ↵ with nothing chosen: the change, in the review window ----------------------------
     ui.lacks("This just came", timeout=10)
-    j.check("the bottom of the window says what ↵ does", ui.sees("↵ changes"),
+    j.check("the bottom of the window says what ↵ does", ui.sees("↵ read the change"),
             ui.screen()[-600:])
     ui.keys("Enter")
     j.require("↵ opens the review window on the change of that work",
@@ -192,16 +199,22 @@ def run(j):
     # ---- later, and seen --------------------------------------------------------------------
     kept = here()
     j.require("a work is under the cursor", kept in workers, on_line())
-    j.require("4 chooses to keep it for later", chosen("4"), ui.screen()[-600:])
-    ui.keys("Enter")
-    j.check("4 then ↵ keeps it for later, and says where it stays",
-            ui.sees("Kept for later", "stays in To review", timeout=10), ui.screen()[-600:])
+    j.check("a digit chooses nothing on a finished work, and says so",
+            pressed("4", "The digits are gone here"), ui.screen()[-600:])
+    j.check("and the work is still under the cursor", here() == kept, on_line())
+    j.check("v shows the whole request, as it was written",
+            pressed("v", "v back to the three parts") and ui.lacks("TO KNOW", timeout=5),
+            ui.screen())
+    ui.show("To review: the whole request")
+    j.check("v again gives the three parts back", pressed("v", "TO KNOW"), ui.screen())
+    j.check("z keeps it for later, and says where it stays",
+            pressed("z", "Kept for later", "stays in To review"), ui.screen()[-600:])
     put_away = "b" if kept == "a" else "a"
     j.check("the cursor goes to the other work", j.wait(lambda: here() == put_away, 10), on_line())
     j.check("both are still counted", "✓ 2 to review" in top(), top())
-    j.require("5 chooses to put it away", chosen("5"), ui.screen()[-600:])
-    ui.keys("Enter")
-    j.check("5 then ↵ puts the other away: one is left to review, at the top too",
+    ui.lacks("This just came", timeout=10)
+    ui.keys("x")
+    j.check("x puts the other away: one is left to review, at the top too",
             j.wait(lambda: "✓ 1 to review" in top() and "1 to review" in "\n".join(C.inside(ui)),
                    20), ui.screen())
     j.check("and the one that is left is the one kept for later",
@@ -221,10 +234,8 @@ def run(j):
     j.check("esc closes the work on its line of To review",
             j.wait(lambda: C.window(ui) == "To review" and here() == kept, 15)
             and ui.lacks("SUMMARY", timeout=3), ui.screen())
-    j.require("2 chooses to read it", chosen("2"), ui.screen()[-600:])
-    ui.keys("Enter")
-    j.require("2 then ↵ reads the same work from the window", ui.sees("SUMMARY", "COMMITS"),
-              ui.screen())
+    j.require("m opens the same work from the window, and merges nothing",
+              pressed("m", "press m again") and ui.sees("SUMMARY", "COMMITS"), ui.screen())
     time.sleep(1)
     ui.keys("R")
     j.check("R leaves an open work for To review",

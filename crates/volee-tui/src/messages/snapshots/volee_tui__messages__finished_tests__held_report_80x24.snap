@@ -8,21 +8,21 @@ expression: shown
 ║  ──────────────────────────────────────────────────────────────────────────  ║
 ║   ✓ absent-birds   ✓                                                 ↓ next  ║
 ║                                                                              ║
-║     ^>     absent-birds · worker of birds-nests                              ║
-║     AB     ✓ has finished · 6 h                                              ║
-║            +32 −5 · 2 files · 1 commit                                       ║
+║  absent-birds   ✓ has finished · 6 h            +32 −5 · 2 files · 1 commit  ║
+║  A stopped lead leaves the tree at last                                      ║
 ║                                                                              ║
-║  Finished, nobody waits for an answer: 1 commit is not in main. Merge it,    ║
-║  ask for a correction, keep it for later, or say you saw it.                 ║
+║  ASKED     you, 2 h ago · your words, as you wrote them                      ║
+║    « Retirer de l'arbre un lead arrêté, sans perdre ses missions. »          ║
+║    the first sentence of 3 lines · v the whole request, as it was written    ║
 ║                                                                              ║
-║     1 Merge it                                                               ║
-║     2 Read the change                                                        ║
-║     3 Ask for a correction                                                   ║
-║     4 Keep it for later                                                      ║
-║     5 Seen: put it away                                                      ║
-║     i write to it                                                            ║
+║  DONE      what absent-birds said in its last report · its word, not a       ║
+║            proof                                                             ║
+║    Le lead arrêté quitte l'arbre, ses missions restent.                      ║
+║    the start of what it said · o its conversation                            ║
 ║                                                                              ║
-║                                                                              ║
-║  ↵ opens its changes, as d does. A digit chooses what to do with it.         ║
-╚═ 1-5 choose   ↑↓ next work   ↵ changes   m merge   i write   d changes ══════╝
+║  TO KNOW   what volee checked itself                                         ║
+║  ↓ 4 more lines   ctrl-d ctrl-u                                              ║
+║  One place to read: ↵ opens the review window, as d does. The review is      ║
+║  ended there, with d.                                                        ║
+╚═ ↵ read the change   m merge   f ask for a fix   z later   x seen   i write ═╝
  TO REVIEW   M Messages 3  J Journal  W Worktrees  │ ? keys

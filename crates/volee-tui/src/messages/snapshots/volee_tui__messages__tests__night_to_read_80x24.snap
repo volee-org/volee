@@ -12,17 +12,17 @@ expression: "screen(&mut app, size)"
 ║     AB     ✓ has finished · 6 h                                              ║
 ║            +32 −5 · 2 files · 1 commit                                       ║
 ║                                                                              ║
-║  Finished, nobody waits for an answer: 1 commit is not in main. Merge it,    ║
-║  ask for a correction, keep it for later, or say you saw it.                 ║
+║  A stopped lead leaves the tree at last                                      ║
 ║                                                                              ║
-║     1 Merge it                                                               ║
-║     2 Read the change                                                        ║
-║     3 Ask for a correction                                                   ║
-║     4 Keep it for later                                                      ║
-║     5 Seen: put it away                                                      ║
-║     i write to it                                                            ║
+║  ASKED     reading what this work is…                                        ║
 ║                                                                              ║
 ║                                                                              ║
-║  ↵ opens its changes, as d does. A digit chooses what to do with it.         ║
-╚═ 1-5 choose   ↑↓ next work   ↵ changes   m merge   i write   u undo ═════════╝
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║  One place to read: ↵ opens the review window, as d does. The review is      ║
+║  ended there, with d.                                                        ║
+╚═ ↵ read the change   m merge   f ask for a fix   z later   x seen   u undo ══╝
  TO REVIEW   M Messages 3  J Journal  W Worktrees  │ ? keys

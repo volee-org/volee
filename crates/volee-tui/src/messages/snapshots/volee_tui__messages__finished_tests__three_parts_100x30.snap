@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/messages/finished_tests.rs
+expression: shown
+---
+ VOLEE   ◉ 3 wait for you  actions-daemon   birds-nests   volee-0-25-0               ✓ 2 to review
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 1  finished 2  / ━━━━┓
+│ ▾ ╔═ To review ═ M Messages ═ J Journal ═ W Worktrees ═ H History ═══════════════ esc close ═╗   ┃
+│   ║    2 to review · finished work holds nobody up                             M Messages 3  ║   ┃
+│   ║  ──────────────────────────────────────────────────────────────────────────────────────  ║   ┃
+│ ▾ ║   ✓ absent-birds   ✓                                                             ↓ next  ║   ┃
+│   ║                                                                                          ║   ┃
+│   ║  absent-birds   ✓ has finished · 6 h               +32 −5 · 2 files · 1 commit · tested  ║─┐ ┃
+│   ║  A stopped lead leaves the tree at last                                                  ║ │ ┃
+│   ║                                                                                          ║ │ ┃
+│   ║  ASKED     you, 2 h ago · your words, as you wrote them                                  ║─┘ ┃
+│   ║    « Retirer de l'arbre un lead arrêté, sans perdre ses missions. »                      ║━┓ ┃
+│   ║    the first sentence of 3 lines · v the whole request, as it was written                ║ ┃ ┃
+│   ║                                                                                          ║ ┃ ┃
+╰─ ?║  DONE      what absent-birds said in its last report · its word, not a proof             ║━┛ ┃
+╭─ a║    Le lead arrêté quitte l'arbre, ses missions restent.                                  ║─╮ ┃
+│ ◉ ║    the start of what it said · o its conversation                                        ║ │ ┃
+│ Ba║                                                                                          ║ │ ┃
+│ mi║  TO KNOW   what volee checked itself                                                     ║─╯ ┃
+│ Th║    check         tested on this result                                                   ║   ┃
+│ ru║    size          +32 −5 · 2 files · 1 commit · 2 parts                                   ║   ┃
+│ re║    your reading  1 of 2 files read                                                       ║   ┃
+│ br║    start with    crates/tree/tests/leave.rs (code)                                       ║   ┃
+│ mi║                                                                                          ║   ┃
+│ ro║                                                                                          ║   ┃
+│ mo║  One place to read: ↵ opens the review window, as d does. The review is ended there,     ║   ┃
+│ ct║  with d.                                                                                 ║   ┃
+│ wh╚═ ↵ read the change   m merge   f ask for a fix   z later   x seen   i write ═════════════╝   ┃
+╰ M answer  ↵ open ────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ TO REVIEW   esc back to the tree  │ M Messages 3  J Journal  W Worktrees  H History  │ ? keys
