@@ -1,0 +1,2577 @@
+# Reading and ending a review: the mock-ups
+
+Pictures for the person to judge before anything is coded. They answer what was asked on
+2027-01-01, after a first day with the review window (`d`) and To review (`R`) of 0.33.0:
+syntax colours (A), an explanation of the change inside the review window (B), when it is
+written and in which language (C, D), ending a review where it is read (E), and a To
+review that says what each work is (F).
+
+How they are made: the generator of the 0.33.0 mock-ups (`mock.py`, a grid of characters
+at true size, written as text and as SVG, turned into PNG by `rsvg-convert`), copied into
+`.lead/review-reading/` with the screens of this document in `screens.py` beside it. That
+folder is not in git. Every screen is drawn in two sizes, 200x60 and 100x30. Where a
+screen is not changed it is drawn as 0.33.0 draws it, from the snapshots of
+`crates/volee-tui/src/review/snapshots`, `messages/snapshots` and `settings/snapshots`.
+All data is invented. The text grids below hold the same characters as the pictures,
+without their colours.
+
+The base is 0.33.0 as shipped: the review window has a tree and a diff, and no column
+for "the work" yet. Nothing here brings that column back.
+
+## The language rule (D)
+
+What volee has written for the person is in the person's language: the explanation, the
+summary, and the words a model puts in a diagram. Names of the code are never translated.
+volee itself stays English: headings, labels, keys, and the few fixed words of the
+diagram it draws itself (which holds names, figures and signs, and a legend). Screens 06,
+07 and 09 show it with French text. The other screens are in English only because the
+invented person of those screens writes English; nothing in them differs otherwise.
+
+How the language is known, the first that answers (screens 11 and 12): the language
+chosen in the settings; what the person writes to their lead (their own typed messages,
+several of them, never a pasted text, a message of an agent or code; one sentence in
+another language changes nothing); the `language` setting of Claude Code; else it is not
+known, volee writes in English and says so with the key that chooses.
+
+## The keys proposed
+
+Checked against `docs/src/guide/shortcuts.md`, against `review_pressed` in
+`crates/volee-tui/src/review/mod.rs` (bound today: `esc` `q` `?` `tab` `⇧tab` `]` `[`
+`t` `T` `u` `D` `c` `C` `s` `space` `↵` the arrows `j` `k` `h` `l` page up and down `g`
+`G` home end), against the keys ADR 0086 and the plan keep for the review window (`e`
+`E` `p` `B` `D` `w` `r` `i`), and against the keys of To review in
+`crates/volee-tui/src/messages/answer.rs`.
+
+| Where | Key | What it does | Second choice, and why not first |
+| --- | --- | --- | --- |
+| Review | `d` | End the review: the three choices. "d" for done; the key that opened the window ends it | `v` (verdict): bound nowhere in the window, but a weaker word. Against `d`: it means "the changes" in every other window, and `D` beside it is the diff tool |
+| Review | `x` | The explanation (explain): shows it, or what can be asked when nothing is written | `o` (overview): but `o` opens a conversation or a work everywhere else. `g`, the key of the plan for the diagram, is "first line" today and is not free |
+| Review, explanation | `a` | Ask: the explanation alone, the review alone, or both. Once written, ask again | none: `a` already means "ask again" in the approved diagram of 2026-12-29 |
+| Review | `r` | Kept for the AI review: it opens the same three lines with "the review alone" chosen | |
+| Review | `i` | Kept for "the work": the whole summary at 100 columns, and the whole request | |
+| Review | `w` | Kept for "the whole change" when the window shows what changed since | |
+| Explanation | `h` `l` | The text, the parts touched, the flow | |
+| Explanation | `j` `k`, `↵` | A place to look at, a part, a step; go to that line in the diff | |
+| Explanation | `y` | Copy the diagram as Mermaid text (as approved) | |
+| Explanation | `ctrl+x` | Stop the writing | |
+| Explanation, end window | `1` to `3`, `↵`, `esc` | Choose, do it, not yet: as the window "Send remarks" of 0.33.0 | |
+| To review | `↵` | Read the change: the review window, as `d` (today `↵` and `d` already do) | |
+| To review | `m` `f` `i` `o` | Merge, ask for a fix, write, its conversation: as today | |
+| To review | `l` | Keep for later (today the choice 4) | `z`: `h` and `l` turn the parts of a question with several parts in Messages, which a finished work never has |
+| To review | `x` | Seen: put it away (today the choice 5). `x` is "it does not wait for me" today, which is what this does to a finished work | |
+| To review | `v` | The whole request, as the person wrote it | `a` (asked): but `a` is one of the old answer letters of Messages |
+| Settings | `←` `→`, `↵` | Change the value, choose in a list: as the other lines | |
+
+The digits `1` to `5` of To review go away with the five long choices.
+
+## What the person has to choose
+
+Each with the recommendation first. The pictures draw the recommendation.
+
+1. **The key that ends the review.** `d` (done), recommended: one key under the finger to
+   open the review and to end it. Or `v` (verdict), bound to nothing else.
+2. **What a new install starts from, in the guided start** (screen 14). The cursor on
+   "only on a key", recommended: pressing `↵` without reading spends nothing. Or the
+   cursor on "ahead of time, when several parts are touched", which is what helps most
+   and spends quota.
+3. **When every file is read** (screen 16). One line that offers to end, recommended:
+   nothing opens by itself. Or the three choices open by themselves after the last
+   `space`.
+4. **The words of the diagram volee draws itself** (screen 06, the parts touched). Names,
+   figures and signs only, with an English legend, recommended: it is exact, and volee
+   itself stays English. Or its few fixed words translated too, which means a table of
+   translations kept in volee for every language.
+
+## Not decided by these pictures
+
+- The figures of a price (tokens, seconds, model) are invented. How volee estimates them
+  before asking is for the piece that codes it.
+- "start with" is the reading order volee already has (tests, then interfaces and data,
+  then code). When an explanation was written, its first place to look at could be said
+  there too, labelled an opinion: not drawn.
+- The syntax colours are an intent. The real ones come from the grammars, by another
+  worker.
+
+## 01. A. Syntax colours, one column, dark theme (Classic)
+
+The review window exactly as 0.33.0 draws it (one line of header, the tree, the diff in one column), with the code in colour: keywords, strings, numbers, types, calls and operators each take one of the eleven colours of the theme, nothing else. The grounds of added and removed lines are the ones 0.33.0 already has (the green and the red of the theme at 16 % over the background, 42 % under the words that changed), and the code colours are drawn over them. No new key. The text grid below cannot show colours: open the picture.
+
+`01-syntax-dark-large.png` (200x60)
+
+<!-- grid:01-syntax-dark-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+╔═ Review ══ refunds-api · mission refunds · shop-api · mission/refunds → main · +363 −74 ════════════════════════════════════════════════════════════════════════════════════════════════ esc close ══╗
+║ 12 files to read · 2 folded                                                                                                                                                                          ║
+║────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────║
+║ FILES  in reading order · T plain tree     │ M packages/payments/src/gateway.ts   +16 −4                                                                               file 10 of 12 · change 2 of 5 ║
+║                                            │                                                                                                                                                         ║
+║ TESTS · 2                                  │ @@ -38,6 +38,19 @@ export class PaymentGateway {                                                                                                        ║
+║  ▾ packages/api/tests/orders/              │  38  38     async capture(orderId: string, amount: Money): Promise<Capture> {                                                                           ║
+║    ○ M order_page.test.ts           +12 −2 │  39  39       const order = await this.orders.find(orderId);                                                                                            ║
+║  ▾ packages/api/tests/refunds/             │  40     −     return this.client.capture(order.paymentId, amount);                                                                                      ║
+║    ○ A create_refund.test.ts           +84 │      40 +     const capture = await this.client.capture(order.paymentId, amount);                                                                       ║
+║                                            │      41 +     await this.ledger.record("capture", order.id, amount);                                                                                    ║
+║ INTERFACES AND DATA · 2                    │      42 +     return capture;                                                                                                                           ║
+║  ▾ packages/api/                           │  41  43     }                                                                                                                                           ║
+║    ○ M openapi.yaml                    +46 │  42  44                                                                                                                                                 ║
+║  ▾ packages/db/migrations/                 │      45 +   async refund(orderId: string, amount: Money, reason: RefundReason): Promise<Refund> {                                                       ║
+║    ○ A 0042_refunds.sql                +31 │      46 +     const order = await this.orders.find(orderId);                                                                                            ║
+║                                            │      47 +     if (amount.cents > order.captured.cents) {                                                                                                ║
+║ CODE · 7                                   │      48 +       throw new RefundTooLarge(order.id, amount);                                                                                             ║
+║  ▾ packages/api/src/orders/                │      49 +     }                                                                                                                                         ║
+║    ○ D legacy_refund.ts                −57 │      50 +     const refund = await this.client.refund(order.paymentId, amount);                                                                         ║
+║    ○ M order.ts                     +18 −6 │▌     51 +     await this.ledger.record("refund", order.id, amount);                                                                                     ║
+║  ▾ packages/api/src/refunds/               │      52 +     return refund;                                                                                                                            ║
+║    ○ A policy.ts                       +41 │      53 +   }                                                                                                                                           ║
+║    ○ A service.ts                      +96 │      54 +                                                                                                                                               ║
+║  ▾ packages/api/src/                       │  43  55     async void(orderId: string): Promise<void> {                                                                                                ║
+║    ○ M routes.ts                    +14 −1 │ @@ -71,9 +83,10 @@ export class PaymentGateway {                                                                                                        ║
+║  ▾ packages/payments/src/                  │  71  83     private async retry<T>(call: () => Promise<T>): Promise<T> {                                                                                ║
+║▌   ○ M gateway.ts                   +16 −4 │  72     −     for (let attempt = 0; attempt < 3; attempt++) {                                                                                           ║
+║    ○ R client.ts → stripe_client.ts  +3 −3 │      84 +     for (let attempt = 0; attempt < this.retries; attempt++) {                                                                                ║
+║                                            │  73  85         try {                                                                                                                                   ║
+║ CONFIGURATION · 1                          │  74  86           return await call();                                                                                                                  ║
+║  ▾ packages/payments/                      │  75  87         } catch (error) {                                                                                                                       ║
+║    ○ M package.json                  +2 −1 │  76     −         if (!isTransient(error)) throw error;                                                                                                 ║
+║                                            │      88 +         if (!isTransient(error) || attempt === this.retries - 1) throw error;                                                                 ║
+║ FOLDED · 2 · lock, generated               │      89 +         await sleep(backoff(attempt));                                                                                                        ║
+║    ▸ M bun.lock                    +38 −12 │  77  90         }                                                                                                                                       ║
+║    ▸ M packages/api/src/generate… +212 −40 │  78  91       }                                                                                                                                         ║
+║                                            │  79     −     throw new Error("unreachable");                                                                                                           ║
+║                                            │  80  92     }                                                                                                                                           ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW    tab next file   ] [ next, previous change   space read   c remark   t tree   u side by side   T plain tree   ? keys   esc close
+```
+<!-- /grid:01-syntax-dark-large -->
+
+`01-syntax-dark-small.png` (100x30)
+
+<!-- grid:01-syntax-dark-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+╔═ Review ══ refunds-api · +363 −74 ══════════════════════════════════════════════════ esc close ══╗
+║ 12 files to read · 2 folded                                                               t tree ║
+║ ‹ routes.ts   M gateway.ts +16 −4   stripe_client.ts ›                      file 10/12 · chg 2/5 ║
+║  41  43     }                                                                                    ║
+║  42  44                                                                                          ║
+║      45 +   async refund(orderId: string, amount: Money, reason: RefundReason): Promise<Refund> {║
+║      46 +     const order = await this.orders.find(orderId);                                     ║
+║      47 +     if (amount.cents > order.captured.cents) {                                         ║
+║      48 +       throw new RefundTooLarge(order.id, amount);                                      ║
+║      49 +     }                                                                                  ║
+║      50 +     const refund = await this.client.refund(order.paymentId, amount);                  ║
+║▌     51 +     await this.ledger.record("refund", order.id, amount);                              ║
+║      52 +     return refund;                                                                     ║
+║      53 +   }                                                                                    ║
+║      54 +                                                                                        ║
+║  43  55     async void(orderId: string): Promise<void> {                                         ║
+║ @@ -71,9 +83,10 @@ export class PaymentGateway {                                                 ║
+║  71  83     private async retry<T>(call: () => Promise<T>): Promise<T> {                         ║
+║  72     −     for (let attempt = 0; attempt < 3; attempt++) {                                    ║
+║      84 +     for (let attempt = 0; attempt < this.retries; attempt++) {                         ║
+║  73  85         try {                                                                            ║
+║  74  86           return await call();                                                           ║
+║  75  87         } catch (error) {                                                                ║
+║  76     −         if (!isTransient(error)) throw error;                                          ║
+║      88 +         if (!isTransient(error) || attempt === this.retries - 1) throw error;          ║
+║      89 +         await sleep(backoff(attempt));                                                 ║
+║  77  90         }                                                                                ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW    tab file   ] [ change   space read   c remark   t tree   ? keys   esc close
+```
+<!-- /grid:01-syntax-dark-small -->
+
+## 02. A. Syntax colours, side by side, dark theme
+
+The same on `u`, old and new side by side. At 100 columns side by side is refused as today ("too narrow for two columns"), so the small picture is the one column with that sentence in the last line. No new key.
+
+`02-syntax-dark-side-by-side-large.png` (200x60)
+
+<!-- grid:02-syntax-dark-side-by-side-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+╔═ Review ══ refunds-api · mission refunds · shop-api · mission/refunds → main · +363 −74 ════════════════════════════════════════════════════════════════════════════════════════════════ esc close ══╗
+║ 12 files to read · 2 folded                                                                                                                                                                          ║
+║────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────║
+║ FILES  in reading order · T plain tree     │ M packages/payments/src/gateway.ts   +16 −4                                      file 10 of 12 · change 2 of 5      before, at main │ after, at 4f1c2ab ║
+║                                            │                                                                                                                                                         ║
+║ TESTS · 2                                  │ @@ -38,6 +38,19 @@ export class PaymentGateway {                                                                                                        ║
+║  ▾ packages/api/tests/orders/              │  38     async capture(orderId: string, amount: Money): Promise<Capture> {  │  38     async capture(orderId: string, amount: Money): Promise<Capture> {  ║
+║    ○ M order_page.test.ts           +12 −2 │  39       const order = await this.orders.find(orderId);                   │  39       const order = await this.orders.find(orderId);                   ║
+║  ▾ packages/api/tests/refunds/             │  40 −     return this.client.capture(order.paymentId, amount);             │  40 +     const capture = await this.client.capture(order.paymentId, …     ║
+║    ○ A create_refund.test.ts           +84 │                                                                            │  41 +     await this.ledger.record("capture", order.id, amount);           ║
+║                                            │                                                                            │  42 +     return capture;                                                  ║
+║ INTERFACES AND DATA · 2                    │  41     }                                                                  │  43     }                                                                  ║
+║  ▾ packages/api/                           │  42                                                                        │  44                                                                        ║
+║    ○ M openapi.yaml                    +46 │                                                                            │  45 +   async refund(orderId: string, amount: Money, reason: …             ║
+║  ▾ packages/db/migrations/                 │                                                                            │  46 +     const order = await this.orders.find(orderId);                   ║
+║    ○ A 0042_refunds.sql                +31 │                                                                            │  47 +     if (amount.cents > order.captured.cents) {                       ║
+║                                            │                                                                            │  48 +       throw new RefundTooLarge(order.id, amount);                    ║
+║ CODE · 7                                   │                                                                            │  49 +     }                                                                ║
+║  ▾ packages/api/src/orders/                │                                                                            │  50 +     const refund = await this.client.refund(order.paymentId, amount);║
+║    ○ D legacy_refund.ts                −57 │▌                                                                           │  51 +     await this.ledger.record("refund", order.id, amount);            ║
+║    ○ M order.ts                     +18 −6 │                                                                            │  52 +     return refund;                                                   ║
+║  ▾ packages/api/src/refunds/               │                                                                            │  53 +   }                                                                  ║
+║    ○ A policy.ts                       +41 │                                                                            │  54 +                                                                      ║
+║    ○ A service.ts                      +96 │  43     async void(orderId: string): Promise<void> {                       │  55     async void(orderId: string): Promise<void> {                       ║
+║  ▾ packages/api/src/                       │ @@ -71,9 +83,10 @@ export class PaymentGateway {                                                                                                        ║
+║    ○ M routes.ts                    +14 −1 │  71     private async retry<T>(call: () => Promise<T>): Promise<T> {       │  83     private async retry<T>(call: () => Promise<T>): Promise<T> {       ║
+║  ▾ packages/payments/src/                  │  72 −     for (let attempt = 0; attempt < 3; attempt++) {                  │  84 +     for (let attempt = 0; attempt < this.retries; attempt++) {       ║
+║▌   ○ M gateway.ts                   +16 −4 │  73         try {                                                          │  85         try {                                                          ║
+║    ○ R client.ts → stripe_client.ts  +3 −3 │  74           return await call();                                         │  86           return await call();                                         ║
+║                                            │  75         } catch (error) {                                              │  87         } catch (error) {                                              ║
+║ CONFIGURATION · 1                          │  76 −         if (!isTransient(error)) throw error;                        │  88 +         if (!isTransient(error) || attempt === this.retries - 1) …   ║
+║  ▾ packages/payments/                      │                                                                            │  89 +         await sleep(backoff(attempt));                               ║
+║    ○ M package.json                  +2 −1 │  77         }                                                              │  90         }                                                              ║
+║                                            │  78       }                                                                │  91       }                                                                ║
+║ FOLDED · 2 · lock, generated               │  79 −     throw new Error("unreachable");                                  │                                                                            ║
+║    ▸ M bun.lock                    +38 −12 │  80     }                                                                  │  92     }                                                                  ║
+║    ▸ M packages/api/src/generate… +212 −40 │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW    tab next file   ] [ next, previous change   space read   c remark   t tree   u one column   T plain tree   ? keys   esc close
+```
+<!-- /grid:02-syntax-dark-side-by-side-large -->
+
+`02-syntax-dark-side-by-side-small.png` (100x30)
+
+<!-- grid:02-syntax-dark-side-by-side-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+╔═ Review ══ refunds-api · +363 −74 ══════════════════════════════════════════════════ esc close ══╗
+║ 12 files to read · 2 folded                                                               t tree ║
+║ ‹ routes.ts   M gateway.ts +16 −4   stripe_client.ts ›                      file 10/12 · chg 2/5 ║
+║  41  43     }                                                                                    ║
+║  42  44                                                                                          ║
+║      45 +   async refund(orderId: string, amount: Money, reason: RefundReason): Promise<Refund> {║
+║      46 +     const order = await this.orders.find(orderId);                                     ║
+║      47 +     if (amount.cents > order.captured.cents) {                                         ║
+║      48 +       throw new RefundTooLarge(order.id, amount);                                      ║
+║      49 +     }                                                                                  ║
+║      50 +     const refund = await this.client.refund(order.paymentId, amount);                  ║
+║▌     51 +     await this.ledger.record("refund", order.id, amount);                              ║
+║      52 +     return refund;                                                                     ║
+║      53 +   }                                                                                    ║
+║      54 +                                                                                        ║
+║  43  55     async void(orderId: string): Promise<void> {                                         ║
+║ @@ -71,9 +83,10 @@ export class PaymentGateway {                                                 ║
+║  71  83     private async retry<T>(call: () => Promise<T>): Promise<T> {                         ║
+║  72     −     for (let attempt = 0; attempt < 3; attempt++) {                                    ║
+║      84 +     for (let attempt = 0; attempt < this.retries; attempt++) {                         ║
+║  73  85         try {                                                                            ║
+║  74  86           return await call();                                                           ║
+║  75  87         } catch (error) {                                                                ║
+║  76     −         if (!isTransient(error)) throw error;                                          ║
+║      88 +         if (!isTransient(error) || attempt === this.retries - 1) throw error;          ║
+║      89 +         await sleep(backoff(attempt));                                                 ║
+║  77  90         }                                                                                ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW    too narrow for two columns: it needs 120 of them, and there are 100
+```
+<!-- /grid:02-syntax-dark-side-by-side-small -->
+
+## 03. A. Syntax colours, one column, light theme (Catppuccin Latte)
+
+The same in a light theme, Catppuccin Latte, one of the eleven palettes volee ships. What to judge: the green of a string on the green ground of an added line, and the yellow of a type, are the weakest pairs of this palette. They stay readable in the picture; the worker who writes the real colours should measure them.
+
+`03-syntax-light-large.png` (200x60)
+
+<!-- grid:03-syntax-light-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+╔═ Review ══ refunds-api · mission refunds · shop-api · mission/refunds → main · +363 −74 ════════════════════════════════════════════════════════════════════════════════════════════════ esc close ══╗
+║ 12 files to read · 2 folded                                                                                                                                                                          ║
+║────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────║
+║ FILES  in reading order · T plain tree     │ M packages/payments/src/gateway.ts   +16 −4                                                                               file 10 of 12 · change 2 of 5 ║
+║                                            │                                                                                                                                                         ║
+║ TESTS · 2                                  │ @@ -38,6 +38,19 @@ export class PaymentGateway {                                                                                                        ║
+║  ▾ packages/api/tests/orders/              │  38  38     async capture(orderId: string, amount: Money): Promise<Capture> {                                                                           ║
+║    ○ M order_page.test.ts           +12 −2 │  39  39       const order = await this.orders.find(orderId);                                                                                            ║
+║  ▾ packages/api/tests/refunds/             │  40     −     return this.client.capture(order.paymentId, amount);                                                                                      ║
+║    ○ A create_refund.test.ts           +84 │      40 +     const capture = await this.client.capture(order.paymentId, amount);                                                                       ║
+║                                            │      41 +     await this.ledger.record("capture", order.id, amount);                                                                                    ║
+║ INTERFACES AND DATA · 2                    │      42 +     return capture;                                                                                                                           ║
+║  ▾ packages/api/                           │  41  43     }                                                                                                                                           ║
+║    ○ M openapi.yaml                    +46 │  42  44                                                                                                                                                 ║
+║  ▾ packages/db/migrations/                 │      45 +   async refund(orderId: string, amount: Money, reason: RefundReason): Promise<Refund> {                                                       ║
+║    ○ A 0042_refunds.sql                +31 │      46 +     const order = await this.orders.find(orderId);                                                                                            ║
+║                                            │      47 +     if (amount.cents > order.captured.cents) {                                                                                                ║
+║ CODE · 7                                   │      48 +       throw new RefundTooLarge(order.id, amount);                                                                                             ║
+║  ▾ packages/api/src/orders/                │      49 +     }                                                                                                                                         ║
+║    ○ D legacy_refund.ts                −57 │      50 +     const refund = await this.client.refund(order.paymentId, amount);                                                                         ║
+║    ○ M order.ts                     +18 −6 │▌     51 +     await this.ledger.record("refund", order.id, amount);                                                                                     ║
+║  ▾ packages/api/src/refunds/               │      52 +     return refund;                                                                                                                            ║
+║    ○ A policy.ts                       +41 │      53 +   }                                                                                                                                           ║
+║    ○ A service.ts                      +96 │      54 +                                                                                                                                               ║
+║  ▾ packages/api/src/                       │  43  55     async void(orderId: string): Promise<void> {                                                                                                ║
+║    ○ M routes.ts                    +14 −1 │ @@ -71,9 +83,10 @@ export class PaymentGateway {                                                                                                        ║
+║  ▾ packages/payments/src/                  │  71  83     private async retry<T>(call: () => Promise<T>): Promise<T> {                                                                                ║
+║▌   ○ M gateway.ts                   +16 −4 │  72     −     for (let attempt = 0; attempt < 3; attempt++) {                                                                                           ║
+║    ○ R client.ts → stripe_client.ts  +3 −3 │      84 +     for (let attempt = 0; attempt < this.retries; attempt++) {                                                                                ║
+║                                            │  73  85         try {                                                                                                                                   ║
+║ CONFIGURATION · 1                          │  74  86           return await call();                                                                                                                  ║
+║  ▾ packages/payments/                      │  75  87         } catch (error) {                                                                                                                       ║
+║    ○ M package.json                  +2 −1 │  76     −         if (!isTransient(error)) throw error;                                                                                                 ║
+║                                            │      88 +         if (!isTransient(error) || attempt === this.retries - 1) throw error;                                                                 ║
+║ FOLDED · 2 · lock, generated               │      89 +         await sleep(backoff(attempt));                                                                                                        ║
+║    ▸ M bun.lock                    +38 −12 │  77  90         }                                                                                                                                       ║
+║    ▸ M packages/api/src/generate… +212 −40 │  78  91       }                                                                                                                                         ║
+║                                            │  79     −     throw new Error("unreachable");                                                                                                           ║
+║                                            │  80  92     }                                                                                                                                           ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW    tab next file   ] [ next, previous change   space read   c remark   t tree   u side by side   T plain tree   ? keys   esc close
+```
+<!-- /grid:03-syntax-light-large -->
+
+`03-syntax-light-small.png` (100x30)
+
+<!-- grid:03-syntax-light-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+╔═ Review ══ refunds-api · +363 −74 ══════════════════════════════════════════════════ esc close ══╗
+║ 12 files to read · 2 folded                                                               t tree ║
+║ ‹ routes.ts   M gateway.ts +16 −4   stripe_client.ts ›                      file 10/12 · chg 2/5 ║
+║  41  43     }                                                                                    ║
+║  42  44                                                                                          ║
+║      45 +   async refund(orderId: string, amount: Money, reason: RefundReason): Promise<Refund> {║
+║      46 +     const order = await this.orders.find(orderId);                                     ║
+║      47 +     if (amount.cents > order.captured.cents) {                                         ║
+║      48 +       throw new RefundTooLarge(order.id, amount);                                      ║
+║      49 +     }                                                                                  ║
+║      50 +     const refund = await this.client.refund(order.paymentId, amount);                  ║
+║▌     51 +     await this.ledger.record("refund", order.id, amount);                              ║
+║      52 +     return refund;                                                                     ║
+║      53 +   }                                                                                    ║
+║      54 +                                                                                        ║
+║  43  55     async void(orderId: string): Promise<void> {                                         ║
+║ @@ -71,9 +83,10 @@ export class PaymentGateway {                                                 ║
+║  71  83     private async retry<T>(call: () => Promise<T>): Promise<T> {                         ║
+║  72     −     for (let attempt = 0; attempt < 3; attempt++) {                                    ║
+║      84 +     for (let attempt = 0; attempt < this.retries; attempt++) {                         ║
+║  73  85         try {                                                                            ║
+║  74  86           return await call();                                                           ║
+║  75  87         } catch (error) {                                                                ║
+║  76     −         if (!isTransient(error)) throw error;                                          ║
+║      88 +         if (!isTransient(error) || attempt === this.retries - 1) throw error;          ║
+║      89 +         await sleep(backoff(attempt));                                                 ║
+║  77  90         }                                                                                ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW    tab file   ] [ change   space read   c remark   t tree   ? keys   esc close
+```
+<!-- /grid:03-syntax-light-small -->
+
+## 04. A. Syntax colours, side by side, light theme
+
+Light theme, side by side on `u`.
+
+`04-syntax-light-side-by-side-large.png` (200x60)
+
+<!-- grid:04-syntax-light-side-by-side-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+╔═ Review ══ refunds-api · mission refunds · shop-api · mission/refunds → main · +363 −74 ════════════════════════════════════════════════════════════════════════════════════════════════ esc close ══╗
+║ 12 files to read · 2 folded                                                                                                                                                                          ║
+║────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────║
+║ FILES  in reading order · T plain tree     │ M packages/payments/src/gateway.ts   +16 −4                                      file 10 of 12 · change 2 of 5      before, at main │ after, at 4f1c2ab ║
+║                                            │                                                                                                                                                         ║
+║ TESTS · 2                                  │ @@ -38,6 +38,19 @@ export class PaymentGateway {                                                                                                        ║
+║  ▾ packages/api/tests/orders/              │  38     async capture(orderId: string, amount: Money): Promise<Capture> {  │  38     async capture(orderId: string, amount: Money): Promise<Capture> {  ║
+║    ○ M order_page.test.ts           +12 −2 │  39       const order = await this.orders.find(orderId);                   │  39       const order = await this.orders.find(orderId);                   ║
+║  ▾ packages/api/tests/refunds/             │  40 −     return this.client.capture(order.paymentId, amount);             │  40 +     const capture = await this.client.capture(order.paymentId, …     ║
+║    ○ A create_refund.test.ts           +84 │                                                                            │  41 +     await this.ledger.record("capture", order.id, amount);           ║
+║                                            │                                                                            │  42 +     return capture;                                                  ║
+║ INTERFACES AND DATA · 2                    │  41     }                                                                  │  43     }                                                                  ║
+║  ▾ packages/api/                           │  42                                                                        │  44                                                                        ║
+║    ○ M openapi.yaml                    +46 │                                                                            │  45 +   async refund(orderId: string, amount: Money, reason: …             ║
+║  ▾ packages/db/migrations/                 │                                                                            │  46 +     const order = await this.orders.find(orderId);                   ║
+║    ○ A 0042_refunds.sql                +31 │                                                                            │  47 +     if (amount.cents > order.captured.cents) {                       ║
+║                                            │                                                                            │  48 +       throw new RefundTooLarge(order.id, amount);                    ║
+║ CODE · 7                                   │                                                                            │  49 +     }                                                                ║
+║  ▾ packages/api/src/orders/                │                                                                            │  50 +     const refund = await this.client.refund(order.paymentId, amount);║
+║    ○ D legacy_refund.ts                −57 │▌                                                                           │  51 +     await this.ledger.record("refund", order.id, amount);            ║
+║    ○ M order.ts                     +18 −6 │                                                                            │  52 +     return refund;                                                   ║
+║  ▾ packages/api/src/refunds/               │                                                                            │  53 +   }                                                                  ║
+║    ○ A policy.ts                       +41 │                                                                            │  54 +                                                                      ║
+║    ○ A service.ts                      +96 │  43     async void(orderId: string): Promise<void> {                       │  55     async void(orderId: string): Promise<void> {                       ║
+║  ▾ packages/api/src/                       │ @@ -71,9 +83,10 @@ export class PaymentGateway {                                                                                                        ║
+║    ○ M routes.ts                    +14 −1 │  71     private async retry<T>(call: () => Promise<T>): Promise<T> {       │  83     private async retry<T>(call: () => Promise<T>): Promise<T> {       ║
+║  ▾ packages/payments/src/                  │  72 −     for (let attempt = 0; attempt < 3; attempt++) {                  │  84 +     for (let attempt = 0; attempt < this.retries; attempt++) {       ║
+║▌   ○ M gateway.ts                   +16 −4 │  73         try {                                                          │  85         try {                                                          ║
+║    ○ R client.ts → stripe_client.ts  +3 −3 │  74           return await call();                                         │  86           return await call();                                         ║
+║                                            │  75         } catch (error) {                                              │  87         } catch (error) {                                              ║
+║ CONFIGURATION · 1                          │  76 −         if (!isTransient(error)) throw error;                        │  88 +         if (!isTransient(error) || attempt === this.retries - 1) …   ║
+║  ▾ packages/payments/                      │                                                                            │  89 +         await sleep(backoff(attempt));                               ║
+║    ○ M package.json                  +2 −1 │  77         }                                                              │  90         }                                                              ║
+║                                            │  78       }                                                                │  91       }                                                                ║
+║ FOLDED · 2 · lock, generated               │  79 −     throw new Error("unreachable");                                  │                                                                            ║
+║    ▸ M bun.lock                    +38 −12 │  80     }                                                                  │  92     }                                                                  ║
+║    ▸ M packages/api/src/generate… +212 −40 │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW    tab next file   ] [ next, previous change   space read   c remark   t tree   u one column   T plain tree   ? keys   esc close
+```
+<!-- /grid:04-syntax-light-side-by-side-large -->
+
+`04-syntax-light-side-by-side-small.png` (100x30)
+
+<!-- grid:04-syntax-light-side-by-side-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+╔═ Review ══ refunds-api · +363 −74 ══════════════════════════════════════════════════ esc close ══╗
+║ 12 files to read · 2 folded                                                               t tree ║
+║ ‹ routes.ts   M gateway.ts +16 −4   stripe_client.ts ›                      file 10/12 · chg 2/5 ║
+║  41  43     }                                                                                    ║
+║  42  44                                                                                          ║
+║      45 +   async refund(orderId: string, amount: Money, reason: RefundReason): Promise<Refund> {║
+║      46 +     const order = await this.orders.find(orderId);                                     ║
+║      47 +     if (amount.cents > order.captured.cents) {                                         ║
+║      48 +       throw new RefundTooLarge(order.id, amount);                                      ║
+║      49 +     }                                                                                  ║
+║      50 +     const refund = await this.client.refund(order.paymentId, amount);                  ║
+║▌     51 +     await this.ledger.record("refund", order.id, amount);                              ║
+║      52 +     return refund;                                                                     ║
+║      53 +   }                                                                                    ║
+║      54 +                                                                                        ║
+║  43  55     async void(orderId: string): Promise<void> {                                         ║
+║ @@ -71,9 +83,10 @@ export class PaymentGateway {                                                 ║
+║  71  83     private async retry<T>(call: () => Promise<T>): Promise<T> {                         ║
+║  72     −     for (let attempt = 0; attempt < 3; attempt++) {                                    ║
+║      84 +     for (let attempt = 0; attempt < this.retries; attempt++) {                         ║
+║  73  85         try {                                                                            ║
+║  74  86           return await call();                                                           ║
+║  75  87         } catch (error) {                                                                ║
+║  76     −         if (!isTransient(error)) throw error;                                          ║
+║      88 +         if (!isTransient(error) || attempt === this.retries - 1) throw error;          ║
+║      89 +         await sleep(backoff(attempt));                                                 ║
+║  77  90         }                                                                                ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW    too narrow for two columns: it needs 120 of them, and there are 100
+```
+<!-- /grid:04-syntax-light-side-by-side-small -->
+
+## 05. A. A file in a language volee does not know: plain, and it says why
+
+A file in a language volee does not know (an invented `.rules` file): it stays plain, in the colour of the text, with the grounds and the signs of a diff, and the first line of the file says why in one word and its reason: `plain: language not known`. The same place would say `plain: file too large` or `plain: colouring was slow`. No new key.
+
+`05-syntax-unknown-language-large.png` (200x60)
+
+<!-- grid:05-syntax-unknown-language-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+╔═ Review ══ refunds-api · mission refunds · shop-api · mission/refunds → main · +363 −74 ════════════════════════════════════════════════════════════════════════════════════════════════ esc close ══╗
+║ 12 files to read · 2 folded                                                                                                                                                                          ║
+║────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────║
+║ FILES  in reading order · T plain tree     │ A packages/payments/refund_limits.rules   +14   plain: language not known                                                 file 12 of 12 · change 1 of 1 ║
+║                                            │                                                                                                                                                         ║
+║ TESTS · 2                                  │ @@ -0,0 +1,14 @@                                                                                                                                        ║
+║  ▾ packages/api/tests/orders/              │       1 + # what a refund may not exceed, read by RefundPolicy                                                                                          ║
+║    ○ M order_page.test.ts           +12 −2 │       2 + limit full_refund                                                                                                                             ║
+║  ▾ packages/api/tests/refunds/             │       3 +   when order.age_days <= 30                                                                                                                   ║
+║    ○ A create_refund.test.ts           +84 │▌      4 +   allow amount <= order.captured - order.refunded                                                                                             ║
+║                                            │       5 +                                                                                                                                               ║
+║ INTERFACES AND DATA · 2                    │       6 + limit late_refund                                                                                                                             ║
+║  ▾ packages/api/                           │       7 +   when order.age_days > 30                                                                                                                    ║
+║    ○ M openapi.yaml                    +46 │       8 +   allow amount <= 5000 cents                                                                                                                  ║
+║  ▾ packages/db/migrations/                 │       9 +   needs approval from support                                                                                                                 ║
+║    ○ A 0042_refunds.sql                +31 │      10 +                                                                                                                                               ║
+║                                            │      11 + limit gift_card                                                                                                                               ║
+║ CODE · 7                                   │      12 +   when order.paid_with gift_card                                                                                                              ║
+║  ▾ packages/api/src/orders/                │      13 +   deny "refunded by hand, see the runbook"                                                                                                    ║
+║    ○ D legacy_refund.ts                −57 │      14 + end                                                                                                                                           ║
+║    ○ M order.ts                     +18 −6 │                                                                                                                                                         ║
+║  ▾ packages/api/src/refunds/               │                                                                                                                                                         ║
+║    ○ A policy.ts                       +41 │                                                                                                                                                         ║
+║    ○ A service.ts                      +96 │                                                                                                                                                         ║
+║  ▾ packages/api/src/                       │                                                                                                                                                         ║
+║    ○ M routes.ts                    +14 −1 │                                                                                                                                                         ║
+║  ▾ packages/payments/src/                  │                                                                                                                                                         ║
+║    ○ M gateway.ts                   +16 −4 │                                                                                                                                                         ║
+║    ○ R client.ts → stripe_client.ts  +3 −3 │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║ CONFIGURATION · 1                          │                                                                                                                                                         ║
+║  ▾ packages/payments/                      │                                                                                                                                                         ║
+║▌   ○ A refund_limits.rules             +14 │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║ FOLDED · 2 · lock, generated               │                                                                                                                                                         ║
+║    ▸ M bun.lock                    +38 −12 │                                                                                                                                                         ║
+║    ▸ M packages/api/src/generate… +212 −40 │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW    tab next file   ] [ next, previous change   space read   c remark   t tree   u side by side   T plain tree   ? keys   esc close
+```
+<!-- /grid:05-syntax-unknown-language-large -->
+
+`05-syntax-unknown-language-small.png` (100x30)
+
+<!-- grid:05-syntax-unknown-language-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+╔═ Review ══ refunds-api · +363 −74 ══════════════════════════════════════════════════ esc close ══╗
+║ 12 files to read · 2 folded                                                               t tree ║
+║ ‹    A refund_limits.rules +14    ›   plain: language not known             file 12/12 · chg 1/1 ║
+║ @@ -0,0 +1,14 @@                                                                                 ║
+║       1 + # what a refund may not exceed, read by RefundPolicy                                   ║
+║       2 + limit full_refund                                                                      ║
+║       3 +   when order.age_days <= 30                                                            ║
+║▌      4 +   allow amount <= order.captured - order.refunded                                      ║
+║       5 +                                                                                        ║
+║       6 + limit late_refund                                                                      ║
+║       7 +   when order.age_days > 30                                                             ║
+║       8 +   allow amount <= 5000 cents                                                           ║
+║       9 +   needs approval from support                                                          ║
+║      10 +                                                                                        ║
+║      11 + limit gift_card                                                                        ║
+║      12 +   when order.paid_with gift_card                                                       ║
+║      13 +   deny "refunded by hand, see the runbook"                                             ║
+║      14 + end                                                                                    ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW    tab file   ] [ change   space read   c remark   t tree   ? keys   esc close
+```
+<!-- /grid:05-syntax-unknown-language-small -->
+
+## 06. B and D. The explanation of a large change, in French, with both diagrams
+
+New, on `x` (explain). The explanation takes the place of the tree and the diff, in the same frame, and `esc` goes back to the diff. Left: what changes, why, what to look at first (each place is a file and a line, `j` `k` choose one, `↵` goes to that line in the diff), and what is not in the change. Right: the two diagrams approved on 2026-12-29. The parts touched are drawn by volee from git and the manifests, with no model, and hold only names, figures and signs, so they need no translation. The flow is drawn by the AI: every link is looked for in the code, 7 of 8 are found, the one that is not is dotted, red and counted, and the whole is labelled an opinion. **The language rule is shown here**: everything the session wrote (the three paragraphs, the title of the flow, the words on its arrows) is in French, because the person writes to their lead in French; every name of the code (`RefundService.create`, `0042_refunds.sql`) is untouched, in a colour of its own; the headings, the labels and the keys are volee's own and stay English. The first lines say that it is an opinion, which commit it is about and why it is in French. Keys: `x` opens it, `h` `l` go from the text to the parts and to the flow, `y` copies a diagram as Mermaid text, `a` asks again. At 100 columns the text is one page and each diagram another, on `l`.
+
+`06-explanation-large-change-large.png` (200x60)
+
+<!-- grid:06-explanation-large-change-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+╔═ Review ══ Refund from the order page · refunds-api · +363 −74 ══ Explanation ═══════════════════════════════════════════════════════════════════════════════════════════════ esc back to the diff ══╗
+║ AI explanation · an opinion · of 4f1c2ab, this result · the review session, 52 s  │                                                                                                                  ║
+║ written in French: what you write to your lead · code names stay as they are      │  THE PARTS TOUCHED   drawn by volee from git and the package.json files · no model · exact                       ║
+║                                                                                   │                                                                                                                  ║
+║ WHAT CHANGES                                                                      │                              ┏━ api ━━━━━━━━━━━━━━━━━━━━━━┓          ┏━ payments ━━━━━━━━━━━━━━━━━┓              ║
+║ Un client peut être remboursé depuis la page de commande. La route POST           │  ┌─ web ──────────┐          ┃ 8 files  +311 −66          ┃          ┃ 3 files  +21 −8            ┃              ║
+║ /orders/:id/refunds appelle RefundService.create, qui demande à                   │  │ 0 files        │─────────▶┃ + src/refunds/             ┃─────────▶┃ → stripe_client.ts         ┃              ║
+║ RefundPolicy.allows si le montant est permis, puis passe par                      │  └────────────────┘          ┃ − legacy_refund.ts         ┃          ┃ ~ package.json             ┃              ║
+║ PaymentGateway.refund. Chaque remboursement est écrit dans la table refunds,      │                              ┃ ~ openapi.yaml             ┃          ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛              ║
+║ créée par la migration 0042_refunds.sql. L'ancien chemin, legacy_refund.ts, est   │                              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                        ┊                             ║
+║ supprimé.                                                                         │                                            │                                       ┊                             ║
+║                                                                                   │                                            │                                       ┊  new link                   ║
+║ WHY                                                                               │                                            ▼                                       ┊  payments → db              ║
+║ La demande : rembourser sans passer par le support. Le remboursement passe par    │                              ┏━ db ━━━━━━━━━━━━━━━━━━━━━━━┓                        ┊                             ║
+║ PaymentGateway plutôt que par un service à part, pour garder un seul endroit qui  │                              ┃ 1 file  +31                ┃◀┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┘                             ║
+║ parle au prestataire de paiement : c'est la décision que l'agent a déclarée.      │                              ┃ + 0042_refunds.sql         ┃  added in payments/package.json                      ║
+║ client.ts devient stripe_client.ts parce que le nom disait trop peu.              │                              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                                      ║
+║                                                                                   │                                                                                                                  ║
+║ LOOK AT FIRST   ↵ on one: that line in the diff                                   │  ━━ touched   ── not touched   ─▶ depends on, declared   ┈▶ link this change adds                                ║
+║ ▸ 1 packages/payments/src/gateway.ts:47                                           │  + − ~ → added, removed, changed, renamed   web is linked to what is touched, so it is shown                     ║
+║     Le contrôle compare au montant capturé, pas à ce qui reste après d'autres     │                                                                                                                  ║
+║     remboursements : deux remboursements entiers passeraient.                     │                                                                                                                  ║
+║   2 packages/db/migrations/0042_refunds.sql:3                                     │  LE PARCOURS D'UN REMBOURSEMENT   AI drawing · an opinion                                                        ║
+║     Nouvelle table : la clé étrangère vers orders et l'index sur order_id sont à  │  7 of 8 links found in the code at 4f1c2ab · 1 not found, drawn dotted                                           ║
+║     vérifier avant tout.                                                          │  the names are those of the code · the words are the session's, in your language                                 ║
+║   3 packages/api/src/refunds/policy.ts:12                                         │                                                                                                                  ║
+║     La règle des 30 jours est écrite en dur, alors que la demande parlait d'un    │  ┌────────────────────┐                     ┌────────────────────────────┐                                       ║
+║     réglage.                                                                      │  │ page de commande   │── envoie ──────────▶│ POST /orders/:id/refunds   │  ✓ routes.ts:88                       ║
+║                                                                                   │  └────────────────────┘                     └────────────────────────────┘                                       ║
+║ NOT IN IT                                                                         │  ┌────────────────────┐                     ┌────────────────────────────┐                                       ║
+║ Les cartes cadeaux ne sont pas couvertes, l'agent le dit lui-même.                │  │ routes             │── appelle ─────────▶│ RefundService.create       │  ✓ refunds/service.ts:24              ║
+║ notifyCustomer est cité dans le rapport mais n'existe pas dans le code.           │  └────────────────────┘                     └────────────────────────────┘                                       ║
+║                                                                                   │  ┌────────────────────┐                     ┌────────────────────────────┐                                       ║
+║                                                                                   │  │ RefundService      │── demande à ───────▶│ RefundPolicy.allows        │  ✓ refunds/policy.ts:12               ║
+║                                                                                   │  └────────────────────┘                     └────────────────────────────┘                                       ║
+║                                                                                   │  ┌────────────────────┐                     ┌────────────────────────────┐                                       ║
+║                                                                                   │  │ RefundService      │── rembourse par ───▶│ PaymentGateway.refund      │  ✓ payments/src/gateway.ts:45         ║
+║                                                                                   │  └────────────────────┘                     └────────────────────────────┘                                       ║
+║                                                                                   │  ┌────────────────────┐                     ┌────────────────────────────┐                                       ║
+║                                                                                   │  │ PaymentGateway     │── appelle ─────────▶│ StripeClient.refund        │  ✓ payments/src/stripe_client.ts:61   ║
+║                                                                                   │  └────────────────────┘                     └────────────────────────────┘                                       ║
+║                                                                                   │  ┌────────────────────┐                     ┌────────────────────────────┐                                       ║
+║                                                                                   │  │ PaymentGateway     │── enregistre ──────▶│ ledger.record              │  ✓ payments/src/gateway.ts:51         ║
+║                                                                                   │  └────────────────────┘                     └────────────────────────────┘                                       ║
+║                                                                                   │  ┌────────────────────┐                     ┌────────────────────────────┐                                       ║
+║                                                                                   │  │ ledger             │── écrit dans ──────▶│ table refunds              │  ✓ migrations/0042_refunds.sql:3      ║
+║                                                                                   │  └────────────────────┘                     └────────────────────────────┘                                       ║
+║                                                                                   │  ┌────────────────────┐                     ┌────────────────────────────┐                                       ║
+║                                                                                   │  │ RefundService      │┈┈ prévient ┈┈┈┈┈┈┈┈▶│ notifyCustomer             │  ✗ not found refunds/service.ts:71    ║
+║                                                                                   │  └────────────────────┘                     └────────────────────────────┘                                       ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │  volee opened each file at 4f1c2ab and looked for the name on that line. A drawing whose links all exist         ║
+║                                                                                   │  can still leave out the one that matters: it is an opinion, and it gates nothing.                               ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║ j k a place   ↵ go to it   l the diagrams   a ask again                           │  h the text   j k a part, a step   ↵ go to that line   y copy as Mermaid text                                    ║
+║                                                                                   │                                                                                                                  ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ EXPLANATION    j k place   ↵ go to it   h l text, parts, flow   y copy as Mermaid   a ask again   esc back to the diff
+```
+<!-- /grid:06-explanation-large-change-large -->
+
+`06-explanation-large-change-small.png` (100x30)
+
+<!-- grid:06-explanation-large-change-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+╔═ Review ══ Refund from the order page ══ Explanation ════════════════════ esc back to the diff ══╗
+║ AI explanation · an opinion · of 4f1c2ab, this result · the review session, 52 s                 ║
+║ written in French: what you write to your lead · code names stay as they are                     ║
+║                                                                                                  ║
+║ WHAT CHANGES                                                                                     ║
+║ Un client peut être remboursé depuis la page de commande. La route POST /orders/:id/refunds      ║
+║ appelle RefundService.create, qui demande à RefundPolicy.allows si le montant est permis, puis   ║
+║ passe par PaymentGateway.refund. Chaque remboursement est écrit dans la table refunds, créée par ║
+║ la migration 0042_refunds.sql. L'ancien chemin, legacy_refund.ts, est supprimé.                  ║
+║                                                                                                  ║
+║ WHY                                                                                              ║
+║ La demande : rembourser sans passer par le support. Le remboursement passe par PaymentGateway    ║
+║ plutôt que par un service à part, pour garder un seul endroit qui parle au prestataire de        ║
+║ paiement : c'est la décision que l'agent a déclarée. client.ts devient stripe_client.ts parce    ║
+║ que le nom disait trop peu.                                                                      ║
+║                                                                                                  ║
+║ LOOK AT FIRST   ↵ on one: that line in the diff                                                  ║
+║ ▸ 1 packages/payments/src/gateway.ts:47                                                          ║
+║     Le contrôle compare au montant capturé, pas à ce qui reste après d'autres remboursements :   ║
+║     deux remboursements entiers passeraient.                                                     ║
+║   2 packages/db/migrations/0042_refunds.sql:3                                                    ║
+║     Nouvelle table : la clé étrangère vers orders et l'index sur order_id sont à vérifier avant  ║
+║     tout.                                                                                        ║
+║   3 packages/api/src/refunds/policy.ts:12                                                        ║
+║     La règle des 30 jours est écrite en dur, alors que la demande parlait d'un réglage.          ║
+║                                                                                                  ║
+║  text 1 of 3 · l the parts touched · l again the flow, 7 of 8 links found                        ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ EXPLANATION    j k place   ↵ go to it   h l text, parts, flow   y copy as Mermaid   a ask again
+```
+<!-- /grid:06-explanation-large-change-small -->
+
+## 07. B. The explanation of a small change: no diagram
+
+A small change (three files in one part): the same three paragraphs, shorter, and no diagram. The right side says why in two sentences: one part touched, so the tree says as much, and the session drew no flow. A diagram is drawn only when the change needs one.
+
+`07-explanation-small-change-large.png` (200x60)
+
+<!-- grid:07-explanation-small-change-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+╔═ Review ══ Round the cart total once · cart-totals · +48 −9 ══ Explanation ══════════════════════════════════════════════════════════════════════════════════════════════════ esc back to the diff ══╗
+║ AI explanation · an opinion · of 4f1c2ab, this result · the review session, 52 s  │                                                                                                                  ║
+║ written in French: what you write to your lead · code names stay as they are      │  THE PARTS TOUCHED   drawn by volee from git and the package.json files · no model · exact                       ║
+║                                                                                   │                                                                                                                  ║
+║ WHAT CHANGES                                                                      │  One part touched, web: the tree says as much, and nothing is drawn.                                             ║
+║ Le total du panier est arrondi une seule fois, à la fin, dans cartTotal. Avant,   │                                                                                                                  ║
+║ chaque ligne était arrondie puis additionnée, ce qui donnait un centime d'écart   │                                                                                                                  ║
+║ sur quelques paniers. formatMoney ne change pas.                                  │  NO FLOW   the session drew none                                                                                 ║
+║                                                                                   │                                                                                                                  ║
+║ WHY                                                                               │  The change is one call that moves inside one function: a drawing would say no more than                         ║
+║ La demande : le total affiché ne correspondait pas toujours au montant payé.      │  the two places above. A diagram is drawn only when the change needs one.                                        ║
+║ Arrondir à la fin est la règle du service de paiement, donc les deux chiffres     │                                                                                                                  ║
+║ sont désormais calculés de la même façon.                                         │                                                                                                                  ║
+║                                                                                   │  3 files · +48 −9 · 1 commit · ✓ tested on this result                                                           ║
+║ LOOK AT FIRST   ↵ on one: that line in the diff                                   │                                                                                                                  ║
+║ ▸ 1 packages/web/src/cart/totals.ts:18                                            │                                                                                                                  ║
+║     Le seul endroit où le calcul change : roundCents est appelé après             │                                                                                                                  ║
+║     l'addition, plus dans la boucle.                                              │                                                                                                                  ║
+║   2 packages/web/tests/cart/totals.test.ts:40                                     │                                                                                                                  ║
+║     Le nouveau test couvre trois lignes à 0,335 : c'est le cas qui échouait.      │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║ NOT IN IT                                                                         │                                                                                                                  ║
+║ Les remises en pourcentage ne sont pas touchées ; elles arrondissent encore par   │                                                                                                                  ║
+║ ligne.                                                                            │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║ j k a place   ↵ go to it   l the diagrams   a ask again                           │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ EXPLANATION    j k place   ↵ go to it   h l text, parts, flow   y copy as Mermaid   a ask again   esc back to the diff
+```
+<!-- /grid:07-explanation-small-change-large -->
+
+`07-explanation-small-change-small.png` (100x30)
+
+<!-- grid:07-explanation-small-change-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+╔═ Review ══ Round the cart total once ══ Explanation ═════════════════════ esc back to the diff ══╗
+║ AI explanation · an opinion · of 4f1c2ab, this result · the review session, 52 s                 ║
+║ written in French: what you write to your lead · code names stay as they are                     ║
+║                                                                                                  ║
+║ WHAT CHANGES                                                                                     ║
+║ Le total du panier est arrondi une seule fois, à la fin, dans cartTotal. Avant, chaque ligne     ║
+║ était arrondie puis additionnée, ce qui donnait un centime d'écart sur quelques paniers.         ║
+║ formatMoney ne change pas.                                                                       ║
+║                                                                                                  ║
+║ WHY                                                                                              ║
+║ La demande : le total affiché ne correspondait pas toujours au montant payé. Arrondir à la fin   ║
+║ est la règle du service de paiement, donc les deux chiffres sont désormais calculés de la même   ║
+║ façon.                                                                                           ║
+║                                                                                                  ║
+║ LOOK AT FIRST   ↵ on one: that line in the diff                                                  ║
+║ ▸ 1 packages/web/src/cart/totals.ts:18                                                           ║
+║     Le seul endroit où le calcul change : roundCents est appelé après l'addition, plus dans la   ║
+║     boucle.                                                                                      ║
+║   2 packages/web/tests/cart/totals.test.ts:40                                                    ║
+║     Le nouveau test couvre trois lignes à 0,335 : c'est le cas qui échouait.                     ║
+║                                                                                                  ║
+║ NOT IN IT                                                                                        ║
+║ Les remises en pourcentage ne sont pas touchées ; elles arrondissent encore par ligne.           ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║  text 1 of 1 · no diagram: one part touched                                                      ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ EXPLANATION    j k place   ↵ go to it   h l text, parts, flow   y copy as Mermaid   a ask again
+```
+<!-- /grid:07-explanation-small-change-small -->
+
+## 08. B. Before it is asked: the three things to ask for, and the price
+
+What `x` (or `a`) shows when nothing was written for this commit. Nothing was spent, and the screen says so with the setting that explains it. The person can ask for the explanation alone, the review alone, or both in one pass of the same read-only session: three lines, `1` to `3` choose, `↵` asks, and the price of each is said before (tokens read and written, the time, the model; the figures here are invented). The parts touched are already drawn on the right, because they cost nothing. `r`, the key 0.33.0 has for the AI review, opens this same window with the third line chosen. The last line says in which language it will be written and the key that changes it.
+
+`08-explanation-not-asked-large.png` (200x60)
+
+<!-- grid:08-explanation-not-asked-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+╔═ Review ══ Refund from the order page · refunds-api · +363 −74 ══ Explanation ═══════════════════════════════════════════════════════════════════════════════════════════════ esc back to the diff ══╗
+║ No explanation of this change yet. Nothing was asked, nothing was spent.          │                                                                                                                  ║
+║ Your setting: only on a key · , changes when it is written                        │  THE PARTS TOUCHED   drawn by volee from git and the package.json files · no model · exact                       ║
+║                                                                                   │                                                                                                                  ║
+║ ASK THE REVIEW SESSION   the price is said before, nothing leaves before ↵        │                              ┏━ api ━━━━━━━━━━━━━━━━━━━━━━┓          ┏━ payments ━━━━━━━━━━━━━━━━━┓              ║
+║                                                                                   │  ┌─ web ──────────┐          ┃ 8 files  +311 −66          ┃          ┃ 3 files  +21 −8            ┃              ║
+║ ▸ 1 The explanation and the review, in one pass                                   │  │ 0 files        │─────────▶┃ + src/refunds/             ┃─────────▶┃ → stripe_client.ts         ┃              ║
+║     about 26,000 tokens read, 3,100 written · about 50 s                          │  └────────────────┘          ┃ − legacy_refund.ts         ┃          ┃ ~ package.json             ┃              ║
+║                                                                                   │                              ┃ ~ openapi.yaml             ┃          ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛              ║
+║   2 The explanation alone                                                         │                              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                        ┊                             ║
+║     what changes, why, what to look at first, a flow if one helps · about         │                                            │                                       ┊                             ║
+║     22,000 read, 1,400 written                                                    │                                            │                                       ┊  new link                   ║
+║                                                                                   │                                            ▼                                       ┊  payments → db              ║
+║   3 The review alone                                                              │                              ┏━ db ━━━━━━━━━━━━━━━━━━━━━━━┓                        ┊                             ║
+║     findings at their lines, as r does today · about 24,000 read, 1,900           │                              ┃ 1 file  +31                ┃◀┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┘                             ║
+║     written                                                                       │                              ┃ + 0042_refunds.sql         ┃  added in payments/package.json                      ║
+║                                                                                   │                              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                                      ║
+║ One read-only session of Haiku 5.5, the one the AI review uses. It reads the      │                                                                                                                  ║
+║ change at 4f1c2ab and writes nothing in the repository. What it writes is kept    │  ━━ touched   ── not touched   ─▶ depends on, declared   ┈▶ link this change adds                                ║
+║ for this commit: opening it again costs nothing, and one more commit makes it     │  + − ~ → added, removed, changed, renamed   web is linked to what is touched, so it is shown                     ║
+║ say “of 4f1c2ab”.                                                                 │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║ It will be written in French: what you write to your lead · , to choose           │  LE PARCOURS D'UN REMBOURSEMENT   AI drawing · an opinion                                                        ║
+║                                                                                   │  not asked: it is drawn with the explanation, when the change has a flow worth one                               ║
+║ ↵ ask for both   1-3 choose   esc back to the diff                                │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ EXPLANATION    ↵ ask   1-3 choose   esc back to the diff
+```
+<!-- /grid:08-explanation-not-asked-large -->
+
+`08-explanation-not-asked-small.png` (100x30)
+
+<!-- grid:08-explanation-not-asked-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+╔═ Review ══ Refund from the order page ══ Explanation ════════════════════ esc back to the diff ══╗
+║ No explanation of this change yet. Nothing was asked, nothing was spent.                         ║
+║ Your setting: only on a key · , changes when it is written                                       ║
+║                                                                                                  ║
+║ ASK THE REVIEW SESSION   the price is said before, nothing leaves before ↵                       ║
+║                                                                                                  ║
+║ ▸ 1 The explanation and the review, in one pass                                                  ║
+║     about 26,000 tokens read, 3,100 written · about 50 s                                         ║
+║                                                                                                  ║
+║   2 The explanation alone                                                                        ║
+║     what changes, why, what to look at first, a flow if one helps · about 22,000 read, 1,400     ║
+║     written                                                                                      ║
+║                                                                                                  ║
+║   3 The review alone                                                                             ║
+║     findings at their lines, as r does today · about 24,000 read, 1,900 written                  ║
+║                                                                                                  ║
+║ One read-only session of Haiku 5.5, the one the AI review uses. It reads the change at 4f1c2ab   ║
+║ and writes nothing in the repository. What it writes is kept for this commit: opening it again   ║
+║ costs nothing, and one more commit makes it say “of 4f1c2ab”.                                    ║
+║                                                                                                  ║
+║ It will be written in French: what you write to your lead · , to choose                          ║
+║                                                                                                  ║
+║ ↵ ask for both   1-3 choose   esc back to the diff                                               ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ EXPLANATION    ↵ ask   1-3 choose   esc back to the diff
+```
+<!-- /grid:08-explanation-not-asked-small -->
+
+## 09. B. While it is being written
+
+While the session writes: the first line says what is being written, for how long and by which model; the paragraphs appear as they come; the flow waits for its steps, then each is checked. `esc` goes back to the diff and the writing goes on; `ctrl+x` stops it.
+
+`09-explanation-being-written-large.png` (200x60)
+
+<!-- grid:09-explanation-being-written-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+╔═ Review ══ Refund from the order page · refunds-api · +363 −74 ══ Explanation ═══════════════════════════════════════════════════════════════════════════════════════════════ esc back to the diff ══╗
+║ ⠹ the review session writes the explanation and the review · 21 s · Haiku 5.5     │                                                                                                                  ║
+║ esc goes back to the diff: it goes on, and the review says when it is there       │  THE PARTS TOUCHED   drawn by volee from git and the package.json files · no model · exact                       ║
+║                                                                                   │                                                                                                                  ║
+║ WHAT CHANGES                                                                      │                              ┏━ api ━━━━━━━━━━━━━━━━━━━━━━┓          ┏━ payments ━━━━━━━━━━━━━━━━━┓              ║
+║ Un client peut être remboursé depuis la page de commande. La route POST           │  ┌─ web ──────────┐          ┃ 8 files  +311 −66          ┃          ┃ 3 files  +21 −8            ┃              ║
+║ /orders/:id/refunds appelle RefundService.create, qui demande à                   │  │ 0 files        │─────────▶┃ + src/refunds/             ┃─────────▶┃ → stripe_client.ts         ┃              ║
+║ RefundPolicy.allows si le montant est permis, puis passe par                      │  └────────────────┘          ┃ − legacy_refund.ts         ┃          ┃ ~ package.json             ┃              ║
+║ PaymentGateway.refund. Chaque remboursement est écrit dans la table refunds,      │                              ┃ ~ openapi.yaml             ┃          ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛              ║
+║ créée par la migration 0042_refunds.sql. L'ancien chemin, legacy_refund.ts, est   │                              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                        ┊                             ║
+║ supprimé.                                                                         │                                            │                                       ┊                             ║
+║                                                                                   │                                            │                                       ┊  new link                   ║
+║ WHY                                                                               │                                            ▼                                       ┊  payments → db              ║
+║ La demande : rembourser sans passer par le support. Le remboursement passe par    │                              ┏━ db ━━━━━━━━━━━━━━━━━━━━━━━┓                        ┊                             ║
+║ PaymentGateway plutôt que ▏                                                       │                              ┃ 1 file  +31                ┃◀┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┘                             ║
+║                                                                                   │                              ┃ + 0042_refunds.sql         ┃  added in payments/package.json                      ║
+║ LOOK AT FIRST                                                                     │                              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                                      ║
+║ not written yet                                                                   │                                                                                                                  ║
+║                                                                                   │  ━━ touched   ── not touched   ─▶ depends on, declared   ┈▶ link this change adds                                ║
+║                                                                                   │  + − ~ → added, removed, changed, renamed   web is linked to what is touched, so it is shown                     ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │  LE PARCOURS D'UN REMBOURSEMENT   AI drawing · an opinion                                                        ║
+║                                                                                   │  ⠹ waits for the steps of the session, then volee looks for each one in the code at 4f1c2ab                      ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+║                                                                                   │                                                                                                                  ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ EXPLANATION    esc back to the diff, it goes on   ctrl+x stop it
+```
+<!-- /grid:09-explanation-being-written-large -->
+
+`09-explanation-being-written-small.png` (100x30)
+
+<!-- grid:09-explanation-being-written-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+╔═ Review ══ Refund from the order page ══ Explanation ════════════════════ esc back to the diff ══╗
+║ ⠹ the review session writes the explanation and the review · 21 s · Haiku 5.5                    ║
+║ esc goes back to the diff: it goes on, and the review says when it is there                      ║
+║                                                                                                  ║
+║ WHAT CHANGES                                                                                     ║
+║ Un client peut être remboursé depuis la page de commande. La route POST /orders/:id/refunds      ║
+║ appelle RefundService.create, qui demande à RefundPolicy.allows si le montant est permis, puis   ║
+║ passe par PaymentGateway.refund. Chaque remboursement est écrit dans la table refunds, créée par ║
+║ la migration 0042_refunds.sql. L'ancien chemin, legacy_refund.ts, est supprimé.                  ║
+║                                                                                                  ║
+║ WHY                                                                                              ║
+║ La demande : rembourser sans passer par le support. Le remboursement passe par                   ║
+║ PaymentGateway plutôt que ▏                                                                      ║
+║                                                                                                  ║
+║ LOOK AT FIRST                                                                                    ║
+║ not written yet                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ EXPLANATION    esc back to the diff, it goes on   ctrl+x stop it
+```
+<!-- /grid:09-explanation-being-written-small -->
+
+## 10. C. Settings: when the explanation is written
+
+The settings of volee as they are in 0.33.0, with one new line beside "automatic review" in WHO DECIDES: "explanation of a change", with three values. "several parts ahead": written when a work finishes, if it touches several parts, on a key otherwise. "only on a key": never by itself. "always ahead": for every work. `←` `→` change it, as for the other lines. The right side says what each value does and, in yellow, that ahead of time spends quota without asking each time. An existing install starts at "only on a key" and the screen says so.
+
+`10-settings-explanation-when-large.png` (200x60)
+
+<!-- grid:10-settings-explanation-when-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+ ◇ behind this window: the tree, as it was
+
+
+
+
+
+
+                                 ╔═ settings of volee ════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+                                 ║                                                                    │                                                               ║
+                                 ║  WHO DECIDES ────────────────────────────────────────────────────  │ explanation of a change                                       ║
+                                 ║    the lead answers for me     off                        default  │                                                               ║
+                                 ║    automatic review            off                        default  │ When does the review session write what a change does, why,   ║
+                                 ║  ▸ explanation of a change   ‹ only on a key ›            default  │ and what to look at first?                                    ║
+                                 ║    language volee writes in    French what you write to your lead  │                                                               ║
+                                 ║    reports                     wake                       default  │   several parts ahead                                         ║
+                                 ║                                                                    │     Written when a work finishes, if it touches several       ║
+                                 ║  TELLING YOU ────────────────────────────────────────────────────  │     parts. On a key otherwise.                                ║
+                                 ║    sounds                      on                         default  │                                                               ║
+                                 ║      volume                    70%   ▮▮▮▮▮▮▮▯▯▯           default  │ ▸ only on a key                                               ║
+                                 ║      a question                Glass                      default  │     Nothing is written until you press a in the review        ║
+                                 ║      a permission              none                       default  │     window. Spends nothing by itself.                         ║
+                                 ║      an opinion                none                       default  │                                                               ║
+                                 ║      work to review            none                       default  │   always ahead                                                ║
+                                 ║    system notification         when unseen                default  │     Written when every work finishes, whatever its size.      ║
+                                 ║    remind me after             30 min                     default  │                                                               ║
+                                 ║    quiet hours                 none                       default  │ Ahead of time spends quota without asking each time: about    ║
+                                 ║                                                                    │ the price of one AI review for each work that finishes. This  ║
+                                 ║  HOW IT LOOKS ───────────────────────────────────────────────────  │ install started at “only on a key”: volee spends nothing it   ║
+                                 ║    theme                       auto                       default  │ was not asked.                                                ║
+                                 ║    animations                  on                         default  │                                                               ║
+                                 ║    birds at rest               after 5 min                default  │ Set here for everything; a project or a mission can differ.   ║
+                                 ║    plumage                     swallow                    default  │ In the review window, x shows the explanation and a asks for  ║
+                                 ║                                                                    │ it, whatever is chosen here.                                  ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║  ↑↓ line   ← → change it   ↵ choose in a list   r back to the default   esc close                                                  ║
+                                 ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ SETTINGS    esc close
+```
+<!-- /grid:10-settings-explanation-when-large -->
+
+`10-settings-explanation-when-small.png` (100x30)
+
+<!-- grid:10-settings-explanation-when-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+ ╔═ settings of volee ════════════════════════════════════════════════════════════════════════════╗
+ ║                                                                                                ║
+ ║  WHO DECIDES ────────────────────────────────────────────────────────────────────────────────  ║
+ ║    the lead answers for me     off                                                    default  ║
+ ║    automatic review            off                                                    default  ║
+ ║  ▸ explanation of a change   ‹ only on a key ›                                        default  ║
+ ║    language volee writes in    French                             what you write to your lead  ║
+ ║    reports                     wake                                                   default  ║
+ ║  TELLING YOU ────────────────────────────────────────────────────────────────────────────────  ║
+ ║    sounds                      on                                                     default  ║
+ ║      volume                    70%   ▮▮▮▮▮▮▮▯▯▯                                       default  ║
+ ║───────────────────────────────────────────────────────────────────────────────────── ▾ 12 more ║
+ ║  explanation of a change                                                                       ║
+ ║  When does the review session write what a change does, why, and what to look at first?        ║
+ ║    several parts ahead                                                                         ║
+ ║      Written when a work finishes, if it touches several parts. On a key otherwise.            ║
+ ║  ▸ only on a key                                                                               ║
+ ║      Nothing is written until you press a in the review window. Spends nothing by itself.      ║
+ ║    always ahead                                                                                ║
+ ║      Written when every work finishes, whatever its size.                                      ║
+ ║  Ahead of time spends quota without asking each time: about the price of one AI review for     ║
+ ║  each work that finishes. This install started at “only on a key”: volee spends nothing it     ║
+ ║  was not asked.                                                                                ║
+ ║                                                                                                ║
+ ║                                                                                                ║
+ ║                                                                                                ║
+ ║  ↑↓ line   ← → change it   ↵ choose in a list   r back to the default   esc close              ║
+ ╚════════════════════════════════════════════════════════════════════════════════════════════════╝
+ SETTINGS    esc close
+```
+<!-- /grid:10-settings-explanation-when-small -->
+
+## 11. C. Settings: the language volee writes in, and how it is known
+
+The second new line: "language volee writes in". Its value is the language, and where the other lines say "default" it says how the language is known. The right side gives the rule (what volee writes for the person is in their language, names of the code are never translated, volee itself stays English) and the order, the first that answers: the language chosen here; what the person writes to their lead (their own typed messages, several of them, never a pasted text, a message of an agent or code; one sentence in another language changes nothing); the `language` setting of Claude Code; else not known. `↵` opens the list of languages.
+
+`11-settings-language-large.png` (200x60)
+
+<!-- grid:11-settings-language-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+ ◇ behind this window: the tree, as it was
+
+
+
+
+
+
+                                 ╔═ settings of volee ════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+                                 ║                                                                    │                                                               ║
+                                 ║  WHO DECIDES ────────────────────────────────────────────────────  │ language volee writes in                                      ║
+                                 ║    the lead answers for me     off                        default  │                                                               ║
+                                 ║    automatic review            off                        default  │ The explanation of a change, the summary of a work and the    ║
+                                 ║    explanation of a change     only on a key              default  │ words in a drawing are written for you, in your language,     ║
+                                 ║  ▸ language volee writes in  ‹ French what you write to your lead  │ whatever the language of the code, the commits or the         ║
+                                 ║    reports                     wake                       default  │ instructions. Names of the code are never translated. volee   ║
+                                 ║                                                                    │ itself stays in English.                                      ║
+                                 ║  TELLING YOU ────────────────────────────────────────────────────  │                                                               ║
+                                 ║    sounds                      on                         default  │ How it is known, the first that answers:                      ║
+                                 ║      volume                    70%   ▮▮▮▮▮▮▮▯▯▯           default  │   1 the language chosen here   not set                        ║
+                                 ║      a question                Glass                      default  │ ▸ 2 what you write to your lead   French, in your 14 last me  ║
+                                 ║      a permission              none                       default  │   3 the language setting of Claude Code   not read: the line  ║
+                                 ║      an opinion                none                       default  │   4 not known: English                                        ║
+                                 ║      work to review            none                       default  │                                                               ║
+                                 ║    system notification         when unseen                default  │ Only what you type counts: never a pasted text, a message of  ║
+                                 ║    remind me after             30 min                     default  │ an agent or code. One sentence in another language changes    ║
+                                 ║    quiet hours                 none                       default  │ nothing.                                                      ║
+                                 ║                                                                    │                                                               ║
+                                 ║  HOW IT LOOKS ───────────────────────────────────────────────────  │                                                               ║
+                                 ║    theme                       auto                       default  │                                                               ║
+                                 ║    animations                  on                         default  │                                                               ║
+                                 ║    birds at rest               after 5 min                default  │                                                               ║
+                                 ║    plumage                     swallow                    default  │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║  ↑↓ line   ← → change it   ↵ choose in a list   r back to the default   esc close                                                  ║
+                                 ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ SETTINGS    esc close
+```
+<!-- /grid:11-settings-language-large -->
+
+`11-settings-language-small.png` (100x30)
+
+<!-- grid:11-settings-language-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+ ╔═ settings of volee ════════════════════════════════════════════════════════════════════════════╗
+ ║                                                                                                ║
+ ║  WHO DECIDES ────────────────────────────────────────────────────────────────────────────────  ║
+ ║    the lead answers for me     off                                                    default  ║
+ ║    automatic review            off                                                    default  ║
+ ║    explanation of a change     only on a key                                          default  ║
+ ║  ▸ language volee writes in  ‹ French ›                           what you write to your lead  ║
+ ║    reports                     wake                                                   default  ║
+ ║  TELLING YOU ────────────────────────────────────────────────────────────────────────────────  ║
+ ║    sounds                      on                                                     default  ║
+ ║      volume                    70%   ▮▮▮▮▮▮▮▯▯▯                                       default  ║
+ ║───────────────────────────────────────────────────────────────────────────────────── ▾ 12 more ║
+ ║  language volee writes in                                                                      ║
+ ║  The explanation of a change, the summary of a work and the words in a drawing are written     ║
+ ║  for you, in your language, whatever the language of the code, the commits or the              ║
+ ║  instructions. Names of the code are never translated. volee itself stays in English.          ║
+ ║  How it is known, the first that answers:                                                      ║
+ ║    1 the language chosen here   not set                                                        ║
+ ║  ▸ 2 what you write to your lead   French, in your 14 last messages to lead                    ║
+ ║    3 the language setting of Claude Code   not read: the line above answered                   ║
+ ║    4 not known: English                                                                        ║
+ ║  Only what you type counts: never a pasted text, a message of an agent or code. One sentence   ║
+ ║  in another language changes nothing.                                                          ║
+ ║                                                                                                ║
+ ║                                                                                                ║
+ ║                                                                                                ║
+ ║  ↑↓ line   ← → change it   ↵ choose in a list   r back to the default   esc close              ║
+ ╚════════════════════════════════════════════════════════════════════════════════════════════════╝
+ SETTINGS    esc close
+```
+<!-- /grid:11-settings-language-small -->
+
+## 12. C. Settings: the language is not known
+
+The same line when nothing answers: volee writes in English, and says so in yellow, with the key that chooses. The same sentence is the second line of an explanation written in that state.
+
+`12-settings-language-not-known-large.png` (200x60)
+
+<!-- grid:12-settings-language-not-known-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+ ◇ behind this window: the tree, as it was
+
+
+
+
+
+
+                                 ╔═ settings of volee ════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+                                 ║                                                                    │                                                               ║
+                                 ║  WHO DECIDES ────────────────────────────────────────────────────  │ language volee writes in                                      ║
+                                 ║    the lead answers for me     off                        default  │                                                               ║
+                                 ║    automatic review            off                        default  │ The explanation of a change, the summary of a work and the    ║
+                                 ║    explanation of a change     only on a key              default  │ words in a drawing are written for you, in your language,     ║
+                                 ║  ▸ language volee writes in  ‹ English ›  not known · ↵ to choose  │ whatever the language of the code, the commits or the         ║
+                                 ║    reports                     wake                       default  │ instructions. Names of the code are never translated. volee   ║
+                                 ║                                                                    │ itself stays in English.                                      ║
+                                 ║  TELLING YOU ────────────────────────────────────────────────────  │                                                               ║
+                                 ║    sounds                      on                         default  │ How it is known, the first that answers:                      ║
+                                 ║      volume                    70%   ▮▮▮▮▮▮▮▯▯▯           default  │   1 the language chosen here   not set                        ║
+                                 ║      a question                Glass                      default  │   2 what you write to your lead   no message of yours to a l  ║
+                                 ║      a permission              none                       default  │   3 the language setting of Claude Code   not set             ║
+                                 ║      an opinion                none                       default  │ ▸ 4 not known: English                                        ║
+                                 ║      work to review            none                       default  │                                                               ║
+                                 ║    system notification         when unseen                default  │ volee does not know your language, so it writes in English,   ║
+                                 ║    remind me after             30 min                     default  │ and says so wherever it writes for you. ↵ here chooses one.   ║
+                                 ║    quiet hours                 none                       default  │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║  HOW IT LOOKS ───────────────────────────────────────────────────  │                                                               ║
+                                 ║    theme                       auto                       default  │                                                               ║
+                                 ║    animations                  on                         default  │                                                               ║
+                                 ║    birds at rest               after 5 min                default  │                                                               ║
+                                 ║    plumage                     swallow                    default  │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║                                                                    │                                                               ║
+                                 ║  ↑↓ line   ← → change it   ↵ choose in a list   r back to the default   esc close                                                  ║
+                                 ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ SETTINGS    esc close
+```
+<!-- /grid:12-settings-language-not-known-large -->
+
+`12-settings-language-not-known-small.png` (100x30)
+
+<!-- grid:12-settings-language-not-known-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+ ╔═ settings of volee ════════════════════════════════════════════════════════════════════════════╗
+ ║                                                                                                ║
+ ║  WHO DECIDES ────────────────────────────────────────────────────────────────────────────────  ║
+ ║    the lead answers for me     off                                                    default  ║
+ ║    automatic review            off                                                    default  ║
+ ║    explanation of a change     only on a key                                          default  ║
+ ║  ▸ language volee writes in  ‹ English ›                              not known · ↵ to choose  ║
+ ║    reports                     wake                                                   default  ║
+ ║  TELLING YOU ────────────────────────────────────────────────────────────────────────────────  ║
+ ║    sounds                      on                                                     default  ║
+ ║      volume                    70%   ▮▮▮▮▮▮▮▯▯▯                                       default  ║
+ ║───────────────────────────────────────────────────────────────────────────────────── ▾ 12 more ║
+ ║  language volee writes in                                                                      ║
+ ║  The explanation of a change, the summary of a work and the words in a drawing are written     ║
+ ║  for you, in your language, whatever the language of the code, the commits or the              ║
+ ║  instructions. Names of the code are never translated. volee itself stays in English.          ║
+ ║  How it is known, the first that answers:                                                      ║
+ ║    1 the language chosen here   not set                                                        ║
+ ║    2 what you write to your lead   no message of yours to a lead yet                           ║
+ ║    3 the language setting of Claude Code   not set                                             ║
+ ║  ▸ 4 not known: English                                                                        ║
+ ║  volee does not know your language, so it writes in English, and says so wherever it writes    ║
+ ║  for you. ↵ here chooses one.                                                                  ║
+ ║                                                                                                ║
+ ║                                                                                                ║
+ ║                                                                                                ║
+ ║  ↑↓ line   ← → change it   ↵ choose in a list   r back to the default   esc close              ║
+ ╚════════════════════════════════════════════════════════════════════════════════════════════════╝
+ SETTINGS    esc close
+```
+<!-- /grid:12-settings-language-not-known-small -->
+
+## 13. C. An existing install: the review window says once that the choice exists
+
+An existing install, the first time the review window opens after the update: one line, once, over the header. It says that the explanation exists, that it is written only on a key until the person chooses otherwise, and that `,` opens that choice. It is not a question and it holds nothing.
+
+`13-review-says-once-large.png` (200x60)
+
+<!-- grid:13-review-says-once-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+╔═ Review ══ Refund from the order page · refunds-api · mission refunds · shop-api · mission/refunds → main · +363 −74 ═══════════════════════════════════════════════════════════════════ esc close ══╗
+║ new volee can explain a change before you read it. It is written only on a key (a) until you choose otherwise: , opens that choice. Said once.                                                       ║
+║ ASKED    “Let a customer be refunded from the order page, with the reason kept.”   you, 2 h ago                                                                               i the whole request    ║
+║ DONE     refunds-api says: endpoint, policy and gateway written, migration 0042 added, the old refund path removed. Left open: gift cards.                                                           ║
+║ TO KNOW  volee checked: ✓ tested on this result  bun test · 212 passed · at 4f1c2ab   ·   12 files · +363 −74 · 5 commits · 3 parts   ·   start with the tests, then gateway.ts                      ║
+║ 0 of 12 files read ▱▱▱▱▱▱▱▱▱▱▱▱ · 2 folded                                                                                                                x the explanation   d end the review       ║
+║────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────║
+║ FILES  in reading order · T plain tree     │ M packages/payments/src/gateway.ts   +16 −4                                                                               file 10 of 12 · change 2 of 5 ║
+║                                            │                                                                                                                                                         ║
+║ TESTS · 2                                  │ @@ -38,6 +38,19 @@ export class PaymentGateway {                                                                                                        ║
+║  ▾ packages/api/tests/orders/              │  38  38     async capture(orderId: string, amount: Money): Promise<Capture> {                                                                           ║
+║    ○ M order_page.test.ts           +12 −2 │  39  39       const order = await this.orders.find(orderId);                                                                                            ║
+║  ▾ packages/api/tests/refunds/             │  40     −     return this.client.capture(order.paymentId, amount);                                                                                      ║
+║    ○ A create_refund.test.ts           +84 │      40 +     const capture = await this.client.capture(order.paymentId, amount);                                                                       ║
+║                                            │      41 +     await this.ledger.record("capture", order.id, amount);                                                                                    ║
+║ INTERFACES AND DATA · 2                    │      42 +     return capture;                                                                                                                           ║
+║  ▾ packages/api/                           │  41  43     }                                                                                                                                           ║
+║    ○ M openapi.yaml                    +46 │  42  44                                                                                                                                                 ║
+║  ▾ packages/db/migrations/                 │      45 +   async refund(orderId: string, amount: Money, reason: RefundReason): Promise<Refund> {                                                       ║
+║    ○ A 0042_refunds.sql                +31 │      46 +     const order = await this.orders.find(orderId);                                                                                            ║
+║                                            │      47 +     if (amount.cents > order.captured.cents) {                                                                                                ║
+║ CODE · 7                                   │      48 +       throw new RefundTooLarge(order.id, amount);                                                                                             ║
+║  ▾ packages/api/src/orders/                │      49 +     }                                                                                                                                         ║
+║    ○ D legacy_refund.ts                −57 │      50 +     const refund = await this.client.refund(order.paymentId, amount);                                                                         ║
+║    ○ M order.ts                     +18 −6 │▌     51 +     await this.ledger.record("refund", order.id, amount);                                                                                     ║
+║  ▾ packages/api/src/refunds/               │      52 +     return refund;                                                                                                                            ║
+║    ○ A policy.ts                       +41 │      53 +   }                                                                                                                                           ║
+║    ○ A service.ts                      +96 │      54 +                                                                                                                                               ║
+║  ▾ packages/api/src/                       │  43  55     async void(orderId: string): Promise<void> {                                                                                                ║
+║    ○ M routes.ts                    +14 −1 │ @@ -71,9 +83,10 @@ export class PaymentGateway {                                                                                                        ║
+║  ▾ packages/payments/src/                  │  71  83     private async retry<T>(call: () => Promise<T>): Promise<T> {                                                                                ║
+║▌   ○ M gateway.ts                   +16 −4 │  72     −     for (let attempt = 0; attempt < 3; attempt++) {                                                                                           ║
+║    ○ R client.ts → stripe_client.ts  +3 −3 │      84 +     for (let attempt = 0; attempt < this.retries; attempt++) {                                                                                ║
+║                                            │  73  85         try {                                                                                                                                   ║
+║ CONFIGURATION · 1                          │  74  86           return await call();                                                                                                                  ║
+║  ▾ packages/payments/                      │  75  87         } catch (error) {                                                                                                                       ║
+║    ○ M package.json                  +2 −1 │  76     −         if (!isTransient(error)) throw error;                                                                                                 ║
+║                                            │      88 +         if (!isTransient(error) || attempt === this.retries - 1) throw error;                                                                 ║
+║ FOLDED · 2 · lock, generated               │      89 +         await sleep(backoff(attempt));                                                                                                        ║
+║    ▸ M bun.lock                    +38 −12 │  77  90         }                                                                                                                                       ║
+║    ▸ M packages/api/src/generate… +212 −40 │  78  91       }                                                                                                                                         ║
+║                                            │  79     −     throw new Error("unreachable");                                                                                                           ║
+║                                            │  80  92     }                                                                                                                                           ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW    tab next file   ] [ next, previous change   space read   c remark   t tree   u side by side   x explain   d end the review   ? keys   esc close
+```
+<!-- /grid:13-review-says-once-large -->
+
+`13-review-says-once-small.png` (100x30)
+
+<!-- grid:13-review-says-once-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+╔═ Review ══ Refund from the order page · refunds-api · +363 −74 ═════════════════════ esc close ══╗
+║ new a change explained, only on a key (a) until you choose: , · said once                        ║
+║ ✓ tested on this result · 12 files · refunds-api says: endpoint, policy, gateway…     i the work ║
+║ 0 of 12 read ▱▱▱▱▱▱▱▱▱▱▱▱ · 2 folded                           x explain  d end  t tree          ║
+║ ‹ routes.ts   M gateway.ts +16 −4   stripe_client.ts ›                      file 10/12 · chg 2/5 ║
+║  41  43     }                                                                                    ║
+║  42  44                                                                                          ║
+║      45 +   async refund(orderId: string, amount: Money, reason: RefundReason): Promise<Refund> {║
+║      46 +     const order = await this.orders.find(orderId);                                     ║
+║      47 +     if (amount.cents > order.captured.cents) {                                         ║
+║      48 +       throw new RefundTooLarge(order.id, amount);                                      ║
+║      49 +     }                                                                                  ║
+║      50 +     const refund = await this.client.refund(order.paymentId, amount);                  ║
+║▌     51 +     await this.ledger.record("refund", order.id, amount);                              ║
+║      52 +     return refund;                                                                     ║
+║      53 +   }                                                                                    ║
+║      54 +                                                                                        ║
+║  43  55     async void(orderId: string): Promise<void> {                                         ║
+║ @@ -71,9 +83,10 @@ export class PaymentGateway {                                                 ║
+║  71  83     private async retry<T>(call: () => Promise<T>): Promise<T> {                         ║
+║  72     −     for (let attempt = 0; attempt < 3; attempt++) {                                    ║
+║      84 +     for (let attempt = 0; attempt < this.retries; attempt++) {                         ║
+║  73  85         try {                                                                            ║
+║  74  86           return await call();                                                           ║
+║  75  87         } catch (error) {                                                                ║
+║  76     −         if (!isTransient(error)) throw error;                                          ║
+║      88 +         if (!isTransient(error) || attempt === this.retries - 1) throw error;          ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW    tab file   ] [ change   space read   c remark   t tree   x explain   d end   ? keys
+```
+<!-- /grid:13-review-says-once-small -->
+
+## 14. C. A new install: the guided start asks
+
+A new install: one more step of the guided start, drawn like the "good practice" step of 0.32.0. Three choices, the price of each in a line, the cursor on "only on a key"; `esc` skips, and skipping means "only on a key".
+
+`14-guided-start-explanation-large.png` (200x60)
+
+<!-- grid:14-guided-start-explanation-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+ setup · nothing has been written
+                                             ┏━ the explanation of a change · asked once ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+                                             ┃                                                                                                            ┃
+                                             ┃  An explanation of each change before you read it: when does volee ask for one?                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃  ▸ only on a key                                                                                           ┃
+                                             ┃      Nothing is written until you ask, with a in the review window.                                        ┃
+                                             ┃      It spends nothing by itself.                                                                          ┃
+                                             ┃                                                                                                            ┃
+                                             ┃    ahead of time, when several parts are touched                                                           ┃
+                                             ┃      Written when a work finishes and touches several parts; on a key otherwise.                           ┃
+                                             ┃      About the price of one AI review for each such work.                                                  ┃
+                                             ┃                                                                                                            ┃
+                                             ┃    always ahead of time                                                                                    ┃
+                                             ┃      Written when every work finishes.                                                                     ┃
+                                             ┃      About the price of one AI review for each work.                                                       ┃
+                                             ┃                                                                                                            ┃
+                                             ┃  It is written by the read-only session of the AI review, in your language, and it is an opinion: it       ┃
+                                             ┃  gates nothing. The parts touched are drawn by volee itself, from git, at no cost, whatever you choose.    ┃
+                                             ┃                                                                                                            ┃
+                                             ┃  You change it in the settings (,), for everything, a project or a mission.                                ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃                                                                                                            ┃
+                                             ┃  ↑↓ choose   ↵ keep   ← back   esc skip: only on a key                                                     ┃
+                                             ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ SETUP    4 of 6 · the explanation of a change                                                                                                                                    ↵ keep   esc skip
+```
+<!-- /grid:14-guided-start-explanation-large -->
+
+`14-guided-start-explanation-small.png` (100x30)
+
+<!-- grid:14-guided-start-explanation-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+ setup · nothing has been written
+  ┏━ the explanation of a change · asked once ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+  ┃                                                                                              ┃
+  ┃  An explanation of each change before you read it: when does volee ask for one?              ┃
+  ┃                                                                                              ┃
+  ┃  ▸ only on a key                                                                             ┃
+  ┃      Nothing is written until you ask, with a in the review window.                          ┃
+  ┃      It spends nothing by itself.                                                            ┃
+  ┃                                                                                              ┃
+  ┃    ahead of time, when several parts are touched                                             ┃
+  ┃      Written when a work finishes and touches several parts; on a key otherwise.             ┃
+  ┃      About the price of one AI review for each such work.                                    ┃
+  ┃                                                                                              ┃
+  ┃    always ahead of time                                                                      ┃
+  ┃      Written when every work finishes.                                                       ┃
+  ┃      About the price of one AI review for each work.                                         ┃
+  ┃                                                                                              ┃
+  ┃  It is written by the read-only session of the AI review, in your language, and it is an     ┃
+  ┃  opinion: it gates nothing. The parts touched are drawn by volee itself, from git, at no     ┃
+  ┃  cost, whatever you choose.                                                                  ┃
+  ┃  You change it in the settings (,), for everything, a project or a mission.                  ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃  ↑↓ choose   ↵ keep   ← back   esc skip: only on a key                                       ┃
+  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ SETUP    4 of 6 · the explanation of a change                                ↵ keep   esc skip
+```
+<!-- /grid:14-guided-start-explanation-small -->
+
+## 15. E. One key ends the review: three choices, the unread files said
+
+`d` (done) in the review window ends the review. One window, three choices: nothing to report (the work leaves To review, and volee keeps that the person approved that commit); nothing to report, and merge (the same, then the confirmation of today); send my remarks (the window "Send remarks" of 0.33.0, unchanged). The files not read are counted and named in yellow, and the sentence says that it holds nothing. Drafts are said too: with drafts the cursor starts on the third line, without any on the first. `1` to `3` choose, `↵` does it, `esc` goes back to reading.
+
+`15-end-three-choices-large.png` (200x60)
+
+<!-- grid:15-end-three-choices-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+╔═ Review ══ Refund from the order page · refunds-api · mission refunds · shop-api · mission/refunds → main · +363 −74 ═══════════════════════════════════════════════════════════════════ esc close ══╗
+║ ASKED    “Let a customer be refunded from the order page, with the reason kept.”   you, 2 h ago                                                                               i the whole request    ║
+║ DONE     refunds-api says: endpoint, policy and gateway written, migration 0042 added, the old refund path removed. Left open: gift cards.                                                           ║
+║ TO KNOW  volee checked: ✓ tested on this result  bun test · 212 passed · at 4f1c2ab   ·   12 files · +363 −74 · 5 commits · 3 parts   ·   start with the tests, then gateway.ts                      ║
+║ 3 of 12 files read ▰▰▰▱▱▱▱▱▱▱▱▱ · 2 folded  ·  2 remarks to send                                                                                          x the explanation   d end the review       ║
+║────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────║
+║ FILES  in reading order · T plain tree     │ M packages/payments/src/gateway.ts   +16 −4                                                                               file 10 of 12 · change 2 of 5 ║
+║                                            │                                                                                                                                                         ║
+║ TESTS · 2                                  │ @@ -38,6 +38,19 @@ export class PaymentGateway {                                                                                                        ║
+║  ▾ packages/api/tests/orders/              │  38  38     async capture(orderId: string, amount: Money): Promise<Capture> {                                                                           ║
+║    ✓ M order_page.test.ts           +12 −2 │  39  39       const order = await this.orders.find(orderId);                                                                                            ║
+║  ▾ packages/api/tests/refunds/             │  40     −     return this.client.capture(order.paymentId, amount);                                                                                      ║
+║    ✓ A create_refund.test.ts           +84 │      40 +     const capture = await this.client.capture(order.paymentId, amount);                                                                       ║
+║                                            │      41 +     await this.ledger.record("capture", order.id, amount);                                                                                    ║
+║ INTERFACES AND DATA · 2                    │      42 +     return capture;                                                                                                                           ║
+║  ▾ packages/api/                          ╔═ End the review of refunds-api ══════════════════════════════════════════════════════════════════════════════╗                                           ║
+║    ○ M openapi.yaml                    +46║                                                                                                              ║                                           ║
+║  ▾ packages/db/migrations/                ║  You read 3 of 12 files. 9 are not read, and that holds nothing:                                             ║                                           ║
+║    ✓ A 0042_refunds.sql                +31║  openapi.yaml, legacy_refund.ts, order.ts, policy.ts, service.ts, routes.ts, gateway.ts, stripe_client.ts,   ║                                           ║
+║                                           ║  package.json                                                                                                ║                                           ║
+║ CODE · 7                                  ║  2 remarks are drafts.                                                                                       ║                                           ║
+║  ▾ packages/api/src/orders/               ║                                                                                                              ║                                           ║
+║    ○ D legacy_refund.ts                −57║    1 Nothing to report                                                                                       ║                                           ║
+║    ○ M order.ts                     +18 −6║      The work leaves To review. volee keeps that you approved 4f1c2ab, and brings the work back if the       ║                                           ║
+║  ▾ packages/api/src/refunds/              ║      branch moves. Your 2 drafts are kept, not sent.                                                         ║                                           ║
+║    ○ A policy.ts                       +41║                                                                                                              ║                                           ║
+║    ○ A service.ts                      +96║    2 Nothing to report, and merge                                                                            ║                                           ║
+║  ▾ packages/api/src/                      ║      The same, then the merge of mission/refunds into main is asked once more, as m asks today.              ║                                           ║
+║    ○ M routes.ts                    +14 −1║                                                                                                              ║                                           ║
+║  ▾ packages/payments/src/                 ║  ▸ 3 Send my 2 remarks                                                                                       ║                                           ║
+║▌   ○ M gateway.ts                 ✎ +16 −4║      As one fix request, which you read word for word first. The work stays in To review until               ║                                           ║
+║    ○ R client.ts → stripe_client.ts  +3 −3║      refunds-api answers.                                                                                    ║                                           ║
+║                                           ║                                                                                                              ║                                           ║
+║ CONFIGURATION · 1                         ║                                                                                                              ║                                           ║
+║  ▾ packages/payments/                     ║                                                                                                              ║                                           ║
+║    ○ M package.json                  +2 −1╚═ ↵ does what is chosen   1-3 choose   esc not yet ═══════════════════════════════════════════════════════════╝                                           ║
+║                                            │      88 +         if (!isTransient(error) || attempt === this.retries - 1) throw error;                                                                 ║
+║ FOLDED · 2 · lock, generated               │      89 +         await sleep(backoff(attempt));                                                                                                        ║
+║    ▸ M bun.lock                    +38 −12 │  77  90         }                                                                                                                                       ║
+║    ▸ M packages/api/src/generate… +212 −40 │  78  91       }                                                                                                                                         ║
+║                                            │  79     −     throw new Error("unreachable");                                                                                                           ║
+║                                            │  80  92     }                                                                                                                                           ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW    ↵ does what is chosen   1-3 choose   esc not yet
+```
+<!-- /grid:15-end-three-choices-large -->
+
+`15-end-three-choices-small.png` (100x30)
+
+<!-- grid:15-end-three-choices-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+╔═ Review ══ Refund from the order page · refunds-api · +363 −74 ═════════════════════ esc close ══╗
+║ ✓ tested on this result · 12 files · refunds-api says: endpoint, policy, gateway…     i the work ║
+║ 3 of 12 read ▰▰▰▱▱▱▱▱▱▱▱▱ · 2 folded  ·  ✎ 2                   x explain  d end  t tree          ║
+║ ‹ routes.ts   M gateway.ts +16 −4   stripe_client.ts ›                      file 10/12 · chg 2/5 ║
+║ ╔═ End the review of refunds-api ══════════════════════════════════════════════════════════════╗ ║
+║ ║                                                                                              ║ ║
+║✎║  You read 3 of 12 files. 9 are not read, and that holds nothing:                             ║{║
+║ ║  openapi.yaml, legacy_refund.ts, order.ts, policy.ts, service.ts, routes.ts, gateway.ts,     ║ ║
+║ ║  stripe_client.ts, package.json                                                              ║ ║
+║ ║  2 remarks are drafts.                                                                       ║ ║
+║ ║                                                                                              ║ ║
+║ ║    1 Nothing to report                                                                       ║ ║
+║▌║      The work leaves To review. volee keeps that you approved 4f1c2ab, and brings the        ║ ║
+║ ║      work back if the branch moves. Your 2 drafts are kept, not sent.                        ║ ║
+║ ║    2 Nothing to report, and merge                                                            ║ ║
+║ ║      The same, then the merge of mission/refunds into main is asked once more, as m asks     ║ ║
+║ ║      today.                                                                                  ║ ║
+║ ║  ▸ 3 Send my 2 remarks                                                                       ║ ║
+║ ║      As one fix request, which you read word for word first. The work stays in To review     ║ ║
+║ ║      until refunds-api answers.                                                              ║ ║
+║ ║                                                                                              ║ ║
+║ ║                                                                                              ║ ║
+║ ╚═ ↵ does what is chosen   1-3 choose   esc not yet ═══════════════════════════════════════════╝ ║
+║  75  87         } catch (error) {                                                                ║
+║  76     −         if (!isTransient(error)) throw error;                                          ║
+║      88 +         if (!isTransient(error) || attempt === this.retries - 1) throw error;          ║
+║      89 +         await sleep(backoff(attempt));                                                 ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW    ↵ does what is chosen   1-3 choose   esc not yet
+```
+<!-- /grid:15-end-three-choices-small -->
+
+## 16. E. Every file is read: volee offers to end
+
+When the last file is marked read, one green line over the header offers to end, with the key. It is a line, not a window: nothing opens by itself under the person's hands.
+
+`16-end-offered-all-read-large.png` (200x60)
+
+<!-- grid:16-end-offered-all-read-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+╔═ Review ══ Refund from the order page · refunds-api · mission refunds · shop-api · mission/refunds → main · +363 −74 ═══════════════════════════════════════════════════════════════════ esc close ══╗
+║ ✓ Every file is read. d ends the review: nothing to report, nothing to report and merge, or your remarks.                                                                                            ║
+║ ASKED    “Let a customer be refunded from the order page, with the reason kept.”   you, 2 h ago                                                                               i the whole request    ║
+║ DONE     refunds-api says: endpoint, policy and gateway written, migration 0042 added, the old refund path removed. Left open: gift cards.                                                           ║
+║ TO KNOW  volee checked: ✓ tested on this result  bun test · 212 passed · at 4f1c2ab   ·   12 files · +363 −74 · 5 commits · 3 parts   ·   start with the tests, then gateway.ts                      ║
+║ 12 of 12 files read ▰▰▰▰▰▰▰▰▰▰▰▰ · 2 folded                                                                                                               x the explanation   d end the review       ║
+║────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────║
+║ FILES  in reading order · T plain tree     │ M packages/payments/src/gateway.ts   +16 −4                                                                               file 10 of 12 · change 2 of 5 ║
+║                                            │                                                                                                                                                         ║
+║ TESTS · 2                                  │ @@ -38,6 +38,19 @@ export class PaymentGateway {                                                                                                        ║
+║  ▾ packages/api/tests/orders/              │  38  38     async capture(orderId: string, amount: Money): Promise<Capture> {                                                                           ║
+║    ✓ M order_page.test.ts           +12 −2 │  39  39       const order = await this.orders.find(orderId);                                                                                            ║
+║  ▾ packages/api/tests/refunds/             │  40     −     return this.client.capture(order.paymentId, amount);                                                                                      ║
+║    ✓ A create_refund.test.ts           +84 │      40 +     const capture = await this.client.capture(order.paymentId, amount);                                                                       ║
+║                                            │      41 +     await this.ledger.record("capture", order.id, amount);                                                                                    ║
+║ INTERFACES AND DATA · 2                    │      42 +     return capture;                                                                                                                           ║
+║  ▾ packages/api/                           │  41  43     }                                                                                                                                           ║
+║    ✓ M openapi.yaml                    +46 │  42  44                                                                                                                                                 ║
+║  ▾ packages/db/migrations/                 │      45 +   async refund(orderId: string, amount: Money, reason: RefundReason): Promise<Refund> {                                                       ║
+║    ✓ A 0042_refunds.sql                +31 │      46 +     const order = await this.orders.find(orderId);                                                                                            ║
+║                                            │      47 +     if (amount.cents > order.captured.cents) {                                                                                                ║
+║ CODE · 7                                   │      48 +       throw new RefundTooLarge(order.id, amount);                                                                                             ║
+║  ▾ packages/api/src/orders/                │      49 +     }                                                                                                                                         ║
+║    ✓ D legacy_refund.ts                −57 │      50 +     const refund = await this.client.refund(order.paymentId, amount);                                                                         ║
+║    ✓ M order.ts                     +18 −6 │▌     51 +     await this.ledger.record("refund", order.id, amount);                                                                                     ║
+║  ▾ packages/api/src/refunds/               │      52 +     return refund;                                                                                                                            ║
+║    ✓ A policy.ts                       +41 │      53 +   }                                                                                                                                           ║
+║    ✓ A service.ts                      +96 │      54 +                                                                                                                                               ║
+║  ▾ packages/api/src/                       │  43  55     async void(orderId: string): Promise<void> {                                                                                                ║
+║    ✓ M routes.ts                    +14 −1 │ @@ -71,9 +83,10 @@ export class PaymentGateway {                                                                                                        ║
+║  ▾ packages/payments/src/                  │  71  83     private async retry<T>(call: () => Promise<T>): Promise<T> {                                                                                ║
+║▌   ✓ M gateway.ts                   +16 −4 │  72     −     for (let attempt = 0; attempt < 3; attempt++) {                                                                                           ║
+║    ✓ R client.ts → stripe_client.ts  +3 −3 │      84 +     for (let attempt = 0; attempt < this.retries; attempt++) {                                                                                ║
+║                                            │  73  85         try {                                                                                                                                   ║
+║ CONFIGURATION · 1                          │  74  86           return await call();                                                                                                                  ║
+║  ▾ packages/payments/                      │  75  87         } catch (error) {                                                                                                                       ║
+║    ✓ M package.json                  +2 −1 │  76     −         if (!isTransient(error)) throw error;                                                                                                 ║
+║                                            │      88 +         if (!isTransient(error) || attempt === this.retries - 1) throw error;                                                                 ║
+║ FOLDED · 2 · lock, generated               │      89 +         await sleep(backoff(attempt));                                                                                                        ║
+║    ▸ M bun.lock                    +38 −12 │  77  90         }                                                                                                                                       ║
+║    ▸ M packages/api/src/generate… +212 −40 │  78  91       }                                                                                                                                         ║
+║                                            │  79     −     throw new Error("unreachable");                                                                                                           ║
+║                                            │  80  92     }                                                                                                                                           ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW    tab next file   ] [ next, previous change   space read   c remark   t tree   u side by side   x explain   d end the review   ? keys   esc close
+```
+<!-- /grid:16-end-offered-all-read-large -->
+
+`16-end-offered-all-read-small.png` (100x30)
+
+<!-- grid:16-end-offered-all-read-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+╔═ Review ══ Refund from the order page · refunds-api · +363 −74 ═════════════════════ esc close ══╗
+║ ✓ Every file is read. d ends the review: nothing to report, merge, or remarks.                   ║
+║ ✓ tested on this result · 12 files · refunds-api says: endpoint, policy, gateway…     i the work ║
+║ 12 of 12 read ▰▰▰▰▰▰▰▰▰▰▰▰ · 2 folded                          x explain  d end  t tree          ║
+║ ‹ routes.ts   M gateway.ts +16 −4   stripe_client.ts ›                      file 10/12 · chg 2/5 ║
+║  41  43     }                                                                                    ║
+║  42  44                                                                                          ║
+║      45 +   async refund(orderId: string, amount: Money, reason: RefundReason): Promise<Refund> {║
+║      46 +     const order = await this.orders.find(orderId);                                     ║
+║      47 +     if (amount.cents > order.captured.cents) {                                         ║
+║      48 +       throw new RefundTooLarge(order.id, amount);                                      ║
+║      49 +     }                                                                                  ║
+║      50 +     const refund = await this.client.refund(order.paymentId, amount);                  ║
+║▌     51 +     await this.ledger.record("refund", order.id, amount);                              ║
+║      52 +     return refund;                                                                     ║
+║      53 +   }                                                                                    ║
+║      54 +                                                                                        ║
+║  43  55     async void(orderId: string): Promise<void> {                                         ║
+║ @@ -71,9 +83,10 @@ export class PaymentGateway {                                                 ║
+║  71  83     private async retry<T>(call: () => Promise<T>): Promise<T> {                         ║
+║  72     −     for (let attempt = 0; attempt < 3; attempt++) {                                    ║
+║      84 +     for (let attempt = 0; attempt < this.retries; attempt++) {                         ║
+║  73  85         try {                                                                            ║
+║  74  86           return await call();                                                           ║
+║  75  87         } catch (error) {                                                                ║
+║  76     −         if (!isTransient(error)) throw error;                                          ║
+║      88 +         if (!isTransient(error) || attempt === this.retries - 1) throw error;          ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW    tab file   ] [ change   space read   c remark   t tree   x explain   d end   ? keys
+```
+<!-- /grid:16-end-offered-all-read-small -->
+
+## 17. E. Nothing to report and merge: the confirmation of today
+
+The second choice leads to the confirmation `m` shows today, word for word (`Mode::Merge` in `crates/volee-tui/src/act/draw.rs`): how it merges, the tip, the risk, the proof of the check, "No branch is deleted", `y` merges, `esc` cancels. Nothing is added to it, and it is the same daemon call.
+
+`17-end-merge-confirmation-large.png` (200x60)
+
+<!-- grid:17-end-merge-confirmation-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+╔═ Review ══ Refund from the order page · refunds-api · mission refunds · shop-api · mission/refunds → main · +363 −74 ═══════════════════════════════════════════════════════════════════ esc close ══╗
+║ ASKED    “Let a customer be refunded from the order page, with the reason kept.”   you, 2 h ago                                                                               i the whole request    ║
+║ DONE     refunds-api says: endpoint, policy and gateway written, migration 0042 added, the old refund path removed. Left open: gift cards.                                                           ║
+║ TO KNOW  volee checked: ✓ tested on this result  bun test · 212 passed · at 4f1c2ab   ·   12 files · +363 −74 · 5 commits · 3 parts   ·   start with the tests, then gateway.ts                      ║
+║ 12 of 12 files read ▰▰▰▰▰▰▰▰▰▰▰▰ · 2 folded                                                                                                               x the explanation   d end the review       ║
+║────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────║
+║ FILES  in reading order · T plain tree     │ M packages/payments/src/gateway.ts   +16 −4                                                                               file 10 of 12 · change 2 of 5 ║
+║                                            │                                                                                                                                                         ║
+║ TESTS · 2                                  │ @@ -38,6 +38,19 @@ export class PaymentGateway {                                                                                                        ║
+║  ▾ packages/api/tests/orders/              │  38  38     async capture(orderId: string, amount: Money): Promise<Capture> {                                                                           ║
+║    ✓ M order_page.test.ts           +12 −2 │  39  39       const order = await this.orders.find(orderId);                                                                                            ║
+║  ▾ packages/api/tests/refunds/             │  40     −     return this.client.capture(order.paymentId, amount);                                                                                      ║
+║    ✓ A create_refund.test.ts           +84 │      40 +     const capture = await this.client.capture(order.paymentId, amount);                                                                       ║
+║                                            │      41 +     await this.ledger.record("capture", order.id, amount);                                                                                    ║
+║ INTERFACES AND DATA · 2                    │      42 +     return capture;                                                                                                                           ║
+║  ▾ packages/api/                           │  41  43     }                                                                                                                                           ║
+║    ✓ M openapi.yaml                    +46 │  42  44                                                                                                                                                 ║
+║  ▾ packages/db/migrations/                 │      45 +   async refund(orderId: string, amount: Money, reason: RefundReason): Promise<Refund> {                                                       ║
+║    ✓ A 0042_refunds.sql                +31 │      46 +     const order = await this.orders.find(orderId);                                                                                            ║
+║                                            │      47 +     if (amount.cents > order.captured.cents) {                                                                                                ║
+║ CODE · 7                                   │      48 +       throw new RefundTooLarge(order.id, amount);                                                                                             ║
+║  ▾ packages/api/src/orders/                │      49 +     }                                                                                                                                         ║
+║    ✓ D legacy_refund.ts                −57 │      50 +     const refund = await this.client.refund(order.paymentId, amount);                                                                         ║
+║    ✓ M order.ts                     +18 −6 │▌     51 +     ╔═ merge mission/refunds into main? (refunds-api) ═══════════════════════════╗                                                            ║
+║  ▾ packages/api/src/refunds/               │      52 +     ║                                                                            ║                                                            ║
+║    ✓ A policy.ts                       +41 │      53 +   } ║  a merge commit on this machine · tip 4f1c2ab · risk medium                ║                                                            ║
+║    ✓ A service.ts                      +96 │      54 +     ║  tested on this result: bun test, 212 passed, at 4f1c2ab                   ║                                                            ║
+║  ▾ packages/api/src/                       │  43  55     as║                                                                            ║                                                            ║
+║    ✓ M routes.ts                    +14 −1 │ @@ -71,9 +83,1║  No branch is deleted. The journal records the result.                     ║                                                            ║
+║  ▾ packages/payments/src/                  │  71  83     pr║                                                                            ║                                                            ║
+║▌   ✓ M gateway.ts                   +16 −4 │  72     −     ║                                                                            ║                                                            ║
+║    ✓ R client.ts → stripe_client.ts  +3 −3 │      84 +     ╚═ y merge   esc cancel ═════════════════════════════════════════════════════╝                                                            ║
+║                                            │  73  85         try {                                                                                                                                   ║
+║ CONFIGURATION · 1                          │  74  86           return await call();                                                                                                                  ║
+║  ▾ packages/payments/                      │  75  87         } catch (error) {                                                                                                                       ║
+║    ✓ M package.json                  +2 −1 │  76     −         if (!isTransient(error)) throw error;                                                                                                 ║
+║                                            │      88 +         if (!isTransient(error) || attempt === this.retries - 1) throw error;                                                                 ║
+║ FOLDED · 2 · lock, generated               │      89 +         await sleep(backoff(attempt));                                                                                                        ║
+║    ▸ M bun.lock                    +38 −12 │  77  90         }                                                                                                                                       ║
+║    ▸ M packages/api/src/generate… +212 −40 │  78  91       }                                                                                                                                         ║
+║                                            │  79     −     throw new Error("unreachable");                                                                                                           ║
+║                                            │  80  92     }                                                                                                                                           ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ CONFIRM    y yes   esc no
+```
+<!-- /grid:17-end-merge-confirmation-large -->
+
+`17-end-merge-confirmation-small.png` (100x30)
+
+<!-- grid:17-end-merge-confirmation-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+╔═ Review ══ Refund from the order page · refunds-api · +363 −74 ═════════════════════ esc close ══╗
+║ ✓ tested on this result · 12 files · refunds-api says: endpoint, policy, gateway…     i the work ║
+║ 12 of 12 read ▰▰▰▰▰▰▰▰▰▰▰▰ · 2 folded                          x explain  d end  t tree          ║
+║ ‹ routes.ts   M gateway.ts +16 −4   stripe_client.ts ›                      file 10/12 · chg 2/5 ║
+║  41  43     }                                                                                    ║
+║  42  44                                                                                          ║
+║      45 +   async refund(orderId: string, amount: Money, reason: RefundReason): Promise<Refund> {║
+║      46 +     const order = await this.orders.find(orderId);                                     ║
+║      47 +     if (amount.cents > order.captured.cents) {                                         ║
+║      48 +╔═ merge mission/refunds into main? (refunds-api) ═══════════════════════════╗          ║
+║      49 +║                                                                            ║          ║
+║      50 +║  a merge commit on this machine · tip 4f1c2ab · risk medium                ║          ║
+║▌     51 +║  tested on this result: bun test, 212 passed, at 4f1c2ab                   ║          ║
+║      52 +║                                                                            ║          ║
+║      53 +║  No branch is deleted. The journal records the result.                     ║          ║
+║      54 +║                                                                            ║          ║
+║  43  55  ║                                                                            ║          ║
+║ @@ -71,9 ╚═ y merge   esc cancel ═════════════════════════════════════════════════════╝          ║
+║  71  83     private async retry<T>(call: () => Promise<T>): Promise<T> {                         ║
+║  72     −     for (let attempt = 0; attempt < 3; attempt++) {                                    ║
+║      84 +     for (let attempt = 0; attempt < this.retries; attempt++) {                         ║
+║  73  85         try {                                                                            ║
+║  74  86           return await call();                                                           ║
+║  75  87         } catch (error) {                                                                ║
+║  76     −         if (!isTransient(error)) throw error;                                          ║
+║      88 +         if (!isTransient(error) || attempt === this.retries - 1) throw error;          ║
+║      89 +         await sleep(backoff(attempt));                                                 ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ CONFIRM    y yes   esc no
+```
+<!-- /grid:17-end-merge-confirmation-small -->
+
+## 18. E. A work already approved
+
+The review window of a work already approved (opened with `d` from the tree, since the work is no longer in To review): one green line says at which commit, by whom, when, and that the branch did not move. `d` there offers to merge it or to take the approval back.
+
+`18-review-approved-large.png` (200x60)
+
+<!-- grid:18-review-approved-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+╔═ Review ══ Refund from the order page · refunds-api · mission refunds · shop-api · mission/refunds → main · +363 −74 ═══════════════════════════════════════════════════════════════════ esc close ══╗
+║ ✓ approved at 4f1c2ab by you, 12 min ago · not merged · the branch did not move since   d merge it, or take the approval back                                                                        ║
+║ ASKED    “Let a customer be refunded from the order page, with the reason kept.”   you, 2 h ago                                                                               i the whole request    ║
+║ DONE     refunds-api says: endpoint, policy and gateway written, migration 0042 added, the old refund path removed. Left open: gift cards.                                                           ║
+║ TO KNOW  volee checked: ✓ tested on this result  bun test · 212 passed · at 4f1c2ab   ·   12 files · +363 −74 · 5 commits · 3 parts   ·   start with the tests, then gateway.ts                      ║
+║ 12 of 12 files read ▰▰▰▰▰▰▰▰▰▰▰▰ · 2 folded                                                                                                               x the explanation   d end the review       ║
+║────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────║
+║ FILES  in reading order · T plain tree     │ M packages/payments/src/gateway.ts   +16 −4                                                                               file 10 of 12 · change 2 of 5 ║
+║                                            │                                                                                                                                                         ║
+║ TESTS · 2                                  │ @@ -38,6 +38,19 @@ export class PaymentGateway {                                                                                                        ║
+║  ▾ packages/api/tests/orders/              │  38  38     async capture(orderId: string, amount: Money): Promise<Capture> {                                                                           ║
+║    ✓ M order_page.test.ts           +12 −2 │  39  39       const order = await this.orders.find(orderId);                                                                                            ║
+║  ▾ packages/api/tests/refunds/             │  40     −     return this.client.capture(order.paymentId, amount);                                                                                      ║
+║    ✓ A create_refund.test.ts           +84 │      40 +     const capture = await this.client.capture(order.paymentId, amount);                                                                       ║
+║                                            │      41 +     await this.ledger.record("capture", order.id, amount);                                                                                    ║
+║ INTERFACES AND DATA · 2                    │      42 +     return capture;                                                                                                                           ║
+║  ▾ packages/api/                           │  41  43     }                                                                                                                                           ║
+║    ✓ M openapi.yaml                    +46 │  42  44                                                                                                                                                 ║
+║  ▾ packages/db/migrations/                 │      45 +   async refund(orderId: string, amount: Money, reason: RefundReason): Promise<Refund> {                                                       ║
+║    ✓ A 0042_refunds.sql                +31 │      46 +     const order = await this.orders.find(orderId);                                                                                            ║
+║                                            │      47 +     if (amount.cents > order.captured.cents) {                                                                                                ║
+║ CODE · 7                                   │      48 +       throw new RefundTooLarge(order.id, amount);                                                                                             ║
+║  ▾ packages/api/src/orders/                │      49 +     }                                                                                                                                         ║
+║    ✓ D legacy_refund.ts                −57 │      50 +     const refund = await this.client.refund(order.paymentId, amount);                                                                         ║
+║    ✓ M order.ts                     +18 −6 │▌     51 +     await this.ledger.record("refund", order.id, amount);                                                                                     ║
+║  ▾ packages/api/src/refunds/               │      52 +     return refund;                                                                                                                            ║
+║    ✓ A policy.ts                       +41 │      53 +   }                                                                                                                                           ║
+║    ✓ A service.ts                      +96 │      54 +                                                                                                                                               ║
+║  ▾ packages/api/src/                       │  43  55     async void(orderId: string): Promise<void> {                                                                                                ║
+║    ✓ M routes.ts                    +14 −1 │ @@ -71,9 +83,10 @@ export class PaymentGateway {                                                                                                        ║
+║  ▾ packages/payments/src/                  │  71  83     private async retry<T>(call: () => Promise<T>): Promise<T> {                                                                                ║
+║▌   ✓ M gateway.ts                   +16 −4 │  72     −     for (let attempt = 0; attempt < 3; attempt++) {                                                                                           ║
+║    ✓ R client.ts → stripe_client.ts  +3 −3 │      84 +     for (let attempt = 0; attempt < this.retries; attempt++) {                                                                                ║
+║                                            │  73  85         try {                                                                                                                                   ║
+║ CONFIGURATION · 1                          │  74  86           return await call();                                                                                                                  ║
+║  ▾ packages/payments/                      │  75  87         } catch (error) {                                                                                                                       ║
+║    ✓ M package.json                  +2 −1 │  76     −         if (!isTransient(error)) throw error;                                                                                                 ║
+║                                            │      88 +         if (!isTransient(error) || attempt === this.retries - 1) throw error;                                                                 ║
+║ FOLDED · 2 · lock, generated               │      89 +         await sleep(backoff(attempt));                                                                                                        ║
+║    ▸ M bun.lock                    +38 −12 │  77  90         }                                                                                                                                       ║
+║    ▸ M packages/api/src/generate… +212 −40 │  78  91       }                                                                                                                                         ║
+║                                            │  79     −     throw new Error("unreachable");                                                                                                           ║
+║                                            │  80  92     }                                                                                                                                           ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW    tab next file   ] [ next, previous change   space read   c remark   t tree   u side by side   x explain   d end the review   ? keys   esc close
+```
+<!-- /grid:18-review-approved-large -->
+
+`18-review-approved-small.png` (100x30)
+
+<!-- grid:18-review-approved-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+╔═ Review ══ Refund from the order page · refunds-api · +363 −74 ═════════════════════ esc close ══╗
+║ ✓ approved at 4f1c2ab by you, 12 min ago · not merged   d merge it, or take the approval back    ║
+║ ✓ tested on this result · 12 files · refunds-api says: endpoint, policy, gateway…     i the work ║
+║ 12 of 12 read ▰▰▰▰▰▰▰▰▰▰▰▰ · 2 folded                          x explain  d end  t tree          ║
+║ ‹ routes.ts   M gateway.ts +16 −4   stripe_client.ts ›                      file 10/12 · chg 2/5 ║
+║  41  43     }                                                                                    ║
+║  42  44                                                                                          ║
+║      45 +   async refund(orderId: string, amount: Money, reason: RefundReason): Promise<Refund> {║
+║      46 +     const order = await this.orders.find(orderId);                                     ║
+║      47 +     if (amount.cents > order.captured.cents) {                                         ║
+║      48 +       throw new RefundTooLarge(order.id, amount);                                      ║
+║      49 +     }                                                                                  ║
+║      50 +     const refund = await this.client.refund(order.paymentId, amount);                  ║
+║▌     51 +     await this.ledger.record("refund", order.id, amount);                              ║
+║      52 +     return refund;                                                                     ║
+║      53 +   }                                                                                    ║
+║      54 +                                                                                        ║
+║  43  55     async void(orderId: string): Promise<void> {                                         ║
+║ @@ -71,9 +83,10 @@ export class PaymentGateway {                                                 ║
+║  71  83     private async retry<T>(call: () => Promise<T>): Promise<T> {                         ║
+║  72     −     for (let attempt = 0; attempt < 3; attempt++) {                                    ║
+║      84 +     for (let attempt = 0; attempt < this.retries; attempt++) {                         ║
+║  73  85         try {                                                                            ║
+║  74  86           return await call();                                                           ║
+║  75  87         } catch (error) {                                                                ║
+║  76     −         if (!isTransient(error)) throw error;                                          ║
+║      88 +         if (!isTransient(error) || attempt === this.retries - 1) throw error;          ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW    tab file   ] [ change   space read   c remark   t tree   x explain   d end   ? keys
+```
+<!-- /grid:18-review-approved-small -->
+
+## 19. E. Back because the branch moved after the approval, in the review window
+
+A work that came back because the branch moved after the approval. Two lines say it: the commit that was approved, where the branch is now, how much changed; and that the window shows what changed since (`w` gives the whole change, the key ADR 0086 keeps for it). The files that changed carry `≠` in the tree, the others stay read, and the proof of the check says "changed since the test". The approval is not carried over to the new commit.
+
+`19-review-back-after-approval-large.png` (200x60)
+
+<!-- grid:19-review-back-after-approval-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+╔═ Review ══ Refund from the order page · refunds-api · mission refunds · shop-api · mission/refunds → main · +363 −74 ═══════════════════════════════════════════════════════════════════ esc close ══╗
+║ ↺ back: the branch moved after your approval you approved 4f1c2ab 3 h ago, it is at 8c3d9e1 · 1 commit · 2 files · +9 −3                                                                             ║
+║ shown: what changed since your approval · w the whole change · the approval of 4f1c2ab stays in the Journal and covers nothing newer                                                                 ║
+║ ASKED    “Let a customer be refunded from the order page, with the reason kept.”   you, 2 h ago                                                                               i the whole request    ║
+║ DONE     refunds-api says: endpoint, policy and gateway written, migration 0042 added, the old refund path removed. Left open: gift cards.                                                           ║
+║ TO KNOW  volee checked: ≠ changed since the test  bun test passed at 4f1c2ab · 2 files changed after it   ·   12 files · +363 −74 · 5 commits · 3 parts   ·   start with the tests, then gateway.ts  ║
+║ 10 of 12 files read ▰▰▰▰▰▰▰▰▰▰▱▱ · 2 folded                                                                                                               x the explanation   d end the review       ║
+║────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────║
+║ FILES  in reading order · T plain tree     │ M packages/payments/src/gateway.ts   +16 −4                                                                               file 10 of 12 · change 1 of 1 ║
+║                                            │                                                                                                                                                         ║
+║ TESTS · 2                                  │ @@ -45,9 +45,10 @@ export class PaymentGateway {   (since 4f1c2ab)                                                                                      ║
+║  ▾ packages/api/tests/orders/              │  45  45     async refund(orderId: string, amount: Money, reason: RefundReason): Promise<Refund> {                                                       ║
+║    ✓ M order_page.test.ts           +12 −2 │  46  46       const order = await this.orders.find(orderId);                                                                                            ║
+║  ▾ packages/api/tests/refunds/             │  47     −     if (amount.cents > order.captured.cents) {                                                                                                ║
+║    ≠ A create_refund.test.ts           +84 │      47 +     const left = order.captured.cents - order.refunded.cents;                                                                                 ║
+║                                            │▌     48 +     if (amount.cents > left) {                                                                                                                ║
+║ INTERFACES AND DATA · 2                    │  48  49         throw new RefundTooLarge(order.id, amount);                                                                                             ║
+║  ▾ packages/api/                           │  49  50       }                                                                                                                                         ║
+║    ✓ M openapi.yaml                    +46 │  50  51       const refund = await this.client.refund(order.paymentId, amount);                                                                         ║
+║  ▾ packages/db/migrations/                 │  51  52       await this.ledger.record("refund", order.id, amount);                                                                                     ║
+║    ✓ A 0042_refunds.sql                +31 │  52  53       return refund;                                                                                                                            ║
+║                                            │  53  54     }                                                                                                                                           ║
+║ CODE · 7                                   │                                                                                                                                                         ║
+║  ▾ packages/api/src/orders/                │                                                                                                                                                         ║
+║    ✓ D legacy_refund.ts                −57 │                                                                                                                                                         ║
+║    ✓ M order.ts                     +18 −6 │                                                                                                                                                         ║
+║  ▾ packages/api/src/refunds/               │                                                                                                                                                         ║
+║    ✓ A policy.ts                       +41 │                                                                                                                                                         ║
+║    ✓ A service.ts                      +96 │                                                                                                                                                         ║
+║  ▾ packages/api/src/                       │                                                                                                                                                         ║
+║    ✓ M routes.ts                    +14 −1 │                                                                                                                                                         ║
+║  ▾ packages/payments/src/                  │                                                                                                                                                         ║
+║▌   ≠ M gateway.ts                   +16 −4 │                                                                                                                                                         ║
+║    ✓ R client.ts → stripe_client.ts  +3 −3 │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║ CONFIGURATION · 1                          │                                                                                                                                                         ║
+║  ▾ packages/payments/                      │                                                                                                                                                         ║
+║    ✓ M package.json                  +2 −1 │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║ FOLDED · 2 · lock, generated               │                                                                                                                                                         ║
+║    ▸ M bun.lock                    +38 −12 │                                                                                                                                                         ║
+║    ▸ M packages/api/src/generate… +212 −40 │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW    tab next file   ] [ next, previous change   space read   c remark   t tree   u side by side   x explain   d end the review   ? keys   esc close
+```
+<!-- /grid:19-review-back-after-approval-large -->
+
+`19-review-back-after-approval-small.png` (100x30)
+
+<!-- grid:19-review-back-after-approval-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+╔═ Review ══ Refund from the order page · refunds-api · +363 −74 ═════════════════════ esc close ══╗
+║ ↺ back: the branch moved after your approval 4f1c2ab → 8c3d9e1 · 2 files                         ║
+║ shown: what changed since your approval · w the whole change                                     ║
+║ ≠ changed since the test · 12 files · refunds-api says: endpoint, policy, gateway…    i the work ║
+║ 10 of 12 read ▰▰▰▰▰▰▰▰▰▰▱▱ · 2 folded                          x explain  d end  t tree          ║
+║ ‹ routes.ts   M gateway.ts +16 −4   stripe_client.ts ›                      file 10/12 · chg 1/1 ║
+║ @@ -45,9 +45,10 @@ export class PaymentGateway {   (since 4f1c2ab)                               ║
+║  45  45     async refund(orderId: string, amount: Money, reason: RefundReason): Promise<Refund> {║
+║  46  46       const order = await this.orders.find(orderId);                                     ║
+║  47     −     if (amount.cents > order.captured.cents) {                                         ║
+║      47 +     const left = order.captured.cents - order.refunded.cents;                          ║
+║▌     48 +     if (amount.cents > left) {                                                         ║
+║  48  49         throw new RefundTooLarge(order.id, amount);                                      ║
+║  49  50       }                                                                                  ║
+║  50  51       const refund = await this.client.refund(order.paymentId, amount);                  ║
+║  51  52       await this.ledger.record("refund", order.id, amount);                              ║
+║  52  53       return refund;                                                                     ║
+║  53  54     }                                                                                    ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW    tab file   ] [ change   space read   c remark   t tree   x explain   d end   ? keys
+```
+<!-- /grid:19-review-back-after-approval-small -->
+
+## 20. E. Back because the branch moved after the approval, in To review
+
+The same work in To review: its line in the list and its page both say "back: the branch moved after your approval", and "your reading" gives the commit approved and the commit of now.
+
+`20-to-review-back-after-approval-large.png` (200x60)
+
+<!-- grid:20-to-review-back-after-approval-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+ ◇ behind this window: the tree, as it was
+
+
+
+
+
+              ╔═ To review ══ M Messages ═ J Journal ═ W Worktrees ═ H History ══════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗
+              ║   3 to review · finished work holds nobody up                                                                                                             M Messages 1   ║
+              ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║
+              ║  FINISHED · 3 · nobody waits for an answer                 │                                                                                                             ║
+              ║                                                            │  Round the cart total once   cart-totals · on its own · shop-web · ✓ has finished · 41 min                  ║
+              ║    ^>   Refund from the order page                  6 min  │  ↺ back: the branch moved after your approval                                                               ║
+              ║    RA   refunds-api · +363 −74 · ✓ tested on this result   │                                                                                                             ║
+              ║                                                            │  ASKED     you, yesterday · your words                                                                      ║
+              ║ ▌  <^   Round the cart total once                  41 min  │    “The total shown in the cart is sometimes one cent off what is paid. Fix it.”                            ║
+              ║ ▌  CT   cart-totals · +57 −12 · ≠ changed since the test   │    the first sentence of 3 lines · v the whole request                                                      ║
+              ║ ▌       ↺ back: the branch moved after your approval       │                                                                                                             ║
+              ║                                                            │  DONE      what cart-totals said in its last report · its word, not a proof                                 ║
+              ║    ^>   Prepare the shop project for agents           2 h  │    cartTotal rounds once, at the end; a test covers three lines at 0.335.                                   ║
+              ║    SS   setup-shop · +120 −0 · ○ never tested              │    After your approval it added: percent discounts rounded the same way.                                    ║
+              ║                                                            │    It says: “tests pass”. volee did not see them run on this result.                                        ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │  TO KNOW   what volee checked itself                                                                        ║
+              ║                                                            │    check         ≠ changed since the test   bun test passed at 4f1c2ab · 2 files changed after it           ║
+              ║                                                            │    size          +57 −12 · 3 files · 2 commits · 1 part · risk low                                          ║
+              ║                                                            │    your reading  approved at 4f1c2ab 3 h ago · now at 8c3d9e1: 1 commit, 2 files, +9 −3                     ║
+              ║                                                            │    start with    what changed since: totals.ts, totals.test.ts                                              ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │  One place to read: ↵ opens the review window, as d does. The review is ended there, with d.                ║
+              ║                                                            │                                                                                                             ║
+              ╚═ ↵ read the change ═ m merge ═ f ask for a fix ═ l later ═ x seen ═ i write ═ o its conversation ═ v the request ═ ↑↓ next work ═════════════════════════════════════════╝
+
+
+
+
+
+
+
+
+
+
+
+
+ TO REVIEW    esc back to the tree   M Messages 1   J Journal   W Worktrees   H History   ? keys
+```
+<!-- /grid:20-to-review-back-after-approval-large -->
+
+`20-to-review-back-after-approval-small.png` (100x30)
+
+<!-- grid:20-to-review-back-after-approval-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+╔═ To review ══ M Messages ═ J Journal ═ W Worktrees ═ H History ══════════════════════ esc close ═╗
+║   3 to review · finished work holds nobody up                                     M Messages 1   ║
+║  ──────────────────────────────────────────────────────────────────────────────────────────────  ║
+║   2 of 3   · Refund from the order    ✓ Round the cart total o   · Prepare the shop p   ↓ next   ║
+║                                                                                                  ║
+║   Round the cart total once   cart-totals · shop-web · ✓ has finished · 41 min                   ║
+║   ↺ back: the branch moved after your approval                                                   ║
+║                                                                                                  ║
+║   ASKED     you, yesterday · your words                                                          ║
+║     “The total shown in the cart is sometimes one cent off what is paid. Fix it.”                ║
+║     the first sentence of 3 lines · v the whole request                                          ║
+║                                                                                                  ║
+║   DONE      what cart-totals said in its last report · its word, not a proof                     ║
+║     cartTotal rounds once, at the end; a test covers three lines at 0.335.                       ║
+║     After your approval it added: percent discounts rounded the same way.                        ║
+║     It says: “tests pass”. volee did not see them run on this result.                            ║
+║                                                                                                  ║
+║   TO KNOW   what volee checked itself                                                            ║
+║     check         ≠ changed since the test                                                       ║
+║                   bun test passed at 4f1c2ab · 2 files changed after it                          ║
+║     size          +57 −12 · 3 files · 2 commits · 1 part · risk low                              ║
+║     your reading  approved at 4f1c2ab 3 h ago · now at 8c3d9e1: 1 commit, 2 files, +9 −3         ║
+║     start with    what changed since: totals.ts, totals.test.ts                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+╚═ ↵ read the change ═ m merge ═ f ask for a fix ═ l later ═ x seen ═ i write ═════════════════════╝
+ TO REVIEW    M Messages 1   J Journal   W Worktrees   ? keys
+```
+<!-- /grid:20-to-review-back-after-approval-small -->
+
+## 21. F. To review: asked, done, to know, and one line of keys
+
+To review says what each work is. The list is titled by the subject, with the agent's name, the size and the proof small under it. The page of a work has three parts: ASKED (the first sentence of the first request, in the person's own words); DONE (what the agent said in its last report, labelled "its word, not a proof"); TO KNOW (what volee checked itself: the check, the size, the reading, where to start). The five long choices of 0.33.0 are one line of keys in the bottom of the frame: `↵` read the change (it opens the review window, as `d` does: one place to read), `m` merge, `f` ask for a fix, `l` later, `x` seen, `i` write, `o` its conversation, `v` the request. At 100 columns it is one work at a time, as the narrow To review of today.
+
+`21-to-review-large.png` (200x60)
+
+<!-- grid:21-to-review-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+ ◇ behind this window: the tree, as it was
+
+
+
+
+
+              ╔═ To review ══ M Messages ═ J Journal ═ W Worktrees ═ H History ══════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗
+              ║   3 to review · finished work holds nobody up                                                                                                             M Messages 1   ║
+              ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║
+              ║  FINISHED · 3 · nobody waits for an answer                 │                                                                                                             ║
+              ║                                                            │  Refund from the order page   refunds-api · worker of refunds · shop-api · ✓ has finished · 6 min           ║
+              ║ ▌  ^>   Refund from the order page                  6 min  │                                                                                                             ║
+              ║ ▌  RA   refunds-api · +363 −74 · ✓ tested on this result   │  ASKED     you, 2 h ago · your words                                                                        ║
+              ║                                                            │    “Let a customer be refunded from the order page, with the reason kept.”                                  ║
+              ║    <^   Round the cart total once                  41 min  │    the first sentence of 14 lines · v the whole request                                                     ║
+              ║    CT   cart-totals · +57 −12 · ≠ changed since the test   │                                                                                                             ║
+              ║         ↺ back: the branch moved after your approval       │  DONE      what refunds-api said in its last report · its word, not a proof                                 ║
+              ║                                                            │    Endpoint POST /orders/:id/refunds, RefundPolicy, PaymentGateway.refund and the migration                 ║
+              ║    ^>   Prepare the shop project for agents           2 h  │    0042_refunds.sql are written. The old path legacy_refund.ts is removed.                                  ║
+              ║    SS   setup-shop · +120 −0 · ○ never tested              │    It says: “all tests pass”. Left open, in its words: partial refunds of a gift card.                      ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │  TO KNOW   what volee checked itself                                                                        ║
+              ║                                                            │    check         ✓ tested on this result   bun test · 212 passed · 6 min ago · at 4f1c2ab                   ║
+              ║                                                            │    size          +363 −74 · 12 files · 5 commits · 3 parts · risk medium: touches payments, a migration     ║
+              ║                                                            │    your reading  3 of 12 files read · 2 remarks are drafts                                                  ║
+              ║                                                            │    start with    the tests: create_refund.test.ts, then gateway.ts (reading order)                          ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │  One place to read: ↵ opens the review window, as d does. The review is ended there, with d.                ║
+              ║                                                            │                                                                                                             ║
+              ╚═ ↵ read the change ═ m merge ═ f ask for a fix ═ l later ═ x seen ═ i write ═ o its conversation ═ v the request ═ ↑↓ next work ═════════════════════════════════════════╝
+
+
+
+
+
+
+
+
+
+
+
+
+ TO REVIEW    esc back to the tree   M Messages 1   J Journal   W Worktrees   H History   ? keys
+```
+<!-- /grid:21-to-review-large -->
+
+`21-to-review-small.png` (100x30)
+
+<!-- grid:21-to-review-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+╔═ To review ══ M Messages ═ J Journal ═ W Worktrees ═ H History ══════════════════════ esc close ═╗
+║   3 to review · finished work holds nobody up                                     M Messages 1   ║
+║  ──────────────────────────────────────────────────────────────────────────────────────────────  ║
+║   1 of 3   ✓ Refund from the order    · Round the cart total o   · Prepare the shop p   ↓ next   ║
+║                                                                                                  ║
+║   Refund from the order page   refunds-api · shop-api · ✓ has finished · 6 min                   ║
+║                                                                                                  ║
+║   ASKED     you, 2 h ago · your words                                                            ║
+║     “Let a customer be refunded from the order page, with the reason kept.”                      ║
+║     the first sentence of 14 lines · v the whole request                                         ║
+║                                                                                                  ║
+║   DONE      what refunds-api said in its last report · its word, not a proof                     ║
+║     Endpoint POST /orders/:id/refunds, RefundPolicy, PaymentGateway.refund and the migration     ║
+║     0042_refunds.sql are written. The old path legacy_refund.ts is removed.                      ║
+║     It says: “all tests pass”. Left open, in its words: partial refunds of a gift card.          ║
+║                                                                                                  ║
+║   TO KNOW   what volee checked itself                                                            ║
+║     check         ✓ tested on this result                                                        ║
+║                   bun test · 212 passed · 6 min ago · at 4f1c2ab                                 ║
+║     size          +363 −74 · 12 files · 5 commits · 3 parts · risk medium                        ║
+║     your reading  3 of 12 files read · 2 remarks are drafts                                      ║
+║     start with    the tests: create_refund.test.ts, then gateway.ts (reading order)              ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+╚═ ↵ read the change ═ m merge ═ f ask for a fix ═ l later ═ x seen ═ i write ═════════════════════╝
+ TO REVIEW    M Messages 1   J Journal   W Worktrees   ? keys
+```
+<!-- /grid:21-to-review-small -->
+
+## 22. F. The whole request, on a key
+
+`v` shows the whole request, exactly as the person wrote it, in a window over To review. In the review window the same text is on `i`.
+
+`22-to-review-whole-request-large.png` (200x60)
+
+<!-- grid:22-to-review-whole-request-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+ ◇ behind this window: the tree, as it was
+
+
+
+
+
+              ╔═ To review ══ M Messages ═ J Journal ═ W Worktrees ═ H History ══════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗
+              ║   3 to review · finished work holds nobody up                                                                                                             M Messages 1   ║
+              ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║
+              ║  FINISHED · 3 · nobody waits for an answer                 │                                                                                                             ║
+              ║                                                            │  Refund from the order page   refunds-api · worker of refunds · shop-api · ✓ has finished · 6 min           ║
+              ║ ▌  ^>   Refund from the order page                  6 min  │                                                                                                             ║
+              ║ ▌  RA   refunds-api · +363 −74 · ✓ tested on this result   │  ASKED     you, 2 h ago · your words                                                                        ║
+              ║                                   ╔═ What you asked refunds-api ══════════════════════════════════════════ you, 2 h ago · your words ╗”                                  ║
+              ║    <^   Round the cart total once ║                                                                                                  ║                                   ║
+              ║    CT   cart-totals · +57 −12 · ≠ ║  Let a customer be refunded from the order page, with the reason kept.                           ║                                   ║
+              ║         ↺ back: the branch moved a║                                                                                                  ║of                                 ║
+              ║                                   ║  - a button on the order page, only for an order that was paid                                   ║ and the migration                 ║
+              ║    ^>   Prepare the shop project f║  - POST /orders/:id/refunds, with an amount and a reason                                         ║.                                  ║
+              ║    SS   setup-shop · +120 −0 · ○ n║  - never more than what was captured, and not after 30 days (make it a setting)                  ║ a gift card.                      ║
+              ║                                   ║  - go through the payment gateway we have, do not write a new client                             ║                                   ║
+              ║                                   ║  - keep every refund in the database: who, when, how much, why                                   ║                                   ║
+              ║                                   ║  - remove the old refund script once the new path works                                          ║ago · at 4f1c2ab                   ║
+              ║                                   ║                                                                                                  ║ touches payments, a migration     ║
+              ║                                   ║  Tests first. Do not touch the checkout. Gift cards can wait:                                    ║                                   ║
+              ║                                   ║  say so in your report if you leave them out.                                                    ║ng order)                          ║
+              ║                                   ║                                                                                                  ║                                   ║
+              ║                                   ║  Ask me before any change to the orders table itself.                                            ║                                   ║
+              ║                                   ║  When done, tell me what I should read first.                                                    ║                                   ║
+              ║                                   ║                                                                                                  ║                                   ║
+              ║                                   ║                                                                                                  ║                                   ║
+              ║                                   ║                                                                                                  ║                                   ║
+              ║                                   ║  14 lines · the first message of this work, exactly as you wrote it                              ║                                   ║
+              ║                                   ║                                                                                                  ║                                   ║
+              ║                                   ╚═ j k scroll   y copy   esc close ════════════════════════════════════════════════════════════════╝                                   ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │                                                                                                             ║
+              ║                                                            │  One place to read: ↵ opens the review window, as d does. The review is ended there, with d.                ║
+              ║                                                            │                                                                                                             ║
+              ╚═ ↵ read the change ═ m merge ═ f ask for a fix ═ l later ═ x seen ═ i write ═ o its conversation ═ v the request ═ ↑↓ next work ═════════════════════════════════════════╝
+
+
+
+
+
+
+
+
+
+
+
+
+ TO REVIEW    esc close
+```
+<!-- /grid:22-to-review-whole-request-large -->
+
+`22-to-review-whole-request-small.png` (100x30)
+
+<!-- grid:22-to-review-whole-request-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+╔═ To review ══ M Messages ═ J Journal ═ W Worktrees ═ H History ══════════════════════ esc close ═╗
+║   3 to review · finished work holds nobody up                                     M Messages 1   ║
+║  ──────────────────────────────────────────────────────────────────────────────────────────────  ║
+║   1 of 3   ✓ Refund from the order    · Round the cart total o   · Prepare the shop p   ↓ next   ║
+║   ╔═ What you asked refunds-api ══════════════════════════════════ you, 2 h ago · your words ╗   ║
+║   ║                                                                                          ║   ║
+║   ║  Let a customer be refunded from the order page, with the reason kept.                   ║   ║
+║   ║                                                                                          ║   ║
+║   ║  - a button on the order page, only for an order that was paid                           ║   ║
+║   ║  - POST /orders/:id/refunds, with an amount and a reason                                 ║   ║
+║   ║  - never more than what was captured, and not after 30 days (make it a setting)          ║   ║
+║   ║  - go through the payment gateway we have, do not write a new client                     ║   ║
+║   ║  - keep every refund in the database: who, when, how much, why                           ║   ║
+║   ║  - remove the old refund script once the new path works                                  ║   ║
+║   ║                                                                                          ║   ║
+║   ║  Tests first. Do not touch the checkout. Gift cards can wait:                            ║   ║
+║   ║  say so in your report if you leave them out.                                            ║   ║
+║   ║                                                                                          ║   ║
+║   ║  Ask me before any change to the orders table itself.                                    ║   ║
+║   ║  When done, tell me what I should read first.                                            ║   ║
+║   ║                                                                                          ║   ║
+║   ║  14 lines · the first message of this work, exactly as you wrote it                      ║   ║
+║   ║                                                                                          ║   ║
+║   ╚═ j k scroll   y copy   esc close ════════════════════════════════════════════════════════╝   ║
+║                                                                                                  ║
+║                                                                                                  ║
+║                                                                                                  ║
+╚═ ↵ read the change ═ m merge ═ f ask for a fix ═ l later ═ x seen ═ i write ═════════════════════╝
+ TO REVIEW    esc close
+```
+<!-- /grid:22-to-review-whole-request-small -->
+
+## 23. F. The same summary at the top of the review window
+
+The same summary at the top of the review window: the subject in the title, then ASKED, DONE ("the agent says") and TO KNOW ("volee checked") on three lines at 200 columns, and the line of 0.33.0 (files read, folded, remarks) under them with the two new keys. At 100 columns it is two lines instead of one today, so the diff loses one line and no more; `i` shows the whole.
+
+`23-review-summary-at-top-large.png` (200x60)
+
+<!-- grid:23-review-summary-at-top-large -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike 4 min                                                                                                                   ✓ 3 to review   3 at work · 4 missions
+╔═ Review ══ Refund from the order page · refunds-api · mission refunds · shop-api · mission/refunds → main · +363 −74 ═══════════════════════════════════════════════════════════════════ esc close ══╗
+║ ASKED    “Let a customer be refunded from the order page, with the reason kept.”   you, 2 h ago                                                                               i the whole request    ║
+║ DONE     refunds-api says: endpoint, policy and gateway written, migration 0042 added, the old refund path removed. Left open: gift cards.                                                           ║
+║ TO KNOW  volee checked: ✓ tested on this result  bun test · 212 passed · at 4f1c2ab   ·   12 files · +363 −74 · 5 commits · 3 parts   ·   start with the tests, then gateway.ts                      ║
+║ 3 of 12 files read ▰▰▰▱▱▱▱▱▱▱▱▱ · 2 folded  ·  2 remarks to send                                                                                          x the explanation   d end the review       ║
+║────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────║
+║ FILES  in reading order · T plain tree     │ M packages/payments/src/gateway.ts   +16 −4                                                                               file 10 of 12 · change 2 of 5 ║
+║                                            │                                                                                                                                                         ║
+║ TESTS · 2                                  │ @@ -38,6 +38,19 @@ export class PaymentGateway {                                                                                                        ║
+║  ▾ packages/api/tests/orders/              │  38  38     async capture(orderId: string, amount: Money): Promise<Capture> {                                                                           ║
+║    ✓ M order_page.test.ts           +12 −2 │  39  39       const order = await this.orders.find(orderId);                                                                                            ║
+║  ▾ packages/api/tests/refunds/             │  40     −     return this.client.capture(order.paymentId, amount);                                                                                      ║
+║    ✓ A create_refund.test.ts           +84 │      40 +     const capture = await this.client.capture(order.paymentId, amount);                                                                       ║
+║                                            │      41 +     await this.ledger.record("capture", order.id, amount);                                                                                    ║
+║ INTERFACES AND DATA · 2                    │      42 +     return capture;                                                                                                                           ║
+║  ▾ packages/api/                           │  41  43     }                                                                                                                                           ║
+║    ○ M openapi.yaml                    +46 │  42  44                                                                                                                                                 ║
+║  ▾ packages/db/migrations/                 │✎     45 +   async refund(orderId: string, amount: Money, reason: RefundReason): Promise<Refund> {                                                       ║
+║    ✓ A 0042_refunds.sql                +31 │      46 +     const order = await this.orders.find(orderId);                                                                                            ║
+║                                            │      47 +     if (amount.cents > order.captured.cents) {                                                                                                ║
+║ CODE · 7                                   │      48 +       throw new RefundTooLarge(order.id, amount);                                                                                             ║
+║  ▾ packages/api/src/orders/                │      49 +     }                                                                                                                                         ║
+║    ○ D legacy_refund.ts                −57 │      50 +     const refund = await this.client.refund(order.paymentId, amount);                                                                         ║
+║    ○ M order.ts                     +18 −6 │▌     51 +     await this.ledger.record("refund", order.id, amount);                                                                                     ║
+║  ▾ packages/api/src/refunds/               │      52 +     return refund;                                                                                                                            ║
+║    ○ A policy.ts                       +41 │      53 +   }                                                                                                                                           ║
+║    ○ A service.ts                      +96 │      54 +                                                                                                                                               ║
+║  ▾ packages/api/src/                       │  43  55     async void(orderId: string): Promise<void> {                                                                                                ║
+║    ○ M routes.ts                    +14 −1 │ @@ -71,9 +83,10 @@ export class PaymentGateway {                                                                                                        ║
+║  ▾ packages/payments/src/                  │  71  83     private async retry<T>(call: () => Promise<T>): Promise<T> {                                                                                ║
+║▌   ○ M gateway.ts                 ✎ +16 −4 │  72     −     for (let attempt = 0; attempt < 3; attempt++) {                                                                                           ║
+║    ○ R client.ts → stripe_client.ts  +3 −3 │      84 +     for (let attempt = 0; attempt < this.retries; attempt++) {                                                                                ║
+║                                            │  73  85         try {                                                                                                                                   ║
+║ CONFIGURATION · 1                          │  74  86           return await call();                                                                                                                  ║
+║  ▾ packages/payments/                      │  75  87         } catch (error) {                                                                                                                       ║
+║    ○ M package.json                  +2 −1 │  76     −         if (!isTransient(error)) throw error;                                                                                                 ║
+║                                            │      88 +         if (!isTransient(error) || attempt === this.retries - 1) throw error;                                                                 ║
+║ FOLDED · 2 · lock, generated               │      89 +         await sleep(backoff(attempt));                                                                                                        ║
+║    ▸ M bun.lock                    +38 −12 │  77  90         }                                                                                                                                       ║
+║    ▸ M packages/api/src/generate… +212 −40 │  78  91       }                                                                                                                                         ║
+║                                            │  79     −     throw new Error("unreachable");                                                                                                           ║
+║                                            │  80  92     }                                                                                                                                           ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+║                                            │                                                                                                                                                         ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW    tab next file   ] [ next, previous change   space read   c remark   s send 2 remarks   t tree   u side by side   x explain   d end the review   ? keys   esc close
+```
+<!-- /grid:23-review-summary-at-top-large -->
+
+`23-review-summary-at-top-small.png` (100x30)
+
+<!-- grid:23-review-summary-at-top-small -->
+```text
+ VOLEE   ◉ 1 waits for you  search-spike                                              ✓ 3 to review
+╔═ Review ══ Refund from the order page · refunds-api · +363 −74 ═════════════════════ esc close ══╗
+║ ✓ tested on this result · 12 files · refunds-api says: endpoint, policy, gateway…     i the work ║
+║ 3 of 12 read ▰▰▰▱▱▱▱▱▱▱▱▱ · 2 folded  ·  ✎ 2                   x explain  d end  t tree          ║
+║ ‹ routes.ts   M gateway.ts +16 −4   stripe_client.ts ›                      file 10/12 · chg 2/5 ║
+║  41  43     }                                                                                    ║
+║  42  44                                                                                          ║
+║✎     45 +   async refund(orderId: string, amount: Money, reason: RefundReason): Promise<Refund> {║
+║      46 +     const order = await this.orders.find(orderId);                                     ║
+║      47 +     if (amount.cents > order.captured.cents) {                                         ║
+║      48 +       throw new RefundTooLarge(order.id, amount);                                      ║
+║      49 +     }                                                                                  ║
+║      50 +     const refund = await this.client.refund(order.paymentId, amount);                  ║
+║▌     51 +     await this.ledger.record("refund", order.id, amount);                              ║
+║      52 +     return refund;                                                                     ║
+║      53 +   }                                                                                    ║
+║      54 +                                                                                        ║
+║  43  55     async void(orderId: string): Promise<void> {                                         ║
+║ @@ -71,9 +83,10 @@ export class PaymentGateway {                                                 ║
+║  71  83     private async retry<T>(call: () => Promise<T>): Promise<T> {                         ║
+║  72     −     for (let attempt = 0; attempt < 3; attempt++) {                                    ║
+║      84 +     for (let attempt = 0; attempt < this.retries; attempt++) {                         ║
+║  73  85         try {                                                                            ║
+║  74  86           return await call();                                                           ║
+║  75  87         } catch (error) {                                                                ║
+║  76     −         if (!isTransient(error)) throw error;                                          ║
+║      88 +         if (!isTransient(error) || attempt === this.retries - 1) throw error;          ║
+║      89 +         await sleep(backoff(attempt));                                                 ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW    tab file   ] [ change   space read   c remark   s send 2   t tree   x explain   d end
+```
+<!-- /grid:23-review-summary-at-top-small -->
