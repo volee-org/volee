@@ -87,7 +87,9 @@ impl Kind {
             Self::Type => {
                 "entity.name.type, entity.name.class, entity.name.struct, entity.name.enum, \
                  entity.name.trait, entity.name.interface, entity.name.namespace, \
-                 entity.other.inherited-class, support.type, support.class, storage.type.primitive"
+                 entity.other.inherited-class, support.type, support.class, storage.type.primitive, \
+                 entity.name.impl, meta.function.parameters.annotation meta.qualified-name, \
+                 meta.function.annotation.return meta.qualified-name"
             }
             Self::Name => {
                 "entity.name.tag, entity.other.attribute-name, entity.name.section, \
@@ -286,6 +288,42 @@ fn language<'a>(
 struct Pen {
     parse: ParseState,
     high: HighlightState,
+    /// Whether a name written as the types of the language are is one.
+    names: bool,
+}
+
+/// The grammar of Rust names a type only where it is declared: anywhere else
+/// a type of the project is a plain word for it. By the rule of the language
+/// a name that begins with a capital and has a small letter is a type (or a
+/// case of one), so volee gives it the ink of a type in what the grammar left
+/// plain. A constant, all in capitals, is none.
+const NAMES_ARE_TYPES: &str = "Rust";
+
+/// The names of `text` that `pieces` left plain and that are written as a type.
+fn type_names(text: &str, pieces: &[Piece]) -> Vec<Piece> {
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    let mut found = Vec::new();
+    let mut at = 0;
+    while let Some(start) = text[at..].find(word).map(|from| at + from) {
+        let end = text[start..]
+            .find(|c: char| !word(c))
+            .map_or(text.len(), |len| start + len);
+        let name = &text[start..end];
+        at = end;
+        let written = name.starts_with(|c: char| c.is_ascii_uppercase())
+            && name.contains(|c: char| c.is_lowercase());
+        let (Ok(from), Ok(to)) = (u32::try_from(start), u32::try_from(end)) else {
+            continue;
+        };
+        if written && kind_at(pieces, from).is_none() {
+            found.push(Piece {
+                start: from,
+                end: to,
+                kind: Kind::Type,
+            });
+        }
+    }
+    found
 }
 
 impl Pen {
@@ -293,6 +331,7 @@ impl Pen {
         Self {
             parse: ParseState::new(syntax),
             high: HighlightState::new(highlighter, ScopeStack::new()),
+            names: syntax.name == NAMES_ARE_TYPES,
         }
     }
 
@@ -325,6 +364,13 @@ impl Pen {
             match pieces.last_mut() {
                 Some(last) if last.kind == kind && last.end == start => last.end = end,
                 _ => pieces.push(Piece { start, end, kind }),
+            }
+        }
+        if self.names {
+            let names = type_names(text, &pieces);
+            if !names.is_empty() {
+                pieces.extend(names);
+                pieces.sort_by_key(|piece| piece.start);
             }
         }
         Some(pieces)
@@ -943,5 +989,40 @@ mod tests {
         assert_eq!(super::read(folder.path(), whole.to_str().unwrap()), None);
         assert_eq!(super::read(folder.path(), "none.rs"), None);
         assert_eq!(super::read(std::path::Path::new(""), "a.rs"), None);
+    }
+
+    #[test]
+    fn a_type_that_is_not_of_the_language_has_the_ink_of_a_type() {
+        // Rust: its grammar says nothing of such a name, the rule of volee does.
+        let code = "fn total(id: OrderId, all: Vec<Money>) -> Kind { MAX_SIZE } // Money";
+        let hunks = [hunk(vec![added(1, code)])];
+        let painted = paint("src/cart.rs", &hunks, None, &LIMITS);
+        let line = &hunks[0].lines[0];
+        let kind = |word: &str| kind_of(&painted, line, Side::New, word);
+        assert_eq!(kind("OrderId"), Some(Kind::Type));
+        assert_eq!(kind("Money"), Some(Kind::Type));
+        assert_eq!(kind("Kind"), Some(Kind::Type));
+        assert_eq!(kind("id"), None);
+        // A constant is no type, and a comment stays one.
+        assert_eq!(kind("MAX_SIZE"), Some(Kind::Number));
+        assert_eq!(kind("// Money"), Some(Kind::Comment));
+        // Python: its grammar names what annotates a parameter or a result.
+        let code = "def pay(order: OrderId, amount: Money) -> Kind:";
+        let hunks = [hunk(vec![added(1, code)])];
+        let painted = paint("app/pay.py", &hunks, None, &LIMITS);
+        let line = &hunks[0].lines[0];
+        let kind = |word: &str| kind_of(&painted, line, Side::New, word);
+        assert_eq!(kind("OrderId"), Some(Kind::Type));
+        assert_eq!(kind("Money"), Some(Kind::Type));
+        assert_eq!(kind("Kind"), Some(Kind::Type));
+        assert_eq!(kind("order"), None);
+        // TypeScript: its grammar names them all.
+        let code = "function pay(id: OrderId): Promise<RefundReason> {";
+        let hunks = [hunk(vec![added(1, code)])];
+        let painted = paint("src/pay.ts", &hunks, None, &LIMITS);
+        let line = &hunks[0].lines[0];
+        let kind = |word: &str| kind_of(&painted, line, Side::New, word);
+        assert_eq!(kind("OrderId"), Some(Kind::Type));
+        assert_eq!(kind("RefundReason"), Some(Kind::Type));
     }
 }

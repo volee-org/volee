@@ -123,6 +123,14 @@ Three facts the plan did not have:
      has none.
    - The demonstration has no worktree: its made-up files are coloured from the lines
      their diff shows, put at their numbers.
+   - A type of the project has the ink of a type where the grammar names it: everywhere
+     in TypeScript, and in Python where it annotates a parameter or a result. The grammar
+     of Rust names a type only where it is declared, and leaves it a plain word anywhere
+     else (`id: OrderId`, `-> Money`, `Kind::Refund`): there volee follows the rule of the
+     language, and a name that begins with a capital and has a small letter, in what the
+     grammar left plain, is drawn as a type. A constant, all in capitals, is not. An
+     unchanged line has the same inks as a changed one, on a dimmer text, each at 4.5
+     to 1 on its ground.
 6. **Plain when in doubt**, with one word in the first line of the diff:
 
    | The word | When | From the measures |
