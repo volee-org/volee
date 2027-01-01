@@ -394,6 +394,14 @@ fn head(app: &App, item: &Item, width: usize, room: Room) -> Vec<Line> {
         let mut line = vec![name(left), span("   ", soft())];
         line.extend(state);
         let used = self::width(&line);
+        // The size of a finished work and the proof of its check are said
+        // whole: "tested" alone does not say on what. Where they do not fit
+        // beside its state they take a line of their own.
+        let whole = beside_state(app, item, width);
+        let alone = item.kind == Kind::ToRead && used + self::width(&whole) + 2 > width;
+        if alone && !whole.is_empty() && self::width(&whole) <= width {
+            return vec![Line::of(line), Line::of(whole)];
+        }
         let side = beside_state(app, item, width.saturating_sub(used + 2));
         let right = if used + self::width(&side) + 2 <= width {
             side

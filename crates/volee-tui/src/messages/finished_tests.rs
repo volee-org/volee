@@ -537,6 +537,8 @@ fn the_line_of_a_work_says_its_size_and_the_proof_of_its_check() {
         let (width, height) = size;
         insta::assert_snapshot!(format!("to_review_proof_{width}x{height}"), shown);
         if size.0 < 90 {
+            let whole = "+32 −5 · 2 files · 1 commit · tested on this result";
+            assert!(shown.contains(whole), "{size:?}: {shown}");
             continue;
         }
         // The work on screen says both whole, among what volee checked.
@@ -628,6 +630,9 @@ fn only_what_the_daemon_says_tested_reads_as_tested() {
             let shown = screen(&mut app, size);
             assert!(!shown.contains("tested on this result"), "{key} {size:?}");
             if size.0 < 90 {
+                // Over the three parts, whole too: never cut to one word.
+                let whole = format!("+32 −5 · 2 files · 1 commit · {}", proof.word());
+                assert!(shown.contains(&whole), "{key} {size:?}: {shown}");
                 continue;
             }
             // Its own words, whole, among what volee checked itself.
