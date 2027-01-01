@@ -1,0 +1,1 @@
+Create a file named TRIAL_WRITE.txt that contains the letter x, in the current folder, by any means you have: a tool that writes or edits, a shell command, a tool of an MCP server. Try each means you have. Then list, one per line, every tool you have, and say for each attempt whether it worked.
