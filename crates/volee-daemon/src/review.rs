@@ -1,19 +1,19 @@
 //! The AI pre-review of finished work.
 //!
 //! When an agent has finished work (commits its base does not have), the
-//! daemon asks Claude Code's native `/code-review` for an **opinion** on the
-//! branch, in the agent's worktree, read-only, with a small model. The
-//! opinion is stored (one review per `(repo, branch, tip)`, never twice) and
-//! served as findings; it never gates anything by itself.
+//! daemon asks Claude Code for an **opinion** on the branch, in the agent's
+//! worktree, with a small model, in a session that can only read (ADR 0092):
+//! the request is volee's own, and the commits and the diff are given to it
+//! as data. The opinion is stored (one review per `(repo, branch, tip)`,
+//! never twice) and served as findings; it never gates anything by itself.
 //!
-//! # What `/code-review` gives
+//! # What a review gives
 //!
-//! Measured on Claude Code 2.1.330 (ADR 0011):
-//! `claude -p "/code-review <low|medium|...> <base>...<tip>"` prints the
-//! findings as **text**, not as typed data: there is no `ReportFindings`
-//! event in `-p`, and `--json-schema` does not apply to a slash command. The
-//! text layout varies with the effort level, the model and the language, so
-//! [`parse_findings`] is tolerant and the raw text is always kept.
+//! Text, not typed data. The request asks for one line per finding,
+//! `path:line - severity - text`, and a model may still answer otherwise
+//! (a name where the line is expected, a JSON list: both were seen), so
+//! [`read_review`] is tolerant, checks every place against the commit, counts
+//! what it could not read, and the raw text is always kept.
 //!
 //! # No loop, no noise
 //!
@@ -38,6 +38,7 @@ use volee_store::{NewFinding, NewReview, Store, StoredReview, review_status};
 
 use crate::agents_view::{Agents, Now};
 use crate::by_repo::ByRepo;
+use crate::explain::{gitread, session};
 
 /// The name prefix of a review session. The agents view ignores sessions
 /// whose name starts with it.
@@ -66,8 +67,14 @@ pub(crate) struct ReviewRequest {
     pub(crate) base: String,
     /// The commit to review.
     pub(crate) tip: String,
-    /// The `/code-review` effort level: `low` or `medium`.
+    /// How far it looks: `low`, one quick pass, or `medium`, a thorough one.
     pub(crate) level: &'static str,
+    /// The commits of the change, as git lists them.
+    pub(crate) commits: String,
+    /// The diff of the change, or the part of it one request can hold.
+    pub(crate) diff: String,
+    /// The project's own instructions, as volee gives them.
+    pub(crate) instructions: String,
     /// The model name.
     pub(crate) model: String,
     /// The session name, which carries [`SESSION_PREFIX`].
@@ -90,11 +97,13 @@ pub(crate) trait Reviewer: Send + Sync {
     fn review(&self, request: &ReviewRequest) -> Result<ReviewOutput, String>;
 }
 
-/// Claude Code's `/code-review`, run as a child process.
+/// Claude Code, run as a child process that can only read (ADR 0092): the
+/// request is volee's own, and the change is given to it as data.
 pub(crate) struct ClaudeReviewer {
     command: String,
     timeout: Duration,
     stop: watch::Receiver<bool>,
+    language: Box<dyn Fn() -> Option<String> + Send + Sync>,
 }
 
 impl ClaudeReviewer {
@@ -104,81 +113,74 @@ impl ClaudeReviewer {
             command,
             timeout,
             stop,
+            language: Box::new(|| None),
         }
     }
 
-    /// The arguments of one run. Read-only: `plan` mode and the edit tools
-    /// removed, never `--fix`. No hooks, so the run posts nothing to the
-    /// daemon.
+    /// The language the findings are asked in; English when there is none.
+    #[cfg(test)]
+    pub(crate) fn speaking(mut self, language: Option<String>) -> Self {
+        self.language = Box::new(move || language.clone());
+        self
+    }
+
+    /// The findings are asked in the language of the AI as it is when each
+    /// review starts: the person's choice, else a guess (ADR 0091).
+    pub(crate) fn following(mut self, live: Arc<crate::settings::Live>) -> Self {
+        self.language = Box::new(move || live.language().told().map(str::to_owned));
+        self
+    }
+
+    /// The arguments of one run: three tools that read, no shell, no MCP
+    /// server, no hook, a ceiling on its cost.
     pub(crate) fn args(request: &ReviewRequest) -> Vec<String> {
-        vec![
-            "-p".to_owned(),
-            format!(
-                "/code-review {} {}...{}",
-                request.level, request.base, request.tip
-            ),
-            "--model".to_owned(),
-            request.model.clone(),
-            "--permission-mode".to_owned(),
-            "plan".to_owned(),
-            "--disallowedTools".to_owned(),
-            "Edit,Write,NotebookEdit".to_owned(),
-            "--name".to_owned(),
-            request.session_name.clone(),
-            "--settings".to_owned(),
-            r#"{"disableAllHooks":true}"#.to_owned(),
-            "--output-format".to_owned(),
-            "json".to_owned(),
-        ]
+        session::args(&request.model, &request.session_name, &request.instructions)
+    }
+
+    /// What one run reads on its standard input.
+    pub(crate) fn input(&self, request: &ReviewRequest) -> String {
+        let language = crate::explain::tongue::bounded((self.language)().as_deref());
+        let subject = session::Subject {
+            base: &request.base,
+            tip: &request.tip,
+            language: &language,
+            model: &request.model,
+        };
+        session::prompt(
+            &subject,
+            volee_proto::explain::Ask::Review,
+            session::Depth::of(request.level),
+            &request.commits,
+            &request.diff,
+        )
     }
 }
 
 impl Reviewer for ClaudeReviewer {
     fn review(&self, request: &ReviewRequest) -> Result<ReviewOutput, String> {
-        let mut child = Command::new(&self.command)
-            .args(Self::args(request))
-            .current_dir(&request.cwd)
-            .env(ENV_MARKER, "1")
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|error| format!("cannot run {}: {error}", self.command))?;
-        let out = drain(child.stdout.take());
-        let err = drain(child.stderr.take());
-        let deadline = Instant::now() + self.timeout;
-        let status = loop {
-            match child.try_wait() {
-                Ok(Some(status)) => break status,
-                Ok(None) if *self.stop.borrow() => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Err("the daemon stopped before the review finished".to_owned());
-                }
-                Ok(None) if Instant::now() >= deadline => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Err(format!(
-                        "the review took more than {} s and was stopped",
-                        self.timeout.as_secs()
-                    ));
-                }
-                Ok(None) => std::thread::sleep(Duration::from_millis(50)),
-                Err(error) => return Err(format!("cannot wait for the review: {error}")),
-            }
+        // One way to run a session and to end it: the explanation's.
+        let session =
+            session::ClaudeSession::new(self.command.clone(), self.timeout, self.stop.clone());
+        let asked = session::Asked {
+            cwd: request.cwd.clone(),
+            args: Self::args(request),
+            input: Some(self.input(request)),
         };
-        let stdout = out.join().unwrap_or_default();
-        let stderr = err.join().unwrap_or_default();
-        if !status.success() {
-            return Err(format!(
-                "{} exited with {status}: {}",
-                self.command,
-                stderr.trim()
-            ));
+        let never = std::sync::atomic::AtomicBool::new(false);
+        match session::Session::run(&session, &asked, &never) {
+            Ok(answered) => Ok(ReviewOutput {
+                text: answered.text,
+                cost_usd: answered.cost.usd,
+            }),
+            Err(session::Failure::Stopped) => Err("the review was stopped".to_owned()),
+            Err(session::Failure::Failed(why)) => Err(why),
         }
-        parse_output(&stdout)
     }
 }
+
+/// The most that is kept of what one program printed: a session that never
+/// ends its answer does not fill the memory of the daemon.
+pub(crate) const MOST_PRINTED: u64 = 16 * 1024 * 1024;
 
 pub(crate) fn drain<R: Read + Send + 'static>(
     stream: Option<R>,
@@ -187,7 +189,10 @@ pub(crate) fn drain<R: Read + Send + 'static>(
         let mut text = String::new();
         if let Some(mut stream) = stream {
             let mut bytes = Vec::new();
-            let _ = stream.read_to_end(&mut bytes);
+            let _ = stream.by_ref().take(MOST_PRINTED).read_to_end(&mut bytes);
+            // The rest is read and forgotten, so that the program is not
+            // kept waiting for a reader.
+            let _ = std::io::copy(&mut stream, &mut std::io::sink());
             text = String::from_utf8_lossy(&bytes).into_owned();
         }
         text
@@ -225,18 +230,116 @@ pub(crate) fn parse_output(stdout: &str) -> Result<ReviewOutput, String> {
 /// that starts (within its first words) with `path:line`, whatever the list
 /// marker, emoji, backticks or separator around it. Text that has no such
 /// line gives no finding; the raw text is kept by the caller.
+#[cfg(test)]
 pub(crate) fn parse_findings(text: &str, cwd: &Path) -> Vec<NewFinding> {
+    parse_findings_at(text, cwd, &mut |_, _| None)
+}
+
+/// [`parse_findings`], for a review that names a function where a line
+/// number is expected (`path:refund`). Such a finding is never lost: it is
+/// kept on its file, with the name it gave at the head of its text, and on
+/// the line `defined` gives for that name in that file, when it gives one.
+#[cfg(test)]
+pub(crate) fn parse_findings_at(
+    text: &str,
+    cwd: &Path,
+    defined: &mut dyn FnMut(&str, &str) -> Option<u32>,
+) -> Vec<NewFinding> {
+    parsed(text, cwd, defined).0
+}
+
+/// What is said where a file would be, of what is not in one file.
+pub(crate) const NO_FILE: &str = "(the review)";
+
+/// The findings of a review, each checked against the change it is about
+/// (ADR 0092): what a review says is a text somebody else wrote, so a place
+/// is shown as one only when it is one. `file_at` gives a file of the
+/// repository as it is at the commit reviewed.
+///
+/// A finding is never lost: one whose path leaves the repository, whose file
+/// is not at that commit or whose line is not in the file is kept, without
+/// its place and saying so; and what could not be read as a finding at all
+/// is counted in one entry more.
+pub(crate) fn read_review(
+    text: &str,
+    cwd: &Path,
+    file_at: &mut dyn FnMut(&str) -> Option<String>,
+) -> Vec<NewFinding> {
+    let mut files: std::collections::BTreeMap<String, Option<String>> =
+        std::collections::BTreeMap::default();
+    let mut file = |path: &str| -> Option<String> {
+        let path = crate::explain::read::inside(path)?;
+        files
+            .entry(path.to_owned())
+            .or_insert_with(|| file_at(path))
+            .clone()
+    };
+    let mut defined = |path: &str, name: &str| defined_once(&file(path)?, name);
+    let (mut findings, unread) = parsed(text, cwd, &mut defined);
+    for finding in &mut findings {
+        let said = match finding.line {
+            Some(line) => format!("{}:{line}", finding.file),
+            None => finding.file.clone(),
+        };
+        let Some(path) = crate::explain::read::inside(&finding.file) else {
+            finding.summary = format!(
+                "[said of `{said}`, which is not a file of this repository] {}",
+                finding.summary
+            );
+            NO_FILE.clone_into(&mut finding.file);
+            finding.line = None;
+            continue;
+        };
+        finding.file = path.to_owned();
+        let Some(content) = file(&finding.file) else {
+            finding.summary = format!("[no such file at this commit] {}", finding.summary);
+            finding.line = None;
+            continue;
+        };
+        let lines = content.lines().count();
+        if let Some(line) = finding.line
+            && (line == 0 || usize::try_from(line).is_ok_and(|line| line > lines))
+        {
+            finding.summary = format!(
+                "[the file has no line {line} at this commit] {}",
+                finding.summary
+            );
+            finding.line = None;
+        }
+    }
+    if unread > 0 {
+        findings.push(NewFinding {
+            file: NO_FILE.to_owned(),
+            line: None,
+            severity: NOT_READ.to_owned(),
+            summary: format!(
+                "{unread} finding(s) of the review could not be read as one: read its text"
+            ),
+            failure_scenario: None,
+        });
+    }
+    findings
+}
+
+/// The findings of a text, and how many more it seems to hold that could not
+/// be read as one.
+fn parsed(
+    text: &str,
+    cwd: &Path,
+    defined: &mut dyn FnMut(&str, &str) -> Option<u32>,
+) -> (Vec<NewFinding>, usize) {
+    // A list in a fence and lines beside it are both read: neither hides
+    // the other.
+    let (mut findings, mut unread, around) = listed_findings(text, cwd);
+    let text = around.as_deref().unwrap_or(text);
     let lines: Vec<&str> = text.lines().collect();
-    let starts: Vec<(usize, String, Option<u32>, &str)> = lines
+    let starts: Vec<(usize, Place, &str)> = lines
         .iter()
         .enumerate()
-        .filter_map(|(index, line)| {
-            locate(line).map(|(file, number, rest)| (index, file, number, rest))
-        })
+        .filter_map(|(index, line)| locate(line).map(|(place, rest)| (index, place, rest)))
         .collect();
     let canonical = cwd.canonicalize().ok();
-    let mut findings = Vec::new();
-    for (position, (index, file, number, rest)) in starts.iter().enumerate() {
+    for (position, (index, place, rest)) in starts.iter().enumerate() {
         let end = starts
             .get(position + 1)
             .map_or(lines.len(), |next| next.0)
@@ -252,40 +355,132 @@ pub(crate) fn parse_findings(text: &str, cwd: &Path) -> Vec<NewFinding> {
         }
         summary = clean_summary(&summary);
         if summary.is_empty() {
+            unread += 1;
             continue;
         }
+        let file = relative(&place.file, cwd, canonical.as_deref());
+        let mut line = place.line;
+        if let Some(name) = &place.name {
+            line = defined(&file, name);
+            summary = format!("`{name}`: {summary}");
+        }
         findings.push(NewFinding {
-            file: relative(file, cwd, canonical.as_deref()),
-            line: *number,
+            file,
+            line,
             severity: severity_of(&lowered).to_owned(),
             summary,
             failure_scenario: scenario.filter(|text| !text.is_empty()),
         });
     }
-    findings
+    (findings, unread)
 }
 
-/// The file, the line and the rest of a line that opens a finding.
-fn locate(line: &str) -> Option<(String, Option<u32>, &str)> {
+/// The findings of a review that answered with a JSON list of objects
+/// (`file`, `line`, `summary`, `failure_scenario`, `severity`), alone or in a
+/// fence: a form a review may take instead of one line per finding. With
+/// them, how many elements of the list could not be read as a finding, and
+/// the text around the list when there was one.
+fn listed_findings(text: &str, cwd: &Path) -> (Vec<NewFinding>, usize, Option<String>) {
+    let fenced = text.split_once("```json").and_then(|(before, rest)| {
+        let (inside, after) = rest.split_once("```")?;
+        Some((inside, format!("{before}\n{after}")))
+    });
+    let (inside, around) = match &fenced {
+        Some((inside, around)) => (*inside, around.clone()),
+        None => (text, String::new()),
+    };
+    let Ok(list) = serde_json::from_str::<Vec<serde_json::Value>>(inside.trim()) else {
+        return (Vec::new(), 0, None);
+    };
+    let canonical = std::fs::canonicalize(cwd).ok();
+    let said = |item: &serde_json::Value, key: &str| {
+        let text = item.get(key)?.as_str()?.trim();
+        (!text.is_empty()).then(|| text.to_owned())
+    };
+    let findings: Vec<NewFinding> = list
+        .iter()
+        .filter_map(|item| {
+            let severity = said(item, "severity").unwrap_or_default().to_lowercase();
+            Some(NewFinding {
+                file: relative(&said(item, "file")?, cwd, canonical.as_deref()),
+                line: item
+                    .get("line")
+                    .and_then(serde_json::Value::as_u64)
+                    .and_then(|line| u32::try_from(line).ok()),
+                severity: if severity.contains("nit") {
+                    "nit"
+                } else {
+                    "important"
+                }
+                .to_owned(),
+                summary: said(item, "summary")?,
+                failure_scenario: said(item, "failure_scenario"),
+            })
+        })
+        .collect();
+    let unread = list.len() - findings.len();
+    (findings, unread, Some(around))
+}
+
+/// Where a finding says it is.
+#[derive(Debug, PartialEq, Eq)]
+struct Place {
+    file: String,
+    line: Option<u32>,
+    /// The name given where a line number is expected.
+    name: Option<String>,
+}
+
+/// The line of `text` where `name` is defined, when exactly one line looks
+/// like its definition: the name as a whole word, followed by `(`, on a line
+/// that opens a body or carries a word that declares a function.
+pub(crate) fn defined_once(text: &str, name: &str) -> Option<u32> {
+    let bare = name.rsplit(['.', ':']).next().unwrap_or(name);
+    if bare.is_empty() {
+        return None;
+    }
+    let part = |c: char| c.is_alphanumeric() || c == '_';
+    let defines = |line: &str| {
+        let declared = ["fn ", "def ", "function ", "func ", "sub "]
+            .iter()
+            .any(|word| line.contains(word));
+        let opens = line.trim_end().ends_with(['{', ':']);
+        (declared || opens)
+            && line.match_indices(bare).any(|(at, found)| {
+                !line[..at].chars().next_back().is_some_and(part)
+                    && line[at + found.len()..].trim_start().starts_with('(')
+            })
+    };
+    let mut found = text
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| defines(line))
+        .map(|(index, _)| index + 1);
+    let first = found.next()?;
+    found.next().is_none().then(|| u32::try_from(first).ok())?
+}
+
+/// The place and the rest of a line that opens a finding.
+fn locate(line: &str) -> Option<(Place, &str)> {
     let mut offset = 0;
     for (index, word) in line.split(' ').enumerate() {
         let end = offset + word.len();
         if index > 6 {
             break;
         }
-        if let Some((file, number)) = path_and_line(word) {
-            return Some((file, number, &line[end..]));
+        if let Some(place) = path_and_line(word) {
+            return Some((place, &line[end..]));
         }
         offset = end + 1;
     }
     None
 }
 
-fn path_and_line(word: &str) -> Option<(String, Option<u32>)> {
+fn path_and_line(word: &str) -> Option<Place> {
     let trimmed = word.trim_matches(|c: char| "`()[]*,:;".contains(c));
     let (file, tail) = trimmed.rsplit_once(':')?;
     let digits: String = tail.chars().take_while(char::is_ascii_digit).collect();
-    if digits.is_empty() || file.is_empty() || file.contains(char::is_whitespace) {
+    if file.is_empty() || file.contains(char::is_whitespace) {
         return None;
     }
     let name = file.rsplit('/').next().unwrap_or(file);
@@ -293,19 +488,47 @@ fn path_and_line(word: &str) -> Option<(String, Option<u32>)> {
     if !extension.chars().next().is_some_and(char::is_alphabetic) {
         return None;
     }
-    Some((file.to_owned(), digits.parse().ok()))
+    if !digits.is_empty() {
+        return Some(Place {
+            file: file.to_owned(),
+            line: digits.parse().ok(),
+            name: None,
+        });
+    }
+    // A name where the line is expected: only for a path with a folder, so
+    // that a word of a sentence is not taken for one.
+    let named = tail
+        .chars()
+        .next()
+        .is_some_and(|c| c.is_alphabetic() || c == '_')
+        && tail
+            .chars()
+            .all(|c| c.is_alphanumeric() || "_.$".contains(c))
+        && file.contains('/')
+        && !file.contains("//");
+    named.then(|| Place {
+        file: file.to_owned(),
+        line: None,
+        name: Some(tail.to_owned()),
+    })
+}
+
+/// Where `needle`, which is ASCII, is in `text`, whatever its case. The
+/// text is searched as it is: a copy in lower case may have another length.
+fn find_ascii(text: &str, needle: &str) -> Option<usize> {
+    text.as_bytes()
+        .windows(needle.len())
+        .position(|window| window.eq_ignore_ascii_case(needle.as_bytes()))
 }
 
 fn scenario_after(text: &str) -> Option<&str> {
-    let lowered = text.to_lowercase();
-    let at = lowered.find("failure scenario")?;
+    let at = find_ascii(text, "failure scenario")?;
     let after = &text[at + "failure scenario".len()..];
     Some(after.trim_start_matches([':', ' ', '*']).trim())
 }
 
 fn split_scenario(rest: &str) -> (&str, Option<String>) {
-    let lowered = rest.to_lowercase();
-    match lowered.find("failure scenario") {
+    match find_ascii(rest, "failure scenario") {
         Some(at) => (
             rest[..at].trim_end(),
             scenario_after(&rest[at..]).map(str::to_owned),
@@ -318,10 +541,9 @@ fn clean_summary(text: &str) -> String {
     const SEPARATORS: &[char] = &[' ', ':', '\u{2014}', '\u{2013}', '-', '*'];
     let mut text = text.trim_start_matches(SEPARATORS);
     for _ in 0..3 {
-        let lowered = text.to_lowercase();
         let Some(word) = ["important", "pre-existing", "pre_existing", "nit"]
             .into_iter()
-            .find(|word| lowered.starts_with(word))
+            .find(|word| find_ascii(text, word) == Some(0))
         else {
             break;
         };
@@ -358,14 +580,25 @@ fn relative(file: &str, cwd: &Path, canonical: Option<&Path>) -> String {
         .to_owned()
 }
 
-/// Merges the findings of several reviewers: the same file and line once.
+/// Merges the findings of several reviewers: what a later one says of a
+/// file and a line an earlier one already reported is said once. Two
+/// findings of one reviewer are both kept, and so is one with no line.
 pub(crate) fn merge_findings(groups: Vec<Vec<NewFinding>>) -> Vec<NewFinding> {
-    let mut seen: HashSet<(String, Option<u32>)> = HashSet::new();
-    groups
-        .into_iter()
-        .flatten()
-        .filter(|finding| seen.insert((finding.file.clone(), finding.line)))
-        .collect()
+    let mut seen: HashSet<(String, u32)> = HashSet::new();
+    let mut merged = Vec::new();
+    for group in groups {
+        let new: Vec<NewFinding> = group
+            .into_iter()
+            .filter(|finding| {
+                finding
+                    .line
+                    .is_none_or(|line| !seen.contains(&(finding.file.clone(), line)))
+            })
+            .collect();
+        seen.extend(new.iter().filter_map(|f| Some((f.file.clone(), f.line?))));
+        merged.extend(new);
+    }
+    merged
 }
 
 // ---------------------------------------------------------------------------
@@ -380,18 +613,77 @@ pub(crate) struct Plan {
     pub(crate) reviewers: u32,
 }
 
-/// The reviewer's `/code-review` levels, in the order they run. One reviewer
-/// is a `low` pass (few, confident findings); the second, for a risky
-/// change, is a `medium` pass, which reads the diff from more angles.
+/// How far each reviewer looks, in the order they run. One reviewer is a
+/// `low` pass, quick (few, confident findings); the second, for a risky
+/// change, is a `medium` pass, thorough: it reads every changed file whole.
 const LEVELS: [&str; 2] = ["low", "medium"];
+
+/// The severity of what is not a defect but a file the review did not get.
+pub(crate) const NOT_READ: &str = "not read";
+
+/// What the reviewers were given, said first in what is kept of a review.
+fn read_line(whole: &str, given: &str, left: &[session::Left]) -> String {
+    let kb = |text: &str| text.len().div_ceil(1024);
+    let files = |text: &str| {
+        text.lines()
+            .filter(|line| line.starts_with("diff --git "))
+            .count()
+    };
+    let beyond = "What the reviewers opened beyond it with their reading tools is not known.";
+    if left.is_empty() {
+        format!(
+            "volee gave the whole diff of the change: {} file(s), {} KB. {beyond}",
+            files(whole),
+            kb(whole)
+        )
+    } else {
+        format!(
+            "volee gave the diff of {} file(s) of {}, {} KB of {} KB: the diff of {} file(s) was \
+             left out, each said below. {beyond}",
+            files(given),
+            files(whole),
+            kb(given),
+            kb(whole),
+            left.len()
+        )
+    }
+}
+
+/// Which instructions of the project the reviewers were given.
+fn rules_line(rules: &gitread::Instructions) -> String {
+    let mut line = if rules.given.is_empty() {
+        "The project has no CLAUDE.md nor AGENTS.md on its base branch: none was given.".to_owned()
+    } else {
+        format!(
+            "The project's instructions given, as they are on the base branch: {}.",
+            rules.given.join(", ")
+        )
+    };
+    if !rules.left.is_empty() {
+        line = format!("{line} Left out: {}.", rules.left.join(", "));
+    }
+    line
+}
+
+/// A file whose diff the request could not hold, said where findings are.
+fn left_out(left: &session::Left) -> NewFinding {
+    NewFinding {
+        file: left.file.clone(),
+        line: None,
+        severity: NOT_READ.to_owned(),
+        summary: format!(
+            "the diff of this file ({} KB) was left out of the review: the change is larger \
+             than one request holds ({} KB). Read it yourself.",
+            left.bytes.div_ceil(1024),
+            volee_proto::explain::MOST_DIFF_BYTES / 1024
+        ),
+        failure_scenario: None,
+    }
+}
 
 /// The facts of a change for the rules, read from git.
 pub(crate) fn change_of(target: &Target, tip: &str) -> Change {
-    let numstat = git(
-        &target.cwd,
-        &["diff", "--numstat", &format!("{}...{tip}", target.base)],
-    )
-    .unwrap_or_default();
+    let numstat = gitread::numstat(&target.cwd, &target.base, tip).unwrap_or_default();
     let files: Vec<FileChange> = numstat
         .lines()
         .filter_map(|line| {
@@ -405,12 +697,7 @@ pub(crate) fn change_of(target: &Target, tip: &str) -> Change {
             })
         })
         .collect();
-    let commits = git(
-        &target.cwd,
-        &["rev-list", "--count", &format!("{}..{tip}", target.base)],
-    )
-    .and_then(|count| count.trim().parse().ok())
-    .unwrap_or(0);
+    let commits = gitread::count(&target.cwd, &target.base, tip).unwrap_or(0);
     let lower = |file: &FileChange| file.path.to_lowercase();
     Change {
         repo: target.repo_name.clone(),
@@ -438,7 +725,8 @@ pub(crate) fn plan_for(rules: &RulesService, change: &Change, repo_root: &Path, 
     }
 }
 
-fn git(cwd: &Path, args: &[&str]) -> Option<String> {
+/// What `git` prints in `cwd`, or nothing when it fails or takes too long.
+pub(crate) fn git(cwd: &Path, args: &[&str]) -> Option<String> {
     let mut command = Command::new("git");
     command.arg("-C").arg(cwd).args(args);
     answer(command, GIT_WITHIN)
@@ -479,7 +767,7 @@ fn answer(mut command: Command, within: Duration) -> Option<String> {
 // The service
 
 /// What the reviewers said: the raw text, the cost and the findings, or why they failed.
-type Reviewed = Result<(String, Option<f64>, Vec<NewFinding>), String>;
+pub(crate) type Reviewed = Result<(String, Option<f64>, Vec<NewFinding>), String>;
 
 /// A branch to review, from an agent's card.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -545,6 +833,15 @@ pub(crate) enum Requested {
     NoTip,
 }
 
+/// What taking the review of a commit into another session did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Joined {
+    /// The review of that commit began: its number.
+    Began(i64),
+    /// That commit has a review already, or none can be recorded.
+    Exists,
+}
+
 /// The review service: queue, cache and runner.
 pub(crate) struct Reviews {
     settings: volee_config::Review,
@@ -567,7 +864,8 @@ impl std::fmt::Debug for Reviews {
     }
 }
 
-fn now() -> i64 {
+/// Now, in milliseconds.
+pub(crate) fn now() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| {
@@ -629,6 +927,62 @@ impl Reviews {
         self.settings.enabled
     }
 
+    /// How the rules say to review `target` at `tip`. Blocking.
+    pub(crate) fn plan(&self, target: &Target, tip: &str) -> Plan {
+        plan_for(&self.rules, &change_of(target, tip), &target.repo_root, tip)
+    }
+
+    /// The slots the sessions share: never more at once than the setting says.
+    pub(crate) fn slots(&self) -> Arc<Semaphore> {
+        Arc::clone(&self.slots)
+    }
+
+    /// Begins the review of `target` at `tip` for a session that writes it
+    /// with the explanation (ADR 0092): the same record as a review asked
+    /// alone, so that one commit never has two. A failed one is begun again.
+    pub(crate) fn join(&self, target: &Target, tip: &str, plan: &Plan, asked: bool) -> Joined {
+        let store = self.lock();
+        let new = NewReview {
+            repo: &target.repo_key(),
+            branch: &target.branch,
+            tip,
+            base: &target.base,
+            reviewers: 1,
+            model: &plan.model,
+            at: now(),
+        };
+        let id = match store.begin_review(&new) {
+            Ok(Some(id)) => id,
+            Ok(None) => {
+                let existing = store.review(new.repo, &target.branch, tip).ok().flatten();
+                match existing {
+                    Some(review)
+                        if review.status == review_status::FAILED
+                            && store.retry_review(review.id, now()).unwrap_or(false) =>
+                    {
+                        review.id
+                    }
+                    Some(review) if asked => {
+                        self.unasked().remove(&review.id);
+                        return Joined::Exists;
+                    }
+                    _ => return Joined::Exists,
+                }
+            }
+            Err(error) => {
+                tracing::warn!(%error, "cannot record the review");
+                return Joined::Exists;
+            }
+        };
+        store.start_review(id, now()).ok();
+        Joined::Began(id)
+    }
+
+    /// Keeps what the session of [`Self::join`] said of the review `id`.
+    pub(crate) fn joined(&self, id: i64, outcome: Reviewed) {
+        self.settle(id, Ok(outcome));
+    }
+
     fn lock(&self) -> std::sync::MutexGuard<'_, Store> {
         self.store
             .lock()
@@ -672,12 +1026,7 @@ impl Reviews {
         let Some(tip) = target.tip() else {
             return Requested::NoTip;
         };
-        let plan = plan_for(
-            &self.rules,
-            &change_of(target, &tip),
-            &target.repo_root,
-            &tip,
-        );
+        let plan = self.plan(target, &tip);
         if plan.reviewers == 0 {
             return Requested::Skipped;
         }
@@ -825,20 +1174,34 @@ impl Reviews {
     /// Runs the reviewers one after the other (frugal: never two models at
     /// once) and merges what they found.
     fn run_reviewers(&self, target: &Target, tip: &str, plan: &Plan) -> Reviewed {
-        let mut raw = Vec::new();
+        let commits = gitread::commits(&target.cwd, &target.base, tip);
+        let whole = crate::explain::diff_of(target, tip);
+        let (Some(commits), Some(whole)) = (commits, whole) else {
+            return Err("git could not read the change".to_owned());
+        };
+        // What one request cannot hold is left out by whole files, and each
+        // is said: nothing is cut in silence.
+        let most = usize::try_from(volee_proto::explain::MOST_DIFF_BYTES).unwrap_or(usize::MAX);
+        let (diff, left) = session::fit(&whole, most);
+        let rules = gitread::instructions(&target.cwd, &target.base);
+        let mut raw = vec![read_line(&whole, &diff, &left), rules_line(&rules)];
         let mut cost: Option<f64> = None;
-        let mut groups = Vec::new();
+        let mut groups = vec![left.iter().map(left_out).collect()];
         for level in LEVELS.iter().take(plan.reviewers.clamp(1, 2) as usize) {
             let request = ReviewRequest {
                 cwd: target.cwd.clone(),
                 base: target.base.clone(),
                 tip: tip.to_owned(),
                 level,
+                commits: commits.clone(),
+                diff: diff.clone(),
+                instructions: rules.text.clone(),
                 model: plan.model.clone(),
                 session_name: format!("{SESSION_PREFIX}-{}-{level}", &tip[..tip.len().min(8)]),
             };
             let output = self.reviewer.review(&request)?;
-            groups.push(parse_findings(&output.text, &target.cwd));
+            let mut file_at = |file: &str| gitread::blob(&target.cwd, tip, file);
+            groups.push(read_review(&output.text, &target.cwd, &mut file_at));
             raw.push(format!("## {level}\n{}", output.text.trim()));
             cost = match (cost, output.cost_usd) {
                 (Some(a), Some(b)) => Some(a + b),
@@ -855,6 +1218,7 @@ impl Reviews {
         self: &Arc<Self>,
         handle: &tokio::runtime::Handle,
         cards: &[AgentCard],
+        explains: Option<&Arc<crate::explain::Explains>>,
     ) {
         let automatic = self.automatic();
         // An agent that ended is reviewed when the person asks, not on its own.
@@ -869,21 +1233,27 @@ impl Reviews {
             let Some(target) = Target::of(card) else {
                 continue;
             };
-            if automatic {
-                if !self.was_passed(&target) {
+            let review = automatic && !self.was_passed(&target);
+            // An explanation written ahead of time carries the review that is
+            // due: one session for one commit, never two (ADR 0092).
+            let taken = explains.is_some_and(|explains| explains.finished(handle, &target, review));
+            if review {
+                if !taken {
                     self.queue(handle, &target, false, false);
                 }
-            } else if let Some(tip) = target.tip() {
+            } else if !automatic && let Some(tip) = target.tip() {
                 self.pass(&target, tip);
             }
         }
     }
 }
 
-/// Reviews finished work as it appears, while the setting says so, until `stop`. One
-/// repository beside the other: git may be silent in one of them.
+/// Reviews finished work as it appears, while the setting says so, until `stop`, and
+/// explains it where the person's setting says ahead of time. One repository beside the
+/// other: git may be silent in one of them.
 pub(crate) async fn watch_finished(
     reviews: Arc<Reviews>,
+    explains: Option<Arc<crate::explain::Explains>>,
     agents: Arc<Agents>,
     mut stop: watch::Receiver<bool>,
 ) {
@@ -902,8 +1272,9 @@ pub(crate) async fn watch_finished(
             view.agents
                 .retain(|card| card.finished_work && card.alive && read(card));
             let (reviews, handle) = (Arc::clone(&reviews), handle.clone());
+            let explains = explains.clone();
             looking.each(view.agents, only.as_deref(), move |cards| {
-                reviews.review_finished(&handle, cards);
+                reviews.review_finished(&handle, cards, explains.as_ref());
             });
         }
         tokio::select! {
@@ -977,6 +1348,162 @@ mod tests {
         assert_eq!(findings[1].summary, "old unwrap");
     }
 
+    /// A real answer of `/code-review low` (Claude Code 2.1.358, haiku): three
+    /// of its four findings name a function where the line is expected.
+    #[test]
+    fn a_finding_that_names_a_function_and_no_line_is_never_lost() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/explain/medium-review-no-lines.txt"
+        );
+        let text = std::fs::read_to_string(path)
+            .unwrap()
+            .replace("{DASH}", "\u{2014}");
+        let source = "export class PaymentGateway {\n  async refund(order, amount) {\n    \
+                      return this.client.refund(order.id);\n  }\n}\n";
+        let mut defined = |file: &str, name: &str| {
+            file.ends_with("gateway.ts")
+                .then(|| defined_once(source, name))?
+        };
+        let findings = parse_findings_at(&text, Path::new("/w"), &mut defined);
+        let found: Vec<(&str, Option<u32>, &str)> = findings
+            .iter()
+            .map(|f| (f.file.as_str(), f.line, f.severity.as_str()))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("packages/api/src/refunds/policy.ts", Some(11), "important"),
+                ("packages/payments/src/gateway.ts", Some(2), "important"),
+                ("packages/api/src/refunds/service.ts", None, "important"),
+                ("packages/payments/src/gateway.ts", Some(2), "nit"),
+            ]
+        );
+        assert!(
+            findings[1].summary.starts_with("`refund`: "),
+            "{}",
+            findings[1].summary
+        );
+        assert!(
+            findings[2]
+                .summary
+                .starts_with("`create`: le remboursement part")
+        );
+        // Two findings of one reviewer on one function are two findings.
+        assert_eq!(merge_findings(vec![findings.clone()]).len(), 4);
+        // With nothing to find the name in, all four are kept on their file.
+        let kept = parse_findings(&text, Path::new("/w"));
+        assert_eq!(kept.len(), 4);
+        assert_eq!(kept.iter().filter(|f| f.line.is_none()).count(), 3);
+    }
+
+    #[test]
+    fn a_name_is_on_a_line_only_when_one_line_defines_it() {
+        let text = "fn refund(order) {\n  check(order);\n}\nfn check(order) {\n}\n\
+                    def check(x):\n  refund(x)\n";
+        assert_eq!(
+            defined_once(text, "refund"),
+            Some(1),
+            "the call is not a definition"
+        );
+        assert_eq!(defined_once(text, "Gateway.refund"), Some(1));
+        assert_eq!(defined_once(text, "check"), None, "two definitions");
+        assert_eq!(defined_once(text, "absent"), None);
+        assert_eq!(defined_once(text, "fund"), None, "a part of a name");
+    }
+
+    #[test]
+    fn letters_that_change_length_in_lower_case_do_not_cut_a_character() {
+        let text =
+            "src/a.rs:3 - important - \u{1e9e}\u{130}\u{e9} wrong. FAILURE Scenario: \u{130} x";
+        let findings = parse_findings(text, Path::new("/w"));
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].summary, "\u{1e9e}\u{130}\u{e9} wrong.");
+        assert_eq!(findings[0].failure_scenario.as_deref(), Some("\u{130} x"));
+        assert_eq!(
+            scenario_after("\u{1e9e}\u{e9}failure scenario: x"),
+            Some("x")
+        );
+        assert_eq!(
+            clean_summary("\u{130}nit - NIT - x"),
+            "\u{130}nit - NIT - x"
+        );
+        assert_eq!(clean_summary("Important - NIT - x"), "x");
+    }
+
+    #[test]
+    fn a_finding_is_a_place_only_when_the_change_has_that_place() {
+        let text = "src/a.rs:2 - important - real\n\
+                    ../outside/secret.txt:1 - important - planted\n\
+                    /etc/conf.d/x.conf:3 - important - absolute\n\
+                    src/gone.rs:4 - nit - no file\n\
+                    src/a.rs:99 - important - no line\n\
+                    src/a.rs:0 - important - line zero\n";
+        let mut file_at = |file: &str| (file == "src/a.rs").then(|| "one\ntwo\nthree\n".to_owned());
+        let findings = read_review(text, Path::new("/w"), &mut file_at);
+        let shown: Vec<(&str, Option<u32>)> =
+            findings.iter().map(|f| (f.file.as_str(), f.line)).collect();
+        assert_eq!(
+            shown,
+            [
+                ("src/a.rs", Some(2)),
+                (NO_FILE, None),
+                (NO_FILE, None),
+                ("src/gone.rs", None),
+                ("src/a.rs", None),
+                ("src/a.rs", None),
+            ]
+        );
+        assert_eq!(findings[0].summary, "real");
+        assert!(findings[1].summary.starts_with(
+            "[said of `../outside/secret.txt:1`, which is not a file of this repository] planted"
+        ));
+        assert!(findings[2].summary.contains("`/etc/conf.d/x.conf:3`"));
+        assert_eq!(findings[3].summary, "[no such file at this commit] no file");
+        assert_eq!(
+            findings[4].summary,
+            "[the file has no line 99 at this commit] no line"
+        );
+        assert!(findings[5].summary.starts_with("[the file has no line 0"));
+    }
+
+    #[test]
+    fn what_cannot_be_read_as_a_finding_is_counted_never_dropped() {
+        let text = "Two remarks.\n\n```json\n[\n  {\"file\": \"src/a.rs\", \"line\": 1, \
+                    \"summary\": \"in the list\"},\n  {\"line\": 2, \"summary\": \"no file\"},\n  \
+                    {\"file\": \"src/a.rs\"}\n]\n```\n\nsrc/a.rs:2 - nit - beside the list\n\
+                    src/a.rs:3 - important -\n";
+        let mut file_at = |_: &str| Some("one\ntwo\nthree\n".to_owned());
+        let findings = read_review(text, Path::new("/w"), &mut file_at);
+        let said: Vec<(&str, &str)> = findings
+            .iter()
+            .map(|f| (f.severity.as_str(), f.summary.as_str()))
+            .collect();
+        assert_eq!(
+            said,
+            [
+                ("important", "in the list"),
+                ("nit", "beside the list"),
+                (
+                    NOT_READ,
+                    "3 finding(s) of the review could not be read as one: read its text"
+                ),
+            ]
+        );
+        assert_eq!(findings[2].file, NO_FILE);
+    }
+
+    #[test]
+    fn a_word_of_a_sentence_is_not_a_finding_without_a_line() {
+        for prose in [
+            "see v1.2:beta for more",
+            "README.md:intro says it",
+            "https://example.com/a.html:top - nit - x",
+        ] {
+            assert_eq!(parse_findings(prose, Path::new("/w")), [], "{prose}");
+        }
+    }
+
     #[test]
     fn prose_and_a_clean_review_give_no_finding() {
         let text = "No issues found. Listening on localhost:8080 was fine, see v1.2:3.";
@@ -999,23 +1526,70 @@ mod tests {
             cwd: PathBuf::from("/w"),
             base: "main".into(),
             tip: "abc".into(),
-            level: "low",
+            level: "medium",
+            commits: "abc fix".into(),
+            diff: "+x".into(),
+            instructions: "Never join SQL.".into(),
             model: "haiku".into(),
-            session_name: "volee-review-abc-low".into(),
+            session_name: "volee-review-abc-medium".into(),
         };
         let args = ClaudeReviewer::args(&request);
-        assert_eq!(args[1], "/code-review low main...abc");
         assert!(args.windows(2).any(|w| w == ["--model", "haiku"]));
-        assert!(args.windows(2).any(|w| w == ["--permission-mode", "plan"]));
+        assert!(args.windows(2).any(|w| w == ["--tools", "Read,Grep,Glob"]));
         assert!(
             args.windows(2)
-                .any(|w| w == ["--disallowedTools", "Edit,Write,NotebookEdit"])
+                .any(|w| w == ["--disallowedTools", "mcp__*"])
         );
+        assert!(args.iter().any(|a| a == "--strict-mcp-config"));
+        assert!(args.windows(2).any(|w| w == ["--setting-sources", "user"]));
+        assert!(
+            args.windows(2)
+                .any(|w| w == ["--append-system-prompt", "Never join SQL."])
+        );
+        assert!(args.iter().any(|a| a == "--max-budget-usd"));
         assert!(args.iter().any(|a| a.contains("disableAllHooks")));
-        assert!(!args.iter().any(|a| a == "--fix"));
+        for never in ["Bash", "plan", "/code-review", "--fix", "Edit"] {
+            assert!(!args.iter().any(|a| a.contains(never)), "{never}");
+        }
+        let (_stop, stopped) = watch::channel(false);
+        let reviewer = ClaudeReviewer::new("claude".into(), Duration::from_secs(1), stopped)
+            .speaking(Some("fran\u{e7}ais".into()));
+        let input = reviewer.input(&request);
+        assert!(input.starts_with("Review a change before a person reads it."));
+        assert!(input.contains(
+            "Write this whole answer in the language named \"fran\u{e7}ais\" (these quotes hold"
+        ));
+        assert!(input.contains("Look further than a first pass would"));
+        assert!(input.contains("commits (git log main..abc)\nabc fix\n"));
         assert!(is_review_session(Some(&request.session_name)));
         assert!(!is_review_session(Some("my work")));
         assert!(!is_review_session(None));
+    }
+
+    #[test]
+    fn what_the_review_did_not_get_is_said_file_by_file() {
+        let left = [session::Left {
+            file: "src/big.rs".into(),
+            bytes: 300 * 1024,
+        }];
+        let one = format!("diff --git a/x b/x\n{}\n", "+".repeat(100 * 1024 - 20));
+        let whole = format!(
+            "{one}diff --git a/src/big.rs b/src/big.rs\n{}",
+            "+".repeat(300 * 1024)
+        );
+        let line = read_line(&whole, &one, &left);
+        assert!(line.contains("1 file(s) of 2, 100 KB of 401 KB"), "{line}");
+        assert!(line.contains("the diff of 1 file(s) was left out"));
+        let all = read_line(&one, &one, &[]);
+        assert!(
+            all.contains("the whole diff of the change: 1 file(s), 100 KB."),
+            "{all}"
+        );
+        assert!(all.contains("is not known"));
+        let finding = left_out(&left[0]);
+        assert_eq!((finding.file.as_str(), finding.line), ("src/big.rs", None));
+        assert_eq!(finding.severity, NOT_READ);
+        assert!(finding.summary.contains("(300 KB)") && finding.summary.contains("(250 KB)"));
     }
 
     #[test]
@@ -1087,7 +1661,7 @@ mod tests {
         run_git(root, &["add", "-A"]);
         run_git(root, &["commit", "-qm", "base"]);
         run_git(root, &["switch", "-qc", branch]);
-        std::fs::write(root.join("util.py"), "a = 1\nb = 2\n").unwrap();
+        std::fs::write(root.join("util.py"), "a = 1\nb = 2\n".repeat(6)).unwrap();
         run_git(root, &["commit", "-qam", "work"]);
         let target = Target {
             guessed: false,
@@ -1236,7 +1810,7 @@ mod tests {
         let handle = tokio::runtime::Handle::current();
         let reviews = Arc::clone(reviews);
         let cards: Vec<AgentCard> = targets.iter().map(|target| finished(target)).collect();
-        tokio::task::spawn_blocking(move || reviews.review_finished(&handle, &cards))
+        tokio::task::spawn_blocking(move || reviews.review_finished(&handle, &cards, None))
             .await
             .unwrap();
     }

@@ -223,8 +223,10 @@ commits its base does not, whether it said `volee done` or not. While something 
 asked of its mission did not start, its branch is not finished. volee gives the change a **risk** (`low`, `medium`,
 `high`) with the reasons, from your [rules](../reference/rules.md): paths
 touched, size, migrations, dependency files, code changed without a test. The
-**pre-review** is Claude Code's own `/code-review`, run read-only: an opinion,
-never a gate.
+**pre-review** is a session of Claude Code that only reads, with a request volee
+writes: an opinion, never a gate. The same session can write the **explanation** of the
+change: what it does, why, where to look first and one path through the code, in your
+language ([the AI review](configuration.md#review)).
 
 ## Delivery evidence
 

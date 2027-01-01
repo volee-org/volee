@@ -102,7 +102,7 @@ See [the decision](../adr/0029-stale-window-warning.md).
 | Key | Window | Holds |
 | --- | --- | --- |
 | `M` | **Messages** | Two parts, `tab` goes from one to the other: [For you](decisions.md#for-you), what waits for you; and [Between agents](#between-agents), what the agents wrote to one another. It opens on the request of the selected agent, or on the first |
-| `R` | **To review** | [The finished work](decisions.md#finished-work), one line each: it holds nobody up, so it has a window and a count of its own. `↑` and `↓` go from one work to the next, `↵` opens [its change](decisions.md#reading-the-change), a digit chooses what to do with it, and `n` goes back to who waits. `o` on a finished agent opens its work over this window, and `esc` comes back to its line. Until 0.33.0 finished work was the last group of Messages, `n` walked through it, and `R` raised the risk of an open work, which is `K` now; what an agent launched is on `O` |
+| `R` | **To review** | [The finished work](decisions.md#finished-work), one line each: it holds nobody up, so it has a window and a count of its own. `↑` and `↓` go from one work to the next, each shown in three parts (asked, done, to know), `↵` opens [its change](decisions.md#reading-the-change), one line of keys says what else you can do (`m` merge, `f` a fix, `z` later, `x` seen), and `n` goes back to who waits. `o` on a finished agent opens its work over this window, and `esc` comes back to its line. Until 0.33.0 finished work was the last group of Messages, `n` walked through it, and `R` raised the risk of an open work, which is `K` now; what an agent launched is on `O` |
 | `J` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals and the closing of a mission (not yet ending an agent). A column says who did it: `auto` for volee by itself, `you` for what you asked, `agent` for a mission an agent closed because you asked it, `lead` for a question the lead answered for you ([`lead.answers`](configuration.md#lead)), nothing for a [setting](configuration.md): its line says from where it was changed |
 | `W` | **Worktrees** | The worktrees of your repositories |
 | `H` | **History** | The missions that are closed, the newest first, one line each: the day, the name, the project, the version or the pull request, who did it, and the line left when it was closed. `/` filters, `↵` opens all that was kept of it (what it was for, each action and what came of it, what was said when it was closed), `y` copies its link. A mission closed by an earlier volee has only its day, its name and its line |
@@ -127,7 +127,7 @@ Everywhere:
 | `v` | The tree as a list, and back |
 | `s` | In the list, [another order](#all-as-a-list): most urgent first, latest first, by name |
 | `]`, `[` | In the tree, [the tab of the next lead](#one-tab-per-lead), of the one before |
-| `1` to `9` | In the tree, the tab of that number. In Messages and To review, the answer or the choice of that number. In Journal, Worktrees and History, nothing |
+| `1` to `9` | In the tree, the tab of that number. In Messages, the answer or the choice of that number; in To review, only on the result of an action of a mission. In Journal, Worktrees and History, nothing |
 | `n`, `N` | The next, the previous agent that waits for you, then those that would like your opinion: from the tree, the list or a window. They do not walk the finished work, which holds nobody up: `R` has it. In a conversation read only, `n` opens what waits elsewhere |
 | `M`, `R`, `J`, `W`, `H` | [The windows](#the-windows) |
 | `tab`, `shift+tab` | The rail, then the tree; under 100 columns, open or close the rail panel |
@@ -493,6 +493,20 @@ A larger card is read like a few sentences, whole and always in this order:
    its coordinator too, everything is committed and delivered, and the tests of its version
    passed. In several repositories it is judged in each: `Merged in shop-api, not in
    shop-web.` Once nobody who worked on its branch is listed, nothing is said of it.
+
+### The size of a work
+
+`+212 −18 ↑3 not committed`: the lines its branch added and removed against its base, the
+commits it is ahead by, and `not committed` when files of its worktree are in no commit
+yet. What was added is green and what was removed is red on every screen that says it:
+the cards, the list, the box under the rail, the window of an agent, the result of an
+action, finished work and its files, Messages, and the review window. The rest of the
+line keeps its tone, and a count of zero has no color: nothing was added, or removed.
+The green is the one of your [theme](../reference/themes.md), made lighter or darker
+where it would not read well on its ground, as the colors of code are. The red is
+quieter than the red of an agent that waits for you, and never bold: the full red of a
+card is still always somebody to answer
+([ADR 0088](../adr/0088-code-is-coloured-after-the-first-paint.md), point 11).
 
 The card of a mission has the last words of its coordinator, who says what comes next, and
 names the agents that wait for you. When their cards do not all fit on the screen, it also

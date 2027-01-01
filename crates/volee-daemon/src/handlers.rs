@@ -196,6 +196,26 @@ pub(crate) async fn dispatch(
             )
             .await,
         ),
+        volee_proto::change::Summary::NAME => respond(
+            crate::work::summary::summary(shared, parse::<volee_proto::change::Summary>(params)?)
+                .await,
+        ),
+        volee_proto::change::Approve::NAME => respond(
+            crate::work::approval::approve(
+                shared,
+                peer,
+                parse::<volee_proto::change::Approve>(params)?,
+            )
+            .await,
+        ),
+        volee_proto::change::ApproveBack::NAME => respond(
+            crate::work::approval::back(
+                shared,
+                peer,
+                parse::<volee_proto::change::ApproveBack>(params)?,
+            )
+            .await,
+        ),
         volee_proto::change::RemarksRead::NAME => respond(
             crate::work::remarks::read(
                 shared,
@@ -229,6 +249,26 @@ pub(crate) async fn dispatch(
         act::ReviewRequest::NAME => {
             respond(acts::review_request(shared, parse::<act::ReviewRequest>(params)?).await)
         }
+        volee_proto::explain::ExplainGet::NAME => respond(
+            crate::explain::acts::get(shared, parse::<volee_proto::explain::ExplainGet>(params)?)
+                .await,
+        ),
+        volee_proto::explain::ExplainRequest::NAME => respond(
+            crate::explain::acts::request(
+                shared,
+                peer,
+                parse::<volee_proto::explain::ExplainRequest>(params)?,
+            )
+            .await,
+        ),
+        volee_proto::explain::ExplainStop::NAME => respond(
+            crate::explain::acts::stop(
+                shared,
+                peer,
+                parse::<volee_proto::explain::ExplainStop>(params)?,
+            )
+            .await,
+        ),
         act::Merge::NAME => respond(acts::merge(shared, peer, parse::<act::Merge>(params)?).await),
         act::Fix::NAME => respond(acts::fix(shared, peer, parse::<act::Fix>(params)?).await),
         letters::LettersSend::NAME => respond(
@@ -265,6 +305,10 @@ pub(crate) async fn dispatch(
         }
         volee_proto::settings::SettingsList::NAME => {
             respond(crate::settings::list(shared, peer).await)
+        }
+        volee_proto::language::LanguageGet::NAME => respond(crate::language::get(shared).await),
+        volee_proto::language::LanguageSkip::NAME => {
+            respond(crate::language::skip(shared, peer).await)
         }
         volee_proto::settings::SettingsSet::NAME => {
             let params = parse::<volee_proto::settings::SettingsSet>(params)?;

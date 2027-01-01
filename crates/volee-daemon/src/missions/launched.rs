@@ -401,11 +401,14 @@ pub(crate) async fn told(
     let told = blocking(move || {
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
         let launches = store.open().map_err(DaemonError::Unavailable)?;
+        let who = crate::launches::Who::of(&record, &snapshot, &caller, &launches);
         if !launches.iter().any(|known| known.id == record.id) {
             may_add(&store, &snapshot, &caller, &launches, &record)
                 .map_err(DaemonError::InvalidParams)?;
         }
-        store.told(record, peer).map_err(DaemonError::Unavailable)
+        store
+            .told(record, peer, who)
+            .map_err(DaemonError::Unavailable)
     });
     told.await?
 }

@@ -209,8 +209,10 @@ def _run(j, sandbox, lead, missions, tree, branch_of, branches, git, sleepers, e
             "land is in Worktrees, left by its mission",
             bool(left) and ui.sees("left by " + m2, timeout=30),
             ({w: listed(j).get(w) for w in (w1, w2)}, ui.screen()[:3000]))
+    # The row has the start of the reason: its end is cut when the weight of the folder has come,
+    # and the whole of it is read below, where `c` says it.
     j.require("Worktrees lists the worktree with the lab, and says why it stays",
-              j.wait(lambda: unfold(ui) or "lab/ ({} files".format(FILES) in row_of(
+              j.wait(lambda: unfold(ui) or "it holds files git ignores" in row_of(
                   ui, branch_of(m1)), 30),
               ui.screen()[:3000])
     j.check("and the one whose work did not land, with its own reason",

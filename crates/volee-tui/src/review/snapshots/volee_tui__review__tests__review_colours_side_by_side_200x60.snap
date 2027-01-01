@@ -1,0 +1,43 @@
+---
+source: crates/volee-tui/src/review/tests.rs
+expression: "kinds_on_screen(&mut app, LARGE)"
+---
+ @@ -12,12 +12,18 @@
+
+  12   /// One line of the ledger: what moved, and why.                     │  12   /// One line of the ledger: what moved, and why.
+       ccc ccc cccc cc ccc ccccccc cccc cccccc ccc cccc                             ccc ccc cccc cc ccc ccccccc cccc cccccc ccc cccc
+  13   #[derive(Debug, Clone, PartialEq)]                                   │  13   #[derive(Debug, Clone, PartialEq)]
+       aaaaaaaaaaaaaaa aaaaaa aaaaaaaaaaa                                           aaaaaaaaaaaaaaa aaaaaa aaaaaaaaaaa
+  14   pub struct Entry {                                                   │  14   pub struct Entry {
+       kkk kkkkkk ttttt                                                             kkk kkkkkk ttttt
+  15       pub order: OrderId,                                              │  15       pub order: OrderId,
+           kkk        ttttttt                                                           kkk        ttttttt
+▌ 16 −     pub amount: i64,                                                 │  16 +     pub amount: Money,
+^          kkk         ^^^                                                              kkk         ^^^^^
+                                                                            │  17 +     pub kind: Kind,
+                                                                                        kkk       tttt
+  17   }                                                                    │  18   }
+
+  18                                                                        │  19
+
+  19   impl Entry {                                                         │  20   impl Entry {
+       kkkk ttttt                                                                   kkkk ttttt
+                                                                            │  21 +     /* A refund is written as a negative amount,
+                                                                                        cc c cccccc cc ccccccc cc c cccccccc ccccccc
+                                                                            │  22 +        never as a removed line. */
+                                                                                           ccccc cc c ccccccc ccccc cc
+  20 −     pub fn refund(order: OrderId, amount: i64) -> Self {             │  23 +     pub fn refund(order: OrderId, amount: Money) -> Result<Self, Led…
+           kkk kk ffffff        ttttttt          ^^^     ^^^^                           kkk kk ffffff        ttttttt          ^^^^^     ^^^^^^^^^^^^ ^^^^
+  21 −         Self { order, amount: -amount }                              │
+               kkkk
+                                                                            │  24 +         if amount.cents == 0 {
+                                                                                            kk                 n
+                                                                            │  25 +             return Err(LedgerError::Empty("refund of 0"));
+                                                                                                kkkkkk ttt ttttttttttt  ttttt sssssss ss ss
+                                                                            │  26 +         }
+
+                                                                            │  27 +         Ok(Self { order, amount: amount.negated(), kind: Kind::Refun…
+                                                                                            tt kkkk                         fffffff          tttt  ttttt
+  22       }                                                                │  28       }
+
+  23   }                                                                    │  29   }

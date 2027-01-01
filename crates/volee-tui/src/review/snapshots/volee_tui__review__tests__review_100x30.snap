@@ -3,9 +3,10 @@ source: crates/volee-tui/src/review/tests.rs
 expression: text
 ---
  VOLEE   ◉ 1 waits for you  api-orders                                               ✓ 1 to review
-╔═ Review ══ docs-api · +613 −126 ═════════════════════════════════════════════════════ esc close ═╗
-║ 12 files to read · 2 folded                                                               t tree ║
-║ ‹ routes.ts   M gateway.ts +16 −4   stripe_client.ts ›                      file 10/12 · chg 2/5 ║
+╔═ Review ══ Documents the orders endpoints · docs-api · +625 −130 ════════════════════ esc close ═╗
+║ ✓ tested on this result · 16 files · docs-api says: Endpoint, policy and gateway w…  v the work  ║
+║ 14 files to read · 2 folded                                             a explain  d end  t tree ║
+║ ‹ routes.ts   M gateway.ts +16 −4   stripe_client.ts ›                      file 11/14 · chg 2/5 ║
 ║ @@ -38,6 +38,18 @@ export class PaymentGateway {                                                 ║
 ║  38  38     async capture(orderId: string, amount: Money): Promise<Capture> {                    ║
 ║  39  39       const order = await this.orders.find(orderId);                                     ║
@@ -29,6 +30,5 @@ expression: text
 ║ @@ -71,10 +83,10 @@ export class PaymentGateway {                                                ║
 ║  71  83     private async retry<T>(call: () => Promise<T>): Promise<T> {                         ║
 ║  72     −     for (let attempt = 0; attempt < 3; attempt++) {                                    ║
-║      84 +     for (let attempt = 0; attempt < this.retries; attempt++) {                         ║
 ╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
- REVIEW   tab file   ] [ change   space read   c remark   t tree   ? keys   esc close
+ REVIEW   tab file   ] [ change   space read   c remark   t tree   d end   ? keys   esc close

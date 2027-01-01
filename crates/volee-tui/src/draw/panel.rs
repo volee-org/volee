@@ -208,7 +208,7 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, Color)> {
         }
         Status::Idle | Status::Merged => {
             if agent.changes.is_some_and(|c| c.merged) && agent.merged_commit.is_some() {
-                lines.push((app.work_of(agent, u16::MAX), theme::GREEN.into()));
+                lines.push((app.work_of(agent, u16::MAX).text, theme::GREEN.into()));
             }
             let rests = match app.at_work(agent) {
                 Some(_) => "Its coordinator waits for its next instruction.",
@@ -365,7 +365,7 @@ fn facts(app: &App, agent: &UiAgent, width: usize) -> Vec<Said> {
             app.branch_of(agent).unwrap_or_default().to_owned(),
             text,
         ),
-        ("changes", app.changes_of(agent, changes), text),
+        ("changes", app.changes_of(agent, changes).text, text),
         // Whether its finished work is what its check passed on (ADR 0079).
         (
             "proof",
@@ -540,6 +540,9 @@ pub(super) fn under(app: &mut App, buffer: &mut Buffer, area: Rect) {
     for ((line, color), y) in lines.iter().zip(inside.y..) {
         put(buffer, inside.x + 1, y, size(width), line, fg(*color));
     }
+    // What its work added and removed, in their colors.
+    let known = app.changes_of(agent, u16::MAX);
+    super::counts::mark(buffer, inside, known.known());
     let keys = keys.trim();
     if !keys.is_empty() {
         let words = format!(" {keys} ");

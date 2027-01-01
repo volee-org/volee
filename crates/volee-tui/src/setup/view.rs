@@ -202,6 +202,9 @@ pub(crate) fn draw(wizard: &Wizard, context: &Context<'_>, buffer: &mut Buffer, 
         *first = (format!("  ↑ {} more above", skip + 1), fg(theme::DIM));
     }
     write(buffer, inside, inside.y, &shown);
+    if wizard.step == Step::Language {
+        quiet_hint(buffer, inside);
+    }
     let at = inside
         .bottom()
         .saturating_sub(u16::try_from(keys.len()).unwrap_or(1));
@@ -237,6 +240,26 @@ pub(crate) fn draw(wizard: &Wizard, context: &Context<'_>, buffer: &mut Buffer, 
             "any key closes",
             fg(theme::DIM),
         );
+    }
+}
+
+/// The hint beside the field of the language is grey, as in the window asked
+/// once: a line has one style here, and the field is bright.
+fn quiet_hint(buffer: &mut Buffer, inside: Rect) {
+    let hint = crate::language::HINT;
+    let wide = u16::try_from(hint.chars().count()).unwrap_or(u16::MAX);
+    for y in inside.y..inside.bottom() {
+        let row: String = (inside.x..inside.right())
+            .map(|x| buffer[(x, y)].symbol().to_owned())
+            .collect();
+        let Some(byte) = row.find(hint) else { continue };
+        let from = inside.x + u16::try_from(row[..byte].chars().count()).unwrap_or(0);
+        for x in from..(from + wide).min(inside.right()) {
+            let cell = &mut buffer[(x, y)];
+            cell.set_style(fg(theme::DIM));
+            cell.modifier.remove(ratatui::style::Modifier::BOLD);
+        }
+        return;
     }
 }
 
@@ -354,6 +377,11 @@ fn footer(wizard: &Wizard, keys: Lines) -> Lines {
                         lines.push((line, fg(theme::DIM)));
                         continue;
                     }
+                    Task::Language(kept) => {
+                        let line = format!("  {}", super::language::file_line(kept.as_deref()));
+                        lines.push((line, fg(theme::DIM)));
+                        continue;
+                    }
                     Task::Agents => "~/.claude/settings.json: volee's own hooks, nothing else",
                     Task::Theme(_) => "tui.json: the colors",
                     Task::Lazygit => "tui.json: the diff offered first",
@@ -424,6 +452,11 @@ fn content(
                 "↑↓ look   ↵ keep   b background   ← back   esc skip",
             );
             ("the colors of volee", lines, cursor, keys)
+        }
+        Step::Language => {
+            let (lines, cursor) = super::language::lines(wizard, (wide, room));
+            keys.push((super::language::keys(wizard), fg(theme::DIM)));
+            ("the language of the AI · asked first", lines, cursor, keys)
         }
         Step::Practice => {
             let (lines, cursor) = super::practice::lines(wizard, (wide, room));
@@ -779,6 +812,7 @@ fn ais(wizard: &Wizard) -> (Lines, usize) {
                 format!("✓ good practice: {}", position.says()),
                 fg(theme::DIM),
             )),
+            (Task::Language(kept), Ok(())) => Some(super::language::wrote(kept.as_deref())),
             (Task::Agents, Ok(())) => Some(("✓ volee is connected".to_owned(), fg(theme::DIM))),
             (Task::Lazygit, Ok(())) => {
                 Some(("✓ lazygit is offered first".to_owned(), fg(theme::DIM)))
@@ -1121,6 +1155,7 @@ fn done(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> Lines {
             Task::Config => format!("✗ config.lua: {why}"),
             Task::Review(_) => format!("✗ the automatic review: {why}"),
             Task::Practice(_) => format!("✗ good practice: {why}"),
+            Task::Language(_) => format!("✗ the language of the AI: {why}"),
             Task::Agents => format!("✗ connecting the agents: {why}"),
             Task::Project { name, .. } => format!("✗ {name}: {why}"),
             Task::Roles(_) => format!("✗ recording the roles: {why}"),
@@ -1310,18 +1345,36 @@ pub(crate) fn status(wizard: &Wizard) -> (String, &'static str) {
 fn step_status(wizard: &Wizard) -> (String, &'static str) {
     // The question of good practice is one more step when this setup asks it.
     let more = usize::from(wizard.practice.is_some());
-    let of = 4 + more;
+    // And the language of the AI, asked first.
+    let first = usize::from(wizard.language.is_some());
+    let of = 4 + more + first;
     match wizard.step {
         Step::Looking => ("looking".to_owned(), "esc skip"),
-        Step::Found => (format!("1 of {of} · found"), "↵ next   esc skip"),
-        Step::Theme => (format!("2 of {of} · colors"), "↵ keep   esc skip"),
-        Step::Practice => (format!("3 of {of} · good practice"), "↵ keep   esc skip"),
+        Step::Found => (
+            format!(
+                "{} of {of} · found",
+                1 + usize::from(wizard.language.is_some())
+            ),
+            "↵ next   esc skip",
+        ),
+        Step::Language => (
+            format!("1 of {of} · the language of the AI"),
+            "↵ keep   esc pass",
+        ),
+        Step::Theme => (
+            format!("{} of {of} · colors", 2 + first),
+            "↵ keep   esc skip",
+        ),
+        Step::Practice => (
+            format!("{} of {of} · good practice", 3 + first),
+            "↵ keep   esc skip",
+        ),
         Step::Choices => {
             let count = wizard.tasks().len();
             (
                 format!(
                     "{} of {of} · {count} {} to write",
-                    3 + more,
+                    3 + more + first,
                     plural(count, "change", "changes")
                 ),
                 "↵ write   esc write nothing",

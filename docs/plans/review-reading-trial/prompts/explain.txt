@@ -1,0 +1,13 @@
+Explain a change to the person who will review it, before they read the diff. The change is what the commit TIP adds to the branch BASE in this repository: read it with `git diff BASE...TIP` and `git log BASE..TIP`, and open any file you need as it is at TIP. Do not modify anything.
+
+Write for a reader who did not follow the work. Answer with one JSON object in a fenced ```json block, and nothing after it, with exactly these keys:
+
+- "what": two to five sentences on what the change does, seen from the product and from the code.
+- "why": one to three sentences on the reason, as far as the commits and the code say it. If they do not say, say so.
+- "look_first": at most five places the reviewer should read first, the most important first. Each is {"file": the path from the root of the repository, "line": a line number in that file as it is at TIP, "says": one sentence on why to look there}.
+- "not_in_it": one or two sentences on what the change leaves out or leaves open, or "" when there is nothing to say.
+- "flow": null, or one flow that the change creates or alters: {"title": a short title, "steps": [...]}. Each step is {"from": who calls, "verb": a short verb phrase, "to": what is called or written, "file": the path of the file where "to" is defined, "line": the line number, in that file as it is at TIP, where it is defined, "name": the bare identifier written on that line, exactly as in the code (for example "create", not "RefundService.create")}. Give a flow only when the change has a chain of calls that crosses several files and a drawing would help the reviewer; for a small or local change answer null. At most ten steps, in the order they happen.
+
+Language: write every sentence, the title of the flow and every "verb" in French. Never translate a name of the code (a file, a function, a class, a table, a route): write it exactly as it is in the code. The keys of the JSON stay as they are given here.
+
+Every file and line you give must exist at TIP: read the file with its line numbers before you cite it.

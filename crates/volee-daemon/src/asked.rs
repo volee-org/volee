@@ -37,7 +37,7 @@ pub(crate) enum Fate {
 
 /// What becomes of `method`. The one place that says it: a method that is not here is
 /// refused as unknown ([`crate::server`]), so that a new one is never forgotten.
-#[allow(clippy::match_same_arms)] // Apart, with why.
+#[allow(clippy::match_same_arms, clippy::too_many_lines)] // Apart, with why: one line a method.
 pub(crate) fn fate_of(method: &str) -> Option<Fate> {
     use Fate::{ToItsEnd, WithItsClient};
     Some(match method {
@@ -48,8 +48,13 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         act::Fix::NAME => ToItsEnd("a fix request"),
         act::SetRisk::NAME => ToItsEnd("the risk of a work"),
         volee_proto::change::MarkRead::NAME => ToItsEnd("a file marked read"),
+        volee_proto::change::Approve::NAME => ToItsEnd("the approval of a work"),
+        volee_proto::change::ApproveBack::NAME => ToItsEnd("taking an approval back"),
+        volee_proto::language::LanguageSkip::NAME => ToItsEnd("the language of the AI"),
         RemarkWrite::NAME | RemarksSend::NAME => ToItsEnd("remarks on a change"),
         act::ReviewRequest::NAME => ToItsEnd("a review"),
+        volee_proto::explain::ExplainRequest::NAME => ToItsEnd("the explanation of a change"),
+        volee_proto::explain::ExplainStop::NAME => ToItsEnd("the stop of an explanation"),
         letters::LettersSend::NAME => ToItsEnd("a message"),
         letters::LettersTakeBack::NAME => ToItsEnd("taking a message back"),
         questions::Ask::NAME => ToItsEnd("a question of an agent"),
@@ -126,7 +131,10 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         | volee_proto::change::File::NAME
         | volee_proto::change::RemarksRead::NAME
         | volee_proto::change::TouchedParts::NAME
+        | volee_proto::change::Summary::NAME
+        | volee_proto::language::LanguageGet::NAME
         | act::ReviewGet::NAME
+        | volee_proto::explain::ExplainGet::NAME
         | act::EditorCommand::NAME
         | act::UiSettings::NAME
         | settings::SettingsList::NAME

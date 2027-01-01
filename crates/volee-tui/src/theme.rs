@@ -160,6 +160,52 @@ pub(crate) fn mix(from: impl Into<Color>, to: impl Into<Color>, at: f32) -> Colo
     Color::Rgb(one(r, x), one(g, y), one(b, z))
 }
 
+/// How far two colors are in brightness, from 1 (the same) to 21 (black on
+/// white), as WCAG 2 counts it; `None` when only the terminal knows one of
+/// them.
+pub(crate) fn contrast(one: impl Into<Color>, other: impl Into<Color>) -> Option<f32> {
+    let light = |color: Color| {
+        let Color::Rgb(r, g, b) = color else {
+            return None;
+        };
+        let part = |byte: u8| {
+            let value = f32::from(byte) / 255.0;
+            if value <= 0.039_28 {
+                value / 12.92
+            } else {
+                ((value + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        Some(0.2126 * part(r) + 0.7152 * part(g) + 0.0722 * part(b))
+    };
+    let (one, other) = (light(one.into())?, light(other.into())?);
+    Some((one.max(other) + 0.05) / (one.min(other) + 0.05))
+}
+
+/// `color`, or the nearest to it that can be read on `ground`: moved toward
+/// white on a dark theme and toward black on a light one, which keeps its
+/// hue, until its [`contrast`] is `least`. A color only the terminal knows is
+/// left as it is.
+pub(crate) fn readable(color: impl Into<Color>, ground: impl Into<Color>, least: f32) -> Color {
+    let (color, ground) = (color.into(), ground.into());
+    if contrast(color, ground).is_none() {
+        return color;
+    }
+    let far = if on_light() {
+        Color::Rgb(0, 0, 0)
+    } else {
+        Color::Rgb(0xff, 0xff, 0xff)
+    };
+    let mut nearest = color;
+    for step in 0..=16_u8 {
+        nearest = mix(color, far, f32::from(step) / 16.0);
+        if contrast(nearest, ground).is_none_or(|ratio| ratio >= least) {
+            break;
+        }
+    }
+    nearest
+}
+
 pub(crate) fn fg(color: impl Into<Color>) -> Style {
     Style::new().fg(color.into())
 }

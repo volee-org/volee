@@ -277,6 +277,10 @@ impl SetupHost for Fake {
         self.did(format!("practice {}", position.word()));
         Ok(())
     }
+    fn write_language(&self, name: Option<&str>) -> Result<(), String> {
+        self.did(format!("language {}", name.unwrap_or("skipped")));
+        Ok(())
+    }
     fn write_config(&self) -> Result<PathBuf, String> {
         self.did("config".to_owned());
         *self.configured.lock().unwrap() = true;
@@ -364,6 +368,7 @@ fn answer(app: &mut App, host: &Fake, effect: Option<Effect>) {
                         Task::Config => host.write_config().map(drop),
                         Task::Review(on) => host.write_review(*on),
                         Task::Practice(position) => host.write_practice(*position),
+                        Task::Language(kept) => host.write_language(kept.as_deref()),
                         Task::Agents => host.agents_setup().map(drop),
                         Task::Theme(chosen) => host.write_theme(chosen),
                         Task::Lazygit => host.write_lazygit(),
@@ -1743,4 +1748,160 @@ fn good_practice_is_not_asked_of_somebody_who_answered_or_by_an_older_daemon() {
     to_choices(&mut app);
     write_choices(&mut app, &host);
     assert!(!done(&host).iter().any(|did| did.starts_with("practice")));
+}
+
+/// A setup opened while the daemon says the language of the AI as `language`.
+fn opened_with_language(language: volee_proto::language::AiLanguage) -> (App, Arc<Fake>) {
+    let host = Arc::new(Fake::default());
+    let mut app = app(&host);
+    app.snapshot.language = Some(Box::new(language));
+    screen(&mut app, 100, 30);
+    let effect = press(
+        &mut app,
+        &[KeyCode::Char(' '), KeyCode::Char('u'), KeyCode::Char('s')],
+    );
+    answer(&mut app, &host, effect);
+    (app, host)
+}
+
+#[test]
+fn the_language_of_the_ai_is_asked_first_filled_with_the_guess() {
+    use volee_proto::language::Asked;
+    let guess = crate::language::tests::guessed("français", Asked::Never);
+    let (mut app, host) = opened_with_language(guess);
+    // The very first step, before what volee found.
+    assert_eq!(step(&app), Some(Step::Language));
+    // No letter leaves from there: ctrl+c does, as everywhere, and the keys say so.
+    assert!(screen(&mut app, 100, 30).contains("esc pass   ctrl+c quit"));
+    let leave = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
+    assert_eq!(app.key(leave), Some(Effect::Quit));
+    assert_eq!(done(&host), Vec::<String>::new());
+    for (width, height) in [(200, 60), (100, 30)] {
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains("▸ français▏"), "{shown}");
+        assert!(shown.contains("↵ keep “français”"), "{shown}");
+        assert!(shown.contains("1 of 5 · the language of the AI"), "{shown}");
+        assert!(shown.contains("asked first"), "{shown}");
+        insta::assert_snapshot!(format!("start_language_{width}x{height}"), shown);
+    }
+    let shown = screen(&mut app, 200, 60);
+    assert!(
+        shown.contains("a guess: the language setting of Claude Code says “français”"),
+        "{shown}"
+    );
+    // Every letter is text: neither `q` nor `c` nor `D` leaves the field.
+    for _ in 0.."français".chars().count() {
+        press(&mut app, &[KeyCode::Backspace]);
+    }
+    // An empty name is not kept.
+    press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(step(&app), Some(Step::Language));
+    for c in "qcD".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    assert_eq!(step(&app), Some(Step::Language));
+    assert!(screen(&mut app, 200, 60).contains("▸ qcD▏"));
+    for _ in 0..3 {
+        press(&mut app, &[KeyCode::Backspace]);
+    }
+    for c in "Deutsch".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(step(&app), Some(Step::Found));
+    assert!(screen(&mut app, 100, 30).contains("2 of 5 · found"));
+    // `←` comes back to the field, which kept what was typed.
+    press(&mut app, &[KeyCode::Left]);
+    assert_eq!(step(&app), Some(Step::Language));
+    assert!(screen(&mut app, 200, 60).contains("▸ Deutsch▏"));
+    press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
+    assert_eq!(step(&app), Some(Step::Theme));
+    assert!(screen(&mut app, 100, 30).contains("3 of 5 · colors"));
+    press(&mut app, &[KeyCode::Left]);
+    assert_eq!(step(&app), Some(Step::Found));
+    press(&mut app, &[KeyCode::Enter, KeyCode::Esc]);
+    assert_eq!(step(&app), Some(Step::Choices));
+    // Nothing is written before `y`, and what is asked names it.
+    assert_eq!(done(&host), Vec::<String>::new());
+    press(&mut app, &[KeyCode::Enter]);
+    let shown = screen(&mut app, 120, 40);
+    assert!(
+        shown.contains("settings.json: the language of the AI, “Deutsch”"),
+        "{shown}"
+    );
+    let effect = press(&mut app, &[KeyCode::Char('y')]);
+    answer(&mut app, &host, effect);
+    assert!(
+        done(&host).contains(&"language Deutsch".to_owned()),
+        "{:?}",
+        done(&host)
+    );
+    let shown = screen(&mut app, 120, 40);
+    assert!(
+        shown.contains("✓ language of the AI: Deutsch, your choice"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn esc_on_the_language_passes_the_step_and_the_guess_stays_a_guess() {
+    use volee_proto::language::Asked;
+    let guess = crate::language::tests::guessed("français", Asked::Never);
+    let (mut app, host) = opened_with_language(guess);
+    press(&mut app, &[KeyCode::Esc]);
+    // The setup is still there: only the step was passed.
+    assert_eq!(step(&app), Some(Step::Found));
+    // Checking the machine again does not ask twice.
+    let effect = press(&mut app, &[KeyCode::Char('c')]);
+    answer(&mut app, &host, effect);
+    assert_eq!(step(&app), Some(Step::Found));
+    press(&mut app, &[KeyCode::Enter, KeyCode::Esc, KeyCode::Enter]);
+    let shown = screen(&mut app, 120, 40);
+    assert!(
+        shown.contains("settings.json: the language of the AI stays a guess, not asked again"),
+        "{shown}"
+    );
+    let effect = press(&mut app, &[KeyCode::Char('y')]);
+    answer(&mut app, &host, effect);
+    assert!(
+        done(&host).contains(&"language skipped".to_owned()),
+        "{:?}",
+        done(&host)
+    );
+}
+
+#[test]
+fn the_language_is_not_asked_once_chosen_once_passed_or_by_an_older_daemon() {
+    use volee_proto::language::Asked;
+    for language in [
+        crate::language::tests::chosen("Deutsch"),
+        crate::language::tests::guessed("français", Asked::Skipped),
+    ] {
+        let (mut app, host) = opened_with_language(language);
+        let shown = screen(&mut app, 100, 30);
+        assert!(shown.contains("1 of 4"), "{shown}");
+        to_choices(&mut app);
+        write_choices(&mut app, &host);
+        assert!(!done(&host).iter().any(|did| did.starts_with("language")));
+    }
+    // An older daemon says nothing of it.
+    let (mut app, _host) = opened(false);
+    press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(step(&app), Some(Step::Theme));
+}
+
+#[test]
+fn a_setup_that_asks_the_language_keeps_the_window_asked_once_away() {
+    use volee_proto::language::Asked;
+    let guess = crate::language::tests::guessed("français", Asked::Never);
+    let (mut app, _host) = opened_with_language(guess.clone());
+    // The step is passed and the setup closed with nothing written: this run
+    // does not ask again.
+    press(&mut app, &[KeyCode::Esc, KeyCode::Esc]);
+    assert!(app.setup.is_none());
+    let mut next = snapshot();
+    next.decisions.clear();
+    next.language = Some(Box::new(guess));
+    app.take(next);
+    assert!(!matches!(app.overlay, Some(Overlay::LanguageQuestion(_))));
 }

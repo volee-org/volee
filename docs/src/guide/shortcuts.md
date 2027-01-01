@@ -204,24 +204,36 @@ A conversation (after `↵` there):
 
 ## To review, on R
 
-The finished work, one line each: its name, how long it has been there, and under it the
-size of its change and the proof of its check.
+The finished work, one line each: what it is about, how long it has been there, and under
+it the name of its agent, the size of its change and the proof of its check. Beside it, the
+work in three parts: what was **asked**, what the agent says it **did**, and what volee
+checked itself, **to know** before you read. One line of keys says what you can do; the
+ones that do not fit leave from the right.
+
+A letter means one thing here and in [the review window](#the-review-window-on-d), which
+each opens from the other. One exception: `u` undoes here, and there it turns the diff
+between one column and two.
 
 | Key | What it does |
 | --- | --- |
 | `↑` `↓`, `j` `k` | The next work, the one before |
-| `↵`, with nothing chosen | The changes: [the review window](#the-review-window-on-d) |
-| `d` | The same |
-| `1` to `9` | Choose what to do with it: merge it, read the change, ask for a correction, keep it for later, seen (put it away) |
-| `↵`, once chosen | Do it. The last line says what it does now. "Read the change" opens [the work](#an-open-work): its summary, files and commits |
+| `↵`, `d` | Read the change: [the review window](#the-review-window-on-d). The review is ended there, with `d` |
+| `a` | The explanation of the change: the review window, opened on it. Nothing is asked of an AI before `↵` there |
+| `v` | The whole request, as it was written; `v` or `esc` again for the three parts. `y` copies it |
 | `m` | Merge: the first `m` opens the work, the next one asks |
 | `f` `r` | Ask for a fix, ask for the AI review |
+| `i` | Write to the agent |
 | `o` | Its conversation |
-| `c` | The context |
-| `x` | It does not wait for me |
+| `x` | Seen: put it away |
+| `z` | Keep it for later, and go to the next |
 | `u` | Undo |
 | `ctrl+d` `ctrl+u`, page down and up | Scroll what is long |
 | `esc`, `q` | Back to the tree |
+
+Until 0.33.0 five numbered choices did this, a digit then `↵`. The digits choose nothing
+on a finished work now, and say so. `c` showed the last messages of the agent: the three
+parts, `v` and `o` say more, and `c` is a remark wherever a change is read. The result of
+an action of a mission, which has no change to read, keeps its numbered choices.
 
 ## The review window, on d
 
@@ -237,13 +249,18 @@ The change of a finished work, file by file. `?` there shows these keys.
 | `t` | The tree: `↑` `↓` choose a file, `↵` opens it, `t` comes back |
 | `←` `→`, `h` `l` | In the tree: fold a folder, unfold it |
 | `T` | Every file by its path, or the reading order |
-| `u` | Old and new side by side, or one column |
+| `u` | Old and new side by side, or one column. A line longer than its column ends with `…`; one column shows twice as much of it, and a line longer than the screen cannot be read whole in volee: `D` opens your own diff tool |
 | `space` | Mark the file read, until it changes; again takes the mark away |
 | `c` | A remark on this line; from the tree, on the file |
 | `C` | A remark on the whole change |
 | `s` | Send every remark as one fix request: it shows it and asks first |
 | `↵` | Show a folded file; load the rest of a long diff |
 | `D` | Your own diff tool, when one is installed. The review is there again when you quit it |
+| `v` | The whole request, as it was written, then the whole report of the agent, what volee checked, what is left open, the commits and your remarks: `j` `k`, page up and down scroll, `g` goes back to the top, `y` copies the request, any other key closes |
+| `d` | End the review: nothing to report, nothing to report and merge, or send your remarks. Once approved: merge it, or take the approval back |
+| `w` | On a work that came back after your approval: only what changed since, or the whole change again |
+| `a` | The explanation of the AI, in place of the diff. It asks nothing by itself: the three things to ask come first, each with its cost |
+| `r` | The AI review: the same pane as `a`, opened on the three things to ask with the review alone chosen. Nothing leaves before `↵` |
 | `?` | The keys of the review; any key closes them, and does nothing else |
 | `esc`, `q` | Close |
 
@@ -253,6 +270,26 @@ goes back and the draft stays. `↵` on an empty text removes a remark that was 
 Before the remarks are sent: `↑` `↓` or `1` to `3` choose (send them, add a word for the
 whole change first, not yet), `↵` does what is chosen, page down shows the rest of the
 request, `esc` not yet. Only `↵` on the first choice sends.
+
+The end of a review, on `d`: `↑` `↓` or `1` to `3` choose, `↵` does what is chosen, `esc`
+not yet, and any other key does nothing. Files that are not read are named there, and
+hold nothing. Merging from there asks the same confirmation as `m` on an open work:
+`y` merges, `esc` cancels.
+
+The explanation, on `a`. Before it is asked: `↑` `↓` or `1` to `3` choose (the
+explanation and the review in one pass, the explanation alone, the review alone), `↵`
+asks, `esc` goes back to the diff; nothing leaves before `↵`. While it is written: `esc`
+goes back to the diff and the writing goes on, `ctrl+x` stops it. Once written:
+
+| Key | What it does |
+| --- | --- |
+| `j` `k`, `↑` `↓` | A place to look at first; on the flow, one of its steps |
+| `↵` | Open that line in the diff |
+| `h` `l`, `←` `→`, `tab` `⇧tab` | The text, the parts touched, the flow |
+| page up, page down | One screen |
+| `y` | Copy the drawings as Mermaid text |
+| `a` | Ask again: the three choices and their cost, first |
+| `esc`, `q` | Back to the diff |
 
 Where no diff tool is named in `config.lua` and lazygit is installed, a small window
 asks which one: `↑` `↓` choose between volee and lazygit, `↵` opens, `esc` closes.
@@ -416,7 +453,8 @@ closes. A word is in the menu only when it can be done now.
 | --- | --- |
 | `↑` `↓`, `j` `k` | One line |
 | `←` `→`, `h` `l`, `space` | Change the value |
-| `r` | Back to what `config.lua` says, or to the default |
+| `r` | Back to what `config.lua` says, or to the default; on the language of the AI, back to the guess |
+| `↵` | On the language of the AI: type it. Then `↵` keeps it, `⌫` erases, `esc` leaves it as it was, and every letter is text |
 | `p` | On a sound: hear it |
 | `e` | Open it: `config.lua` at that line; on your instructions, the file |
 | `tab` | Next: good practice, then the settings again |
@@ -439,6 +477,11 @@ Good practice (after `tab`):
 The question about good practice opens once by itself, at a calm moment: `↑` `↓` choose,
 `↵` keep, `esc` not now. After `esc` it does not come back: these settings answer it.
 The advice, on `!`: `y` yes, `a` always, `n` not now, `esc` later.
+
+The language of the AI is asked once too, after an update, at a calm moment and never on
+top of a question that waits: type it, `↵` keeps what is written as your choice, `⌫`
+erases, `esc` keeps the guess. Every letter is text there. It does not come back: the line
+"language of the AI" above changes it.
 
 ## The settings of an agent, on S
 
@@ -645,6 +688,12 @@ Only on one step, named by its title:
 
 | Step | Key | What it does |
 | --- | --- | --- |
+| The language of the AI | any letter | Type it: no letter is a shortcut there |
+| The language of the AI | `↵` | Keep what is written as your choice |
+| The language of the AI | `⌫` | Erase |
+| The language of the AI | `esc` | Pass this step: the guess stays a guess |
+| The language of the AI | `ctrl+c` | Quit volee: `q` is a letter there |
+| What it found | `←` | Back to the language of the AI, when it was asked |
 | The colors of volee | `↑` `↓` | Look at a theme |
 | The colors of volee | `b` | Background |
 | The colors of volee, good practice | `↵` | Keep |

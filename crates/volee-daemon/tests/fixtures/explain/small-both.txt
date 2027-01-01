@@ -1,0 +1,20 @@
+Le diff ne touche qu'un fichier (`packages/web/src/cart/totals.ts`), les tests ont été exclus.
+
+packages/web/src/cart/totals.ts:17 {DASH} important {DASH} La boucle ajoute `line.unitPrice` seul, sans multiplier par `line.quantity`. L'ancien code faisait `roundCents(line.unitPrice * line.quantity)`. Un panier avec une ligne à 500 centimes × 3 donne désormais un total de 500 au lieu de 1500. Fix : écrire `exact += line.unitPrice * line.quantity;` et ajouter un test sur une ligne de quantité supérieure à 1.
+
+## Explanation
+
+```json
+{
+  "what": "Le total d'un panier est désormais arrondi au centime une seule fois, à la fin du calcul, au lieu d'être arrondi ligne par ligne. Côté produit, le total affiché correspond à ce que le prestataire de paiement encaisse. Dans le code, la fonction `cartTotal` additionne les prix unitaires exacts dans `exact`, puis applique `roundCents` une seule fois. Le changement introduit aussi une régression : la quantité n'est plus multipliée au moment de l'addition.",
+  "why": "Le commentaire de la fonction indique que l'arrondi ligne par ligne donnait un total d'un centime de différence avec le montant réellement payé. Le message de commit (« round the cart total once, at the end ») reprend cette raison. Le commentaire ne précise pas le cas déclencheur.",
+  "look_first": [
+    {"file": "packages/web/src/cart/totals.ts", "line": 17, "says": "La quantité n'est plus multipliée ici : c'est le bug signalé dans la revue, à corriger en premier."},
+    {"file": "packages/web/src/cart/totals.ts", "line": 19, "says": "Le seul arrondi du calcul est ici ; vérifier qu'il s'applique bien à la somme exacte."},
+    {"file": "packages/web/src/cart/totals.ts", "line": 5, "says": "Le prix unitaire peut contenir une fraction de centime après remise, ce qui justifie l'arrondi unique."},
+    {"file": "packages/web/src/cart/totals.ts", "line": 14, "says": "La signature et le type de retour Money restent inchangés, donc les appelants ne changent pas."}
+  ],
+  "not_in_it": "Aucun test n'est ajouté ou modifié dans ce changement, et la revue ne porte pas sur les tests. Le changement ne dit rien des autres endroits qui calculent un total (API, ledger) et qui pourraient encore arrondir ligne par ligne.",
+  "flow": null
+}
+```

@@ -1,0 +1,64 @@
+---
+source: crates/volee-tui/src/language/tests.rs
+expression: shown
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                                   ✓ 1 to review   3 at work · 2 missions
+ ◇ 2 without a role · L links them
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                                  ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗                                                  ┃
+│   ◆ lead-shop                ◉ │┃                                                  ║ missions 2  workers 3                                        ║                                                  ┃
+│                                │┃                                                  ║ shop                                                         ║                                                  ┃
+│ ▾ MISSIONS ─────────────────── │┃                                                  ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                                  ┃
+│   ▣ auth-refactor            ⠋ │┃                                                  ║ Opus 5.5                                                     ║                                                  ┃
+│   ▣ checkout                 ◉ │┃                                                  ╚══════════════════════════════════════════════════════════════╝                                                  ┃
+│                                │┃                                                                                  •                                                                                 ┃
+│ ▾ ON THEIR OWN ─────────────── │┃                                                                                  ┃                                                                                 ┃
+│   ⠋ nightly-deps             ⠋ │┃                                                                                  ┃                                                                                 ┃
+│   ○ try-ratatui              ○ │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                                                                  •                                                                                 ┃
+│                                │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                          ┌─ ▣ auth-refactor ────── ⠋ working ─┐  ┃  ┌─ ▣ MISSION checkout ─── ◉ 1 waits ─┐   ┏━ api-orders ━━━━ ▷1 ◉ permission ━┓ ┃
+│                                │┃                                          │ shop-api                           │┈┈┃┈┈│ Sell more than one thing per cart  │••┈┃ +212 −18 ↑3                       ┃ ┃
+│                                │┃                                          │ ctx ▰▰▰▱▱▱▱▱ 38%                   │     │ 1 waits · 1 finished · 1 working   │ ┊ ┃ Builds the orders API behind the  ┃ ┃
+│                                │┃                                          │ Opus 5.5                           │     │ shop-api, shop-docs, shop-web      │ ┊ ┃ cart                              ┃ ┃
+│                                │┃                 ╔═ The language of the AI · asked once ════════════════════════════════════════════════════════╗         │ ┊ ┃ feat/orders                       ┃ ┃
+│                                │┃                 ║                                                                                              ║         │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%                  ┃ ┃
+│                                │┃                 ║  volee was updated. One thing to tell it, once:                                              ║─────────┘ • ┃ Opus 5.5                          ┃ ┃
+│                                │┃                 ║  In which language do you want the AI to write to you?                                       ║           ┊ ┗━ + zoom · M answer · o detail ━━━━┛ ┃
+│                                │┃                 ║                                                                                              ║           ┊   ◆ cart totals                2 min  ┃
+│                                │┃                 ║  ▸ français▏                                           write it as you like: Deutsch, pt-BR  ║           ┊   ◎ watch the build            4 min  ┃
+│                                │┃                 ║    a guess: the language setting of Claude Code says “français”                              ║           ┊   ▶ cargo test --workspace     5 min  ┃
+│                                │┃                 ║                                                                                              ║           ┊                                       ┃
+│                                │┃                 ║  The AI review, the explanation of a change and the summaries of a work are written in that  ║           •                                       ┃
+│                                │┃                 ║  language, and your agents are told to write to you in it. Names in the code are never       ║           ┊ ╭─ docs-api ── ✓ finished · 26 min ─╮ ┃
+│                                │┃                 ║  translated, and volee's own screens stay in English.                                        ║           •┈│ +40 −0 ↑1                         │ ┃
+│                                │┃   On their own ─║                                                                                              ║           ┊ │ Documents the orders endpoints    │ ┃
+│                                │┃   ╭╌ nightly-dep║  To change it later: the Settings (,) or volee language in a shell.                          ║           ┊ │ docs/orders                       │ ┃
+│                                │┃   ╎ deps        ║                                                                                              ║           ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%                  │ ┃
+│                                │┃   ╎ ctx ▰▰▰▱▱▱▱▱║                                                                                              ║           • │ Haiku 4.5                         │ ┃
+│                                │┃   ╎ Opus 5.5    ║                                                                                              ║           ┊ ╰───────────────────────────────────╯ ┃
+│                                │┃   ╰╌╌╌╌╌╌╌╌╌╌╌╌╌║  ↵ keep “français” as your choice   type another language   ⌫ erase   esc keep the guess     ║           ┊                                       ┃
+│                                │┃                 ╚══════════════════════════════════════════════════════════════════════════════════════════════╝           ┊                                       ┃
+│                                │┃                                                                                                                            ┊                                       ┃
+│                                │┃                                                                                                                            ┊                                       ┃
+╰─ ? keys ───────────────────────╯┃                                                                                                                            •                                       ┃
+╭─ api-orders ───────────────────╮┃                                                                                                                            ┊                                       ┃
+│ ◉ permission · 12 min          │┃                                                                                                                            ┊ ╭─ web-checkout ──────── ⠋ working ─╮ ┃
+│ Waits for permission, in its   │┃                                                                                                                            •┈│ changes CartPage.tsx              │ ┃
+│ terminal.                      │┃                                                                                                                              │ +96 −4 ↑1                         │ ┃
+│ repo     shop-api              │┃                                                                                                                              │ Rebuilds the checkout page        │ ┃
+│ branch   feat/orders           │┃                                                                                                                              │ feat/checkout                     │ ┃
+│ changes  +212 −18 ↑3           │┃                                                                                                                              │ ctx ▰▰▱▱▱▱▱▱ 22%                  │ ┃
+│ mission  checkout              │┃                                                                                                                              │ Opus 5.5                          │ ┃
+│ role     worker                │┃                                                                                                                              ╰───────────────────────────────────╯ ┃
+│ model    Opus 5.5              │┃                                                                                                                                                                    ┃
+│ ctx      38%                   │┃                                                                                                                                                                    ┃
+│ where    a terminal            │┃                                                                                                                                                                    ┃
+│ ◇ cart totals                  │┃                                                                                                                                                                    ┃
+│ ▷ cargo test --workspace       │┃                                                                                                                                                                    ┃
+│ ◎ watch the build              │┃                                                                                                                                                                    ┃
+│ ▫ gate.sh                      │┃                                                                                                                                                                    ┃
+╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ ASKED ONCE

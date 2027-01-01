@@ -292,6 +292,7 @@ fn why_not(message: &Message) -> Option<String> {
             | Reply::Acted { acted, .. }
             | Reply::Setting(acted)
             | Reply::Practice(acted)
+            | Reply::Language(acted)
             | Reply::Tuned(_, acted)
             | Reply::LetterBack(_, _, acted)
             | Reply::Prepare(Ok(Said::Done(acted))) => refused(acted),
@@ -553,13 +554,33 @@ impl App {
             | Call::Output(_)
             | Call::ChangeTree(_)
             | Call::ChangeFile(_)
+            | Call::Summary(_)
             | Call::Tails(_)
             | Call::Message(_)
             | Call::Film(_)
             | Call::Worktrees
             | Call::Disk
             | Call::Tuning(_)
+            | Call::Explain(_)
+            | Call::ExplainFollow(_)
+            | Call::Parts(_)
             | Call::Projects => return None,
+            Call::ExplainAsk(asked) => Deed::asked_long(format!(
+                "the explanation of the work of {}",
+                self.whose(&asked.session_id)
+            )),
+            Call::ExplainStop(session) => Deed::asked(format!(
+                "the explanation of the work of {}, stopped",
+                self.whose(session)
+            )),
+            Call::Approve(asked) => Deed::asked(format!(
+                "your approval of the work of {}",
+                self.whose(&asked.session_id)
+            )),
+            Call::ApproveBack(session) => Deed::asked(format!(
+                "your approval of the work of {}, taken back",
+                self.whose(session)
+            )),
             Call::Aside(asked) => {
                 asked.tip.as_ref()?;
                 Deed::asked_long(format!("{} set aside", folder(&asked.path)))

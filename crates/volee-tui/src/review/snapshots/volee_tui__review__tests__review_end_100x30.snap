@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/review/tests.rs
+expression: text
+---
+ VOLEE   ◉ 1 waits for you  api-orders                                               ✓ 1 to review
+╔═ Review ══ Documents the orders endpoints · docs-api · +625 −130 ════════════════════ esc close ═╗
+║ ✓ tested on this result · 16 files · docs-api says: Endpoint, policy and gateway w…  v the work  ║
+║ 1 of 14 read ▰▱▱▱▱▱ · 2 folded                                          a explain  d end  t tree ║
+║ ‹ routes.ts   M gateway.ts +16 −4   stripe_client.ts ›                      file 11/14 · chg 1/5 ║
+║ ╔═ End the review of docs-api ═════════════════════════════════════════════════════════════════╗ ║
+║ ║                                                                                              ║ ║
+║ ║  You read 1 of 14 files. 13 are not read, and that holds nothing:                            ║ ║
+║▌║  order_page.test.ts, create_refund.test.ts, openapi.yaml, 0042_refunds.sql, schema.prisma,   ║ ║
+║ ║  legacy_refund.ts, order.ts, policy.ts, service.ts, routes.ts, stripe_client.ts, entry.rs,   ║ ║
+║ ║  package.json                                                                                ║ ║
+║ ║                                                                                              ║ ║
+║ ║  ▸ 1 Nothing to report                                                                       ║ ║
+║ ║      The work leaves To review. volee keeps that you approved 4f1c2ab, and brings the work   ║ ║
+║ ║      back if the branch moves.                                                               ║{║
+║ ║                                                                                              ║ ║
+║ ║    2 Nothing to report, and merge                                                            ║ ║
+║ ║      The same, then the merge of docs/orders into main is asked once more, as m asks today.  ║ ║
+║ ║                                                                                              ║ ║
+║ ║    3 Send my remarks                                                                         ║ ║
+║ ║      You wrote none: c writes one on a line, C on the whole change.                          ║ ║
+║ ║                                                                                              ║ ║
+║ ║  ↵ does what is chosen   1-3 choose   esc not yet                                            ║ ║
+║ ║                                                                                              ║ ║
+║ ╚══════════════════════════════════════════════════════════════════════════════════════════════╝ ║
+║ @@ -71,10 +83,10 @@ export class PaymentGateway {                                                ║
+║  71  83     private async retry<T>(call: () => Promise<T>): Promise<T> {                         ║
+║  72     −     for (let attempt = 0; attempt < 3; attempt++) {                                    ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW   ↵ does what is chosen   1-3 choose   esc not yet

@@ -675,17 +675,7 @@ pub(crate) fn draw_next(app: &mut App, buffer: &mut Buffer, area: Rect, next: &N
         wrapped(&mut lines, result, width, fg(theme::TEXT));
         blank(&mut lines);
     }
-    let tree = card.trees.iter().find(|tree| tree.shown);
-    let agent = app.agent(&next.session);
-    match (tree, agent) {
-        (None, _) => wrapped(&mut lines, "Nothing was changed.", width, fg(theme::DIM)),
-        (Some(tree), agent) => {
-            let agent = app.reads(&card, tree).or(agent);
-            let changes = agent.map_or_else(String::new, |a| app.changes_of(a, 40));
-            let said = format!("{}  {changes}", tree.branch);
-            wrapped(&mut lines, said.trim_end(), width, fg(theme::LAVENDER));
-        }
-    }
+    let known = branch_line(app, &card, next, &mut lines, width);
     let newest = card
         .actions
         .iter()
@@ -751,6 +741,28 @@ pub(crate) fn draw_next(app: &mut App, buffer: &mut Buffer, area: Rect, next: &N
         at(y, line);
     }
     at(inside.bottom() - 1, &(keys, fg(theme::LAVENDER)));
+    crate::draw::counts::mark(buffer, inside, known.as_slice());
+}
+
+/// The branch of a mission and what git says of it; returns the counts that
+/// are in it, to color once the lines are drawn.
+fn branch_line(
+    app: &App,
+    card: &MissionCard,
+    next: &Next,
+    lines: &mut Vec<Line>,
+    width: usize,
+) -> Option<crate::draw::Counts> {
+    let agent = app.agent(&next.session);
+    let Some(tree) = card.trees.iter().find(|tree| tree.shown) else {
+        wrapped(lines, "Nothing was changed.", width, fg(theme::DIM));
+        return None;
+    };
+    let agent = app.reads(card, tree).or(agent);
+    let changes = agent.map(|a| app.changes_of(a, 40)).unwrap_or_default();
+    let said = format!("{}  {}", tree.branch, changes.text);
+    wrapped(lines, said.trim_end(), width, fg(theme::LAVENDER));
+    changes.counts
 }
 
 /// The lines the result keeps over what comes next.

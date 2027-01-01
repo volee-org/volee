@@ -297,6 +297,21 @@ impl Store {
         Ok(changed == 1)
     }
 
+    /// The messages of the person stored under `nonce`: the session each was
+    /// for, and its words. What proves that a request an agent received as
+    /// relayed by volee is theirs (ADR 0051). Whatever became of them: one
+    /// that still waits was written by the person all the same.
+    pub fn letters_of_the_person_signed(
+        &self,
+        nonce: &str,
+    ) -> Result<Vec<(String, String)>, StoreError> {
+        let mut statement = self.connection.prepare_cached(
+            "SELECT session_id, text FROM letters WHERE nonce = ?1 AND sender IS NULL",
+        )?;
+        let rows = statement.query_map([nonce], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
     /// Whether a prompt with `nonce` was submitted in `session_id` at `since`
     /// or later: Claude Code's `UserPromptSubmit` hook holds the prompt.
     pub fn prompt_seen(
@@ -338,6 +353,20 @@ mod tests {
             nonce: format!("n-{key}"),
             at,
         }
+    }
+
+    #[test]
+    fn the_messages_of_the_person_are_found_by_what_signs_them() {
+        let store = Store::open_in_memory().unwrap();
+        store.put_letter(&new("a", "s1", 1)).unwrap();
+        let mut by_an_agent = new("b", "s1", 2);
+        by_an_agent.sender = Some(("s9".to_owned(), "lead".to_owned()));
+        store.put_letter(&by_an_agent).unwrap();
+        let found = store.letters_of_the_person_signed("n-a").unwrap();
+        assert_eq!(found, [("s1".to_owned(), "Do it.".to_owned())]);
+        // What an agent wrote is never the person's, and an id nobody has.
+        assert_eq!(store.letters_of_the_person_signed("n-b").unwrap(), []);
+        assert_eq!(store.letters_of_the_person_signed("n-z").unwrap(), []);
     }
 
     #[test]

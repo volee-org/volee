@@ -352,7 +352,7 @@ pub(crate) fn typed_by_the_person(text: &str) -> Option<&str> {
 }
 
 /// What stands between the words of the person and what volee adds to them.
-const NOTE: &str = "\n\n(Not the person's words, but volee's: ";
+pub(crate) const NOTE: &str = "\n\n(Not the person's words, but volee's: ";
 
 /// [`message_text`], with what volee has to say of it: the agent reads both at once.
 pub(crate) fn noted_text(request: &str, note: &str, nonce: &str) -> String {
@@ -386,17 +386,33 @@ pub(crate) fn volee_text(words: &str, nonce: &str) -> String {
     format!("{}\n\n{MARK}{nonce})", words.trim())
 }
 
-/// Whether `c` shows nothing on a screen: Unicode's format characters and what
-/// joins or varies the character before it.
-fn is_unseen(c: char) -> bool {
+/// The characters that show nothing on a screen, beside the control ones:
+/// Unicode's format characters and what joins or varies the character before
+/// it. One set, for whoever looks for words under them ([`is_unseen`]).
+pub(crate) const UNSEEN: &[(char, char)] = &[
+    ('\u{ad}', '\u{ad}'),
+    ('\u{34f}', '\u{34f}'),
+    ('\u{61c}', '\u{61c}'),
+    ('\u{115f}', '\u{1160}'),
+    ('\u{17b4}', '\u{17b5}'),
+    ('\u{180b}', '\u{180f}'),
+    ('\u{200b}', '\u{200f}'),
+    ('\u{202a}', '\u{202e}'),
+    ('\u{2060}', '\u{206f}'),
+    ('\u{3164}', '\u{3164}'),
+    ('\u{fe00}', '\u{fe0f}'),
+    ('\u{feff}', '\u{feff}'),
+    ('\u{ffa0}', '\u{ffa0}'),
+    ('\u{fff0}', '\u{fffb}'),
+    ('\u{e0000}', '\u{e0fff}'),
+];
+
+/// Whether `c` shows nothing on a screen.
+pub(crate) fn is_unseen(c: char) -> bool {
     c.is_control()
-        || matches!(
-            c,
-            '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}'..='\u{1160}' | '\u{17b4}'..='\u{17b5}'
-                | '\u{180b}'..='\u{180f}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}'
-                | '\u{2060}'..='\u{206f}' | '\u{3164}' | '\u{fe00}'..='\u{fe0f}' | '\u{feff}'
-                | '\u{ffa0}' | '\u{fff0}'..='\u{fffb}' | '\u{e0000}'..='\u{e0fff}'
-        )
+        || UNSEEN
+            .iter()
+            .any(|(first, last)| (*first..=*last).contains(&c))
 }
 
 /// Whether `words` hold what volee signs the person's messages with, however

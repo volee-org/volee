@@ -1007,7 +1007,7 @@ fn the_overview_marks_an_opinion_and_moves_nothing() {
 /// point 16), and the detail has them.
 #[test]
 fn the_list_has_the_changes_whole_or_not_at_all() {
-    let whole = "+212 −118 ↑3 dirty";
+    let whole = "+212 −118 ↑3 not committed";
     for size in SIZES {
         let mut app = app();
         let mut agents = app.snapshot.agents.iter_mut();

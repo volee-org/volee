@@ -101,6 +101,22 @@ pub enum Call {
     ChangeTree(volee_proto::change::TreeParams),
     /// The diff of one file of that change.
     ChangeFile(Box<volee_proto::change::FileParams>),
+    /// What the work of this session is: asked, done, to know (`change.summary`).
+    Summary(String),
+    /// The person read this commit and has nothing to report (`change.approve`).
+    Approve(Box<volee_proto::change::ApproveParams>),
+    /// Take that approval back (`change.approve_back`).
+    ApproveBack(String),
+    /// What volee holds of the explanation of this work (`explain.get`).
+    Explain(String),
+    /// Ask the review session for it (`explain.request`): only on `↵`.
+    ExplainAsk(Box<volee_proto::explain::ExplainAsk>),
+    /// Stop the session that writes it (`explain.stop`).
+    ExplainStop(String),
+    /// Read it again every second while the session writes.
+    ExplainFollow(String),
+    /// The parts a change touches (`change.parts`).
+    Parts(Box<volee_proto::change::PartsParams>),
     /// Mark a file of a change read, or take that mark away (`change.mark`).
     ChangeMark(Box<volee_proto::change::MarkParams>),
     /// The remarks of the person on a change: read them, write a draft, or
@@ -190,6 +206,8 @@ pub enum Reply {
     Setting(Acted),
     /// What volee does of good practice was changed, or why it was not.
     Practice(Acted),
+    /// What the daemon said of the question of the language, passed.
+    Language(Acted),
     /// What came of preparing a worktree, or of reading what prepares it.
     Prepare(Result<crate::prepare::Said, String>),
     /// The settings of an agent, or why they are not read.
@@ -219,6 +237,20 @@ pub enum Reply {
     Output(String, String, Result<volee_proto::output::Output, String>),
     /// The tree of the change of this session, or why it is not read.
     ChangeTree(String, Result<Box<volee_proto::change::ChangeTree>, String>),
+    /// The explanation of the work of this session, as the daemon holds it.
+    Explained(
+        String,
+        Result<Box<volee_proto::explain::ExplainView>, String>,
+    ),
+    /// The parts the work of this session touches.
+    Parts(String, Result<Box<volee_proto::change::Parts>, String>),
+    /// What came of an approval of the work of this session, or of taking it back.
+    Approved(String, Result<volee_proto::change::Approving, String>),
+    /// What the work of this session is, or why it is not read.
+    Summary(
+        String,
+        Result<Box<volee_proto::change::WorkSummary>, String>,
+    ),
     /// The diff of the file that was asked, or why it is not read.
     ChangeFile(
         Box<volee_proto::change::FileParams>,
@@ -448,6 +480,8 @@ pub struct Act {
     pub(crate) shown: diff::Shown,
     /// The finished work on screen.
     pub(crate) work: Option<WorkView>,
+    /// What the finished work under the cursor of To review is, in three parts.
+    pub(crate) summary: Option<Box<crate::messages::summary::Known>>,
     /// The texts sent, until the answer to each comes.
     pub(crate) sent: Vec<Sent>,
     /// When the window that closes a mission said what closing does.
@@ -1802,6 +1836,15 @@ impl App {
         }
     }
 
+    /// The merge of today, asked from the review window once it closed: the
+    /// work opens, and its confirmation is built from a read made now, as
+    /// `m` on an open work does.
+    pub(crate) fn merge_asked_from_the_review(&mut self, session: String) -> Effect {
+        let _work = self.open_work(session.clone());
+        self.act.busy = Some("reading the work to merge…");
+        Effect::Call(Call::MergeRead(session))
+    }
+
     /// `x`: `session` does not wait for the person since `since`. The screen says so
     /// now, and takes it back if the daemon does not.
     pub(crate) fn not_waiting(&mut self, session: String, since: i64) -> Effect {
@@ -1940,6 +1983,7 @@ impl App {
             Reply::Acted { title, acted } => return self.acted(title, &acted, None),
             Reply::Setting(said) => return self.setting_said(&said),
             Reply::Practice(said) => self.practice_said(&said),
+            Reply::Language(said) => self.language_said(&said),
             Reply::Aside(aside) => self.aside_read(aside),
             Reply::Prepare(said) => self.prepare_said(said),
             Reply::Tuning(session, read) => self.tuning_read(&session, read),
@@ -1995,6 +2039,15 @@ impl App {
             Reply::Output(session, id, read) => self.output_read(&session, &id, read),
             Reply::ChangeTree(session, read) => return self.change_tree_read(&session, read),
             Reply::ChangeFile(asked, read) => return self.change_file_read(&asked, read),
+            // One answer for two places: the three parts of To review, and
+            // the top of the review window.
+            Reply::Summary(session, read) => {
+                self.summary_read(session.clone(), read.clone());
+                return self.change_summary_read(&session, read);
+            }
+            Reply::Approved(session, answer) => return self.change_approved(&session, answer),
+            Reply::Explained(session, read) => return self.change_explained(&session, read),
+            Reply::Parts(session, read) => self.change_parts_read(&session, read),
             Reply::ChangeMark(asked, marked) => return self.change_marked(&asked, marked),
             Reply::Remarks(asked, answer) => return self.remarks_answered(&asked, *answer),
             Reply::Message(id, read) => self.message_read(&id, read),
@@ -2091,7 +2144,7 @@ impl App {
                     self.selected = Some(line);
                 }
                 self.arm();
-                None
+                self.read_summary()
             }
         }
     }
@@ -2139,6 +2192,10 @@ impl App {
     pub fn refresh(&self) -> Option<Effect> {
         match &self.act.mode {
             Mode::Work(session) => Some(Effect::Call(Call::Work(session.clone()))),
+            // A finished work that changed is read again before the journal.
+            _ if self.on_the_inbox() && self.summary_wanted().is_some() => self
+                .summary_wanted()
+                .map(|session| Effect::Call(Call::Summary(session))),
             _ if self.drawn(Drawer::Journal) || self.on_the_inbox() => {
                 Some(Effect::Call(Call::Journal))
             }

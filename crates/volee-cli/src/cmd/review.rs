@@ -1,18 +1,23 @@
 //! `volee review <agent>`: the change of an agent's branch as a pull request
 //! shows it (ADR 0086), from a shell. The tree of its files in reading order,
 //! with its groups and its counts; with `--file`, the diff of one of them.
-//! It only reads: nothing is marked, sent or merged.
+//! It only reads: nothing is marked, sent or merged. With `--approve` it
+//! ends the reading with nothing to report, and `--approve-back` takes that
+//! back (ADR 0089): both are the person's, and the daemon refuses an agent.
 
 use std::fmt::Write as _;
 
 use anyhow::Result;
 use volee_proto::change::{
-    ChangeTree, File, FileChange, FileDiff, FileParams, Group, GroupCount, LineKind, LinkChange,
-    Parts, PartsParams, Status, TouchedParts, Tree, TreeParams, folders,
+    Approve, ApproveBack, ApproveBackParams, ApproveParams, Approving, ChangeTree, File,
+    FileChange, FileDiff, FileParams, Group, GroupCount, LineKind, LinkChange, Parts, PartsParams,
+    Status, Summary, SummaryParams, Told, TouchedParts, Tree, TreeParams, WorkSummary, Writer,
+    folders,
 };
 use volee_proto::methods::Empty;
 use volee_proto::ui::UiSubscribe;
 
+use super::explain::Wanted;
 use super::lead_acts::session;
 use crate::connect::connect_or_start;
 use crate::text::{one_line, printable};
@@ -22,6 +27,7 @@ const NAMED_WHEN_FOLDED: usize = 3;
 
 /// What `volee review` was asked.
 #[derive(Debug, clap::Args)]
+#[allow(clippy::struct_excessive_bools)] // The flags of a command.
 pub(crate) struct Asked {
     /// The agent: its name, or the start of its session id.
     pub(crate) agent: String,
@@ -39,6 +45,44 @@ pub(crate) struct Asked {
     /// between them, not the tree.
     #[arg(long, conflicts_with_all = ["file", "all"])]
     pub(crate) parts: bool,
+    /// Print what the work is, in three parts: what was asked, what the
+    /// agent says it did (its word, not a proof), and what volee checked
+    /// itself. Each line says where it comes from.
+    #[arg(long, conflicts_with_all = ["file", "all", "parts", "since", "approve", "approve_back"])]
+    pub(crate) summary: bool,
+    /// With --summary: print the whole request and the whole report, not
+    /// their first sentence.
+    #[arg(long, requires = "summary")]
+    pub(crate) whole: bool,
+    /// End your reading with nothing to report: volee keeps that you
+    /// approved the commit the branch is at. Files you did not read are
+    /// said, and do not refuse it. Only the person.
+    #[arg(long, conflicts_with_all = ["file", "all", "parts", "since", "approve_back"])]
+    pub(crate) approve: bool,
+    /// Take your approval of this branch back. Only the person.
+    #[arg(long, conflicts_with_all = ["file", "all", "parts", "since"])]
+    pub(crate) approve_back: bool,
+    /// Print the explanation of the change: what it does, why, what to look
+    /// at first and one path through the code, each link found or not in
+    /// the code, with the model that answered and what it cost. It is asked
+    /// of the review session when this commit has none, which uses your
+    /// quota, and costs nothing the second time. Only the person asks.
+    #[arg(long, conflicts_with_all = ["file", "all", "parts", "since", "summary", "approve", "approve_back"])]
+    pub(crate) explain: bool,
+    /// With --explain: ask for the review too, in the same session.
+    #[arg(long, requires = "explain")]
+    pub(crate) with_review: bool,
+    /// With --explain: ask again, for the last commit, even when an
+    /// explanation is already written (of this commit or of an older one).
+    #[arg(long, requires = "explain")]
+    pub(crate) again: bool,
+    /// Print what the explanation, the review, or both would cost (the time,
+    /// then the tokens), and ask nothing.
+    #[arg(long, conflicts_with_all = ["file", "all", "parts", "since", "summary", "approve", "approve_back", "explain"])]
+    pub(crate) price: bool,
+    /// Stop the explanation that is being written. Only the person.
+    #[arg(long, conflicts_with_all = ["file", "all", "parts", "since", "summary", "approve", "approve_back", "explain", "price"])]
+    pub(crate) stop_explain: bool,
     /// Only what changed after this commit, given by its whole name.
     #[arg(long, value_name = "COMMIT")]
     pub(crate) since: Option<String>,
@@ -54,6 +98,29 @@ pub(crate) async fn run(asked: Asked) -> Result<()> {
     let client = connect_or_start().await?;
     let snapshot = client.call::<UiSubscribe>(Empty {}).await?;
     let session_id = session(&snapshot.agents, &asked.agent)?;
+    let explain = if asked.explain {
+        Some(Wanted::Explain {
+            with_review: asked.with_review,
+            again: asked.again,
+        })
+    } else if asked.price {
+        Some(Wanted::Price)
+    } else {
+        asked.stop_explain.then_some(Wanted::Stop)
+    };
+    if let Some(wanted) = explain {
+        return super::explain::run(&client, session_id, &asked.agent, wanted, asked.json).await;
+    }
+    if asked.summary {
+        let params = SummaryParams { session_id };
+        let summary = client.call::<Summary>(params).await?;
+        if asked.json {
+            println!("{}", serde_json::to_string_pretty(&summary)?);
+        } else {
+            print!("{}", summary_text(&summary, &asked.agent, asked.whole));
+        }
+        return Ok(());
+    }
     let tree = client
         .call::<Tree>(TreeParams {
             session_id: session_id.clone(),
@@ -62,6 +129,31 @@ pub(crate) async fn run(asked: Asked) -> Result<()> {
             uncounted: false,
         })
         .await?;
+    if asked.approve || asked.approve_back {
+        let approving = if asked.approve {
+            // The tip just read: a branch that moves meanwhile is refused.
+            let params = ApproveParams {
+                session_id,
+                tip: tree.to.clone(),
+            };
+            client.call::<Approve>(params).await?
+        } else {
+            let params = ApproveBackParams { session_id };
+            client.call::<ApproveBack>(params).await?
+        };
+        if asked.json {
+            println!("{}", serde_json::to_string_pretty(&approving)?);
+        } else {
+            print!(
+                "{}",
+                approving_text(&approving, &asked.agent, asked.approve)
+            );
+        }
+        if !approving.ok {
+            anyhow::bail!("nothing changed");
+        }
+        return Ok(());
+    }
     if asked.parts {
         let parts = client
             .call::<TouchedParts>(PartsParams {
@@ -103,6 +195,156 @@ pub(crate) async fn run(asked: Asked) -> Result<()> {
         print!("{}", file_text(&diff, &asked.agent));
     }
     Ok(())
+}
+
+/// Where a line of a summary was read, in words.
+fn read_in(from: &str) -> &str {
+    use volee_proto::change::from;
+    match from {
+        from::LAUNCH_TASK => "the task it was launched with",
+        from::ACTION => "the action of its mission",
+        from::FIRST_PROMPT => "the first request of its session",
+        from::OBJECTIVE => "the objective of its mission",
+        from::RESULT => "what it said when it ended its action",
+        from::LAST_WORDS => "the last words of its conversation",
+        from::CHECK => "the check volee saw run",
+        from::GIT => "git",
+        from::MANIFESTS => "the manifests",
+        from::ORDER => "the reading order",
+        from::MARKS => "your marks",
+        from::APPROVAL => "your approval",
+        other => other,
+    }
+}
+
+/// One text somebody wrote, under its label: who wrote it and where volee
+/// read it, then its first sentence as written, or the whole text.
+fn told_text(text: &mut String, title: &str, told: &Told, whole: bool) {
+    let by = match &told.by {
+        Writer::Person => "written by you".to_owned(),
+        Writer::Agent { name } => format!("written by the agent {}", one_line(name)),
+        Writer::Unknown => "volee cannot tell who wrote it".to_owned(),
+    };
+    // Who launched is a fact of its own: it never says who wrote the text.
+    let by = match &told.launched {
+        Some(Writer::Person) => format!("launched by you, {by}"),
+        Some(Writer::Agent { name }) if told.by != (Writer::Agent { name: name.clone() }) => {
+            format!("launched by the agent {}, {by}", one_line(name))
+        }
+        _ => by,
+    };
+    let _ = writeln!(
+        text,
+        "{title:<8} {}: {by}, read in {}",
+        told.voice.label(),
+        read_in(&told.from)
+    );
+    if whole {
+        for line in printable(&told.whole).lines() {
+            let _ = writeln!(text, "           {line}");
+        }
+        if told.cut {
+            let _ = writeln!(text, "           (volee keeps only this start of it)");
+        }
+        return;
+    }
+    match &told.line {
+        Some(line) if !told.own_words() => {
+            let _ = writeln!(text, "           {}", one_line(&line.text));
+            let _ = writeln!(
+                text,
+                "           (said again in {} by {})",
+                one_line(&line.language),
+                one_line(&line.by)
+            );
+        }
+        _ => {
+            let more = if told.whole.trim() == told.sentence.trim() {
+                ""
+            } else {
+                "  (its first sentence, as written: --whole prints all of it)"
+            };
+            let _ = writeln!(
+                text,
+                "           \u{201c}{}\u{201d}{more}",
+                one_line(&told.sentence)
+            );
+        }
+    }
+}
+
+/// What a work is, in three parts, each line with where it comes from.
+pub(crate) fn summary_text(summary: &WorkSummary, who: &str, whole: bool) -> String {
+    let mut text = String::new();
+    let at = summary.tip.as_deref().map_or("no commit", short);
+    let _ = writeln!(text, "{} at {at}", one_line(who));
+    if let Some(subject) = &summary.subject {
+        let by = match subject.by {
+            volee_proto::ui::DescribedBy::Model => "written by a small model",
+            volee_proto::ui::DescribedBy::Excerpt => "an excerpt of its task",
+        };
+        let _ = writeln!(text, "{:<8} {}  ({by})", "SUBJECT", one_line(&subject.text));
+    }
+    text.push('\n');
+    match &summary.asked {
+        Some(asked) => told_text(&mut text, "ASKED", asked, whole),
+        None => {
+            let _ = writeln!(text, "{:<8} volee has no request for this agent", "ASKED");
+        }
+    }
+    text.push('\n');
+    if summary.done.is_empty() {
+        let _ = writeln!(text, "{:<8} it said nothing volee can read", "DONE");
+    }
+    for (at, done) in summary.done.iter().enumerate() {
+        told_text(&mut text, if at == 0 { "DONE" } else { "" }, done, whole);
+    }
+    text.push('\n');
+    let _ = writeln!(
+        text,
+        "{:<8} {}",
+        "TO KNOW",
+        volee_proto::change::Voice::Volee.label()
+    );
+    if summary.know.is_empty() {
+        let _ = writeln!(text, "           nothing could be read");
+    }
+    for fact in &summary.know {
+        let _ = writeln!(
+            text,
+            "           {}  [{}]",
+            one_line(&fact.text),
+            read_in(&fact.from)
+        );
+    }
+    for note in &summary.notes {
+        let _ = writeln!(text, "note: {}", one_line(note));
+    }
+    text
+}
+
+/// What came of an approval, or of taking one back.
+pub(crate) fn approving_text(approving: &Approving, who: &str, approve: bool) -> String {
+    let mut text = String::new();
+    let who = one_line(who);
+    match (&approving.approved, approving.ok, approve) {
+        (Some(approved), true, _) => {
+            let _ = writeln!(text, "{who}: {}", approved.says());
+        }
+        (None, true, _) => {
+            let _ = writeln!(text, "{who}: the approval is taken back");
+        }
+        (_, false, true) => {
+            let _ = writeln!(text, "{who}: not approved");
+        }
+        (_, false, false) => {
+            let _ = writeln!(text, "{who}: nothing was taken back");
+        }
+    }
+    if let Some(note) = &approving.note {
+        let _ = writeln!(text, "{}", printable(note));
+    }
+    text
 }
 
 /// `3 files`, `1 file`.
@@ -249,6 +491,14 @@ pub(crate) fn tree_text(tree: &ChangeTree, who: &str, all: bool) -> String {
         first.push(format!("{} not listed", tree.left_out));
     }
     let _ = writeln!(text, "{}", first.join("  "));
+    if let Some(approved) = &tree.approved {
+        let waits = if approved.holds() {
+            ""
+        } else {
+            ": it waits to be read again"
+        };
+        let _ = writeln!(text, "{}{waits}", approved.says());
+    }
     for note in &tree.notes {
         let _ = writeln!(text, "note: {}", one_line(note));
     }
@@ -457,6 +707,153 @@ mod tests {
             counts,
             ..ChangeTree::default()
         }
+    }
+
+    #[test]
+    fn a_summary_says_whose_word_each_line_is() {
+        use volee_proto::change::{Piece, Voice, from};
+        let asked = Told {
+            sentence: "Let a customer be refunded from the order page".to_owned(),
+            whole: "Let a customer be refunded from the order page. Keep the reason.".to_owned(),
+            voice: Voice::Request,
+            from: from::LAUNCH_TASK.to_owned(),
+            by: Writer::Person,
+            ..Told::default()
+        };
+        let launched = Told {
+            by: Writer::Unknown,
+            launched: Some(Writer::Person),
+            ..asked.clone()
+        };
+        let mut printed = String::new();
+        told_text(&mut printed, "ASKED", &launched, false);
+        assert!(
+            printed.contains("launched by you, volee cannot tell who wrote it"),
+            "{printed}"
+        );
+        let started = Told {
+            by: Writer::agent(Some("lead".to_owned())),
+            ..launched
+        };
+        let mut printed = String::new();
+        told_text(&mut printed, "ASKED", &started, false);
+        assert!(
+            printed.contains("launched by you, written by the agent lead")
+                && !printed.contains("by you,  "),
+            "{printed}"
+        );
+        let done = Told {
+            sentence: "endpoint and policy written".to_owned(),
+            whole: "endpoint and policy written".to_owned(),
+            voice: Voice::Agent,
+            from: from::RESULT.to_owned(),
+            by: Writer::agent(Some("refunds-api".to_owned())),
+            ..Told::default()
+        };
+        let summary = WorkSummary {
+            session_id: "s".to_owned(),
+            tip: Some("4f1c2ab".repeat(6)),
+            asked: Some(asked),
+            done: vec![done],
+            know: vec![Piece {
+                text: "12 files".to_owned(),
+                voice: Voice::Volee,
+                from: from::GIT.to_owned(),
+            }],
+            ..WorkSummary::default()
+        };
+        let text = summary_text(&summary, "refunds-api", false);
+        let wanted = "refunds-api at 4f1c2ab\n\n\
+            ASKED    the request: written by you, read in the task it was launched with\n           \
+            \u{201c}Let a customer be refunded from the order page\u{201d}  \
+            (its first sentence, as written: --whole prints all of it)\n\n\
+            DONE     its word, not a proof: written by the agent refunds-api, read in what it said when it \
+            ended its action\n           \u{201c}endpoint and policy written\u{201d}\n\n\
+            TO KNOW  checked by volee\n           12 files  [git]\n";
+        assert_eq!(text, wanted);
+        let whole = summary_text(&summary, "refunds-api", true);
+        assert!(
+            whole.contains(
+                "\n           Let a customer be refunded from the order page. Keep the reason.\n"
+            ),
+            "{whole}"
+        );
+
+        // An agent wrote these texts: what acts on a terminal is not printed.
+        let mut planted = summary.clone();
+        let escape = "done\u{1b}[2J\u{1b}]0;owned\u{7}\u{202e} and more\rover";
+        planted.done[0].whole = escape.to_owned();
+        planted.done[0].sentence = escape.to_owned();
+        planted.done[0].by = Writer::agent(Some("refunds\u{1b}[31m-api".to_owned()));
+        planted.know[0].text = "12 files\u{1b}[8m".to_owned();
+        planted.notes = vec!["a note\u{1b}[1A".to_owned()];
+        for whole in [false, true] {
+            let printed = summary_text(&planted, "cart\u{1b}[0m", whole);
+            let acts = |c: char| (c.is_control() && c != '\n') || c == '\u{202e}';
+            assert!(!printed.contains(acts), "{printed:?}");
+        }
+
+        let nothing = summary_text(&WorkSummary::default(), "cart-totals", false);
+        assert!(
+            nothing.contains("ASKED    volee has no request for this agent"),
+            "{nothing}"
+        );
+        assert!(
+            nothing.contains("DONE     it said nothing volee can read"),
+            "{nothing}"
+        );
+    }
+
+    #[test]
+    fn what_is_approved_is_said_with_how_far_the_branch_went() {
+        use volee_proto::change::{Approval, Approved};
+        let approval = Approval {
+            commit: "4f1c2ab".repeat(6),
+            read: 3,
+            files: 5,
+            ..Approval::default()
+        };
+        let mut approved = Approved {
+            approval,
+            since: Some(0),
+            ..Approved::default()
+        };
+        let mut read = tree(vec![file("src/a.rs", Group::Code, 1, 1)]);
+        read.approved = Some(approved.clone());
+        let text = tree_text(&read, "cart-totals", false);
+        assert!(text.contains("\napproved at 4f1c2ab\n"), "{text}");
+
+        approved.since = Some(1);
+        read.approved = Some(approved.clone());
+        let text = tree_text(&read, "cart-totals", false);
+        let moved = "\napproved at 4f1c2ab, 1 commit since: it waits to be read again\n";
+        assert!(text.contains(moved), "{text}");
+
+        approved.since = Some(0);
+        let done = Approving {
+            ok: true,
+            note: approved.unread(),
+            approved: Some(approved),
+        };
+        assert_eq!(
+            approving_text(&done, "cart-totals", true),
+            "cart-totals: approved at 4f1c2ab\n2 of 5 files were not read\n"
+        );
+        let refused = Approving {
+            ok: false,
+            approved: None,
+            note: Some("refused: only the person approves a work: it is their word on it".into()),
+        };
+        let text = approving_text(&refused, "cart-totals", true);
+        assert!(text.starts_with("cart-totals: not approved\nrefused: only the person"));
+        let back = Approving {
+            ok: true,
+            ..Approving::default()
+        };
+        assert_eq!(
+            approving_text(&back, "cart-totals", false),
+            "cart-totals: the approval is taken back\n"
+        );
     }
 
     #[test]

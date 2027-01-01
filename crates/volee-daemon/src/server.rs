@@ -108,6 +108,8 @@ pub(crate) struct Shared {
     /// What prepares the new worktrees (ADR 0053), set before the first
     /// connection when there is a database.
     pub(crate) preparations: std::sync::OnceLock<Arc<crate::prepare::Preparations>>,
+    /// The explanations of finished works, when the AI review is there.
+    pub(crate) explains: std::sync::OnceLock<Arc<crate::explain::Explains>>,
     /// What the socket's actions use, set when the hook
     /// server starts.
     pub(crate) services: std::sync::OnceLock<crate::services::Services>,
@@ -195,11 +197,12 @@ impl Daemon {
             )),
             config.evidence.git_patience,
         );
-        let live = Arc::new(crate::settings::Live::new(
+        let live = crate::settings::Live::new(
             config.paths.config_file(),
             &config.evidence.settings,
             Some(volee_store::Store::open(&config.paths.database())?),
-        ));
+        );
+        let live = Arc::new(live.beside_claude(crate::reach::account_settings()));
         let listed = Arc::clone(&rules);
         let practice = Arc::new(crate::practice::Practices::new(
             config.paths.config_file(),
@@ -234,6 +237,7 @@ impl Daemon {
             agents: agents.clone(),
             ui: std::sync::OnceLock::new(),
             preparations: std::sync::OnceLock::new(),
+            explains: std::sync::OnceLock::new(),
             services: std::sync::OnceLock::new(),
             forge: std::sync::Mutex::new(None),
             shutdown,
@@ -245,6 +249,12 @@ impl Daemon {
         let chime = config.evidence.chime.clone();
         let polling = crate::agents_view::spawn_poll(config.agents_view.as_ref(), agents, &stop);
         let reviews = open_reviews(&shared, config.hook_server.as_ref(), &rules, &stop);
+        let explains = open_explains(
+            &shared,
+            config.hook_server.as_ref(),
+            reviews.as_ref(),
+            &stop,
+        );
         let watching_rules = tokio::spawn(Arc::clone(&rules).watch(stop.clone()));
         let reviewing = reviews
             .as_ref()
@@ -252,6 +262,7 @@ impl Daemon {
             .map(|(reviews, agents)| {
                 tokio::spawn(crate::review::watch_finished(
                     Arc::clone(reviews),
+                    explains.clone(),
                     agents,
                     stop.clone(),
                 ))
@@ -437,12 +448,37 @@ fn open_descriptions(
         writer,
         crate::reach::account_settings(),
     ) {
-        Ok(descriptions) => Some(Arc::new(descriptions)),
+        Ok(descriptions) => Some(Arc::new(descriptions.following(Arc::clone(&shared.live)))),
         Err(error) => {
             tracing::warn!(%error, "the descriptions of agents are unavailable");
             None
         }
     }
+}
+
+/// The explanations of finished works (ADR 0092), when the AI review is there:
+/// they are kept beside its database, and their session is the review's.
+fn open_explains(
+    shared: &Arc<Shared>,
+    hook_server: Option<&crate::hook_server::HookServerConfig>,
+    reviews: Option<&Arc<crate::review::Reviews>>,
+    stop: &watch::Receiver<bool>,
+) -> Option<Arc<crate::explain::Explains>> {
+    let state = hook_server?.database.parent()?;
+    let session = Arc::new(crate::explain::session::ClaudeSession::new(
+        shared.settings.claude.command.clone(),
+        Duration::from_secs(shared.settings.review.timeout),
+        stop.clone(),
+    ));
+    let facts = crate::explain::facts_of(shared);
+    let explains = Arc::new(crate::explain::Explains::open(
+        state,
+        session,
+        Arc::clone(reviews?),
+        facts,
+    ));
+    let _ = shared.explains.set(Arc::clone(&explains));
+    Some(explains)
 }
 
 /// The AI pre-review service, when it is on and there is a database to keep
@@ -458,11 +494,14 @@ fn open_reviews(
         return None;
     }
     let database = &hook_server?.database;
-    let reviewer = Arc::new(crate::review::ClaudeReviewer::new(
-        shared.settings.claude.command.clone(),
-        Duration::from_secs(settings.timeout),
-        stop.clone(),
-    ));
+    let reviewer = Arc::new(
+        crate::review::ClaudeReviewer::new(
+            shared.settings.claude.command.clone(),
+            Duration::from_secs(settings.timeout),
+            stop.clone(),
+        )
+        .following(Arc::clone(&shared.live)),
+    );
     match crate::review::Reviews::open(settings, Arc::clone(rules), database, reviewer) {
         Ok(reviews) => Some(Arc::new(reviews.following(Arc::clone(&shared.live)))),
         Err(error) => {

@@ -114,6 +114,11 @@
   - [0085. The work that is left goes to another mission with its agent](adr/0085-the-work-that-is-left-is-handed-over.md)
   - [0086. The work is read in volee as a pull request is read](adr/0086-the-work-is-read-as-a-pull-request.md)
   - [0087. A lead is shown with another name, and keeps its own](adr/0087-a-lead-is-shown-with-another-name.md)
+  - [0088. Code is coloured after the first paint, with the colours of the theme](adr/0088-code-is-coloured-after-the-first-paint.md)
+  - [0089. A review is ended where it is read](adr/0089-a-review-is-ended-where-it-is-read.md)
+  - [0090. What a work is, is said in three voices that are never mixed](adr/0090-what-a-work-is-is-said-in-three-voices.md)
+  - [0091. What an AI writes for the person is in their language](adr/0091-what-volee-writes-for-the-person-is-in-their-language.md)
+  - [0092. A change is explained where it is read](adr/0092-a-change-is-explained-where-it-is-read.md)
   - [Template](adr/template.md)
 
 # Project

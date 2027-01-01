@@ -36,4 +36,4 @@ volee says so when it starts.
 The color values volee ships come from these projects, all under the MIT
 License.
 
-{{#include ../../../THIRD-PARTY-NOTICES.md:7:}}
+{{#include ../../../THIRD-PARTY-NOTICES.md:palettes}}

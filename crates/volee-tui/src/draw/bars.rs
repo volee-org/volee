@@ -558,6 +558,7 @@ fn mode(app: &App) -> (String, Color) {
                 | Overlay::PracticeQuestion(_),
             ),
         ) => ("SETTINGS", theme::YELLOW),
+        (_, Some(Overlay::LanguageQuestion(_))) => ("ASKED ONCE", theme::YELLOW),
         (_, Some(Overlay::Advice(_))) => ("ADVICE", theme::YELLOW),
         (_, Some(Overlay::Sound(_))) => ("SOUND", theme::YELLOW),
         (_, Some(Overlay::Leader(_))) => ("MENU", theme::YELLOW),
@@ -565,6 +566,7 @@ fn mode(app: &App) -> (String, Color) {
         (_, Some(Overlay::Diff(_))) => ("DIFF", theme::YELLOW),
         (_, Some(Overlay::Update(_))) => ("UPDATE", theme::YELLOW),
         (_, Some(Overlay::Output)) => ("OUTPUT", theme::YELLOW),
+        (_, Some(Overlay::Review)) if app.review.explaining() => ("EXPLANATION", theme::MAUVE),
         (_, Some(Overlay::Review)) => ("REVIEW", theme::MAUVE),
         _ if app.filtering => ("FILTER", theme::YELLOW),
         _ => {
@@ -592,6 +594,8 @@ fn over(app: &App) -> Option<&'static str> {
             Overlay::Leader(_) => "esc close   ⌫ back",
             Overlay::Output => "esc back",
             Overlay::Themes(_) | Overlay::Sound(_) | Overlay::Wait(_) => "↵ keep   esc back",
+            // Its keys are said once, in the window: `esc` does not only close it.
+            Overlay::LanguageQuestion(_) => "",
             _ => "esc close",
         });
     }
@@ -606,7 +610,7 @@ pub(super) fn bottom(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let (mode, color) = mode(app);
     let y = area.y;
     let mode = format!(" {mode} ");
-    let mut x = put(buffer, area.x, y, 12, &mode, badge(color)) + 2;
+    let mut x = put(buffer, area.x, y, 13, &mode, badge(color)) + 2;
     let end = area.right().saturating_sub(1);
     // An answer takes the line until the next key, and what volee is doing until
     // it is done, unless a window already says it.

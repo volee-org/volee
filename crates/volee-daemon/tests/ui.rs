@@ -1207,7 +1207,10 @@ async fn an_agent_is_described_from_its_launch_task() {
     // The model read the task and was told the language.
     let prompt = std::fs::read_to_string(&asked).unwrap();
     assert!(prompt.contains("Fix the payment bug"), "{prompt}");
-    assert!(prompt.contains("Write it in french."), "{prompt}");
+    assert!(
+        prompt.contains("Write it in the language named \"french\""),
+        "{prompt}"
+    );
 
     // An agent with only a name is not worth a call: its name is the line.
     let other = described.agents.iter().find(|a| a.session_id == "s-other");

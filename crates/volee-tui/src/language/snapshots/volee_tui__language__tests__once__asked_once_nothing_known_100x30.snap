@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/language/tests.rs
+expression: shown
+---
+ VOLEE   ◉ 1 waits for you  api-orders                                               ✓ 1 to review
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  / ━━━━┓
+│ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗   ┃
+│   ◆ lead-shop          ◉ │┃   ║ missions 2  workers 3                                    38% ║   ┃
+│                          │┃   ║ shop                                                         ║   ┃
+│ ╔═ The language of the AI · asked once ════════════════════════════════════════════════════════╗ ┃
+│ ║                                                                                              ║ ┃
+│ ║  volee was updated. One thing to tell it, once:                                              ║ ┃
+│ ║  In which language do you want the AI to write to you?                                       ║ ┃
+│ ║                                                                                              ║ ┃
+│ ║  ▸ English▏                                                                                  ║ ┃
+│ ║    a guess: nothing says another language, so English                                        ║ ┃
+│ ║                                                                                              ║ ┃
+│ ║  The AI review, the explanation of a change and the summaries of a work are written in that  ║ ┃
+╰─║  language, and your agents are told to write to you in it. Names in the code are never       ║ ┃
+╭─║  translated, and volee's own screens stay in English.                                        ║ ┃
+│ ║                                                                                              ║ ┃
+│ ║  To change it later: the Settings (,) or volee language in a shell.                          ║ ┃
+│ ║                                                                                              ║ ┃
+│ ║                                                                                              ║ ┃
+│ ║                                                                                              ║ ┃
+│ ║  ↵ keep “English” as your choice   type another language   ⌫ erase   esc keep the guess      ║ ┃
+│ ╚══════════════════════════════════════════════════════════════════════════════════════════════╝ ┃
+│ role     worker          │┃                                                                      ┃
+│ model    Opus 5.5        │┃                                                                      ┃
+│ ctx      38%             │┃                                                                      ┃
+│ where    a terminal      │┃                                                                      ┃
+╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ ASKED ONCE

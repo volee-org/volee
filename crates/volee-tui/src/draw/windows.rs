@@ -312,6 +312,9 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
         Some(Overlay::PracticeQuestion(question)) => {
             crate::settings::practice::draw_question(question, buffer, area);
         }
+        Some(Overlay::LanguageQuestion(question)) => {
+            crate::language::once::draw(app, &question, buffer, area);
+        }
         Some(Overlay::Advice(advice)) => {
             crate::settings::practice::advice::draw(&advice, buffer, area);
         }
@@ -580,11 +583,11 @@ pub(crate) fn help_lines() -> Vec<(String, Style)> {
         ),
         ("FINISHED WORK", head),
         (
-            "  R ↑↓ o r     To review: next work; o reads it; r: a review",
+            "  R ↑↓ a v r   To review: a explains; v the request; r: a review",
             text,
         ),
         (
-            "  d ↵          review window (inside: ? keys, D your diff tool)",
+            "  d ↵ x z      review window (inside: ? D diff); x seen; z later",
             text,
         ),
         (
@@ -736,7 +739,7 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
             "base",
             crate::act::draw::shown_base(agent.base.as_deref(), agent.base_source.as_deref()),
         ),
-        ("changes", app.work_of(agent, u16::MAX)),
+        ("changes", app.work_of(agent, u16::MAX).text),
         (
             "model",
             agent.model.clone().unwrap_or_else(|| "?".to_owned()),
@@ -819,6 +822,11 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
         }
     }
     said(buffer, area, width, &App::name(agent), &lines, "esc close");
+    // What its work added and removed, in their colors.
+    if let Some(at) = open() {
+        let known = app.work_of(agent, u16::MAX);
+        super::counts::mark(buffer, at, known.known());
+    }
 }
 
 /// The lines of a drone in the sheet: one with what it is and how it stands,

@@ -173,14 +173,12 @@ fn context(app: &App, buffer: &mut Buffer, area: Rect, item: &Item, said: &str) 
     if let Some(work) = work.filter(|work| work.files > 0 || work.ahead > 0) {
         under.push(Line::default());
         under.push(title("ITS WORK"));
-        under.push(Line::of(vec![
-            span(format!("+{} ", work.insertions), fg(theme::GREEN)),
-            span(format!("−{}", work.deletions), fg(theme::RED)),
-            span(
-                format!(" · {}", many(work.files as usize, "file", "files")),
-                fg(theme::DIM),
-            ),
-        ]));
+        let mut size: Vec<Span> = counts_spans(crate::draw::Counts::of(&work));
+        size.push(span(
+            format!(" · {}", many(work.files as usize, "file", "files")),
+            fg(theme::DIM),
+        ));
+        under.push(Line::of(size));
     }
     let height = usize::from(area.height);
     let room = height.saturating_sub(under.len() + 1);
@@ -203,6 +201,9 @@ fn title(words: &str) -> Line {
     Line::of(vec![span(words, bold(theme::MAUVE))])
 }
 
+/// Under that many rows, a finished work keeps them all for its three parts.
+const SMALL: u16 = 30;
+
 /// The request in `area`: as airy as it can be, else scrolled, with what `Enter`
 /// does always under it.
 fn request(app: &mut App, buffer: &mut Buffer, area: Rect, item: &Item) {
@@ -211,7 +212,12 @@ fn request(app: &mut App, buffer: &mut Buffer, area: Rect, item: &Item) {
         return;
     }
     let columns = usize::from(area.width);
-    let enter = enter(app, item, columns);
+    let mut enter = enter(app, item, columns);
+    // On a small screen the three parts of a finished work come before the
+    // sentence on where a change is read: the line of keys says it.
+    if area.height < SMALL && item.kind == Kind::ToRead && app.has_parts(&item.session) {
+        enter.clear();
+    }
     let foot = u16::try_from(enter.len()).unwrap_or(1).min(area.height - 1);
     let body = Rect {
         height: area.height - foot,
@@ -316,7 +322,28 @@ pub(super) fn proof(app: &App, item: &Item) -> Option<(Span, Span)> {
     let agent = app.agent(&item.session)?;
     let proof = agent.proof.as_ref().filter(|_| item.kind == Kind::ToRead)?;
     let style = fg(crate::act::draw::proof_color(&proof.key));
-    Some((span(proof.word(), style), span(proof.short(), style)))
+    // "unknown" alone would read as an unknown work: the review window says
+    // the same.
+    let (word, short) = match proof.word() {
+        "unknown" => ("not checked", "not checked"),
+        word => (word, proof.short()),
+    };
+    // Its sign first, as in the review window: a colour alone says nothing.
+    let sign = match proof.key.as_str() {
+        "tested" => "✓",
+        "failed" => "✗",
+        "changed" => "≠",
+        _ => "○",
+    };
+    Some((
+        span(format!("{sign} {word}"), style),
+        span(format!("{sign} {short}"), style),
+    ))
+}
+
+/// What a work added and removed, in their colors, on the ground of Messages.
+pub(super) fn counts_spans(counts: crate::draw::Counts) -> Vec<Span> {
+    counts.spans(fg(theme::DIM), Color::Reset).into()
 }
 
 /// How much changed, or that the agent's terminal asks as well (ADRs 0010 and
@@ -324,12 +351,9 @@ pub(super) fn proof(app: &App, item: &Item) -> Option<(Span, Span)> {
 /// question held by hooks written before 0.20 has no dialog: the card does not
 /// tell it apart.
 fn beside_state(app: &App, item: &Item, room: usize) -> Vec<Span> {
-    if let Some((plus, minus, rest)) = &item.delta {
-        let mut spans = vec![
-            span(format!("{plus} "), fg(theme::GREEN)),
-            span(minus.clone(), fg(theme::RED)),
-            span(format!(" · {rest}"), fg(theme::DIM)),
-        ];
+    if let Some((counts, rest)) = &item.delta {
+        let mut spans = counts_spans(*counts);
+        spans.push(span(format!(" · {rest}"), fg(theme::DIM)));
         // The proof of the check, in its agreed words where they fit.
         if let Some((proof, short)) = proof(app, item) {
             let left = room.saturating_sub(width(&spans) + 3);
@@ -394,6 +418,14 @@ fn head(app: &App, item: &Item, width: usize, room: Room) -> Vec<Line> {
         let mut line = vec![name(left), span("   ", soft())];
         line.extend(state);
         let used = self::width(&line);
+        // The size of a finished work and the proof of its check are said
+        // whole: "tested" alone does not say on what. Where they do not fit
+        // beside its state they take a line of their own.
+        let whole = beside_state(app, item, width);
+        let alone = item.kind == Kind::ToRead && used + self::width(&whole) + 2 > width;
+        if alone && !whole.is_empty() && self::width(&whole) <= width {
+            return vec![Line::of(line), Line::of(whole)];
+        }
         let side = beside_state(app, item, width.saturating_sub(used + 2));
         let right = if used + self::width(&side) + 2 <= width {
             side
@@ -448,6 +480,15 @@ fn whole(app: &App, item: &Item, width: usize, room: Room) -> Vec<Line> {
         tabs(item, width, &mut out);
     }
     blank(&mut out, room >= Room::Close);
+    // A finished work: what it is, in three parts, or its whole request.
+    if app.inbox.whole && item.kind == Kind::ToRead && app.has_parts(&item.session) {
+        out.extend(super::summary::whole_request(app, item, width));
+        return out;
+    }
+    if let Some(parts) = super::summary::parts(app, item, width) {
+        out.extend(parts);
+        return out;
+    }
     // The parts of the text: all of them are on screen before an answer leaves.
     let mut part = 0;
     let mut read = |out: &mut Vec<Line>, line: Line| {
@@ -727,6 +768,9 @@ fn enter(app: &App, item: &Item, width: usize) -> Vec<Line> {
         return told("This just came: read it first.");
     }
     let chosen = item.chosen();
+    if chosen == Chosen::Nothing && item.kind == Kind::ToRead && app.has_parts(&item.session) {
+        return told(super::summary::ONE_PLACE);
+    }
     if chosen == Chosen::Nothing {
         return told(if item.several() {
             "Tick one answer or several: nothing leaves without ↵."
@@ -748,8 +792,6 @@ fn enter(app: &App, item: &Item, width: usize) -> Vec<Line> {
         Some(
             Go::Read
                 | Go::Open
-                | Go::Merge
-                | Go::Fix
                 | Go::Later
                 | Go::Seen
                 | Go::Resume

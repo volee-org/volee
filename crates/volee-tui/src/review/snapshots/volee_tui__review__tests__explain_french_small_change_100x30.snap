@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/review/tests.rs
+expression: text
+---
+ VOLEE   ◉ 1 waits for you  api-orders                                               ✓ 1 to review
+╔═ Review ══ Documents the orders endpoints ══ Explanation ════════════════ esc back to the diff ══╗
+║ explication de l'IA · un avis · du commit 4f1c2ab · 41 s · 227 000 jetons lus                    ║
+║ en français : langue supposée, pas encore choisie dans volee · noms du code tels quels           ║
+║                                                                                                  ║
+║ CE QUI CHANGE                                                                                    ║
+║ A customer can be refunded from the order page. The route POST /orders/:id/refunds calls         ║
+║ RefundService.create, which asks RefundPolicy.allows whether the amount is allowed, then goes    ║
+║ through PaymentGateway.refund. Each refund is written in the table refunds, made by the          ║
+║ migration 0042_refunds.sql. The old path, legacy_refund.ts, is removed.                          ║
+║                                                                                                  ║
+║ POURQUOI                                                                                         ║
+║ The request: refund without going through support. The refund goes through PaymentGateway and    ║
+║ not a service of its own, to keep one place that talks to the payment provider: it is the        ║
+║ decision the agent declared.                                                                     ║
+║                                                                                                  ║
+║ À REGARDER EN PREMIER   ↵ ouvre cette ligne dans le code                                         ║
+║ ▸ 1 packages/payments/src/gateway.ts:47                                                          ║
+║     The check compares with the captured amount, not with what is left after other refunds: two  ║
+║     whole refunds would pass.                                                                    ║
+║   2 packages/db/migrations/0042_refunds.sql:3                                                    ║
+║     A new table: the foreign key to orders and the index on order_id are to be checked before    ║
+║     anything.                                                                                    ║
+║   3 packages/api/src/refunds/policy.ts:12                                                        ║
+║     The rule of 30 days is written in the code, and the request spoke of a setting.              ║
+║                                                                                                  ║
+║ 1/1   h l   ▸ le texte                                                                           ║
+║ j k un endroit   ↵ y aller   l les schémas   a redemander                                        ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ EXPLANATION   j k place   ↵ go to it   h l text, parts, flow   y copy as Mermaid   a ask again

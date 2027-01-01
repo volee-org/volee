@@ -159,6 +159,15 @@ impl Now {
         self.values.get(key).is_some_and(Settled::on)
     }
 
+    /// The word the setting `key` is; empty when it is none.
+    pub(crate) fn word(&self, key: &str) -> String {
+        let value = self
+            .values
+            .get(key)
+            .and_then(|settled| settled.value.as_str());
+        value.unwrap_or_default().to_owned()
+    }
+
     /// The reports to the agent above.
     pub(crate) fn reports(&self) -> volee_config::Reports {
         volee_config::Reports {
@@ -177,6 +186,11 @@ impl Now {
     pub(crate) fn rows(&self) -> &[Setting] {
         &self.rows
     }
+
+    /// The setting `key` as it holds, a key no row shows included.
+    pub(crate) fn settled(&self, key: &str) -> Option<&Settled> {
+        self.values.get(key)
+    }
 }
 
 /// The settings as they were last read.
@@ -194,6 +208,8 @@ pub(crate) struct Live {
     home: PathBuf,
     /// What a configuration that came from no file says.
     given: Written,
+    /// Claude Code's settings file, for its `language` (ADR 0091); none in a test.
+    claude_settings: Option<PathBuf>,
     store: Mutex<Option<Store>>,
     /// Whether a volee ran here before this daemon started; `None` when nobody can tell.
     ran_before: Option<bool>,
@@ -214,6 +230,10 @@ fn given(config: &volee_config::Config) -> Written {
     Written::keep(|spec| {
         let on = match spec.key {
             ANSWERS => config.lead.answers,
+            volee_config::settings::EXPLAIN => {
+                let word = config.review.explain.as_str();
+                return (spec.default.value() != word).then(|| Value::from(word));
+            }
             "review.auto" => config.review.auto,
             "reports.enabled" => config.reports.enabled,
             "reports.wake" => config.reports.wake,
@@ -252,9 +272,26 @@ impl Live {
                 .map(PathBuf::from)
                 .unwrap_or_default(),
             given: given(config),
+            claude_settings: None,
             store: Mutex::new(store),
             state: Mutex::new(None),
         }
+    }
+
+    /// The same, which reads the `language` of Claude Code in `file`.
+    pub(crate) fn beside_claude(mut self, file: Option<PathBuf>) -> Self {
+        self.claude_settings = file;
+        self
+    }
+
+    /// Claude Code's settings file, when one is read.
+    pub(crate) fn claude_settings(&self) -> Option<&Path> {
+        self.claude_settings.as_deref()
+    }
+
+    /// The `config.lua` the files of volee are beside.
+    pub(crate) fn config_file(&self) -> &Path {
+        &self.config_file
     }
 
     /// What holds now, for who may wait: it may load `config.lua` and write the
@@ -276,6 +313,11 @@ impl Live {
     /// written meanwhile. Never in async code.
     pub(crate) fn on(&self, key: &str) -> bool {
         self.read_now().on(key)
+    }
+
+    /// The word the setting `key` is, for who may wait. Never in async code.
+    pub(crate) fn word(&self, key: &str) -> String {
+        self.read_now().word(key)
     }
 
     /// Returns once a file is not what it was at `read`. An edit by hand wakes
@@ -678,6 +720,10 @@ impl Live {
                     file.display()
                 ),
             );
+        }
+        if key == volee_config::language::KEY {
+            // When it was chosen, beside it; gone with it.
+            crate::language::stamp(&self.config_file, (!reset).then(now_ms));
         }
         if let Some(state) = state.as_mut() {
             for (spec, value) in &written {

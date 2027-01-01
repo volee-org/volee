@@ -13,18 +13,17 @@ use unicode_width::UnicodeWidthStr;
 use volee_proto::change::{FileChange, Line, LineKind, Remark, RemarkState, Status};
 
 use super::diff::{self, At, Row};
+use super::syntax::{self, Kind, Painted, Piece, Side};
 use super::tree;
 use super::tree::Stop;
-use super::{Got, Read, TWO_COLUMNS, WIDE, Window, remarks};
+use super::{Got, Read, TWO_COLUMNS, WIDE, Window, remarks, summary};
 use crate::app::App;
-use crate::draw::put;
 use crate::draw::windows::{foot, open_at, window as small_window, wrap};
+use crate::draw::{Counts, put};
 use crate::theme::{self, bold, fg};
 
 /// The columns of the tree beside the diff.
 const TREE: u16 = 44;
-/// The columns of the work beside the diff.
-const WORK: u16 = 40;
 /// The smallest inside the window is drawn in.
 const LEAST: (u16, u16) = (40, 6);
 
@@ -35,23 +34,46 @@ fn size(columns: usize) -> u16 {
 /// A ground between the one of the theme and `role`, when both are colors
 /// volee knows: a theme that follows the terminal has none, and the signs and
 /// the color of the text say it alone.
-fn tint(role: theme::Role, at: f32) -> Option<Color> {
+pub(super) fn tint(role: theme::Role, at: f32) -> Option<Color> {
     let (base, to): (Color, Color) = (theme::BASE.into(), role.into());
     matches!((base, to), (Color::Rgb(..), Color::Rgb(..))).then(|| theme::mix(base, to, at))
 }
 
 /// How one kind of line is drawn.
 #[derive(Clone, Copy)]
-struct Look {
+pub(super) struct Look {
     /// The ground of the whole line.
-    ground: Option<Color>,
-    text: Style,
+    pub(super) ground: Option<Color>,
+    pub(super) text: Style,
     /// The words that changed.
-    word: Style,
+    pub(super) word: Style,
     sign: Style,
+    /// Its code takes the colours of its kinds. Not where the color of the
+    /// text is what says that the line was added or removed.
+    coloured: bool,
 }
 
-fn look(kind: LineKind) -> Look {
+/// The least contrast of a colour of code with the ground of its line: what
+/// WCAG 2 asks of body text (AA). A color of the theme under it is moved
+/// until it is there ([`theme::readable`]).
+pub(super) const CONTRAST: f32 = 4.5;
+
+/// How a part of a line that is of `kind` is drawn in a line that looks
+/// like `look`: the color of its kind in the theme, on the ground of the line.
+pub(super) fn ink(kind: Kind, look: Look) -> Style {
+    if !look.coloured {
+        return look.text;
+    }
+    let ground = look.ground.unwrap_or_else(|| theme::BASE.into());
+    let style = look.text.fg(theme::readable(kind.role(), ground, CONTRAST));
+    if kind == Kind::Comment {
+        style.add_modifier(Modifier::ITALIC)
+    } else {
+        style
+    }
+}
+
+pub(super) fn look(kind: LineKind) -> Look {
     let (role, sign) = match kind {
         LineKind::Added => (theme::GREEN, theme::GREEN),
         LineKind::Removed => (theme::RED, theme::RED),
@@ -62,6 +84,7 @@ fn look(kind: LineKind) -> Look {
                 text,
                 word: text,
                 sign: fg(theme::FAINT),
+                coloured: true,
             };
         }
     };
@@ -73,6 +96,7 @@ fn look(kind: LineKind) -> Look {
             text: fg(theme::TEXT).bg(ground),
             word: fg(theme::TEXT).bg(word).add_modifier(stands_out),
             sign: fg(sign).bg(ground),
+            coloured: true,
         },
         // No ground: the color of the text says it, and the words are underlined.
         _ => Look {
@@ -80,6 +104,7 @@ fn look(kind: LineKind) -> Look {
             text: fg(role),
             word: fg(role).add_modifier(stands_out | Modifier::UNDERLINED),
             sign: fg(sign),
+            coloured: false,
         },
     }
 }
@@ -98,17 +123,30 @@ fn fill(buffer: &mut Buffer, x: u16, y: u16, width: u16, ground: Option<Color>) 
     }
 }
 
-/// The text of a line of code from `x`, the words that changed standing out.
-fn code(buffer: &mut Buffer, x: u16, y: u16, room: u16, line: &Line, look: Look) {
+/// The text of a line of code from `x`, the words that changed standing out
+/// and the rest in the colours of what it is, which `kinds` says.
+fn code(
+    buffer: &mut Buffer,
+    (x, y, room): (u16, u16, u16),
+    line: &Line,
+    look: Look,
+    kinds: &[Piece],
+) {
     let end = x.saturating_add(room);
     let mut at = x;
     let mut cut = false;
-    for (piece, changed) in diff::pieces(line) {
+    let mark = |byte: u32| (diff::changed_at(line, byte), syntax::kind_at(kinds, byte));
+    for (piece, (changed, kind)) in diff::pieces_by(line, mark) {
         if at >= end {
             cut = true;
             break;
         }
-        let style = if changed { look.word } else { look.text };
+        // A word that changed keeps the text color, on its stronger ground.
+        let style = match (changed, kind) {
+            (true, _) => look.word,
+            (false, Some(kind)) => ink(kind, look),
+            (false, None) => look.text,
+        };
         at = put(buffer, at, y, end - at, &piece, style);
     }
     if cut && room > 0 {
@@ -146,7 +184,7 @@ fn line_of(read: &Read, at: At) -> Option<&Line> {
 }
 
 /// One line of the diff in one column: both numbers, the sign, the text.
-fn one_column(buffer: &mut Buffer, at: Rect, read: &Read, line: &Line) {
+fn one_column(buffer: &mut Buffer, at: Rect, read: &Read, line: &Line, painted: Option<&Painted>) {
     let digits = diff::digits(&read.diff);
     let look = look(line.kind);
     fill(buffer, at.x, at.y, at.width, look.ground);
@@ -179,12 +217,20 @@ fn one_column(buffer: &mut Buffer, at: Rect, read: &Read, line: &Line) {
         sign(line.kind),
         look.sign,
     );
-    code(buffer, x + 1, at.y, end.saturating_sub(x + 1), line, look);
+    let kinds = painted.map_or(&[][..], |painted| painted.pieces_in_one_column(line));
+    let room = end.saturating_sub(x + 1);
+    code(buffer, (x + 1, at.y, room), line, look, kinds);
 }
 
 /// One side of two columns: the number, the sign, the text; nothing where
 /// the line faces nothing.
-fn one_side(buffer: &mut Buffer, at: Rect, read: &Read, line: Option<&Line>, old: bool) {
+fn one_side(
+    buffer: &mut Buffer,
+    at: Rect,
+    read: &Read,
+    line: Option<&Line>,
+    (old, painted): (bool, Option<&Painted>),
+) {
     let Some(line) = line else {
         return;
     };
@@ -213,7 +259,10 @@ fn one_side(buffer: &mut Buffer, at: Rect, read: &Read, line: Option<&Line>, old
         sign(line.kind),
         look.sign,
     );
-    code(buffer, x + 1, at.y, end.saturating_sub(x + 1), line, look);
+    let side = if old { Side::Old } else { Side::New };
+    let kinds = painted.map_or(&[][..], |painted| painted.pieces(line, side));
+    let room = end.saturating_sub(x + 1);
+    code(buffer, (x + 1, at.y, room), line, look, kinds);
 }
 
 /// Where the two sides are in a line of `at`: the old one, the line between
@@ -227,7 +276,7 @@ fn sides(at: Rect) -> (Rect, u16, Rect) {
 }
 
 /// One row of the diff, on the line `at`.
-fn row(buffer: &mut Buffer, at: Rect, read: &Read, row: &Row) {
+fn row(buffer: &mut Buffer, at: Rect, read: &Read, row: &Row, painted: Option<&Painted>) {
     match row {
         Row::Hunk(hunk) => {
             let ground = tint(theme::TEXT, 0.08);
@@ -240,7 +289,7 @@ fn row(buffer: &mut Buffer, at: Rect, read: &Read, row: &Row) {
         }
         Row::Line { at: on, .. } => {
             if let Some(line) = line_of(read, *on) {
-                one_column(buffer, at, read, line);
+                one_column(buffer, at, read, line, painted);
             }
         }
         Row::Pair { old, new, .. } => {
@@ -250,7 +299,7 @@ fn row(buffer: &mut Buffer, at: Rect, read: &Read, row: &Row) {
                 left,
                 read,
                 old.and_then(|on| line_of(read, on)),
-                true,
+                (true, painted),
             );
             put(buffer, between, at.y, 1, "│", fg(theme::FAINT));
             one_side(
@@ -258,7 +307,7 @@ fn row(buffer: &mut Buffer, at: Rect, read: &Read, row: &Row) {
                 right,
                 read,
                 new.and_then(|on| line_of(read, on)),
-                false,
+                (false, painted),
             );
         }
         Row::Note(note) => {
@@ -290,10 +339,14 @@ fn counts_at(buffer: &mut Buffer, end: u16, y: u16, counts: &(String, String), d
     let (plus, minus) = counts;
     let both = usize::from(!plus.is_empty() && !minus.is_empty());
     let from = end.saturating_sub(size(plus.width() + both + minus.width()));
+    // On the ground they are written on: the selected file has its own.
+    let ground = buffer[(from.min(buffer.area.right().saturating_sub(1)), y)].bg;
     let (green, red) = if dim {
         (fg(theme::FAINT), fg(theme::FAINT))
     } else {
-        (fg(theme::GREEN), fg(theme::RED))
+        let tone = fg(theme::DIM);
+        let style = |added| crate::draw::counts::style(added, 1, tone, ground);
+        (style(true), style(false))
     };
     let x = put(buffer, from, y, end.saturating_sub(from), plus, green);
     let x = x + size(both);
@@ -533,11 +586,24 @@ fn place_words(window: &Window, short: bool) -> String {
 }
 
 /// A commit as it is written short.
-fn short(commit: &str) -> &str {
+pub(super) fn short(commit: &str) -> &str {
     commit.get(..7).unwrap_or(commit)
 }
 
 /// The first line of the diff: the file, its lines, where the cursor is.
+/// The colours of the code of the file shown, when they are ready: `Err`
+/// while they are being computed, and the lines are plain until then.
+fn colours(window: &Window) -> Option<Result<std::sync::Arc<Painted>, ()>> {
+    let file = window.shown()?;
+    if window.folded(file) {
+        return None;
+    }
+    let Some(Got::Read(read)) = window.read.get(&file.path) else {
+        return None;
+    };
+    Some(syntax::colours(read.colours, &read.diff, &window.cwd).ok_or(()))
+}
+
 fn diff_heading(window: &Window, buffer: &mut Buffer, at: Rect) {
     let Some(file) = window.shown() else {
         return;
@@ -596,8 +662,10 @@ fn diff_heading(window: &Window, buffer: &mut Buffer, at: Rect) {
     let counts = tree::counts(file.added, file.removed, file.binary);
     let width = size(counts.0.width() + counts.1.width() + 1);
     if x + 3 + width < from {
-        counts_at(buffer, x + 3 + width, at.y, &counts, false);
+        x += 3 + width;
+        counts_at(buffer, x, at.y, &counts, false);
     }
+    plain_word(window, buffer, (x + 3, at.y), from);
 }
 
 /// The same on a narrow screen: the file between the one before and the one
@@ -646,16 +714,28 @@ fn strip(window: &Window, buffer: &mut Buffer, at: Rect) {
     if x + 1 + width < room {
         x = counts_at(buffer, x + 1 + width, at.y, &counts, false) + width;
     }
+    // Why the code has no colours comes before the name of the next file,
+    // where there is no room for both.
+    let why = colours(window).and_then(|painted| painted.ok()?.why);
+    let word = why.map_or(0, |why| size(why.words().width()) + 3);
     if let Some(after) = beside(1) {
         let words = format!("   {after} ›");
-        put(
-            buffer,
-            x,
-            at.y,
-            room.saturating_sub(x),
-            &words,
-            fg(theme::FAINT),
-        );
+        if word == 0 || x + size(words.width()) + word < from {
+            let most = room.saturating_sub(x);
+            x = put(buffer, x, at.y, most, &words, fg(theme::FAINT));
+        }
+    }
+    plain_word(window, buffer, (x + 3, at.y), from);
+}
+
+/// Why the code of the file shown has no colours, when it has none: from
+/// `x` on the line `y`, if the words fit before `end`.
+fn plain_word(window: &Window, buffer: &mut Buffer, (x, y): (u16, u16), end: u16) {
+    let why = colours(window).and_then(|painted| painted.ok()?.why);
+    if let Some(why) = why
+        && x + size(why.words().width()) < end
+    {
+        put(buffer, x, y, end - x, why.words(), fg(theme::DIM));
     }
 }
 
@@ -681,14 +761,21 @@ fn says(buffer: &mut Buffer, room: Rect, lines: &[String], style: Style) {
 }
 
 /// The lines of the diff in `room`, or what is said in their place.
-fn diff_lines(window: &mut Window, buffer: &mut Buffer, room: Rect, here: bool) {
+///
+/// Says whether the colours of its code are still being computed: the lines
+/// are plain until a later frame.
+fn diff_lines(window: &mut Window, buffer: &mut Buffer, room: Rect, here: bool) -> bool {
     window.view.text = room;
+    let painted = colours(window);
+    let waits = matches!(painted, Some(Err(())));
+    let painted = painted.and_then(Result::ok);
+    let painted = painted.as_deref();
     let Some(file) = window.shown() else {
         if window.tree.is_some() {
             let none = "This change has no file.".to_owned();
             says(buffer, room, &[none], fg(theme::DIM));
         }
-        return;
+        return false;
     };
     if window.folded(file) {
         let why = file
@@ -700,13 +787,13 @@ fn diff_lines(window: &mut Window, buffer: &mut Buffer, room: Rect, here: bool) 
             "↵ shows its diff all the same.".to_owned(),
         ];
         says(buffer, room, &lines, fg(theme::DIM));
-        return;
+        return false;
     }
     let read = match window.read.get(&file.path) {
         None => {
             let waits = format!("reading {} from the daemon…", file.path);
             says(buffer, room, &[waits], fg(theme::FAINT));
-            return;
+            return false;
         }
         Some(Got::Failed(why)) => {
             let lines = [
@@ -714,7 +801,7 @@ fn diff_lines(window: &mut Window, buffer: &mut Buffer, room: Rect, here: bool) 
                 "↵ asks again.".to_owned(),
             ];
             says(buffer, room, &lines, fg(theme::YELLOW));
-            return;
+            return false;
         }
         Some(Got::Read(read)) => read,
     };
@@ -730,7 +817,7 @@ fn diff_lines(window: &mut Window, buffer: &mut Buffer, room: Rect, here: bool) 
     }
     for (place, of) in rows.rows.iter().enumerate().skip(top).take(height) {
         let at = Rect::new(room.x, room.y + size(place - top), room.width, 1);
-        row(buffer, at, read, of);
+        row(buffer, at, read, of, painted);
         if place == line {
             cursor(buffer, at.x, at.y, here);
         }
@@ -749,6 +836,7 @@ fn diff_lines(window: &mut Window, buffer: &mut Buffer, room: Rect, here: bool) 
         }
     }
     (window.line, window.top) = (line, top);
+    waits
 }
 
 /// What the bottom line says of the remark under the cursor.
@@ -762,90 +850,6 @@ pub(super) fn remark_words(remark: &Remark) -> String {
     };
     let text = remark.text.replace('\n', " ");
     format!("Remark {}, {state}: {text}{then}", remark.number)
-}
-
-/// A title of the column of the work.
-fn title(buffer: &mut Buffer, room: Rect, y: &mut u16, words: &str) -> bool {
-    if *y + 1 >= room.bottom() {
-        return false;
-    }
-    put(buffer, room.x, *y, room.width, words, bold(theme::MAUVE));
-    *y += 1;
-    true
-}
-
-/// The work beside the diff: the closing words of the agent, what it left
-/// open, its commits, and what comes after the reading.
-fn work_column(window: &Window, buffer: &mut Buffer, room: Rect) {
-    let wide = usize::from(room.width);
-    let mut y = room.y;
-    let write = |buffer: &mut Buffer, y: &mut u16, lines: Vec<String>, most: usize, style| {
-        for line in lines.into_iter().take(most) {
-            if *y >= room.bottom() {
-                return;
-            }
-            put(buffer, room.x, *y, room.width, &line, style);
-            *y += 1;
-        }
-        *y += 1;
-    };
-    let count = window.remarks.len();
-    if count > 0 && title(buffer, room, &mut y, &format!("REMARKS · {count}")) {
-        let mut lines: Vec<String> = window
-            .remarks
-            .iter()
-            .map(|remark| {
-                let state = match remark.state {
-                    RemarkState::Draft => "draft",
-                    RemarkState::Sent => "sent",
-                    RemarkState::Answered => "answered",
-                    RemarkState::Closed => "closed",
-                    RemarkState::Unknown => "?",
-                };
-                let place = remarks::place(&remark.anchor);
-                // The end of a path is its name: it is what stays.
-                let most = wide.saturating_sub(state.len() + 6);
-                let skip = place.chars().count().saturating_sub(most);
-                let place: String = place.chars().skip(skip).collect();
-                format!("{} {place}  {state}", remark.number)
-            })
-            .collect();
-        let drafts = window.drafts();
-        lines.truncate(8);
-        if drafts > 0 {
-            // It asks first: what is written here is what the key starts.
-            lines.push(if drafts == 1 {
-                "s asks to send the draft".to_owned()
-            } else {
-                format!("s asks to send the {drafts} drafts")
-            });
-        }
-        write(buffer, &mut y, lines, 9, fg(theme::TEXT));
-    }
-    let Some(work) = &window.work else {
-        return;
-    };
-    if !work.summary.trim().is_empty() && title(buffer, room, &mut y, "THE WORK") {
-        write(
-            buffer,
-            &mut y,
-            wrap(work.summary.trim(), wide),
-            10,
-            fg(theme::TEXT),
-        );
-    }
-    if !work.open_points.is_empty() && title(buffer, room, &mut y, "LEFT OPEN") {
-        let points = work.open_points.iter();
-        let wrapped = points.flat_map(|point| wrap(&format!("· {point}"), wide));
-        write(buffer, &mut y, wrapped.collect(), 6, fg(theme::TEXT));
-    }
-    let commits = format!("COMMITS · {}", work.commits.len());
-    if !work.commits.is_empty() && title(buffer, room, &mut y, &commits) {
-        write(buffer, &mut y, work.commits.clone(), 8, fg(theme::DIM));
-    }
-    if window.tool && title(buffer, room, &mut y, "THEN") {
-        crate::draw::windows::keys(buffer, room.x, y, room.width, "D your diff tool");
-    }
 }
 
 /// What the line under the title says of the whole change, or what the
@@ -887,7 +891,9 @@ fn status(window: &Window, short: bool) -> (String, Style) {
     // What waits for `s`, before what a short line would cut.
     let drafts = window.drafts();
     if drafts > 0 {
-        parts.push(format!("{} to send", remarks::counted(drafts)));
+        // The list of the remarks is with the whole request.
+        let lists = if short { "" } else { " · v lists them" };
+        parts.push(format!("{} to send{lists}", remarks::counted(drafts)));
     }
     let first = parts.len();
     if counts.folded > 0 {
@@ -929,8 +935,10 @@ fn status(window: &Window, short: bool) -> (String, Style) {
 
 /// What is written on the frame after the name of the window.
 fn frame_words(app: &App, window: &Window, short: bool) -> String {
-    let mut words = vec![window.name.clone()];
     let agent = app.agent(&window.session);
+    // What the work is about comes first, when volee has a line for it.
+    let mut words: Vec<String> = window.subject(agent).into_iter().collect();
+    words.push(window.name.clone());
     if !short {
         if let Some(mission) = agent.and_then(|agent| agent.mission.as_deref()) {
             words.push(format!("mission {mission}"));
@@ -950,14 +958,14 @@ fn frame_words(app: &App, window: &Window, short: bool) -> String {
         }
     }
     if let Some(tree) = &window.tree {
-        words.push(format!("+{} −{}", tree.counts.added, tree.counts.removed));
+        words.push(Counts::new(tree.counts.added, tree.counts.removed).text());
     }
     words.join(" · ")
 }
 
 /// The keys of the window, over it.
 fn help(buffer: &mut Buffer, area: Rect) {
-    const LINES: [&str; 16] = [
+    const LINES: [&str; 21] = [
         "tab  ⇧tab     the next file that is read, the one before",
         "] [           the next change, the one before; goes on in the next file",
         "↑ ↓  j k      one line; in the tree, one file",
@@ -971,6 +979,11 @@ fn help(buffer: &mut Buffer, area: Rect) {
         "s             send every remark as one fix request: it shows it and asks first",
         "↵             show a folded file; load the rest of a long diff",
         "D             your own diff tool, when one is installed",
+        "v             the whole request, the report and the commits; y copies",
+        "d             end the review: nothing to report, merge, or your remarks",
+        "a             the explanation of the AI: it asks first, and says the cost",
+        "r             the AI review: the same asks, the review alone chosen",
+        "w             only what changed since your approval, or the whole change",
         "wheel         moves the column it is over",
         "click         a file: shows it     a line: puts the cursor there",
         "esc  q        close",
@@ -1004,7 +1017,9 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let inside = open_at(buffer, at, "Review");
     let mut window = std::mem::take(&mut *app.review);
     window.view = super::View::default();
-    if inside.width >= LEAST.0 && inside.height >= LEAST.1 {
+    if window.explaining() {
+        super::explain::draw(app, &mut window, buffer, at);
+    } else if inside.width >= LEAST.0 && inside.height >= LEAST.1 {
         window.settle(area.width);
         whole(app, &mut window, buffer, at, inside, area.width);
     }
@@ -1012,8 +1027,19 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer, area: Rect) {
         help(buffer, at);
     }
     remarks::draw(&mut window, buffer, at);
+    summary::draw_request(app, &mut window, buffer, at);
+    super::end::draw(&window, buffer, at);
     *app.review = window;
 }
+
+/// The colours of the code on screen are being computed beside the drawing:
+/// a frame clock, so that they are shown as soon as they are there.
+fn waits_for_colours(app: &App) {
+    app.moving(COLOURS_FPS);
+}
+
+/// How often the window looks whether its colours are ready.
+const COLOURS_FPS: u8 = 20;
 
 /// Everything in the frame.
 fn whole(app: &App, window: &mut Window, buffer: &mut Buffer, at: Rect, inside: Rect, width: u16) {
@@ -1031,6 +1057,11 @@ fn whole(app: &App, window: &mut Window, buffer: &mut Buffer, at: Rect, inside: 
         &words,
         fg(theme::TEXT),
     );
+    // What the whole change added and removed, in their colors.
+    let whole = window.tree.as_ref().map(|tree| tree.counts);
+    let whole = whole.map(|counts| Counts::new(counts.added, counts.removed));
+    let frame = Rect::new(from, at.y, closes.saturating_sub(from + 1), 1);
+    crate::draw::counts::mark(buffer, frame, whole.as_slice());
     let close_words = format!(" {close} ");
     put(
         buffer,
@@ -1042,36 +1073,35 @@ fn whole(app: &App, window: &mut Window, buffer: &mut Buffer, at: Rect, inside: 
     );
     window.view.close = Rect::new(closes, at.y, size(close_words.width()), 1);
 
+    // What the work is, before how far its reading is.
+    let inside = summary::under(app, window, buffer, inside, wide);
+
     let (words, style) = status(window, !wide);
     let in_tree = window.on_the_tree(width);
-    let mut room = inside.width.saturating_sub(2);
-    if !wide {
-        let other = if in_tree { "t diff" } else { "t tree" };
-        let x = inside.right().saturating_sub(size(other.width()) + 1);
-        crate::draw::windows::keys(buffer, x, inside.y, size(other.width()), other);
-        room = x.saturating_sub(inside.x + 2);
-    }
+    // How the review ends, where the line of its reading ends.
+    let other = match (wide, in_tree) {
+        (true, _) => "a the explanation   r the AI review   d end the review",
+        (false, true) => "a explain  d end  t diff",
+        (false, false) => "a explain  d end  t tree",
+    };
+    let x = inside.right().saturating_sub(size(other.width()) + 1);
+    crate::draw::windows::keys(buffer, x, inside.y, size(other.width()), other);
+    let room = x.saturating_sub(inside.x + 2);
     put(buffer, inside.x + 1, inside.y, room, &words, style);
 
     let top = inside.y + 1;
     let height = inside.height.saturating_sub(1);
     if !wide {
-        narrow(
-            window,
-            buffer,
-            Rect::new(inside.x, top, inside.width, height),
-            in_tree,
-        );
+        let room = Rect::new(inside.x, top, inside.width, height);
+        if narrow(window, buffer, room, in_tree) {
+            waits_for_colours(app);
+        }
         return;
     }
     // The line under the words, and one between two columns.
     let rule = "─".repeat(usize::from(inside.width));
     put(buffer, inside.x, top, inside.width, &rule, fg(theme::FAINT));
     let tree_wide = TREE.min(inside.width / 3);
-    // The work comes beside the diff once the daemon read it.
-    let beside = window.work.is_some() || !window.remarks.is_empty();
-    let with_work = width >= TWO_COLUMNS && !window.two && beside;
-    let work_wide = if with_work { WORK } else { 0 };
     let between = |buffer: &mut Buffer, x: u16| {
         put(buffer, x, top, 1, "┬", fg(theme::FAINT));
         for y in top + 1..inside.bottom() {
@@ -1092,11 +1122,10 @@ fn whole(app: &App, window: &mut Window, buffer: &mut Buffer, at: Rect, inside: 
     // The wheel moves the tree from anywhere in its column.
     window.view.tree = tree;
 
-    let after = if with_work { work_wide + 1 } else { 0 };
     let diff = Rect::new(
         tree.right() + 1,
         below.y,
-        below.width.saturating_sub(tree_wide + 1 + after),
+        below.width.saturating_sub(tree_wide + 1),
         below.height,
     );
     diff_heading(window, buffer, Rect { height: 1, ..diff });
@@ -1106,22 +1135,14 @@ fn whole(app: &App, window: &mut Window, buffer: &mut Buffer, at: Rect, inside: 
         diff.width,
         diff.height.saturating_sub(2),
     );
-    diff_lines(window, buffer, lines, !in_tree);
-    if with_work {
-        between(buffer, diff.right());
-        let work = Rect::new(
-            diff.right() + 2,
-            below.y,
-            work_wide.saturating_sub(2),
-            below.height,
-        );
-        work_column(window, buffer, work);
+    if diff_lines(window, buffer, lines, !in_tree) {
+        waits_for_colours(app);
     }
 }
 
 /// A narrow screen: the diff alone under the file it is of, or the tree in
 /// two columns.
-fn narrow(window: &mut Window, buffer: &mut Buffer, room: Rect, in_tree: bool) {
+fn narrow(window: &mut Window, buffer: &mut Buffer, room: Rect, in_tree: bool) -> bool {
     if in_tree {
         let rule = "─".repeat(usize::from(room.width));
         put(buffer, room.x, room.y, room.width, &rule, fg(theme::FAINT));
@@ -1133,7 +1154,7 @@ fn narrow(window: &mut Window, buffer: &mut Buffer, room: Rect, in_tree: bool) {
         );
         let columns = if room.width >= 90 { 2 } else { 1 };
         tree_column(window, buffer, files, columns, true);
-        return;
+        return false;
     }
     strip(window, buffer, Rect { height: 1, ..room });
     let lines = Rect::new(
@@ -1142,7 +1163,7 @@ fn narrow(window: &mut Window, buffer: &mut Buffer, room: Rect, in_tree: bool) {
         room.width,
         room.height.saturating_sub(1),
     );
-    diff_lines(window, buffer, lines, true);
+    diff_lines(window, buffer, lines, true)
 }
 
 /// The keys the bottom line writes while the window is open: only those
@@ -1154,6 +1175,15 @@ pub(crate) fn keys(app: &App) -> String {
         return "any key closes".to_owned();
     }
     if let Some(keys) = remarks::keys(window) {
+        return keys;
+    }
+    if window.request.is_some() {
+        return "j k scroll   y copy   esc close".to_owned();
+    }
+    if window.end.is_some() {
+        return "↵ does what is chosen   1-3 choose   esc not yet".to_owned();
+    }
+    if let Some(keys) = super::explain::keys(window) {
         return keys;
     }
     let tree_order = if window.plain {
@@ -1209,6 +1239,7 @@ pub(crate) fn keys(app: &App) -> String {
             keys.push(if long { &send.0 } else { &send.1 });
         }
         keys.push("t tree");
+        keys.push(if long { "d end the review" } else { "d end" });
         if app.width >= TWO_COLUMNS {
             keys.push(if window.side {
                 "u one column"

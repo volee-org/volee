@@ -200,6 +200,29 @@ impl SetupHost for Host {
         if done.ok { Ok(()) } else { Err(done.message) }
     }
 
+    fn write_language(&self, name: Option<&str>) -> Result<(), String> {
+        use volee_proto::language::{KEY, LanguageSkip};
+        use volee_proto::settings::{SetParams, SettingsSet};
+        let wait = std::time::Duration::from_secs(10);
+        let done = match name {
+            Some(name) => volee_proto::blocking::call::<SettingsSet>(
+                &self.paths.socket,
+                SetParams {
+                    key: KEY.to_owned(),
+                    value: Some(name.into()),
+                },
+                wait,
+            ),
+            None => volee_proto::blocking::call::<LanguageSkip>(
+                &self.paths.socket,
+                volee_proto::methods::Empty {},
+                wait,
+            ),
+        }
+        .map_err(|e| format!("the daemon did not answer: {e}"))?;
+        if done.ok { Ok(()) } else { Err(done.message) }
+    }
+
     fn write_practice(&self, position: volee_core::practice::Position) -> Result<(), String> {
         use volee_proto::practice::{PracticeSet, Scope, SetParams};
         let done = volee_proto::blocking::call::<PracticeSet>(

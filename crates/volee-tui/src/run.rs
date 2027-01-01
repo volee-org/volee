@@ -102,6 +102,9 @@ pub enum RunError {
     Terminal(#[from] io::Error),
 }
 
+/// How many seconds the interface reads again an explanation being written.
+const FOLLOWS_AN_EXPLANATION: u32 = 600;
+
 pub(crate) enum Message {
     Input(Event),
     /// What a look asked by `p` found.
@@ -650,6 +653,13 @@ fn interface(options: &Options, alone: bool) -> Closed {
                 }
                 Some(Effect::Practice(ask)) => {
                     crate::settings::practice::send(ask, &options.socket, way.carry(None, &sender));
+                }
+                Some(Effect::SkipLanguage) => {
+                    let (socket, sender) = (options.socket.clone(), way.carry(None, &sender));
+                    thread::spawn(move || {
+                        let reply = Reply::Language(crate::language::once::skip(&socket));
+                        let _ = sender.send(Message::Reply(Box::new(reply)));
+                    });
                 }
                 Some(Effect::KeepSound(kept)) => {
                     let file = &options.sound_file;
@@ -1365,6 +1375,100 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
                     .map(Box::new)
                     .map_err(|error| error.to_string());
                 let reply = Reply::ChangeTree(session, read);
+                let _ = sender.send(Message::Reply(Box::new(reply)));
+                return;
+            }
+            Call::Summary(session) => {
+                let params = volee_proto::change::SummaryParams {
+                    session_id: session.clone(),
+                };
+                let read = blocking::call::<volee_proto::change::Summary>(&socket, params, slow)
+                    .map(Box::new)
+                    .map_err(|error| error.to_string());
+                let reply = Reply::Summary(session, read);
+                let _ = sender.send(Message::Reply(Box::new(reply)));
+                return;
+            }
+            Call::Approve(params) => {
+                let session = params.session_id.clone();
+                let answer = blocking::call::<volee_proto::change::Approve>(&socket, *params, slow)
+                    .map_err(|error| error.to_string());
+                let reply = Reply::Approved(session, answer);
+                let _ = sender.send(Message::Reply(Box::new(reply)));
+                return;
+            }
+            Call::Explain(session) => {
+                let params = volee_proto::explain::ExplainRef {
+                    session_id: session.clone(),
+                };
+                let read =
+                    blocking::call::<volee_proto::explain::ExplainGet>(&socket, params, slow)
+                        .map(Box::new)
+                        .map_err(|error| error.to_string());
+                let _ = sender.send(Message::Reply(Box::new(Reply::Explained(session, read))));
+                return;
+            }
+            Call::ExplainStop(session) => {
+                let params = volee_proto::explain::ExplainRef {
+                    session_id: session.clone(),
+                };
+                let read =
+                    blocking::call::<volee_proto::explain::ExplainStop>(&socket, params, slow)
+                        .map(Box::new)
+                        .map_err(|error| error.to_string());
+                let _ = sender.send(Message::Reply(Box::new(Reply::Explained(session, read))));
+                return;
+            }
+            // While the session writes: what the daemon holds, every second,
+            // until it is written, failed or stopped. Bounded: a session that
+            // never ends is not followed for ever.
+            Call::ExplainFollow(session) => {
+                for _ in 0..FOLLOWS_AN_EXPLANATION {
+                    thread::sleep(Duration::from_secs(1));
+                    let params = volee_proto::explain::ExplainRef {
+                        session_id: session.clone(),
+                    };
+                    let read =
+                        blocking::call::<volee_proto::explain::ExplainGet>(&socket, params, slow)
+                            .map(Box::new)
+                            .map_err(|error| error.to_string());
+                    let over = !matches!(
+                        &read,
+                        Ok(view) if view.state == volee_proto::explain::State::Writing
+                    );
+                    let reply = Reply::Explained(session.clone(), read);
+                    if sender.send(Message::Reply(Box::new(reply))).is_err() || over {
+                        break;
+                    }
+                }
+                return;
+            }
+            Call::ExplainAsk(params) => {
+                let session = params.session_id.clone();
+                let read =
+                    blocking::call::<volee_proto::explain::ExplainRequest>(&socket, *params, slow)
+                        .map(Box::new)
+                        .map_err(|error| error.to_string());
+                let _ = sender.send(Message::Reply(Box::new(Reply::Explained(session, read))));
+                return;
+            }
+            Call::Parts(params) => {
+                let session = params.session_id.clone();
+                let read =
+                    blocking::call::<volee_proto::change::TouchedParts>(&socket, *params, slow)
+                        .map(Box::new)
+                        .map_err(|error| error.to_string());
+                let _ = sender.send(Message::Reply(Box::new(Reply::Parts(session, read))));
+                return;
+            }
+            Call::ApproveBack(session) => {
+                let params = volee_proto::change::ApproveBackParams {
+                    session_id: session.clone(),
+                };
+                let answer =
+                    blocking::call::<volee_proto::change::ApproveBack>(&socket, params, slow)
+                        .map_err(|error| error.to_string());
+                let reply = Reply::Approved(session, answer);
                 let _ = sender.send(Message::Reply(Box::new(reply)));
                 return;
             }
@@ -2283,6 +2387,7 @@ fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, way: &Way, sender: &Sender<Messag
                             Task::Config => host.write_config().map(drop),
                             Task::Review(on) => host.write_review(*on),
                             Task::Practice(position) => host.write_practice(*position),
+                            Task::Language(kept) => host.write_language(kept.as_deref()),
                             Task::Agents => host.agents_setup().map(drop),
                             Task::Theme(chosen) => host.write_theme(chosen),
                             Task::Lazygit => host.write_lazygit(),

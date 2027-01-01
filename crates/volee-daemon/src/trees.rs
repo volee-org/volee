@@ -665,6 +665,11 @@ pub(crate) async fn give_seat(
             missions::not_closing(&store, mission)?;
         }
         let mut launches = store.open()?;
+        // Read before the launch is given the number of a new action, and kept
+        // only on a launch that never had a row.
+        if !store.was_written(&record.id)? {
+            crate::launches::Who::of(&record, &snapshot, &caller, &launches).note(&mut record);
+        }
         let all = missions::Launches {
             store: &store,
             snapshot: &snapshot,

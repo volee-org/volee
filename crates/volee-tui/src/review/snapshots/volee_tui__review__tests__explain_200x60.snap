@@ -1,0 +1,64 @@
+---
+source: crates/volee-tui/src/review/tests.rs
+expression: text
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                                   ✓ 1 to review   3 at work · 2 missions
+╔═ Review ══ Documents the orders endpoints ══ Explanation ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ esc back to the diff ══╗
+║ AI explanation · an opinion · of 4f1c2ab · 41 s · 227,000 tokens read              │  THE PARTS TOUCHED                                                                                              ║
+║ in English: a guess, not yet chosen in volee · names of the code as they are       │  drawn by volee from git and the manifests · no model · exact                                                   ║
+║                                                                                    │                                                                                                                 ║
+║ WHAT CHANGES                                                                       │    ┏━ payments ━━━━━━━━━━━━━┓                     ┏━ db ━━━━━━━━━━━━━━━━━━━┓                                    ║
+║ A customer can be refunded from the order page. The route POST /orders/:id/refunds │    ┃ 3 files  +21 −8        ┃┈┈ new link ┈┈┈┈┈┈┈┈▶┃ 1 file  +31 −0         ┃  added in payments/package.json    ║
+║ calls RefundService.create, which asks RefundPolicy.allows whether the amount is   │    ┗━━━━━━━━━━━━━━━━━━━━━━━━┛                     ┗━━━━━━━━━━━━━━━━━━━━━━━━┛                                    ║
+║ allowed, then goes through PaymentGateway.refund. Each refund is written in the    │    ┌─ web ──────────────────┐                     ┏━ api ━━━━━━━━━━━━━━━━━━┓                                    ║
+║ table refunds, made by the migration 0042_refunds.sql. The old path,               │    │ 0 files                │── depends on ──────▶┃ 8 files  +311 −66      ┃                                    ║
+║ legacy_refund.ts, is removed.                                                      │    └────────────────────────┘                     ┗━━━━━━━━━━━━━━━━━━━━━━━━┛                                    ║
+║                                                                                    │    ┏━ api ━━━━━━━━━━━━━━━━━━┓                     ┏━ payments ━━━━━━━━━━━━━┓                                    ║
+║ WHY                                                                                │    ┃ 8 files  +311 −66      ┃── depends on ──────▶┃ 3 files  +21 −8        ┃                                    ║
+║ The request: refund without going through support. The refund goes through         │    ┗━━━━━━━━━━━━━━━━━━━━━━━━┛                     ┗━━━━━━━━━━━━━━━━━━━━━━━━┛                                    ║
+║ PaymentGateway and not a service of its own, to keep one place that talks to the   │    ┏━ api ━━━━━━━━━━━━━━━━━━┓                     ┏━ db ━━━━━━━━━━━━━━━━━━━┓                                    ║
+║ payment provider: it is the decision the agent declared.                           │    ┃ 8 files  +311 −66      ┃── depends on ──────▶┃ 1 file  +31 −0         ┃                                    ║
+║                                                                                    │    ┗━━━━━━━━━━━━━━━━━━━━━━━━┛                     ┗━━━━━━━━━━━━━━━━━━━━━━━━┛                                    ║
+║ LOOK AT FIRST   ↵ opens this line in the code                                      │    ┏━ outside packages ━━━━━┓                                                                                   ║
+║ ▸ 1 packages/payments/src/gateway.ts:47                                            │    ┃ 2 files                ┃                                                                                   ║
+║     The check compares with the captured amount, not with what is left after other │    ┗━━━━━━━━━━━━━━━━━━━━━━━━┛                                                                                   ║
+║     refunds: two whole refunds would pass.                                         │                                                                                                                 ║
+║   2 packages/db/migrations/0042_refunds.sql:3                                      │  ━━ touched   ─▶ depends on   ┈▶ added link                                                                     ║
+║     A new table: the foreign key to orders and the index on order_id are to be     │                                                                                                                 ║
+║     checked before anything.                                                       │  THE PATH OF A REFUND                                                                                           ║
+║   3 packages/api/src/refunds/policy.ts:12                                          │  AI drawing · an opinion                                                                                        ║
+║     The rule of 30 days is written in the code, and the request spoke of a         │  7 of 8 links found in the code at 4f1c2ab · 1 not found, drawn dotted                                          ║
+║     setting.                                                                       │  one path, of 3 parts touched                                                                                   ║
+║                                                                                    │  the AI names 2 more, not drawn: listing the refunds of an order · the form of the order page                   ║
+║ NOT IN IT                                                                          │                                                                                                                 ║
+║ Gift cards are not covered, the agent says so itself. notifyCustomer is named in   │    ┌────────────────────┐                     ┌────────────────────────────┐                                    ║
+║ the report and is not in the code.                                                 │    │ order page         │── sends ───────────▶│ POST /orders/:id/refunds   │  ✓ packages/api/src/routes.ts:88   ║
+║                                                                                    │    └────────────────────┘                     └────────────────────────────┘                                    ║
+║                                                                                    │    ┌────────────────────┐                     ┌────────────────────────────┐                                    ║
+║                                                                                    │    │ routes             │── calls ───────────▶│ RefundService.create       │  ✓ src/refunds/service.ts:24       ║
+║                                                                                    │    └────────────────────┘                     └────────────────────────────┘                                    ║
+║                                                                                    │    ┌────────────────────┐                     ┌────────────────────────────┐                                    ║
+║                                                                                    │    │ RefundService      │── asks ────────────▶│ RefundPolicy.allows        │  ✓ src/refunds/policy.ts:12        ║
+║                                                                                    │    └────────────────────┘                     └────────────────────────────┘                                    ║
+║                                                                                    │    ┌────────────────────┐                     ┌────────────────────────────┐                                    ║
+║                                                                                    │    │ RefundService      │── refunds through ─▶│ PaymentGateway.refund      │  ✓ payments/src/gateway.ts:45      ║
+║                                                                                    │    └────────────────────┘                     └────────────────────────────┘                                    ║
+║                                                                                    │    ┌────────────────────┐                     ┌────────────────────────────┐                                    ║
+║                                                                                    │    │ PaymentGateway     │── calls ───────────▶│ StripeClient.refund        │  ✓ src/stripe_client.ts:61         ║
+║                                                                                    │    └────────────────────┘                     └────────────────────────────┘                                    ║
+║                                                                                    │    ┌────────────────────┐                     ┌────────────────────────────┐                                    ║
+║                                                                                    │    │ PaymentGateway     │── records ─────────▶│ ledger.record              │  ✓ payments/src/gateway.ts:51      ║
+║                                                                                    │    └────────────────────┘                     └────────────────────────────┘                                    ║
+║                                                                                    │    ┌────────────────────┐                     ┌────────────────────────────┐                                    ║
+║                                                                                    │    │ ledger             │── writes in ───────▶│ table refunds              │  ✓ migrations/0042_refunds.sql:3   ║
+║                                                                                    │    └────────────────────┘                     └────────────────────────────┘                                    ║
+║                                                                                    │    ┌────────────────────┐                     ┌────────────────────────────┐                                    ║
+║                                                                                    │    │ RefundService      │┈┈ tells ┈┈┈┈┈┈┈┈┈┈┈▶│ notifyCustomer             │  ✗ not found refunds/service.ts:71 ║
+║                                                                                    │    └────────────────────┘                     └────────────────────────────┘                                    ║
+║                                                                                    │                                                                                                                 ║
+║                                                                                    │  volee opened each file at 4f1c2ab and looked for the name on that line. A drawing whose links all exist can    ║
+║                                                                                    │  still leave out the one that matters: it is an opinion, and it gates nothing.                                  ║
+║                                                                                    │                                                                                                                 ║
+║ j k a place   ↵ go to it   l the diagrams   a ask again                            │  h the text   j k a part, a step   ↵ go to that line   y copy as Mermaid text                                   ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ EXPLANATION   j k place   ↵ go to it   h l text, parts, flow   y copy as Mermaid   a ask again

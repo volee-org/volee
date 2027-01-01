@@ -39,6 +39,7 @@ pub(crate) async fn tree(
         // What the person marked read is kept beside the database (ADR 0086).
         if let Some(marks) = &marks {
             super::marks::read_into(marks, &mut tree);
+            super::approval::read_into(marks, &target, &mut tree);
         }
         Ok(tree)
     })
@@ -157,7 +158,11 @@ fn read_file(git: &GitCli, target: &Target, params: &FileParams) -> Result<FileD
         })
 }
 
-fn read_parts(git: &GitCli, target: &Target, params: &PartsParams) -> Result<Parts, DaemonError> {
+pub(crate) fn read_parts(
+    git: &GitCli,
+    target: &Target,
+    params: &PartsParams,
+) -> Result<Parts, DaemonError> {
     let to = match commit("to", params.to.as_deref())? {
         Some(to) => to.to_owned(),
         None => tip(target)?,

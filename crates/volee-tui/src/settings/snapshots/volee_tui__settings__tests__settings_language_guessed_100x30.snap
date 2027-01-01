@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/settings/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+ VOLEE   ◉ 1 waits for you  api-orders                                               ✓ 1 to review
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  / ━━━━┓
+│ ▾ LEADS ──────────────── │┃   ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗   ┃
+│   ◆ lead-╔═ settings of volee ════════════════════════════════════════════════════════╗  38% ║   ┃
+│          ║                                                                            ║      ║   ┃
+│ ▾ MISSION║  WHO DECIDES ────────────────────────────────────────────────────────────  ║══════╝   ┃
+│   ▣ auth-║    the lead answers for me      on                             config.lua  ║          ┃
+│   ▣ check║    automatic review             off                               default  ║ waits ─┐ ┃
+│          ║    explanation of a change      only on a key                     default  ║hing p… │ ┃
+│ ▾ ON THEI║  ▸ language of the AI           français            a guess · ↵ to choose  ║ · …    │ ┃
+│   ⠋ night║    reports                      wake                              default  ║────────┘ ┃
+│   ○ try-r║  TELLING YOU ────────────────────────────────────────────────────────────  ║ission ━┓ ┃
+│          ║    sounds                       on                                default  ║        ┃ ┃
+│          ║      volume                     70%                               default  ║        ┃ ┃
+╰─ ? keys ─║      a question                 Glass                             default  ║r ━━━━━━┛ ┃
+╭─ api-orde║─────────────────────────────────────────────────────────────── ▾ 10 more ──║nished ─╮ ┃
+│ ◉ permiss║  français   a guess: you never chose. From the language setting of Claude  ║    38% │ ┃
+│ Bash  pyt║  Code                                                                      ║ers en… │ ┃
+│ tests/ord║  volee asked you once, and you kept the guess. ↵ chooses: your choice      ║────────╯ ┃
+│ Run the o║  always wins over a guess. It is not asked again.                          ║ 3 min ─╮ ┃
+│ repo     ║                                                                            ║tsx     │ ┃
+│ branch   ║                                                                            ║    22% │ ┃
+│ changes  ║                                                                            ║────────╯ ┃
+│ mission  ║  ↑↓ line   ↵ type the language   esc close                                 ║          ┃
+│ role     ╚════════════════════════════════════════════════════════════════════════════╝          ┃
+│ model    Opus 5.5        │┃                                                                      ┃
+│ ctx      38%             │┃                                                                      ┃
+╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ SETTINGS   esc close

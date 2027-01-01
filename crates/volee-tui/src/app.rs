@@ -308,6 +308,8 @@ pub enum Overlay {
     Practice(crate::settings::practice::Window),
     /// The same, asked once of somebody who updated.
     PracticeQuestion(crate::settings::practice::Question),
+    /// The language of the AI, asked once of somebody who updated (ADR 0091).
+    LanguageQuestion(Box<crate::language::once::Question>),
     /// The advice that is said, with its three answers.
     Advice(Box<volee_proto::practice::Advice>),
     /// After how long the birds come by themselves.
@@ -403,6 +405,8 @@ pub enum Effect {
     Setting(volee_proto::settings::SetParams),
     /// Ask the daemon to change what volee does of good practice.
     Practice(crate::settings::practice::Ask),
+    /// Tell the daemon that the question of the language was passed.
+    SkipLanguage,
     /// Write the sound chosen.
     KeepSound(Box<crate::chime::Kept>),
     /// Play a sound once, to hear it.
@@ -570,6 +574,9 @@ pub struct App {
     pub sound: crate::chime::Setup,
     /// The settings asked of the daemon.
     pub(crate) changing: crate::settings::Changing,
+    /// The language of the AI was asked in this run: not twice, whatever the
+    /// daemon says before it heard the answer.
+    pub(crate) language_asked: bool,
     /// The tab of the tree that is shown, when there are several leads.
     pub(crate) tabs: Box<crate::tabs::Kept>,
 }
@@ -668,6 +675,8 @@ impl App {
         self.follow_selected(on);
         self.connection = Connection::Online;
         self.ask_practice_once();
+        // After it: good practice first, the language at the next calm moment.
+        self.ask_language_once();
         self.talk_is_old();
         self.follow_answers();
         // Before the selection of an agent that is gone moves elsewhere.
@@ -862,7 +871,7 @@ impl App {
             // What it left is still there, whether it runs or not.
             return if self.is_stuck(agent) {
                 Status::Stuck
-            } else if agent.finished && !self.is_seen(agent) {
+            } else if agent.finished && !self.set_down(agent) {
                 Status::Finished
             } else if self.has_result(agent) {
                 Status::Result
@@ -893,7 +902,7 @@ impl App {
             _ if agent.interrupted.is_some() => Status::Interrupted,
             // Before what it left to read: stuck is not finished.
             _ if self.is_stuck(agent) => Status::Stuck,
-            _ if agent.finished && !self.is_seen(agent) => Status::Finished,
+            _ if agent.finished && !self.set_down(agent) => Status::Finished,
             _ if self.has_result(agent) => Status::Result,
             // At rest with its work in the base; the commit tells it from a
             // branch with nothing on it yet.
@@ -1117,12 +1126,21 @@ impl App {
 
     /// What the finished work of `agent` is now: its commits and its lines. The
     /// same work has the same mark, and work that changed has another.
-    fn work_mark(agent: &UiAgent) -> String {
+    pub(crate) fn work_mark(agent: &UiAgent) -> String {
         let changes = agent.changes.unwrap_or_default();
         let (ahead, files) = (changes.ahead, changes.files);
         let (plus, minus) = (changes.insertions, changes.deletions);
         let branch = agent.branch.as_deref().unwrap_or_default();
         format!("{branch} {ahead} {files} +{plus} -{minus}")
+    }
+
+    /// Whether the finished work of `agent` no longer waits to be read: the
+    /// person said they saw it, or approved it as it is now (ADR 0089). The
+    /// daemon says the second, and says when the work is back: one more
+    /// commit, or a file not committed that is no longer what it was.
+    pub(crate) fn set_down(&self, agent: &UiAgent) -> bool {
+        let approved = agent.to_review.as_ref().is_some_and(|review| !review.waits);
+        approved || self.is_seen(agent)
     }
 
     /// Whether the person said they saw the finished work of `agent`, as it is
@@ -1899,6 +1917,9 @@ impl App {
         wizard.ask_practice(
             practice.known && !practice.said.answered() && practice.said.unreadable.is_none(),
         );
+        wizard.ask_language(self.snapshot.language.as_deref());
+        // A setup that asks the language is the one place it is asked in this run.
+        self.language_asked |= wizard.language.is_some();
         let next = wizard.take(reply);
         wizard.follow_theme(&mut self.look);
         match attach {
@@ -2218,7 +2239,12 @@ impl App {
             form.whole = !form.whole;
             return None;
         }
-        if control && (self.filtering || self.overlay.is_some() || self.setup.is_some()) {
+        // The explanation of a review has one: ctrl+x stops its writing.
+        let explaining = self.overlay == Some(Overlay::Review) && self.review.explaining();
+        if control
+            && !explaining
+            && (self.filtering || self.overlay.is_some() || self.setup.is_some())
+        {
             return None;
         }
         if self.setup.is_some() && self.overlay.is_none() {
@@ -2267,6 +2293,9 @@ impl App {
         }
         if let Some(Overlay::PracticeQuestion(question)) = self.overlay {
             return self.practice_question_key(question, key.code);
+        }
+        if let Some(Overlay::LanguageQuestion(question)) = self.overlay.clone() {
+            return self.language_question_key(question, key.code);
         }
         if let Some(Overlay::Advice(advice)) = self.overlay.clone() {
             return self.advice_key(advice, key.code);

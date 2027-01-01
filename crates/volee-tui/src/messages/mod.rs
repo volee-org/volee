@@ -35,6 +35,7 @@ pub(crate) mod request;
 pub(crate) mod spans;
 pub(crate) mod steps;
 pub(crate) mod story;
+pub(crate) mod summary;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -125,6 +126,9 @@ pub(crate) struct Inbox {
     long: bool,
     /// Whether the last messages of the agent are shown: as the person asked,
     /// and as last drawn.
+    /// The whole request of the finished work is shown, in place of its three
+    /// parts: `v`.
+    whole: bool,
     context: Option<bool>,
     context_drawn: bool,
     /// They are there in the place of the request.
@@ -376,6 +380,30 @@ impl App {
             return Some(fitted(self.story_keys(), width));
         }
         let mut keys = self.box_keys();
+        // Every key of a finished work stays on its line: where the words do
+        // not fit, shorter ones for the same letters.
+        let long = |keys: &[(u8, String)]| {
+            let words: usize = keys
+                .iter()
+                .map(|(_, words)| words.chars().count() + 3)
+                .sum();
+            words > usize::from(width) + 3
+        };
+        if self.drawn(Drawer::ToReview) && long(&keys) {
+            for (_, words) in &mut keys {
+                let short = match words.as_str() {
+                    "↵ read the change" => "↵ read",
+                    "f ask for a fix" => "f fix",
+                    "o its conversation" => "o talk",
+                    "v the request" => "v request",
+                    "a the explanation" => "a explain",
+                    "↑↓ next work" => "↑↓ next",
+                    "ctrl-d ctrl-u scroll" => "ctrl-d/u",
+                    _ => continue,
+                };
+                short.clone_into(words);
+            }
+        }
         // To review has one part: `tab` does nothing there.
         if self.act.mode == Mode::None && !self.drawn(Drawer::ToReview) {
             keys.push((9, "tab between agents".to_owned()));
@@ -385,6 +413,7 @@ impl App {
 
     /// The keys of the request in front of the person, each with its rank: the
     /// first ones are the last to go.
+    #[allow(clippy::too_many_lines)] // One list of keys per kind of line, read in one place.
     pub(crate) fn box_keys(&self) -> Vec<(u8, String)> {
         let mut keys: Vec<(u8, String)> = Vec::new();
         let mut key = |rank: u8, words: &str| keys.push((rank, words.to_owned()));
@@ -420,6 +449,37 @@ impl App {
             }
             return keys;
         };
+        // A finished work has no list of choices: one line of keys, each with
+        // the meaning it has in the review window.
+        if self.drawn(Drawer::ToReview)
+            && item.kind == Kind::ToRead
+            && self.has_parts(&item.session)
+        {
+            if self.inbox.whole {
+                key(0, "v back to the three parts");
+                key(1, "y copy");
+            } else {
+                key(0, "↵ read the change");
+                key(1, "m merge");
+                key(1, "f ask for a fix");
+                key(2, "z later");
+                key(2, "x seen");
+                key(3, "i write");
+                key(4, "o its conversation");
+                key(3, "v the request");
+                key(4, "a the explanation");
+            }
+            if self.can_undo() {
+                key(2, "u undo");
+            }
+            if self.inbox.long {
+                key(5, "ctrl-d ctrl-u scroll");
+            }
+            if self.requests().len() > 1 {
+                key(5, "↑↓ next work");
+            }
+            return keys;
+        }
         if item.recap() {
             key(0, "↵ send");
             key(1, "h go back");
@@ -493,8 +553,6 @@ impl App {
         match item.chosen() {
             Chosen::One(at) => match item.choices[at].go {
                 Go::Read | Go::Open | Go::Release => return "open",
-                Go::Merge => return "read, then merge",
-                Go::Fix => return "write",
                 Go::Later => return "keep for later",
                 Go::Seen => return "put away",
                 Go::NotWaiting(_) => return "set aside",
@@ -657,7 +715,7 @@ pub(crate) fn fitted(mut keys: Vec<(u8, String)>, width: u16) -> String {
 }
 
 #[cfg(test)]
-mod finished_tests;
+pub(crate) mod finished_tests;
 #[cfg(test)]
 mod gone_tests;
 #[cfg(test)]

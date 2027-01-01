@@ -231,10 +231,22 @@ impl App {
             return Some(None);
         }
         let review = self.drawn(Drawer::ToReview);
+        let parts = review && item.kind == Kind::ToRead && self.has_parts(&item.session);
+        if let Some(done) = parts.then(|| self.finished_key(item, code)).flatten() {
+            return Some(done);
+        }
         match code {
-            // In To review the arrows walk the finished work: its choices have digits.
-            KeyCode::Up | KeyCode::Char('k') if review => self.step_line(false),
-            KeyCode::Down | KeyCode::Char('j') if review => self.step_line(true),
+            // In To review the arrows walk the finished work.
+            KeyCode::Up | KeyCode::Char('k') if review => {
+                self.inbox.whole = false;
+                self.step_line(false);
+                return Some(self.read_summary());
+            }
+            KeyCode::Down | KeyCode::Char('j') if review => {
+                self.inbox.whole = false;
+                self.step_line(true);
+                return Some(self.read_summary());
+            }
             KeyCode::Up | KeyCode::Char('k') => self.step_choice(item, false),
             KeyCode::Down | KeyCode::Char('j') => self.step_choice(item, true),
             KeyCode::Char(c @ '1'..='9') => self.digit(item, usize::from(c as u8 - b'0')),
@@ -404,6 +416,64 @@ impl App {
         }
     }
 
+    /// The keys of a finished work in To review, which has no list of choices:
+    /// one letter each, with the meaning it has in the review window (the
+    /// table of docs/src/guide/shortcuts.md). None for a key that means here
+    /// what it means on every request: the arrows, `↵`, `i`, `o`, `m`, `f`.
+    #[allow(clippy::option_option)] // As every key handler here.
+    fn finished_key(&mut self, item: &Item, code: KeyCode) -> Option<Option<Effect>> {
+        match code {
+            KeyCode::Char('v') => {
+                self.inbox.whole = !self.inbox.whole;
+                self.inbox.scroll = 0;
+                if self.inbox.whole && self.request_of(&item.session).is_none() {
+                    self.inbox.whole = false;
+                    self.say(
+                        "volee has no request for this agent: o opens its conversation.".to_owned(),
+                    );
+                }
+            }
+            KeyCode::Esc if self.inbox.whole => self.inbox.whole = false,
+            // The request as it was written, for another window.
+            KeyCode::Char('y') if self.inbox.whole => {
+                let whole = self
+                    .request_of(&item.session)
+                    .map(|told| told.whole.clone())?;
+                return Some(Some(Effect::Copy(whole)));
+            }
+            KeyCode::Char('x') => {
+                self.inbox.whole = false;
+                self.saw(item);
+                return Some(self.read_summary());
+            }
+            KeyCode::Char('z') => {
+                self.inbox.whole = false;
+                let next = self.after_answer();
+                self.come_to(next);
+                self.mention(format!("Kept for later: {} stays in To review.", item.name));
+                return Some(self.read_summary());
+            }
+            // The explanation is read where the change is: in the review window.
+            KeyCode::Char('a') => {
+                return Some(self.open_review_explained(&item.session.clone()));
+            }
+            KeyCode::Char('1'..='9') => {
+                let words = "The digits are gone here: ↵ reads the change, m merges, f asks for a \
+                             fix, z later, x seen.";
+                self.say(words.to_owned());
+                self.hold_the_sentence();
+            }
+            KeyCode::Char('c') => {
+                let words = "c is a remark, where a change is read: v shows the request here, o \
+                             its conversation.";
+                self.say(words.to_owned());
+                self.hold_the_sentence();
+            }
+            _ => return None,
+        }
+        Some(None)
+    }
+
     /// `Enter`: sends what is chosen, or does it when it is volee that does.
     pub(super) fn send(&mut self, item: &Item) -> Option<Effect> {
         if !self.was_there(item) {
@@ -431,8 +501,6 @@ impl App {
         };
         match item.choices[at].go {
             Go::Read => self.open_selected().flatten(),
-            Go::Merge => self.act_key(KeyCode::Char('m').into()).flatten(),
-            Go::Fix => self.act_key(KeyCode::Char('f').into()).flatten(),
             Go::Open => self.converse(&item.session.clone(), ViewMode::Normal),
             Go::Later => {
                 let next = self.after_answer();
@@ -967,7 +1035,8 @@ impl App {
         }
         let agent = self.agent(&item.session);
         let merged = agent.filter(|a| {
-            let offered = item.choices.iter().any(|choice| choice.go == Go::Merge);
+            // A finished work with a change can be merged: `m`, on its line.
+            let offered = item.kind == Kind::ToRead && item.delta.is_some();
             offered && a.merged_commit.is_some() && a.changes.is_some_and(|c| c.merged)
         });
         let why = if let Some(agent) = merged {
@@ -979,6 +1048,13 @@ impl App {
             let status = self.own_status(agent);
             if status.waits_for_you() || status.is_to_read() {
                 return Some(format!("{name} left this list."));
+            }
+            // Approved elsewhere than in the window that says so itself.
+            let approved = agent.to_review.as_ref().is_some_and(|review| !review.waits);
+            if approved && item.kind == Kind::ToRead {
+                return Some(format!(
+                    "{name} left this list: you approved it as it is now."
+                ));
             }
             self.words(agent, status)
         } else {

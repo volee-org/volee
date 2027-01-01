@@ -379,6 +379,14 @@ pub struct ChangeTree {
     /// The limits it was read with.
     #[serde(default)]
     pub limits: Limits,
+    /// What the person approved of this branch, and where the branch is
+    /// against it (ADR 0089). `None` when nothing was approved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approved: Option<Approved>,
+    /// What is edited and not committed there now, and whether a work
+    /// approved now would leave To review: said before the choice.
+    #[serde(default, skip_serializing_if = "NotCommitted::is_empty")]
+    pub not_committed: NotCommitted,
 }
 
 /// One line of a diff.
@@ -620,6 +628,235 @@ impl Mark {
     #[must_use]
     pub fn holds(&self, file: &FileChange) -> bool {
         self.path == file.path && self.contents == file.contents() && !file.edited
+    }
+}
+
+/// What the person approved (ADR 0089): one commit of a branch, read and
+/// found with nothing to report. It is kept with the reading of the branch.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Approval {
+    /// The commit that was approved: the tip the person read, whole.
+    pub commit: String,
+    /// When.
+    #[serde(default)]
+    pub at: Timestamp,
+    /// How many files were marked read at that moment, among those that are
+    /// not folded.
+    #[serde(default)]
+    pub read: u32,
+    /// How many files there were to read at that moment, the folded ones
+    /// left out.
+    #[serde(default)]
+    pub files: u32,
+    /// What was edited and not committed at that moment, file by file: the
+    /// person approved knowing it, and the work comes back when it is no
+    /// longer that. Empty when nothing was. `None` when it was not kept: an
+    /// approval of before volee kept it, or a state volee could not keep;
+    /// anything not committed then makes the work wait, as it always did.
+    #[serde(default)]
+    pub beside: Option<Vec<Beside>>,
+}
+
+/// One file that was edited and not committed when a work was approved.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Beside {
+    /// Its path from the top of the worktree.
+    pub path: String,
+    /// The name git gives its content; empty when the file was removed.
+    #[serde(default)]
+    pub content: String,
+}
+
+/// What is edited and not committed where an agent works, said before the
+/// person approves its work.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NotCommitted {
+    /// The first of these files, by their path.
+    #[serde(default)]
+    pub names: Vec<String>,
+    /// How many more there are.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub more: u32,
+    /// Why a work approved now would stay in To review, when it would:
+    /// volee cannot keep this state, so it could not tell a later change.
+    /// `None` when the work leaves To review once approved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stays: Option<String>,
+}
+
+impl NotCommitted {
+    /// Nothing is edited beside the commits, and nothing is in doubt.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.names.is_empty() && self.more == 0 && self.stays.is_none()
+    }
+
+    /// How many files are edited and not committed.
+    #[must_use]
+    pub fn count(&self) -> u32 {
+        u32::try_from(self.names.len())
+            .unwrap_or(u32::MAX)
+            .saturating_add(self.more)
+    }
+
+    /// One line: `app.py`, `app.py and notes.md`, `app.py, notes.md and 3
+    /// more`. Empty when nothing is.
+    #[must_use]
+    pub fn says(&self) -> String {
+        let names = self.names.join(", ");
+        match (self.names.len(), self.more) {
+            (_, 0) => match names.rsplit_once(", ") {
+                Some((first, last)) => format!("{first} and {last}"),
+                None => names,
+            },
+            (0, more) => format!("{more} files"),
+            (_, more) => format!("{names} and {more} more"),
+        }
+    }
+}
+
+/// An approval, and where the branch is now against it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Approved {
+    /// What was approved.
+    #[serde(flatten)]
+    pub approval: Approval,
+    /// How many commits the branch has after the approved one: 0 when the
+    /// approved commit is its tip. `None` when the branch no longer holds
+    /// that commit (its history was rewritten), when the branch is gone
+    /// (`landed` says whether its work is in the base), or when git could
+    /// not say (`doubt`).
+    #[serde(default)]
+    pub since: Option<u32>,
+    /// How many files are edited and not committed where the agent works,
+    /// now: they are not in what was approved, whenever they were edited.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub uncommitted: u32,
+    /// What is edited and not committed is no longer what it was when the
+    /// work was approved, and how: `app.py changed since you approved`.
+    /// `None` when it is the same, or when nothing was kept of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moved: Option<String>,
+    /// The branch is gone and the approved commit is in its base: the work
+    /// landed as it was approved.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub landed: bool,
+    /// Why volee cannot say where the branch is against the approved
+    /// commit. A doubt never makes a work leave To review.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doubt: Option<String>,
+}
+
+impl Approved {
+    /// The approval holds, and the work does not wait to be read: the
+    /// approved commit is the tip of the branch and nothing is edited beside
+    /// it, or the branch is gone with that commit in its base. Never in
+    /// doubt.
+    #[must_use]
+    pub fn holds(&self) -> bool {
+        self.doubt.is_none() && (self.landed || (self.since == Some(0) && self.as_approved()))
+    }
+
+    /// What is edited and not committed is what the person approved with:
+    /// the same files with the same content, or nothing where none was kept.
+    fn as_approved(&self) -> bool {
+        match self.approval.beside {
+            Some(_) => self.moved.is_none(),
+            None => self.uncommitted == 0,
+        }
+    }
+
+    /// `1 file` or `3 files` edited and not committed now.
+    fn edited(&self) -> Option<String> {
+        match self.uncommitted {
+            0 => None,
+            1 => Some("1 file edited and not committed".to_owned()),
+            n => Some(format!("{n} files edited and not committed")),
+        }
+    }
+
+    /// Why the work waits to be read again, when it does: one line.
+    #[must_use]
+    pub fn waits_because(&self) -> Option<String> {
+        if self.holds() {
+            return None;
+        }
+        let short = self.short();
+        if let Some(doubt) = &self.doubt {
+            return Some(format!(
+                "volee cannot say where the branch is against {short}, which you approved: {doubt}"
+            ));
+        }
+        let mut why = match self.since {
+            Some(0) => Vec::new(),
+            Some(1) => vec![format!("1 commit since you approved {short}")],
+            Some(n) => vec![format!("{n} commits since you approved {short}")],
+            None => vec![format!(
+                "the branch no longer holds {short}, which you approved"
+            )],
+        };
+        if let Some(moved) = self
+            .moved
+            .as_ref()
+            .filter(|_| self.approval.beside.is_some())
+        {
+            why.push(moved.clone());
+        } else if self.approval.beside.is_some() {
+            // What is not committed is as it was approved: the commits say why.
+        } else if let Some(edited) = self.edited() {
+            let tail = if why.is_empty() {
+                format!(": not in what you approved ({short})")
+            } else {
+                String::new()
+            };
+            why.push(format!("{edited}{tail}"));
+        }
+        Some(why.join(", "))
+    }
+
+    /// The first seven characters of the approved commit.
+    #[must_use]
+    pub fn short(&self) -> &str {
+        let commit = self.approval.commit.as_str();
+        commit.get(..7).unwrap_or(commit)
+    }
+
+    /// One line, the same on every screen: `approved at 4f1c2ab`, or
+    /// `approved at 4f1c2ab, 1 commit since`.
+    #[must_use]
+    pub fn says(&self) -> String {
+        let short = self.short();
+        if self.doubt.is_some() {
+            return format!("approved at {short}, and volee cannot say where the branch is now");
+        }
+        if self.landed {
+            return format!("approved at {short}, which is in the base");
+        }
+        let mut says = match self.since {
+            Some(0) => format!("approved at {short}"),
+            Some(1) => format!("approved at {short}, 1 commit since"),
+            Some(n) => format!("approved at {short}, {n} commits since"),
+            None => format!("approved at {short}, which the branch no longer holds"),
+        };
+        if let Some(edited) = self.edited() {
+            says.push_str(", ");
+            says.push_str(&edited);
+        }
+        says
+    }
+
+    /// What was not read when it was approved, when something was not:
+    /// `2 of 5 files were not read`. Said, never blocking.
+    #[must_use]
+    pub fn unread(&self) -> Option<String> {
+        let Approval { read, files, .. } = self.approval;
+        let left = files.saturating_sub(read);
+        match (left, files) {
+            (0, _) => None,
+            (1, 1) => Some("its 1 file was not read".to_owned()),
+            (1, _) => Some(format!("1 of {files} files was not read")),
+            _ => Some(format!("{left} of {files} files were not read")),
+        }
     }
 }
 

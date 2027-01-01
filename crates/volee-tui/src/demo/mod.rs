@@ -248,6 +248,13 @@ impl App {
                     crate::settings::practice::pretend(&mut self.snapshot.practice, ask);
                     None
                 }
+                // Passed on its own screen, and nowhere else.
+                Effect::SkipLanguage => {
+                    if let Some(language) = &mut self.snapshot.language {
+                        language.asked = volee_proto::language::Asked::Skipped;
+                    }
+                    None
+                }
                 // The demo writes nothing: a theme tried here is not kept.
                 // No invented agent was cut.
                 Effect::Again(..)
@@ -385,7 +392,11 @@ impl App {
                 self.changed(|now, _| now.opinions.retain(|card| card.id != id))
             }
             // Nothing runs out in the demo.
-            Call::Extend(_) | Call::Projects | Call::TakeBack(..) | Call::LeaveEnded(_) => None,
+            Call::Extend(_)
+            | Call::Projects
+            | Call::TakeBack(..)
+            | Call::LeaveEnded(_)
+            | Call::ExplainFollow(_) => None,
             Call::TuneCancel(session) => {
                 let moved = self.changed(|snapshot, _| {
                     if let Some(agent) = find(snapshot, &session) {
@@ -510,6 +521,50 @@ impl App {
                     read.is_some_and(|read| read.contains(path))
                 });
                 self.reply(Reply::ChangeTree(asked.session_id, Ok(tree)))
+            }
+            // An approval is kept nowhere in the demo: it says what volee would.
+            Call::Approve(asked) => {
+                let approved = volee_proto::change::Approved {
+                    approval: volee_proto::change::Approval {
+                        commit: asked.tip.clone(),
+                        at: volee_core::time::Timestamp::from_millis(self.now),
+                        ..Default::default()
+                    },
+                    since: Some(0),
+                    ..Default::default()
+                };
+                let answer = volee_proto::change::Approving {
+                    ok: true,
+                    approved: Some(approved),
+                    note: None,
+                };
+                self.reply(Reply::Approved(asked.session_id.clone(), Ok(answer)))
+            }
+            Call::ApproveBack(session) => {
+                let answer = volee_proto::change::Approving {
+                    ok: true,
+                    approved: None,
+                    note: None,
+                };
+                self.reply(Reply::Approved(session, Ok(answer)))
+            }
+            // The explanation of the invented change: nothing is asked of a
+            // session, the demo says what one would have written.
+            Call::Explain(session) | Call::ExplainStop(session) => {
+                let view = Box::new(crate::review::sample::not_explained());
+                self.reply(Reply::Explained(session, Ok(view)))
+            }
+            Call::ExplainAsk(asked) => {
+                let view = Box::new(crate::review::sample::explained());
+                self.reply(Reply::Explained(asked.session_id.clone(), Ok(view)))
+            }
+            Call::Parts(asked) => {
+                let parts = Box::new(crate::review::sample::parts());
+                self.reply(Reply::Parts(asked.session_id.clone(), Ok(parts)))
+            }
+            Call::Summary(session) => {
+                let summary = Box::new(crate::review::sample::summary(&session, self.now));
+                self.reply(Reply::Summary(session, Ok(summary)))
             }
             // And the remarks: nothing leaves the demo.
             Call::Remarks(asked) => {

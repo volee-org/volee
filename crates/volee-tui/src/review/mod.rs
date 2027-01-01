@@ -12,8 +12,12 @@
 
 mod diff;
 mod draw;
+mod end;
+mod explain;
 mod remarks;
 pub(crate) mod sample;
+mod summary;
+mod syntax;
 #[cfg(test)]
 mod tests;
 mod tree;
@@ -66,6 +70,8 @@ pub(crate) struct Read {
     diff: FileDiff,
     one: diff::Rows,
     two: diff::Rows,
+    /// What names the colours of its lines ([`syntax::key`]).
+    colours: u64,
 }
 
 impl Read {
@@ -73,6 +79,7 @@ impl Read {
         Self {
             one: diff::unified(&diff),
             two: diff::side_by_side(&diff),
+            colours: syntax::key(&diff),
             diff,
         }
     }
@@ -138,6 +145,26 @@ pub(crate) struct Window {
     work: Option<Box<WorkView>>,
     /// They were asked of the daemon.
     work_asked: bool,
+    /// What the work is, in three parts: asked, done, to know.
+    summary: summary::Known,
+    summary_asked: bool,
+    /// The whole request is open over the window.
+    request: Option<summary::Request>,
+    /// The choices that end the review are open over the window.
+    end: Option<end::End>,
+    /// The explanation is shown in place of the diff.
+    explain: Option<Box<explain::Pane>>,
+    /// The line of the file shown to go to, once its diff is read.
+    goto: Option<u32>,
+    /// What was chosen, on its way to the daemon.
+    approving: Option<end::Choice>,
+    /// The merge of today was chosen: the window closes for its confirmation.
+    leaves_to_merge: bool,
+    /// The work is back after an approval: what it is is asked first, so that
+    /// the window opens on what changed since.
+    back: bool,
+    /// The approved commit, when only what changed after it is shown.
+    since: Option<String>,
     /// Every file by its path, not the reading order.
     plain: bool,
     folds: tree::Folds,
@@ -609,6 +636,11 @@ impl App {
             cwd: agent.cwd.clone(),
             tool: self.their_diff_tool(),
             work: work.cloned().map(Box::new),
+            back: agent
+                .to_review
+                .as_ref()
+                .and_then(|to_review| to_review.why.as_deref())
+                .is_some_and(|why| why.starts_with("back in To review")),
             tree_follows: true,
             ..Window::default()
         };
@@ -634,15 +666,19 @@ impl App {
     /// What to ask of the daemon now, if anything: the tree first, then the
     /// diff of the file shown, one request at a time, and last the closing
     /// words of the agent when the work was not open under the window.
-    fn next_review(&mut self) -> Option<Effect> {
+    pub(super) fn next_review(&mut self) -> Option<Effect> {
         let window = &mut *self.review;
         if window.tree.is_none() {
             if window.asked_tree || window.why.is_some() {
                 return None;
             }
+            if window.back && !std::mem::replace(&mut window.summary_asked, true) {
+                return Some(Effect::Call(Call::Summary(window.session.clone())));
+            }
             window.asked_tree = true;
             return Some(Effect::Call(Call::ChangeTree(TreeParams {
                 session_id: window.session.clone(),
+                since: window.since.clone(),
                 ..TreeParams::default()
             })));
         }
@@ -656,7 +692,11 @@ impl App {
             (!read).then(|| (file.path.clone(), 0))
         });
         let Some((path, offset)) = wanted else {
-            // The remarks once the first file is there, then the work.
+            // What the work is once the first file is there, then the remarks
+            // and the work.
+            if !std::mem::replace(&mut window.summary_asked, true) {
+                return Some(Effect::Call(Call::Summary(window.session.clone())));
+            }
             if !std::mem::replace(&mut window.remarks_asked, true) {
                 let params = volee_proto::change::RemarksParams {
                     session_id: window.session.clone(),
@@ -713,6 +753,9 @@ impl App {
         if window.send.is_some() {
             return window.send_key(key);
         }
+        if window.request.is_some() || window.end.is_some() || window.explain.is_some() {
+            return self.over_the_review(key);
+        }
         let tree = window.on_the_tree(width);
         let page = isize::try_from(usize::from(window.view.text.height).max(2) - 1).unwrap_or(1);
         match key.code {
@@ -761,6 +804,10 @@ impl App {
                 }
             }
             KeyCode::Char('D') => return self.their_diff(),
+            KeyCode::Char('v') => window.open_request(),
+            KeyCode::Char('d') => window.open_end(),
+            KeyCode::Char(key @ ('a' | 'r')) => return window.open_pane(key == 'r'),
+            KeyCode::Char('w') => window.turn_since(),
             KeyCode::Char('c') => window.remark(tree, false),
             KeyCode::Char('C') => window.remark(tree, true),
             // It asks first, always: nothing leaves on this key.
@@ -894,6 +941,39 @@ impl App {
             }
             Err(why) => window.why = Some(why),
         }
+        // Opened on the explanation: what the daemon holds of it is read first.
+        if window.tree.is_some() && window.explain_waits() {
+            return Some(Effect::Call(Call::Explain(window.session.clone())));
+        }
+        self.next_review()
+    }
+
+    /// The daemon said what the work of `session` is, or why it cannot.
+    pub(crate) fn change_summary_read(
+        &mut self,
+        session: &str,
+        read: Result<Box<volee_proto::change::WorkSummary>, String>,
+    ) -> Option<Effect> {
+        let window = &mut *self.review;
+        if session != window.session || !window.summary_asked {
+            return None;
+        }
+        let first = matches!(window.summary, summary::Known::Waiting);
+        window.summary = match read {
+            Ok(summary) => summary::Known::Read(summary),
+            Err(why) => summary::Known::Failed(why),
+        };
+        // Back after an approval: only what changed since is shown first. When
+        // the whole change was read before this was known, it is read again,
+        // once: `w` gives the whole change back.
+        if first && window.since.is_none() && window.can_show_since() {
+            window.since = window
+                .approved()
+                .map(|approved| approved.approval.commit.clone());
+            if window.tree.is_some() || window.asked_tree {
+                window.read_again();
+            }
+        }
         self.next_review()
     }
 
@@ -925,6 +1005,7 @@ impl App {
             (Err(why), _) => window.said = Some(format!("The rest was not read: {why}")),
         }
         window.landed();
+        window.arrive();
         self.review_says();
         self.next_review()
     }

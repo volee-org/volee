@@ -3,8 +3,11 @@ source: crates/volee-tui/src/review/tests.rs
 expression: text
 ---
  VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                                   ✓ 1 to review   3 at work · 2 missions
-╔═ Review ══ docs-api · mission checkout · shop-docs · docs/orders → main ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗
-║ waiting for the daemon to read the change of docs-api…                                                                                                                                               ║
+╔═ Review ══ Documents the orders endpoints · docs-api · mission checkout · shop-docs · docs/orders → main ════════════════════════════════════════════════════════════════════════════════ esc close ═╗
+║ waiting for the daemon to say what this work is…                                                                                                                                                     ║
+║                                                                                                                                                                                                      ║
+║                                                                                                                                                                                                      ║
+║ waiting for the daemon to read the change of docs-api…                                                                                        a the explanation   r the AI review   d end the review ║
 ║────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────║
 ║ FILES  in reading order · T plain tree     │                                                                                                                                                         ║
 ║                                            │                                                                                                                                                         ║
@@ -57,8 +60,5 @@ expression: text
 ║                                            │                                                                                                                                                         ║
 ║                                            │                                                                                                                                                         ║
 ║                                            │                                                                                                                                                         ║
-║                                            │                                                                                                                                                         ║
-║                                            │                                                                                                                                                         ║
-║                                            │                                                                                                                                                         ║
 ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
- REVIEW   tab next file   ] [ next, previous change   t tree   u side by side   T plain tree   ? keys   esc close
+ REVIEW   tab next file   ] [ next, previous change   t tree   d end the review   u side by side   T plain tree   ? keys   esc close

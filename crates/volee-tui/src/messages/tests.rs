@@ -221,8 +221,16 @@ fn no_key_but_enter_ever_sends() {
         for code in &keys {
             let mut app = app.clone();
             let before = app.requests();
+            // On a finished work `a` opens the review window, as ↵ does: it
+            // reads, and has a test of its own.
+            if kind == "to read" && *code == KeyCode::Char('a') {
+                continue;
+            }
             for _ in 0..3 {
-                assert_eq!(key(&mut app, *code), None, "{kind}: {code:?}");
+                // Reading what the next finished work is sends nothing.
+                let effect = key(&mut app, *code);
+                let reads = matches!(effect, Some(Effect::Call(Call::Summary(_))));
+                assert!(effect.is_none() || reads, "{kind}: {code:?}: {effect:?}");
                 later(&mut app, READ_MS);
             }
             assert_eq!(app.requests(), before, "{kind}: {code:?}");

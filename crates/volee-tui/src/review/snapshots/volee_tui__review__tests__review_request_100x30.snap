@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/review/tests.rs
+expression: text
+---
+ VOLEE   ◉ 1 waits for you  api-orders                                               ✓ 1 to review
+╔═ Review ══ Documents the orders endpoints · docs-api · +625 −130 ════════════════════ esc close ═╗
+║ ╔═ What you asked docs-api ════════════════════════════════════════════════════════════════════╗ ║
+║ ║  you, 2 h ago · your words                                                                   ║ ║
+║ ║                                                                                              ║ ║
+║ ║  Let a customer be refunded from the order page, with the reason kept.                       ║ ║
+║ ║                                                                                              ║ ║
+║ ║  - a button on the order page, only for an order that was paid                               ║ ║
+║▌║  - POST /orders/:id/refunds, with an amount and a reason                                     ║ ║
+║ ║  - never more than what was captured, and not after 30 days (make it a setting)              ║ ║
+║ ║  - go through the payment gateway we have, do not write a new client                         ║ ║
+║ ║  - keep every refund in the database: who, when, how much, why                               ║ ║
+║ ║  - remove the old refund script once the new path works                                      ║ ║
+║ ║                                                                                              ║ ║
+║ ║  Tests first. Do not touch the checkout. Gift cards can wait:                                ║{║
+║ ║  say so in your report if you leave them out.                                                ║ ║
+║ ║                                                                                              ║ ║
+║ ║  Ask me before any change to the orders table itself.                                        ║ ║
+║ ║  When done, tell me what I should read first.                                                ║ ║
+║ ║                                                                                              ║ ║
+║ ║  14 lines · exactly as you wrote it                                                          ║ ║
+║ ║                                                                                              ║ ║
+║ ║  DONE  what docs-api said · its word, not a proof                                            ║ ║
+║ ║  Endpoint, policy and gateway written, migration 0042 added, the old refund path removed.    ║ ║
+║ ║  Left open: gift cards.                                                                      ║ ║
+║ ║                                                                                              ║ ║
+║ ║  j k scroll   y copy   esc close                                                             ║ ║
+║ ╚══════════════════════════════════════════════════════════════════════════════════════════════╝ ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+ REVIEW   j k scroll   y copy   esc close

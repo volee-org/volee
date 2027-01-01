@@ -533,6 +533,7 @@ async fn feed(
             let mut built = reader.snapshot(&now, cards, settled, watched, all.as_deref());
             built.opinions = opinions;
             crate::proof::said(&settings, &now.view.agents, &mut built.agents);
+            crate::work::approval::said(&settings, &now.view.agents, &mut built.agents);
             let roots = now.view.agents.iter();
             let roots = roots.filter_map(|card| card.repo.as_ref());
             built.disk_low = crate::disk::low(&settings, roots.map(|repo| repo.root.clone()));
@@ -541,6 +542,7 @@ async fn feed(
             built.unreadable = settled.trouble();
             built.lead_answers = settled.on(crate::settings::ANSWERS);
             built.settings = settled.rows().to_vec();
+            built.language = Some(Box::new(settings.live.language()));
             built.practice = settings.practice.view(&built);
             (built, settled)
         })
@@ -1025,8 +1027,18 @@ impl LaunchStore {
     }
 
     /// Writes what a client says of a launch; `false` when it was closed.
-    pub(crate) fn told(&self, record: LaunchRecord, from: Option<u32>) -> Result<bool, String> {
-        self.with(|store| crate::launches::told(store, record, from, crate::acts::now_ms()))
+    pub(crate) fn told(
+        &self,
+        record: LaunchRecord,
+        from: Option<u32>,
+        who: crate::launches::Who,
+    ) -> Result<bool, String> {
+        self.with(|store| crate::launches::told_by(store, record, from, who, crate::acts::now_ms()))
+    }
+
+    /// Whether the launch `id` has a row, open or not, read or not.
+    pub(crate) fn was_written(&self, id: &str) -> Result<bool, String> {
+        self.with(|store| crate::launches::was_written(store, id))
     }
 
     /// Opens the launch of a worker, unless `coordinator` was closed: what it is
@@ -2401,6 +2413,7 @@ impl Sources {
             missions,
             settled,
             lead_answers: false,
+            language: None,
             settings: Vec::new(),
             practice: volee_proto::practice::View::default(),
             lead_first: BTreeMap::new(),

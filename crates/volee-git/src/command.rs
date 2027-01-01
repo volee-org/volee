@@ -53,6 +53,38 @@ const FIXED_ENV: [(&str, &str); 4] = [
     ("SSH_ASKPASS_REQUIRE", "never"),
 ];
 
+/// What a command that reads a change is always given: git's own way to compare
+/// two files, to show one and to show a commit, whatever the repository it
+/// reads is set to.
+pub const OWN_DRIVER: [&str; 3] = ["--no-ext-diff", "--no-textconv", "--no-show-signature"];
+
+/// The git commands that read a change and know [`OWN_DRIVER`]. `stash show`
+/// is one more, found by its two words.
+const READS_A_CHANGE: [&str; 7] = [
+    "blame",
+    "diff",
+    "diff-files",
+    "diff-index",
+    "diff-tree",
+    "log",
+    "show",
+];
+
+/// Where [`OWN_DRIVER`] goes in `args`: right after the name of a command that
+/// reads a change, and nowhere for any other command, which would refuse it.
+fn own_driver_at(args: &[OsString]) -> Option<usize> {
+    // `-c name=value` may come before the name of the command.
+    let mut at = 0;
+    while args.get(at).is_some_and(|arg| arg == "-c") {
+        at += 2;
+    }
+    let name = args.get(at)?.to_str()?;
+    if READS_A_CHANGE.contains(&name) {
+        return Some(at + 1);
+    }
+    (name == "stash" && args.get(at + 1).is_some_and(|arg| arg == "show")).then_some(at + 2)
+}
+
 /// The longest pause between two checks of a running command. Short enough
 /// to add little latency to fast commands, long enough to cost nothing.
 const MAX_POLL_PAUSE: Duration = Duration::from_millis(20);
@@ -136,19 +168,28 @@ impl Runner {
 
     /// The process for `git -C <dir> --no-optional-locks <args>` (or
     /// `<program> <args>` run in `<dir>`), ready to spawn. Variables set with
-    /// [`Runner::set_env`] win over `envs`, which win over the fixed ones.
+    /// [`Runner::set_env`] win over `envs`, which win over the fixed ones. A
+    /// git command that reads a change gets [`OWN_DRIVER`] here, so that no
+    /// caller has to think of it.
     fn command(&self, dir: &Path, args: &[OsString], envs: &[(OsString, OsString)]) -> Command {
         let mut command = Command::new(&self.program);
+        let mut own_driver = None;
         match self.style {
             Style::Git => {
                 command.arg("-C").arg(dir).arg("--no-optional-locks");
+                own_driver = own_driver_at(args);
             }
             Style::InDirectory => {
                 command.current_dir(dir);
             }
         }
+        let (name, rest) = args.split_at(own_driver.unwrap_or(0));
+        command.args(name);
+        if own_driver.is_some() {
+            command.args(OWN_DRIVER);
+        }
         command
-            .args(args)
+            .args(rest)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());

@@ -132,6 +132,20 @@ Measured for 0.33.0 on 31 December 2026, from the start of that command to its e
 for 121 journeys, the six that the runner played again alone included, while another long run
 played on the same machine. The gate of 0.32.0 took 2 h 33 min for 114.
 
+Measured for 0.34.0 on 1 January 2027, on the release commit: 2 h 3 min for 122 journeys with
+`--lanes 3`. Two were red in their lane and alone, close-keeps-sensitive and practice-stuck, and both
+are red the same way on the program of 0.33.0 built from its tag: one was repaired in the product,
+the other in its journey. Four were red in their lane and green alone (under-way, close-programs,
+drones, setup-read-refusal), practice-hand-over was not played in its lane (an address taken) and
+green alone, and the seven that open panes in Rex were not run. Then, on the two repairs: the tests
+of the workspace once (4636 passed) and 40 journeys in three lanes, 56 min, 39 green: prepare was red
+twice because the run had set the daemon's log filter to a value that is no filter, and the journey
+reads that log (106 of 106 without it, on the same program); tune-window and practice-merge were not
+played in their lane and green alone. The limits of that gate: practice-stuck said "done" on the
+repaired program, so no journey met the repair on a turn Claude Code calls failed, and a test alone
+keeps it; the other 82 journeys were not played again after the release commit; the 39 ran with a
+daemon that kept no log.
+
 One that failed in its lane and passed alone is « sensitive to lanes »: its two outputs are read, and
 the report of the release explains each one. It is never passed over: a race of volee looks just
 like it.

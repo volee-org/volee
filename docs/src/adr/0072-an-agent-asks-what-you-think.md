@@ -60,7 +60,55 @@ blocked.
    - the person writes to that agent, in volee or in its terminal. The agent is told, with that same
      message, which demand it is taken for (its last one), and to ask again if it was about something
      else. A command (`/clear`, `/compact`) is not an answer, nor is what answers another thing:
-     another opinion, a question it waits on, a request to fix finished work. A message sent from
+     another opinion, a question it waits on, a request to fix finished work. **Nor is what the
+     person did not send** (amended in 0.34.0, after a defect of 0.33.0: the report of a subagent
+     handed back to the session was taken as the person's answer, and closed an opinion they had
+     not seen). A session receives as a prompt everything Claude Code and volee deliver to it, and
+     one function says who sent each (`crate::spoken::read`), for the opinions, the waits (ADR
+     0065), the description of a task and the notes of a lead. It has four answers. *An agent*:
+     `<cross-session-message>` (another session; one whose attributes cannot be read included),
+     every `<agent-message>` (the report of a subagent, handed back), anything after `Another
+     Claude session`. *A machine*:
+     `<task-notification>`, `<system-reminder>`, `<user-prompt-submit-hook>`, the families
+     `<command-...>`, `<local-command-...>` and `<bash-...>`, `[SYSTEM NOTIFICATION - NOT USER
+     INPUT]`, `[Cross-session idle notice]`, `[Cross-session delivery notice]`, and the words of
+     volee (`From volee`, or signed by it). *Not known*: a text that starts with any other tag
+     (the person may have typed `<div> is broken`), and a request that says volee relayed it for
+     the person without the proof of it. *The person*: the rest. **Only the person ends
+     something**; what is not known ends nothing and answers nothing, and its words are kept for
+     a description. What does not show before a frame (a byte order mark, zero-width characters,
+     the mark of a picture) hides it from nobody.
+     **A relayed request is the person's only when the daemon proves it**, by its id and its
+     words together. The sentence volee writes above it proves nothing, since another session can
+     write it; neither does the id, which the session that received it can read. What was
+     delivered must be, from its first character (after the one line Claude Code may write before
+     it, or inside its envelope with no name), exactly what volee writes for a message of the
+     person, and its words must be those the daemon stored under that id (ADR 0051) for that very
+     session, or for a session it is proven to go on from (the steps of ADR 0063, and nothing
+     weaker). The sentence in the middle of other words is never proven. A message that still
+     waits to be handed over proves as well as one that arrived: the person wrote it. The same
+     message delivered twice says nothing they did not say, and is theirs both times. The proof
+     is judged when the prompt is taken: a message volee forgot before that, as old, proves
+     nothing, and the words are then nobody's.
+     A message the person sent with a paste in it is theirs and is an answer, even with no typed
+     word; only what they typed is read as their own words. A command with words after it
+     (`/review the diff`) is a request, and still no answer to an opinion. It does start the
+     agent's turn, so, as a command alone always did, it ends a wait (ADR 0065).
+     The words of an agent are kept without the frame around them, Claude Code's or volee's; a
+     text nobody is known to have written may still say what an agent is for, and is then said
+     to be of an unknown writer, never a task somebody gave.
+     What volee adds after the person's words in such a message ("Not the person's words, but
+     volee's: ...") is known by its first words and not compared with what volee wrote: it is
+     never read as the person's. The search by the id reads the stored messages without an index,
+     and only for a prompt that makes the claim.
+     This is not a permission: no yes and no right depends on "the person spoke". A session
+     that writes on the raw socket of another, past Claude Code, is outside what volee reads.
+     **The limit**: volee knows the frames it lists. A text with no frame is read as the
+     person's, because the hook gives nothing else to tell a typed line from a line a program
+     delivered bare; so is a paste Claude Code does not mark. A frame added later is "not known"
+     when it starts with a tag, and read as the person's when it starts with plain words, until
+     it is listed: in `MACHINE_TAGS`, `AGENT_TAGS` or `BRACKETS` of `spoken.rs`, with its real
+     first line in the test `no_frame_of_claude_code_or_of_volee_is_the_person`. A message sent from
      volee closes it when it arrives, not when it is sent. In between the demand leaves the list, and
      it comes back, with why, when the message does not arrive;
    - the person sets it aside (`x`): nothing is sent;

@@ -1,0 +1,27 @@
+{
+ "type": "result",
+ "subtype": "success",
+ "is_error": false,
+ "duration_ms": 41313,
+ "num_turns": 0,
+ "total_cost_usd": 0.017125639999999998,
+ "modelUsage": {
+  "claude-haiku-5-5": {
+   "inputTokens": 8,
+   "outputTokens": 8807,
+   "cacheReadInputTokens": 172434,
+   "cacheCreationInputTokens": 54985,
+   "webSearchRequests": 0,
+   "costUSD": 0.017125639999999998,
+   "contextWindow": 1000000,
+   "maxOutputTokens": 128000,
+   "thinkingTokens": 6022,
+   "cacheCreationEphemeral5mInputTokens": 0,
+   "cacheCreationEphemeral1hInputTokens": 54985,
+   "canonicalModel": "claude-haiku-5-5",
+   "provider": "firstParty",
+   "costBasis": "list"
+  }
+ },
+ "result": "the text"
+}

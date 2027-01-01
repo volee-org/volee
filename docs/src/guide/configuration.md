@@ -172,10 +172,66 @@ after that hour ([what happens then](interface.md#a-question-volee-no-longer-hol
 | `auto` | `false` | `true`: review as soon as an agent has finished work, on your quota; `false`: only when you ask (`r`). |
 | `timeout` | `300` | Seconds one reviewer may run. |
 | `concurrency` | `1` | Reviews running at once. |
+| `explain` | `"on_a_key"` | When the explanation of a finished work is written without being asked: `"on_a_key"` (never), `"several_parts"` (when the work touches several parts), `"always"`. Also in the Settings (`,`), line "explanation of a change", which says what each value spends; what you choose there is kept over this line, and `r` goes back to it. |
 
-The review is Claude Code's `/code-review`, run read-only in the agent's
-worktree, and it uses your Claude account. The model and the number of
-reviewers come from the [rules](../reference/rules.md).
+The review is a session of Claude Code that volee starts in the agent's worktree, on
+your Claude account, with a request of its own. It can only read: three tools (`Read`,
+`Grep`, `Glob`), no shell, no tool that writes, no network tool, no tool of an MCP
+server, no hook, and a ceiling on its cost. volee reads the commits and the diff itself
+and gives them to it as data. **This is no longer Claude Code's `/code-review`; you can
+still run it yourself** in a session of your own.
+
+Before 0.34.0 the review session had a shell limited to git commands, and it read the
+settings of the worktree. A repository whose configuration names a program could make
+it run that program, and it could read or write outside the worktree. Update if you
+review the work of agents in a repository you do not fully trust, or with `review.auto`
+on.
+
+The model and the number of reviewers come from the [rules](../reference/rules.md). One
+reviewer reads quickly and gives at most six findings. A second reviewer, which a high
+risk change has by default (`high_reviewers = 2`), reads thoroughly, with more to look
+for, and gives at most twelve. On the made-up changes volee was measured on, the quick
+reading found four planted defects of five on the largest one and the thorough reading
+five.
+
+### The explanation of a change
+
+The same session can explain a change before you read its diff: what changes, why, at
+most five places to look at first, what is not in it, and, when it helps, one path through
+the code. You ask for it in the review window, or from a shell:
+
+```sh
+volee review <agent> --price              # what it would cost; nothing is asked
+volee review <agent> --explain            # ask for it, wait, print it
+volee review <agent> --explain --with-review   # the review too, in one session
+```
+
+- **What it costs is said before.** The seconds first, then the tokens, which count in
+  your quota: a few cents at most as an equivalent, never a bill. The figures come from
+  sessions volee measured, then from your own machine's. After, it says what it really
+  cost and which model answered.
+- **It is kept for the commit.** Asking again for the same commit asks nothing. After one
+  more commit it is still shown, said to be "of" the older commit.
+- **volee checks what it can.** Each place must exist at that commit. Each link of the
+  path must have its name on that exact line: a link not found is kept, marked, and
+  counted ("4 of 5 links found"). The rest is an opinion of a model, and is said to be.
+- **In your language.** The language of the AI you chose (`volee language`, or the line
+  "language of the AI" of the Settings, where `↵` lets you type it), names
+  of the code left as they are. When the answer came back in another language, it says
+  "asked in X, came back in Y": your own Claude Code instructions can win over volee's
+  request.
+- **Only you ask**, and only you stop a writing. An agent can read what is written.
+- Above 250 KB of diff nothing is asked, and volee says so.
+
+### What the session reads of your project
+
+The session loads your own Claude Code settings and instructions, and no settings file of
+the worktree: the agent whose work is read could have written it. volee gives it the
+project's instructions itself, from the **base** of the change: `CLAUDE.md` and
+`AGENTS.md` of the root, and the files they name with `@` in the repository (one level,
+twenty files, 60 KB in all). Not given: the `CLAUDE.md` of a sub-folder, `.claude/rules`,
+and a rule that the change itself adds. Having no shell, the session cannot run your
+tests or read more history than the commits of the change.
 
 ## descriptions
 

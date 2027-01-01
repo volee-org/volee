@@ -197,10 +197,16 @@ it never stops the session that runs it.
 volee review <agent> [--all] [--since <commit>] [--json]
 volee review <agent> --file <path> [--offset <line>] [--lines <count>] [--json]
 volee review <agent> --parts [--json]
+volee review <agent> --summary [--whole] [--json]
+volee review <agent> --approve [--json]
+volee review <agent> --approve-back [--json]
+volee review <agent> --explain [--with-review] [--again] [--json]
+volee review <agent> --price [--json]
+volee review <agent> --stop-explain [--json]
 ```
 
 `volee review` prints what the branch of an agent changes against its base, as a pull
-request shows it. It only reads: nothing is marked, sent or merged.
+request shows it. Without `--approve` it only reads: nothing is marked, sent or merged.
 
 The files come in the order they are best read in: tests, interfaces and data (schemas,
 migrations, API descriptions), code, documentation, configuration. Lock files and
@@ -226,8 +232,42 @@ their manifests declare between them, and which ones this change adds or removes
 are facts from git and the manifests, read at the two commits of the change. The folders
 `node_modules`, `vendor`, `target` and `third_party` are not read.
 
-`--json` prints what the daemon answers: the tree, the diff or the parts, as the interface
-receives them (`change.tree`, `change.file` and `change.parts` on the socket).
+`--summary` prints what the work is, in three parts. `ASKED` is the request as the agent
+received it: its first sentence as written, who wrote it (you, an agent, or "volee cannot
+tell who wrote it" for a prompt of a session) and where volee read it. `DONE` is what the
+agent said itself, labelled `its word, not a proof`. `TO KNOW` is what volee checked
+itself, one fact a line with its source: the proof of the check, the size, the parts
+touched, the file to start with, how many files you read, what you approved. `--whole`
+prints the whole request and the whole report. No model is called
+([ADR 0090](../adr/0090-what-a-work-is-is-said-in-three-voices.md)).
+
+`--approve` ends your reading with nothing to report: volee keeps that you approved the
+commit the branch is at, and the work leaves To review. Files you did not read are said
+("2 of 5 files were not read") and do not refuse it; neither does a file edited and not
+committed, which is said too: it is approved as it is at that moment, and the work comes
+back when it changes. The tree then starts with
+`approved at 4f1c2ab`. When the agent commits again, it says `approved at 4f1c2ab, 1
+commit since: it waits to be read again`, and the work is back in To review.
+`--approve-back` takes the approval away. Both are yours alone: typed by an agent, or from
+a place where volee cannot tell who asks, they are refused and nothing changes. Nothing is
+merged ([ADR 0089](../adr/0089-a-review-is-ended-where-it-is-read.md)).
+
+`--explain` prints the explanation of the change: what it does, why, where to look
+first, and one path through the code with each link `found` or not found in the code at
+that commit ("4 of 5 links found"), then the model that answered, what it cost (the
+seconds, the tokens, an equivalent in money that is never a bill) and the language asked
+and come back. It asks the review session for it when this commit has none, which uses
+your quota, and waits; the second time it asks nothing and says so. After one more
+commit it prints the older one, said to be "of" its commit, until you ask with `--again`.
+`--with-review` asks for the review in the same session. `--price` says what each of the
+three asks would cost and asks nothing. `--stop-explain` stops a writing. Asking and
+stopping are yours alone, as an approval is; anybody may read. The text is in the language
+of the AI you chose ([the AI review](configuration.md#the-explanation-of-a-change),
+[ADR 0092](../adr/0092-a-change-is-explained-where-it-is-read.md)).
+
+`--json` prints what the daemon answers: the tree, the diff, the parts or the approval, as
+the interface receives them (`change.tree`, `change.file`, `change.parts`,
+`change.summary`, `change.approve` and `change.approve_back` on the socket).
 
 ## Launching
 
@@ -287,6 +327,30 @@ a background session (`claude attach <id>` opens it; `↵` in volee too). A lead
 and a coordinator are told to launch with these commands: what they start lands
 in a tab beside them when they run in one, and in the background when they do.
 From the interface a launch always opens inside volee.
+
+### The language of the AI
+
+```sh
+volee language              # what it is, and how volee knows it
+volee language français     # choose it
+volee language --guess      # take your choice back: it is the guess again
+volee language --skip       # keep the guess, and do not be asked again
+```
+
+The language every AI that volee starts or asks writes **to you** in: the answers, questions
+and reports of agents, and the line that says what an agent is for. It is your choice, or a
+guess that is said to be one: without a choice volee reads the `language` setting of Claude
+Code (it never writes there), and with nothing there it is English. The name is yours, as you
+write it, on one line: a name of a language, 40 characters at most.
+
+Every agent is told at its launch, with the other half: what goes into a repository (code,
+commits, documents) follows that repository's rules, and a name in the code is never
+translated. An agent already at work keeps the language of its launch. Your own Claude Code
+instruction files are read by every session and can win over it. volee itself stays in
+English. A line `ai = { language = "..." }` in `config.lua` holds until you choose here or
+in the Settings; your choice is then kept over the line, as for
+[every setting](configuration.md), and `volee language --guess` goes back to the line
+([ADR 0091](../adr/0091-what-volee-writes-for-the-person-is-in-their-language.md)).
 
 ### The model and the effort
 

@@ -662,7 +662,8 @@ fn state(row: &WorktreeRow) -> String {
         let _ = write!(state, "↑{} ", row.ahead);
     }
     if row.dirty {
-        state.push_str("dirty ");
+        state.push_str(crate::draw::UNCOMMITTED);
+        state.push(' ');
     }
     if let Some(number) = row.pull_request {
         let _ = write!(state, "PR #{number} ");
@@ -691,13 +692,56 @@ fn said(app: &App, row: &WorktreeRow) -> (String, theme::Role) {
 fn line(app: &App, row: &WorktreeRow, width: u16) -> Line {
     let (said, color) = said(app, row);
     let branch = honest(row.branch.as_deref().unwrap_or("(detached)"));
-    let branch = column(&branch, if width >= 90 { 36 } else { 24 });
+    // What git says of it has twelve columns. When it needs more, the branch
+    // gives them back, down to what it has on a narrow screen: the reason a
+    // worktree stays is what the person must read, and it starts where it did.
+    let state = state(row);
+    let over = state.chars().count().saturating_sub(STATE);
+    let wide: usize = if width >= 90 { 36 } else { 24 };
+    let branch = column(&branch, wide.saturating_sub(over).max(24));
     // A column of its own once something was weighed.
     let weight = app.weight(&row.path);
     let weight = match weight.map(|weight| super::builds::short(weight.bytes)) {
         _ if app.act.disk.trees.is_empty() => String::new(),
         said => format!("{:>4} ", said.unwrap_or_default()),
     };
-    let line = format!("  {branch} {weight}{:<12} {}", state(row), honest(&said));
+    let line = format!("  {branch} {weight}{state:<STATE$} {}", honest(&said));
     (line, fg(color))
+}
+
+/// The columns of what git says of a worktree, in its row.
+const STATE: usize = 12;
+
+#[cfg(test)]
+mod tests {
+    use volee_proto::act::WorktreeRow;
+
+    use super::line;
+    use crate::app::App;
+
+    /// The reason a worktree stays starts at the same column whatever git
+    /// says of it: "not committed" is longer than the column it is in.
+    #[test]
+    fn the_reason_a_worktree_stays_keeps_its_columns_when_it_is_not_committed() {
+        let app = App::new("volee-dev");
+        let why = "it holds files git ignores: lab/ (3 files, 6.1 KB)";
+        let row = |ahead: u32, dirty: bool| WorktreeRow {
+            branch: Some("mission/refunds-api".to_owned()),
+            kept_because: Some(why.to_owned()),
+            ahead,
+            dirty,
+            ..WorktreeRow::default()
+        };
+        let at = |row: &WorktreeRow| {
+            let (text, _) = line(&app, row, 120);
+            assert!(text.contains("mission/refunds-api"), "{text}");
+            text.chars().count() - why.chars().count()
+        };
+        let quiet = at(&row(0, false));
+        assert_eq!(at(&row(0, true)), quiet);
+        assert_eq!(at(&row(1, true)), quiet);
+        let (text, _) = line(&app, &row(1, true), 120);
+        assert!(text.contains("↑1 not committed"), "{text}");
+        assert!(text.ends_with(why), "{text}");
+    }
 }

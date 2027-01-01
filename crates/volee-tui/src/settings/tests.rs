@@ -100,8 +100,10 @@ fn a_change_is_on_screen_at_once_and_asked_of_the_daemon() {
     // `r` on what nobody chose does nothing.
     said(&mut app, true, "");
     assert_eq!(key(&mut app, KeyCode::Char('r')), None);
-    // The three ways of the reports, around.
-    key(&mut app, KeyCode::Down);
+    // The three ways of the reports, around: two lines further down.
+    for _ in 0..3 {
+        key(&mut app, KeyCode::Down);
+    }
     for expected in ["wait", "none", "wake"] {
         let effect = key(&mut app, KeyCode::Char(' '));
         assert_eq!(asked(effect).1, Some(json!(expected)));
@@ -371,7 +373,7 @@ fn the_window_at_three_sizes() {
         shot(&mut app, "held");
         key(&mut app, KeyCode::Right);
         shot(&mut app, "over");
-        for _ in 0..6 {
+        for _ in 0..8 {
             key(&mut app, KeyCode::Down);
         }
         shot(&mut app, "sound");
@@ -503,4 +505,180 @@ fn without_a_known_folder_the_window_has_no_row_for_instructions() {
     key(&mut app, KeyCode::Up);
     let shown = screen(&mut app, 190, 50);
     assert!(!shown.contains("your instructions"), "{shown}");
+}
+
+/// The rows with a language of the AI beside them, as the daemon says both.
+fn with_language(language: volee_proto::language::AiLanguage, source: Source) -> App {
+    let mut rows = rows();
+    for row in &mut rows {
+        if row.key == volee_proto::language::KEY {
+            row.source = source;
+            if language.chosen {
+                row.value = json!(language.value);
+            }
+        }
+    }
+    let mut app = app();
+    let mut next = snapshot();
+    next.settings = rows;
+    next.language = Some(Box::new(language));
+    app.take(next);
+    screen(&mut app, 120, 40);
+    app
+}
+
+#[test]
+fn the_explanation_of_a_change_has_three_values_and_writes_its_key() {
+    let mut app = with(rows());
+    on(&mut app, "review.explain");
+    let shown = screen(&mut app, 190, 50);
+    assert!(
+        shown.contains("▸ explanation of a change    ‹ only on a key ›"),
+        "{shown}"
+    );
+    assert!(shown.contains("It uses your quota"), "{shown}");
+    assert!(
+        shown.contains("when several parts: written ahead of time"),
+        "{shown}"
+    );
+    assert_eq!(
+        asked(key(&mut app, KeyCode::Right)),
+        ("review.explain".to_owned(), Some(json!("several_parts")))
+    );
+    said(&mut app, true, "");
+    assert_eq!(
+        asked(key(&mut app, KeyCode::Right)),
+        ("review.explain".to_owned(), Some(json!("always")))
+    );
+    said(&mut app, true, "");
+    let shown = screen(&mut app, 190, 50);
+    assert!(shown.contains("‹ always ›"), "{shown}");
+}
+
+#[test]
+fn the_explanation_says_when_config_lua_wins() {
+    let mut settings = rows();
+    for row in &mut settings {
+        if row.key == "review.explain" {
+            row.value = json!("always");
+            row.source = Source::ConfigLua;
+            row.lines = vec![Line {
+                number: 7,
+                text: "review = { explain = \"always\" },".to_owned(),
+            }];
+        }
+    }
+    let mut app = with(settings);
+    on(&mut app, "review.explain");
+    let shown = screen(&mut app, 190, 50);
+    assert!(
+        shown.contains("Written in config.lua. What you choose here wins over it:"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("7  review = { explain = \"always\" },"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn the_language_is_typed_on_its_line_and_kept_as_a_change_of_the_setting() {
+    use volee_proto::language::Asked;
+    let guess = crate::language::tests::guessed("français", Asked::Skipped);
+    let mut app = with_language(guess, Source::Default);
+    on(&mut app, "ai.language");
+    let shown = screen(&mut app, 190, 50);
+    assert!(
+        shown.contains("▸ language of the AI           français"),
+        "{shown}"
+    );
+    assert!(shown.contains("a guess · ↵ to choose"), "{shown}");
+    assert!(
+        shown.contains("▸ 1 the language setting of Claude Code   says “français”"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("volee asked you once, and you kept the guess."),
+        "{shown}"
+    );
+    // The arrows change nothing: a language is typed.
+    assert_eq!(key(&mut app, KeyCode::Right), None);
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    let shown = screen(&mut app, 190, 50);
+    assert!(shown.contains("français▏"), "{shown}");
+    assert!(
+        shown.contains("↵ keep   type the language   ⌫ erase"),
+        "{shown}"
+    );
+    for _ in 0.."français".chars().count() {
+        key(&mut app, KeyCode::Backspace);
+    }
+    // A letter that is a shortcut elsewhere is text here.
+    for c in "q,".chars() {
+        assert_eq!(key(&mut app, KeyCode::Char(c)), None);
+    }
+    assert!(matches!(app.overlay, Some(Overlay::Settings(_))));
+    key(&mut app, KeyCode::Backspace);
+    key(&mut app, KeyCode::Backspace);
+    // An empty name is refused, and the field stays.
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    assert!(screen(&mut app, 190, 50).contains("▏"));
+    for c in "Deutsch".chars() {
+        key(&mut app, KeyCode::Char(c));
+    }
+    assert_eq!(
+        asked(key(&mut app, KeyCode::Enter)),
+        ("ai.language".to_owned(), Some(json!("Deutsch")))
+    );
+    let shown = screen(&mut app, 190, 50);
+    assert!(
+        shown.contains("✓ language of the AI: Deutsch, your choice"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn esc_leaves_the_language_as_it_was_and_r_goes_back_to_the_guess() {
+    let mut app = with_language(crate::language::tests::chosen("Deutsch"), Source::Chosen);
+    on(&mut app, "ai.language");
+    let shown = screen(&mut app, 190, 50);
+    assert!(shown.contains("chosen by you"), "{shown}");
+    assert!(shown.contains("r back to the guess"), "{shown}");
+    key(&mut app, KeyCode::Enter);
+    key(&mut app, KeyCode::Char('x'));
+    assert_eq!(key(&mut app, KeyCode::Esc), None);
+    // The window is still there, and nothing was asked.
+    assert!(matches!(app.overlay, Some(Overlay::Settings(_))));
+    assert!(!screen(&mut app, 190, 50).contains("Deutschx"));
+    assert_eq!(
+        asked(key(&mut app, KeyCode::Char('r'))),
+        ("ai.language".to_owned(), None)
+    );
+    assert!(screen(&mut app, 190, 50).contains("✓ language of the AI: back to the guess"));
+}
+
+#[test]
+fn the_new_lines_at_two_sizes() {
+    use volee_proto::language::Asked;
+    for (width, height) in [(200, 60), (100, 30)] {
+        let mut app = with(rows());
+        on(&mut app, "review.explain");
+        insta::assert_snapshot!(
+            format!("settings_explain_{width}x{height}"),
+            screen(&mut app, width, height)
+        );
+        let mut app = with_language(crate::language::tests::chosen("français"), Source::Chosen);
+        on(&mut app, "ai.language");
+        insta::assert_snapshot!(
+            format!("settings_language_chosen_{width}x{height}"),
+            screen(&mut app, width, height)
+        );
+        let guess = crate::language::tests::guessed("français", Asked::Skipped);
+        let mut app = with_language(guess, Source::Default);
+        on(&mut app, "ai.language");
+        insta::assert_snapshot!(
+            format!("settings_language_guessed_{width}x{height}"),
+            screen(&mut app, width, height)
+        );
+    }
 }

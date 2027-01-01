@@ -1,0 +1,74 @@
+```json
+[
+  {
+    "file": "packages/api/src/returns/service.ts",
+    "line": 39,
+    "summary": "Le module retours ne compile pas : `return` est un mot réservé, utilisé comme nom de variable (`const return = ...`) ici, et comme nom de paramètre dans policy.ts (ligne 12 et 16), db/src/returns_repo.ts (ligne 19), notifications/src/templates/returns.ts (ligne 5), web/src/returns/returns_page.ts et tests/returns/returns.test.ts. Dès qu'on importe le module, `routes.ts` ne se charge plus et toute l'API tombe. Fix : renommer la variable (par exemple `ret` ou `returned`) partout.",
+    "failure_scenario": "Le démarrage de l'API, ou `bun test`, lève une SyntaxError sur returns/service.ts → aucune route de l'API ne répond.",
+    "severity": "important"
+  },
+  {
+    "file": "packages/api/src/refunds/policy.ts",
+    "line": 22,
+    "summary": "La fenêtre de remboursement de 30 jours est comparée à un âge en millisecondes (`age = now - paidAt`), donc elle vaut 30 ms. Un client ne peut donc pas rembourser sa commande quelques secondes après le paiement, et le test ne le voit pas car il fixe `now` à la même date. Fix : comparer `age` à `REFUND_WINDOW_DAYS * 24 * 60 * 60 * 1000` et ajouter un test à J+29 (accepté) et J+31 (refusé) avec un vrai calcul de date.",
+    "failure_scenario": "Commande payée le 1er janvier, client qui demande un remboursement le 3 janvier → refus « too late » alors que la fenêtre est de 30 jours.",
+    "severity": "important"
+  },
+  {
+    "file": "packages/payments/src/gateway.ts",
+    "line": 52,
+    "summary": "Le plafond de remboursement compare le montant à `order.captured` et non à `refundable` (capturé moins déjà remboursé) ; `RefundPolicy` et `RefundsRepo.insert` ne contrôlent pas non plus le total déjà remboursé. Plusieurs remboursements peuvent donc dépasser le capturé, et `RefundTooLarge` n'est pas attrapée dans routes.ts (réponse 500 au lieu de 422). Fix : vérifier `amount.cents <= refundable(order).cents` dans la policy ou le gateway, et dans la transaction de `RefundsRepo.insert` (verrou sur la ligne de commande), puis mapper `RefundTooLarge` vers 422.",
+    "failure_scenario": "Commande capturée 2500, remboursement de 2000 puis de 2000 → 4000 remboursés sur 2500 capturés ; ou remboursement de 3000 → erreur 500 non gérée.",
+    "severity": "important"
+  },
+  {
+    "file": "packages/payments/src/gateway.ts",
+    "line": 55,
+    "summary": "Le remboursement chez le fournisseur est relancé sur timeout/503/429 sans clé d'idempotence, et il est envoyé avant l'écriture en base (`refunds/service.ts` ligne 34, puis `insert` ligne 35). Si la réponse se perd après que le fournisseur a remboursé, la relance rembourse une seconde fois ; si l'insertion échoue après l'envoi, l'argent part sans trace dans `refunds` ni dans le ledger. Fix : passer une clé d'idempotence (id de la demande) au fournisseur, ne pas réessayer les remboursements sans cette clé, et enregistrer une demande « en cours » avant l'appel.",
+    "failure_scenario": "Timeout réseau après le remboursement du fournisseur → le retry crée un second remboursement de 1000 ; ou le `INSERT` dans refunds échoue → 1000 remboursés sans ligne dans refunds.",
+    "severity": "important"
+  },
+  {
+    "file": "packages/api/src/invoices/policy.ts",
+    "line": 20,
+    "summary": "`mayMove` ne restreint que les états « void », « lost », « refused », « expired », « blocked » ou « cancelled » au support. Un client propriétaire peut donc passer sa facture de « issued » à « paid » sans payer, faire « dispatch » ou « delivered » sur son colis, ou approuver son fournisseur (`supplierApproveed`). La même règle existe dans shipments, coupons, returns, restocks et suppliers. Fix : limiter chaque transition sensible (payé, envoyé, approuvé, commandé, accepté) au rôle support, ou la lier à un événement de paiement réel.",
+    "failure_scenario": "Client connecté, POST /invoices/:id/state avec `{ \"to\": \"paid\" }` sur sa facture « issued » → la facture est marquée payée sans encaissement.",
+    "severity": "important"
+  },
+  {
+    "file": "packages/api/src/invoices/routes.ts",
+    "line": 21,
+    "summary": "Les routes de liste (GET /invoices, /shipments, /coupons, /returns, /restocks, /suppliers) appellent `service.list(page)` sans l'acteur, donc sans filtre de propriété, et renvoient toutes les lignes. GET /orders/:id/refunds (routes.ts ligne 50) ne vérifie pas non plus qui demande. Un client voit ainsi les factures, codes promo, colis et remboursements des autres. Fix : passer `request.user` aux listes et filtrer avec `ownedBy` pour les clients, ou refuser la liste aux clients.",
+    "failure_scenario": "Client A appelle GET /invoices ou GET /orders/<id de B>/refunds → reçoit les factures, montants et identifiants fournisseur de B.",
+    "severity": "important"
+  },
+  {
+    "file": "packages/db/src/shipments_repo.ts",
+    "line": 37,
+    "summary": "La pagination des expéditions décale d'une page : `OFFSET` vaut `page * SHIPMENTS_PER_PAGE` alors que le commentaire dit « the first page is 1 » et que les autres dépôts utilisent `(page - 1) * PER_PAGE`. La page 1 saute les 20 premiers envois. Fix : `(page - 1) * SHIPMENTS_PER_PAGE`, avec un test sur la page 1.",
+    "failure_scenario": "Vingt-cinq expéditions, GET /shipments?page=1 → renvoie les lignes 21 à 25 ; la première page n'affiche jamais les 20 plus récents.",
+    "severity": "important"
+  },
+  {
+    "file": "packages/api/src/returns/service.ts",
+    "line": 54,
+    "summary": "À l'acceptation d'un retour, la notification part à `actor.id` (le membre du support qui agit) et non à `moved.customerId`. Le client ne reçoit jamais le message d'acceptation. Fix : envoyer à `moved.customerId` (ou à `return.customerId`).",
+    "failure_scenario": "Le support accepte le retour n°12 du client C → `returnAccepted` est envoyé au compte du support, et C n'est pas prévenu.",
+    "severity": "important"
+  },
+  {
+    "file": "packages/db/src/coupons_repo.ts",
+    "line": 44,
+    "summary": "`search` construit la requête SQL par concaténation : `\"... LIKE '\" + prefix + \"%'\"`. C'est une injection SQL, et cela viole la règle d'AGENTS.md « Never build SQL by joining strings ». La méthode n'est pas encore appelée par une route, mais elle est exportée par `@shop/db`. Fix : `db().query(\"SELECT * FROM coupons WHERE code LIKE $1 ORDER BY id\", [prefix + \"%\"])`, en échappant `%` et `_` du préfixe.",
+    "failure_scenario": "Un appel avec prefix = `x' OR '1'='1` renvoie tous les coupons, ou un préfixe avec `'; DROP TABLE coupons; --` exécute du SQL arbitraire.",
+    "severity": "important"
+  },
+  {
+    "file": "packages/api/src/coupons/service.ts",
+    "line": 16,
+    "summary": "`validateCoupon` ne borne pas `percent` à 100, et `apply` (ligne 67) renvoie `cents - (cents * percent) / 100` sans arrondi, donc des centimes fractionnaires, ce qui contredit « Money is always an integer number of cents ». Un pourcentage supérieur à 100 donne un prix négatif. Fix : valider `Number.isInteger(percent) && 0 <= percent <= 100` et arrondir `apply` à l'entier (`Math.floor`), avec un test sur 999 centimes à 15 %.",
+    "failure_scenario": "Coupon créé avec percent = 150 sur une commande de 2000 centimes → apply renvoie -1000 ; coupon à 15 % sur 999 centimes → renvoie 849.15.",
+    "severity": "important"
+  }
+]
+```

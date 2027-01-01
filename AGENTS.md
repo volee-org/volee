@@ -78,7 +78,10 @@ installs nothing, says what is missing, and runs no test.
 
 ## Code rules
 
-- English everywhere: code, comments, docs, interface text, commit messages.
+- English everywhere: code, comments, docs, interface text, commit messages. One
+  exception: the sentences volee writes inside the explanation of a change follow the
+  language the person chose, from one table in one file
+  (crates/volee-proto/src/said.rs, ADR 0092).
 - Errors: `thiserror` in library crates, `anyhow` only in `volee-cli`. No
   `unwrap()` or `expect()` outside tests unless the invariant is written next
   to it.
@@ -165,7 +168,8 @@ installs nothing, says what is missing, and runs no test.
   cards read `UiAgent.plumage`, and no screen chooses its own (ADR 0062). For a name, a
   link or a frame, call `draw::cards::coat`. What an agent wants from the person comes
   before its colour on the frame of its card, and is always also a word or a sign
-  (ADR 0071). Red is only for who waits and for what failed.
+  (ADR 0071). Red is only for who waits and for what failed; the count of lines a work
+  removed has a quieter red of its own (ADR 0088, point 11).
 - The brief of each role is one Markdown file of `crates/volee-tui/src/launch/briefs`
   (ADR 0078), under a ceiling in characters that a test keeps: who adds a line removes
   another, or raises the ceiling in the open. "What always holds" is its last part. The

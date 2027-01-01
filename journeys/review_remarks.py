@@ -133,8 +133,15 @@ def run(j):
     ui.show("a remark being written at 200x60")
     ui.keys("Enter")
     j.require("enter keeps it as a draft, and says that nothing left",
-              ui.sees("Remark 1 kept as a draft", "1 remark to send", "✎", "REMARKS · 1"),
+              ui.sees("Remark 1 kept as a draft", "1 remark to send", "v lists them", "✎"),
               ui.screen())
+    # The list of the remarks is with the whole request, on `v`.
+    ui.keys("v")
+    j.check("v lists the remarks under the request: this one, a draft",
+            ui.sees("REMARKS · 1", "1 src/app.py:6", "draft"), ui.screen())
+    ui.keys("Escape")
+    j.require("esc closes that list, and the review is still there",
+              ui.lacks("REMARKS · 1") and ui.sees("1 remark to send"), ui.screen())
     remarks, file = j.wait(lambda: len(kept()[0]) == 1 and kept(), 10) or kept()
     line = remarks[0].get("anchor", {}) if remarks else {}
     j.check("the daemon keeps it in the file of the branch: a draft, on that line, quoted",
@@ -152,7 +159,11 @@ def run(j):
     ui.type(second)
     ui.keys("Escape")
     j.require("esc keeps the draft too",
-              ui.sees("Remark 2 kept as a draft", "2 remarks to send", "REMARKS · 2"), ui.screen())
+              ui.sees("Remark 2 kept as a draft", "2 remarks to send", "v lists them"),
+              ui.screen())
+    ui.keys("v")
+    j.check("v lists both", ui.sees("REMARKS · 2", "2 the whole change", "draft"), ui.screen())
+    ui.keys("Escape")
     j.check("both are drafts", j.wait(lambda: states() == [(1, "draft"), (2, "draft")], 10),
             states())
     j.check("nothing reached the agent: its transcript has neither, and it rests",

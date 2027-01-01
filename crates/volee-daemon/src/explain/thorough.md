@@ -1,0 +1,1 @@
+Look further than a first pass would. Open every file the change touches and read it whole as it is at TIP, not only the lines of the diff. In each one, check the bounds of every value and of every index, the unit and the rounding of every number, the errors that are left unhandled, how every input reaches a query or a command, and who is allowed to call what the change adds.

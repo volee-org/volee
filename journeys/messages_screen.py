@@ -218,21 +218,22 @@ def run(j):
     main = j.sandbox.head()
     # Finished work holds nobody up: it is not in Messages, which says where it is.
     j.check("Messages has no finished work, and names the window that has it",
-            ui.sees("1 to review", timeout=60) and ui.lacks("1 Merge it", timeout=2), ui.screen())
+            ui.sees("1 to review", timeout=60) and ui.lacks("↵ read the change", timeout=2), ui.screen())
     C.show(ui, "To review")
-    j.require("its work is in To review, with what can be done with it",
-              ui.card("1 Merge it", "2 Read the change"), ui.screen())
+    j.require("its work is in To review, in three parts, with one line of keys",
+              ui.card("ASKED", "DONE", "TO KNOW", "↵ read the change", "m merge"), ui.screen())
     at_every_size("finished work")
     ui.keys("2")
     time.sleep(1)
-    j.check("chosen, it does not open", "SUMMARY" not in ui.screen(), ui.screen())
+    j.check("a digit chooses nothing there, and says so",
+            ui.sees("The digits are gone here") and "SUMMARY" not in ui.screen(), ui.screen())
     ui.keys("Enter")
-    j.check("Enter reads it", ui.sees("SUMMARY", "feat: add the first line"), ui.screen())
+    j.check("Enter reads its change, in the review window", ui.sees("Review", "first"), ui.screen())
     time.sleep(1)
     ui.keys("Escape")
-    j.require("esc comes back to To review", C.window(ui) == "To review" and ui.card("1 Merge it"),
-              ui.screen())
-    ui.keys("1", "Enter")
+    j.require("esc comes back to To review",
+              j.wait(lambda: C.window(ui) == "To review", 10) and ui.card("m merge"), ui.screen())
+    ui.keys("m")
     j.check("a merge opens the work first, and says so", ui.sees("SUMMARY", "press m again to merge it"),
             ui.screen())
     time.sleep(1)
@@ -247,9 +248,9 @@ def run(j):
     C.show(ui, "To review")
 
     # ---- the same merge, to its end: its line leaves To review by the act of the person ----------------------
-    j.require("the work is still to read", ui.card("1 Merge it"), ui.screen())
+    j.require("the work is still to read", ui.card("m merge"), ui.screen())
     tip = j.sandbox.git("rev-parse", branch).stdout.strip()
-    ui.keys("1", "Enter")
+    ui.keys("m")
     j.require("the work opens again", ui.sees("SUMMARY", "press m again to merge it"), ui.screen())
     time.sleep(1)
     ui.keys("m")
@@ -276,7 +277,7 @@ def run(j):
             break
         ui.keys("Escape", pause=1)
     C.show(ui, "To review")
-    j.check("it is no more to merge there", ui.lacks("1 Merge it"), ui.screen())
+    j.check("it is no more to merge there", ui.lacks("m merge"), ui.screen())
     C.show(ui, "Messages")
 
     # ---- between agents ----------------------------------------------------------------------------------------

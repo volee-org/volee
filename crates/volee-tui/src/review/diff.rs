@@ -252,18 +252,23 @@ pub(crate) fn digits(diff: &FileDiff) -> usize {
 /// How many columns a tab goes to.
 const TAB: usize = 4;
 
-/// The text of a line cut where the words that changed start and end: each
-/// piece with whether it changed. Tabs become spaces up to the next stop, and
-/// what a terminal would obey becomes a space.
-pub(crate) fn pieces(line: &Line) -> Vec<(String, bool)> {
-    let mut pieces: Vec<(String, bool)> = Vec::new();
+/// Whether the byte `at` of a line is in a word that changed.
+pub(crate) fn changed_at(line: &Line, at: u32) -> bool {
+    line.changed
+        .iter()
+        .any(|span| span.start <= at && at < span.end)
+}
+
+/// The text of a line cut wherever `mark` changes, which says something of
+/// each byte (whether it is in a word that changed, what kind of code it is):
+/// each piece with what it says of it. Tabs become spaces up to the next stop,
+/// and what a terminal would obey becomes a space.
+pub(crate) fn pieces_by<T: PartialEq>(line: &Line, mark: impl Fn(u32) -> T) -> Vec<(String, T)> {
+    let mut pieces: Vec<(String, T)> = Vec::new();
     let mut column = 0;
     for (byte, character) in line.text.char_indices() {
         let byte = u32::try_from(byte).unwrap_or(u32::MAX);
-        let changed = line
-            .changed
-            .iter()
-            .any(|span| span.start <= byte && byte < span.end);
+        let changed = mark(byte);
         if pieces.last().is_none_or(|(_, was)| *was != changed) {
             pieces.push((String::new(), changed));
         }

@@ -19,6 +19,10 @@ const TO: &str = "4f1c2ab7d9e03a6c5b8f1d4e7a0c3b6d9e2f5a8c";
 pub(crate) const GATEWAY: &str = "packages/payments/src/gateway.ts";
 /// A file whose diff is longer than what is loaded at once.
 pub(crate) const LONG: &str = "packages/api/openapi.yaml";
+/// A file in another language, with a comment over two lines.
+pub(crate) const LEDGER: &str = "packages/ledger/src/entry.rs";
+/// A file in a language volee has no grammar for: it stays plain.
+pub(crate) const SCHEMA: &str = "packages/db/schema.prisma";
 
 fn file(path: &str, status: Status, added: u32, removed: u32, group: Group) -> FileChange {
     FileChange {
@@ -60,6 +64,7 @@ pub(crate) fn tree() -> ChangeTree {
             0,
             Interfaces,
         ),
+        file(SCHEMA, Modified, 3, 1, Interfaces),
         file(
             "packages/api/src/orders/legacy_refund.ts",
             Deleted,
@@ -79,6 +84,7 @@ pub(crate) fn tree() -> ChangeTree {
             3,
             Code,
         ),
+        file(LEDGER, Modified, 9, 3, Code),
         file(
             "packages/payments/package.json",
             Modified,
@@ -113,7 +119,7 @@ pub(crate) fn tree() -> ChangeTree {
             .sum::<u32>()
     };
     let counts = Counts {
-        files: 14,
+        files: 16,
         added: sum(|file| file.added),
         removed: sum(|file| file.removed),
         folded: 2,
@@ -285,6 +291,76 @@ fn gateway() -> Vec<Hunk> {
     vec![hunk(class, first), hunk(class, second)]
 }
 
+/// The diff of the ledger, in Rust: a comment over two lines, a string, a
+/// number, types and functions, for the colours of code.
+fn ledger() -> Vec<Hunk> {
+    let lines = vec![
+        same(12, 12, "/// One line of the ledger: what moved, and why."),
+        same(13, 13, "#[derive(Debug, Clone, PartialEq)]"),
+        same(14, 14, "pub struct Entry {"),
+        same(15, 15, "    pub order: OrderId,"),
+        removed(16, "    pub amount: i64,", Some(16), &["i64"]),
+        added(16, "    pub amount: Money,", Some(16), &["Money"]),
+        added(17, "    pub kind: Kind,", None, &[]),
+        same(17, 18, "}"),
+        same(18, 19, ""),
+        same(19, 20, "impl Entry {"),
+        removed(
+            20,
+            "    pub fn refund(order: OrderId, amount: i64) -> Self {",
+            Some(23),
+            &["i64", "Self"],
+        ),
+        removed(21, "        Self { order, amount: -amount }", None, &[]),
+        added(
+            21,
+            "    /* A refund is written as a negative amount,",
+            None,
+            &[],
+        ),
+        added(22, "       never as a removed line. */", None, &[]),
+        added(
+            23,
+            "    pub fn refund(order: OrderId, amount: Money) -> Result<Self, LedgerError> {",
+            Some(20),
+            &["Money", "Result<Self, LedgerError>"],
+        ),
+        added(24, "        if amount.cents == 0 {", None, &[]),
+        added(
+            25,
+            "            return Err(LedgerError::Empty(\"refund of 0\"));",
+            None,
+            &[],
+        ),
+        added(26, "        }", None, &[]),
+        added(
+            27,
+            "        Ok(Self { order, amount: amount.negated(), kind: Kind::Refund })",
+            None,
+            &[],
+        ),
+        same(22, 28, "    }"),
+        same(23, 29, "}"),
+    ];
+    vec![hunk("", lines)]
+}
+
+/// The diff of the schema, in a language volee does not colour.
+fn schema() -> Vec<Hunk> {
+    let lines = vec![
+        same(20, 20, "model Refund {"),
+        same(21, 21, "  id        String   @id @default(cuid())"),
+        same(22, 22, "  orderId   String"),
+        removed(23, "  amount    Int", Some(23), &["amount   "]),
+        added(23, "  amountCents Int", Some(23), &["amountCents"]),
+        added(24, "  currency  String   @default(\"EUR\")", None, &[]),
+        added(25, "  reason    String?", None, &[]),
+        same(24, 26, "  createdAt DateTime @default(now())"),
+        same(25, 27, "}"),
+    ];
+    vec![hunk("model Refund", lines)]
+}
+
 /// Lines that look like code, for the files nobody wrote: `count` of them,
 /// all added or all removed.
 fn invented(count: u32, gone: bool) -> Vec<Hunk> {
@@ -341,6 +417,8 @@ pub(crate) fn diff(path: &str, offset: u32) -> Option<FileDiff> {
     let (added_lines, removed_lines) = (file.added.unwrap_or(0), file.removed.unwrap_or(0));
     let mut hunks = match (path, file.status) {
         (GATEWAY, _) => gateway(),
+        (LEDGER, _) => ledger(),
+        (SCHEMA, _) => schema(),
         (_, Status::Added) => invented(added_lines, false),
         (_, Status::Deleted) => invented(removed_lines, true),
         _ => small(added_lines, removed_lines),
@@ -370,6 +448,29 @@ pub(crate) fn diff(path: &str, offset: u32) -> Option<FileDiff> {
         rest,
         ..FileDiff::default()
     })
+}
+
+/// The file a diff of the invented change was made of, as far as the diff
+/// tells: the lines it shows at their numbers, and nothing between them.
+/// `None` for any other change. The colours of code read it in the place of
+/// a file of a worktree, which an invented change has none of.
+pub(crate) fn whole(diff: &FileDiff) -> Option<String> {
+    if diff.from != FROM || diff.to != TO {
+        return None;
+    }
+    let shown = diff.hunks.iter().flat_map(|hunk| &hunk.lines);
+    let mut lines: Vec<&str> = Vec::new();
+    for line in shown {
+        let number = line.new.and_then(|number| usize::try_from(number).ok());
+        let Some(at) = number.and_then(|number| number.checked_sub(1)) else {
+            continue;
+        };
+        if lines.len() <= at {
+            lines.resize(at + 1, "");
+        }
+        lines[at] = &line.text;
+    }
+    Some(lines.join("\n"))
 }
 
 /// Says in `tree` which files are read, as the daemon does: `read` answers
@@ -464,5 +565,314 @@ pub(crate) fn answer(kept: &mut Vec<Remark>, asked: &Asked) -> Answer {
                     .then(|| "Fix request delivered (the sample has no agent).".to_owned()),
             }))
         }
+    }
+}
+
+/// The request of the invented work, as its person wrote it.
+const REQUEST: &str = "Let a customer be refunded from the order page, with the reason kept.
+
+- a button on the order page, only for an order that was paid
+- POST /orders/:id/refunds, with an amount and a reason
+- never more than what was captured, and not after 30 days (make it a setting)
+- go through the payment gateway we have, do not write a new client
+- keep every refund in the database: who, when, how much, why
+- remove the old refund script once the new path works
+
+Tests first. Do not touch the checkout. Gift cards can wait:
+say so in your report if you leave them out.
+
+Ask me before any change to the orders table itself.
+When done, tell me what I should read first.";
+
+/// What the agent of the invented work said when it ended.
+const REPORT: &str = "Endpoint, policy and gateway written, migration 0042 added, the old \
+refund path removed. Left open: gift cards.
+
+Read the tests first, then packages/payments/src/gateway.ts: the refund goes \
+through the client we have. The orders table is not changed.";
+
+/// What that invented work is: asked by the person two hours before `now`,
+/// done in the words of its agent, and what volee would have checked.
+pub(crate) fn summary(session: &str, now: i64) -> volee_proto::change::WorkSummary {
+    use volee_proto::change::{Facts, Piece, Told, Voice, WorkSummary, Writer, from};
+    let tree = tree();
+    let first = |text: &str| text.lines().next().unwrap_or_default().to_owned();
+    let fact = |text: String, from: &str| Piece {
+        text,
+        voice: Voice::Volee,
+        from: from.to_owned(),
+    };
+    let proof = volee_proto::act::ProofView {
+        key: "tested".to_owned(),
+        says: "tested on this result: bun test, 212 passed, at 4f1c2ab".to_owned(),
+    };
+    let counts = tree.counts;
+    let size = format!(
+        "{} files \u{b7} +{} \u{2212}{} \u{b7} 5 commits",
+        counts.files, counts.added, counts.removed
+    );
+    WorkSummary {
+        session_id: session.to_owned(),
+        tip: Some(tree.to.clone()),
+        subject: None,
+        asked: Some(Told {
+            sentence: first(REQUEST),
+            whole: REQUEST.to_owned(),
+            cut: false,
+            voice: Voice::Request,
+            from: from::FIRST_PROMPT.to_owned(),
+            by: Writer::Person,
+            at: Some(now - 2 * 3_600_000),
+            line: None,
+            ..Told::default()
+        }),
+        done: vec![Told {
+            sentence: first(REPORT),
+            whole: REPORT.to_owned(),
+            cut: false,
+            voice: Voice::Agent,
+            from: from::RESULT.to_owned(),
+            by: Writer::Unknown,
+            at: Some(now - 9 * 60_000),
+            line: None,
+            ..Told::default()
+        }],
+        know: vec![
+            fact(proof.says.clone(), from::CHECK),
+            fact(size, from::GIT),
+            fact("3 parts touched".to_owned(), from::MANIFESTS),
+            fact(
+                "start with packages/api/tests/orders/order_page.test.ts (tests)".to_owned(),
+                from::ORDER,
+            ),
+        ],
+        facts: Facts {
+            proof: Some(proof),
+            commits: 5,
+            counts,
+            to_read: counts.files.saturating_sub(counts.folded),
+            parts: Some(3),
+            start: Some("packages/api/tests/orders/order_page.test.ts".to_owned()),
+            ..Facts::default()
+        },
+        notes: Vec::new(),
+    }
+}
+
+/// The change is not explained yet: the three things to ask, each with what
+/// it would cost.
+pub(crate) fn not_explained() -> volee_proto::explain::ExplainView {
+    use volee_proto::explain::{Ask, Estimate, ExplainView, State};
+    let estimate = |ask, seconds, read_tokens, written_tokens| Estimate {
+        ask,
+        seconds,
+        read_tokens,
+        written_tokens,
+        sessions: 32,
+    };
+    ExplainView {
+        state: State::Nothing,
+        tip: Some(TO.to_owned()),
+        diff_bytes: 48 * 1024,
+        estimates: vec![
+            estimate(Ask::Both, 35, 180_000, 7000),
+            estimate(Ask::Explain, 30, 45_000, 5000),
+            estimate(Ask::Review, 20, 90_000, 3500),
+        ],
+        language: "English".to_owned(),
+        when: "on_a_key".to_owned(),
+        ..ExplainView::default()
+    }
+}
+
+/// The one path of the invented explanation: eight links, one not found.
+fn flow() -> volee_proto::explain::Flow {
+    use volee_proto::explain::{Flow, Step};
+    let step = |from: &str, verb: &str, to: &str, file: &str, line, found| Step {
+        from: from.to_owned(),
+        verb: verb.to_owned(),
+        to: to.to_owned(),
+        file: file.to_owned(),
+        line,
+        name: to.to_owned(),
+        found,
+    };
+    let service = "packages/api/src/refunds/service.ts";
+    Flow {
+        title: "The path of a refund".to_owned(),
+        steps: vec![
+            step(
+                "order page",
+                "sends",
+                "POST /orders/:id/refunds",
+                "packages/api/src/routes.ts",
+                88,
+                true,
+            ),
+            step("routes", "calls", "RefundService.create", service, 24, true),
+            step(
+                "RefundService",
+                "asks",
+                "RefundPolicy.allows",
+                "packages/api/src/refunds/policy.ts",
+                12,
+                true,
+            ),
+            step(
+                "RefundService",
+                "refunds through",
+                "PaymentGateway.refund",
+                GATEWAY,
+                45,
+                true,
+            ),
+            step(
+                "PaymentGateway",
+                "calls",
+                "StripeClient.refund",
+                "packages/payments/src/stripe_client.ts",
+                61,
+                true,
+            ),
+            step(
+                "PaymentGateway",
+                "records",
+                "ledger.record",
+                GATEWAY,
+                51,
+                true,
+            ),
+            step(
+                "ledger",
+                "writes in",
+                "table refunds",
+                "packages/db/migrations/0042_refunds.sql",
+                3,
+                true,
+            ),
+            step(
+                "RefundService",
+                "tells",
+                "notifyCustomer",
+                service,
+                71,
+                false,
+            ),
+        ],
+        found: 7,
+        other_paths: vec![
+            "listing the refunds of an order".to_owned(),
+            "the form of the order page".to_owned(),
+        ],
+        parts: 3,
+        steps_left: 0,
+        paths_left: 0,
+    }
+}
+
+/// The explanation a review session would have written of the invented
+/// change, with one link of its flow that is not in the code.
+pub(crate) fn explained() -> volee_proto::explain::ExplainView {
+    use volee_proto::explain::{Cost, Explanation, ModelUse, Place, State};
+    let place = |file: &str, line, says: &str| Place {
+        file: file.to_owned(),
+        line,
+        says: says.to_owned(),
+    };
+    let explanation = Explanation {
+        what: "A customer can be refunded from the order page. The route POST \
+               /orders/:id/refunds calls RefundService.create, which asks RefundPolicy.allows \
+               whether the amount is allowed, then goes through PaymentGateway.refund. Each \
+               refund is written in the table refunds, made by the migration \
+               0042_refunds.sql. The old path, legacy_refund.ts, is removed."
+            .to_owned(),
+        why: "The request: refund without going through support. The refund goes through \
+              PaymentGateway and not a service of its own, to keep one place that talks to \
+              the payment provider: it is the decision the agent declared."
+            .to_owned(),
+        places: vec![
+            place(
+                GATEWAY,
+                47,
+                "The check compares with the captured amount, not with what is left after \
+                 other refunds: two whole refunds would pass.",
+            ),
+            place(
+                "packages/db/migrations/0042_refunds.sql",
+                3,
+                "A new table: the foreign key to orders and the index on order_id are to be \
+                 checked before anything.",
+            ),
+            place(
+                "packages/api/src/refunds/policy.ts",
+                12,
+                "The rule of 30 days is written in the code, and the request spoke of a setting.",
+            ),
+        ],
+        not_in_it: "Gift cards are not covered, the agent says so itself. notifyCustomer is \
+                    named in the report and is not in the code."
+            .to_owned(),
+        flow: Some(flow()),
+        language_asked: "English".to_owned(),
+        language_back: Some("en".to_owned()),
+        cost: Cost {
+            seconds: 41,
+            read_tokens: 227_000,
+            written_tokens: 7000,
+            models: vec![ModelUse {
+                model: "claude-haiku-5-5".to_owned(),
+                ..ModelUse::default()
+            }],
+            usd: Some(0.019),
+            ..Cost::default()
+        },
+        ..Explanation::default()
+    };
+    volee_proto::explain::ExplainView {
+        state: State::Written,
+        of: Some(TO.to_owned()),
+        current: true,
+        explanation: Some(explanation),
+        ..not_explained()
+    }
+}
+
+/// The parts the invented change touches, and the link it adds.
+pub(crate) fn parts() -> volee_proto::change::Parts {
+    use volee_proto::change::{Link, LinkChange, Part, PartKind, Parts};
+    let part = |name: &str, files, added, removed| Part {
+        name: name.to_owned(),
+        path: format!("packages/{name}"),
+        kind: PartKind::Npm,
+        files,
+        added,
+        removed,
+        new: false,
+        gone: false,
+    };
+    let link = |from: &str, to: &str, change| Link {
+        from: from.to_owned(),
+        to: to.to_owned(),
+        change,
+    };
+    Parts {
+        from: FROM.to_owned(),
+        to: TO.to_owned(),
+        parts: vec![
+            part("web", 0, 0, 0),
+            part("api", 8, 311, 66),
+            part("payments", 3, 21, 8),
+            part("db", 1, 31, 0),
+        ],
+        links: vec![
+            link("web", "api", LinkChange::Kept),
+            link("api", "payments", LinkChange::Kept),
+            link("api", "db", LinkChange::Kept),
+            link("payments", "db", LinkChange::Added),
+        ],
+        declared: 4,
+        touched: 3,
+        outside: 2,
+        notes: Vec::new(),
     }
 }

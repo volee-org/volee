@@ -139,6 +139,10 @@ pub struct Snapshot {
     /// (`lead.answers`, ADR 0031).
     #[serde(default)]
     pub lead_answers: bool,
+    /// The language of the AI and how it is known (ADR 0091): what a launch
+    /// tells an agent, and what the Settings show.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<Box<crate::language::AiLanguage>>,
     /// The settings of volee (ADR 0066): each interface follows them at once.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub settings: Vec<crate::settings::Setting>,
@@ -427,6 +431,16 @@ pub struct UiAgent {
     pub merged_into: Option<String>,
     /// It stopped and left commits its base does not have.
     pub finished: bool,
+    /// What the person approved of its branch, and where the branch is
+    /// against it (ADR 0089); `None` when nothing was approved, or from a
+    /// daemon that does not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approved: Option<crate::change::Approved>,
+    /// Whether its finished work waits to be read, said by the daemon (ADR
+    /// 0089); `None` while it has no finished work, or from a daemon that
+    /// does not say: an interface then goes by `finished` alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to_review: Option<ToReview>,
     /// Since when git does not say what its work is: the numbers are of before, and
     /// nothing acts on them (ADR 0083).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -755,6 +769,50 @@ pub struct Changes {
     pub merged: bool,
     /// The number of its pull request.
     pub pull_request: Option<u64>,
+}
+
+/// Whether a finished work waits to be read by the person (ADR 0089).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ToReview {
+    /// It waits: nothing was approved, or the branch moved since. `false`
+    /// when the person approved the very commit the branch is at.
+    pub waits: bool,
+    /// Why, when an approval decides it: `approved at 4f1c2ab`, or
+    /// `back in To review: 1 commit since you approved 4f1c2ab`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
+}
+
+impl ToReview {
+    /// What a finished work is, with what was approved of its branch.
+    #[must_use]
+    pub fn of(approved: Option<&crate::change::Approved>) -> Self {
+        let Some(approved) = approved else {
+            return Self {
+                waits: true,
+                why: None,
+            };
+        };
+        let why = approved.waits_because().map_or_else(
+            || approved.says(),
+            |why| format!("back in To review: {why}"),
+        );
+        Self {
+            waits: !approved.holds(),
+            why: Some(why),
+        }
+    }
+
+    /// A finished work whose approval cannot be read: it waits, and says why.
+    #[must_use]
+    pub fn in_doubt(why: &str) -> Self {
+        Self {
+            waits: true,
+            why: Some(format!(
+                "volee cannot read what you approved of this branch: {why}"
+            )),
+        }
+    }
 }
 
 /// How the work of a worker reaches the branch of its mission (ADR 0050).

@@ -1,0 +1,64 @@
+---
+source: crates/volee-tui/src/settings/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                                   ✓ 1 to review   3 at work · 2 missions
+ ◇ 2 without a role · L links them
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                                  ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗                                                  ┃
+│   ◆ lead-shop                ◉ │┃                                                  ║ missions 2  workers 3                                        ║                                                  ┃
+│                                │┃                                                  ║ shop                                                         ║                                                  ┃
+│ ▾ MISSIONS ─────────────────── │┃                                                  ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                                  ┃
+│   ▣ auth-refactor            ⠋ │┃                                                  ║ Opus 5.5                                                     ║                                                  ┃
+│   ▣ checkout                 ◉ │┃                                                  ╚══════════════════════════════════════════════════════════════╝                                                  ┃
+│                                │┃                                                                                  •                                                                                 ┃
+│ ▾ ON THEIR OWN ─────────────── │┃                                                                                  ┃                                                                                 ┃
+│   ⠋ nightly-deps             ⠋ │┃                                                                                  ┃                                                                                 ┃
+│   ○ try-ratatui              ○ │┃                                                                                  ┃                                                                                 ┃
+│                                ╔═ settings of volee ════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗                                ┃
+│                                ║                                                                   │                                                                ║                                ┃
+│                                ║  WHO DECIDES ──────────────────────────────────────────────────── │ language of the AI                                             ║                                ┃
+│                                ║    the lead answers for me      on                     config.lua │                                                                ║                                ┃
+│                                ║    automatic review             off                       default │ What your lead and your agents write to you, the explanations  ║-orders ━━━━ ▷1 ◉ permission ━┓ ┃
+│                                ║    explanation of a change      only on a key             default │ of a change, their diagrams and the summaries are in this      ║: pytest tests/orders -q      ┃ ┃
+│                                ║  ▸ language of the AI           français            chosen by you │ language. volee's own screens stay in English. What goes into  ║ −18 ↑3                       ┃ ┃
+│                                ║    reports                      wake                      default │ a repository follows its own rules, and names of the code are  ║ds the orders API behind the  ┃ ┃
+│                                ║                                                                   │ never translated.                                              ║                              ┃ ┃
+│                                ║  TELLING YOU ──────────────────────────────────────────────────── │                                                                ║/orders                       ┃ ┃
+│                                ║    sounds                       on                        default │ français   chosen by you                                       ║▰▰▰▱▱▱▱▱ 38%                  ┃ ┃
+│                                ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯          default │                                                                ║ 5.5                          ┃ ┃
+│                                ║      a question                 Glass                     default │ Changed here (↵, then type); config.lua wins only while        ║oom · M answer · ↵ open ━━━━━━┛ ┃
+│                                ║      a permission               Ping                  chosen here │ nothing is chosen here.                                        ║rt totals                2 min  ┃
+│                                ║      an opinion                 none                      default │                                                                ║tch the build            4 min  ┃
+│                                ║      work to review             none                      default │ It applies to what is written afterwards: an agent at work     ║rgo test --workspace     5 min  ┃
+│                                ║    system notification          when unseen               default │ keeps the language of its launch, and an explanation already   ║                                ┃
+│                                ║    remind me after              30 min                    default │ written stays, and says its language.                          ║s-api ── ✓ finished · 26 min ─╮ ┃
+│                                ║    quiet hours                  none                      default │                                                                ║−0 ↑1                         │ ┃
+│                                ║                                                                   │ Your own Claude Code instructions are read by every session    ║ments the orders endpoints    │ ┃
+│                                ║  HOW IT LOOKS ─────────────────────────────────────────────────── │ and can win over it.                                           ║/orders                       │ ┃
+│                                ║    theme                        auto                      default │                                                                ║▰▰▰▱▱▱▱▱ 38%                  │ ┃
+│                                ║    animations                   on                        default │                                                                ║u 4.5                         │ ┃
+│                                ║    birds at rest                after 5 min               default │                                                                ║──────────────────────────────╯ ┃
+│                                ║    plumage                      swallow                   default │                                                                ║                                ┃
+│                                ║                                                                   │                                                                ║                                ┃
+│                                ║                                                                   │                                                                ║                                ┃
+│                                ║                                                                   │                                                                ║                                ┃
+╰─ ? keys ───────────────────────║                                                                   │                                                                ║                                ┃
+╭─ api-orders ───────────────────║                                                                   │                                                                ║                                ┃
+│ ◉ permission · 12 min          ║                                                                   │                                                                ║-checkout ──────── ⠋ working ─╮ ┃
+│ Bash  pytest tests/orders -q   ║                                                                                                                                    ║ges CartPage.tsx              │ ┃
+│ Run the order tests            ║  ↑↓ line   ↵ type the language   r back to the guess   esc close                                                                   ║−4 ↑1                         │ ┃
+│ repo     shop-api              ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝ilds the checkout page        │ ┃
+│ branch   feat/orders           │┃                                                                                                                              │ feat/checkout                     │ ┃
+│ changes  +212 −18 ↑3           │┃                                                                                                                              │ ctx ▰▰▱▱▱▱▱▱ 22%                  │ ┃
+│ mission  checkout              │┃                                                                                                                              │ Opus 5.5                          │ ┃
+│ role     worker                │┃                                                                                                                              ╰───────────────────────────────────╯ ┃
+│ model    Opus 5.5              │┃                                                                                                                                                                    ┃
+│ ctx      38%                   │┃                                                                                                                                                                    ┃
+│ where    a terminal            │┃                                                                                                                                                                    ┃
+│ ◇ cart totals                  │┃                                                                                                                                                                    ┃
+│ ▷ cargo test --workspace       │┃                                                                                                                                                                    ┃
+│ ◎ watch the build              │┃                                                                                                                                                                    ┃
+│ ▫ gate.sh                      │┃                                                                                                                                                                    ┃
+╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ SETTINGS   esc close

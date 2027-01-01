@@ -9,7 +9,11 @@ by change, `u` puts the old and the new on one line, `T` gives the plain tree, `
 where a folded file is opened, `D` the person's own diff tool (a script of the run), after
 which the window is there again. At 100x30 the diff is alone, `t` shows the tree in its
 place and `u` says why it stays in one column. What the window counts is what `git diff`
-counts. Nothing is merged.
+counts. Then `d` inside the window ends the review: three choices, with what is not read
+and what is not committed said first; a refusal when the branch moved; nothing to report,
+which makes the work leave To review; its return when what was not committed changes or when
+a commit is added, `w` for what changed since; the confirmation of the merge, cancelled; the
+approval taken back. Nothing is merged.
 
     python3 journeys/review_window.py
 """
@@ -204,6 +208,116 @@ def run(j):
             small.screen())
     j.check("the branch did not move while it was read",
             git("rev-parse", "--short=7", branch).stdout.strip() == tip)
+
+    # ---- the review is ended where it is read: `d` inside the window
+    def main_tip():
+        return git("rev-parse", "main").stdout.strip()
+
+    def one_more(path, subject):
+        write(path, subject + "\n")
+        git("add", path, cwd=tree_dir)
+        done = git("commit", "-q", "-m", subject, cwd=tree_dir)
+        j.require("the journey commits: " + subject, done.returncode == 0, done.stderr)
+        return git("rev-parse", "--short=7", branch).stdout.strip()
+
+    def reopen():
+        ui.keys("Escape")
+        time.sleep(1.5)
+        ui.keys("d")
+        return ui.sees("Review", "d end the review", timeout=20)
+
+    j.tmux("resize-window", "-t", ui.window, "-x", "200", "-y", "60")
+    time.sleep(0.8)
+    before = main_tip()
+    ui.keys("d")
+    j.require("the window is open again at 200x60, and names the key that ends the review",
+              ui.sees("FILES", "d end the review", timeout=20), ui.screen())
+    ui.keys("d")
+    j.require("d opens three choices, and says what is not read and what is not committed",
+              ui.sees("End the review of " + agent.name, "1 Nothing to report",
+                      "2 Nothing to report, and merge", "3 Send my remarks",
+                      "not read, and that holds nothing",
+                      "1 file is edited and not committed: src/loose.py",
+                      "esc not yet"), ui.screen())
+    ui.show("the three choices at 200x60")
+    ui.keys("m")
+    j.check("a letter typed by habit ends nothing", ui.sees("End the review of"), ui.screen())
+    ui.keys("Escape")
+    j.check("esc leaves the choices, and the review is still there",
+            ui.lacks("End the review of") and ui.sees("FILES"), ui.screen())
+
+    # The branch moves while the window shows the commit before: the daemon refuses.
+    moved = one_more("notes/more.txt", "docs: one more note")
+    ui.keys("d", "1")
+    j.require("the daemon refuses a commit that is no longer the tip, in one line with its reason",
+              ui.sees("Not approved", "the branch moved since you read it"), ui.screen())
+    ui.show("a refusal of the daemon")
+    j.check("and nothing was approved", ui.lacks("approved at"), ui.screen())
+
+    # Read again: nothing to report, with a file that is not committed.
+    j.require("the window, opened again, reads the new tip", reopen(), ui.screen())
+    ui.keys("d", "1")
+    j.require("nothing to report: the commit read is approved, and the work leaves To review",
+              ui.sees("approved at " + moved, "the work left To review", "by you"), ui.screen())
+    ui.show("approved")
+    j.check("the top line no longer counts it to review", ui.lacks("1 to review"), ui.screen())
+    ui.keys("d")
+    j.check("approved, d offers the merge or to take the approval back",
+            ui.sees("1 Merge it", "2 Take the approval back"), ui.screen())
+    ui.keys("Escape")
+
+    # What was not committed changes: the work comes back, and says why.
+    write("src/loose.py", "not committed, and changed\n")
+    j.require("the work is back in To review", ui.sees("1 to review", timeout=30), ui.screen())
+    j.require("the window opens on it again", reopen(), ui.screen())
+    j.check("its first line says why it came back",
+            ui.sees("back:", "loose.py changed since you approved"), ui.screen())
+    ui.show("back after an approval")
+
+    # Nothing to report, and merge: the confirmation of m, and no other way to merge.
+    ui.keys("d", "2")
+    j.require("nothing to report, and merge: approved, then the confirmation of m",
+              ui.sees("merge " + branch + " into main?", "y merge", "esc cancel", timeout=20),
+              ui.screen())
+    ui.show("the confirmation of the merge")
+    ui.keys("Escape")
+    j.check("esc cancels, and main did not move", main_tip() == before, main_tip())
+    ui.keys("Escape")
+    time.sleep(1)
+
+    # One more commit after the approval: back, and w shows only what changed since.
+    after = one_more("notes/last.txt", "docs: a last note")
+    j.require("the work is back in To review after one more commit",
+              ui.sees("1 to review", timeout=30), ui.screen())
+    ui.keys("d")
+    j.require("the window opens on what changed since the approval",
+              ui.sees("back:", "1 commit since you approved " + moved,
+                      "shown: what changed since your approval", "w the whole change",
+                      timeout=20), ui.screen())
+    j.check("only the file of that commit is there",
+            ui.sees("last.txt", "1 file to read") and ui.lacks("TESTS · 1"), ui.screen())
+    j.check("and the file to start with, which is not in it, is not advised",
+            ui.lacks("start with"), ui.screen())
+    ui.keys("r")
+    j.check("r opens the things to ask on the AI review alone, and asks nothing",
+            ui.sees("Explanation", "▸ 3 The review alone", "nothing leaves before",
+                    timeout=20), ui.screen())
+    ui.keys("Escape")
+    j.check("esc goes back to the diff", ui.sees("d end the review", timeout=10), ui.screen())
+    ui.keys("w")
+    j.check("w shows the whole change again",
+            ui.sees("start with test_app.py", "TESTS · 1", timeout=20),
+            ui.screen())
+
+    # Approve the new tip, then take the approval back.
+    ui.keys("d", "1")
+    j.require("the new tip is approved", ui.sees("approved at " + after, "by you"), ui.screen())
+    ui.keys("d", "2")
+    j.require("the approval is taken back, and the work is in To review again",
+              ui.sees("The approval is taken back", timeout=20) and ui.sees("1 to review", timeout=30),
+              ui.screen())
+    j.check("nothing was merged by any of it", main_tip() == before, main_tip())
+    ui.keys("Escape")
 
 
 if __name__ == "__main__":

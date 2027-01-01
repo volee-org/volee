@@ -218,6 +218,9 @@ pub struct Busy {
     /// Whether the person lets a lead answer for them now (ADR 0031), for the
     /// briefs.
     pub lead_answers: bool,
+    /// The language the agents are told to write to the person in (ADR 0091):
+    /// their choice, or a guess read somewhere. None when nothing says.
+    pub language: Option<String>,
 }
 
 /// A live agent that holds a name.
@@ -238,6 +241,9 @@ impl Busy {
     pub fn of(snapshot: &volee_proto::ui::Snapshot) -> Self {
         Self {
             lead_answers: snapshot.lead_answers,
+            language: (snapshot.language.as_ref())
+                .and_then(|language| language.told())
+                .map(str::to_owned),
             agents: snapshot
                 .agents
                 .iter()

@@ -5,7 +5,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use volee_proto::records::{LaunchRecord, SaidSession};
+use volee_proto::ui::Snapshot;
+use volee_proto::work::Asker;
 use volee_store::{Store, StoreError};
+
+use crate::delegation::Caller;
 
 /// The open launches, the oldest first.
 pub(crate) fn open(store: &Store) -> Result<Vec<LaunchRecord>, StoreError> {
@@ -157,7 +161,77 @@ pub(crate) fn not_said(record: &mut LaunchRecord) {
     record.actions = Vec::new();
     (record.version, record.wrote_at) = (None, None);
     (record.launched_by, record.starts_at) = (None, None);
+    (record.asked_by, record.written_by) = (None, None);
     (record.plumage, record.first_turn, record.launched_for) = (None, None, None);
+}
+
+/// Who launched a launch, and who wrote its task, as the daemon knows them
+/// itself. Nothing of it comes from a client.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Who {
+    /// Who called: the person, or an agent. It proves who launched, and never
+    /// who wrote the task.
+    pub(crate) launched: Option<Asker>,
+    /// The agent whose words the task holds, when the daemon keeps them.
+    pub(crate) wrote: Option<Asker>,
+}
+
+impl Who {
+    /// Read for `record` from who calls: the person, or the agent that calls;
+    /// for one volee cannot tell, nothing, which reads as not known. A launch
+    /// for an action that existed keeps nothing: its words are those of the
+    /// action, which says itself who asked. Neither does one with no task.
+    pub(crate) fn of(
+        record: &LaunchRecord,
+        snapshot: &Snapshot,
+        caller: &Caller,
+        launches: &[LaunchRecord],
+    ) -> Self {
+        let Some(task) = record.task.as_deref().filter(|_| record.action.is_none()) else {
+            return Self::default();
+        };
+        Self {
+            launched: match caller {
+                Caller::Unknown(_) => None,
+                known => Some(crate::missions::asker(snapshot, known)),
+            },
+            wrote: writer_of(launches, task),
+        }
+    }
+
+    /// Written on `record`.
+    pub(crate) fn note(self, record: &mut LaunchRecord) {
+        (record.asked_by, record.written_by) = (self.launched, self.wrote);
+    }
+}
+
+/// Whether the launch `id` has a row, open or not, read or not.
+pub(crate) fn was_written(store: &Store, id: &str) -> Result<bool, StoreError> {
+    Ok(opened(store)?.contains_key(id) || store.closed_launch(id)?.is_some())
+}
+
+/// The fewest characters of a text of an agent that say a task holds it: a
+/// shorter one ("Fix it") is in too many tasks to say anything.
+const SAYS: usize = 24;
+
+/// The agent whose words `task` holds, as the daemon keeps them on the actions
+/// of the open missions: what an agent asked or proposed, and what one said
+/// came of an action. Spaces and line ends do not count.
+pub(crate) fn writer_of(launches: &[LaunchRecord], task: &str) -> Option<Asker> {
+    let flat = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let task = flat(task);
+    let held = |text: &str| {
+        let text = flat(text);
+        text.chars().count() >= SAYS && task.contains(&text)
+    };
+    launches.iter().flat_map(|l| &l.actions).find_map(|action| {
+        let asked = action.words.as_deref().unwrap_or(&action.goal);
+        if !action.by.is_person() && held(asked) {
+            return Some(action.by.clone());
+        }
+        let teller = action.done_by.as_ref().filter(|by| !by.is_person())?;
+        (action.result.as_deref().is_some_and(held)).then(|| teller.clone())
+    })
 }
 
 /// What a client says of the session of a launch, as it is kept. The word of the
@@ -213,12 +287,28 @@ fn hear(known: &mut LaunchRecord, said: LaunchRecord) {
 /// the daemon decides is never a client's to say: a place, a branch, who has the
 /// work now. `false`, and nothing written, when it was closed while the client
 /// started its session, or by `from`, the process that says it, before.
+#[cfg(test)]
 pub(crate) fn told(
     store: &Store,
-    mut record: LaunchRecord,
+    record: LaunchRecord,
     from: Option<u32>,
     now: i64,
 ) -> Result<bool, StoreError> {
+    told_by(store, record, from, Who::default(), now)
+}
+
+/// [`told`], with who launched it as the daemon saw it ([`Who`]): kept on a
+/// launch written for the first time, and never changed after. A launch that
+/// has a row already, in any state (closed, taken back before it was written,
+/// or one that cannot be read), is not the first time: it keeps nothing.
+pub(crate) fn told_by(
+    store: &Store,
+    mut record: LaunchRecord,
+    from: Option<u32>,
+    who: Who,
+    now: i64,
+) -> Result<bool, StoreError> {
+    let is_new = !was_written(store, &record.id)?;
     if is_closed(store, &record.id, from)? {
         return Ok(false);
     }
@@ -234,6 +324,9 @@ pub(crate) fn told(
         (record.seat, record.done_at) = (None, None);
         (record.taken_by, record.left_by) = (None, None);
         not_said(&mut record);
+        if is_new {
+            who.note(&mut record);
+        }
     }
     store.put_launch(&record.id, &body(&record)?, now)?;
     Ok(true)
@@ -431,6 +524,124 @@ mod tests {
             (kept.session_id.as_deref(), kept.done_at),
             (Some("s"), Some(5))
         );
+    }
+
+    /// A task that holds what an agent asked, proposed or said came of an action is
+    /// not the person's words, however it is laid out. Their own words are.
+    #[test]
+    fn a_task_that_holds_the_words_of_an_agent_is_known() {
+        use volee_proto::work::Action;
+        let agent = Asker::agent("s-lead", "lead");
+        let mission = LaunchRecord {
+            actions: vec![
+                Action {
+                    goal: "Round the totals of a cart once".to_owned(),
+                    by: agent.clone(),
+                    ..Action::default()
+                },
+                Action {
+                    goal: "Keep the reason of a refund with it".to_owned(),
+                    by: Asker::person(),
+                    result: Some("The reason is kept in a new column".to_owned()),
+                    done_by: Some(agent),
+                    ..Action::default()
+                },
+                Action {
+                    goal: "Fix it".to_owned(),
+                    by: Asker::agent("s-lead", "lead"),
+                    ..Action::default()
+                },
+            ],
+            ..launch("m")
+        };
+        let wrote = |task: &str| writer_of(std::slice::from_ref(&mission), task);
+        let lead = Some(Asker::agent("s-lead", "lead"));
+        assert_eq!(wrote("Round the totals\n  of a cart once, please"), lead);
+        assert_eq!(
+            wrote("Go on.\nBefore: The reason is kept in a new column"),
+            lead
+        );
+        // What the person asked, and a text too short to say anything.
+        assert_eq!(wrote("Keep the reason of a refund with it"), None);
+        assert_eq!(wrote("Fix it in the cart, then show me"), None);
+    }
+
+    /// Who calls is who launched: the person, the agent that calls, and nobody
+    /// when volee cannot tell. Nothing for a launch with no task, or for an
+    /// action that existed.
+    #[test]
+    fn who_launched_is_read_from_who_calls() {
+        use crate::delegation::Doubt;
+        use volee_proto::ui::UiAgent;
+        let snapshot = Snapshot {
+            agents: vec![UiAgent {
+                session_id: "s-lead".to_owned(),
+                name: Some("lead".to_owned()),
+                ..UiAgent::default()
+            }],
+            ..Snapshot::default()
+        };
+        let with_task = LaunchRecord {
+            task: Some("Show the cart".to_owned()),
+            ..launch("w")
+        };
+        let of = |record: &LaunchRecord, caller: Caller| {
+            Who::of(record, &snapshot, &caller, &[]).launched
+        };
+        assert_eq!(of(&with_task, Caller::Person), Some(Asker::person()));
+        let agent = of(&with_task, Caller::Agent("s-lead".to_owned())).unwrap();
+        assert_eq!(agent.session.as_deref(), Some("s-lead"));
+        for doubt in [
+            Doubt::Unread,
+            Doubt::Unlisted,
+            Doubt::NoTerminal,
+            Doubt::Inherited,
+        ] {
+            assert_eq!(of(&with_task, Caller::Unknown(doubt)), None);
+        }
+        assert_eq!(of(&launch("w"), Caller::Person), None);
+        let for_an_action = LaunchRecord {
+            action: Some(2),
+            ..with_task
+        };
+        assert_eq!(of(&for_an_action, Caller::Person), None);
+    }
+
+    /// Who launched is kept on a launch written for the first time only: one that
+    /// has a row already, closed or not readable, takes nothing from a later caller.
+    #[test]
+    fn who_launched_is_kept_the_first_time_only() {
+        use volee_proto::work::Asker;
+        let who = |launched: Asker| Who {
+            launched: Some(launched),
+            wrote: None,
+        };
+        let kept = |store: &Store, id: &str| {
+            let all = open(store).unwrap();
+            all.into_iter().find(|r| r.id == id).unwrap().asked_by
+        };
+        let (_dir, store) = store();
+        let agent = Asker::agent("s-lead", "lead");
+        // An agent launched it; the person's client speaks of it later.
+        assert!(told_by(&store, launch("w"), None, who(agent.clone()), 1).unwrap());
+        assert!(told_by(&store, launch("w"), None, who(Asker::person()), 2).unwrap());
+        assert_eq!(kept(&store, "w"), Some(agent));
+        // A caller volee cannot tell leaves nothing, and nobody adds it after.
+        assert!(told_by(&store, launch("u"), None, Who::default(), 3).unwrap());
+        assert!(told_by(&store, launch("u"), None, who(Asker::person()), 4).unwrap());
+        assert_eq!(kept(&store, "u"), None);
+        // A row that cannot be read, and one that was closed: written again,
+        // they are not new.
+        store.put_launch("broken", "not a launch", 5).unwrap();
+        assert!(told_by(&store, launch("broken"), None, who(Asker::person()), 6).unwrap());
+        assert_eq!(kept(&store, "broken"), None);
+        store
+            .put_launch("gone", &body(&launch("gone")).unwrap(), 7)
+            .unwrap();
+        store.close_launch("gone", 8).unwrap();
+        if told_by(&store, launch("gone"), None, who(Asker::person()), 9).unwrap() {
+            assert_eq!(kept(&store, "gone"), None);
+        }
     }
 
     /// What an agent says is kept apart, and the word of the person replaces it.

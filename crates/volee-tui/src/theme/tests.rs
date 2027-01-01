@@ -148,7 +148,19 @@ fn no_cell_has_a_color_of_its_own() {
                     // tone is between the ground and a color, and behind a
                     // window it fades toward the ground.
                     let worn = Hue::ALL.map(hue);
-                    let mut all = colors(&palette).into_iter().chain(worn);
+                    // What a work added is the green of the theme, and what it
+                    // removed its red on the way to the secondary text; both
+                    // moved toward white or black until they read on their
+                    // ground (ADR 0088, points 8 and 11).
+                    let end = match palette.appearance {
+                        Appearance::Light => Color::Rgb(0, 0, 0),
+                        Appearance::Dark => Color::Rgb(255, 255, 255),
+                    };
+                    let quiet = super::mix(palette.red, palette.dim, 0.45);
+                    let moved = [palette.green, quiet].into_iter().flat_map(|color| {
+                        (0..=16u8).map(move |step| super::mix(color, end, f32::from(step) / 16.0))
+                    });
+                    let mut all = colors(&palette).into_iter().chain(worn).chain(moved);
                     let known = all.any(|c| toward(c, palette.base, color));
                     assert!(
                         known,

@@ -154,7 +154,9 @@ when there is no room, and to see what is running in the tree, but not what has 
     mission is not finished while one of its agents works: it has the sign of work then, never a
     green frame, and says what is to read with its count (`1 finished`, `finished · 1 at work`),
     since a mission once said `finished`, in green, while an agent of it still worked. Red
-    stays for who waits and for what failed: a colour that a theme draws too close to its red is
+    stays for who waits and for what failed (one exception since, a quieter red for the
+    count of lines a work removed:
+    [ADR 0088](0088-code-is-coloured-after-the-first-paint.md), point 11): a colour that a theme draws too close to its red is
     not used on a card, name included. One that a theme draws close to its green or its yellow
     is not used on the frame, which is grey then; the name and the link keep it. The full tones
     are compared, not the faint ones, which are all far from them: a green or a yellow frame

@@ -81,9 +81,7 @@ pub(crate) enum Go {
     Terminal,
     /// An option of the question on screen.
     Option(usize),
-    Merge,
     Read,
-    Fix,
     Open,
     /// Finished work stays in the list, for later.
     Later,
@@ -158,7 +156,7 @@ pub(crate) struct Item {
     /// When volee holds it no more: only its terminal asks then.
     pub(crate) ends: Option<i64>,
     /// Lines added, lines removed, and the rest in words.
-    pub(crate) delta: Option<(String, String, String)>,
+    pub(crate) delta: Option<(crate::draw::Counts, String)>,
     /// Why finished work is in the list, in a few words; empty for the rest.
     pub(crate) there: String,
     /// What to look at, for an opinion.
@@ -827,8 +825,7 @@ impl App {
         if let Some(changes) = changes {
             let n = |n: u32, one: &str| format!("{n} {one}{}", if n == 1 { "" } else { "s" });
             item.delta = Some((
-                format!("+{}", changes.insertions),
-                format!("−{}", changes.deletions),
+                crate::draw::Counts::of(&changes),
                 format!(
                     "{} · {}",
                     n(changes.files, "file"),
@@ -836,32 +833,10 @@ impl App {
                 ),
             ));
         }
-        item.choices = vec![
-            choice(
-                "Merge it",
-                format!("Its work opens first: there, m asks, then merges into {base}."),
-                Go::Merge,
-            ),
-            choice(
-                "Read the change",
-                "It opens here. Nothing changes.",
-                Go::Read,
-            ),
-            choice(
-                "Ask for a correction",
-                "You write what is wrong, on the next screen.",
-                Go::Fix,
-            ),
-            later(),
-            choice(
-                "Seen: put it away",
-                format!(
-                    "It leaves this list and the counts. Its worktree stays in Worktrees \
-                     until its work is in {base}."
-                ),
-                Go::Seen,
-            ),
-        ];
+        // No list of choices: the three parts say what it is, and one line of
+        // keys what can be done (ADR 0090).
+        item.ask = String::new();
+        item.choices = Vec::new();
     }
 }
 

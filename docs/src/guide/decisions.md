@@ -99,24 +99,48 @@ top line says who waits for you, in red, and how much is to review, quietly; the
 names `M Messages` and `R To review` with their counts, and the frame of each window names
 the key of the other. Messages says on its first line how much To review has. `n` and `N`
 go to what waits and never to finished work: in To review, `↑` and `↓` go from one work to
-the next, a digit chooses what to do with it, and `↵` with nothing chosen opens
+the next, one line of keys says what you can do with it, and `↵` opens
 [its change](#reading-the-change). `o` on a finished agent, in the tree or the list, opens
 its work over To review: `esc` comes back to its line there.
 
-Its heading is **Finished · nobody waits for an answer**. Each line says, under the name of
-the agent, the size of its change and the proof of its check (`+32 −5 · 2 files · tested on
-this result`); where the list is narrow the files leave first, then the long words (`+32 −5
-· tested`), and the proof is said only when volee knows it. Work that only said what came of
-an action says that instead. The request beside it says how many commits are not in its
-base, and what you can do: merge it, read the change, ask for a correction, keep it for
-later, or say that you saw it. `m` on a line opens the work first; the next `m` asks, then
-merges.
+Its heading is **Finished · nobody waits for an answer**. Each line is titled by what the
+work is about, with the name of its agent, the size of its change and the proof of its check
+under it, with its sign (`cart-totals · +32 −5 · ✓ tested on this result`; `≠` when the
+branch moved since the check, `✗` when it failed, `○` otherwise); where the list is narrow
+the files leave first, then the long words (`+32 −5 · ✓ tested`), and the proof is said only
+when volee knows it. A work you approved says so on a line of its own, and one that came back
+after an approval says why (`↺ back: 1 commit since you approved`). Work that
+only said what came of an action says that instead.
 
-**Seen** puts it away: it leaves this list and every count (the top line, the tree, the list,
+Beside the list, the work under the cursor is in three parts, and each says whose word it is:
+
+- **Asked**: the first sentence of the request, in the words and the language it was written
+  in. `you · your words` only for what volee can prove you typed in the session, `asked by
+  you` for an action you asked in volee, `launched by you` for a task you launched an agent
+  with (and `<agent> wrote it, you launched it` when an agent wrote it), the name of the
+  agent that wrote it otherwise, and `volee cannot tell who wrote it` when nothing proves
+  any of these. Both windows say it in the same words. `v` shows the whole request, and `y`
+  copies it there.
+- **Done**: what the agent said in its last report. It is its word, not a proof, and the
+  line says so.
+- **To know**: what volee checked itself. Whether the check ran on this very result, the
+  size of the change, how much of it you have read, the file to start with, and your
+  approval when there is one. On a narrow screen a fact that is too long goes on under
+  itself: nothing of it is cut.
+
+Under them one line of keys: `↵` reads the change, `m` merges (the first `m` opens the work,
+the next one asks, then merges), `f` asks for a fix, `z` keeps it for later, `x` says you
+saw it, `i` writes to the agent, `o` opens its conversation, `v` shows the request and `a`
+the explanation. Where the line is too narrow for these words, shorter ones stand for the
+same letters (`↵ read`, `f fix`, `o talk`, `v request`, `a explain`). There is one place to
+read a change: `↵`, `d` and `a` open the same
+[review window](#reading-the-change), and a review is ended there.
+
+**Seen** (`x`) puts it away: it leaves this list and every count (the top line, the tree, the list,
 the birds), and nothing is sent to anybody. Its worktree stays in
 [Worktrees](interface.md#the-windows) as long as nothing proves that its work is in its base,
 and work that changes afterwards (one more commit) is new again. volee keeps the mark with
-how you arranged the views, on this machine. **Keep it for later** leaves it where it is,
+how you arranged the views, on this machine. **Later** (`z`) leaves it where it is,
 and goes to the next work.
 The count of the top line is therefore what you did not see yet.
 
@@ -146,7 +170,7 @@ the files git ignores without a word: build output, and also local settings or a
 | Summary | The agent's closing words, and one line of the change |
 | Risk | The level and its reasons |
 | Proof | Whether this very result is what the project's check passed on: see below |
-| AI review | The findings of `/code-review`, an opinion |
+| AI review | The findings of a session that only reads, an opinion |
 | Left open | What the agent says it did not do, and what volee noticed: unfinished plan steps, a failed last test run, code changed with no test run, uncommitted changes |
 | Files | Each file, lines added and removed, and whether tests were touched |
 | Commits | The commits of the branch |
@@ -171,8 +195,127 @@ it cannot be read, the screen shows what git and the hooks know.
 `d` on finished work opens the **review**: the files of the change on the left, the
 diff of one file beside them, drawn by volee. It opens at once and says what it waits
 for; the daemon reads the commits of the branch against its base, and nothing else.
-Files that are edited and not committed are not in the change, and the first line
-says how many there are.
+Files that are edited and not committed are not in the change, and the line above
+the files says how many there are.
+
+Its first lines say what the work is, in three parts that are never mixed, each with
+whose word it is:
+
+```text
+║ ASKED    “Let a customer be refunded from the order page, with the reason kept.”   you, 2 h ago · your words      v the whole request ║
+║ DONE     refunds-api says: Endpoint, policy and gateway written, migration 0042 added. Left open: gift cards.                       ║
+║ TO KNOW  volee checked: ✓ tested on this result: bun test, 212 passed, at 4f1c2ab   ·   12 files · +363 −74 · 5 commits             ║
+```
+
+- **ASKED** is the request as it was written, its first sentence, with who wrote it and
+  when. "volee cannot tell who wrote it" stands there when no fact says who did: a
+  prompt of a session says its text, not who typed it. `v` opens the whole request;
+  `y` copies it.
+- **DONE** is what the agent said when it ended: its word, not a proof.
+- **TO KNOW** is what volee checked itself: whether the check passed on this very
+  result, the size of the change, the parts it touches and the file to start with.
+
+On a narrow screen the three are one line (the check, the files, the start of what the
+agent says), and `v` opens them whole with the request. Under the request, `v` also has
+the whole report of the agent, what it left open, its commits and your remarks.
+
+### The explanation, on a
+
+`a` in the window shows the explanation of the change in place of the diff. It is an
+opinion of the AI, said to be one, and it is never asked without you: the first screen
+says that nothing was asked and nothing spent, then the three things to ask, each with
+what it costs (the seconds to wait first, then the tokens, which are your quota):
+
+```text
+║ No explanation of this change yet. Nothing was asked, nothing was spent.                ║
+║                                                                                         ║
+║ ASK THE REVIEW SESSION   the price is said before, nothing leaves before ↵              ║
+║                                                                                         ║
+║ ▸ 1 The explanation and the review, in one pass                                         ║
+║     about 35 s · about 180,000 tokens read, 7,000 written                               ║
+║   2 The explanation alone                                                               ║
+║   3 The review alone                                                                    ║
+```
+
+`↵` asks what is chosen. While the session writes, the first line says for how long;
+`esc` goes back to the diff and the writing goes on (the review says when it is there),
+`ctrl+x` stops it. What it wrote is kept for that commit: opening it again costs nothing,
+and one more commit makes it say of which commit it is.
+
+Once written, it has three parts:
+
+- **the text**: what changes, why, what to look at first and what is not in it. `j` `k`
+  choose a place, `↵` opens that line in the diff;
+- **the parts touched**, drawn by volee from git and the manifests, with no model: a
+  heavy frame for a part the change touches.
+  Each link is one row, drawn as a step of the flow is: two boxes and the arrow between
+  them with its word. A link this change adds comes first, dotted, with the file that
+  declares it; the parts no link names come last, alone, then one box for the files of
+  the change that are in no part, so that nothing of the change is left out. Each box has the counts of its
+  part, and its first three files when the drawings still fit in the window. Six links
+  are drawn, and the rest is counted;
+- **the flow**, one path drawn by the AI. volee opens each file at that commit and looks
+  for the name on that line: a link is `✓` found or `✗` not found, drawn dotted, and the
+  count is said ("7 of 8 links found"). A drawing whose links all exist can still forget
+  the one that matters: it stays an opinion, and holds nothing.
+
+On a wide screen the text and the drawings are side by side; on a narrow one `h` `l` go
+from one to the next. `y` copies the drawings as Mermaid text; `a` asks again, after the
+same three choices and their cost. A small change (one part, no link changed) has no
+drawing of the parts, and the session draws a flow only when one helps.
+
+Everything volee says inside the explanation is in your language when volee has its
+sentences (English and French today); the frame of the window and the bottom line stay
+English. Names of the code, paths and commits stay as they are.
+
+### Ending the review
+
+A review is ended where it is read. `d` in the window opens three choices:
+
+```text
+╔═ End the review of refunds-api ═════════════════════════════════════════════════════════╗
+║ You read 3 of 12 files. 9 are not read, and that holds nothing:                         ║
+║ ledger.ts, stripe_client.ts, routes.ts, legacy_refund.ts, openapi.yaml, …               ║
+║ 2 remarks are drafts.                                                                   ║
+║                                                                                         ║
+║   1 Nothing to report                                                                   ║
+║     The work leaves To review. volee keeps that you approved 4f1c2ab, and brings the    ║
+║     work back if the branch moves. Your 2 drafts are kept, not sent.                    ║
+║                                                                                         ║
+║   2 Nothing to report, and merge                                                        ║
+║     The same, then the merge of mission/refunds into main is asked once more, as m asks ║
+║     today.                                                                              ║
+║                                                                                         ║
+║ ▸ 3 Send my 2 remarks                                                                   ║
+║     As one fix request, which you read word for word first. The work stays in To review ║
+║     until refunds-api answers.                                                          ║
+╚═ ↵ does what is chosen   1-3 choose   esc not yet ══════════════════════════════════════╝
+```
+
+- **Nothing to report** approves the commit you read, and only that one: it is what
+  `volee review <agent> --approve` does. The daemon refuses while the agent is still at
+  work, or when the branch moved since the window read it, and the window says why in
+  one line.
+- **Nothing to report, and merge** approves, then closes the window on the confirmation
+  of `m`: there is one way to merge, and `y` is still yours to press.
+- **Send my remarks** is `s`: the fix request is shown word for word first.
+
+Files that are not read are named, and hold nothing. Neither does a file edited and not
+committed, which the window names before you choose: you approve the work as it is,
+volee keeps which files they were and a name of their content, and the work comes back
+when one of them changes, when another appears or when the branch moves. Where volee
+cannot keep that (more than 50 such files, more than 8 MiB, or git does not answer), it
+says beforehand that the work will stay in To review. Nothing opens by itself: when every
+file is read, one line at the top says that `d` ends the review.
+
+Once approved, the first line says `✓ approved at 4f1c2ab by you, 12 min ago`, and `d`
+offers to merge or to take the approval back. When the branch moves afterwards, the work
+is back in To review and the line says why (`↺ back: 3 commits since you approved
+4f1c2ab, app.py changed since you approved`). The window then opens on what changed since
+your approval when the approved commit is still in the branch; `w` shows the whole change,
+and `w` again what changed since.
+
+The picture below is of an earlier version, without these lines.
 
 ```text
 ╔═ Review ══ refunds · shop · feat/refunds → main · 1 commit · +2673 −62 ══════════════════════════════════ esc close ═╗
@@ -264,6 +407,28 @@ column.
 
 Added and removed lines have their sign, `+` and `−`, as well as their color, and the
 words that changed are bold: the diff reads the same on a screen with no color.
+
+Code is in colors, in one column and side by side: keywords, strings, numbers,
+functions, types and comments each take a color of your [theme](../reference/themes.md),
+made lighter or darker where it would not read well on the green or the red of a line.
+The diff is shown at once, plain, and its colors come a moment later: a large file never
+makes the window wait. volee knows some 220 languages, those of `bat` and `delta`. When
+it does not color a file, one word after the counts of the file says why:
+
+| The word | Why |
+| --- | --- |
+| `plain: unknown language` | volee has no grammar for this file |
+| `plain: large file` | the change reaches past line 5,000 |
+| `plain: long line` | a line of more than 1,000 bytes |
+| `plain: slow to color` | coloring it took more than two seconds |
+| `plain: file not at hand` | the file is no longer in the worktree, or is not the one the diff was made from |
+| `plain: not understood` | the grammar failed on a line |
+
+To know where a comment or a string of several lines starts, volee reads the file in the
+worktree of the agent, up to the last line shown; it keeps nothing of it. With a theme
+that follows the colors of your terminal, added and removed lines keep their green and
+their red, and only the lines around them are colored. The decision is
+[ADR 0088](../adr/0088-code-is-coloured-after-the-first-paint.md).
 
 On an agent still at work, `d` opens your diff tool as before: what it did is not
 committed yet, so there is no change to read.
