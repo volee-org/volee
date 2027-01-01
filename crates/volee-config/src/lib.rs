@@ -260,8 +260,9 @@ pub struct EditorEntry {
     pub open_dir: Option<String>,
 }
 
-/// The AI pre-review of finished work: Claude Code's native `/code-review`,
-/// run in the agent's worktree. Its findings are an opinion, never a gate.
+/// The AI pre-review of finished work: a session of Claude Code that can
+/// only read, run in the agent's worktree with volee's own request. Its
+/// findings are an opinion, never a gate.
 /// The model and the number of reviewers come from the Lua rules
 /// (`review.model`, `review.reviewers`), which know the risk of the change.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
