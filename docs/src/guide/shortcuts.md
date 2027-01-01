@@ -211,7 +211,8 @@ checked itself, **to know** before you read. One line of keys says what you can 
 ones that do not fit leave from the right.
 
 A letter means one thing here and in [the review window](#the-review-window-on-d), which
-each opens from the other.
+each opens from the other. One exception: `u` undoes here, and there it turns the diff
+between one column and two.
 
 | Key | What it does |
 | --- | --- |
@@ -255,7 +256,7 @@ The change of a finished work, file by file. `?` there shows these keys.
 | `s` | Send every remark as one fix request: it shows it and asks first |
 | `↵` | Show a folded file; load the rest of a long diff |
 | `D` | Your own diff tool, when one is installed. The review is there again when you quit it |
-| `v` | The whole request, as it was written, then the whole report of the agent, what volee checked, what is left open, the commits and your remarks: `j` `k` scroll, `y` copies the request, any other key closes |
+| `v` | The whole request, as it was written, then the whole report of the agent, what volee checked, what is left open, the commits and your remarks: `j` `k`, page up and down scroll, `g` goes back to the top, `y` copies the request, any other key closes |
 | `d` | End the review: nothing to report, nothing to report and merge, or send your remarks. Once approved: merge it, or take the approval back |
 | `w` | On a work that came back after your approval: only what changed since, or the whole change again |
 | `a` | The explanation of the AI, in place of the diff. It asks nothing by itself: the three things to ask come first, each with its cost |
@@ -283,7 +284,7 @@ goes back to the diff and the writing goes on, `ctrl+x` stops it. Once written:
 | --- | --- |
 | `j` `k`, `↑` `↓` | A place to look at first; on the flow, one of its steps |
 | `↵` | Open that line in the diff |
-| `h` `l`, `←` `→` | The text, the parts touched, the flow |
+| `h` `l`, `←` `→`, `tab` `⇧tab` | The text, the parts touched, the flow |
 | page up, page down | One screen |
 | `y` | Copy the drawings as Mermaid text |
 | `a` | Ask again: the three choices and their cost, first |

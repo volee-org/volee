@@ -583,11 +583,11 @@ pub(crate) fn help_lines() -> Vec<(String, Style)> {
         ),
         ("FINISHED WORK", head),
         (
-            "  R ↑↓ o r     To review: next work; o reads it; r: a review",
+            "  R ↑↓ a v r   To review: a explains; v the request; r: a review",
             text,
         ),
         (
-            "  d ↵          review window (inside: ? keys, D your diff tool)",
+            "  d ↵ x z      review window (inside: ? D diff); x seen; z later",
             text,
         ),
         (
