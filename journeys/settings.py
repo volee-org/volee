@@ -16,6 +16,7 @@ No agent: two interfaces side by side, a small one, the commands and the files.
 import json
 import os
 import subprocess
+import time
 
 import common as C
 import journey as J
@@ -269,6 +270,34 @@ def run(j):
     j.check("a line changes there", demo.sees("✓ reports: wait"), demo.screen())
     j.check("q quits it", C.quits(demo), demo.screen())
     j.check("and nothing is written", files(j) == kept, files(j))
+
+    # ---- 8. the language asked once: passed, it is never asked again -------------------------------
+    # The harness answers that question for every journey: here nobody did.
+    asked = os.path.join(j.config_dir, "settings.json")
+    kept = json.loads(J.read_text(asked) or "{}")
+    kept.pop("ai", None)
+    with open(asked, "w") as out:
+        json.dump(kept, out)
+    # It waits for a tree that has an agent: one idle session, no model asked.
+    j.agent("seen", hooks=False, sources="project")
+    once = j.interface()
+    j.require("an install that existed is asked the language of the AI once, over the tree",
+              once.sees("The language of the AI · asked once", "esc keep the guess", timeout=40),
+              once.screen())
+    j.check("the bar names the mode and does not say that esc closes",
+            once.sees("ASKED ONCE") and "esc close" not in once.screen(), once.screen())
+    once.keys("Escape")
+    j.check("esc keeps the guess and says so", once.sees("the guess is kept, as a guess"),
+            once.screen())
+    j.check("the daemon recorded that it was passed",
+            j.wait(lambda: "skipped" in (J.read_text(asked) or ""), 10), J.read_text(asked))
+    j.check("q quits", C.quits(once), once.screen())
+    again = j.interface()
+    j.require("a new interface is up", C.joined(again), again.screen())
+    time.sleep(4)
+    j.check("a new interface does not ask again", "asked once" not in again.screen(),
+            again.screen())
+    j.check("q quits", C.quits(again), again.screen())
 
 
 if __name__ == "__main__":
