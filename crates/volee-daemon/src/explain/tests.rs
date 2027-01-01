@@ -619,3 +619,18 @@ fn the_findings_the_session_writes_today_are_read() {
     let german = fixture("medium-both-german");
     assert_ne!(parse_findings(read::cut(&german).0, cwd), []);
 }
+
+/// What `/code-review medium` answered in 0.33.0 on the large change: a JSON
+/// list and no line of the form `path:line`. A finding is never lost.
+#[test]
+fn the_json_list_of_the_old_second_pass() {
+    let findings = parse_findings(
+        &fixture("large-review-medium-json"),
+        Path::new("/work/shop"),
+    );
+    assert_eq!(findings.len(), 10, "none was read before");
+    assert_eq!(findings[0].file, "packages/api/src/returns/service.ts");
+    assert_eq!(findings[0].line, Some(39));
+    assert_eq!(findings[0].severity, "important");
+    assert!(findings[0].failure_scenario.is_some());
+}

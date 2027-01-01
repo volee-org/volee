@@ -260,6 +260,10 @@ pub(crate) fn parse_findings_at(
     cwd: &Path,
     defined: &mut dyn FnMut(&str, &str) -> Option<u32>,
 ) -> Vec<NewFinding> {
+    let listed = listed_findings(text, cwd);
+    if !listed.is_empty() {
+        return listed;
+    }
     let lines: Vec<&str> = text.lines().collect();
     let starts: Vec<(usize, Place, &str)> = lines
         .iter()
@@ -301,6 +305,44 @@ pub(crate) fn parse_findings_at(
         });
     }
     findings
+}
+
+/// The findings of a review that answered with a JSON list of objects
+/// (`file`, `line`, `summary`, `failure_scenario`, `severity`), alone or in a
+/// fence: a form a review may take instead of one line per finding.
+fn listed_findings(text: &str, cwd: &Path) -> Vec<NewFinding> {
+    let inside = text
+        .split_once("```json")
+        .and_then(|(_, rest)| rest.split_once("```"))
+        .map_or(text, |(inside, _)| inside);
+    let Ok(list) = serde_json::from_str::<Vec<serde_json::Value>>(inside.trim()) else {
+        return Vec::new();
+    };
+    let canonical = std::fs::canonicalize(cwd).ok();
+    let said = |item: &serde_json::Value, key: &str| {
+        let text = item.get(key)?.as_str()?.trim();
+        (!text.is_empty()).then(|| text.to_owned())
+    };
+    list.iter()
+        .filter_map(|item| {
+            let severity = said(item, "severity").unwrap_or_default().to_lowercase();
+            Some(NewFinding {
+                file: relative(&said(item, "file")?, cwd, canonical.as_deref()),
+                line: item
+                    .get("line")
+                    .and_then(serde_json::Value::as_u64)
+                    .and_then(|line| u32::try_from(line).ok()),
+                severity: if severity.contains("nit") {
+                    "nit"
+                } else {
+                    "important"
+                }
+                .to_owned(),
+                summary: said(item, "summary")?,
+                failure_scenario: said(item, "failure_scenario"),
+            })
+        })
+        .collect()
 }
 
 /// Where a finding says it is.
