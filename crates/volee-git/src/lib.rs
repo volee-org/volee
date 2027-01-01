@@ -85,6 +85,8 @@ mod mission;
 mod parse;
 pub mod parts;
 mod place;
+#[cfg(test)]
+mod reads;
 mod refs;
 mod remote;
 mod replay;
@@ -94,6 +96,7 @@ mod tree;
 
 pub use ask::ask;
 pub use cli::GitCli;
+pub use command::OWN_DRIVER;
 pub use error::{GitError, MergeRefusal, RemovalRefusal};
 pub use forge::{
     BranchHead, Forge, ForgeStatus, GhCli, LISTED, MERGED_READ, MergeMethod, MergedPullRequest,
