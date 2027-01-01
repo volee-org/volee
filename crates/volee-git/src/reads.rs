@@ -12,8 +12,10 @@ use volee_core::reading::Tables;
 use crate::change::{FileQuery, TreeQuery};
 use crate::{Carried, Git, GitCli, Replay};
 
-/// A repository whose own config names a program to compare two files, and
-/// another to show one. Each leaves a file in `marks` when it runs.
+/// A repository whose own config names a program to compare two files, another
+/// to show one, and another to read what a commit is signed with. Each leaves a
+/// file in `marks` when it runs. Its branch `signed` ends at a commit that
+/// carries a signature, written by hand.
 struct Bench {
     dir: tempfile::TempDir,
 }
@@ -41,6 +43,7 @@ impl Bench {
         bench.git(&["config", "diff.external", &compare]);
         bench.git(&["config", "diff.made.command", &compare]);
         bench.git(&["config", "diff.made.textconv", &show]);
+        bench.sign();
         bench
     }
 
@@ -50,6 +53,34 @@ impl Bench {
 
     fn marks(&self) -> PathBuf {
         self.dir.path().join("marks")
+    }
+
+    /// The branch `signed`: one commit over `work` with a signature nobody
+    /// made, and the config that says to show signatures with a program.
+    fn sign(&self) {
+        let (tree, parent) = (
+            self.git(&["rev-parse", "work^{tree}"]),
+            self.git(&["rev-parse", "work"]),
+        );
+        let who = "t <t@t> 1700000000 +0000";
+        let commit = format!(
+            "tree {tree}\nparent {parent}\nauthor {who}\ncommitter {who}\n\
+             gpgsig -----BEGIN PGP SIGNATURE-----\n \n made-up\n -----END PGP SIGNATURE-----\n\
+             \nsigned\n"
+        );
+        let file = self.dir.path().join("commit");
+        fs::write(&file, commit).unwrap();
+        let id = self.git(&[
+            "hash-object",
+            "-t",
+            "commit",
+            "-w",
+            &file.display().to_string(),
+        ]);
+        self.git(&["update-ref", "refs/heads/signed", &id]);
+        let sign = self.program("sign", "exit 1");
+        self.git(&["config", "log.showSignature", "true"]);
+        self.git(&["config", "gpg.program", &sign]);
     }
 
     /// A program that leaves the file `marks/<name>`, then does `then`.
@@ -132,6 +163,10 @@ fn the_repository_names_programs_of_its_own() {
     assert_eq!(bench.ran(), ["show"]);
     bench.git(&["blame", "notes.txt"]);
     assert_eq!(bench.ran(), ["show"]);
+    bench.git(&["log", "-1", "--format=%H", "signed"]);
+    assert_eq!(bench.ran(), ["sign"]);
+    bench.git(&["show", "-s", "signed"]);
+    assert_eq!(bench.ran(), ["sign"]);
 }
 
 #[test]
@@ -139,7 +174,11 @@ fn every_command_that_reads_a_change_uses_gits_own_driver() {
     let bench = Bench::new();
     let repo = bench.repo();
     let cli = cli();
-    let asked: [&[&str]; 13] = [
+    let asked: [&[&str]; 17] = [
+        &["log", "-1", "--format=%H", "signed"],
+        &["log", "--patch", "main..signed"],
+        &["show", "signed"],
+        &["show", "-s", "--format=%H %s", "signed"],
         &["diff"],
         &["diff", "--word-diff", "main", "work"],
         &["diff", "--stat", "--patch", "main", "work"],
@@ -217,6 +256,22 @@ fn every_reading_of_the_crate_uses_gits_own_driver() {
     cli.delivered(dir, "main").unwrap();
     Git::fingerprint(&cli, dir).unwrap();
     none(&bench, "under_way, uncommitted, changed_since, undelivered");
+
+    // The same readings, of the branch whose last commit is signed.
+    let signed = TreeQuery {
+        to: "signed",
+        ..query
+    };
+    cli.change_tree(dir, &signed, &tables, limits).unwrap();
+    assert_eq!(cli.commits_after(dir, "main", "signed").unwrap(), Some(3));
+    assert!(crate::lines_in(dir, "main", "signed", "signed").is_some());
+    assert!(crate::held(dir, "main", "signed", "signed").is_some());
+    // That commit changes no file: some of these have nothing to say of it.
+    let _ = Replay::of(dir, "main", "signed");
+    let _ = Carried::of(dir, &["main"], "signed");
+    let _ = crate::all_taken_back(dir, "main", "signed", "signed");
+    let _ = crate::sensitive::inspect(dir, Some("signed"));
+    none(&bench, "the readings of a signed commit");
 
     assert!(crate::lines_in(dir, "main", "work", "work").is_some());
     assert!(crate::held(dir, "main", "work", "work").is_some());

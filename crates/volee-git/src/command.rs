@@ -54,8 +54,9 @@ const FIXED_ENV: [(&str, &str); 4] = [
 ];
 
 /// What a command that reads a change is always given: git's own way to compare
-/// two files and to show one, whatever the repository it reads is set to.
-pub const OWN_DRIVER: [&str; 2] = ["--no-ext-diff", "--no-textconv"];
+/// two files, to show one and to show a commit, whatever the repository it
+/// reads is set to.
+pub const OWN_DRIVER: [&str; 3] = ["--no-ext-diff", "--no-textconv", "--no-show-signature"];
 
 /// The git commands that read a change and know [`OWN_DRIVER`]. `stash show`
 /// is one more, found by its two words.
