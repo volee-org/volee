@@ -33,6 +33,21 @@ It is refused too when nobody can say what would be lost. Nothing is stopped, an
 **Several at once.** A mission that is over says *to close*. On one of them, `space`, `a`, `z`
 looks at all of them, and `y` closes those that lose nothing.
 
+**Or let volee propose it.** It can tell you when a mission is over, or close it by itself if you choose so.
+[Good practice](good-practice.md#a-finished-mission)
+
+### Find a closed mission again
+
+A closed mission leaves the tree. `H` (`shift` and `h`) opens History: the closed missions, the newest first, each
+with its day, its project, its version or its pull request, who did it, and the line that was left when it was
+closed. `↵` opens all that was kept of one.
+
+What a closed mission left on the disk is in `W`, under **left by** and its name. The window that closes says
+nothing of it. A known limit: the line of History can say `not proven to be in its base` for a copy that was
+kept for another reason. `W` says the true one.
+
+<!-- film: history -->
+
 ## Remove the copies you no longer need
 
 Each agent of a mission works in a copy of your project. `W` lists them, and says of each one
@@ -60,6 +75,10 @@ volee checks each one again right before it removes it.
 
 What a build makes again, such as `node_modules`, is removed with the copy, without a warning. **A file
 of yours inside such a folder is removed too.**
+
+Two known limits of the list. Once the weight of a folder is shown, the reason on its row is cut: the lines under
+the list say it whole. In a terminal narrower than 90 columns, the words *not committed* push that reason to
+the right.
 
 ## Put away work you do not want now
 

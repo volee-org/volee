@@ -49,15 +49,17 @@ Pour reprendre sans volee une conversation arrêtée, tapez `claude --resume` da
 
 ## Choisir ce que fait volee
 
-<!-- re-read with the next release: the automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. -->
-
 | Quoi | Au départ | Pour le changer |
 | --- | --- | --- |
-| Une deuxième IA relit chaque travail fini | Votre choix au premier démarrage. Activé si vous avez passé cet écran | `,` puis *automatic review* (relecture automatique) |
+| Une deuxième IA relit chaque travail fini | Désactivé, tant que vous ne l'avez pas choisi. Une installation qui le faisait déjà le garde activé | `,` puis *automatic review* (relecture automatique) |
+| Une IA explique un changement, avec des schémas | Seulement quand vous tapez `a` sur un travail | `,` puis *explanation of a change* (explication d'un changement) |
+| La langue dans laquelle l'IA vous écrit | Demandée au premier démarrage | `,` puis *language of the AI* (langue de l'IA) |
+| Ce que volee fait de lui-même : clore une mission terminée, un lead neuf, et le reste | Il propose, et vous dites oui ou non | `,`, `tab`, puis [les bonnes pratiques](good-practice.md) : *does it* (le fait), *proposes* (propose) ou *nothing* (rien), pour tout ou ligne par ligne |
 | Qui répond aux questions de vos agents | Vous | `,` puis [*the lead answers for me*](work-with-a-lead.md#le-laisser-répondre-aux-questions-pour-vous) (le lead répond pour moi) |
 | Le son | Seulement pour une question | `,` puis [les sons](make-it-yours.md#choisir-quand-il-vous-appelle) |
 | Les oiseaux | Après cinq minutes sans une touche | `espace`, `u`, `b`, puis un délai ou *never* (jamais) |
-| Le modèle d'un agent que vous lancez | volee en propose un | La fenêtre qui le lance, ou [plus tard](give-work.md#changer-son-modèle-ou-ce-quil-peut-faire) |
+| Le modèle d'un agent que vous lancez | volee en propose un | La fenêtre qui le lance, ou [plus tard](give-work.md#changer-son-modèle-ou-ce-quil-peut-faire), avec `S` sur l'agent |
+| Ce que volee dit à chaque rôle | Les consignes de volee | [Les vôtres, avant les siennes](make-it-yours.md#changer-la-façon-de-travailler-de-vos-agents) |
 | Les touches que volee garde pour lui pendant que vous écrivez à un agent | `ctrl+q`, pour arrêter d'écrire | [`view`](../reference/settings.md#view), dans votre fichier de réglages. Aucune autre touche ne se change |
 
 Vos agents peuvent suivre vos habitudes aussi : [dites-leur comment vous

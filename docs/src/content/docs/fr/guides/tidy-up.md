@@ -34,6 +34,21 @@ Il refuse aussi quand personne ne peut dire ce qui serait perdu. Rien n'est arr�
 **Plusieurs d'un coup.** Une mission finie affiche *to close* (à clore). Sélectionnez-en une et tapez `espace`,
 `a`, `z` : volee les passe toutes en revue, et `y` clôt celles qu'on peut clore sans rien perdre.
 
+**Ou laissez volee le proposer.** Il peut vous dire qu'une mission est terminée, ou la clore de lui-même si vous
+le choisissez. [Les bonnes pratiques](good-practice.md#une-mission-finie)
+
+### Retrouver une mission close
+
+Une mission close quitte l'arbre. `H` (`maj` et `h`) ouvre History (l'historique) : les missions closes, la plus
+récente d'abord, chacune avec son jour, son projet, sa version ou sa pull request, qui l'a faite, et la ligne
+laissée à sa clôture. `↵` ouvre tout ce qui a été gardé de l'une d'elles.
+
+Ce qu'une mission close a laissé sur le disque est dans `W`, sous **left by** (laissé par) et son nom. La fenêtre
+qui clôt n'en dit rien. Une limite connue : la ligne de History peut dire `not proven to be in its base` (pas
+prouvé dans sa base) pour une copie gardée pour une autre raison. `W` donne la vraie.
+
+<!-- film: history -->
+
 ## Supprimer les copies dont vous n'avez plus besoin
 
 Chaque agent d'une mission travaille dans une copie de votre projet. `W` les liste. À côté de chacune, vous
@@ -61,6 +76,10 @@ volee vérifie chaque copie une dernière fois juste avant de la supprimer.
 
 Ce qu'une compilation ou une installation refait, comme `node_modules`, est supprimé avec la copie, sans
 avertissement. **Si vous avez mis un fichier à vous dans un tel dossier, il est supprimé aussi.**
+
+Deux limites connues de cette liste. Dès que le poids d'un dossier est affiché, la raison écrite sur sa ligne
+est coupée : les lignes sous la liste la donnent en entier. Dans un terminal de moins de 90 colonnes, les mots *not
+committed* (pas de commit) décalent cette raison vers la droite.
 
 ## Mettre un travail de côté
 

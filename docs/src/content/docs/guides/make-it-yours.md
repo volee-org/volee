@@ -11,10 +11,10 @@ description: Choose how volee looks, and when it calls you.
 2. `↑` `↓` choose a line, `←` `→` change it. The change counts immediately.
 3. `esc` closes.
 
-<!-- re-read with the next release: on a line chosen over config.lua, r goes back to config.lua ("r config.lua").
-Elsewhere the key stays "r default". -->
+The window says what the chosen line does, and where its value comes from. `r` goes back to its default.
 
-The window says what the chosen line does. `r` goes back to its default.
+`tab` goes to a second page, [good practice](good-practice.md): what volee may do by itself. The settings of one
+agent are elsewhere: select it, then `S` (`shift` and `s`).
 
 ![The settings open. The selection goes down to the sound of a question, which the right arrow changes from Glass to Hero. Then the window closes.](../../../../public/films/settings.webp)
 *The change is made at once: there is nothing to save.*
@@ -27,7 +27,7 @@ still waits. A question you answer at once makes none.
 | You would like | The line to change |
 | --- | --- |
 | No sound at all | *sounds* |
-| A sound for a permission too, or for finished work | *a permission*, *finished work*. `p` plays the sound |
+| A sound for a permission too, or for finished work | *a permission*, *work to review*. `p` plays the sound |
 | A softer sound | *volume*, or another sound for *a question* |
 | Silence at night | *quiet hours*. What waits stays on the screen, and rings once when they end |
 | No second call | *remind me after* |
@@ -59,9 +59,6 @@ pink and calls: it waits for you. [All of them, state by state](birds.md#state-b
 - `r` replays, in half a minute, what happened since you last closed volee.
 - `f` changes their feathers.
 
-<!-- re-read with the next release: For the birds and their delay, the window will say "…: what you keep here wins
-over it." -->
-
 To choose when they come, or never: `space`, `u`, `b`. To stop everything that moves: *animations*
 in the settings.
 
@@ -70,21 +67,29 @@ in the settings.
 
 ## Decide who does what without you
 
-<!-- re-read with the next release: the automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. -->
-
 These lines change more than the look, under **who decides**:
 
 | Line | At first | What it does |
 | --- | --- | --- |
 | *the lead answers for me* | off | [Its yes then counts as yours](work-with-a-lead.md#let-it-answer-questions-for-you) |
-| *automatic review* | off if you left it unticked at the first start, on if you skipped that screen | A second AI reads each finished work, on your quota. Off, you ask with `r` |
+| *automatic review* | off. An installation that already ran it keeps it on | A second AI reads each finished work, on your quota. Off, you ask with `r` |
+| *explanation of a change* | only on a key | An AI explains a finished work, with drawings, on your quota: when you press `a`, *when several parts* are touched, or *always*, ahead of time. [What it costs](read-and-merge.md) |
+| *language of the AI* | a guess, until you answer at the first start | The language the agents that volee starts write to you in. The review and the explanation follow it |
 | *reports* | wake | A lead is woken when an agent under it finishes, fails or asks. *wait*: it learns it at its next turn. *none*: never |
-
-<!-- re-read with the next release: The top line will say "the lead answers for you (in config.lua: , changes it)".
--->
 
 **No agent can change them through volee.** An agent that can run any command could still edit
 the file below: volee shows, on the top line, when the lead answers for you.
+
+### The language of the AI
+
+`↵` on that line lets you type a language, by its name. `r` goes back to the guess, which volee takes from the
+language setting of Claude Code, or else English. `volee language` says what it is and how volee knows it.
+
+The screens of volee stay in English. Inside an explanation, the sentences that volee writes itself are in your
+language when it is English or French, and in English for any other. Names from the code are never translated.
+
+Your own instructions for Claude Code are read by every session, and can win over this setting. When an answer
+comes back in another language than the one asked, volee says so.
 
 ## Change how your agents work
 
@@ -93,8 +98,12 @@ the file below: volee shows, on the top line, when the lead answers for you.
 - **For a project**, write it where your agent already reads its instructions, and commit the file.
   For Claude Code, that is `CLAUDE.md`. An agent starts from what is committed.
 - **Its model and its effort** are in the window that starts it. For an agent that is already there:
-  select it, then `,` and `tab`. [What the change does to
+  select it, then `S` (`shift` and `s`). [What the change does to
   it](give-work.md#change-its-model-or-what-it-may-do)
+- **For every agent of one role**, write your own instructions: one file for each role (lead, coordinator,
+  worker) in the folder `instructions`, beside `config.lua`. They are read at each launch and put before those of
+  volee, which never rewrites them. `volee instructions` says where the files are. An agent that already runs
+  is told nothing.
 
 <details><summary>Read what volee tells an agent</summary>
 
@@ -105,7 +114,13 @@ For each agent it starts, volee first writes the instructions in a text file:
 ```
 
 It says its role, the name of the agent in charge of it, where to ask, what it must not do, and the commands it may use.
-No setting changes this text. An agent you opened yourself has no such file.
+An agent you opened yourself has no such file.
+
+To read what an agent of one role would get now, yours first, then that of volee:
+
+```sh
+volee instructions show lead
+```
 
 </details>
 
@@ -114,14 +129,11 @@ No setting changes this text. An agent you opened yourself has no such file.
 `~/.config/volee/config.lua` holds the same settings, and others. `volee config init` writes a
 commented example, and `volee config check` says whether it is right.
 
-<!-- re-read with the next release: config.lua no longer wins. What you choose in volee wins over it, both are shown,
-r goes back to the file, and volee never writes that file. A line held by config.lua will say "Written in config.lua.
-What you choose here wins over it:", with the keys "←→ change   e open it". A line chosen over it will say "Chosen in
-volee; config.lua says "on": r to go back to it.", with "←→ change   r config.lua   e open it". Elsewhere the key
-stays "r default". -->
+**What you choose in volee wins over this file**, and volee never writes it. The window shows both: a line that
+the file holds says `config.lua`, and `e` opens it there. On a line you chose over it, `r` goes back to the
+file. [Every setting](../reference/settings.md).
 
-**What this file says wins.** The window then shows `config.lua` beside the line, and `e` opens it
-there. [Every setting](../reference/settings.md).
+One line asks before it goes back: *the lead answers for me*, when the file says `on`.
 
 </details>
 

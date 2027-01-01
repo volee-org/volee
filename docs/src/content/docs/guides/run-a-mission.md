@@ -26,17 +26,15 @@ The coordinator is told not to write code, and volee does not check it: it keeps
 also told not to go over three workers at once without your yes. Each one uses your quota.
 
 ![In the window of a new mission, a goal is typed: Let people ask for a refund. The name comes by itself. A second project is ticked beside the first, and the command that will run is below. After Enter, the mission is in the tree, at work.](../../../../public/films/mission-start.webp)
-*Two projects are ticked, and **WILL RUN** shows the command. `↵` starts the mission. The demo starts nothing for real, and says so. The tree shows the new mission alone, and `tab` lists the others.*
+*Two projects are ticked, and **WILL RUN** shows the command. `↵` starts the mission. The demo starts nothing for real, and says so.*
 
 ## See where it is
 
-<!-- re-read with the next release: the state of a mission: "finished" only once nobody works there, else "1 finished
-· 1 working" or "3 at work". `+` goes closer step by step, and a mission that is zoomed has what is of its coordinator
-above its agents. A mission stays one line and one card when two coordinators are linked to it: the second is under
-the first, as one of its agents. Known limit: the zoom on that other coordinator still shows the actions of the
-mission. The films that show the tree are made again. -->
+In the tree, a mission is a branch: the card of its coordinator, and under it a card for each worker. The card of
+the mission says `finished` only once nobody works there. Until then it counts: `1 finished · 1 working`.
 
-`+` on the mission shows what it has to do: its **actions**.
+`+` goes closer, one step at a time, and `-` goes back. A mission seen closer has what its coordinator says above
+its agents. On a mission that one agent does, `+` shows what it has to do: its **actions**.
 
 | Mark | The action |
 | --- | --- |
@@ -46,6 +44,9 @@ mission. The films that show the tree are made again. -->
 | `?` | An agent proposed it. It starts only if you, or the agent in charge, choose it |
 
 `↑` `↓` choose one, and `o` opens its whole result.
+
+When two coordinators are linked to one mission, it stays one card: the second is under the first, as one of
+its agents. A known limit: the closer view of that second coordinator still shows the actions of the mission.
 
 ![In the tree, a mission is one line: 1 done, 3 next. The view comes closer and lists its actions: the first is done, with its result, and the agent proposes three others. Then the view goes back.](../../../../public/films/mission-actions.webp)
 *`✓` is done, and its result is _to read_. _Nothing written yet_: no file was changed. Each `?` is only proposed, and waits for a choice.*
@@ -88,7 +89,7 @@ is delivered until you have answered**. [Answer an agent](answer-an-agent.md)
 <!-- to try: what the agent does after each answer to that question. -->
 
 So you have **one change to read for each project**, whether two or six agents worked on it. It
-shows under **TO READ** when everybody has finished. [Read and merge its work](read-and-merge.md)
+is in To review (`R`) when everybody has finished. [Read and merge its work](read-and-merge.md)
 
 Nothing reaches your own branch until you merge.
 
@@ -124,6 +125,9 @@ counts as yours.
 Its coordinator cannot close it, and a lead does it only when you ask.
 [Tidy up](tidy-up.md#close-a-mission)
 
+volee can also propose to close a mission that is over, or close it by itself if you choose so.
+[Good practice](good-practice.md#a-finished-mission)
+
 ## When something does not go as planned
 
 **The coordinator says nothing.** It rests while its workers work: volee wakes it when one of them
@@ -136,6 +140,16 @@ them, or write to it with `w`.
 
 **Two agents wait for each other.** Tell the coordinator, with `w`: deciding between them is its
 work.
+
+**An agent fails twice on the same thing.** It is told to stop and say so, and the agent above it decides. volee
+can [tell you as well](good-practice.md#an-agent-that-is-stuck).
+
+**An action has nobody to do it.** Messages lists it under `NOBODY DOES IT`.
+[What you can do](answer-an-agent.md)
+
+**The coordinator has grown heavy, or an agent left work behind.** volee can give the mission [a fresh
+coordinator](good-practice.md#a-lead-that-has-grown-heavy), and hand [the work that is
+left](good-practice.md#the-work-that-is-left) to another mission. Both are choices.
 
 **A worker asks whether to deliver.** Claude Code refused it a command volee asks for: [nothing is delivered until you
 answer](#one-branch-for-each-project).

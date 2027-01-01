@@ -47,15 +47,17 @@ To take up a conversation you stopped, without volee, type `claude --resume` in 
 
 ## Choose what volee does
 
-<!-- re-read with the next release: the automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. -->
-
 | What | At first | To change it |
 | --- | --- | --- |
-| A second AI reads each finished work | Your choice at the first start. On, if you skipped it | `,` then *automatic review* |
+| A second AI reads each finished work | Off, until you choose it. An installation that already ran it keeps it on | `,` then *automatic review* |
+| An AI explains a change, with drawings | Only when you press `a` on a work | `,` then *explanation of a change* |
+| The language the AI writes to you in | Asked at the first start | `,` then *language of the AI* |
+| What volee does by itself: closing a mission that is over, a fresh lead, and the like | It proposes, and you say yes or no | `,`, `tab`, then [good practice](good-practice.md): *does it*, *proposes* or *nothing*, for everything or line by line |
 | Who answers the questions of your agents | You | `,` then [*the lead answers for me*](work-with-a-lead.md#let-it-answer-questions-for-you) |
 | The sound | Only for a question | `,` then [the sounds](make-it-yours.md#choose-when-it-calls-you) |
 | The birds | After five minutes without a key | `space`, `u`, `b`, then a time or *never* |
-| The model of an agent you start | volee proposes one | The window that starts it, or [later](give-work.md#change-its-model-or-what-it-may-do) |
+| The model of an agent you start | volee proposes one | The window that starts it, or [later](give-work.md#change-its-model-or-what-it-may-do), with `S` on the agent |
+| What volee tells each role | The instructions of volee | [Your own, before its own](make-it-yours.md#change-how-your-agents-work) |
 | The keys volee keeps while you write to an agent | `ctrl+q`, to stop writing | [`view`](../reference/settings.md#view), in your settings file. No other key can be changed |
 
 Your agents can keep your habits too: [tell them how you work](make-it-yours.md#change-how-your-agents-work).

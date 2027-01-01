@@ -26,17 +26,17 @@ Deux consignes du coordinateur ne sont pas vérifiées par volee : ne pas écrir
 trois workers à la fois sans votre accord. Chaque worker utilise votre quota.
 
 ![Dans la fenêtre d'une nouvelle mission, un objectif est tapé : Let people ask for a refund. Le nom vient tout seul. Un deuxième projet est coché à côté du premier, et la commande qui sera lancée est écrite en dessous. Après Entrée, la mission est dans l'arbre, au travail.](../../../../../public/films/mission-start.webp)
-*Deux projets sont cochés, et **WILL RUN** montre la commande. `↵` lance la mission. La démo ne lance rien en vrai, et le dit. L'arbre montre la nouvelle mission seule, et `tab` donne la liste des autres.*
+*Deux projets sont cochés, et **WILL RUN** montre la commande. `↵` lance la mission. La démo ne lance rien en vrai, et le dit.*
 
 ## Voir où elle en est
 
-<!-- re-read with the next release: the state of a mission: "finished" only once nobody works there, else "1 finished
-· 1 working" or "3 at work". `+` goes closer step by step, and a mission that is zoomed has what is of its coordinator
-above its agents. A mission stays one line and one card when two coordinators are linked to it: the second is under
-the first, as one of its agents. Known limit: the zoom on that other coordinator still shows the actions of the
-mission. The films that show the tree are made again. -->
+Dans l'arbre, une mission est une branche : la carte de son coordinateur, et dessous une carte par worker. La
+carte de la mission ne dit `finished` (fini) que lorsque plus personne n'y travaille. D'ici là, elle compte :
+`1 finished · 1 working` (1 fini, 1 au travail).
 
-`+` sur la mission montre ce qu'elle a à faire : ses **actions**.
+`+` rapproche la vue, un cran à la fois, et `-` recule. Une mission vue de près montre ce que dit son
+coordinateur au-dessus de ses agents. Sur une mission qu'un seul agent mène, `+` montre ce qu'elle a à faire :
+ses **actions**.
 
 | Signe | L'action |
 | --- | --- |
@@ -46,6 +46,10 @@ mission. The films that show the tree are made again. -->
 | `?` | Est proposée par un agent. Elle ne démarre que si vous, ou l'agent responsable, la choisissez |
 
 `↑` `↓` en sélectionnent une, et `o` ouvre son résultat en entier.
+
+Quand deux coordinateurs sont liés à une même mission, elle reste une seule carte : le second est sous le
+premier, comme un de ses agents. Une limite connue : la vue rapprochée de ce second coordinateur montre encore
+les actions de la mission.
 
 ![Dans l'arbre, une mission tient sur une ligne : une action faite, trois à venir. La vue se rapproche et donne la liste : la première est faite, avec son résultat, et l'agent en propose trois autres. Puis la vue recule.](../../../../../public/films/mission-actions.webp)
 *`✓` est fait, et son résultat est à lire (_to read_). _Nothing written yet_ (rien d'écrit) : aucun fichier n'a changé. Chaque `?` n'est que proposé, et attend un choix.*
@@ -89,7 +93,7 @@ agent](answer-an-agent.md)
 <!-- to try: what the agent does after each answer to that question. -->
 
 Vous avez donc **un seul changement à lire par projet**, que deux agents ou six y aient travaillé. Il
-apparaît sous **TO READ** (à lire) quand tout le monde a fini. [Lire un travail et le
+est dans To review (`R`) quand tout le monde a fini. [Lire un travail et le
 fusionner](read-and-merge.md)
 
 Tant que vous n'avez pas fusionné, votre propre branche ne change pas.
@@ -128,6 +132,9 @@ vous](work-with-a-lead.md#le-laisser-répondre-aux-questions-pour-vous), son oui
 Le coordinateur ne peut pas clore sa mission, et un lead ne doit le faire que si vous le demandez.
 [Ranger](tidy-up.md#clore-une-mission)
 
+volee peut aussi proposer de clore une mission terminée, ou la clore de lui-même si vous le choisissez.
+[Les bonnes pratiques](good-practice.md#une-mission-finie)
+
 ## Quand tout ne se passe pas comme prévu
 
 **Le coordinateur ne dit rien.** Il est au repos pendant que ses workers travaillent : volee le réveille
@@ -140,6 +147,16 @@ commits sont là : lisez-les, ou écrivez à l'agent avec `w`.
 renvoie.
 
 **Deux agents s'attendent l'un l'autre.** Dites-le au coordinateur, avec `w` : c'est à lui de trancher.
+
+**Un agent échoue deux fois sur la même chose.** Sa consigne est de s'arrêter et de le dire, et l'agent au-dessus
+de lui décide. volee peut [vous le dire aussi](good-practice.md#un-agent-bloqué).
+
+**Une action n'a personne pour la faire.** Messages la montre sous `NOBODY DOES IT` (personne ne la fait).
+[Ce que vous pouvez faire](answer-an-agent.md)
+
+**Le coordinateur est devenu lourd, ou un agent a laissé du travail.** volee peut donner à la mission [un
+coordinateur neuf](good-practice.md#un-lead-devenu-lourd), et confier [le travail qui
+reste](good-practice.md#le-travail-qui-reste) à une autre mission. Ce sont deux choix.
 
 **Un worker demande s'il doit livrer.** Claude Code lui a refusé une commande que volee demande : [rien n'est livré tant
 que vous n'avez pas répondu](#une-branche-par-projet).

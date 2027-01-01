@@ -19,6 +19,9 @@ demandant quoi en faire.
 
 C'est un agent comme les autres, et il utilise votre quota comme les autres.
 
+**Son nom ne vous convient pas ?** `espace`, `a`, `n` lui en donne un autre, et `volee rename` aussi. Tous les
+écrans montrent alors le nouveau nom, et l'ancien le retrouve encore. Vous seul renommez un lead, jamais un agent.
+
 **Il ne doit pas écrire de code : c'est sa consigne, mais volee ne vérifie pas qu'il la suit.** Il démarre
 sans ses outils d'édition, mais il garde le terminal, et une commande peut écrire un fichier.
 
@@ -43,12 +46,9 @@ ce que fait l'un d'eux, dites-le aussi au lead.
 
 ## Suivre sans tout lire
 
-<!-- re-read with the next release: the tree is drawn around a trunk at every width: the lead on top, a branch for
-each mission on one side of the trunk, and a card for each agent that keeps its place whatever the agent does. Under a
-card, what the agent runs. A narrow terminal no longer shows an indented list. With several leads, selecting a lead
-lights up its missions and their agents, and selecting an agent lights its way up to its lead. -->
-
-L'arbre montre qui travaille pour qui : le lead, ses missions, leurs agents.
+L'arbre montre qui travaille pour qui. Le lead est en haut d'un tronc. Chaque mission est une branche d'un côté
+du tronc, et garde ce côté. Chaque agent est une carte qui garde sa place, quoi que fasse l'agent. Sous une carte,
+ce que l'agent fait tourner.
 
 - **Le rouge veut toujours dire qu'on vous attend.** C'est à vous que s'adressent les demandes
   d'autorisation et, au départ, les questions, peu importe qui dirige l'agent. Messages les réunit toutes :
@@ -59,9 +59,20 @@ L'arbre montre qui travaille pour qui : le lead, ses missions, leurs agents.
 - **Le lead est informé du reste.** Quand un agent sous ses ordres finit, échoue ou demande quelque chose,
   volee prévient le lead et le réveille s'il est au repos. Pour garder les comptes rendus jusqu'à son
   prochain tour, changez *reports* (comptes rendus) dans les réglages (`,`).
-- `+` sur une mission montre ses actions et ce que chacune a donné.
+- `+` rapproche la vue de ce que vous avez sélectionné, un cran à la fois : une mission, puis un agent et ses
+  dernières actions.
 
 `M` (`maj` et `m`), puis `tab`, montre ce que les agents se sont écrit. Vous n'êtes pas obligé de le lire.
+
+**Avec deux leads ou plus**, l'arbre montre un lead à la fois. Une rangée d'onglets nomme chacun, avec ce qui
+compte le plus sous lui : qui attend, le travail fini, combien travaillent. `]` et `[` passent de l'un à l'autre,
+et un chiffre va droit à l'un d'eux. `v` donne la liste de tous les agents.
+
+<!-- film: lead-tabs -->
+
+**Un lead qui dure des jours devient lourd.** Sa conversation s'allonge, et chaque tour coûte plus cher. volee
+peut lui ouvrir [une conversation neuve](good-practice.md#un-lead-devenu-lourd), avec ses notes, si vous le
+choisissez.
 
 ## Prendre le résultat
 
@@ -85,11 +96,9 @@ Ou vous demandez au lead de le faire : « fusionne la mission des remboursements
 | Lancer un agent | Oui | Oui | **Oui** |
 | Lancer un lead | Oui | Oui | Non |
 
-<!-- re-read with the next release: while your lead may answer for you, the settings will say that Claude Code may still ask you before a merge, and `volee doctor` says it too. A lead is held to the checks as an automatic merge is: refused when a check fails or cannot be read, and right after a push volee waits two minutes before it says that a project has no checks. To check: "When volee sees no check at all, the lead may merge".
--->
-
 **volee refuse la fusion à un lead** quand les derniers tests ont échoué, ou tant que les vérifications de la
-pull request échouent ou tournent encore. Si volee ne voit aucune vérification, le lead peut fusionner.
+pull request échouent, tournent encore ou ne peuvent pas être lues. Si volee ne voit aucune vérification, le lead
+peut fusionner. Juste après un push, volee attend deux minutes avant de dire qu'un projet n'en a pas.
 
 **Un lead ne doit fusionner, ou clore une mission, que si vous le demandez.** C'est sa consigne. volee ne
 vérifie pas que vous l'avez demandé : un lead pourrait donc fusionner sans que vous l'ayez demandé. Le Journal garde le nom de
@@ -106,20 +115,20 @@ code se fusionne [par une pull request ouverte](read-and-merge.md#fusionner).
 
 ## Le laisser répondre aux questions pour vous
 
-<!-- re-read with the next release: Going back with r to an "on" of config.lua for the lead will ask "Let the lead
-answer in your place, even to publish or to install?  y yes, I let it   esc no". The top line will say "the lead
-answers for you (in config.lua: , changes it)". -->
-
 C'est désactivé au départ. Ouvrez les réglages avec `,` et activez *the lead answers for me* (le lead répond
 pour moi). volee vous demande de confirmer avec `y`.
 
 **Son oui vaut alors le vôtre**, même pour publier. Il ne répond jamais à une demande d'autorisation. Vous
 pouvez toujours répondre avant lui. S'il ne dit rien pendant deux minutes, volee vous appelle.
 
+Tant que c'est activé, la ligne du haut dit `the lead answers for you` (le lead répond pour vous), avec la touche
+qui le reprend. Claude Code peut encore vous demander avant une fusion : les réglages le disent, et `volee doctor`
+aussi.
+
 Il doit vous laisser toute question où l'on risque de perdre quelque chose, comme une suppression. Mais
 volee ne peut pas vérifier qu'il le fait : une question est un texte libre.
 
-Pour un seul agent, sélectionnez-le, puis tapez `,` et `tab` : *the lead answers* (le lead répond), oui ou
+Pour un seul agent, sélectionnez-le, puis tapez `S` (`maj` et `s`) : *the lead answers* (le lead répond), oui ou
 non.
 
 ## Mettre vos propres sessions sous ses ordres

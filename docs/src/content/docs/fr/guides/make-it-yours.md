@@ -11,10 +11,10 @@ description: Choisir l'apparence de volee, et quand il vous appelle.
 2. Choisissez une ligne avec `↑` `↓` et changez-la avec `←` `→`. Le changement prend effet immédiatement.
 3. Fermez avec `esc`.
 
-<!-- re-read with the next release: on a line chosen over config.lua, r goes back to config.lua ("r config.lua").
-Elsewhere the key stays "r default". -->
+La fenêtre dit ce que fait la ligne choisie, et d'où vient sa valeur. `r` revient à sa valeur de départ.
 
-La fenêtre dit ce que fait la ligne choisie. `r` revient à sa valeur de départ.
+`tab` passe à une seconde page, [les bonnes pratiques](good-practice.md) : ce que volee peut faire de lui-même.
+Les réglages d'un seul agent sont ailleurs : sélectionnez-le, puis tapez `S` (`maj` et `s`).
 
 ![Les réglages s'ouvrent. La sélection descend jusqu'au son d'une question, que la flèche droite fait passer de Glass à Hero. Puis la fenêtre se ferme.](../../../../../public/films/settings.webp)
 *Le changement se fait aussitôt : il n'y a rien à enregistrer.*
@@ -27,7 +27,7 @@ vous n'avez pas répondu. Une question à laquelle vous répondez aussitôt ne s
 | Pour | La ligne à changer |
 | --- | --- |
 | N'avoir aucun son | *sounds* (les sons) |
-| Avoir aussi un son pour une demande d'autorisation, ou pour un travail fini | *a permission*, *finished work*. `p` joue le son |
+| Avoir aussi un son pour une demande d'autorisation, ou pour un travail fini | *a permission*, *work to review*. `p` joue le son |
 | Un son plus doux | *volume*, ou un autre son pour *a question* |
 | Le silence la nuit | *quiet hours* (heures de silence). Ce qui attend reste à l'écran, et un son vous le signale à la fin de ces heures |
 | Ne pas être rappelé | *remind me after* (me le rappeler après) |
@@ -59,9 +59,6 @@ rose vif et appelle : il vous attend. [Tous les autres, état par état](birds.m
 - `r` rejoue, en une demi-minute, ce qui s'est passé depuis que vous avez fermé volee.
 - `f` change leurs plumes.
 
-<!-- re-read with the next release: For the birds and their delay, the window will say "…: what you keep here wins
-over it." -->
-
 Pour choisir quand ils viennent, ou ne plus les voir : `espace`, `u`, `b`. Pour arrêter tout ce qui bouge :
 *animations*, dans les réglages.
 
@@ -70,22 +67,32 @@ Pour choisir quand ils viennent, ou ne plus les voir : `espace`, `u`, `b`. Pour 
 
 ## Décider qui fait quoi sans vous
 
-<!-- re-read with the next release: the automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. -->
-
 Ces lignes, sous **who decides** (qui décide), changent plus que l'apparence :
 
 | Ligne | Au départ | Ce qu'elle fait |
 | --- | --- | --- |
 | *the lead answers for me* (le lead répond pour moi) | désactivé | [Son oui vaut alors le vôtre](work-with-a-lead.md#le-laisser-répondre-aux-questions-pour-vous) |
-| *automatic review* (relecture automatique) | désactivé si vous ne l'avez pas coché au premier démarrage, activé si vous avez sauté cet écran | Une deuxième IA lit chaque travail fini, sur votre quota. Si vous la désactivez, vous la demandez avec `r` |
+| *automatic review* (relecture automatique) | désactivé. Une installation qui le faisait déjà le garde activé | Une deuxième IA lit chaque travail fini, sur votre quota. Désactivé, vous la demandez avec `r` |
+| *explanation of a change* (explication d'un changement) | *only on a key* (seulement sur une touche) | Une IA explique un travail fini, avec des schémas, sur votre quota : quand vous tapez `a`, *when several parts* (quand plusieurs parties sont touchées), ou *always* (toujours), d'avance. [Ce que cela coûte](read-and-merge.md) |
+| *language of the AI* (langue de l'IA) | une supposition, tant que vous n'avez pas répondu au premier démarrage | La langue dans laquelle vous écrivent les agents que volee lance. La relecture et l'explication la suivent |
 | *reports* (comptes rendus) | *wake* (réveiller) | Un lead est réveillé quand un de ses agents finit, échoue ou l'interroge. *wait* : il l'apprend à son prochain tour. *none* : jamais |
-
-<!-- re-read with the next release: The top line will say "the lead answers for you (in config.lua: , changes it)".
--->
 
 **Aucun agent ne peut les changer en passant par volee.** Un agent qui peut lancer n'importe quelle commande
 pourrait quand même modifier le fichier de réglages. C'est pourquoi la ligne du haut signale toujours quand le lead
 répond pour vous.
+
+### La langue de l'IA
+
+`↵` sur cette ligne vous laisse taper une langue, par son nom. `r` revient à la supposition, que volee tire du
+réglage de langue de Claude Code, ou à défaut de l'anglais. `volee language` dit quelle est cette langue et
+comment volee le sait.
+
+Les écrans de volee restent en anglais. Dans une explication, les phrases que volee écrit lui-même sont dans
+votre langue si c'est l'anglais ou le français, et en anglais pour toute autre. Les noms du code ne sont jamais
+traduits.
+
+Vos propres consignes pour Claude Code sont lues par toutes les sessions, et peuvent l'emporter sur ce réglage.
+Quand une réponse revient dans une autre langue que celle demandée, volee le dit.
 
 ## Changer la façon de travailler de vos agents
 
@@ -94,8 +101,12 @@ répond pour vous.
 - **Pour un projet**, écrivez-le là où votre agent lit déjà ses instructions, et faites un commit du fichier.
   Pour Claude Code, c'est `CLAUDE.md`. Sans commit, un nouvel agent ne le verra pas.
 - **Son modèle et son niveau d'effort** se choisissent dans la fenêtre qui le lance. Pour un agent déjà là,
-  sélectionnez-le, puis tapez `,` et `tab`. [Ce que ce changement
+  sélectionnez-le, puis tapez `S` (`maj` et `s`). [Ce que ce changement
   implique](give-work.md#changer-son-modèle-ou-ce-quil-peut-faire)
+- **Pour tous les agents d'un rôle**, écrivez vos propres consignes : un fichier par rôle (lead, coordinateur,
+  worker) dans le dossier `instructions`, à côté de `config.lua`. Elles sont lues à chaque lancement et placées
+  avant celles de volee, qui ne les réécrit jamais. `volee instructions` dit où sont les fichiers. Un agent déjà
+  lancé n'est prévenu de rien.
 
 <details><summary>Lire ce que volee dit à un agent</summary>
 
@@ -106,8 +117,14 @@ Pour chaque agent qu'il lance, volee écrit d'abord les consignes dans un fichie
 ```
 
 Ce fichier contient son rôle, le nom de l'agent qui le dirige, à qui poser ses questions, ce qu'il ne doit pas
-faire et les commandes qu'il peut utiliser. Aucun réglage ne change ce texte. Un agent que vous avez ouvert
+faire et les commandes qu'il peut utiliser. Un agent que vous avez ouvert
 vous-même n'a pas ce fichier.
+
+Pour lire ce qu'un agent d'un rôle recevrait maintenant, vos consignes d'abord, puis celles de volee :
+
+```sh
+volee instructions show lead
+```
 
 </details>
 
@@ -116,14 +133,12 @@ vous-même n'a pas ce fichier.
 `~/.config/volee/config.lua` contient les mêmes réglages, et d'autres. `volee config init` écrit un exemple
 commenté, et `volee config check` vérifie qu'il est valide.
 
-<!-- re-read with the next release: config.lua no longer wins. What you choose in volee wins over it, both are shown,
-r goes back to the file, and volee never writes that file. A line held by config.lua will say "Written in config.lua.
-What you choose here wins over it:", with the keys "←→ change   e open it". A line chosen over it will say "Chosen in
-volee; config.lua says "on": r to go back to it.", with "←→ change   r config.lua   e open it". Elsewhere the key
-stays "r default". -->
+**Ce que vous choisissez dans volee l'emporte sur ce fichier**, et volee ne l'écrit jamais. La fenêtre montre les
+deux : une ligne tenue par le fichier dit `config.lua`, et `e` l'ouvre à cet endroit. Sur une ligne que vous avez
+choisie par-dessus, `r` revient au fichier. [Tous les réglages](../reference/settings.md).
 
-**Ce fichier l'emporte toujours.** La fenêtre affiche alors `config.lua` à côté de la ligne, et `e` l'ouvre à cet
-endroit. [Tous les réglages](../reference/settings.md).
+Une seule ligne demande avant d'y revenir : *the lead answers for me* (le lead répond pour moi), quand le fichier
+dit `on`.
 
 </details>
 

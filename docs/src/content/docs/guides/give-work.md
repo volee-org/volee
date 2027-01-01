@@ -13,7 +13,12 @@ description: Start an agent from volee, talk to it when you like, and give it th
 volee calls this a **mission**: a goal, and the agent that works on it. `tab` and
 the arrows change the rest: its name, its model, its effort (how long it thinks).
 
-<!-- re-read with the next release: a first agent in a project that Claude Code does not trust. -->
+**Is the task still vague?** Tick `questions`. The agent first asks you its questions, each with the answer it
+advises, then works.
+
+The window may add a line before you start: the agents that already work when this one makes more than three,
+or a file that the task of another agent names too. It says so and refuses nothing.
+[Good practice](good-practice.md#not-too-many-agents-at-once)
 
 The first time in a project, your agent may ask whether you trust the folder. Answer in its conversation. If it does not
 start, and the reason is *Workspace not trusted*, type `claude` once in that project, choose *Yes, I trust this folder*, and
@@ -22,8 +27,8 @@ start again.
 **You do not have to start agents this way.** One you open yourself in a terminal shows up in
 volee too. What a mission adds is a separate copy, a branch, and a list of actions.
 
-![The menu opens with space, then a and w. In the window of a new mission, a sentence is typed: Show the empty state. The name show-empty-state comes by itself. After Enter, a new agent is in the tree.](../../../../public/films/launch.webp)
-*volee finds the name in your words. The demo starts nothing, and says so: for real, the conversation of the agent opens. The tree shows only its group, and `tab` lists everybody.*
+![The menu opens with space, then a and w. In the window of a new mission, a sentence is typed: Show the empty state. The name show-empty-state comes by itself. After Enter, a new card is in the tree.](../../../../public/films/launch.webp)
+*volee finds the name in your words. The demo starts nothing, and says so: for real, the conversation of the agent opens.*
 
 ## Write a good request
 
@@ -72,12 +77,8 @@ text is kept.
 
 ## Give the next step
 
-<!-- re-read with the next release: `+` goes closer step by step: from the overview to the cards, then into the agent,
-where volee shows what has finished, how and when, then its last actions. To check: "`+` on its card shows its
-actions". -->
-
-What you ask an agent is an **action**: one item on the list of its mission. When it ends, the top line
-says `1 to read`, even if there is nothing to merge, such as an answer to a question. `o` opens the result
+What you ask an agent is an **action**: one item on the list of its mission. When it ends, its result is in To
+review (`R`), even if there is nothing to merge, such as an answer to a question. `o` opens the result
 and what could come next.
 
 - A digit chooses an action the agent proposes, `↵` starts it. **Nothing it proposes starts by itself**:
@@ -91,8 +92,8 @@ The same agent goes on, so it remembers what it did.
 
 ## Change its model, or what it may do
 
-Select it, then `,` and `tab`: its model, its effort, its permission mode. volee waits until the
-agent rests, stops it, and starts it again on the same conversation. The window says first what
+Select it, then `S` (`shift` and `s`): its model, its effort, its permission mode. `←` and `→` choose, and nothing
+changes before `↵`. volee waits until the agent rests, stops it, and starts it again on the same conversation. The window says first what
 would be lost: words typed at its prompt and not sent, a server it left running, which stops.
 
 Claude Code may then list the agent twice in `claude agents`, the old session being stopped. **Leave the
@@ -109,6 +110,9 @@ Not sure which one? [Roles](roles.md).
 
 **Each agent uses your quota.** Those that hand out work are told not to go over three at once
 without your yes. volee does not check it.
+
+**It started small and it grew?** A mission that gets a second agent can get [a coordinator
+later](good-practice.md#a-coordinator-when-a-mission-grows), above the agents that are there.
 
 <details><summary>volee refuses to start it</summary>
 

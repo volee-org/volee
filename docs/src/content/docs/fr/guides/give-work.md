@@ -14,7 +14,12 @@ volee appelle cela une **mission** : un objectif, et l'agent qui y travaille. `t
 et les flèches changent le reste : son nom, son modèle, son niveau d'effort (le temps qu'il passe à
 réfléchir).
 
-<!-- re-read with the next release: a first agent in a project that Claude Code does not trust. -->
+**La tâche est encore floue ?** Cochez `questions`. L'agent vous pose d'abord ses questions, chacune avec la
+réponse qu'il conseille, puis il travaille.
+
+La fenêtre peut ajouter une ligne avant le lancement : les agents déjà au travail quand celui-ci en fait plus de
+trois, ou un fichier que la tâche d'un autre agent cite aussi. Elle le dit et ne refuse rien.
+[Les bonnes pratiques](good-practice.md#pas-trop-dagents-à-la-fois)
 
 La première fois dans un projet, votre agent peut demander si vous faites confiance au dossier.
 Répondez-lui dans sa conversation. S'il ne démarre pas et que la raison est *Workspace not trusted* (dossier non approuvé),
@@ -24,8 +29,8 @@ tapez `claude` une fois dans ce projet, choisissez *Yes, I trust this folder* (o
 apparaît aussi dans volee. Une mission apporte en plus une copie séparée, une branche et une liste
 d'actions.
 
-![Le menu s'ouvre avec espace, puis a et w. Dans la fenêtre d'une nouvelle mission, une phrase est tapée : Show the empty state. Le nom show-empty-state vient tout seul. Après Entrée, un nouvel agent est dans l'arbre.](../../../../../public/films/launch.webp)
-*volee tire le nom de vos mots. La démo ne lance rien, et le dit : en vrai, la conversation de l'agent s'ouvre. L'arbre ne montre que son groupe, et `tab` donne la liste complète.*
+![Le menu s'ouvre avec espace, puis a et w. Dans la fenêtre d'une nouvelle mission, une phrase est tapée : Show the empty state. Le nom show-empty-state vient tout seul. Après Entrée, une nouvelle carte est dans l'arbre.](../../../../../public/films/launch.webp)
+*volee tire le nom de vos mots. La démo ne lance rien, et le dit : en vrai, la conversation de l'agent s'ouvre.*
 
 ## Écrire une bonne demande
 
@@ -76,12 +81,8 @@ d'envoyer, votre texte est gardé.
 
 ## Demander la suite
 
-<!-- re-read with the next release: `+` goes closer step by step: from the overview to the cards, then into the agent,
-where volee shows what has finished, how and when, then its last actions. To check: "`+` on its card shows its
-actions". -->
-
 Ce que vous demandez à un agent est une **action** : une ligne dans la liste de sa mission. Quand elle est
-faite, la ligne du haut dit `1 to read` (1 à lire), même s'il n'y a rien à fusionner, par exemple quand
+faite, son résultat est dans To review (`R`), même s'il n'y a rien à fusionner, par exemple quand
 vous aviez posé une question. `o` ouvre le résultat et ce qui pourrait venir ensuite.
 
 - Choisissez avec son chiffre une action que l'agent propose, et lancez-la avec `↵`. **Rien de ce qu'il
@@ -95,9 +96,9 @@ C'est le même agent qui continue : il se souvient donc de ce qu'il a fait.
 
 ## Changer son modèle, ou ce qu'il peut faire
 
-Sélectionnez l'agent, puis tapez `,` et `tab` : vous pouvez changer son modèle, son niveau d'effort et son
-mode d'autorisation. volee attend que l'agent soit au repos, l'arrête, puis le relance dans la même
-conversation. La fenêtre dit d'abord ce que vous perdriez : du texte tapé et pas envoyé, un serveur que
+Sélectionnez l'agent, puis tapez `S` (`maj` et `s`) : vous pouvez changer son modèle, son niveau d'effort et son
+mode d'autorisation. `←` et `→` choisissent, et rien ne change avant `↵`. volee attend que l'agent soit au repos,
+l'arrête, puis le relance dans la même conversation. La fenêtre dit d'abord ce que vous perdriez : du texte tapé et pas envoyé, un serveur que
 l'agent a laissé tourner et qui serait arrêté.
 
 Claude Code peut ensuite montrer l'agent deux fois dans `claude agents` : la session en cours et l'ancienne, arrêtée.
@@ -114,6 +115,9 @@ lead](work-with-a-lead.md). Vous hésitez ? [Les rôles](roles.md).
 
 **Chaque agent utilise votre quota.** On demande à ceux qui distribuent le travail de ne pas dépasser
 trois agents à la fois sans votre accord, mais volee ne le vérifie pas.
+
+**Le travail a commencé petit, et il a grandi ?** Une mission qui reçoit un deuxième agent peut recevoir [un
+coordinateur plus tard](good-practice.md#un-coordinateur-quand-la-mission-grandit), au-dessus des agents déjà là.
 
 <details><summary>volee refuse de le lancer</summary>
 

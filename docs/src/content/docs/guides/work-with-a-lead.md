@@ -17,6 +17,9 @@ role, copies already merged, finished work nobody read. It ends by asking what t
 
 It is an agent like the others, and it uses your quota like the others.
 
+**Its name does not suit you?** `space`, `a`, `n` gives it another one, and so does `volee rename`. Every screen then
+shows the new name, and the old one still finds it. Only you rename a lead, never an agent.
+
 **It is told not to write code, and volee does not check it.** It starts without its editing tools,
 but it keeps the terminal, and a command can write a file.
 
@@ -40,12 +43,9 @@ of them does, tell the lead too.
 
 ## Follow without reading everything
 
-<!-- re-read with the next release: the tree is drawn around a trunk at every width: the lead on top, a branch for
-each mission on one side of the trunk, and a card for each agent that keeps its place whatever the agent does. Under a
-card, what the agent runs. A narrow terminal no longer shows an indented list. With several leads, selecting a lead
-lights up its missions and their agents, and selecting an agent lights its way up to its lead. -->
-
-The tree shows who works for whom: the lead, its missions, their agents.
+The tree shows who works for whom. The lead is on top of a trunk. Each mission is a branch on one side of it, and
+keeps that side. Each agent is a card that keeps its place, whatever the agent does. Under a card, what the agent
+runs.
 
 - **Red** still means you. A permission, and by default a question, comes to you, whoever the
   agent works for. Messages gathers them all: [answer there, or in the conversation](answer-an-agent.md).
@@ -55,9 +55,18 @@ The tree shows who works for whom: the lead, its missions, their agents.
 - **The lead hears the rest.** When an agent under it ends, fails or asks, volee tells the lead,
   and wakes it if it rests. To keep the reports for its next turn, change *reports* in the
   settings (`,`).
-- `+` on a mission shows its actions and what each one gave.
+- `+` goes closer to what you selected, one step at a time: a mission, then one agent and its last actions.
 
 `M` (`shift` and `m`), then `tab`, shows what the agents wrote to one another. You do not have to read it.
+
+**With two leads or more**, the tree shows one lead at a time. A row of tabs names each one, with what matters most
+under it: who waits, finished work, how many work. `]` and `[` go from one to the next, and a digit goes straight
+to one. `v` lists everybody.
+
+<!-- film: lead-tabs -->
+
+**A lead that lasts for days grows heavy.** Its conversation gets long, and each turn costs more. volee can start [a
+fresh conversation for it](good-practice.md#a-lead-that-has-grown-heavy), with its notes, if you choose so.
 
 ## Take the result
 
@@ -81,11 +90,9 @@ Or you tell the lead to: "merge the refunds mission", then "close it".
 | Start an agent | Yes | Yes | **Yes** |
 | Start a lead | Yes | Yes | No |
 
-<!-- re-read with the next release: while your lead may answer for you, the settings will say that Claude Code may still ask you before a merge, and `volee doctor` says it too. A lead is held to the checks as an automatic merge is: refused when a check fails or cannot be read, and right after a push volee waits two minutes before it says that a project has no checks. To check: "When volee sees no check at all, the lead may merge".
--->
-
-**volee refuses a lead's merge** when the last tests failed, or while the checks of the pull request fail
-or still run. When volee sees no check at all, the lead may merge.
+**volee refuses a lead's merge** when the last tests failed, or while the checks of the pull request fail,
+still run or cannot be read. When volee sees no check at all, the lead may merge. Right after a push, volee waits
+two minutes before it says that a project has none.
 
 **A lead is told to merge, or to close, only when you ask it to.** volee does not check
 that you did, so a lead could merge without being asked. It writes down who merged.
@@ -100,19 +107,18 @@ request](read-and-merge.md#merge).
 
 ## Let it answer questions for you
 
-<!-- re-read with the next release: Going back with r to an "on" of config.lua for the lead will ask "Let the lead
-answer in your place, even to publish or to install?  y yes, I let it   esc no". The top line will say "the lead
-answers for you (in config.lua: , changes it)". -->
-
 Off at first. `,` opens the settings: *the lead answers for me*. volee asks for your `y`.
 
 **Its yes then counts as yours**, for a publication too. It never answers a permission. You can
 still answer first. When the lead says nothing for two minutes, the question calls you.
 
+While it is on, the top line says `the lead answers for you`, with the key that takes it back. Claude Code may
+still ask you before a merge: the settings say so, and so does `volee doctor`.
+
 It is told to leave you any question about losing something, such as a deletion. volee cannot
 check that either: a question is free text.
 
-For one agent only, press `,` then `tab` on it: *the lead answers*, yes or no.
+For one agent only, select it and press `S` (`shift` and `s`): *the lead answers*, yes or no.
 
 ## Put your own sessions under it
 
