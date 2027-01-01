@@ -8,18 +8,11 @@ Cette page parle de volee utilisé avec Claude Code.
 
 ## En bref
 
-<!-- re-read with the next release: an automatic merge will wait for the checks of the pull request: refused when a
-check fails or cannot be read, done once those that run pass, after two readings a minute apart (the Journal says once
-that it waits). Right after a push, volee waits two minutes before it says that a project has no checks. A lead is
-held to the same, and a merge you ask for does not change. "It does not wait for the checks" becomes wrong, and the
-advice to make them required is read again. Known limit: a check listed for the first time more than a minute after
-the others passed is not waited for, unless the host requires it. -->
-
 | Votre question | La réponse |
 | --- | --- |
 | Peut-il autoriser une commande sans moi ? | **Non.** Votre silence ne vaut jamais un oui, et si un agent essaie de répondre à votre place, volee refuse |
-| Envoie-t-il mon code quelque part ? | **Oui, à Anthropic, avec votre propre compte Claude.** Sans vous le demander, il envoie le début de la tâche de chaque agent. Il envoie aussi les changements quand la relecture automatique est activée, **et elle l'est si vous avez quitté le premier démarrage avant de choisir**. À nous, il n'envoie rien : nous n'avons aucun serveur |
-| Peut-il fusionner sans moi ? | **Seulement si vous l'activez**, projet par projet. Il fusionne alors les changements à faible risque, ou davantage si vos règles le permettent, mais jamais un changement à haut risque. Il n'attend pas les vérifications de votre [hébergeur de code](../reference/code-hosts.md) : avant d'activer ce réglage, rendez-les obligatoires là-bas, pour la branche où vous fusionnez |
+| Envoie-t-il mon code quelque part ? | **Oui, à Anthropic, avec votre propre compte Claude.** Sans vous le demander, il envoie le début de la tâche de chaque agent. Il envoie aussi les changements quand vous demandez une relecture par IA ou une explication, ou à chaque fois si vous avez activé la relecture automatique : sur une installation neuve, elle est coupée tant que vous ne l'avez pas choisie. À nous, il n'envoie rien : nous n'avons aucun serveur |
+| Peut-il fusionner sans moi ? | **Seulement si vous l'activez**, projet par projet. Il fusionne alors les changements à faible risque, ou davantage si vos règles le permettent, mais jamais un changement à haut risque. Il attend les vérifications de la pull request chez votre [hébergeur de code](../reference/code-hosts.md), et la fusion est refusée quand l'une échoue ou ne peut pas être lue. Une vérification qui apparaît plus d'une minute après la réussite des autres n'est pas attendue, sauf si elle est obligatoire là-bas : rendez obligatoires celles qui comptent, pour la branche où vous fusionnez |
 | Un agent peut-il fusionner ? | **Oui, un « lead »**, c'est-à-dire un agent que vous mettez à la tête d'autres agents. Il ne peut fusionner que leur travail. Sa consigne est d'attendre que vous le demandiez, mais volee ne peut pas vérifier que vous l'avez fait |
 | Quelqu'un sur le réseau peut-il l'atteindre ? | **Non.** Il n'écoute que sur votre machine |
 | Arrête-t-il un agent qui dérape ? | **Non.** volee n'est pas un bac à sable. Voir [ce qu'il ne peut pas empêcher](#ce-que-volee-ne-peut-pas-empêcher) |
@@ -33,6 +26,24 @@ panne, elle est toujours là.
 arrête le daemon, la partie de volee qui écoute en arrière-plan. La demande est toujours dans le terminal
 de l'agent.*
 
+## Si vous utilisez la relecture par IA, passez à la 0.34.0
+
+De la 0.19.0 à la 0.33.0, la session qui relit un travail fini avait un shell limité à des commandes git, et elle
+lisait les réglages de la copie qu'elle relisait. Un projet dont la configuration nomme un programme pouvait le faire
+lancer par cette session, et la session pouvait lire ou écrire un fichier hors de la copie. Il faut pour cela un
+projet, ou un agent qui y travaille, qui pose une telle configuration, et une relecture de ce travail : demandée avec
+`r`, ou par la relecture automatique. Aucun usage n'en est connu.
+
+- **Qui doit mettre à jour :** tous ceux qui utilisent la relecture par IA, par sa touche ou par la relecture
+  automatique.
+- **Comment :** [mettez à jour](../reference/update.md) vers la 0.34.0 ou une version plus récente, relancez le daemon
+  (`volee daemon stop && volee daemon start`), puis quittez volee et relancez-le dans chaque fenêtre. `volee --version`
+  dit quelle version vous avez.
+- **Ce qu'elle répare aussi :** dans la 0.33.0, les remarques d'un deuxième relecteur, qu'a un changement à haut
+  risque, n'étaient pas lues, et la relecture en montrait moins qu'il n'en avait été trouvé.
+
+Seule la dernière version reçoit des correctifs de sécurité.
+
 ## Ce qui sort de votre machine
 
 volee n'a pas de compte, ne mesure pas votre usage et ne cherche pas de mise à jour.
@@ -42,23 +53,21 @@ Mais il lance trois programmes qui vont sur le réseau avec vos identifiants :
 | Ce qui part | Quand | Pour l'arrêter |
 | --- | --- | --- |
 | **Vers Anthropic :** le début de la tâche d'un agent, pour écrire la ligne qui dit à quoi il sert | **Activé au départ.** Une fois par agent, puis de nouveau si sa tâche change | `descriptions`, plus bas |
-| **Vers Anthropic :** les changements d'un travail fini, pour une relecture par une deuxième IA | Quand vous la demandez. Toute seule aussi si vous l'avez cochée, **ou si vous avez quitté le premier démarrage avant de choisir** | *automatic review*, dans les réglages |
+| **Vers Anthropic :** les changements d'un travail fini, pour une relecture ou une explication par une deuxième IA | Quand vous la demandez. Toute seule seulement si vous l'avez activée : sur une installation neuve, la relecture est coupée tant que vous ne l'avez pas choisie, et une explication n'est écrite que sur une touche. Une installation plus ancienne que la 0.31.0 garde la relecture activée | *automatic review* et *explanation of a change*, dans les réglages |
 | **Vers Anthropic :** un compte rendu, un message, votre avis ou l'action suivante, à un agent au repos | Quand un agent qu'il dirige finit ou pose une question, quand quelqu'un lui écrit, quand vous répondez | *reports*, dans les réglages, pour les comptes rendus seulement |
-| **Vers Anthropic :** les noms et emplacements de vos projets, et ce qu'ouvre l'IA du premier démarrage. volee lui demande de n'ouvrir que des fichiers comme leur README ; [rien ne l'empêche d'en ouvrir d'autres](first-start.md#ce-quelle-peut-lire) | Seulement si vous acceptez [de l'aide au premier démarrage](first-start.md#3-une-ia-complète-la-liste-si-vous-le-voulez) | Tapez `m` sur cet écran : vous choisissez vos projets à la main, sans IA |
+| **Vers Anthropic :** les noms et emplacements de vos projets, et ce qu'ouvre l'IA du premier démarrage : les fichiers qui décrivent un projet, comme son README. [Un hook de volee lui refuse le reste](#ce-que-peuvent-faire-les-sessions-dia-de-volee) | Seulement si vous acceptez [de l'aide au premier démarrage](first-start.md#3-une-ia-complète-la-liste-si-vous-le-voulez) | Tapez `m` sur cet écran : vous choisissez vos projets à la main, sans IA |
 | **Vers GitHub :** des questions sur vos pull requests, et la demande d'en fusionner une | Pendant que des agents travaillent sur des branches ; quand vous fusionnez | Sans `gh`, rien n'y part, mais volee ne peut pas fusionner dans un projet hébergé sur GitHub. [Chez un autre hébergeur](../reference/code-hosts.md), il ne fusionne jamais |
 | **Vers l'hébergeur de votre projet :** un `git fetch`, et la liste de ses étiquettes | Avant que volee lance un agent ; pendant qu'une mission (un objectif et ses agents) prépare une version | Aucun réglage ne l'arrête |
 
 Tout ce qui part vers Anthropic compte dans votre quota Claude. La ligne qui décrit un agent
-demande un appel court à un petit modèle ; une relecture lit tout le changement. Quand vous changez le
+demande un appel court à un petit modèle ; une relecture ou une explication lit tout le changement, et volee dit ce que coûte une explication avant que vous la demandiez. Quand vous changez le
 modèle d'un agent, toute sa conversation est renvoyée, une seule fois : plus elle est
 longue, plus elle utilise de quota.
 
-<!-- re-read with the next release: config.lua no longer wins. What you choose in volee wins over it, both are shown,
-r goes back to the file, and volee never writes that file. "What this file says always wins" becomes wrong. And the automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. -->
-
 La relecture et les comptes rendus se règlent dans volee : tapez `,`. Le changement prend effet
 immédiatement. Les descriptions se désactivent dans `~/.config/volee/config.lua` ; lancez ensuite `volee
-daemon stop`. Ce fichier l'emporte toujours, et vous pouvez y régler les trois :
+daemon stop`. Vous pouvez y régler les trois. Ce que vous choisissez dans volee l'emporte
+sur sa ligne : les deux sont affichés, `r` revient au fichier, et volee n'écrit jamais ce fichier.
 
 ```lua
 return {
@@ -69,6 +78,30 @@ return {
 ```
 
 volee ne lance jamais `git push`. Vos agents peuvent le faire, comme ils le pouvaient sans volee.
+
+## Ce que peuvent faire les sessions d'IA de volee
+
+volee lance lui-même des sessions Claude Code pour trois choses. Ce qu'elles lisent part chez Anthropic.
+
+- **La relecture et l'explication d'un changement.** Depuis la 0.34.0, c'est une seule sorte de session, et elle ne
+  fait que lire : trois outils (`Read`, `Grep`, `Glob`), pas de shell, aucun outil qui écrit, aucun outil réseau,
+  aucun outil d'un serveur MCP, les hooks coupés, et un plafond à son coût. volee lit lui-même les commits et le diff
+  et les donne dans la demande, comme des données écrites par d'autres. Seuls vos propres réglages Claude Code sont
+  chargés, jamais ceux de la copie qu'elle lit, et les consignes du projet sont celles de la branche où vous
+  fusionnez. Elle ne lance pas vos tests.
+  - Qu'elle ne puisse pas lire hors de la copie qu'elle relit est mesuré sur Claude Code 2.1.358. Aucune option de
+    Claude Code ne le promet.
+  - Les serveurs MCP de votre compte sont listés à la session. Ils n'ont pas été appelés en deux essais.
+  - Un ordre glissé dans un diff n'a pas été suivi pendant les essais. C'est une mesure, pas une garantie.
+- **L'IA du premier démarrage, si vous l'acceptez.** Depuis la 0.32.0, elle a quatre outils et aucun serveur MCP, et
+  un hook de volee juge chacun de ses appels d'outil avant que vos propres réglages soient lus. Elle liste des
+  dossiers, lit les fichiers qui décrivent un projet sous votre dossier personnel (`README*`, `CLAUDE.md`,
+  `AGENTS.md`, `GEMINI.md`, `.git/HEAD`, `package.json`, `Cargo.toml`, `pyproject.toml`, `go.mod`) et lance deux
+  commandes de volee. Tout le reste lui est refusé, et un hook qui échoue refuse.
+  - Elle voit quand même les noms de vos fichiers et dossiers, et elle lit ces fichiers en entier.
+  - Des réglages imposés par une organisation peuvent couper les hooks.
+  - `m` sur cet écran fait l'étape sans IA.
+- **La ligne qui dit à quoi sert un agent.** Un appel court à un petit modèle, sans outil.
 
 ## Ce qu'il lit et ce qu'il écrit
 
@@ -115,10 +148,13 @@ temps](../reference/promises.md#ce-quil-garde-et-combien-de-temps)
   peut se faire passer pour vous.
 - **Une relecture qui laisse passer une erreur.** Ce n'est qu'un avis. Le niveau de risque n'est
   qu'un avis, lui aussi : il suit des règles simples, comme la taille du changement et les fichiers touchés.
+- **Un programme que nomme la configuration git d'un projet** : un moniteur de fichiers, un filtre, une commande
+  ssh, un hook. git le lance quand volee lit l'état de ce projet, comme tout git le fait là. volee ne les coupe pas
+  encore, sauf pour ce que lit la relecture. C'est une limite connue de la 0.34.0.
 - **Une version falsifiée.** L'installeur vérifie que le fichier est arrivé entier, si votre
   machine a `sha256sum`. Les versions ne sont pas signées.
 
-volee est un programme jeune : sa version 1.0 n'est pas sortie, et seule la dernière version reçoit des
+volee est [en bêta](what-volee-is.md#volee-est-en-bêta), et seule sa dernière version reçoit des
 correctifs de sécurité. Vous avez trouvé un problème ?
 [Signalez-le en privé](https://github.com/volee-org/volee/security/advisories/new) (en
 anglais).
@@ -129,7 +165,7 @@ anglais).
   déjà. Il peut aussi en arrêter un et le relancer, pour changer ses réglages : il le fait quand vous le
   demandez. Un lead peut le demander aussi, mais seulement pour le modèle et le niveau d'effort (le temps
   de réflexion). Enfin, volee lance `claude` un court moment, sans ses outils d'édition, pour écrire la
-  ligne qui décrit un agent ou pour relire un travail.
+  ligne qui décrit un agent, pour relire un travail ou pour l'expliquer.
 - **Il ne tape jamais rien dans la conversation d'un agent.** Seules vos propres touches y arrivent, et
   seulement après que vous avez choisi d'écrire : ouvrir une conversation permet de la lire, rien de plus.
   Un message que vous envoyez, ou le compte rendu d'un autre agent, n'est pas tapé non plus. volee le remet

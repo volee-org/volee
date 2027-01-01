@@ -105,10 +105,10 @@ local secrets.
 **What it sends.** volee has no server, no account and no usage statistics. But it runs `claude`
 with your own account, on your quota. **The beginning of each agent's task goes to Anthropic
 without being asked**, to write one line about it. So does a finished change when you ask for an
-AI review, or each time if the automatic review is on: you choose at the first start, and it is
-on if you skip that step. So do the names of your projects and files such as their README, if you
-accept the help of an AI at that first start. Reports, messages and next steps wake agents that
-rest. The line, the review and the reports can be turned off. volee also uses `git` and `gh`,
+AI review or an explanation of it, or each time if you turned the automatic review on: on a new
+installation it is off until you choose it. So do the names of your projects and files such as
+their README, if you accept the help of an AI at the first start. Reports, messages and next steps wake agents that
+rest. The line, the review, the explanation and the reports can be turned off. volee also uses `git` and `gh`,
 with your sign-ins.
 
 **What it does not do**, and the exceptions:
@@ -148,7 +148,8 @@ From source, with Rust 1.90 or later:
 cargo install --locked --git https://github.com/volee-org/volee volee-cli
 ```
 
-volee is young, before 1.0: only its latest version gets security fixes.
+volee is in [beta](#beta): only its latest version gets security fixes. If you use the AI review,
+update to 0.34.0 or later: [SECURITY.md](SECURITY.md) says why.
 
 ## Contributing
 

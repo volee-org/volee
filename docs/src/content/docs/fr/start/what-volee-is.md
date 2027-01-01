@@ -36,11 +36,6 @@ attention qui ne suit plus.
   menée par l'un d'eux. Rien de cela n'est obligatoire : [votre façon de
   travailler](../guides/your-way.md).
 
-<!-- re-read with the next release: the tree is drawn around a trunk at every width: the lead on top, a branch for
-each mission on one side of the trunk, and a card for each agent that keeps its place whatever the agent does. Under a
-card, what the agent runs. A narrow terminal no longer shows an indented list. The films that show the tree are made
-again. -->
-
 ![Dans l'arbre, la sélection part d'un worker en rouge, qui attend une autorisation. Elle monte au coordinateur de sa mission, puis au lead, et redescend jusqu'au worker.](../../../../../public/films/tree.webp)
 *Suivez la sélection : un worker, son coordinateur, puis le lead qui les dirige.*
 

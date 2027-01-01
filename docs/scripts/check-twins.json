@@ -16,7 +16,7 @@
   "home": "c2d6409bf329",
   "project/how-volee-is-tested": "a29b6220cb53",
   "project/how-we-measured": "a8c73cfd7ce8",
-  "project/whats-new": "6c83b8e6d9d2",
+  "project/whats-new": "391a82902e6c",
   "reference/agents": "cdfc0b060c19",
   "reference/code-hosts": "66ed9b84a1c6",
   "reference/commands": "4f3fc3651cb1",
@@ -35,6 +35,6 @@
   "start/how-it-works": "35462f30522f",
   "start/installation": "5fa38634f4e6",
   "start/questions": "8801ee8d2882",
-  "start/security": "6203fb6ff47e",
+  "start/security": "69273d408d91",
   "start/what-volee-is": "508495c90c1c"
 }

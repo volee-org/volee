@@ -8,18 +8,11 @@ This page is about volee with Claude Code.
 
 ## In short
 
-<!-- re-read with the next release: an automatic merge will wait for the checks of the pull request: refused when a
-check fails or cannot be read, done once those that run pass, after two readings a minute apart (the Journal says once
-that it waits). Right after a push, volee waits two minutes before it says that a project has no checks. A lead is
-held to the same, and a merge you ask for does not change. "It does not wait for the checks" becomes wrong, and the
-advice to make them required is read again. Known limit: a check listed for the first time more than a minute after
-the others passed is not waited for, unless the host requires it. -->
-
 | Your question | The answer |
 | --- | --- |
 | Can it allow a command without me? | **No.** Silence is never a yes, and when an agent tries to answer for you, volee refuses |
-| Does it send my code somewhere? | **Yes, to Anthropic, through your own Claude account.** Without being asked: the beginning of each agent's task. The changes themselves, if the automatic review is on, **and it is on if you left the first start before choosing**. Never to us: volee has no server |
-| Can it merge without me? | **Not by itself, unless you turn it on**, project by project. Then low risk changes, or more if your own rules say so; never one rated high. It does not wait for the checks of your [code host](../reference/code-hosts.md): before you turn it on, make them required there, for the branch you merge into |
+| Does it send my code somewhere? | **Yes, to Anthropic, through your own Claude account.** Without being asked: the beginning of each agent's task. The changes themselves, when you ask for an AI review or an explanation, or each time if you turned the automatic review on: on a new installation it is off until you choose it. Never to us: volee has no server |
+| Can it merge without me? | **Not by itself, unless you turn it on**, project by project. Then low risk changes, or more if your own rules say so; never one rated high. It waits for the checks of the pull request on your [code host](../reference/code-hosts.md), and is refused when one fails or cannot be read. A check that appears more than a minute after the others passed is not waited for, unless it is required there: make the ones that count required, for the branch you merge into |
 | Can an agent merge? | **Yes, a lead**: an agent you put in charge of others, for their work only. It is told to do so only when you ask, and volee cannot check that you did |
 | Can someone on the network reach it? | **No.** It listens on your machine only |
 | Does it stop an agent that goes wrong? | **No.** volee is not a sandbox. See [what it cannot prevent](#what-volee-cannot-prevent) |
@@ -32,6 +25,22 @@ and goes on asking there if volee stops or breaks down.
 daemon, the part of volee that listens in the background. The request is still in the agent's own
 terminal.*
 
+## If you use the AI review, update to 0.34.0
+
+From 0.19.0 to 0.33.0, the session that reviews a finished work had a shell limited to git commands, and it read
+the settings of the copy it reviewed. A project whose own configuration names a program could make that session run
+it, and the session could read or write a file outside the copy. It takes a project, or an agent working in it,
+that sets such a configuration, and a review of that work: asked with `r`, or by the automatic review. No use of it
+is known.
+
+- **Who should update:** everybody who uses the AI review, by its key or by the automatic review.
+- **How:** [update](../reference/update.md) to 0.34.0 or later, restart the daemon (`volee daemon stop && volee
+  daemon start`), then quit and run volee again in every window. `volee --version` says which version you have.
+- **What else it repairs:** in 0.33.0 the findings of a second reviewer, which a high risk change has, were not
+  read, and the review showed fewer findings than were found.
+
+Only the latest version gets security fixes.
+
 ## What leaves your machine
 
 volee has no account, no usage statistics and no update check. But it runs three
@@ -40,22 +49,20 @@ programs that use the network, with your sign-ins: `claude`, `gh` and `git`.
 | What goes | When | To stop it |
 | --- | --- | --- |
 | **To Anthropic:** the beginning of an agent's task, to write the line that says what it is for | **On.** Once per agent, again if its task changes | `descriptions` below |
-| **To Anthropic:** the changes of a finished work, for a review by a second AI | When you ask. By itself if you ticked it, **or if you left the first start before choosing** | *automatic review*, in the settings |
+| **To Anthropic:** the changes of a finished work, for a review or an explanation by a second AI | When you ask. By itself only if you turned it on: on a new installation the review is off until you choose it, and an explanation is written only on a key. An installation older than 0.31.0 keeps the review on | *automatic review* and *explanation of a change*, in the settings |
 | **To Anthropic:** a report, a message, your opinion or the next task, to an agent at rest | When an agent it is in charge of ends or asks, when somebody writes to it, when you answer | *reports*, in the settings, for the reports only |
-| **To Anthropic:** the names and places of your projects, and what the AI of the first start opens. volee asks it to open only files such as their README; [nothing prevents it from opening more](first-start.md#what-it-can-read) | Only if you accept [help the first time](first-start.md#3-an-ai-completes-the-list-if-you-want) | Press `m` on that screen: you do the same by hand, without an AI |
+| **To Anthropic:** the names and places of your projects, and what the AI of the first start opens: the files that describe a project, such as its README. [A hook of volee refuses the rest](#what-the-ai-sessions-of-volee-may-do) | Only if you accept [help the first time](first-start.md#3-an-ai-completes-the-list-if-you-want) | Press `m` on that screen: you do the same by hand, without an AI |
 | **To GitHub:** questions about your pull requests, and the merge of one | While agents work on branches; when you merge | Without `gh`, nothing goes there, and volee cannot merge a project that is on GitHub. [On another host](../reference/code-hosts.md), it never merges |
 | **To where your project is hosted:** a `git fetch`, and the list of its tags | Before volee starts an agent; while a mission, a goal and its agents, prepares a version | No setting |
 
 All that goes to Anthropic uses your Claude quota. A description is one short call to a
-small model; a review reads the whole change. When you change the model of an agent, its whole
+small model; a review or an explanation reads the whole change, and volee says what an explanation costs before you ask. When you change the model of an agent, its whole
 conversation is sent again, one time: the longer it is, the more quota that uses.
-
-<!-- re-read with the next release: config.lua no longer wins. What you choose in volee wins over it, both are shown,
-r goes back to the file, and volee never writes that file. "What this file says always wins" becomes wrong. And the automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. -->
 
 The review and the reports are in volee's settings: press `,`. The change counts immediately. The
 descriptions are turned off in `~/.config/volee/config.lua`, then with `volee daemon
-stop`. What this file says always wins, so all three can be written there:
+stop`. All three can be written there. What you choose in volee wins over its line: both are shown, `r` goes back
+to the file, and volee never writes that file.
 
 ```lua
 return {
@@ -66,6 +73,29 @@ return {
 ```
 
 volee never runs `git push`. Your agents can, as they could without volee.
+
+## What the AI sessions of volee may do
+
+volee starts Claude Code sessions of its own for three things. What they read goes to Anthropic.
+
+- **The review and the explanation of a change.** Since 0.34.0 it is one kind of session, and it only reads: three
+  tools (`Read`, `Grep`, `Glob`), no shell, no tool that writes, no network tool, no tool of an MCP server, hooks
+  off, and a ceiling on its cost. volee reads the commits and the diff itself and gives them in the request, as data
+  written by others. Only your own Claude Code settings are loaded, never those of the copy it reads, and the
+  instructions of the project are those of the branch you merge into. It does not run your tests.
+  - That it cannot read outside the copy it reviews is measured on Claude Code 2.1.358. No option of Claude Code
+    promises it.
+  - The MCP servers of your account are listed to the session. They were not called in two tries.
+  - An order planted in a diff was not followed in the trials. That is a measure, not a guarantee.
+- **The AI of the first start, if you accept it.** Since 0.32.0 it has four tools and no MCP server, and a hook of
+  volee judges each of its tool calls before your own settings are read. It lists folders, reads the files that
+  describe a project under your home (`README*`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.git/HEAD`, `package.json`,
+  `Cargo.toml`, `pyproject.toml`, `go.mod`) and runs two volee commands. Anything else is refused, and a hook that
+  fails refuses.
+  - It does see the names of your files and folders, and it reads those files whole.
+  - Settings imposed by an organisation can turn hooks off.
+  - `m` on that screen does the step with no AI.
+- **The line that says what an agent is for.** One short call to a small model, with no tool.
 
 ## What it reads and writes
 
@@ -108,10 +138,13 @@ long](../reference/promises.md#what-it-keeps-and-for-how-long)
 - **A program built to deceive.** If it runs as you, it can pass for you.
 - **A review that misses something.** It is an opinion. So is the risk level, which
   follows simple rules: the size of a change, the files it touches.
+- **A program that the git configuration of a project names**: a filesystem monitor, a filter, an ssh command, a
+  hook. git runs it when volee reads the state of that project, as any git does there. volee does not switch them
+  off yet, except for what the review reads. It is a known limit of 0.34.0.
 - **A forged release.** The installer checks that the file arrived whole, if your machine has
   `sha256sum`. Releases are not signed.
 
-volee is young, before 1.0, and only its latest version gets security fixes. Found
+volee is [in beta](what-volee-is.md#volee-is-in-beta), and only its latest version gets security fixes. Found
 a problem? [Report it privately](https://github.com/volee-org/volee/security/advisories/new).
 
 ## What it never does, and the exceptions
@@ -119,7 +152,7 @@ a problem? [Report it privately](https://github.com/volee-org/volee/security/adv
 - **It starts no new agent on its own.** It can wake one that exists. To change the settings of an
   agent, it has to stop it, then start it again: it does so when you ask. A lead can ask for it too,
   for the model and the effort (how long the agent thinks). And it runs `claude` for a moment, without its editing tools, to write a
-  description or a review.
+  description, a review or an explanation.
 - **It never types into an agent.** Except your own keys, once you have chosen to
   write in its conversation. Opening it only reads. A message you send it, or the report of another agent,
   is not typed: volee hands it to Claude Code, and a text you had begun at the agent's prompt stays as it is.

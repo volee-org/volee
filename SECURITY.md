@@ -2,8 +2,16 @@
 
 ## Supported versions
 
-volee is in early development. While its version is below 1.0, only the latest
-release receives security fixes.
+volee is in beta. While its version is below 1.0, only the latest release receives
+security fixes.
+
+**If you use the AI review, update to 0.34.0 or later.** From 0.19.0 to 0.33.0, the session of
+the AI review had a shell limited to git commands and read the settings of the worktree it
+reviewed. A repository whose own configuration names a program could make that session run it,
+and the session could read or write a file outside the worktree. It needs a repository, or an
+agent working in it, that sets such a configuration, and a review of that work (asked with `r`,
+or by `review.auto`). No use of it is known. The [CHANGELOG](CHANGELOG.md) of 0.34.0 says how
+to update.
 
 | Version        | Supported |
 | -------------- | --------- |
@@ -115,10 +123,9 @@ built to pass for you: see [What volee trusts](#what-volee-trusts).
 - **No agent changes the settings of volee through volee**, which looks at who asks.
   - Turning on `lead.answers` for all takes the interface or `config.lua`: written in
     `settings.json` by anything else, it does not count.
-  - An agent that can run any command can still edit `config.lua`, whose word is yours.
+  - An agent that can run any command can still edit `config.lua`, whose word is yours
+    wherever you chose nothing in volee: what you choose there wins over its line.
     What prevents that is its permission mode or its sandbox, not volee.
-    <!-- re-read with the next release: what is chosen in volee wins over config.lua, and
-    the automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. -->
   - A program volee cannot identify, such as a script with no terminal, may change how
     volee looks and sounds, and no other setting.
 - **With no answer, volee decides nothing.** Claude Code asks in its own terminal.
@@ -154,8 +161,19 @@ built to pass for you: see [What volee trusts](#what-volee-trusts).
   | --- | --- | --- |
   | Resuming a stopped session, to give it a message, your opinion, a report or the next action of its mission | On | *reports* in the settings (`,`), or `reports = { wake = false }`: for the reports only |
   | Describing an agent in one line, from the beginning of its task, with no tool | On | `descriptions = { model = false }` in `config.lua` |
-  | Reviewing finished work, in plan mode and without Claude Code's editing tools | On. The guided start turns it off unless you tick it, but only once you confirm your choices: **leave before that, and it stays on** | *automatic review* in the settings, or `review = { auto = false }`: then only when you ask |
+  | Reviewing or explaining finished work, in a session that only reads (see below) | The automatic review is off on a new installation until you choose it; an installation older than 0.31.0 keeps it on. An explanation is written only on a key, unless you set `review.explain` otherwise | *automatic review* and *explanation of a change* in the settings, or `review = { auto = false }`: then only when you ask |
 
+- **The session that reviews or explains a change only reads.** What it reads goes to Anthropic.
+  - It has three tools (`Read`, `Grep`, `Glob`): no shell, no tool that writes, no network tool,
+    no tool of an MCP server, hooks off, and a ceiling on its cost. volee reads the commits and
+    the diff itself, with git's own driver only, and gives them in the request as data
+    ([ADR 0092](docs/src/adr/0092-a-change-is-explained-where-it-is-read.md)).
+  - Only your own Claude Code settings are loaded, never those of the worktree it reads. The
+    instructions of the project are read from the base of the change.
+  - That it cannot read outside its worktree is measured on Claude Code 2.1.358 and not promised
+    by an option of Claude Code. The MCP servers of your account are listed to it; they were not
+    called in two tries. An order planted in a diff was not followed in the trials: a measure,
+    not a guarantee.
 - **During the guided start, a Claude Code session looks for your projects, only if you
   accept it.** What it reads goes to Anthropic.
   - That session has four tools and no MCP server, and a hook of volee judges each of its
@@ -217,4 +235,7 @@ These follow from the design and are not vulnerabilities:
 - **The multiplexer.** Showing a pane and relaying keys goes through the one you
   use (Rex, tmux, tuios or herdr), which any process of yours can drive too.
 - **Your tools.** volee runs your `git`, `gh`, `claude` and the editor and diff
-  commands of your configuration, with your sign-ins.
+  commands of your configuration, with your sign-ins. When the git configuration of a
+  repository names a program (a filesystem monitor, a filter, an ssh command, a hook), git
+  runs it when volee reads the state of that repository, as any git does there. volee does
+  not switch them off yet, except for what the review reads: a known limit of 0.34.0.

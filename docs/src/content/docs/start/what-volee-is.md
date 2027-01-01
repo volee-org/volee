@@ -35,11 +35,6 @@ it was in. The agents are fast. What runs out is your attention.
   team with a session that leads it. None of it is required: [your way of
   working](../guides/your-way.md).
 
-<!-- re-read with the next release: the tree is drawn around a trunk at every width: the lead on top, a branch for
-each mission on one side of the trunk, and a card for each agent that keeps its place whatever the agent does. Under a
-card, what the agent runs. A narrow terminal no longer shows an indented list. The films that show the tree are made
-again. -->
-
 ![In the tree, the selection starts on a worker in red, which waits for a permission. It goes up to the coordinator of its mission, up again to the lead, then back down to the worker.](../../../../public/films/tree.webp)
 *Follow the selection: a worker, its coordinator, then the lead above them.*
 

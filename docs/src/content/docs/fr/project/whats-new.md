@@ -9,6 +9,112 @@ connues de chaque version, est dans le [journal des versions](../../../../../../
 [La mise à jour](../reference/update.md) se fait toujours de la même façon. Sous une version, **À savoir** dit ce
 qu'elle a de particulier.
 
+volee est [en bêta](../start/what-volee-is.md#volee-est-en-bêta) : lisez **À savoir** et les limites connues d'une
+version avant de l'installer.
+
+## 0.34.0, 1er janvier 2027
+
+**Un travail fini dit ce qu'il est avant son diff.** Ce qui était demandé, ce que l'agent dit avoir fait et ce que
+volee a vérifié, chaque ligne avec le nom de qui le dit.
+
+- **Si vous utilisez la relecture par IA, mettez à jour** : cette version ferme une faiblesse de la session de
+  relecture des versions 0.19.0 à 0.33.0.
+  [Qui doit mettre à jour, et comment](../start/security.md#si-vous-utilisez-la-relecture-par-ia-passez-à-la-0340).
+- La relecture par IA est maintenant une session que volee lance lui-même, et qui ne fait que lire. `r` et la
+  relecture automatique marchent comme avant pour vous. Ce n'est plus le `/code-review` de Claude Code, que vous
+  pouvez toujours lancer vous-même.
+- `a` dans la fenêtre de relecture demande à un petit modèle d'expliquer le changement : ce qu'il fait, pourquoi, où
+  regarder d'abord. Rien n'est écrit tant que vous ne le demandez pas, et le coût est dit avant. volee vérifie chaque
+  endroit cité ; le reste est l'avis d'un modèle, et il ne bloque rien.
+- `d` dans la fenêtre de relecture approuve ce que vous avez lu. Le travail revient dans To review quand l'agent fait
+  un nouveau commit.
+- Un seul réglage pour la langue dans laquelle une IA vous écrit : `volee language`, ou les réglages (`,`). Les
+  écrans de volee restent en anglais.
+
+**À savoir :**
+
+- La base de données ne change pas : la 0.33.0 l'ouvre ensuite.
+- Relancez le daemon, puis quittez volee et relancez-le dans chaque fenêtre : `volee daemon stop && volee daemon start`.
+- volee vous demande une fois dans quelle langue l'IA vous écrit. `esc` garde ce que volee suppose.
+
+**Limites connues :**
+
+- Quand la configuration git d'un projet nomme un programme (un moniteur de fichiers, un filtre, une commande ssh,
+  un hook), git le lance quand volee lit l'état de ce projet, comme tout git le fait là. volee ne les coupe pas
+  encore, sauf pour ce que lit la relecture.
+- Que la session de relecture ne puisse pas lire hors de la copie qu'elle relit est mesuré sur Claude Code 2.1.358,
+  et aucune option de Claude Code ne le promet. Les serveurs MCP de votre compte lui sont listés ; ils n'ont pas été
+  appelés en deux essais.
+- Dans la fenêtre de relecture, une ligne plus longue que sa colonne finit par `…` : `u` montre une seule colonne,
+  deux fois plus large, et `D` ouvre votre propre outil de diff.
+- En français, une ligne d'une explication peut commencer par « : ».
+- Les autres sont dans le journal des versions, sous « Known limits ».
+
+## 0.33.0, 31 décembre 2026
+
+**Le travail d'un agent se lit comme une pull request.** Une fenêtre montre l'arbre du changement à côté de son diff.
+Vous marquez les fichiers que vous avez lus, et vos remarques partent ensemble en une seule demande de correction,
+que vous voyez avant son envoi.
+
+- Le travail fini a sa propre fenêtre, To review (`R`), à part de ce qui attend une réponse.
+- Avec plusieurs leads, l'arbre en montre un à la fois, avec un onglet pour chacun : `]` et `[` changent d'onglet.
+- `volee rename <lead> <nouveau nom>` donne un autre nom à un lead.
+- volee coûte moins pendant que vos agents travaillent que la 0.31.0, là où la 0.32.0 coûtait environ deux fois plus.
+
+**À savoir :**
+
+- La base de données ne change pas : la 0.32.0 l'ouvre ensuite.
+- `d` sur un travail fini ouvre la fenêtre de relecture. Votre propre outil de diff est `D`, dans cette fenêtre.
+- `R` ouvre To review. Le risque relevé à la main est maintenant `K`.
+- Les réglages d'un agent sont sur `S`. `,` n'ouvre plus que les réglages de volee et les bonnes pratiques.
+- Le travail fini a quitté Messages : `M` garde ce qui attend une réponse.
+
+## 0.32.0, 30 décembre 2026
+
+**volee s'occupe des bonnes pratiques avec vos agents** : ce que recommande la documentation de Claude Code, fait ou
+proposé à un moment calme, et seulement là où vous l'avez choisi. [Les bonnes pratiques](../guides/good-practice.md)
+
+- Vous choisissez une position, pour tout, pour un projet ou pour une mission : volee s'en occupe, volee propose, ou
+  jamais. Une partie est retenue exprès dans cette version : elle est coupée, ou elle demande d'abord.
+- Les missions closes ont leur propre page, History (`H`).
+- Chaque rôle a des consignes que vous pouvez lire et compléter.
+- L'IA du premier démarrage est encadrée : [un hook de volee lui refuse ce qu'on ne lui a pas demandé de
+  lire](../start/security.md#ce-que-peuvent-faire-les-sessions-dia-de-volee).
+- `O` ouvre ce que l'agent sélectionné a lancé, et ce qu'écrit chaque commande.
+
+**À savoir :**
+
+- **Cette version change la base de données**, et la 0.31.0 refuse ensuite de l'ouvrir. Pour pouvoir revenir en
+  arrière, [faites d'abord une
+  copie](../reference/update.md#avant-de-mettre-à-jour-si-vous-risquez-de-vouloir-revenir), de votre état et de votre
+  configuration.
+- volee vous pose une fois la question des bonnes pratiques, le curseur sur **volee proposes**. Tant que vous n'avez
+  pas répondu, volee ne fait et ne dit rien de nouveau.
+- Un compte rendu ou un message qui n'a pas pu être remis après trois essais n'est pas retenté plus tard : une ligne
+  rouge du Journal le dit, et Messages dit `NOT arrived`.
+
+## 0.31.0, 29 décembre 2026
+
+**Le nouvel arbre.** Un tronc au milieu, votre lead en haut, une branche par mission, et chaque agent sur une carte
+qui garde sa place quoi qu'il fasse. Sous une carte, vous lisez ce que l'agent lance.
+
+- `+` s'approche et `-` revient, de la vue d'ensemble aux cartes, puis dans un lead, une mission ou un worker.
+- `s` change l'ordre de la liste, qui est le même arbre mis en lignes.
+- Vous pouvez changer chaque réglage dans volee, même s'il est écrit dans `config.lua` : votre choix l'emporte, les
+  deux valeurs sont affichées, et `r` revient au fichier, que volee n'écrit jamais.
+- Une fusion automatique attend les vérifications de la pull request : elle est refusée quand l'une échoue ou ne peut
+  pas être lue.
+
+**À savoir :**
+
+- La base de données ne change pas. Revenir à la 0.30.0 demande quand même [une copie faite
+  avant](../reference/update.md#avant-de-mettre-à-jour-si-vous-risquez-de-vouloir-revenir).
+- La relecture automatique est coupée tant que vous ne l'avez pas choisie, sur une installation neuve : elle utilise
+  votre quota. Une installation qui tourne déjà la garde activée.
+- La colonne ROLE a quitté la liste : le rôle se lit à l'endroit où est la ligne.
+- Une vérification listée pour la première fois plus d'une minute après la réussite de toutes les autres n'est pas
+  attendue, sauf si GitHub l'exige.
+
 ## 0.30.0, 28 décembre 2026
 
 **Un seul écran.** L'arbre de vos agents est toujours là. Messages, le Journal et les Worktrees s'ouvrent
