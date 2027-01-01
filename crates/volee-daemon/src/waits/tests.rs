@@ -546,6 +546,32 @@ fn a_declared_wait_goes_before_words_and_ends_with_the_persons() {
     assert_eq!(waits(&session, &kept), None);
 }
 
+/// A command with words after it is the person's request and starts the
+/// agent's turn: the wait is over, though it answers no opinion (ADR 0072).
+#[test]
+fn a_command_with_words_ends_a_wait() {
+    let mut session = Session::default();
+    session.prompt(PERSON).says(WAITS);
+    assert!(session.why().is_some());
+    session.prompt("/review the diff of the last release");
+    assert_eq!(session.why(), None);
+
+    let mut session = Session::default();
+    session.prompt(PERSON).says("Done for now.");
+    let mut kept = Kept::default();
+    let said = Declared {
+        at: 2_500,
+        why: "the release key".to_owned(),
+    };
+    kept.declared.insert("s".to_owned(), said);
+    let idle = || Session::agent(AgentState::Idle);
+    assert!(session.marked(idle(), &kept).0.unwrap().declared);
+    session
+        .prompt("/review the diff of the last release")
+        .says("Reviewed.");
+    assert_eq!(session.marked(idle(), &kept).0, None);
+}
+
 /// The one above it may give what it waits for. Another agent does not.
 #[test]
 fn a_declared_wait_ends_with_a_later_turn_of_the_agent_above() {

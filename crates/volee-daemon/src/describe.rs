@@ -85,6 +85,9 @@ pub(crate) fn is_description_session(name: Option<&str>) -> bool {
 pub(crate) enum Origin {
     /// The task volee launched the agent with, or what the person asked.
     Task,
+    /// A text the agent received and that nobody is known to have written:
+    /// kept for what it says, never as a task somebody gave.
+    Unknown,
     /// Only the name of the session.
     Name,
 }
@@ -105,6 +108,8 @@ pub(crate) struct Inputs {
     pub(crate) launch_task: Option<String>,
     /// The first request among its first prompts.
     pub(crate) first_request: Option<String>,
+    /// Nobody knows who wrote that first request.
+    pub(crate) first_unknown: bool,
     /// Its newest long request ([`is_brief`]), whatever was said since.
     pub(crate) last_brief: Option<String>,
     /// The name of the session.
@@ -168,6 +173,13 @@ pub(crate) fn source_of(inputs: &Inputs) -> Option<Source> {
         return Some(task(launched));
     }
     if let Some(first) = inputs.first_request.clone() {
+        if inputs.first_unknown {
+            return Some(Source {
+                text: gist(&first),
+                origin: Origin::Unknown,
+                role,
+            });
+        }
         let latest = inputs
             .last_brief
             .as_ref()
@@ -377,9 +389,15 @@ pub(crate) fn prompt(source: &Source, language: &Language) -> String {
     let role = source
         .role
         .map_or_else(String::new, |role| format!(" The agent is {role}."));
+    // Never said to be a task somebody gave when nobody is known to.
+    let given = if source.origin == Origin::Unknown {
+        "a text an AI coding agent received; nobody knows who wrote it, and it is called the \
+         task below"
+    } else {
+        "the task a person gave to an AI coding agent"
+    };
     format!(
-        "You label coding agents on a dashboard. Below is the task a person gave to an AI \
-         coding agent.{role} Write ONE short noun phrase, at most {ASKED} characters, that \
+        "You label coding agents on a dashboard. Below is {given}.{role} Write ONE short noun phrase, at most {ASKED} characters, that \
          names what this agent is for and its part: its goal and role, not its method. Rephrase, \
          never copy the words of the task, and never start with a verb in the infinitive or the \
          imperative. Examples of the style: \"Repair of the login, with a test\"; \"Réparation de la \
@@ -651,6 +669,7 @@ impl Descriptions {
         Inputs {
             launch_task: launch.and_then(|record| record.task.clone()),
             first_request: digest.first_request.clone(),
+            first_unknown: digest.first_request_unknown,
             last_brief: digest.brief.clone(),
             name: card.name.clone(),
             place: launch.map(|record| record.kind),
@@ -1396,6 +1415,47 @@ mod tests {
         // Claude Code writes words of its own around what comes from another session.
         let wrapped = format!("Another session sent a message:\n{}", relayed(asked));
         assert_eq!(request_text(&wrapped).as_deref(), Some(asked));
+    }
+
+    /// The words of an agent come without the frame around them, Claude
+    /// Code's or volee's; those nobody is known to have written are kept, and
+    /// never called a task somebody gave.
+    #[test]
+    fn words_come_without_their_frame_and_an_unknown_writer_is_said() {
+        let handed = "<agent-message from=\"a1b2\">\n[Subagent hand-back] The text below is the \
+                      final report of a subagent.\n  The totals of the cart are fixed now.\n\
+                      </agent-message>";
+        let text = request_text(handed).unwrap();
+        assert!(!text.contains("agent-message") && text.contains("The totals of the cart"));
+        let relayed = crate::actions::fix::agent_text(
+            "the lead \"lead\"",
+            "Fix the totals of the cart, then the docs",
+            "n3",
+        );
+        assert_eq!(
+            request_text(&relayed).as_deref(),
+            Some("Fix the totals of the cart, then the docs")
+        );
+
+        let unknown = "<div> is broken, the header must be fixed";
+        assert_eq!(request_text(unknown).as_deref(), Some(unknown));
+        let mut inputs = Inputs {
+            first_request: Some(unknown.to_owned()),
+            first_unknown: true,
+            last_brief: Some("A long brief that came later, with many words in it".to_owned()),
+            ..Inputs::default()
+        };
+        let source = source_of(&inputs).unwrap();
+        assert_eq!(source.origin, Origin::Unknown);
+        assert_eq!(source.text, unknown, "alone: nothing is joined to it");
+        let asked = prompt(&source, &Language::Of { locale: None });
+        assert!(asked.contains("nobody knows who wrote it"), "{asked}");
+        assert!(!asked.contains("the task a person gave"), "{asked}");
+        inputs.first_unknown = false;
+        let source = source_of(&inputs).unwrap();
+        assert_eq!(source.origin, Origin::Task);
+        let asked = prompt(&source, &Language::Of { locale: None });
+        assert!(asked.contains("the task a person gave"));
     }
 
     #[test]

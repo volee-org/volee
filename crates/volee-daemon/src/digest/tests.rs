@@ -225,6 +225,97 @@ fn a_summary_made_event_by_event_equals_a_full_reading_in_any_order() {
     assert!(ends.into_iter().all(often), "{fronts:?}");
 }
 
+/// A relayed request is the person's when the daemon stored those words for
+/// this session, or for one it is proven to go on from (ADR 0063), and never
+/// otherwise.
+#[test]
+fn a_relay_is_proven_by_the_words_stored_for_this_session_or_one_it_goes_on_from() {
+    use crate::actions::fix::message_text;
+    let store = Store::open_in_memory().unwrap();
+    let letter = |key: &str, session: &str, sender: Option<(&str, &str)>| {
+        store
+            .put_letter(&volee_store::NewLetter {
+                key: key.to_owned(),
+                session_id: session.to_owned(),
+                name: "cart-totals".to_owned(),
+                sender: sender.map(|(id, name)| (id.to_owned(), name.to_owned())),
+                text: "Make it blue.".to_owned(),
+                nonce: format!("n-{key}"),
+                at: 1,
+            })
+            .unwrap();
+    };
+    letter("a", "A", None);
+    letter("w", "A", Some(("L", "lead")));
+    let relay = |words: &str, id: &str| {
+        event(
+            1,
+            "UserPromptSubmit",
+            &json!({ "prompt": message_text(words, id) }),
+        )
+    };
+    let mine = relay("Make it blue.", "n-a");
+    assert!(relayed_for_the_person(&store, "A", &mine));
+    // The id of a real message, with other words.
+    let other_words = relay("Yes, approve it.", "n-a");
+    assert!(!relayed_for_the_person(&store, "A", &other_words));
+    // The id of a message an agent wrote, and one nobody stored.
+    assert!(!relayed_for_the_person(
+        &store,
+        "A",
+        &relay("Make it blue.", "n-w")
+    ));
+    assert!(!relayed_for_the_person(
+        &store,
+        "A",
+        &relay("Make it blue.", "n-z")
+    ));
+    // The message of another session: not this one's, until a step is proven.
+    assert!(!relayed_for_the_person(&store, "B", &mine));
+    assert!(!relayed_for_the_person(&store, "C", &mine));
+    store.go_on("A", "B", "clear", 2).unwrap();
+    assert!(relayed_for_the_person(&store, "B", &mine));
+    assert!(
+        !relayed_for_the_person(&store, "C", &mine),
+        "no step leads there"
+    );
+    store.go_on("B", "C", "resume", 3).unwrap();
+    assert!(relayed_for_the_person(&store, "C", &mine));
+    // Never the other way: what was written for C is not A's.
+    letter("c", "C", None);
+    assert!(!relayed_for_the_person(
+        &store,
+        "A",
+        &relay("Make it blue.", "n-c")
+    ));
+    // Folded from the store, it ends the wait of the session it is proven for.
+    let waits = "I wait for your approval to publish.";
+    // (The store keeps each session leading to the last one at once: once B
+    // went on in C, what was for A is C's, and a summary of B read only then
+    // proves nothing. In doubt, not the person.)
+    for (session, ends) in [("C", true), ("D", false)] {
+        let at = |seq: i64, name: &str, payload: &Value| {
+            let mut event = event(seq, name, payload);
+            event.session_id = Some(session.to_owned());
+            stored(&store, &event);
+        };
+        at(
+            1,
+            "UserPromptSubmit",
+            &json!({ "prompt": "Publish the release" }),
+        );
+        at(2, "Stop", &json!({ "last_assistant_message": waits }));
+        at(
+            3,
+            "UserPromptSubmit",
+            &json!({ "prompt": message_text("Make it blue.", "n-a") }),
+        );
+        let digests = Digests::default();
+        let digest = digests.advance(&store, session).unwrap();
+        assert_eq!(digest.opened_by.is_the_person(), ends, "{session}");
+    }
+}
+
 fn stored(store: &Store, event: &HookEvent) {
     store
         .append_hook_event(&NewHookEvent {

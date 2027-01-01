@@ -84,10 +84,14 @@ pub(crate) fn writer(prompt: &str) -> Option<String> {
 impl Opener {
     /// Who wrote `prompt`, as [`crate::spoken::read`] says: the one place that
     /// tells the person from what Claude Code and volee deliver to a session.
-    /// `proven` says whether the daemon stored a message of the person for
-    /// this session under an id: a relayed request is theirs only then. What
+    /// `proven` says whether the daemon stored the words a relay claims as a
+    /// message of the person for this session: it is theirs only then. What
     /// nobody can tell is nobody's: it ends no wait.
-    pub(crate) fn of(prompt: &str, first: bool, proven: &dyn Fn(&str) -> bool) -> Self {
+    pub(crate) fn of(
+        prompt: &str,
+        first: bool,
+        proven: &dyn Fn(&crate::spoken::Claim) -> bool,
+    ) -> Self {
         use crate::spoken::Sender;
         let read = crate::spoken::read(prompt, proven);
         match read.sender {

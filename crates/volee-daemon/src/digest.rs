@@ -276,6 +276,9 @@ pub(crate) struct Digest {
     pub(crate) wrote: Option<Wrote>,
     /// The first request among its first prompts.
     pub(crate) first_request: Option<String>,
+    /// Nobody knows who wrote that first request: a text that starts with a
+    /// tag volee does not list, or a relay nothing proved.
+    pub(crate) first_request_unknown: bool,
     /// Its newest request long enough to be a brief.
     pub(crate) brief: Option<String>,
     /// It asked to edit a file, itself or a subagent of it.
@@ -673,6 +676,9 @@ impl Digest {
             let kept = || request.chars().take(REQUEST).collect::<String>();
             if self.first_request.is_none() && self.prompts <= FIRST_PROMPTS {
                 self.first_request = Some(kept());
+                let proven = self.relay_proven;
+                let by = crate::spoken::read(prompt, &|_| proven).sender;
+                self.first_request_unknown = by == crate::spoken::Sender::Unknown;
             }
             if crate::describe::is_brief(&request) {
                 self.brief = Some(kept());
@@ -1166,8 +1172,11 @@ impl Digests {
 }
 
 /// Whether `event` is a prompt that says volee relayed it for the person, and
-/// the daemon did store that message for `session`. The store is asked only
-/// for a prompt that makes the claim.
+/// the daemon did store those very words as a message of the person, for
+/// `session` or for a session it is proven to go on from (ADR 0063). The store
+/// is asked only for a prompt that makes the claim. Judged when the event is
+/// taken: a message forgotten before that proves nothing, and in doubt the
+/// words are nobody's.
 fn relayed_for_the_person(store: &Store, session: &str, event: &HookEvent) -> bool {
     if event.event != "UserPromptSubmit" || !event.payload.contains(crate::actions::fix::MARK) {
         return false;
@@ -1176,16 +1185,46 @@ fn relayed_for_the_person(store: &Store, session: &str, event: &HookEvent) -> bo
     let Some(prompt) = payload.get("prompt").and_then(Value::as_str) else {
         return false;
     };
-    let claimed = crate::spoken::read_unproven(prompt).claims;
-    claimed.is_some_and(|id| {
-        !id.is_empty()
-            && store
-                .is_the_persons_letter(session, &id)
-                .unwrap_or_else(|error| {
-                    tracing::warn!(%error, session, "cannot prove a relayed request");
-                    false
-                })
+    let Some(claim) = crate::spoken::read_unproven(prompt).claims else {
+        return false;
+    };
+    if claim.id.is_empty() {
+        return false;
+    }
+    let doubt = |error: StoreError| {
+        tracing::warn!(%error, session, "cannot prove a relayed request");
+    };
+    let letters = store
+        .letters_of_the_person_signed(&claim.id)
+        .map_err(doubt)
+        .unwrap_or_default();
+    let mut steps = None;
+    letters.iter().any(|(to, words)| {
+        crate::spoken::same_words(&claim.words, words)
+            && (to == session || {
+                let steps =
+                    steps.get_or_insert_with(|| store.went_on().map_err(doubt).unwrap_or_default());
+                goes_on_in(steps, to, session)
+            })
     })
+}
+
+/// Whether the work of `from` went on in `session`, by the steps volee proved
+/// (`follow::go_on` writes them, and nothing weaker does). The store keeps
+/// each session leading to the one that has the work now.
+fn goes_on_in(steps: &[volee_store::WentOn], from: &str, session: &str) -> bool {
+    let mut at = from;
+    // One step for each row at most, should they turn round.
+    for _ in 0..steps.len() {
+        let Some(step) = steps.iter().find(|step| step.session_id == at) else {
+            return false;
+        };
+        at = &step.into;
+        if at == session {
+            return true;
+        }
+    }
+    false
 }
 
 /// What was kept of `session` when its old events were erased.
