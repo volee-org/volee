@@ -217,7 +217,7 @@ each opens from the other.
 | --- | --- |
 | `↑` `↓`, `j` `k` | The next work, the one before |
 | `↵`, `d` | Read the change: [the review window](#the-review-window-on-d). The review is ended there, with `d` |
-| `a` | The explanation of the change: the review window, where `a` asks for it |
+| `a` | The explanation of the change: the review window, opened on it. Nothing is asked of an AI before `↵` there |
 | `v` | The whole request, as it was written; `v` or `esc` again for the three parts. `y` copies it |
 | `m` | Merge: the first `m` opens the work, the next one asks |
 | `f` `r` | Ask for a fix, ask for the AI review |

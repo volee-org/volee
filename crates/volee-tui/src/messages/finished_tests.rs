@@ -267,6 +267,11 @@ fn a_opens_the_review_window_for_the_explanation() {
     assert!(
         matches!(&effect, Some(Effect::Call(Call::ChangeTree(asked))) if asked.session_id == DONE)
     );
+    // On the explanation, not on the diff: the window of `↵` has none open.
+    assert!(app.review.explaining());
+    let mut read = on(night());
+    key(&mut read, KeyCode::Enter);
+    assert!(!read.review.explaining());
 }
 
 /// Whose word each part is, and what is said when nobody knows or nothing is read.

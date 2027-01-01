@@ -1275,8 +1275,6 @@ impl App {
     /// Opens the review window of `session` on its explanation: the change
     /// is read as `d` reads it, then what the daemon holds of the
     /// explanation. Nothing is asked of a session before `↵`.
-    // Called by To review, whose key for it comes in its own delivery.
-    #[allow(dead_code)]
     pub(crate) fn open_review_explained(&mut self, session: &str) -> Option<Effect> {
         let effect = self.open_review(session);
         if self.overlay == Some(crate::app::Overlay::Review) {

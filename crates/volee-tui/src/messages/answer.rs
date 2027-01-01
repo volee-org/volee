@@ -455,11 +455,7 @@ impl App {
             }
             // The explanation is read where the change is: in the review window.
             KeyCode::Char('a') => {
-                let opened = self.open_review(&item.session.clone());
-                self.mention(
-                    "The explanation is in the review window: a asks for it there.".to_owned(),
-                );
-                return Some(opened);
+                return Some(self.open_review_explained(&item.session.clone()));
             }
             KeyCode::Char('1'..='9') => {
                 let words = "The digits are gone here: ↵ reads the change, m merges, f asks for a \

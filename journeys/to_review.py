@@ -207,6 +207,17 @@ def run(j):
             ui.screen())
     ui.show("To review: the whole request")
     j.check("v again gives the three parts back", pressed("v", "TO KNOW"), ui.screen())
+    ui.lacks("This just came", timeout=10)
+    ui.keys("a")
+    j.check("a opens the review window on the explanation of this work",
+            ui.sees("Review", "explanation", timeout=30), ui.screen())
+    ui.show("the review window, opened on the explanation with a")
+    time.sleep(1)
+    ui.keys("Escape")
+    if not j.wait(lambda: C.window(ui) == "To review", 5):
+        ui.keys("Escape")
+    j.check("esc comes back to its line of To review",
+            j.wait(lambda: C.window(ui) == "To review" and here() == kept, 15), ui.screen())
     j.check("z keeps it for later, and says where it stays",
             pressed("z", "Kept for later", "stays in To review"), ui.screen()[-600:])
     put_away = "b" if kept == "a" else "a"
