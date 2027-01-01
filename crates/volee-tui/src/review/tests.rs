@@ -2219,6 +2219,21 @@ fn while_it_is_written_the_pane_says_since_when_and_ctrl_x_stops_it() {
         "{text}"
     );
     insta::assert_snapshot!("explain_writing_100x30", text);
+    // Written again over an older explanation: the text still held is said
+    // to be of the older commit, it is not what is being written.
+    let again = ExplainView {
+        state: State::Writing,
+        since: Some(app.now - 3_000),
+        current: false,
+        ..sample::explained()
+    };
+    app.reply(Reply::Explained(DONE.to_owned(), Ok(Box::new(again))));
+    let older = screen(&mut app, SMALL.0, SMALL.1);
+    assert!(older.contains(&said.writing(3)), "{older}");
+    assert!(
+        older.contains(&said.not_current("4f1c2ab")) && older.contains("WHAT CHANGES"),
+        "{older}"
+    );
     // Enter asks nothing more while it is written.
     assert_eq!(press(&mut app, KeyCode::Enter), None);
     app.now += 2 * crate::act::GUARD_MS;

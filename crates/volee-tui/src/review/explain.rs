@@ -1261,8 +1261,15 @@ fn whole(app: &App, pane: &mut Pane, buffer: &mut Buffer, room: Rect) {
         State::Writing => {
             app.moving(8);
             let mut lines = writing_lines(&view, &said, app.now, width);
+            // What volee still holds is of an older commit, and says so: it
+            // is not what is being written.
             if let Some(explanation) = &view.explanation {
-                lines.extend(text_lines(explanation, &said, width, usize::MAX).0);
+                let of = view.of.as_deref().map(short).unwrap_or_default();
+                let older = format!("{} · {}", said.opinion(), said.not_current(of));
+                lines.push((older, dim));
+                lines.push((String::new(), text));
+                let column = width.min(BOXES);
+                lines.extend(text_lines(explanation, &said, column, usize::MAX).0);
             }
             write(buffer, room, &lines, 0);
             return;
