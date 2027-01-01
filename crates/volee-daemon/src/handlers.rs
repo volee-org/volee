@@ -249,6 +249,26 @@ pub(crate) async fn dispatch(
         act::ReviewRequest::NAME => {
             respond(acts::review_request(shared, parse::<act::ReviewRequest>(params)?).await)
         }
+        volee_proto::explain::ExplainGet::NAME => respond(
+            crate::explain::acts::get(shared, parse::<volee_proto::explain::ExplainGet>(params)?)
+                .await,
+        ),
+        volee_proto::explain::ExplainRequest::NAME => respond(
+            crate::explain::acts::request(
+                shared,
+                peer,
+                parse::<volee_proto::explain::ExplainRequest>(params)?,
+            )
+            .await,
+        ),
+        volee_proto::explain::ExplainStop::NAME => respond(
+            crate::explain::acts::stop(
+                shared,
+                peer,
+                parse::<volee_proto::explain::ExplainStop>(params)?,
+            )
+            .await,
+        ),
         act::Merge::NAME => respond(acts::merge(shared, peer, parse::<act::Merge>(params)?).await),
         act::Fix::NAME => respond(acts::fix(shared, peer, parse::<act::Fix>(params)?).await),
         letters::LettersSend::NAME => respond(

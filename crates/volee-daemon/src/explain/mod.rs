@@ -9,6 +9,7 @@
 //! more commit leaves what was written as the explanation "of" the older
 //! one, never shown as current.
 
+pub(crate) mod acts;
 pub(crate) mod kept;
 pub(crate) mod read;
 pub(crate) mod session;
@@ -38,9 +39,6 @@ pub(crate) enum When {
 }
 
 impl When {
-    /// The values of the setting, in the order it offers them.
-    pub(crate) const WORDS: [&'static str; 3] = ["on_a_key", "several_parts", "always"];
-
     /// What `word` says; anything else is only on a key.
     pub(crate) fn of(word: &str) -> Self {
         match word {
@@ -78,6 +76,22 @@ impl Default for Facts {
         }
     }
 }
+
+/// The facts as the daemon has them.
+pub(crate) fn facts_of(shared: &Arc<crate::server::Shared>) -> Facts {
+    // Until the language of the AI, chosen or guessed, is read in one place
+    // (ADR 0091), it is the one `config.lua` names for what volee writes.
+    let language = shared.settings.descriptions.language.clone();
+    let live = Arc::clone(&shared.live);
+    Facts {
+        language: Box::new(move || language.clone()),
+        parts: Box::new(|_, _| 0),
+        when: Box::new(move || When::of(&live.word(SETTING))),
+    }
+}
+
+/// The setting that says when an explanation is written without being asked.
+pub(crate) const SETTING: &str = volee_config::settings::EXPLAIN;
 
 type Key = (String, String);
 

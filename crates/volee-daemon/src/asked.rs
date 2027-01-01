@@ -52,6 +52,8 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         volee_proto::change::ApproveBack::NAME => ToItsEnd("taking an approval back"),
         RemarkWrite::NAME | RemarksSend::NAME => ToItsEnd("remarks on a change"),
         act::ReviewRequest::NAME => ToItsEnd("a review"),
+        volee_proto::explain::ExplainRequest::NAME => ToItsEnd("the explanation of a change"),
+        volee_proto::explain::ExplainStop::NAME => ToItsEnd("the stop of an explanation"),
         letters::LettersSend::NAME => ToItsEnd("a message"),
         letters::LettersTakeBack::NAME => ToItsEnd("taking a message back"),
         questions::Ask::NAME => ToItsEnd("a question of an agent"),
@@ -130,6 +132,7 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         | volee_proto::change::TouchedParts::NAME
         | volee_proto::change::Summary::NAME
         | act::ReviewGet::NAME
+        | volee_proto::explain::ExplainGet::NAME
         | act::EditorCommand::NAME
         | act::UiSettings::NAME
         | settings::SettingsList::NAME

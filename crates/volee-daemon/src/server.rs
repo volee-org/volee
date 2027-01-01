@@ -108,6 +108,8 @@ pub(crate) struct Shared {
     /// What prepares the new worktrees (ADR 0053), set before the first
     /// connection when there is a database.
     pub(crate) preparations: std::sync::OnceLock<Arc<crate::prepare::Preparations>>,
+    /// The explanations of finished works, when the AI review is there.
+    pub(crate) explains: std::sync::OnceLock<Arc<crate::explain::Explains>>,
     /// What the socket's actions use, set when the hook
     /// server starts.
     pub(crate) services: std::sync::OnceLock<crate::services::Services>,
@@ -234,6 +236,7 @@ impl Daemon {
             agents: agents.clone(),
             ui: std::sync::OnceLock::new(),
             preparations: std::sync::OnceLock::new(),
+            explains: std::sync::OnceLock::new(),
             services: std::sync::OnceLock::new(),
             forge: std::sync::Mutex::new(None),
             shutdown,
@@ -245,6 +248,12 @@ impl Daemon {
         let chime = config.evidence.chime.clone();
         let polling = crate::agents_view::spawn_poll(config.agents_view.as_ref(), agents, &stop);
         let reviews = open_reviews(&shared, config.hook_server.as_ref(), &rules, &stop);
+        let explains = open_explains(
+            &shared,
+            config.hook_server.as_ref(),
+            reviews.as_ref(),
+            &stop,
+        );
         let watching_rules = tokio::spawn(Arc::clone(&rules).watch(stop.clone()));
         let reviewing = reviews
             .as_ref()
@@ -252,7 +261,7 @@ impl Daemon {
             .map(|(reviews, agents)| {
                 tokio::spawn(crate::review::watch_finished(
                     Arc::clone(reviews),
-                    None,
+                    explains.clone(),
                     agents,
                     stop.clone(),
                 ))
@@ -444,6 +453,31 @@ fn open_descriptions(
             None
         }
     }
+}
+
+/// The explanations of finished works (ADR 0092), when the AI review is there:
+/// they are kept beside its database, and their session is the review's.
+fn open_explains(
+    shared: &Arc<Shared>,
+    hook_server: Option<&crate::hook_server::HookServerConfig>,
+    reviews: Option<&Arc<crate::review::Reviews>>,
+    stop: &watch::Receiver<bool>,
+) -> Option<Arc<crate::explain::Explains>> {
+    let state = hook_server?.database.parent()?;
+    let session = Arc::new(crate::explain::session::ClaudeSession::new(
+        shared.settings.claude.command.clone(),
+        Duration::from_secs(shared.settings.review.timeout),
+        stop.clone(),
+    ));
+    let facts = crate::explain::facts_of(shared);
+    let explains = Arc::new(crate::explain::Explains::open(
+        state,
+        session,
+        Arc::clone(reviews?),
+        facts,
+    ));
+    let _ = shared.explains.set(Arc::clone(&explains));
+    Some(explains)
 }
 
 /// The AI pre-review service, when it is on and there is a database to keep

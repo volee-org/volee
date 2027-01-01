@@ -477,7 +477,11 @@ fn the_setting_is_only_on_a_key_unless_it_says_otherwise() {
     for word in ["on_a_key", "", "Always", "true"] {
         assert_eq!(When::of(word), When::OnAKey, "{word}");
     }
-    assert_eq!(When::WORDS[0], "on_a_key");
+    let words = volee_config::settings::EXPLAIN_WHEN_WORDS;
+    assert_eq!(
+        words.map(When::of),
+        [When::OnAKey, When::SeveralParts, When::Always]
+    );
 }
 
 #[test]
