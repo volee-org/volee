@@ -17,14 +17,8 @@ const here = fileURLToPath(new URL(".", import.meta.url)), films = fileURLToPath
 // from, to: the seconds of the film that are kept. width: of the GIF, in pixels. colors: of its palette.
 // The last picture stays two and a half seconds before the loop starts again.
 const GIFS = {
-  launch: { width: 620 },
-  "look-around": { width: 620 },
-  "answer-a-permission": { width: 620 },
-  "to-review": { width: 620 },
-  review: { width: 620 },
-  merge: { width: 620 },
-  "mission-start": { width: 620 },
-  birds: { width: 620, colors: 64 },
+  // Twice the width the README shows it at, and enough colours for the night of the oak.
+  birds: { width: 1240, colors: 128 },
 };
 
 const asked = process.argv.slice(2), at = asked.indexOf("--sheets");

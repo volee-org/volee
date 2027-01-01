@@ -7,7 +7,7 @@
   </picture>
 </h1>
 
-**The control tower for your coding agents: a coding agent orchestrator for your terminal that shows who needs you.**
+**The control tower for your Claude Code agents: a coding agent orchestrator for your terminal that shows who needs you.**
 
 [Documentation](https://volee-org.github.io/volee/start/what-volee-is/) ·
 [Try the demo in your browser](https://volee-org.github.io/volee/#demo) ·
@@ -23,7 +23,7 @@
   <img alt="volee: a tree of agents, each on a card. One asks for a permission, in red. One has finished, in green. The others work. The top line says that two wait for you, and since when." src="assets/readme/tree-light.png" width="990">
 </picture>
 
-<sub><code>volee demo</code>, in a terminal. Its agents are invented. Most pictures of this page move: each one has a text that says what it shows.</sub>
+<sub><code>volee demo</code>, in a terminal. Its agents are invented. Two pictures of this page move: each one has a text that says what it shows.</sub>
 
 One coding agent is easy to follow. With four, in three projects, you go from terminal to
 terminal. One stopped ten minutes ago to ask you something. Another has finished, and you do
@@ -32,6 +32,9 @@ not know what it changed.
 volee puts your agents on one screen, and can hand out the work to them. It gathers what waits for
 your answer, finished work included, and checks before it merges their work. Each agent volee starts
 works in its own copy of your project: open it and talk to it when you like.
+
+Lead, coordinator, worker: each one is an agent, the same Claude Code session. Only its role changes: what
+it is asked to do.
 
 <a id="beta"></a>
 **volee is in beta.** It is used for real every day, but nothing is final.
@@ -66,81 +69,50 @@ merge.
 
 ## A day with volee
 
-Five steps, from a task you give to a change you merge. Each picture is taken from `volee demo`: the
-real interface, on invented agents. The keys pressed are shown under the screen.
+One work, from the sentence that asks for it to its merge. The screens are those of volee 0.34.0, in an
+invented project; the agent is played from a script, so no AI model ran. The band above the screen is not
+part of volee: it says the step and the keys.
 
-### 1. Give a task
+<img alt="One work in volee, in seven steps. A sentence is typed in the window new mission, which shows the command it will run, and the agent starts. Its card says what it is doing. It asks to run npm test: Messages shows the command, and Allow, this time only is sent. Its work is finished: To review says what was asked, what the agent says it did and what volee checked. The change is read file by file, tests first. A remark is written on a line of page.js and sent as one fix request, read word for word before it leaves. The agent corrects, the work comes back with two commits, and it is merged into main: volee says the merge commit and its evidence." src="assets/readme/story/story.en.gif" width="854">
 
-Press `space`, `a`, `w`, say what you want in a sentence, then `↵`. volee calls this a **mission**: one
-goal, given to an agent. The agent works on a separate copy of your project, on a branch of its own, so
-your files do not move while it works. The window shows the exact command before anything starts.
+1. **Launch a work**: `space`, `a`, `w`, your sentence, `tab`, `→` to choose the project, `↵`. volee shows the
+   command it will run, then runs it. Once you have a lead, you say the same sentence to it and it opens the
+   mission: both give the same mission.
+2. **The agent works**: `esc` leaves its conversation, which volee opens after a launch. Its card says what it
+   is doing.
+3. **It asks, you answer**: `M`, then `1` and `↵`.
+4. **Its work is finished**: `esc`, then `R` opens To review.
+5. **Read the change**: `d`, then `tab` from file to file.
+   [Read a change and comment the code](https://volee-org.github.io/volee/guides/read-and-merge/)
+6. **Write a remark on a line**: `j` to the line, `c`, your remark, `↵`, then `d`, `↵` and `↵` to send it.
+7. **It corrects, you merge**: `esc`, `R`, then `m`, `m` and `y`.
 
-<img alt="The space key opens a menu, a opens agents, w opens a window named new mission. A sentence is typed: Show the empty cart. The window shows the command that will run. Enter launches, and a new card appears in the tree of agents." src="assets/readme/launch.gif" width="620">
+`volee demo` lets you press the same keys on invented agents, and
+[First steps](https://volee-org.github.io/volee/start/first-steps/) goes through them one by one.
 
-<sub><code>space</code> <code>a</code> <code>w</code>, a sentence, <code>↵</code>: a new card appears in the tree.</sub>
+### A second opinion, when you ask
 
-### 2. See who works, and who waits
-
-Each agent is a card, and the cards make a tree: who works for whom. A card in red waits for you, a green
-tick means finished work, and the top line counts both. The arrows move from card to card. `M` opens
-**Messages**, the one place where all that waits for your answer is gathered.
-
-<img alt="In the tree, the selection goes up to the card above, then down again to an agent in red that waits for a permission. M opens Messages on its request, and Escape goes back to the tree." src="assets/readme/look-around.gif" width="620">
-
-<sub>The arrows move in the tree. <code>M</code> opens what waits for you, <code>esc</code> comes back.</sub>
-
-### 3. Answer an agent
-
-An agent that needs a permission, or has a question, stops and waits. In Messages you read the whole
-command before you allow it. A digit chooses, `↵` sends, and for five seconds `u` takes it back. volee
-never answers in your place: your silence is never a yes.
-
-<img alt="Messages opens on an agent that asks to run make migrate. Allow, this time only is chosen, then sent. A bar counts five seconds, and volee says that the answer arrived." src="assets/readme/answer-a-permission.gif" width="620">
-
-<sub><code>M</code>, <code>1</code>, <code>↵</code>. The five seconds are cut here.</sub>
-
-### 4. Read what was done
-
-When an agent has finished, its work goes to **To review**, which `R` opens. For each work, three parts:
-`ASKED` is what you asked, `DONE` is what the agent says it did, and `TO KNOW` is what volee checked
-itself.
-
-<img alt="R opens To review. It lists three finished works and shows the first one, docs-fix, in three parts: what was asked, what the agent says it did, and what volee checked itself. Escape goes back to the tree." src="assets/readme/to-review.gif" width="620">
-
-<sub><code>R</code> opens the finished work. The demo shows the same invented change for every work: with your agents, each one shows its own.</sub>
-
-Then read the change itself, file by file, as you read a pull request: `d` or `↵` opens it, `tab` goes to
-the next file, `space` marks a file as read, and `d` ends the review.
-
-<img alt="d opens the changes of docs-fix, file by file. Tab goes to the next file, space marks it as read: 1 of 14 read. d opens the end of the review, with three choices, and Enter takes the first one, Nothing to report." src="assets/readme/review.gif" width="620">
-
-<sub><code>d</code>, <code>tab</code>, <code>space</code>, then <code>d</code> to end the review. Its second choice goes on to the merge.</sub>
-
-### 5. Merge
-
-To merge is to bring the agent's branch into your main branch. From To review, `m` opens the whole work
-first (its summary, how risky it looks, what was left open), `m` again asks for the merge, and `y`
-confirms. If the branch moved since you read it, volee refuses. To ask for a fix instead, press `f` and
-say it in your own words.
-
-<img alt="From To review, m opens the work of docs-fix: its summary, a low risk, what was left open and its files. m again asks whether to merge docs-fix into main, y confirms, and volee says: Merged docs-fix into main." src="assets/readme/merge.gif" width="620">
-
-<sub><code>m</code>, <code>m</code>, <code>y</code>: merged into main.</sub>
+Before you read a finished change, volee can ask a second AI for help, and only when you ask: `r` for a
+review that looks for defects, `a` for an explanation with a drawing of the parts the change touches. Both
+run in a session volee starts apart from your agent, which can only read: no shell, no tool that writes.
+They use your Claude quota and send the change to Anthropic, and what they use is said before anything
+leaves. Both are opinions: they merge nothing and decide nothing, and you still read the change.
+[The AI review and the explanation](https://volee-org.github.io/volee/guides/ai-review/)
 
 ### For something larger
 
-One agent for one task is enough on most days. When a goal is too large for one, you can split it, and
-this is a choice, never a need:
+Most days start with a sentence to your lead, an agent that talks with you and follows everything: it opens
+a mission, starts the agents, follows them from short reports and brings you only what is yours. You read
+one change per project, and you merge.
 
-- **A mission with several agents** (`space`, `a`, `m`): a **coordinator** is an agent that splits the goal, and
-  **workers** are the agents that each do one part, in one project or in several.
-- **A lead** (`space`, `a`, `l`): an agent you talk to, which hands out work to missions and follows them for you.
+- **One mission, without a lead** (`space`, `a`, `m`): a goal too large for one agent, or over several
+  projects. You open the mission yourself, and its **coordinator**, an agent that leads one mission, shares
+  it out between **workers**, each an agent that does one task in one project.
+- **A lead** (`space`, `a`, `l`) follows all your missions at once.
 
-Each agent draws on your own quota, and volee says how many already work before you launch.
-
-<img alt="space, a, m open the window new mission, with a coordinator. A sentence is typed: Let people ask for a refund. Tab goes to the list of projects, a second one is ticked with space, Enter launches, and the mission appears in the tree." src="assets/readme/mission-start.gif" width="620">
-
-<sub>A mission over two projects, with a coordinator.</sub>
+A lead is a choice: one mission, or one agent, without a lead is a full way to use volee. Sharing the work
+keeps each agent's head clear and uses more of your quota; a small task is better with one agent. volee
+says how many agents already work before you launch.
 
 It works in any terminal. If you use tmux, tuios, herdr or Rex, it also finds your agents in their panes,
 and those you started yourself are shown too.

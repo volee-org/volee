@@ -37,6 +37,7 @@ const now = () => performance.now() / 1000;
 const ASKED = "Say when the cart is empty", REMARK = "Offer a way back to the shop here";
 const FIRST_REPORT = "The page of the cart now says when it is empty. isEmpty is in cart.js, the page uses it, and a test covers it. npm test passes: 2 tests.";
 const SECOND_REPORT = "1. Done: the empty cart now offers a way back to the shop. npm test passes: 2 tests.";
+const LEFT_OUT = "esc back to volee";
 const CARD = { at: "━ ▣ ", dx: -2, dy: -1, w: 48, h: 10 };
 
 /** What the person does (`key`, `write`) and what the played agent does (`agent`), in order. `cut` waits for words
@@ -187,7 +188,11 @@ async function film() {
 }
 
 /** The pictures of the film, each with how long it stays: the cuts are taken out here. */
-function montage({ start, end, seen, keys, cuts, marks }) {
+function montage({ columns, start, end, seen, keys, marks, ...take }) {
+  // The conversation volee opens after a launch is empty for a played agent: the time it is on screen is cut
+  // out, and the key that leaves it stays in the band.
+  const empty = seen.map(({ read }) => wordsOf(cellsOf(read, columns)).includes(LEFT_OUT));
+  const cuts = [...take.cuts, ...seen.flatMap((one, index) => (empty[index] ? [{ from: one.at, to: seen[index + 1]?.at ?? end }] : []))];
   const inCut = (at) => cuts.some(({ from, to }) => at >= from && at < to);
   const film = (at) => at - start - cuts.reduce((all, { from, to }) => all + Math.max(0, Math.min(at, to) - from), 0);
   const times = [start, ...seen.map(({ at }) => at), ...keys.flatMap(({ at }) => [at, at + LIGHT]), ...marks.map(({ at }) => at), ...cuts.map(({ to }) => to)]
