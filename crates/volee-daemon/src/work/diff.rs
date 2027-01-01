@@ -92,11 +92,10 @@ pub(crate) fn run(cwd: &Path, base: &str, branch: &str) -> Result<Vec<FileDiff>,
             "-c",
             "core.quotepath=off",
             "diff",
-            "--no-color",
-            "--no-ext-diff",
-            "-M",
-            "--end-of-options",
         ])
+        // git's own way to compare two files and to show one.
+        .args(volee_git::OWN_DRIVER)
+        .args(["--no-color", "-M", "--end-of-options"])
         .arg(revisions(cwd, base, branch))
         .output()
         .map_err(|error| format!("git could not run: {error}"))?;
@@ -359,6 +358,65 @@ diff --git a/img.png b/img.png\nnew file mode 100644\nBinary files /dev/null and
         assert_eq!(elsewhere.len(), 1);
         assert_eq!(elsewhere[0].path, "b.txt");
         assert_eq!(elsewhere[0].insertions, 1);
+    }
+
+    /// The repository names a program to compare two files and another to show
+    /// one, each leaving a file when it runs: the diff is read without them.
+    #[test]
+    fn the_diff_is_read_with_gits_own_driver() {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let (repo, marks) = (root.join("repo"), root.join("marks"));
+        std::fs::create_dir_all(&repo).unwrap();
+        std::fs::create_dir_all(&marks).unwrap();
+        let program = |name: &str, then: &str| {
+            let path = root.join(name);
+            let mark = marks.join(name);
+            let script = format!("#!/bin/sh\n: > '{}'\n{then}\n", mark.display());
+            std::fs::write(&path, script).unwrap();
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+            path.display().to_string()
+        };
+        let ran = || {
+            let mut names: Vec<String> = std::fs::read_dir(&marks)
+                .unwrap()
+                .map(|entry| entry.unwrap())
+                .map(|entry| {
+                    std::fs::remove_file(entry.path()).unwrap();
+                    entry.file_name().to_string_lossy().into_owned()
+                })
+                .collect();
+            names.sort();
+            names
+        };
+        run_git(&repo, &["init", "-q", "-b", "main"]);
+        std::fs::write(repo.join(".gitattributes"), "*.txt diff=made\n").unwrap();
+        std::fs::write(repo.join("a.txt"), "one\n").unwrap();
+        run_git(&repo, &["add", "."]);
+        run_git(&repo, &["commit", "-q", "-m", "init"]);
+        run_git(&repo, &["switch", "-q", "-c", "feat"]);
+        std::fs::write(repo.join("a.txt"), "one\ntwo\n").unwrap();
+        run_git(&repo, &["commit", "-q", "-am", "two"]);
+        std::fs::write(repo.join("a.txt"), "one\ntwo\nthree\n").unwrap();
+        let compare = program("compare", "exit 0");
+        let show = program("show", "cat \"$1\"");
+        run_git(&repo, &["config", "diff.external", &compare]);
+        run_git(&repo, &["config", "diff.made.textconv", &show]);
+
+        // Asked plainly, git runs what the repository names.
+        run_git(&repo, &["--no-pager", "diff", "--output=/dev/null"]);
+        run_git(
+            &repo,
+            &["--no-pager", "log", "-p", "-1", "--output=/dev/null"],
+        );
+        assert!(!ran().is_empty(), "the repository is set as the test says");
+
+        let files = run(&repo, "main", "feat").unwrap();
+        assert_eq!(files.len(), 1);
+        assert_eq!(files[0].insertions, 2);
+        assert_eq!(ran(), Vec::<String>::new());
     }
 
     #[test]
