@@ -249,7 +249,7 @@ The change of a finished work, file by file. `?` there shows these keys.
 | `t` | The tree: `↑` `↓` choose a file, `↵` opens it, `t` comes back |
 | `←` `→`, `h` `l` | In the tree: fold a folder, unfold it |
 | `T` | Every file by its path, or the reading order |
-| `u` | Old and new side by side, or one column |
+| `u` | Old and new side by side, or one column. A line longer than its column ends with `…`; one column shows twice as much of it, and a line longer than the screen cannot be read whole in volee: `D` opens your own diff tool |
 | `space` | Mark the file read, until it changes; again takes the mark away |
 | `c` | A remark on this line; from the tree, on the file |
 | `C` | A remark on the whole change |
