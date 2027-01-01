@@ -36,6 +36,30 @@ enough, and that two ways to start a session are two things to keep safe. The fi
 the sessions as they are built are in the trial document, measured again through the
 code.
 
+What building it showed, plainly. The review session of 0.33.0 ran Claude Code's
+`/code-review` in plan mode, with a shell limited to a list of git commands, in the
+worktree of the agent whose work it read, with the settings and instruction files of
+that worktree. Measured:
+
+- **It could run a program the repository names.** A plain `git diff` runs the external
+  diff program of the repository's own configuration, which the agent whose work is read
+  can set. Other allowed commands start a program by an option or by an alias.
+- **It could read a file outside the worktree**, through git commands that compare or
+  annotate a file given by its path.
+- **It could write a file anywhere the person can**, through the option of git that
+  names a file for its output.
+- **It could reach the network**, through the git commands that fetch.
+- **The tools of the account's MCP servers were listed to it.** They were not called in
+  two tries; that the program refuses the call is not proven.
+- **It read the settings and instructions of the worktree**, which the agent whose work
+  is read writes.
+
+None of it needs the person to do anything but ask for a review, or to have
+`review.auto` on, of a work whose agent was led to write such a configuration. No such
+use is known. It is the reason for "no shell": the list of git commands that only read,
+whatever their options and whatever the repository is configured to, could not be
+written.
+
 ## Decision
 
 **One kind of session that only reads writes the review, the explanation of a change, or
@@ -50,10 +74,14 @@ review window.**
    (`--max-budget-usd 1.00`), and the request on its standard input. A test keeps the
    arguments of each ask. The request is volee's own text: the review is no longer Claude
    Code's `/code-review`, which the person can still run themselves.
-2. **No shell.** With a shell, what a session may run is decided by a list of commands,
-   and the commands that read a change are too many and too rich for a list to hold:
-   what they do depends on their options and on the configuration of the repository they
-   run in. Without one, the session cannot run anything, so nothing has to be listed.
+2. **No shell.** With a shell, what a session may run is decided by a list of commands. The list of 0.33.0
+   allowed the git commands that read a change, and these can do more than read: `git diff`
+   runs the external diff and the text conversion the repository names, and prints a file
+   outside the repository when asked to compare without an index; `git blame` reads a file
+   given as its content; `git diff` and `git log` write their output to a file that an
+   option names; `git grep` opens its matches in a program an option names; an alias of the
+   repository's configuration is a program; the commands that fetch reach the network. Each
+   can be closed, and the next version of git or of the list opens another. Without one, the session cannot run anything, so nothing has to be listed.
    volee reads the commits and the diff itself and gives them in the request, as data.
 
    | | With no shell |
@@ -61,6 +89,7 @@ review window.**
    | Excluded | Running a program, writing a file, reaching the network, calling a tool of an MCP server. |
    | Reduced | Reading outside the worktree: the session is bound to it and Claude Code refuses a file outside it (measured, see the limits). What a text inside the change can ask of the session: it is framed as data, and the session has nothing to act with. |
    | Lost | The history beyond the commits volee gives (no `git log`, no `git blame`). Running the tests or a type check. The instruction files of a sub-folder and `.claude/rules` (point 4). The several passes of `/code-review`. |
+   | Was possible in 0.33.0, is not now | Running a program the repository names, reading a file outside the worktree, writing a file outside it, reaching the network, loading the settings of the worktree. |
 
 3. **The change is data.** volee reads the commits and the diff with git's own driver
    only (no external diff, no text conversion, no signature check, no filesystem monitor),
@@ -158,6 +187,10 @@ review window.**
 
 ## Known limits
 
+- **The findings of a second reviewer were lost in 0.33.0.** The thorough reviewer
+  answered as a JSON list, which the reading of 0.33.0 did not understand: on the large
+  change of the trial it read none of ten findings, and the review said less than it
+  had found. Both forms are read now, and a test keeps the real answers.
 - **Measured, not guaranteed by a switch.** That a file outside the worktree is refused,
   and that the worktree's own `CLAUDE.md` is not loaded under `--setting-sources user`,
   were measured on Claude Code 2.1.358, in a folder Claude Code never trusted. Neither is

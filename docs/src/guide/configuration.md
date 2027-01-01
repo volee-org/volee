@@ -181,6 +181,12 @@ server, no hook, and a ceiling on its cost. volee reads the commits and the diff
 and gives them to it as data. **This is no longer Claude Code's `/code-review`; you can
 still run it yourself** in a session of your own.
 
+Before 0.34.0 the review session had a shell limited to git commands, and it read the
+settings of the worktree. A repository whose configuration names a program could make
+it run that program, and it could read or write outside the worktree. Update if you
+review the work of agents in a repository you do not fully trust, or with `review.auto`
+on.
+
 The model and the number of reviewers come from the [rules](../reference/rules.md). One
 reviewer reads quickly and gives at most six findings. A second reviewer, which a high
 risk change has by default (`high_reviewers = 2`), reads thoroughly, with more to look

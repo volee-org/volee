@@ -52,20 +52,35 @@ Upgrading:
 - Inside an explanation, volee's own sentences are in your language when it is English or French; for another language they are in English, one line says so, and the model translates the few fixed words. Names of the code are never translated. volee's own screens stay in English.
 - When an answer came back in another language than the one asked, volee says "asked in X, came back in Y": your own Claude Code instructions are read by every session and can win over volee's request.
 
+### Security
+
+- From 0.19.0 to 0.33.0, the session of the AI review had a shell limited to git commands and read the settings of the worktree it reviewed. A repository whose own configuration names a program could make that session run it, and the session could read or write a file outside the worktree. It needs a repository, or an agent working in it, that sets such a configuration, and a review of that work (asked with `r`, or by `review.auto`). No use of it is known. Everybody who uses the AI review should update.
+- In 0.33.0 the findings of a second reviewer (a high risk change) were not read: the review showed fewer findings than were found. Repaired.
+
 ### Fixed
 
 - A request relayed by an agent counts as yours only when volee can prove that the words are yours.
 - **The findings of a review that answered with a list in JSON were lost.** Both forms are read now.
 - A finding that names a function and no line is no longer lost; a finding is kept with its line only when that line is in that file at that commit.
 - A work stays in To review on any doubt about what was approved.
+- volee reads a change (the review window, `volee review`, the request of a review) with git's own driver only, whatever the repository it reads is set to.
+- A stuck agent gets its advice when Claude Code calls its turn failed.
+- In Worktrees, the reason a worktree stays keeps its columns beside "not committed".
 
 ### Known limits
 
-- In the review window a line longer than its column ends with `…`: `u` shows one column, twice as wide, and `D` opens your own diff tool.
+- In the review window a line longer than its column ends with `…`: `u` shows one column, twice as wide, and `D` opens your own diff tool. The page of shortcuts says it, the window's help (`?`) does not yet.
 - In the drawing of the parts, the word of an arrow may be cut, and a part that is not touched but depends on a touched one is not drawn.
 - `u` takes the last answer back in To review, and chooses one or two columns in the review window.
 - In French, a line of an explanation may begin with ":".
 - Names of the code keep their backticks in the text a session wrote.
+- Under 90 columns, "not committed" shifts the reason a worktree stays.
+- `volee release` says a guessed wait before an opinion that is known to be asked.
+- In Worktrees the reason on a row is cut once the weight of the folder is shown: `c` says it whole.
+- When the repository's own git configuration names a program (a filesystem monitor, a filter, an ssh command, a hook), git runs it when volee reads the state of that repository, as any git does there; volee does not switch them off yet, except for what the review reads. Repaired first in the next version.
+- The diff viewer you open yourself in a pane keeps your own git tools, on purpose; volee does not yet tell you when the repository, and not you, names such a program.
+- That the review session cannot read outside its worktree, and does not load the worktree's own `CLAUDE.md`, is measured on Claude Code 2.1.358 and not promised by an option of Claude Code: volee keeps a probe to play again for each version.
+- The account's MCP servers are listed to the review session; they were not called in two tries.
 
 ## [0.33.0] - 2026-12-31
 
