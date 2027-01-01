@@ -38,3 +38,9 @@
 .still { display: inline-block; width: min(var(--still), 100%); max-width: 100%; margin: .5rem 0; vertical-align: top; background: #1e1e2e; box-shadow: 0 0 0 1px var(--line); } .still img { display: block; width: 100%; height: auto; }
 .still:focus-visible { outline: 2px solid var(--main); outline-offset: 2px; }
 .sl-markdown-content p:has(> .still + .still) { display: flex; flex-wrap: wrap; gap: .75rem; } p:has(> .still + .still) > .still { flex: 1 1 18rem; }
+/* On a narrow screen a picture keeps letters that can be read, and is moved sideways inside its own frame. */
+@media (max-width: 760px) { .still { display: block; width: auto; overflow-x: auto; } .still img { width: max(min(100%, var(--still)), calc(var(--still) * .8)); max-width: none; } .sl-markdown-content p:has(> .still + .still) { display: block; } }
+/* The whole screen, opened over the page: at a size that can be read, moved inside its frame, with a way back on top. */
+.still-large { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border: 0; background: #1e1e2e; color: #cdd6f4; } .still-large::backdrop { background: #11111b; }
+.still-large[open] { display: flex; flex-direction: column; } .still-large form { flex: none; padding: .5rem; } .still-large button { padding: .5rem 1rem; border: 1px solid #cdd6f4; border-radius: .4rem; background: none; color: inherit; font: inherit; cursor: pointer; } .still-large button:focus-visible, .still-large div:focus-visible { outline: 2px solid #f9e2af; outline-offset: -2px; }
+.still-large div { flex: 1; overflow: auto; } .still-large img { display: block; max-width: none; margin: 0 auto; }

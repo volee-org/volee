@@ -10,7 +10,7 @@ Il y a conflit quand deux changements touchent le même endroit d'un fichier : g
 
 ## Entre deux workers d'une mission
 
-Une [mission](roles.md#lobjectif-grandit--un-deuxième-agent-puis-un-coordinateur) peut avoir plusieurs agents, les workers, et un coordinateur qui les dirige. Ils apportent tous leur travail dans une seule branche, celle de la mission. Le conflit revient au second arrivé :
+Une [mission](roles.md#lobjectif-grandit) peut avoir plusieurs agents, les workers, et un coordinateur qui les dirige. Ils apportent tous leur travail dans une seule branche, celle de la mission. Le conflit revient au second arrivé :
 
 1. Les commits du premier sont dans cette branche.
 2. Le second livre. volee refuse, car la branche a des commits que ce worker n'a pas. Rien n'a changé.

@@ -32,65 +32,87 @@ const sleep = (seconds) => new Promise((done) => setTimeout(done, seconds * 1000
 
 /** The parts of the screen that the pictures show, in cells: left, top, width, height. */
 const WHOLE = [0, 0, COLUMNS, ROWS];
-/** The same place of the tree before and after: the line of the advice moves it one row down. */
-const BEFORE = [78, 3, 51, 26], AFTER = [78, 2, 51, 26];
-const GROWN = [["▣ MISSION links", -6, 0], ["╭─ links ─", 2, -1], ["╭─ links-fr ─", 2, -1]];
+/** The mission links and its agents, in the tree: the card of the mission, then each agent. */
 /** The card of the agent search, and what it launched under it. */
-const CARD = [28, 10, 52, 9];
+const CARD = [28, 8, 51, 7];
+const GROWN = [["▣ MISSION links", -5, 0], ["╭─ links ─", 30, 1], ["╭─ links-docs ─", 30, 1], ["╭─ links-fr ─", 30, 1]];
 
 /**
  * What happens, in order. `ask` is asked of `who.py`, `key` is pressed, `see` waits for words, `hold`
- * waits so many seconds, `shot` takes a picture: its name, its part of the screen, and its marks. A mark
- * is `[words, right, down]`: so many cells from the first letter of these words, to the left when
- * `right` is negative. The number of a mark is its place in the list.
+ * waits so many seconds, `select` goes to the card of that name, `shot` takes a picture: its name, its
+ * part of the screen, and its marks. A mark is `[words, right, down]`: so many cells from the first
+ * letter of these words, to the left when `right` is negative. The number of a mark is its place in the
+ * list. `alone`: the picture has no whole screen beside it.
  */
 const STORY = [
-  // A new home is asked two things once: what volee does by itself (Enter keeps "volee proposes"), and
-  // the language of the AI (Escape keeps the guess).
-  { ask: ["worker", "links", "Fix the dead links of the guide in docs/guide.md."] },
+  // What volee draws when there is no agent yet: who is above whom.
+  { see: "no agent yet" }, { hold: 1 },
+  { shot: "arranged", part: [21, 6, 70, 14], marks: [] },
+
+  // The person starts a lead, and the lead opens the mission: the daemon is asked what `volee launch
+  // worker` asks it, with the lead above. A new home is asked two things once: what volee does by itself
+  // (Enter keeps "volee proposes"), and the language of the AI (Escape keeps the guess).
+  { ask: ["lead", "lead-shop", "Look after the shop."] },
   { see: "good practice" }, { hold: 2 }, { key: "Enter" }, { see: "The language of the AI" }, { hold: 2 }, { key: "Escape" }, { hold: 1 },
+  { ask: ["worker", "links", "Fix the dead links of the guide in docs/guide.md.", "lead-shop"] },
   { ask: ["works", "links"] },
   { ask: ["commits", "links", "fix: repair two dead links", "guide.md"] },
   { ask: ["uses", "links", "Edit", '{"file_path":"docs/guide.md"}'] },
-  { see: "+1 −0 ↑1" }, { key: "g" }, { see: "M Messages" },
-  { shot: "one", part: WHOLE, marks: [["▣ MISSION links", -6, 0], ["▣ links", 8, 0], ["where    a terminal", 10, 1], ["q quit", 8, 0]] },
-  { key: "+" }, { see: "a add an action" },
-  { shot: "actions", part: [27, 1, 74, 7], marks: [["links · Fix", 60, 0], ["mission/links", 38, 0], ["● 1  Fix", 60, 1]] },
+  { see: "+1 −0 ↑1" }, { key: "g" }, { hold: 6 },
+  { shot: "one", part: WHOLE, marks: [["◆ LEAD lead-shop", -5, 0], ["▣ MISSION links", -5, 0], ["▣ links", 8, 0], ["where    a terminal", 10, 2], ["q quit", 8, 0]] },
+  { select: "links" }, { key: "+" }, { see: "a add an action" },
+  // The played lead is not a program the daemon can see calling: this screen says "asked by you" on its
+  // right, which a real lead would not get. The picture stops before it, and has no whole screen.
+  { shot: "actions", part: [27, 1, 74, 7], alone: true, marks: [["links · Fix", 60, 0], ["mission/links", 38, 0], ["● 1  Fix", 60, 1]] },
   { key: "Escape" }, { hold: 1 },
 
-  // A second agent joins the mission, and its task names a file that the first one names too.
-  { ask: ["worker", "links-fr", "Fix the same links in the French guide, docs/fr/guide.md, and the list in docs/guide.md.", "", "links"] },
+  // A second project: one more agent of the same mission, in another repository. Nothing in common
+  // with the first task: no advice.
+  { ask: ["project", "shop-docs"] },
+  { ask: ["worker", "links-docs", "Fix the dead links of the documentation.", "lead-shop", "links", "shop-docs"] },
+  { ask: ["works", "links-docs"] }, { ask: ["commits", "links-docs", "fix: repair a link", "api.md"] },
+  { see: "shop, shop-docs" }, { key: "g" }, { hold: 6 },
+  { shot: "projects", part: [78, 10, 52, 23], marks: [["▣ MISSION links", -5, 0], ["shop, shop-docs", 16, 0], ["╭─ links ─", 30, 1], ["╭─ links-docs ─", 30, 1]] },
+
+  // A third agent, and its task names a file that the first one names too.
+  { ask: ["worker", "links-fr", "Fix the same links in the French guide, docs/fr/guide.md, and the list in docs/guide.md.", "lead-shop", "links"] },
   { ask: ["works", "links-fr"] },
   { see: "advice:" }, { key: "g" }, { hold: 6 },
-  { shot: "two", part: [56, 1, 74, 27], marks: [["! answers", 11, 0], ...GROWN] },
-  { shot: "before", part: BEFORE, marks: GROWN },
+  { shot: "two", part: [44, 1, 86, 8], marks: [["! answers", 11, 0], ["missions 1  workers 3", 24, 0]] },
+  { shot: "before", part: [78, 9, 52, 25], marks: GROWN },
   { key: "!" }, { see: "y yes   n not now" },
-  { shot: "advice", part: [27, 11, 76, 16], marks: [["About links", 13, 0], ["Seen:", 67, 0], ["Why:", 67, 0], ["y  yes:", 53, 0], ["a  always:", 66, 0], ["y yes   n not now", 46, 0]] },
+  { shot: "advice", part: [27, 11, 76, 15], marks: [["About links", 13, 0], ["Seen:", 67, 0], ["Why:", 70, 1], ["y  yes:", 53, 0], ["a  always:", 66, 0], ["y yes   n not now", 46, 0]] },
   // The yes: the interface asks the daemon to give the mission a coordinator, then starts its session.
   // Here the two are asked as the interface asks them, for the session is a played one.
   { key: "Escape" }, { hold: 1 },
   { ask: ["asked", "mission.grow", '{"mission":"links","name":"links-coordinator","cwd":"$SHOP"}'] },
   { ask: ["coordinator"] }, { ask: ["works", "links-coordinator"] },
   { see: "▣ links-coordinator" }, { key: "g" }, { hold: 6 },
-  { shot: "after", part: AFTER, marks: GROWN },
+  { shot: "after", part: [78, 8, 52, 25], marks: GROWN },
+  { select: "links-coordinator" }, { key: "+" }, { see: "a add an action" }, { hold: 2 },
+  { shot: "branches", part: [27, 3, 103, 9], alone: true, marks: [["shop → main", -4, 0], ["shop-docs → main", -4, 0]] },
+  { key: "Escape" }, { hold: 1 },
 
-  // A lead, a mission that it asked for, and a session started by hand in a terminal.
-  { ask: ["lead", "lead-shop", "Look after the shop."] },
+  // A mission that the person opens without the lead, and a session started by hand in a terminal.
   { ask: ["worker", "search", "Make the search of the shop faster.", "lead-shop"] },
   { ask: ["works", "search"] },
+  { ask: ["worker", "refunds", "Let a refund be asked from the page of an order.", "lead-shop"] },
+  { ask: ["works", "refunds"] },
+  { ask: ["worker", "stock", "Count the stock once a night."] },
+  { ask: ["works", "stock"] },
   { ask: ["commits", "search", "feat: index the names", "search.md"] },
   { ask: ["commits", "search", "test: time the search", "search.md"] },
   { ask: ["alone", "try-cache"] }, { ask: ["works", "try-cache"] },
   { see: "ON THEIR OWN" }, { see: "+2 −0 ↑2" }, { key: "g" }, { hold: 6 },
-  { shot: "lead", part: [27, 1, 103, 31], marks: [["◆ LEAD lead-shop", -5, 0], ["▣ MISSION search", 0, -1], ["Without a lead", 0, -1], ["On their own ─", -3, 0]] },
+  { shot: "tree", part: [28, 2, 102, 34], marks: [["◆ LEAD lead-shop", -5, 0], ["▣ MISSION search", -5, 0], ["▣ MISSION refunds", -5, 0], ["▣ MISSION links", -5, 0], ["Without a lead", -2, 0], ["On their own ─", -3, 0]] },
   { shot: "rail", part: [0, 2, 30, 35], marks: [["◆ lead-shop", 13, 0], ["▣ search", 10, 0], ["try-cache", 11, 0], ["where    a terminal", 10, 2]] },
 
   // What an agent launched: commands in the background, a subagent, and a command that failed.
   { ask: ["runs", "search", "npm run dev"] }, { ask: ["runs", "search", "npm run lint"] }, { ask: ["runs", "search", "npm run build"] },
   { ask: ["runs", "search", "npm test"] }, { ask: ["launches", "search", "reads the index"] },
   { ask: ["breaks", "search", "npm test"] },
-  { see: "failed" }, { select: "search" }, { hold: 3 },
-  { shot: "launched", part: CARD, marks: [["▷2", 0, -1], ["failed", 7, 0], ["Explore", 42, 0], ["Explore", 42, 1]] },
+  { see: "failed" }, { key: "g" }, { select: "search", keys: ["Down", "Left"] }, { hold: 3 },
+  { shot: "launched", part: CARD, marks: [["▣ MISSION search", 21, -1], ["failed", 7, 0]] },
   { key: "O" }, { see: "launched by search" }, { hold: 4 },
   { shot: "launched-window", part: [1, 1, 74, 13], marks: [["▸ npm test", 22, 0], ["npm run dev", 22, 0], ["Explore", 22, 0], ["$ npm test", 14, 0]] },
   { key: "Escape" }, { hold: 1 },
@@ -98,12 +120,12 @@ const STORY = [
   // It asks for a permission: the card of an agent that waits for the person.
   { ask: ["asks", "search", "npm publish"] },
   { see: "◉ permission" }, { hold: 3 },
-  { shot: "card", part: CARD, marks: [["▣ MISSION search", 0, -1], ["▷2", 0, -1], ["◉ permission", 0, -1], ["npm publish", 13, 0], ["+2 −0 ↑2", 10, 0], ["Last did:", 28, 0], ["Explore", 42, 1]] },
+  { shot: "card", part: CARD, marks: [["▣ MISSION search", -5, 0], ["▣ MISSION search", 25, -1], ["▣ MISSION search", 28, -1], ["npm publish", 13, 0], ["+2 −0 ↑2", 10, 0], ["Explore", 42, 0]] },
 
   // A second lead: the tabs.
   { ask: ["lead", "lead-docs", "Look after the guide."] },
   { see: "2  lead-docs" }, { hold: 3 },
-  { shot: "tabs", part: [27, 2, 88, 8], marks: [] },
+  { shot: "tabs", part: [28, 2, 98, 2], marks: [] },
 ];
 
 /** Where the marks of a picture go, in cells of the whole screen. */
@@ -146,10 +168,11 @@ async function main() {
       else if (step.hold) await sleep(step.hold);
       else if (step.see) await see(step.see);
       else if (step.select) {
-        // The arrows go from card to card: down, until the panel under the rail has the name.
+        // The arrows go from card to card, until the panel under the rail has the name.
+        const keys = step.keys ?? ["Down"];
         for (let times = 0; !wordsOf(await screen()).includes(`╭─ ${step.select} ─`); times++) {
           if (times > 12) throw new Error(`no arrow reaches ${step.select}`);
-          await terminal.press("Down"); await sleep(0.5);
+          await terminal.press(keys[times % keys.length]); await sleep(0.5);
         }
       } else if (step.shot) {
         const rows = await screen(), [left, top, width, height] = step.part;
@@ -163,7 +186,7 @@ async function main() {
           continue;
         }
         for (const { number, x, y } of marks) if (x < left || x + 1 >= left + width || y < top || y >= top + height) throw new Error(`${step.shot}: the mark ${number} is outside of the picture`);
-        const cut = left || top || width < COLUMNS || height < ROWS;
+        const cut = !step.alone && (left || top || width < COLUMNS || height < ROWS);
         for (const [name, [left, top, width, height]] of [[step.shot, step.part], ...(cut ? [[`${step.shot}-whole`, WHOLE]] : [])]) {
         const part = rows.slice(top, top + height).map((row) => row.slice(left, left + width));
         const size = { width: width * CELL.width + 2 * MARGIN[1], height: height * CELL.height + 2 * MARGIN[0] };

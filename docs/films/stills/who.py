@@ -29,12 +29,18 @@ import perfkit
 class Who:
     def __init__(self, bench, work):
         self.bench, self.work, self.agents, self.calls = bench, work, {}, 0
-        self.shop = os.path.join(work.root, "shop")
-        os.makedirs(self.shop)
-        work.git(self.shop, "init", "-q", "-b", "main")
-        journey.write_text(os.path.join(self.shop, "README.md"), "# shop\n")
-        work.git(self.shop, "add", "-A")
-        work.git(self.shop, "commit", "-q", "-m", "Open the shop")
+        self.projects = {}
+        self.shop = self.project("shop")
+
+    def project(self, name):
+        """One more project: a real repository, with one commit."""
+        path = self.projects[name] = os.path.join(self.work.root, name)
+        os.makedirs(path)
+        self.work.git(path, "init", "-q", "-b", "main")
+        journey.write_text(os.path.join(path, "README.md"), "# {}\n".format(name))
+        self.work.git(path, "add", "-A")
+        self.work.git(path, "commit", "-q", "-m", "Open " + name)
+        return path
 
     def _send(self, name, event, **more):
         return self.bench.post(*self.agents[name].body(event, **more))
@@ -57,10 +63,14 @@ class Who:
         self.bench.ask("records.put", {"id": agent.session, "kind": "lead", "name": name,
                                        "session_id": agent.session, "cwd": self.shop, "task": task})
 
-    def worker(self, name, task, above="", mission=""):
+    def worker(self, name, task, above="", mission="", project="shop"):
         """What `volee launch worker` does: the daemon gives the agent its place on the branch of its
-        mission, it starts there, and volee is told its session."""
-        said = {"id": str(uuid.uuid4()), "kind": "worker", "name": name, "cwd": self.shop, "task": task}
+        mission, it starts there, and volee is told its session. `above` is the lead whose session
+        runs the command: the two calls say it as the command does (`parent`), and volee hangs the
+        mission under that lead. They are made from here, so volee keeps the person as the one who
+        asked: no picture shows those words."""
+        home = self.projects[project]
+        said = {"id": str(uuid.uuid4()), "kind": "worker", "name": name, "cwd": home, "task": task}
         if above:
             said["parent"] = self.agents[above].session
         if mission:
@@ -68,7 +78,7 @@ class Who:
         given = self.bench.ask("mission.seat", said)
         seat = given["seat"]
         if seat["own"]:  # `claude -w` makes that one.
-            self.work.git(self.shop, "worktree", "add", "-q", "-b", "worktree-" + name, seat["folder"], seat["branch"])
+            self.work.git(home, "worktree", "add", "-q", "-b", "worktree-" + name, seat["folder"], seat["branch"])
         agent = self._comes(name, seat["folder"])
         self.bench.ask("records.put", dict(given, session_id=agent.session))
         return {"branch": seat["branch"], "own": seat["own"]}
