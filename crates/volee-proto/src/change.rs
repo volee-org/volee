@@ -327,6 +327,236 @@ impl Method for TouchedParts {
     type Output = Parts;
 }
 
+/// Parameters of [`Summary`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SummaryParams {
+    /// The session id of the agent whose work is read.
+    pub session_id: String,
+}
+
+/// Who stands behind a line of a summary. The three are never mixed: what
+/// an agent says of its own work is its word, and no proof.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Voice {
+    /// What was asked of the agent, as it received it.
+    Request,
+    /// What the agent said itself: its word, not a proof.
+    Agent,
+    /// What volee read or checked itself: git, the check it saw run, the
+    /// manifests, the marks of the person.
+    Volee,
+    /// A voice this version does not know: shown as one that proves nothing.
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+
+impl Voice {
+    /// How a line of that voice is labelled, the same on every screen.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Request => "the request",
+            Self::Agent => "its word, not a proof",
+            Self::Volee => "checked by volee",
+            Self::Unknown => "of unknown origin",
+        }
+    }
+}
+
+/// Where a line of a summary was read: the values of [`Piece::from`].
+pub mod from {
+    /// The task the agent was launched with.
+    pub const LAUNCH_TASK: &str = "launch-task";
+    /// The action of its mission it works on: its words.
+    pub const ACTION: &str = "action";
+    /// The first request among the first prompts of its session.
+    pub const FIRST_PROMPT: &str = "first-prompt";
+    /// The objective of its mission: what a mission result answers.
+    pub const OBJECTIVE: &str = "mission-objective";
+    /// What it said when it ended its action (`volee done`).
+    pub const RESULT: &str = "action-result";
+    /// The last words of its conversation.
+    pub const LAST_WORDS: &str = "last-words";
+    /// The check volee saw run, against the commit read (ADR 0079).
+    pub const CHECK: &str = "check";
+    /// git: the files, the lines, the commits.
+    pub const GIT: &str = "git";
+    /// The manifests of the repository: the parts a change touches.
+    pub const MANIFESTS: &str = "manifests";
+    /// The reading order volee gives the files.
+    pub const ORDER: &str = "reading-order";
+    /// The files the person marked read.
+    pub const MARKS: &str = "marks";
+    /// The commit the person approved (ADR 0089).
+    pub const APPROVAL: &str = "approval";
+}
+
+/// One fact of a summary, with who stands behind it and where it was read.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Piece {
+    /// The line.
+    pub text: String,
+    /// Who stands behind it.
+    pub voice: Voice,
+    /// Where volee read it: one of the words of [`from`].
+    pub from: String,
+}
+
+/// One line that says a text again in the person's language (ADR 0090):
+/// who wrote that line, and when. Never made of the person's own words,
+/// which are quoted as they wrote them.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Restated {
+    /// The line.
+    pub text: String,
+    /// The language it is written in, as a tag (`fr`, `en`).
+    pub language: String,
+    /// Who wrote it: `model` for a small model volee asked, or the name of
+    /// the agent that wrote it itself.
+    pub by: String,
+    /// When, in milliseconds since the Unix epoch.
+    #[serde(default)]
+    pub at: i64,
+    /// The language that was asked for, when the line came back in another
+    /// one (`language`): the person's own Claude Code instructions can win
+    /// in a session, and a screen says so (ADR 0091).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asked_in: Option<String>,
+}
+
+/// A text somebody wrote about a work, as it was written: the request an
+/// agent received, or what the agent said it did.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Told {
+    /// Its first sentence as written, cut cleanly: no model wrote it, and it
+    /// is in the language of the text. What a screen shows, and says so,
+    /// when there is no [`Self::line`].
+    pub sentence: String,
+    /// The whole text, as volee has it.
+    pub whole: String,
+    /// volee keeps only the start of a very long request: `whole` is that
+    /// start.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cut: bool,
+    /// Whose voice it is: the request, or the word of the agent.
+    pub voice: Voice,
+    /// Where volee read it: one of the words of [`from`].
+    pub from: String,
+    /// Who wrote it: `person`, or the name of the agent that did. `None`
+    /// when volee cannot tell: a prompt of a session says its text, not who
+    /// typed it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+    /// When, in milliseconds since the Unix epoch, when that is known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<i64>,
+    /// The same in one line, in the person's language, when somebody wrote
+    /// one. Never for the person's own words ([`Self::own_words`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line: Option<Restated>,
+}
+
+impl Told {
+    /// The person wrote it themselves: it is quoted as written, never said
+    /// again in other words or in another language.
+    #[must_use]
+    pub fn own_words(&self) -> bool {
+        self.by.as_deref() == Some(BY_THE_PERSON)
+    }
+
+    /// What a screen shows on one line: the line in the person's language
+    /// when there is one and the text is not the person's own, else the
+    /// first sentence as written.
+    #[must_use]
+    pub fn shown(&self) -> &str {
+        match &self.line {
+            Some(line) if !self.own_words() => &line.text,
+            _ => &self.sentence,
+        }
+    }
+}
+
+/// The value of [`Told::by`] for what the person wrote themselves.
+pub const BY_THE_PERSON: &str = "person";
+
+/// What volee checked itself of a work, as values: the lines of
+/// [`WorkSummary::know`] say the same in words.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Facts {
+    /// Whether the commit read is what the declared check passed on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proof: Option<crate::act::ProofView>,
+    /// The commits the branch has and its base does not.
+    #[serde(default)]
+    pub commits: u32,
+    /// The counts of the change, with the files read.
+    #[serde(default)]
+    pub counts: Counts,
+    /// The files there are to read: the folded groups left out.
+    #[serde(default)]
+    pub to_read: u32,
+    /// How many parts of the repository it touches, when the manifests say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parts: Option<u32>,
+    /// The first file in reading order, among those that are not folded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start: Option<String>,
+    /// The group of that file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_group: Option<Group>,
+    /// What the person approved of the branch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approved: Option<Approved>,
+}
+
+/// What a work is, in three parts (ADR 0089): what was asked, what the agent
+/// says it did, and what volee checked itself.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkSummary {
+    /// The session.
+    pub session_id: String,
+    /// The commit it was read at.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tip: Option<String>,
+    /// The line volee already has for this agent (ADR 0033), when it has
+    /// one: written by a small model in the person's language, or an
+    /// excerpt. It says what the agent is for, and is no part of the three.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<crate::ui::Description>,
+    /// ASKED: the request, as written. `None` when volee has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asked: Option<Told>,
+    /// DONE: what the agent said, as written: what it said when it ended
+    /// its action first, then the last words of its conversation. Empty
+    /// when it said nothing volee can read.
+    #[serde(default)]
+    pub done: Vec<Told>,
+    /// TO KNOW: what volee checked itself, one fact a line.
+    #[serde(default)]
+    pub know: Vec<Piece>,
+    /// The same facts, as values.
+    #[serde(default)]
+    pub facts: Facts,
+    /// Why a part is missing, when one is: git that does not answer, a
+    /// conversation that cannot be read.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
+}
+
+/// What a finished work is, in three parts, each line marked by where it
+/// comes from: the request, the word of the agent, or what volee checked.
+/// No model is called: the sentence is the first one of the request.
+#[derive(Debug, Clone, Copy)]
+pub struct Summary;
+
+impl Method for Summary {
+    const NAME: &'static str = "change.summary";
+    type Params = SummaryParams;
+    type Output = WorkSummary;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -348,6 +578,7 @@ mod tests {
     fn the_methods_have_names_of_their_own() {
         assert_eq!(Tree::NAME, "change.tree");
         assert_eq!(MarkRead::NAME, "change.mark");
+        assert_eq!(Summary::NAME, "change.summary");
         assert_eq!(Approve::NAME, "change.approve");
         assert_eq!(ApproveBack::NAME, "change.approve_back");
         assert_eq!(RemarksRead::NAME, "change.remarks");

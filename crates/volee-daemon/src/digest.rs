@@ -39,7 +39,7 @@ const LINE: usize = 160;
 /// How many of a session's first prompts are looked at for its first request.
 const FIRST_PROMPTS: u32 = 8;
 /// How much of a request is kept.
-const REQUEST: usize = 8_000;
+pub(crate) const REQUEST: usize = 8_000;
 
 /// The newest event of a session.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

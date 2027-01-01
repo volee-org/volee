@@ -9,9 +9,10 @@ use std::fmt::Write as _;
 
 use anyhow::Result;
 use volee_proto::change::{
-    Approve, ApproveBack, ApproveBackParams, ApproveParams, Approving, ChangeTree, File,
-    FileChange, FileDiff, FileParams, Group, GroupCount, LineKind, LinkChange, Parts, PartsParams,
-    Status, TouchedParts, Tree, TreeParams, folders,
+    Approve, ApproveBack, ApproveBackParams, ApproveParams, Approving, BY_THE_PERSON, ChangeTree,
+    File, FileChange, FileDiff, FileParams, Group, GroupCount, LineKind, LinkChange, Parts,
+    PartsParams, Status, Summary, SummaryParams, Told, TouchedParts, Tree, TreeParams, WorkSummary,
+    folders,
 };
 use volee_proto::methods::Empty;
 use volee_proto::ui::UiSubscribe;
@@ -43,6 +44,15 @@ pub(crate) struct Asked {
     /// between them, not the tree.
     #[arg(long, conflicts_with_all = ["file", "all"])]
     pub(crate) parts: bool,
+    /// Print what the work is, in three parts: what was asked, what the
+    /// agent says it did (its word, not a proof), and what volee checked
+    /// itself. Each line says where it comes from.
+    #[arg(long, conflicts_with_all = ["file", "all", "parts", "since", "approve", "approve_back"])]
+    pub(crate) summary: bool,
+    /// With --summary: print the whole request and the whole report, not
+    /// their first sentence.
+    #[arg(long, requires = "summary")]
+    pub(crate) whole: bool,
     /// End your reading with nothing to report: volee keeps that you
     /// approved the commit the branch is at. Files you did not read are
     /// said, and do not refuse it. Only the person.
@@ -66,6 +76,16 @@ pub(crate) async fn run(asked: Asked) -> Result<()> {
     let client = connect_or_start().await?;
     let snapshot = client.call::<UiSubscribe>(Empty {}).await?;
     let session_id = session(&snapshot.agents, &asked.agent)?;
+    if asked.summary {
+        let params = SummaryParams { session_id };
+        let summary = client.call::<Summary>(params).await?;
+        if asked.json {
+            println!("{}", serde_json::to_string_pretty(&summary)?);
+        } else {
+            print!("{}", summary_text(&summary, &asked.agent, asked.whole));
+        }
+        return Ok(());
+    }
     let tree = client
         .call::<Tree>(TreeParams {
             session_id: session_id.clone(),
@@ -140,6 +160,124 @@ pub(crate) async fn run(asked: Asked) -> Result<()> {
         print!("{}", file_text(&diff, &asked.agent));
     }
     Ok(())
+}
+
+/// Where a line of a summary was read, in words.
+fn read_in(from: &str) -> &str {
+    use volee_proto::change::from;
+    match from {
+        from::LAUNCH_TASK => "the task it was launched with",
+        from::ACTION => "the action of its mission",
+        from::FIRST_PROMPT => "the first request of its session",
+        from::OBJECTIVE => "the objective of its mission",
+        from::RESULT => "what it said when it ended its action",
+        from::LAST_WORDS => "the last words of its conversation",
+        from::CHECK => "the check volee saw run",
+        from::GIT => "git",
+        from::MANIFESTS => "the manifests",
+        from::ORDER => "the reading order",
+        from::MARKS => "your marks",
+        from::APPROVAL => "your approval",
+        other => other,
+    }
+}
+
+/// One text somebody wrote, under its label: who wrote it and where volee
+/// read it, then its first sentence as written, or the whole text.
+fn told_text(text: &mut String, title: &str, told: &Told, whole: bool) {
+    let by = match told.by.as_deref() {
+        Some(BY_THE_PERSON) => "written by you".to_owned(),
+        Some(name) => format!("written by {}", one_line(name)),
+        None => "volee cannot tell who wrote it".to_owned(),
+    };
+    let _ = writeln!(
+        text,
+        "{title:<8} {}: {by}, read in {}",
+        told.voice.label(),
+        read_in(&told.from)
+    );
+    if whole {
+        for line in printable(&told.whole).lines() {
+            let _ = writeln!(text, "           {line}");
+        }
+        if told.cut {
+            let _ = writeln!(text, "           (volee keeps only this start of it)");
+        }
+        return;
+    }
+    match &told.line {
+        Some(line) if !told.own_words() => {
+            let _ = writeln!(text, "           {}", one_line(&line.text));
+            let _ = writeln!(
+                text,
+                "           (said again in {} by {})",
+                one_line(&line.language),
+                one_line(&line.by)
+            );
+        }
+        _ => {
+            let more = if told.whole.trim() == told.sentence.trim() {
+                ""
+            } else {
+                "  (its first sentence, as written: --whole prints all of it)"
+            };
+            let _ = writeln!(
+                text,
+                "           \u{201c}{}\u{201d}{more}",
+                one_line(&told.sentence)
+            );
+        }
+    }
+}
+
+/// What a work is, in three parts, each line with where it comes from.
+pub(crate) fn summary_text(summary: &WorkSummary, who: &str, whole: bool) -> String {
+    let mut text = String::new();
+    let at = summary.tip.as_deref().map_or("no commit", short);
+    let _ = writeln!(text, "{} at {at}", one_line(who));
+    if let Some(subject) = &summary.subject {
+        let by = match subject.by {
+            volee_proto::ui::DescribedBy::Model => "written by a small model",
+            volee_proto::ui::DescribedBy::Excerpt => "an excerpt of its task",
+        };
+        let _ = writeln!(text, "{:<8} {}  ({by})", "SUBJECT", one_line(&subject.text));
+    }
+    text.push('\n');
+    match &summary.asked {
+        Some(asked) => told_text(&mut text, "ASKED", asked, whole),
+        None => {
+            let _ = writeln!(text, "{:<8} volee has no request for this agent", "ASKED");
+        }
+    }
+    text.push('\n');
+    if summary.done.is_empty() {
+        let _ = writeln!(text, "{:<8} it said nothing volee can read", "DONE");
+    }
+    for (at, done) in summary.done.iter().enumerate() {
+        told_text(&mut text, if at == 0 { "DONE" } else { "" }, done, whole);
+    }
+    text.push('\n');
+    let _ = writeln!(
+        text,
+        "{:<8} {}",
+        "TO KNOW",
+        volee_proto::change::Voice::Volee.label()
+    );
+    if summary.know.is_empty() {
+        let _ = writeln!(text, "           nothing could be read");
+    }
+    for fact in &summary.know {
+        let _ = writeln!(
+            text,
+            "           {}  [{}]",
+            one_line(&fact.text),
+            read_in(&fact.from)
+        );
+    }
+    for note in &summary.notes {
+        let _ = writeln!(text, "note: {}", one_line(note));
+    }
+    text
 }
 
 /// What came of an approval, or of taking one back.
@@ -526,6 +664,65 @@ mod tests {
             counts,
             ..ChangeTree::default()
         }
+    }
+
+    #[test]
+    fn a_summary_says_whose_word_each_line_is() {
+        use volee_proto::change::{Piece, Voice, from};
+        let asked = Told {
+            sentence: "Let a customer be refunded from the order page".to_owned(),
+            whole: "Let a customer be refunded from the order page. Keep the reason.".to_owned(),
+            voice: Voice::Request,
+            from: from::LAUNCH_TASK.to_owned(),
+            by: Some(BY_THE_PERSON.to_owned()),
+            ..Told::default()
+        };
+        let done = Told {
+            sentence: "endpoint and policy written".to_owned(),
+            whole: "endpoint and policy written".to_owned(),
+            voice: Voice::Agent,
+            from: from::RESULT.to_owned(),
+            by: Some("refunds-api".to_owned()),
+            ..Told::default()
+        };
+        let summary = WorkSummary {
+            session_id: "s".to_owned(),
+            tip: Some("4f1c2ab".repeat(6)),
+            asked: Some(asked),
+            done: vec![done],
+            know: vec![Piece {
+                text: "12 files".to_owned(),
+                voice: Voice::Volee,
+                from: from::GIT.to_owned(),
+            }],
+            ..WorkSummary::default()
+        };
+        let text = summary_text(&summary, "refunds-api", false);
+        let wanted = "refunds-api at 4f1c2ab\n\n\
+            ASKED    the request: written by you, read in the task it was launched with\n           \
+            \u{201c}Let a customer be refunded from the order page\u{201d}  \
+            (its first sentence, as written: --whole prints all of it)\n\n\
+            DONE     its word, not a proof: written by refunds-api, read in what it said when it \
+            ended its action\n           \u{201c}endpoint and policy written\u{201d}\n\n\
+            TO KNOW  checked by volee\n           12 files  [git]\n";
+        assert_eq!(text, wanted);
+        let whole = summary_text(&summary, "refunds-api", true);
+        assert!(
+            whole.contains(
+                "\n           Let a customer be refunded from the order page. Keep the reason.\n"
+            ),
+            "{whole}"
+        );
+
+        let nothing = summary_text(&WorkSummary::default(), "cart-totals", false);
+        assert!(
+            nothing.contains("ASKED    volee has no request for this agent"),
+            "{nothing}"
+        );
+        assert!(
+            nothing.contains("DONE     it said nothing volee can read"),
+            "{nothing}"
+        );
     }
 
     #[test]

@@ -128,6 +128,7 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         | volee_proto::change::File::NAME
         | volee_proto::change::RemarksRead::NAME
         | volee_proto::change::TouchedParts::NAME
+        | volee_proto::change::Summary::NAME
         | act::ReviewGet::NAME
         | act::EditorCommand::NAME
         | act::UiSettings::NAME

@@ -196,6 +196,10 @@ pub(crate) async fn dispatch(
             )
             .await,
         ),
+        volee_proto::change::Summary::NAME => respond(
+            crate::work::summary::summary(shared, parse::<volee_proto::change::Summary>(params)?)
+                .await,
+        ),
         volee_proto::change::Approve::NAME => respond(
             crate::work::approval::approve(
                 shared,

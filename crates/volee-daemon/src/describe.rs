@@ -282,6 +282,17 @@ fn cut_at_word(text: &str, max: usize) -> String {
 /// The first sentence of a task, cut cleanly at a word: the line shown when no
 /// model wrote one.
 pub(crate) fn excerpt(text: &str) -> String {
+    sentence(text, LINE_WANTED)
+}
+
+/// The first sentence of `text`, its own part when it is a long brief, cut at
+/// a word when it is longer than `most` characters. No model: it is in the
+/// language of the text.
+pub(crate) fn first_sentence(text: &str, most: usize) -> String {
+    sentence(own_part(text), most)
+}
+
+fn sentence(text: &str, most: usize) -> String {
     let flat: String = text
         .lines()
         .map(str::trim)
@@ -304,10 +315,10 @@ pub(crate) fn excerpt(text: &str) -> String {
         previous = c;
     }
     let sentence = sentence.trim().trim_end_matches([':', ';', ',']);
-    if sentence.chars().count() <= LINE_WANTED {
+    if sentence.chars().count() <= most {
         return sentence.to_owned();
     }
-    let cut = clip_chars(sentence, LINE_WANTED);
+    let cut = clip_chars(sentence, most);
     let cut = cut.rsplit_once(' ').map_or(cut.as_str(), |(head, _)| head);
     format!("{}…", cut.trim_end_matches([',', ';', ':', ' ']))
 }

@@ -197,6 +197,7 @@ it never stops the session that runs it.
 volee review <agent> [--all] [--since <commit>] [--json]
 volee review <agent> --file <path> [--offset <line>] [--lines <count>] [--json]
 volee review <agent> --parts [--json]
+volee review <agent> --summary [--whole] [--json]
 volee review <agent> --approve [--json]
 volee review <agent> --approve-back [--json]
 ```
@@ -228,6 +229,15 @@ their manifests declare between them, and which ones this change adds or removes
 are facts from git and the manifests, read at the two commits of the change. The folders
 `node_modules`, `vendor`, `target` and `third_party` are not read.
 
+`--summary` prints what the work is, in three parts. `ASKED` is the request as the agent
+received it: its first sentence as written, who wrote it (you, an agent, or "volee cannot
+tell who wrote it" for a prompt of a session) and where volee read it. `DONE` is what the
+agent said itself, labelled `its word, not a proof`. `TO KNOW` is what volee checked
+itself, one fact a line with its source: the proof of the check, the size, the parts
+touched, the file to start with, how many files you read, what you approved. `--whole`
+prints the whole request and the whole report. No model is called
+([ADR 0090](../adr/0090-what-a-work-is-is-said-in-three-voices.md)).
+
 `--approve` ends your reading with nothing to report: volee keeps that you approved the
 commit the branch is at, and the work leaves To review. Files you did not read are said
 ("2 of 5 files were not read") and do not refuse it; neither does a file edited and not
@@ -240,7 +250,7 @@ merged ([ADR 0089](../adr/0089-a-review-is-ended-where-it-is-read.md)).
 
 `--json` prints what the daemon answers: the tree, the diff, the parts or the approval, as
 the interface receives them (`change.tree`, `change.file`, `change.parts`,
-`change.approve` and `change.approve_back` on the socket).
+`change.summary`, `change.approve` and `change.approve_back` on the socket).
 
 ## Launching
 
