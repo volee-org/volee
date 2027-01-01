@@ -17,7 +17,7 @@ Un seul tableau pour les deux écrans : l'arbre de vos agents, et [les oiseaux](
 | `◉` rouge, *seems to wait* (semble attendre) | Il a fini son tour par des mots qui semblent vous attendre. [C'est une supposition](../guides/answer-an-agent.md) | Rose vif, il appelle | Regardez |
 | `✗` rouge, *failed* (échec) | Une erreur a interrompu son tour | ![](../../../../../public/birds/blocked.webp) [Plumes hérissées, un `!`](../guides/birds.md#il-est-bloqué) | Allez voir |
 | `◔` jaune, *waits for quota* (attend du quota) | Une limite d'usage a arrêté son tour. Quand la limite a été levée pendant que votre machine dormait, Claude Code attend une touche dans son terminal, et la carte dit qu'il vous attend | Il est posé, éveillé | Rien |
-| `!` jaune, *stuck* (bloqué) | Il a dit que deux essais sur le même problème ont échoué. Son action n'est pas faite | Il est posé, éveillé | [Lisez ce qu'il a essayé](../guides/good-practice.md#un-agent-bloqué) |
+| `!` jaune, *stuck* (coincé) | Il a dit que deux essais sur le même problème ont échoué. Son action n'est pas faite | Il est posé, éveillé | [Lisez ce qu'il a essayé](../guides/good-practice.md#un-agent-coincé) |
 | `◉` rouge, *interrupted* (interrompu) | Vous avez arrêté son tour après lui avoir dit quelque chose, et il n'a pas continué dans la minute. Aucun son : vous écrivez peut-être la suite | Rose vif, il appelle | Dites-lui de continuer, ou mettez la ligne de côté, dans Messages |
 | `✓` vert, *finished* (fini) | Il a fini son tour et laissé des commits, ou donné le résultat de sa tâche sans commit | ![](../../../../../public/birds/to-read.webp) [Fier, près d'un œuf](../guides/birds.md#son-travail-est-à-lire) | [Lisez son travail](../guides/read-and-merge.md), ou sa réponse |
 | `◉` jaune, *asked* (a demandé), et un nom | Il a posé une question à l'agent qui le dirige | [Il est posé, éveillé](../guides/birds.md#éveillé-et-rien-ne-vous-est-demandé) | Rien. Après cinq minutes sans réponse, c'est à vous de répondre |
@@ -36,7 +36,7 @@ principal, ou à Messages (`M`, c'est-à-dire `maj` et `m`).
 
 **Une mission dit *finished*, en vert, seulement quand plus personne n'y travaille.** Avant, elle a le signe du
 travail : `1 finished · 1 working`, ou `3 at work` quand son coordinateur a fini son propre tour. Une mission dont un
-agent est bloqué dit `! stuck`, et n'est pas un travail fini. Quand un coordinateur a quelque chose à lire pendant que
+agent est coincé dit `! stuck`, et n'est pas un travail fini. Quand un coordinateur a quelque chose à lire pendant que
 ses agents travaillent, la liste dit seulement `1 at work` : c'est une limite connue.
 
 **Une ligne repliée de la liste dit ce qu'elle cache :** `+3` agents, `◉1` qui vous attend, `◐1` qui aimerait un

@@ -73,7 +73,7 @@ tourner en arrière-plan continue, et volee ne la montre plus.
 - **Messages dit `NOBODY DOES IT`** (personne ne la fait). Une étape d'une mission n'a pas d'agent. C'est là que
   vous en lancez un, ou que vous abandonnez l'étape.
 - **Il a échoué deux fois sur la même chose.** Sa consigne est de s'arrêter et de le dire. volee peut [vous le
-  dire aussi](good-practice.md#un-agent-bloqué).
+  dire aussi](good-practice.md#un-agent-coincé).
 
 ## Une fusion est refusée
 

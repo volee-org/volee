@@ -192,13 +192,13 @@ visait le mauvais agent et la mauvaise mission. Sa ligne dit `nothing` (rien).
 
 **La source.** Aucune dans la documentation de Claude Code : cette pratique est propre à volee.
 
-### Un agent bloqué
+### Un agent coincé
 
 **Le problème.** Après deux essais ratés sur le même problème, une conversation est pleine de ce qui n'a pas marché, et
 une conversation neuve fait mieux.
 
 **Ce que fait volee.** Les consignes de chaque worker lui disent de s'arrêter après deux essais ratés et de le dire,
-avec `volee done --stuck`. Son action est alors montrée comme bloquée, pas comme faite, et sa mission n'est ni finie ni
+avec `volee done --stuck`. Son action est alors montrée comme coincée, pas comme faite, et sa mission n'est ni finie ni
 close. volee ne compte aucun essai et ne lit rien dans les mots de l'agent : seul l'agent le dit.
 
 **Votre choix :** `stuck_agent`. *never* : l'action est marquée, et rien n'est proposé. *volee proposes* : un conseil, dont
@@ -279,7 +279,7 @@ toutes liées.
 
 - **Ce qui vaut pour n'importe quel programme d'agent :** les règles, qui sont propres à volee. Le choix entre trois
   positions, un modèle pour chaque genre de tâche, le nombre d'agents à la fois, le coordinateur d'une mission qui
-  grandit, la mission finie, le travail qui reste, l'agent qui se dit bloqué, et le même fichier, vu à travers git.
+  grandit, la mission finie, le travail qui reste, l'agent qui se dit coincé, et le même fichier, vu à travers git.
 - **Ce qui ne vaut pas :** tout ce que volee mesure à travers Claude Code. La taille d'une conversation, l'état de son
   cache, un arrêt par le quota, une attente supposée, un test en cours. Donc pas de lead neuf, ni de compte rendu qui attend un
   moment moins coûteux.

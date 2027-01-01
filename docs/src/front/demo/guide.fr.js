@@ -11,10 +11,10 @@ GUIDE.fr = {
         ['Appuyez sur <kbd>↵</kbd> pour envoyer.', 'La réponse part après cinq secondes\u00a0: d’ici là, <kbd>u</kbd> la reprend.']],
         end: 'search-spike se remet au travail. Dans volee, vous auriez aussi pu répondre dans sa conversation.' },
       { name: 'Refuser une commande risquée', steps: [
-        ['Ouvrez <kbd>M</kbd>, puis <b>search-spike</b>\u00a0: il demande une autorisation.', 'Il veut effacer tout le dossier <code>data</code> pour vider un seul index.'],
+        ['Ouvrez <kbd>M</kbd>, puis <b>search-spike</b>\u00a0: il demande une autorisation.', 'Il veut supprimer tout le dossier <code>data</code> pour vider un seul index.'],
         ['Lisez la ligne rouge, puis choisissez <kbd>2</kbd>, Deny.', 'volee dit ce que fait la commande quand il la connaît. Sinon, il se tait.'],
         ['Appuyez sur <kbd>↵</kbd> pour envoyer le refus.', 'Votre silence ne vaut jamais accord\u00a0: si vous ne faites rien, volee n’autorise rien.']],
-        end: 'La commande n’a pas tourné. search-spike cherche un autre moyen.', wrong: 'Vous l’avez autorisée. Ici rien n’est effacé, mais dans un vrai projet le dossier serait perdu.' },
+        end: 'La commande n’a pas tourné. search-spike cherche un autre moyen.', wrong: 'Vous l’avez autorisée. Ici rien n’est supprimé, mais dans un vrai projet le dossier serait perdu.' },
       { name: 'Lire, puis fusionner', steps: [
         ['Appuyez sur <kbd>R</kbd>.', 'To review (à relire) réunit le travail fini. Il ne fait attendre personne\u00a0: vous le lisez quand vous voulez.'],
         ['Avec <b>docs-fix</b> sous le curseur, appuyez sur <kbd>↵</kbd>.', 'La fenêtre de relecture s’ouvre\u00a0: les fichiers à gauche, le changement à côté. Ce qui était demandé, ce que l’agent dit avoir fait et ce que volee a vérifié restent en haut.'],
@@ -25,7 +25,7 @@ GUIDE.fr = {
       { name: 'Demander une explication', steps: [
         ['Appuyez sur <kbd>R</kbd>, descendez jusqu’à <b>web 1.4.1</b>, puis appuyez sur <kbd>↵</kbd>.', 'Ses changements s’ouvrent dans la fenêtre de relecture\u00a0: cinq fichiers cette fois.'],
         ['Appuyez sur <kbd>a</kbd>.', 'volee demande d’abord, et dit ce que cela coûterait en temps et en tokens. Rien ne part avant <kbd>↵</kbd>.'],
-        ['Choisissez <kbd>2</kbd>, l’explication seule, puis appuyez sur <kbd>↵</kbd>.', 'Dans volee, une session qui ne peut que lire l’écrit. Ici elle était déjà écrite, et rien n’est dépensé.'],
+        ['Choisissez <kbd>2</kbd>, l’explication seule, puis appuyez sur <kbd>↵</kbd>.', 'Dans volee, elle est écrite par une session qui ne peut que lire. Ici elle était déjà écrite, et rien n’est dépensé.'],
         ['Appuyez sur <kbd>l</kbd> pour voir les schémas, puis sur <kbd>esc</kbd>.', 'volee dessine les parties touchées à partir de git. Le chemin est un avis de l’IA, et volee vérifie chaque lien dans le code.']],
         end: 'Une explication aide à lire. C’est un avis\u00a0: elle n’approuve rien.' }],
     keys: { click: 'clic', 'its conversation': 'sa conversation', write: 'écrire', send: 'envoyer', 'stop writing': 'arrêter d’écrire', back: 'retour', choose: 'choisir', next: 'suivant', result: 'résultat', close: 'fermer', 'the work': 'le travail', merge: 'fusionner', yes: 'oui', 'To review': 'à relire', 'the changes': 'les changements', 'end the review': 'finir la relecture' },

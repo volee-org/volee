@@ -141,7 +141,7 @@ volee peut aussi proposer de clore une mission finie, ou la clore de lui-même s
 **Le coordinateur ne dit rien.** Il est au repos pendant que ses workers travaillent : volee le réveille
 quand l'un d'eux a fini. Ouvrez-le avec `↵` pour lire ce qu'il a dit en dernier.
 
-**Une mission dit `! stuck`** (bloquée). Son agent a dit en dernier qu'il est bloqué. La mission n'est pas comptée
+**Une mission dit `! stuck`** (coincée). Son agent a dit en dernier qu'il est coincé. La mission n'est pas comptée
 comme un travail fini, tant qu'une action suivante n'est pas faite. Ouvrez l'agent pour lire ce qu'il a essayé.
 
 **Une action dit `no result yet`** (pas encore de résultat). Son agent a fini son tour sans compte rendu. Ses
@@ -153,7 +153,7 @@ renvoie.
 **Deux agents s'attendent l'un l'autre.** Dites-le au coordinateur, avec `w` : c'est à lui de trancher.
 
 **Un agent échoue deux fois sur la même chose.** Sa consigne est de s'arrêter et de le dire, et l'agent au-dessus
-de lui décide. volee peut [vous le dire aussi](good-practice.md#un-agent-bloqué).
+de lui décide. volee peut [vous le dire aussi](good-practice.md#un-agent-coincé).
 
 **Une action n'a personne pour la faire.** Messages la montre sous `NOBODY DOES IT` (personne ne la fait).
 [Ce que vous pouvez faire](answer-an-agent.md)

@@ -428,7 +428,7 @@ volee les explique à un agent quand il le lance. Vous n'en avez pas besoin.
 | --- | --- | --- |
 | `--next <goal>` | `volee done` | Une action que l'agent propose : vous la choisissez, ou l'agent qui le dirige. Il répète l'option pour une autre |
 | `--action <mission>/<number>` | `volee done` | L'action qui est faite, quand l'agent en avait plusieurs |
-| `--stuck` | `volee done` | L'agent est bloqué après deux essais ratés : les mots disent ce qu'il a essayé et ce qu'il a vu. L'action est marquée bloquée, pas faite |
+| `--stuck` | `volee done` | L'agent est coincé après deux essais ratés : les mots disent ce qu'il a essayé et ce qu'il a vu. L'action est marquée coincée, pas faite |
 | `--over` | `volee waits`, `volee feedback` | L'agent n'attend plus, ou retire sa demande |
 | `--look <address or file>` | `volee feedback` | L'adresse ou le fichier que l'agent vous invite à regarder |
 | `--answer <answer>` | `volee feedback` | Une des réponses au choix : il en faut entre deux et six |
@@ -439,9 +439,9 @@ volee les explique à un agent quand il le lance. Vous n'en avez pas besoin.
 
 - **`volee done --stuck`** garde six lignes au plus, et la réponse dit quand elles ont été coupées. Seul l'agent qui
   fait l'action le dit, et l'agent qui le dirige lit ces lignes dans son compte rendu. Ce que volee fait ensuite suit
-  [les bonnes pratiques](../guides/good-practice.md#un-agent-bloqué). Dans tous les cas, c'est vous, ou le lead qui
+  [les bonnes pratiques](../guides/good-practice.md#un-agent-coincé). Dans tous les cas, c'est vous, ou le lead qui
   dirige la mission, qui lancez l'action d'un nouvel agent : volee ne lance personne, et n'arrête jamais l'agent qui
-  était bloqué.
+  était coincé.
 - **`volee waits --back <agent>`** est à vous : elle montre de nouveau ce que cet agent semblait attendre, après que
   vous l'avez mis de côté avec `x`, ou que volee l'a fait parce que [la supposition était
   vieille](../guides/good-practice.md#une-vieille-supposition). volee ne le met plus de côté de lui-même. Un agent ne

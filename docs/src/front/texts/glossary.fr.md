@@ -101,12 +101,13 @@
 | to set aside a guess, an opinion (`x`) | mettre de côté | écarter |
 | advice | un conseil | |
 | fresh (conversation, agent, lead) | neuf : une conversation neuve, un agent neuf, un lead neuf | frais |
-| stuck (after two failed tries) | bloqué, après deux essais ratés | |
+| stuck: what an agent or an action is when the agent says it cannot go on after two failed tries. The screen says `stuck` | coincé : un agent coincé, une action coincée, après deux essais ratés | bloqué |
+| blocked: what is held because it waits on something else (you, an answer), and the state the birds call `blocked` | bloqué | coincé |
 | helper (an agent inside a session) | un assistant | |
 | to hand over (an agent, to another mission) | passer à une autre mission | transmettre |
 | filesystem monitor | un surveillant de fichiers | un moniteur |
 | badge | une pastille | un badge |
-| a command that hangs | une commande figée | bloquée (réservé à un agent) |
+| a command that hangs | une commande figée | bloquée, coincée |
 | the agents under a lead | les agents sous lui, sous ses ordres | |
 | next step (of an agent) | sa prochaine étape | sa prochaine action (une action est une ligne d'une mission) |
 | the birds, the oak, the nest | les oiseaux, le chêne, le nid | |

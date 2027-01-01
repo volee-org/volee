@@ -87,7 +87,7 @@ vous](#il-est-au-repos).
 ![Un oiseau jaune est posé bien droit sur sa branche, l'œil ouvert et le bec vide. Aucun signe au-dessus de lui.](../../../../../public/birds/awake.webp)
 
 - **À quoi le reconnaître :** il est simplement posé, bien droit, les yeux ouverts et le bec vide. Ni `z`, ni `!`.
-- **Son mot :** *idle* (inactif). Lumière lavande.
+- **Son mot :** *idle* (sans rien à faire). Lumière lavande.
 - **Votre agent :** est une session qui n'a encore rien dit. Ou bien il a posé une question à l'agent au-dessus
   de lui, et attend cette réponse. Ou bien la limite de votre quota le retient : il n'a pas échoué, et personne ne
   peut rien pour lui tant que la limite n'est pas remise à zéro.
