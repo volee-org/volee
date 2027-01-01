@@ -3,8 +3,8 @@
 - Status: Accepted on 2026-12-30: the person accepted its content, and it ships in 0.32.0.
   Replaces one point of [0021](0021-guided-start.md) ("What that
   session reads is asked of it, not enforced"), and adds one caller to the hidden
-  `volee hook` command of [0022](0022-volee-connects-the-agents.md). The fallback is the
-  one of [0009](0009-lua-rules-engine.md): when volee cannot tell, the answer is the
+  `volee hook` command of [0022](0022-agents-hooks-at-account-level.md). The fallback is the
+  one of [0009](0009-lua-config-and-rules.md): when volee cannot tell, the answer is the
   safest one.
 - Date: 2026-12-29
 

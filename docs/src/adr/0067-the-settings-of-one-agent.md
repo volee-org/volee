@@ -140,8 +140,8 @@ What Claude Code does, measured with 2.1.358 on real agents (`haiku`, then
   again right before `claude rm`: an agent that wrote there since is started again as it
   was, nothing removed, and the change is said to have failed with that reason.
 - **Looking in that folder is a narrow exception** to "volee reads none of Claude Code's
-  own files" ([0003](0003-claude-code-integration.md)), like the names of
-  [0023](0023-the-ais-of-the-machine.md). Its limits: the path is the one Claude Code gave
+  own files" ([0003](0003-sources-of-truth.md)), like the names of
+  [0023](0023-neutral-detection-of-ais.md). Its limits: the path is the one Claude Code gave
   the `SessionStart` hook of that session in its `CLAUDE_JOB_DIR` variable, which the hook
   relays, never one volee builds; it is taken only when the name of the folder starts the
   id of the session, since a process can carry the variables of another session; the
