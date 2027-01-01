@@ -17,10 +17,10 @@ de Claude Code que volee lance de lui-même, à part de l'agent qui a écrit le 
 | Quoi | La relecture par IA | L'explication |
 | --- | --- | --- |
 | Quand elle démarre | Quand vous tapez `r`. D'elle-même sur chaque travail fini seulement si vous avez activé *automatic review* (relecture automatique) | Quand vous tapez `a`. À l'avance seulement si vous avez mis *explanation of a change* (explication d'un changement) sur plus que *only on a key* (seulement sur une touche) |
-| Sur une nouvelle installation | Éteinte tant que vous ne demandez pas | Éteinte tant que vous ne demandez pas |
+| Sur une nouvelle installation | Désactivée tant que vous ne demandez pas | Désactivée tant que vous ne demandez pas |
 | Ce qu'elle peut faire | Lire le changement et les fichiers du dossier de l'agent. Pas de shell, aucun outil qui écrit | La même chose |
 | Ce qui sort de votre machine | Le changement, et les fichiers que la session ouvre, vont chez Anthropic par votre compte Claude | La même chose |
-| Ce qu'elle utilise | Votre quota Claude | Votre quota Claude. Le temps et les tokens sont dits avant que vous demandiez |
+| Ce qu'elle utilise | Votre quota Claude | Votre quota Claude. Le temps et les tokens sont annoncés avant votre demande |
 | Comment la désactiver | `review = { enabled = false }` dans `config.lua` : aucune relecture, même avec `r` | Laissez le réglage sur *only on a key*, et ne tapez pas `a` |
 
 <!-- film: the explanation with its drawings, then the AI review, in the review window -->
@@ -29,12 +29,12 @@ de Claude Code que volee lance de lui-même, à part de l'agent qui a écrit le 
 
 ### À quoi elle sert
 
-C'est une deuxième paire d'yeux sur un changement fini, avant les vôtres. Elle cherche les défauts que le
-changement ajoute : du code qui fait la mauvaise chose pour une certaine entrée, une vérification qui manque, une
+C'est une deuxième paire d'yeux sur un changement fini, avant les vôtres. Elle cherche les défauts de fonctionnement que le
+changement ajoute : du code qui se trompe pour certaines entrées, une vérification qui manque, une
 règle des consignes de votre projet que le changement enfreint. Il lui est demandé de ne pas signaler le style, les
 noms ou les goûts, ni ce qui était là avant.
 
-Elle peut manquer quelque chose, et elle peut se tromper. Ce qu'elle trouve est affiché comme
+Elle peut laisser passer quelque chose, et elle peut se tromper. Ce qu'elle trouve est affiché comme
 `an opinion, never a gate` : un avis, jamais une barrière.
 
 ### Qui est le relecteur
@@ -61,21 +61,21 @@ Ce n'est pas `/code-review` de Claude Code, que vous pouvez toujours lancer vous
 - **D'elle-même, seulement si vous l'avez activée.** Avec *automatic review* activé, une relecture démarre dès qu'un
   agent a fini un travail, c'est-à-dire dès que sa branche a des commits que sa base n'a pas. C'est la ligne
   *automatic review* des réglages (`,`), ou `review = { auto = true }` dans `config.lua`.
-- **Sur une nouvelle installation, elle est éteinte.** Une installation d'avant la 0.31.0 la garde activée tant que
+- **Sur une nouvelle installation, elle est désactivée.** Une installation d'avant la 0.31.0 la garde activée tant que
   vous ne la changez pas.
 - **Une fois par commit.** Un commit qui a été relu n'est pas relu à nouveau : ce qui a été trouvé est gardé pour
   lui. Quand l'agent fait un nouveau commit, c'est un nouveau changement à relire.
 
 ### Ce qu'elle peut faire, et ce qu'elle ne peut pas
 
-Elle lit. C'est tenu par ce que la session reçoit, pas par ce qui lui est demandé :
+Elle lit. Cela tient à ce que la session reçoit, pas à ce qui lui est demandé :
 
 | Elle ne peut pas | Parce que |
 | --- | --- |
 | Lancer une commande, ou vos tests | Elle a trois outils, `Read`, `Grep` et `Glob`, et pas de shell |
 | Modifier, créer ou supprimer un fichier | Elle n'a aucun outil qui écrit |
-| Joindre le réseau, ou appeler un outil d'un serveur MCP | Elle n'a aucun outil réseau, et les outils des serveurs MCP sont refusés |
-| Fusionner, approuver ou décider | volee ne fait que garder sa réponse comme des remarques. Rien ne les lit pour décider |
+| Accéder au réseau, ou appeler un outil d'un serveur MCP | Elle n'a aucun outil réseau, et les outils des serveurs MCP sont refusés |
+| Fusionner, approuver ou décider | volee ne fait que garder sa réponse sous forme de remarques. Rien ne les lit pour décider |
 | Charger un fichier de réglages écrit par l'agent qu'elle relit | Seuls vos propres réglages de Claude Code sont chargés, et tous les hooks sont désactivés dans cette session |
 
 volee lit lui-même les commits et le diff avec git, et les donne à la session comme des données. La session ne lit
@@ -86,8 +86,8 @@ commandes git :
 [si vous utilisez une version plus ancienne, mettez à jour](../start/security.md#de-la-0190-à-la-0330-mettez-à-jour-si-vous-utilisez-la-relecture-par-ia).
 
 Deux choses sont mesurées et non promises. Que la session ne peut pas lire hors du dossier où elle tourne a été
-mesuré sur Claude Code 2.1.358, et aucune option de Claude Code ne le promet. Les serveurs MCP de votre compte sont
-listés à la session, et n'ont pas été appelés en deux essais.
+mesuré sur Claude Code 2.1.358, et aucune option de Claude Code ne le promet. La session reçoit la liste des serveurs
+MCP de votre compte, et ne les a pas appelés en deux essais.
 
 ### Ce qui sort de votre machine, et ce qu'elle utilise
 
@@ -111,7 +111,7 @@ va pas et la correction en quelques mots. volee vérifie chaque endroit dans le 
 - **Sur le travail ouvert** (`o` sur un travail fini), sous `AI REVIEW · an opinion, never a gate`, avec le modèle
   qui a répondu. Là où vous fusionnez, une ligne dit combien de choses la relecture a trouvées.
 - **Dans la fenêtre de relecture**, sur `r`.
-- **Depuis un shell**, `volee review <agent> --explain --with-review` demande la relecture dans la même session que
+- **Depuis un terminal**, `volee review <agent> --explain --with-review` demande la relecture dans la même session que
   l'explication.
 
 La ligne de la relecture dit où elle en est : `not asked yet (r asks)`, `running…`, `found nothing`,
@@ -133,7 +133,7 @@ relecture par IA à l'agent, et rien n'attend une réponse à une remarque de l'
 
 ## L'explication d'un changement
 
-Elle dit un changement avant que vous lisiez son diff : ce qui change, pourquoi, cinq endroits au plus à regarder
+Elle présente un changement avant que vous lisiez son diff : ce qui change, pourquoi, cinq endroits au plus à regarder
 d'abord, ce qui n'y est pas. Quand cela aide, elle ajoute un chemin à travers le code.
 
 ### Ce que volee dessine, et ce que l'IA écrit
@@ -159,16 +159,16 @@ ont une boîte à eux.
 - **Quand vous demandez.** `a` dans To review ou dans la fenêtre de relecture. Le premier écran propose trois
   demandes : l'explication et la relecture en un seul passage, l'explication seule, la relecture seule. Chacune dit
   les secondes à attendre, puis les tokens qu'elle lit et qu'elle écrit, mesurés sur votre propre machine dès
-  qu'elle en a fait tourner. Rien ne part avant `↵`. `ctrl+x` arrête une écriture.
+  que quelques-unes y ont tourné. Rien ne part avant `↵`. `ctrl+x` arrête une écriture.
 - **À l'avance, seulement si vous l'avez choisi.** La ligne *explanation of a change* des réglages a trois valeurs :
   *only on a key*, quand le travail touche plusieurs parties, ou toujours. C'est
   [`review.explain`](../reference/settings.md#review) dans `config.lua`, et `on_a_key` tant que vous ne le changez
   pas. À l'avance, elle partage une seule session avec la relecture automatique : jamais deux sessions pour un
   commit.
-- **Depuis un shell.** `volee review <agent> --explain` ; `--price` dit ce qu'elle utiliserait, et ne demande rien.
+- **Depuis un terminal.** `volee review <agent> --explain` ; `--price` dit ce qu'elle utiliserait, et ne demande rien.
 - **Pas au-dessus de 250 Ko de diff.** Rien n'est alors demandé, et volee le dit.
 
-Vous seul demandez, et vous seul arrêtez une écriture. Un agent peut lire une explication qui est écrite.
+Vous seul demandez, et vous seul arrêtez une écriture. Un agent peut lire une explication déjà écrite.
 
 ### Sa langue
 
@@ -200,8 +200,8 @@ volee est [en bêta](../start/what-volee-is.md#volee-est-en-bêta), et ceci est 
 
 - Dans le dessin des parties, le mot d'une flèche peut être coupé, et une partie qui n'est pas touchée mais dépend
   d'une partie touchée n'est pas dessinée.
-- En français, une ligne d'une explication peut commencer par `:`, et les noms du code gardent leurs accents graves
-  dans le texte qu'une session a écrit.
+- En français, une ligne d'une explication peut commencer par `:`, et les noms du code gardent leurs apostrophes
+  inversées dans le texte qu'une session a écrit.
 - `u` reprend la dernière réponse dans To review, et choisit une ou deux colonnes dans la fenêtre de relecture.
 - Que la session de relecture ne lit rien hors de son dossier est mesuré, pas promis : voir
   [plus haut](#ce-quelle-peut-faire-et-ce-quelle-ne-peut-pas).

@@ -63,6 +63,15 @@
 | to set aside, to put away (work kept for later) | mettre de côté | ranger |
 | code host | l'hébergeur de code | la forge |
 | automatic review | la relecture automatique | la revue |
+| AI review | la relecture par IA | la revue, la relecture par l'IA, par une IA |
+| reviewer (the AI that reads) | un relecteur | un réviseur |
+| review session | la session de relecture | |
+| finding (of the AI review) | une remarque ; « une remarque de l'IA » quand il faut la distinguer des vôtres | une trouvaille, un constat |
+| explanation (of a change) | l'explication d'un changement | |
+| diagram, drawing | un schéma ; un dessin pour ce que volee dessine lui-même, et le verbe dessiner | un diagramme |
+| the flow (a path through the code) | le flux ; un chemin à travers le code | |
+| backtick | une apostrophe inversée | un accent grave |
+| a word the screen shows | tel que l'écran l'écrit, en italique ou en code, avec le français entre parenthèses à sa première mention : *only on a key* (seulement sur une touche) | le traduire seul |
 | risk: low, medium, high | risque : faible, moyen, élevé ; un changement à faible risque, à haut risque | |
 | diff | le diff | |
 | settings | les réglages | la configuration, les paramètres |
