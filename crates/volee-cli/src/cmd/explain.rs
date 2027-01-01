@@ -355,12 +355,12 @@ mod tests {
             language: language.into(),
             when: "on_a_key".into(),
             explanation: Some(Explanation {
-                what: "Un client peut \u{ea}tre rembours\u{e9}.".into(),
+                what: "Un client peut être remboursé.".into(),
                 why: "La demande.".into(),
                 places: vec![Place {
                     file: "packages/payments/src/gateway.ts".into(),
                     line: 47,
-                    says: "Le contr\u{f4}le compare au montant captur\u{e9}.".into(),
+                    says: "Le contrôle compare au montant capturé.".into(),
                 }],
                 places_dropped: 1,
                 not_in_it: "Les cartes cadeaux.".into(),
@@ -397,7 +397,7 @@ mod tests {
 
     #[test]
     fn an_explanation_is_printed_in_the_persons_language_with_each_link() {
-        let text = explain_text(&written("fran\u{e7}ais"), "refunds-api", true);
+        let text = explain_text(&written("français"), "refunds-api", true);
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(
             lines[0],
@@ -406,27 +406,24 @@ mod tests {
         // The time first, then the tokens, who answered, then the equivalent.
         assert_eq!(
             lines[1],
-            "41\u{a0}s · 227\u{a0}000 jetons lus, 7\u{a0}000 \u{e9}crits · r\u{e9}ponse de \
-             claude-haiku-5-5 · l'\u{e9}quivalent de 0,019 USD, pas une facture"
+            "41\u{a0}s · 227\u{a0}000 jetons lus, 7\u{a0}000 écrits · réponse de \
+             claude-haiku-5-5 · l'équivalent de 0,019 USD, pas une facture"
         );
-        assert_eq!(
-            lines[2],
-            "\u{e9}crite en fran\u{e7}ais · noms du code tels quels"
-        );
+        assert_eq!(lines[2], "écrite en français · noms du code tels quels");
         for wanted in [
             "CE QUI CHANGE",
             "POURQUOI",
-            "\u{c0} REGARDER EN PREMIER",
+            "À REGARDER EN PREMIER",
             "  1 packages/payments/src/gateway.ts:47",
-            "  1 endroit \u{e9}cart\u{e9}\u{a0}: absent du code \u{e0} ce commit",
+            "  1 endroit écarté\u{a0}: absent du code à ce commit",
             "CE QUI N'Y EST PAS",
             "LE PARCOURS D'UN REMBOURSEMENT   dessin de l'IA · un avis",
-            "1 lien sur 2 trouv\u{e9} dans le code \u{e0} 4f1c2ab · 1 introuvable, en pointill\u{e9}",
-            "4 \u{e9}tapes, 2 dessin\u{e9}es",
-            "un seul parcours, sur 3 parties touch\u{e9}es",
-            "l'IA en cite 2 autres, non dessin\u{e9}s\u{a0}: lister les remboursements · et 1 autre",
+            "1 lien sur 2 trouvé dans le code à 4f1c2ab · 1 introuvable, en pointillé",
+            "4 étapes, 2 dessinées",
+            "un seul parcours, sur 3 parties touchées",
+            "l'IA en cite 2 autres, non dessinés\u{a0}: lister les remboursements · et 1 autre",
             "  \u{2713} RefundService \u{2500}\u{2500} appelle \u{2500}\u{2500}\u{25b6} RefundPolicy.allows   \
-             trouv\u{e9} packages/api/src/refunds/service.ts:24",
+             trouvé packages/api/src/refunds/service.ts:24",
             "  \u{2717} RefundService \u{2500}\u{2500} appelle \u{2500}\u{2500}\u{25b6} notifyCustomer   \
              introuvable packages/api/src/refunds/service.ts:24",
         ] {
@@ -461,7 +458,7 @@ mod tests {
             explanation.language_differs = true;
             explanation
                 .words
-                .insert("what".into(), "Was sich \u{e4}ndert".into());
+                .insert("what".into(), "Was sich ändert".into());
         }
         let text = explain_text(&view, "refunds-api", true);
         assert!(
@@ -470,7 +467,7 @@ mod tests {
         );
         assert!(text.contains("volee has no sentences of its own in Deutsch"));
         assert!(
-            text.contains("WAS SICH \u{c4}NDERT"),
+            text.contains("WAS SICH ÄNDERT"),
             "the session's word, checked"
         );
         assert!(
@@ -496,11 +493,11 @@ mod tests {
         };
         let text = price_text(&view, "refunds-api");
         assert!(text.contains("  L'explication et la relecture, en une passe\n"));
-        assert!(text.contains(
-            "environ 35\u{a0}s · environ 180\u{a0}000 jetons lus, 7\u{a0}000 \u{e9}crits"
-        ));
+        assert!(
+            text.contains("environ 35\u{a0}s · environ 180\u{a0}000 jetons lus, 7\u{a0}000 écrits")
+        );
         assert!(text.contains("les chiffres de l'essai de volee"));
-        assert!(text.contains("Elle sera \u{e9}crite en fran\u{e7}ais"));
+        assert!(text.contains("Elle sera écrite en français"));
         assert!(!text.contains("USD"), "no sum of money before asking");
         let large = ExplainView {
             diff_bytes: 300 * 1024,
@@ -518,8 +515,8 @@ mod tests {
         };
         assert_eq!(
             explain_text(&nothing, "a", true),
-            "a: Pas encore d'explication pour ce changement. Rien n'a \u{e9}t\u{e9} demand\u{e9}, rien \
-             d\u{e9}pens\u{e9}.\n"
+            "a: Pas encore d'explication pour ce changement. Rien n'a été demandé, rien \
+             dépensé.\n"
         );
         let refused = ExplainView {
             message: Some("only the person asks for an explanation".into()),

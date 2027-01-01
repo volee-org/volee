@@ -359,6 +359,16 @@ impl Said {
         }
     }
 
+    /// `text` between the quotation marks of the language: « » with a space
+    /// that does not break inside in French, “ ” otherwise.
+    #[must_use]
+    pub fn quoted(&self, text: &str) -> String {
+        match self.tongue {
+            Tongue::English => format!("\u{201c}{text}\u{201d}"),
+            Tongue::French => format!("\u{ab}\u{a0}{text}\u{a0}\u{bb}"),
+        }
+    }
+
     /// "found", said of one link of a flow.
     #[must_use]
     pub fn found(&self) -> String {
@@ -885,5 +895,22 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn a_text_is_quoted_as_the_language_quotes() {
+        let french = Said::for_language(Some("fran\u{e7}ais"));
+        assert_eq!(
+            french.quoted("un panier"),
+            "\u{ab}\u{a0}un panier\u{a0}\u{bb}"
+        );
+        assert_eq!(
+            Said::for_language(Some("Deutsch")).quoted("x"),
+            "\u{201c}x\u{201d}"
+        );
+        assert_eq!(
+            Said::for_language(None).quoted("a cart"),
+            "\u{201c}a cart\u{201d}"
+        );
     }
 }
