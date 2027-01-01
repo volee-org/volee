@@ -143,7 +143,7 @@ Vous avez déjà des agents au travail ? Le lead peut les prendre en charge. Ils
 conversation.
 
 1. Sélectionnez l'agent et tapez `L` (`maj` et `l`).
-2. Choisissez sa place : worker de ce lead, nouvelle mission sous ses ordres, ou worker d'une de ses
+2. Choisissez sa place : worker de ce lead (un agent qui fait un travail pour lui), nouvelle mission sous ses ordres, ou worker d'une de ses
    missions.
 3. Validez avec `↵`.
 

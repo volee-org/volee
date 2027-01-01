@@ -3,7 +3,7 @@ title: Quand deux changements se croisent
 description: Qui règle un conflit, ce que volee vous dit, et ce qu'il faut taper.
 ---
 
-**volee ne règle aucun conflit.** Il prévient les workers d'une mission, et il refuse de fusionner en disant pourquoi. C'est un
+**volee ne règle aucun conflit.** Il prévient les workers d'une mission, les agents qui s'en partagent le travail, et il refuse de fusionner en disant pourquoi. C'est un
 agent qui règle le conflit, ou vous.
 
 Il y a conflit quand deux changements touchent le même endroit d'un fichier : git ne peut pas savoir lequel garder.

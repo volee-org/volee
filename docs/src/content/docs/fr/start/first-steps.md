@@ -37,6 +37,10 @@ volee demo
 
 C'est la vraie interface, avec des agents inventés. Répondez-leur, ouvrez-les, fusionnez leur
 travail : rien de tout cela n'existe. La démo ne lance aucun agent et ne coûte rien.
+
+Une limite de cette démo : elle montre le même changement inventé pour chaque travail fini. La liste
+dit donc `+15 −12` pour `docs-fix`, et sa relecture montre un changement plus gros, demandé avec d'autres
+mots. Avec vos propres agents, chaque travail montre son propre changement.
 L'interface est en anglais.
 
 Le milieu de l'écran est un arbre : le lead en haut, une branche par mission, et une carte par agent. Une carte
@@ -90,7 +94,8 @@ dossier : `volee repos add ~/practice`.
 Si des sessions tournent, ou si vous n'avez pas encore de lead, un autre écran suit : **your
 sessions** (vos sessions). La ligne *Create your lead* (créer votre lead) y est cochée. Un lead est un
 agent qui distribue le travail à d'autres, et il utilise votre quota. Vous n'en avez pas besoin
-aujourd'hui : décochez la ligne avec `espace`. Si rien n'est coché, c'est `esc` qui continue, pas `↵`.
+aujourd'hui : placez le curseur sur cette ligne et tapez `espace` pour la décocher. Rien ne démarre avant
+que vous tapiez `↵` sur cet écran. Si rien n'est coché, c'est `esc` qui continue, pas `↵`.
 
 Le dernier écran dit *you're set* (tout est prêt). `↵` ouvre volee.
 
@@ -207,6 +212,10 @@ Quand l'agent a fait son commit et fini son tour, la ligne du haut dit `✓ 1 to
   s'il y a quelque chose : une étape qui n'est pas faite, des tests qui ont échoué. *no test run seen*, à côté des fichiers, veut
   dire que volee n'a vu personne lancer les tests.
 - Avec `f`, vous demandez une correction, dans vos mots.
+
+Dans la démo, vous avez peut-être fusionné autrement : `d`, `d`, `2`, `↵`, `y`. C'est la même fusion. `d` lit
+d'abord les changements, et la fin de cette lecture peut ouvrir le travail pour le fusionner, là où `m` y va
+tout droit. Les deux finissent par le même `y`.
 
 ![To review s'ouvre avec R. La fenêtre montre trois travaux finis et le premier, docs-fix, en trois parties : ce qui était demandé, ce que l'agent dit avoir fait, et ce que volee a vérifié lui-même. Échap revient à l'arbre.](../../../../../public/films/to-review.webp)
 *Une seule fenêtre pour le travail fini. `DONE` est la parole de l'agent, `TO KNOW` ce que volee a vérifié lui-même.*

@@ -17,7 +17,8 @@ guess, taken from the language setting of Claude Code, or else English. `↵` ke
 passes: the guess then stays a guess. It is the language of your agents, of the review and of the explanations. The
 screens of volee stay in English. [Change it later](../guides/make-it-yours.md#the-language-of-the-ai)
 
-The next screen, *what it found*, comes from volee alone. It only looks, and asks no AI.
+The next screen, *what it found*, comes from volee alone. It only looks, and asks no AI. If it says *claude is not
+on the PATH*, `↵` goes no further: [install Claude Code, then press `c`](../guides/troubleshooting.md#the-first-start-stays-on-what-it-found).
 
 | It looks for | How |
 | --- | --- |
@@ -69,7 +70,7 @@ it asks you, three questions at most. Or it decides alone, and gives its reason.
 is written before your `↵` on that list.
 
 ![A film made with volee 0.30.0. On the screen choose your AI, Claude Code is selected, and Enter opens its session. The session has finished: it proposes shop-api, shop-web and shop-docs, and sets old-test aside, because its README says it is an unused copy. Ctrl+q twice brings back volee, on the screen your projects: three are ticked, old-test has a cross. Enter validates, and the screen your sessions follows.](../../../../public/films/first-start.webp)
-*You choose the AI, it proposes three projects and sets one aside, and you validate the list. The wait is cut: the AI looked for about twenty seconds. It says why it sets `old-test` aside in its session, before the list. A real session, in a trial home folder: the paths in `/private/tmp` are its own, and yours would be your folders. The film was made with volee 0.30.0. Today the guided start asks one thing more before this screen: what volee does by itself. And the first time, Claude Code usually asks whether to trust volee's empty folder before the session opens: `t` opens it there, you say yes, and the session starts. The rest is as the film shows.*
+*You choose the AI, it proposes three projects and sets one aside, and you validate the list. The wait is cut: the AI looked for about twenty seconds. It says why it sets `old-test` aside in its session, before the list. A real session, in a trial home folder: the paths in `/private/tmp` are its own, and yours would be your folders. The film was made with volee 0.30.0. Today the guided start asks two things more before this screen: the language of the AI, first of all, and what volee may do by itself. And the first time, Claude Code usually asks whether to trust volee's empty folder before the session opens: `t` opens it there, you say yes, and the session starts. The rest is as the film shows.*
 
 **The session opens for reading**: the bottom line says *NORMAL*, and your keys stay with volee. To answer one of its
 questions, press `i` first, then answer. `↵` alone does nothing there.
@@ -139,7 +140,7 @@ An AI may propose to ignore a project: look at the `✗` too.
 If sessions are open, or if you have no lead, the screen *your sessions* follows.
 
 - **For each open session**, under *PROPOSED BY THE AI*, the AI proposes a [role](../guides/roles.md), with the reason: lead, coordinator,
-  worker, or *on its own*. `←` and `→` change it, `space` leaves the session without a role. The session goes on: only
+  worker (an agent that does one part of the work of a mission), or *on its own*. `←` and `→` change it, `space` leaves the session without a role. The session goes on: only
   its place in volee changes.
 - ***Create your lead***, under *YOU HAVE NO LEAD YET*, is ticked, but **a lead is optional**: `space` unticks it, volee works as well without one,
   and you can start one any day. A

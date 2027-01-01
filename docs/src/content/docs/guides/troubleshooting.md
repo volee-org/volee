@@ -117,6 +117,19 @@ In the settings, `r` on that line goes back to the file.
 A broken `rules.lua` shows in `volee doctor`. Meanwhile every change is rated high, and nothing
 is merged by itself.
 
+## The first start stays on *what it found*
+
+The line of Claude Code has a cross and says *claude is not on the PATH*. The bar at the bottom says `↵ next`, but
+`↵` only adds *volee needs Claude Code 2.1.330 or later: nothing is proposed*, and the screen stays. volee can do
+nothing without Claude Code.
+
+Leave the screen open. In another terminal, [install Claude Code](https://code.claude.com) and check that
+`claude --version` answers. Then press `c` on the screen, *check again*: the cross becomes a tick, and `↵` goes on.
+`D`, on the same screen, opens the demo, which needs nothing.
+
+`esc` skips the guided start, and it does not come back by itself the next time. If you already left that way,
+install Claude Code, then run `volee agents setup` to connect it, and [find your projects](../start/first-start.md#do-it-again-or-undo-it).
+
 ## volee does not start
 
 The end of this file says why:

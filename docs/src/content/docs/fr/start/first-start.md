@@ -19,7 +19,8 @@ et des explications. Les écrans de volee restent en anglais. [La changer plus
 tard](../guides/make-it-yours.md#la-langue-de-lia)
 
 L'écran suivant, *what it found* (ce qu'il a trouvé), vient de volee seul. Il ne fait que regarder et
-n'interroge aucune IA.
+n'interroge aucune IA. S'il dit *claude is not on the PATH* (claude n'est pas dans le PATH), `↵` ne va pas plus loin :
+[installez Claude Code, puis tapez `c`](../guides/troubleshooting.md#le-premier-démarrage-reste-sur-what-it-found).
 
 | Il cherche | Comment |
 | --- | --- |
@@ -73,7 +74,7 @@ liste, et `ctrl+q` vous ramène dans volee, où vous la lisez : une fois si vous
 écrit. Dans les deux cas, rien n'est écrit avant votre `↵` sur cette liste.
 
 ![Un film fait avec volee 0.30.0. Sur l'écran choose your AI, Claude Code est sélectionné, et Entrée ouvre sa session. La session a fini : elle propose shop-api, shop-web et shop-docs, et met old-test à part, parce que son README dit que c'est une copie qui ne sert plus. Ctrl+q deux fois ramène dans volee, sur l'écran your projects : trois projets sont cochés, old-test porte une croix. Entrée valide, et l'écran your sessions suit.](../../../../../public/films/first-start.webp)
-*Vous choisissez l'IA, elle propose trois projets et en met un à part, puis vous validez la liste. L'attente est coupée : l'IA a cherché une vingtaine de secondes. Elle dit dans sa session, avant la liste, pourquoi elle met `old-test` à part. C'est une vraie session, dans un dossier personnel d'essai : les chemins dans `/private/tmp` sont les siens, chez vous ce seraient vos dossiers. Le film a été fait avec volee 0.30.0. Aujourd'hui, le démarrage guidé pose une question de plus avant cet écran : ce que volee fait de lui-même. Et la première fois, Claude Code demande le plus souvent s'il peut faire confiance au dossier vide de volee avant que la session s'ouvre : `t` l'ouvre à cet endroit, vous répondez oui, et la session démarre. La suite est celle du film.*
+*Vous choisissez l'IA, elle propose trois projets et en met un à part, puis vous validez la liste. L'attente est coupée : l'IA a cherché une vingtaine de secondes. Elle dit dans sa session, avant la liste, pourquoi elle met `old-test` à part. C'est une vraie session, dans un dossier personnel d'essai : les chemins dans `/private/tmp` sont les siens, chez vous ce seraient vos dossiers. Le film a été fait avec volee 0.30.0. Aujourd'hui, le démarrage guidé pose deux questions de plus avant cet écran : la langue de l'IA, tout au début, et ce que volee peut faire de lui-même. Et la première fois, Claude Code demande le plus souvent s'il peut faire confiance au dossier vide de volee avant que la session s'ouvre : `t` l'ouvre à cet endroit, vous répondez oui, et la session démarre. La suite est celle du film.*
 
 **La session s'ouvre en lecture** : la ligne du bas dit *NORMAL*, et vos touches restent à volee. Pour répondre à l'une de
 ses questions, tapez d'abord `i`, puis répondez. `↵` seul n'y fait rien.
@@ -147,7 +148,7 @@ Une IA peut proposer d'ignorer un projet : regardez aussi les `✗`.
 Si des sessions sont ouvertes, ou si vous n'avez pas de lead, l'écran *your sessions* (vos sessions) suit.
 
 - **Pour chaque session ouverte**, sous *PROPOSED BY THE AI* (proposé par l'IA), l'IA propose un [rôle](../guides/roles.md), avec la raison : lead, coordinateur,
-  worker, ou *on its own* (seule). `←` et `→` le changent, `espace` laisse la session sans rôle. La session continue :
+  worker (un agent qui fait une partie du travail d'une mission), ou *on its own* (seule). `←` et `→` le changent, `espace` laisse la session sans rôle. La session continue :
   seule sa place dans volee change.
 - ***Create your lead*** (créer votre lead), sous *YOU HAVE NO LEAD YET* (vous n'avez pas encore de lead), est coché, mais **un lead est facultatif** : `espace` décoche la ligne,
   volee marche aussi bien sans, et vous pourrez en lancer un n'importe quel jour. Un [lead](../guides/work-with-a-lead.md) est un agent à qui vous parlez et qui distribue le travail à

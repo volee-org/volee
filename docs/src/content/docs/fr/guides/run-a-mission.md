@@ -7,7 +7,7 @@ Une **mission**, c'est un objectif, les agents qui y travaillent et la liste de 
 volee en ouvre une chaque fois que vous confiez un travail, même à un seul agent.
 
 Avec plusieurs agents, l'un d'eux est le **coordinateur** : il répartit l'objectif entre les autres, les
-**workers**, et suit leur travail. [Les rôles](roles.md) dit quand cela en vaut la peine, et quand un seul agent suffit.
+**workers**, qui font chacun une partie du travail, et suit leur travail. [Les rôles](roles.md) dit quand cela en vaut la peine, et quand un seul agent suffit.
 
 ## Lancer une mission avec un coordinateur
 

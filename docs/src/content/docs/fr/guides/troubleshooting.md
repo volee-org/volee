@@ -122,6 +122,21 @@ Dans les réglages, `r` sur cette ligne revient au fichier.
 `volee doctor` signale aussi un `rules.lua` invalide. En attendant, tous les changements sont classés à haut
 risque, et rien n'est fusionné tout seul.
 
+## Le premier démarrage reste sur *what it found*
+
+La ligne de Claude Code porte une croix et dit *claude is not on the PATH* (claude n'est pas dans le PATH). La barre du
+bas dit `↵ next` (suivant), mais `↵` ajoute seulement *volee needs Claude Code 2.1.330 or later: nothing is proposed*
+(volee a besoin de Claude Code 2.1.330 ou plus récent : rien n'est proposé), et l'écran reste. volee ne peut rien
+faire sans Claude Code.
+
+Laissez l'écran ouvert. Dans un autre terminal, [installez Claude Code](https://code.claude.com) et vérifiez que
+`claude --version` répond. Tapez ensuite `c` sur l'écran, *check again* (vérifier à nouveau) : la croix devient une
+coche, et `↵` continue. `D`, sur le même écran, ouvre la démo, qui n'a besoin de rien.
+
+`esc` passe le démarrage guidé, et il ne revient pas de lui-même la fois suivante. Si vous êtes déjà sorti ainsi,
+installez Claude Code, puis lancez `volee agents setup` pour le connecter, et [retrouvez vos
+projets](../start/first-start.md#recommencer-ou-annuler).
+
 ## volee ne démarre pas
 
 La fin de ce fichier dit pourquoi :

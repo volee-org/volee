@@ -38,6 +38,10 @@ volee demo
 This is the real interface, on invented agents. Answer them, open them, merge their work:
 none of it exists. The demo starts no agent and costs nothing.
 
+One limit of this demo: it shows the same invented change for every finished work. So the list says
+`+15 −12` for `docs-fix`, and its review shows a larger change, asked in other words. With your own
+agents, each work shows its own change.
+
 The middle of the screen is a tree: the lead on top, a branch for each mission, and a card for each agent. A card
 keeps its place whatever its agent does, and what the agent runs is listed under it.
 
@@ -83,7 +87,8 @@ later from a terminal, with its folder: `volee repos add ~/practice`.
 
 If sessions are running, or if you have no lead yet, another screen follows: **your
 sessions**. The line *Create your lead* is ticked. A lead is an agent that hands out work to
-others, and starting one uses your quota. You do not need it today: `space` unticks it. With nothing ticked, `esc` goes on, and `↵` does not.
+others, and starting one uses your quota. You do not need it today: put the cursor on that line and press
+`space` to untick it. Nothing starts before you press `↵` on this screen. With nothing ticked, `esc` goes on, and `↵` does not.
 
 The last screen says *you're set*. `↵` opens volee.
 
@@ -193,6 +198,10 @@ with its work on one line. **You will see:**
   if there is something: a step not done, tests that failed. *no test run seen*, beside the files, means that
   volee saw nobody run the tests.
 - `f` asks for a fix, in your own words.
+
+In the demo, you may have merged another way: `d`, `d`, `2`, `↵`, `y`. It is the same merge. `d` reads the
+changes first, and the end of that reading can open the work for the merge, where `m` goes straight to it.
+Both end on the same `y`.
 
 ![To review opens with R. It lists three finished works and shows the first one, docs-fix, in three parts: what was asked, what the agent says it did, and what volee checked itself. Escape goes back to the tree.](../../../../public/films/to-review.webp)
 *One window for finished work. `DONE` is the word of the agent, `TO KNOW` is what volee checked itself.*

@@ -3,7 +3,7 @@ title: When two changes conflict
 description: Who settles a conflict, what volee tells you, and what to press.
 ---
 
-**volee settles no conflict.** It warns the workers of a mission, and it refuses to merge, with the reason. An agent settles the
+**volee settles no conflict.** It warns the workers of a mission, the agents that share its work, and it refuses to merge, with the reason. An agent settles the
 conflict, or you do.
 
 There is a conflict when two changes touch the same place of a file: git cannot know which one to keep.

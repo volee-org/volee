@@ -132,7 +132,7 @@ You already have agents at work? The lead can take them over. They stay where th
 conversation.
 
 1. Select the agent, and press `L` (`shift` and `l`).
-2. Choose its place: a worker of this lead, a new mission under it, or a worker of one of its
+2. Choose its place: a worker of this lead (an agent that does one work for it), a new mission under it, or a worker of one of its
    missions.
 3. `↵`.
 
