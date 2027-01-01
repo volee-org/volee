@@ -15,6 +15,7 @@ pub(crate) mod feedback;
 pub(crate) mod fresh;
 pub(crate) mod hook;
 pub(crate) mod instructions;
+pub(crate) mod language;
 pub(crate) mod launch;
 pub(crate) mod lead_acts;
 pub(crate) mod link;

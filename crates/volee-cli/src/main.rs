@@ -97,6 +97,10 @@ enum Command {
     /// tree of its files in reading order, with its groups and its counts;
     /// with --file, the diff of one of them. It only reads.
     Review(cmd::review::Asked),
+    /// The language the AI writes to you in, and how volee knows it: your
+    /// choice, or a guess and where it comes from. With a name, choose it;
+    /// with --guess, take your choice back. volee itself stays in English.
+    Language(cmd::language::LanguageAsked),
     /// Remove a worktree whose work landed, as `c` then `y` does in Worktrees.
     /// Its branch stays. An agent is refused, unless it is a lead, for the
     /// worktree of an agent under it.
@@ -1233,6 +1237,7 @@ fn main() -> ExitCode {
         Command::Sound(SoundCommand::Set { key, value }) => report(cmd::sound::set(&key, &value)),
         Command::One(command) => block_on(fresh(command)),
         Command::Review(asked) => block_on(cmd::review::run(asked)),
+        Command::Language(asked) => report(cmd::language::run(&asked)),
         command => async_main(command),
     }
 }
@@ -1459,6 +1464,7 @@ fn async_main(command: Command) -> ExitCode {
             | Command::Practice { .. }
             | Command::Instructions { .. }
             | Command::Review(_)
+            | Command::Language(_)
             | Command::Events { .. }
             | Command::One(_) => unreachable!("these commands run without the async runtime"),
         }

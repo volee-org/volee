@@ -139,6 +139,10 @@ pub struct Snapshot {
     /// (`lead.answers`, ADR 0031).
     #[serde(default)]
     pub lead_answers: bool,
+    /// The language of the AI and how it is known (ADR 0091): what a launch
+    /// tells an agent, and what the Settings show.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<Box<crate::language::AiLanguage>>,
     /// The settings of volee (ADR 0066): each interface follows them at once.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub settings: Vec<crate::settings::Setting>,

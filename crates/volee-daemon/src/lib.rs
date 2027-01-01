@@ -40,6 +40,7 @@ mod history;
 pub mod hook_server;
 mod ignored;
 mod landed;
+mod language;
 mod launches;
 mod lead_names;
 mod letters;

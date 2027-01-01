@@ -419,11 +419,11 @@ pub struct Restated {
     /// When, in milliseconds since the Unix epoch.
     #[serde(default)]
     pub at: i64,
-    /// The language that was asked for, when the line came back in another
-    /// one (`language`): the person's own Claude Code instructions can win
-    /// in a session, and a screen says so (ADR 0091).
+    /// Set when the line did not come back in the language that was asked:
+    /// the person's own Claude Code instructions can win in a session, and a
+    /// screen says so (ADR 0091).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub asked_in: Option<String>,
+    pub came_back: Option<crate::language::CameBack>,
 }
 
 /// A text somebody wrote about a work, as it was written: the request an

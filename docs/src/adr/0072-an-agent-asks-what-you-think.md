@@ -97,6 +97,10 @@ blocked.
      The words of an agent are kept without the frame around them, Claude Code's or volee's; a
      text nobody is known to have written may still say what an agent is for, and is then said
      to be of an unknown writer, never a task somebody gave.
+     What volee adds after the person's words in such a message ("Not the person's words, but
+     volee's: ...") is known by its first words and not compared with what volee wrote: it is
+     never read as the person's. The search by the id reads the stored messages without an index,
+     and only for a prompt that makes the claim.
      This is not a permission: no yes and no right depends on "the person spoke". A session
      that writes on the raw socket of another, past Claude Code, is outside what volee reads.
      **The limit**: volee knows the frames it lists. A text with no frame is read as the

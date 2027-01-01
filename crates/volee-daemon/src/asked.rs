@@ -50,6 +50,7 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         volee_proto::change::MarkRead::NAME => ToItsEnd("a file marked read"),
         volee_proto::change::Approve::NAME => ToItsEnd("the approval of a work"),
         volee_proto::change::ApproveBack::NAME => ToItsEnd("taking an approval back"),
+        volee_proto::language::LanguageSkip::NAME => ToItsEnd("the language of the AI"),
         RemarkWrite::NAME | RemarksSend::NAME => ToItsEnd("remarks on a change"),
         act::ReviewRequest::NAME => ToItsEnd("a review"),
         volee_proto::explain::ExplainRequest::NAME => ToItsEnd("the explanation of a change"),
@@ -131,6 +132,7 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         | volee_proto::change::RemarksRead::NAME
         | volee_proto::change::TouchedParts::NAME
         | volee_proto::change::Summary::NAME
+        | volee_proto::language::LanguageGet::NAME
         | act::ReviewGet::NAME
         | volee_proto::explain::ExplainGet::NAME
         | act::EditorCommand::NAME

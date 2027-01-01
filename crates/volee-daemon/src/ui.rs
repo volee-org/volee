@@ -542,6 +542,7 @@ async fn feed(
             built.unreadable = settled.trouble();
             built.lead_answers = settled.on(crate::settings::ANSWERS);
             built.settings = settled.rows().to_vec();
+            built.language = Some(Box::new(settings.live.language()));
             built.practice = settings.practice.view(&built);
             (built, settled)
         })
@@ -2402,6 +2403,7 @@ impl Sources {
             missions,
             settled,
             lead_answers: false,
+            language: None,
             settings: Vec::new(),
             practice: volee_proto::practice::View::default(),
             lead_first: BTreeMap::new(),

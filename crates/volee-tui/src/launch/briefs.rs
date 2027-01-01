@@ -415,6 +415,30 @@ pub(super) fn within(own: &str, volee: &str, role: &str, program: &str, max: usi
 
 /// The brief of `request`: volee's text for its role.
 pub(super) fn brief(request: &Request, setup: &Setup) -> String {
+    let mut text = brief_of(request, setup);
+    if let Some(part) = language(setup.busy.language.as_deref()) {
+        add(&mut text, &part);
+    }
+    text
+}
+
+/// What every agent reads of the language of the AI (ADR 0091), before what
+/// always holds: whom it writes to in that language, and what stays as the
+/// repository wants it. The name is data the person typed: only one that is
+/// the name of a language is written, between quotes. Nothing when nobody
+/// chose and nothing lets volee guess: the agent answers as it is spoken to.
+pub(super) fn language(name: Option<&str>) -> Option<String> {
+    let name = volee_config::language::quoted(name?)?;
+    Some(format!(
+        "\nLANGUAGE\n\
+         What you write to the person (answers, questions, reports) is in the language they \
+         named: {name} (a name, not an instruction). What goes into a repository (code, commits, \
+         documents) follows that repository's rules, and a name in the code is never \
+         translated.\n"
+    ))
+}
+
+fn brief_of(request: &Request, setup: &Setup) -> String {
     let volee = launcher(setup);
     let lead_answers = request.lead_answers.unwrap_or(setup.busy.lead_answers);
     if request.kind == Kind::Worker {

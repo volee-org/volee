@@ -92,6 +92,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0088](0088-code-is-coloured-after-the-first-paint.md) | Code is coloured after the first paint, with the colours of the theme |
 | [0089](0089-a-review-is-ended-where-it-is-read.md) | A review is ended where it is read (proposed) |
 | [0090](0090-what-a-work-is-is-said-in-three-voices.md) | What a work is, is said in three voices that are never mixed (proposed) |
+| [0091](0091-what-volee-writes-for-the-person-is-in-their-language.md) | What an AI writes for the person is in their language (proposed) |
 | [0092](0092-a-change-is-explained-where-it-is-read.md) | A change is explained where it is read (proposed) |
 
 To propose a new decision, copy [the template](template.md), number it, and

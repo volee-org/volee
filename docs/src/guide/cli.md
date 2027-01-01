@@ -311,6 +311,28 @@ and a coordinator are told to launch with these commands: what they start lands
 in a tab beside them when they run in one, and in the background when they do.
 From the interface a launch always opens inside volee.
 
+### The language of the AI
+
+```sh
+volee language              # what it is, and how volee knows it
+volee language français     # choose it
+volee language --guess      # take your choice back: it is the guess again
+volee language --skip       # keep the guess, and do not be asked again
+```
+
+The language every AI that volee starts or asks writes **to you** in: the answers, questions
+and reports of agents, and the line that says what an agent is for. It is your choice, or a
+guess that is said to be one: without a choice volee reads the `language` setting of Claude
+Code (it never writes there), and with nothing there it is English. The name is yours, as you
+write it, on one line: a name of a language, 40 characters at most.
+
+Every agent is told at its launch, with the other half: what goes into a repository (code,
+commits, documents) follows that repository's rules, and a name in the code is never
+translated. An agent already at work keeps the language of its launch. Your own Claude Code
+instruction files are read by every session and can win over it. volee itself stays in
+English. A line `ai = { language = "..." }` in `config.lua` wins over the choice made here
+([ADR 0091](../adr/0091-what-volee-writes-for-the-person-is-in-their-language.md)).
+
 ### The model and the effort
 
 When you name no model, volee chooses the model and the effort from the words of

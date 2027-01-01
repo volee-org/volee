@@ -55,6 +55,9 @@ pub enum Kind {
     Theme,
     /// A sound of the system by name, or a file. Empty: the usual one.
     Sound,
+    /// The name of a language, as the person writes it
+    /// ([`crate::language::clean`]). Empty: none was chosen.
+    Language,
 }
 
 /// A setting.
@@ -260,6 +263,15 @@ const UNLISTED: &[Spec] = &[
         Kind::OneOf(EXPLAIN_WHEN),
         Literal::Word(EXPLAIN_WHEN_WORDS[0]),
     ),
+    // The language of the AI (ADR 0091): its line in the Settings comes with
+    // its screen. It is told to every agent: only the person changes it.
+    spec(
+        crate::language::KEY,
+        Kept::Settings,
+        crate::language::KEY,
+        Kind::Language,
+        Literal::Word(""),
+    ),
 ];
 
 /// The key that says when a finished work is explained without being asked.
@@ -360,7 +372,9 @@ impl Row {
         let these = |these: &[Literal]| these.iter().map(|one| one.value()).collect();
         match (self.shape, self.parts[0].kind) {
             (Shape::Two(both, first), _) => (vec![both.into(), first.into(), NONE.into()], None),
-            (Shape::Sound, _) | (_, Kind::Theme | Kind::Sound) => (Vec::new(), None),
+            (Shape::Sound, _) | (_, Kind::Theme | Kind::Sound | Kind::Language) => {
+                (Vec::new(), None)
+            }
             (_, Kind::Switch) => (vec![true.into(), false.into()], None),
             (_, Kind::UpTo(most)) => (Vec::new(), Some(most)),
             (_, Kind::OneOf(all) | Kind::Minutes(all) | Kind::Hours(all)) => (these(all), None),
@@ -396,6 +410,10 @@ impl Spec {
                 .is_some_and(|hours| hours == NONE || hours.parse::<QuietHours>().is_ok()),
             Kind::Theme => value.as_str().is_some_and(|name| !name.trim().is_empty()),
             Kind::Sound => value.is_string(),
+            // Empty is what it is when nobody chose: no file writes it.
+            Kind::Language => value
+                .as_str()
+                .is_some_and(|name| name.is_empty() || crate::language::accepts(name)),
         }
     }
 
@@ -413,6 +431,11 @@ impl Spec {
             Kind::Hours(_) => format!("hours such as 22:00-08:00, or {NONE}"),
             Kind::Theme => "the name of a theme".to_owned(),
             Kind::Sound => "the name of a sound or a file".to_owned(),
+            Kind::Language => format!(
+                "the name of a language on one line, such as français or pt-BR ({} characters \
+                 at most)",
+                crate::language::MOST
+            ),
         }
     }
 
@@ -428,6 +451,12 @@ impl Spec {
                     .map_or_else(|_| typed.to_owned(), |hours| hours.to_string()),
             ),
             (Kind::Theme | Kind::Sound, name) => Value::from(name),
+            // Kept trimmed; what is not a name is refused with its own reason.
+            (Kind::Language, name) => {
+                return crate::language::clean(name)
+                    .map(Value::from)
+                    .map_err(|why| format!("{}: {why}", self.key));
+            }
             (_, typed) => typed
                 .parse::<u16>()
                 .map_or_else(|_| Value::from(typed), Value::from),

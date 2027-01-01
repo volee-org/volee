@@ -1214,7 +1214,8 @@ fn relayed_for_the_person(store: &Store, session: &str, event: &HookEvent) -> bo
 /// each session leading to the one that has the work now.
 fn goes_on_in(steps: &[volee_store::WentOn], from: &str, session: &str) -> bool {
     let mut at = from;
-    // One step for each row at most, should they turn round.
+    // A session has one row at most (it is the key of the table), so there is
+    // one way to follow. One step for each row at most, should they turn round.
     for _ in 0..steps.len() {
         let Some(step) = steps.iter().find(|step| step.session_id == at) else {
             return false;

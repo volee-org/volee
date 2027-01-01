@@ -197,11 +197,12 @@ impl Daemon {
             )),
             config.evidence.git_patience,
         );
-        let live = Arc::new(crate::settings::Live::new(
+        let live = crate::settings::Live::new(
             config.paths.config_file(),
             &config.evidence.settings,
             Some(volee_store::Store::open(&config.paths.database())?),
-        ));
+        );
+        let live = Arc::new(live.beside_claude(crate::reach::account_settings()));
         let listed = Arc::clone(&rules);
         let practice = Arc::new(crate::practice::Practices::new(
             config.paths.config_file(),
@@ -447,7 +448,7 @@ fn open_descriptions(
         writer,
         crate::reach::account_settings(),
     ) {
-        Ok(descriptions) => Some(Arc::new(descriptions)),
+        Ok(descriptions) => Some(Arc::new(descriptions.following(Arc::clone(&shared.live)))),
         Err(error) => {
             tracing::warn!(%error, "the descriptions of agents are unavailable");
             None

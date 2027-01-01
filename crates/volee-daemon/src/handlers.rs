@@ -306,6 +306,10 @@ pub(crate) async fn dispatch(
         volee_proto::settings::SettingsList::NAME => {
             respond(crate::settings::list(shared, peer).await)
         }
+        volee_proto::language::LanguageGet::NAME => respond(crate::language::get(shared).await),
+        volee_proto::language::LanguageSkip::NAME => {
+            respond(crate::language::skip(shared, peer).await)
+        }
         volee_proto::settings::SettingsSet::NAME => {
             let params = parse::<volee_proto::settings::SettingsSet>(params)?;
             respond(crate::settings::set(shared, peer, params).await)
