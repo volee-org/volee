@@ -199,9 +199,9 @@ with its work on one line. **You will see:**
   volee saw nobody run the tests.
 - `f` asks for a fix, in your own words.
 
-In the demo, you may have merged another way: `d`, `d`, `2`, `↵`, `y`. It is the same merge. `d` reads the
-changes first, and the end of that reading can open the work for the merge, where `m` goes straight to it.
-Both end on the same `y`.
+In the demo of the home page, or in `volee demo`, you may have merged another way. It is the same merge. From
+To review, `↵` opens the changes, `d` ends the review, `2` says *Nothing to report, and merge*, and `y` merges.
+That way reads first, where `m` goes straight to the merge. Both end on the same `y`.
 
 ![To review opens with R. It lists three finished works and shows the first one, docs-fix, in three parts: what was asked, what the agent says it did, and what volee checked itself. Escape goes back to the tree.](../../../../public/films/to-review.webp)
 *One window for finished work. `DONE` is the word of the agent, `TO KNOW` is what volee checked itself.*

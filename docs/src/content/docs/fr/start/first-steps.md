@@ -213,9 +213,10 @@ Quand l'agent a fait son commit et fini son tour, la ligne du haut dit `✓ 1 to
   dire que volee n'a vu personne lancer les tests.
 - Avec `f`, vous demandez une correction, dans vos mots.
 
-Dans la démo, vous avez peut-être fusionné autrement : `d`, `d`, `2`, `↵`, `y`. C'est la même fusion. `d` lit
-d'abord les changements, et la fin de cette lecture peut ouvrir le travail pour le fusionner, là où `m` y va
-tout droit. Les deux finissent par le même `y`.
+Dans la démo de la page d'accueil, ou dans `volee demo`, vous avez peut-être fusionné autrement. C'est la même
+fusion. Depuis To review, `↵` ouvre les changements, `d` termine la relecture, `2` dit *Nothing to report, and merge*
+(rien à signaler, et fusionner), et `y` fusionne. Ce chemin lit d'abord, là où `m` va tout droit à la fusion. Les deux
+finissent par le même `y`.
 
 ![To review s'ouvre avec R. La fenêtre montre trois travaux finis et le premier, docs-fix, en trois parties : ce qui était demandé, ce que l'agent dit avoir fait, et ce que volee a vérifié lui-même. Échap revient à l'arbre.](../../../../../public/films/to-review.webp)
 *Une seule fenêtre pour le travail fini. `DONE` est la parole de l'agent, `TO KNOW` ce que volee a vérifié lui-même.*
