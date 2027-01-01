@@ -5,6 +5,9 @@ const window = { columns: 280, rows: 80 };
 const state = (take) => ({ take, by: "refunds-api", width: 90, height: 48, right: 2, frames: [20, 40] });
 const small = { width: 48, height: 36 };
 const nest = { width: 48, height: 28, right: 8 };
+// A new home is asked two things once, since 0.34.0: what volee does by itself, and the language of the AI.
+// Escape answers neither, and the birds come after.
+const asked = [{ see: "good practice" }, { key: "Escape" }, { see: "The language of the AI" }, { key: "Escape" }, { hold: 1 }];
 
 export default [
   {
@@ -15,7 +18,7 @@ export default [
       { ask: ["comes", "refunds", "mission", "refunds", "lead"] },
       { ask: ["comes", "refunds-api", "worker", "refunds", "refunds"] },
       { ask: ["comes", "search-spike", "own"] },
-      { hold: 2 }, { key: "b" }, { hold: 5 },
+      { hold: 2 }, ...asked, { key: "b" }, { hold: 5 },
       state("resting"),
       { ask: ["commits", "refunds-api", "6"] }, { ask: ["works", "refunds-api"] }, { hold: 6 },
       // The twig in the beak is what tells this state: the still picture has it.
@@ -24,8 +27,13 @@ export default [
       // Somebody else asks after it: the bubble with the words of the question goes over there.
       { ask: ["asks", "search-spike", "make index"] }, { hold: 4 },
       state("waiting"),
-      { ask: ["fails", "refunds-api"] }, { hold: 4 },
-      state("blocked"),
+      // The limit of the quota holds it: it did not fail and does not sleep, and nothing is asked of the
+      // person. It sits awake, as one whose session said nothing yet, or that asked the agent above it.
+      { ask: ["fails", "refunds-api", "rate_limit"] }, { hold: 4 },
+      state("awake"),
+      { ask: ["works", "refunds-api"] }, { hold: 1 }, { ask: ["fails", "refunds-api"] }, { hold: 4 },
+      // The `!` above it comes and goes: the still picture has it.
+      { ...state("blocked"), still: "rare" },
       { ask: ["works", "refunds-api"] }, { hold: 1 }, { ask: ["rests", "refunds-api"] }, { hold: 6 },
       state("to-read"),
       { ask: ["merged", "refunds-api"] }, { hold: 14 },
@@ -42,7 +50,7 @@ export default [
         { ask: ["comes", name, "worker", "refunds", "refunds"] },
         { ask: ["commits", name, "6"] }, { ask: ["works", name] },
       ]),
-      { hold: 2 }, { key: "b" }, { hold: 4 },
+      { hold: 2 }, ...asked, { key: "b" }, { hold: 4 },
       { ask: ["launches", "refunds-api", "one"] }, { hold: 3 },
       { take: "little-running", by: "refunds-api", ...nest },
       { ask: ["lands", "refunds-api", "one"] }, { hold: 1 },
@@ -75,7 +83,7 @@ export default [
       { ask: ["comes", "_____", "own"] },
       { ask: ["commits", "__", "6"] }, { ask: ["commits", "___", "6"] },
       { ask: ["works", "_"] }, { ask: ["works", "__"] }, { ask: ["works", "___"] },
-      { hold: 2 }, { key: "b" }, { hold: 6 },
+      { hold: 2 }, ...asked, { key: "b" }, { hold: 6 },
       { take: "branch-ribbon", by: "lead", width: 120, height: 72, right: 52, up: -98 },
       { take: "branch-plain", by: "lead", width: 96, height: 72, right: -58, up: -34 },
       { ask: ["merged", "__"] }, { ask: ["merged", "___"] },

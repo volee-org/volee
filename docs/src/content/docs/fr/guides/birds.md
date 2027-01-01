@@ -41,7 +41,7 @@ vous](#il-est-au-repos).
 
 - **À quoi le reconnaître :** plumes hérissées, tête basse, et un `!` orange au-dessus de lui.
 - **Son mot :** *blocked* (bloqué). Lumière orange.
-- **Votre agent :** a été interrompu par une erreur, par exemple la limite de votre quota.
+- **Votre agent :** a été interrompu par une erreur. La limite de votre quota n'en est pas une : cet agent [reste éveillé](#éveillé-et-rien-ne-vous-est-demandé).
 - **Vous :** allez voir. `↵` ouvre sa conversation.
 
 ### Son travail est à lire
@@ -84,10 +84,13 @@ vous](#il-est-au-repos).
 
 ### Éveillé, et rien ne vous est demandé
 
-Une posture n'a pas encore son image ici : un oiseau simplement posé, éveillé, les yeux ouverts et le bec vide.
+![Un oiseau jaune est posé bien droit sur sa branche, l'œil ouvert et le bec vide. Aucun signe au-dessus de lui.](../../../../../public/birds/awake.webp)
 
+- **À quoi le reconnaître :** il est simplement posé, bien droit, les yeux ouverts et le bec vide. Ni `z`, ni `!`.
+- **Son mot :** *idle* (inactif). Lumière lavande.
 - **Votre agent :** est une session qui n'a encore rien dit. Ou bien il a posé une question à l'agent au-dessus
-  de lui, et attend cette réponse.
+  de lui, et attend cette réponse. Ou bien la limite de votre quota le retient : il n'a pas échoué, et personne ne
+  peut rien pour lui tant que la limite n'est pas remise à zéro.
 - **Vous :** rien à faire. Rien ne vous est demandé.
 
 Ces postures sont celles de l'hirondelle, les plumes que vous avez au départ. Avec les deux autres, regardez le

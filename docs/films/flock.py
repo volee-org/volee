@@ -67,9 +67,11 @@ class Flock:
         self._status(name, "idle")
         self._send(name, "Stop", last_assistant_message="It is done.", background_tasks=[])
 
-    def fails(self, name):
+    def fails(self, name, error="server_error"):
+        """Its turn is cut by an error. `rate_limit` is the limit of the quota: since 0.34.0 that agent did
+        not fail, it waits, and nobody can do anything for it."""
         self._status(name, "idle")
-        self._send(name, "StopFailure", error="rate_limit")
+        self._send(name, "StopFailure", error=error)
 
     def asks(self, name, command):
         """The hook waits for the answer of the person, as it does with a real agent."""

@@ -39,7 +39,7 @@ Three states need you, and come first. A bird at rest may also have [something f
 
 - **You know it by:** feathers on end, head down, and an orange `!` above it.
 - **Its word:** *blocked*. Orange light.
-- **Your agent:** was cut by an error, such as the limit of your quota.
+- **Your agent:** was cut by an error. The limit of your quota is not one: that agent [sits awake](#awake-and-nothing-asked-of-you).
 - **You:** go and see. `↵` opens its conversation.
 
 ### To read
@@ -80,9 +80,12 @@ Three states need you, and come first. A bird at rest may also have [something f
 
 ### Awake, and nothing asked of you
 
-One posture has no picture here yet: a bird that just sits there, awake, eyes open and nothing in its beak.
+![A yellow bird sits upright on its branch, its eye open and nothing in its beak. No sign is above it.](../../../../public/birds/awake.webp)
 
+- **You know it by:** it just sits there, upright, eyes open and nothing in its beak. No `z`, no `!`.
+- **Its word:** *idle*. Lavender light.
 - **Your agent:** is a session that said nothing yet. Or it asked the agent above it, and waits for that answer.
+  Or the limit of your quota holds it: it did not fail, and nobody can do anything for it until the limit is reset.
 - **You:** nothing. Nothing is asked of you.
 
 These are the postures of the swallow, the feathers you have at first. With the two others, look at the
