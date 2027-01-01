@@ -38,6 +38,8 @@ const LATER: &str = "To change it later: the Settings (,) or volee language in a
 pub struct Question {
     pub(crate) field: Field,
     refused: Option<String>,
+    /// The person pressed a key in it: what is written is theirs from then on.
+    touched: bool,
 }
 
 /// Tells the daemon that the question was passed.
@@ -69,14 +71,23 @@ impl App {
             && !self.practice_question_is_due()
     }
 
-    /// Puts the question, when it is due.
+    /// Puts the question, when it is due. While it is on screen and the person
+    /// typed nothing, the field follows what the daemon says: a guess that
+    /// comes a moment later is the one `↵` would keep.
     pub(crate) fn ask_language_once(&mut self) {
+        let now = Field::of(self.snapshot.language.as_deref());
+        if let Some(Overlay::LanguageQuestion(question)) = &mut self.overlay
+            && !question.touched
+        {
+            question.field = now;
+            return;
+        }
         if self.language_question_is_due() {
             self.language_asked = true;
             let field = Field::of(self.snapshot.language.as_deref());
             self.overlay = Some(Overlay::LanguageQuestion(Box::new(Question {
                 field,
-                refused: None,
+                ..Question::default()
             })));
         }
     }
@@ -88,6 +99,7 @@ impl App {
         code: KeyCode,
     ) -> Option<Effect> {
         question.refused = None;
+        question.touched = true;
         match question.field.key(code) {
             Typed::Kept(name) => {
                 self.overlay = None;

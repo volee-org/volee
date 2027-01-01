@@ -211,15 +211,6 @@ def up(ui, timeout=15):
     return bool(ui.journey.wait(lambda: shape(ui), timeout))
 
 
-def past_language(ui):
-    """The guided start asks the language of the AI once, before the colors. Passes that
-    step when it is there: the guess stays a guess. Says whether it was there."""
-    if ui.sees("the language of the AI · asked once", timeout=3):
-        ui.keys("Escape")
-        return True
-    return False
-
-
 def joined(ui, timeout=30):
     """Whether volee is up and its daemon answers: the top line then says who waits, or that no
     session is open, and no longer that it is connecting."""

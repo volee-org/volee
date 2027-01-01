@@ -113,7 +113,6 @@ def run(j):
     ui.keys("Space", "u", "s")
     j.require("S opens the setup again", ui.sees("welcome to volee", "4 where an AI left its marks"))
     ui.keys("Enter")
-    C.past_language(ui)
     j.require("Enter shows the colours", ui.sees("the colors of volee", "Follow the terminal"))
     ui.keys("Down", "Down")
     j.check("a theme is shown on the whole screen as the cursor reaches it",
@@ -138,7 +137,6 @@ def run(j):
     ui.keys("Space", "u", "s")
     j.require("S opens it once more", ui.sees("welcome to volee", "4 where an AI left its marks"))
     ui.keys("Enter")
-    C.past_language(ui)
     j.require("Enter shows the colours", ui.sees("the colors of volee"))
     ui.keys("Down", "Down", "Enter")
     j.require("Enter keeps the theme; good practice is asked again, since nothing was written",
@@ -158,13 +156,13 @@ def run(j):
     ui.keys("Escape")
     nothing_written("with the choices on screen")
     ui.keys("Enter")
-    j.require("Enter asks before writing", ui.sees("Write ", " changes?", "y yes"))
+    j.require("Enter asks before writing", ui.sees("Write 4 changes?", "y yes"))
     nothing_written("while the question waits")
     ui.keys("n")
-    j.check("another key than y takes the question away", ui.lacks(" changes?"))
+    j.check("another key than y takes the question away", ui.lacks("Write 4 changes?"))
     nothing_written("after that key")
     ui.keys("Enter")
-    ui.sees("Write ", " changes?")
+    ui.sees("Write 4 changes?")
     ui.keys("y")
     j.require("y writes and goes on to the AIs",
               ui.sees("choose your AI", "config.lua written", "volee is connected", timeout=30))

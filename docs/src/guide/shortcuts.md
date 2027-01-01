@@ -690,7 +690,9 @@ Only on one step, named by its title:
 | The language of the AI | any letter | Type it: no letter is a shortcut there |
 | The language of the AI | `↵` | Keep what is written as your choice |
 | The language of the AI | `⌫` | Erase |
-| The language of the AI | `esc` | Skip this step: the guess stays a guess |
+| The language of the AI | `esc` | Pass this step: the guess stays a guess |
+| The language of the AI | `ctrl+c` | Quit volee: `q` is a letter there |
+| What it found | `←` | Back to the language of the AI, when it was asked |
 | The colors of volee | `↑` `↓` | Look at a theme |
 | The colors of volee | `b` | Background |
 | The colors of volee, good practice | `↵` | Keep |

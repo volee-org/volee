@@ -28,7 +28,7 @@ expression: shown
 │                                │┃                 ║  volee was updated. One thing to tell it, once:                                              ║─────────┘ • ┃ Opus 5.5                          ┃ ┃
 │                                │┃                 ║  In which language do you want the AI to write to you?                                       ║           ┊ ┗━ + zoom · M answer · o detail ━━━━┛ ┃
 │                                │┃                 ║                                                                                              ║           ┊   ◆ cart totals                2 min  ┃
-│                                │┃                 ║  ▸ fr-FR▏                                              write it as you like: Deutsch, pt-BR  ║           ┊   ◎ watch the build            4 min  ┃
+│                                │┃                 ║  ▸ English▏                                            write it as you like: Deutsch, pt-BR  ║           ┊   ◎ watch the build            4 min  ┃
 │                                │┃                 ║    a guess: nothing says another language, so English                                        ║           ┊   ▶ cargo test --workspace     5 min  ┃
 │                                │┃                 ║                                                                                              ║           ┊                                       ┃
 │                                │┃                 ║  The AI review, the explanation of a change and the summaries of a work are written in that  ║           •                                       ┃
@@ -39,7 +39,7 @@ expression: shown
 │                                │┃   ╎ deps        ║                                                                                              ║           ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%                  │ ┃
 │                                │┃   ╎ ctx ▰▰▰▱▱▱▱▱║                                                                                              ║           • │ Haiku 4.5                         │ ┃
 │                                │┃   ╎ Opus 5.5    ║                                                                                              ║           ┊ ╰───────────────────────────────────╯ ┃
-│                                │┃   ╰╌╌╌╌╌╌╌╌╌╌╌╌╌║  ↵ keep “fr-FR” as your choice   type another language   ⌫ erase   esc keep the guess        ║           ┊                                       ┃
+│                                │┃   ╰╌╌╌╌╌╌╌╌╌╌╌╌╌║  ↵ keep “English” as your choice   type another language   ⌫ erase   esc keep the guess      ║           ┊                                       ┃
 │                                │┃                 ╚══════════════════════════════════════════════════════════════════════════════════════════════╝           ┊                                       ┃
 │                                │┃                                                                                                                            ┊                                       ┃
 │                                │┃                                                                                                                            ┊                                       ┃

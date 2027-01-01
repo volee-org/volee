@@ -51,12 +51,21 @@ fn line(field: &Field, width: u16) -> String {
 }
 
 #[test]
-fn the_field_opens_on_the_choice_then_the_guess_then_what_is_proposed() {
+fn the_field_opens_on_the_choice_then_the_guess_then_english() {
     assert_eq!(Field::of(Some(&chosen("Deutsch"))).text, "Deutsch");
     let guess = guessed("français", Asked::Never);
     assert_eq!(Field::of(Some(&guess)).text, "français");
-    assert_eq!(Field::of(Some(&nothing_known(Some("fr-FR")))).text, "fr-FR");
-    assert_eq!(Field::of(Some(&nothing_known(None))).text, "");
+    // The code of the system's language is nobody's word: English, as the line says.
+    assert_eq!(
+        Field::of(Some(&nothing_known(Some("fr-FR")))).text,
+        "English"
+    );
+    assert_eq!(Field::of(Some(&nothing_known(None))).text, "English");
+    // A code that Claude Code's setting holds is shown as it is written there.
+    assert_eq!(
+        Field::of(Some(&guessed("pt-BR", Asked::Never))).text,
+        "pt-BR"
+    );
     assert_eq!(Field::of(None).text, "");
 }
 
@@ -155,6 +164,23 @@ mod once {
         };
         // Filled in advance with the guess.
         assert_eq!(question.field.text, "français");
+    }
+
+    #[test]
+    fn the_field_follows_a_guess_that_comes_later_until_a_key_is_pressed() {
+        let mut app = put(nothing_known(Some("en-US")));
+        app.take(calm(Some(guessed("français", Asked::Never))));
+        let Some(Overlay::LanguageQuestion(question)) = &app.overlay else {
+            panic!("the question left");
+        };
+        assert_eq!(question.field.text, "français");
+        // What the person typed is theirs: no snapshot writes over it.
+        key(&mut app, KeyCode::Char('x'));
+        app.take(calm(Some(guessed("Deutsch", Asked::Never))));
+        let Some(Overlay::LanguageQuestion(question)) = &app.overlay else {
+            panic!("the question left");
+        };
+        assert_eq!(question.field.text, "françaisx");
     }
 
     #[test]

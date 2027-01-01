@@ -433,7 +433,7 @@ fn content(
         Step::Language => {
             let (lines, cursor) = super::language::lines(wizard, (wide, room));
             keys.push((super::language::keys(wizard), fg(theme::DIM)));
-            ("the language of the AI · asked once", lines, cursor, keys)
+            ("the language of the AI · asked first", lines, cursor, keys)
         }
         Step::Practice => {
             let (lines, cursor) = super::practice::lines(wizard, (wide, room));
@@ -1322,15 +1322,21 @@ pub(crate) fn status(wizard: &Wizard) -> (String, &'static str) {
 fn step_status(wizard: &Wizard) -> (String, &'static str) {
     // The question of good practice is one more step when this setup asks it.
     let more = usize::from(wizard.practice.is_some());
-    // And the language of the AI, before the colors.
+    // And the language of the AI, asked first.
     let first = usize::from(wizard.language.is_some());
     let of = 4 + more + first;
     match wizard.step {
         Step::Looking => ("looking".to_owned(), "esc skip"),
-        Step::Found => (format!("1 of {of} · found"), "↵ next   esc skip"),
+        Step::Found => (
+            format!(
+                "{} of {of} · found",
+                1 + usize::from(wizard.language.is_some())
+            ),
+            "↵ next   esc skip",
+        ),
         Step::Language => (
-            format!("2 of {of} · the language of the AI"),
-            "↵ keep   esc skip",
+            format!("1 of {of} · the language of the AI"),
+            "↵ keep   esc pass",
         ),
         Step::Theme => (
             format!("{} of {of} · colors", 2 + first),

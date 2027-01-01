@@ -13,7 +13,7 @@ expression: shown
 │ ║  volee was updated. One thing to tell it, once:                                              ║ ┃
 │ ║  In which language do you want the AI to write to you?                                       ║ ┃
 │ ║                                                                                              ║ ┃
-│ ║  ▸ fr-FR▏                                                                                    ║ ┃
+│ ║  ▸ English▏                                                                                  ║ ┃
 │ ║    a guess: nothing says another language, so English                                        ║ ┃
 │ ║                                                                                              ║ ┃
 │ ║  The AI review, the explanation of a change and the summaries of a work are written in that  ║ ┃
@@ -24,7 +24,7 @@ expression: shown
 │ ║                                                                                              ║ ┃
 │ ║                                                                                              ║ ┃
 │ ║                                                                                              ║ ┃
-│ ║  ↵ keep “fr-FR” as your choice   type another language   ⌫ erase   esc keep the guess        ║ ┃
+│ ║  ↵ keep “English” as your choice   type another language   ⌫ erase   esc keep the guess      ║ ┃
 │ ╚══════════════════════════════════════════════════════════════════════════════════════════════╝ ┃
 │ role     worker          │┃                                                                      ┃
 │ model    Opus 5.5        │┃                                                                      ┃

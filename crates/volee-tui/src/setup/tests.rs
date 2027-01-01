@@ -1765,19 +1765,23 @@ fn opened_with_language(language: volee_proto::language::AiLanguage) -> (App, Ar
 }
 
 #[test]
-fn the_language_of_the_ai_is_asked_before_the_colors_filled_with_the_guess() {
+fn the_language_of_the_ai_is_asked_first_filled_with_the_guess() {
     use volee_proto::language::Asked;
     let guess = crate::language::tests::guessed("français", Asked::Never);
     let (mut app, host) = opened_with_language(guess);
-    let shown = screen(&mut app, 100, 30);
-    assert!(shown.contains("1 of 5"), "{shown}");
-    press(&mut app, &[KeyCode::Enter]);
+    // The very first step, before what volee found.
     assert_eq!(step(&app), Some(Step::Language));
+    // No letter leaves from there: ctrl+c does, as everywhere, and the keys say so.
+    assert!(screen(&mut app, 100, 30).contains("esc pass   ctrl+c quit"));
+    let leave = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
+    assert_eq!(app.key(leave), Some(Effect::Quit));
+    assert_eq!(done(&host), Vec::<String>::new());
     for (width, height) in [(200, 60), (100, 30)] {
         let shown = screen(&mut app, width, height);
         assert!(shown.contains("▸ français▏"), "{shown}");
         assert!(shown.contains("↵ keep “français”"), "{shown}");
-        assert!(shown.contains("2 of 5 · the language of the AI"), "{shown}");
+        assert!(shown.contains("1 of 5 · the language of the AI"), "{shown}");
+        assert!(shown.contains("asked first"), "{shown}");
         insta::assert_snapshot!(format!("start_language_{width}x{height}"), shown);
     }
     let shown = screen(&mut app, 200, 60);
@@ -1804,12 +1808,17 @@ fn the_language_of_the_ai_is_asked_before_the_colors_filled_with_the_guess() {
         press(&mut app, &[KeyCode::Char(c)]);
     }
     press(&mut app, &[KeyCode::Enter]);
-    assert_eq!(step(&app), Some(Step::Theme));
-    assert!(screen(&mut app, 100, 30).contains("3 of 5 · colors"));
+    assert_eq!(step(&app), Some(Step::Found));
+    assert!(screen(&mut app, 100, 30).contains("2 of 5 · found"));
     // `←` comes back to the field, which kept what was typed.
     press(&mut app, &[KeyCode::Left]);
     assert_eq!(step(&app), Some(Step::Language));
     assert!(screen(&mut app, 200, 60).contains("▸ Deutsch▏"));
+    press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
+    assert_eq!(step(&app), Some(Step::Theme));
+    assert!(screen(&mut app, 100, 30).contains("3 of 5 · colors"));
+    press(&mut app, &[KeyCode::Left]);
+    assert_eq!(step(&app), Some(Step::Found));
     press(&mut app, &[KeyCode::Enter, KeyCode::Esc]);
     assert_eq!(step(&app), Some(Step::Choices));
     // Nothing is written before `y`, and what is asked names it.
@@ -1839,10 +1848,14 @@ fn esc_on_the_language_passes_the_step_and_the_guess_stays_a_guess() {
     use volee_proto::language::Asked;
     let guess = crate::language::tests::guessed("français", Asked::Never);
     let (mut app, host) = opened_with_language(guess);
-    press(&mut app, &[KeyCode::Enter, KeyCode::Esc]);
+    press(&mut app, &[KeyCode::Esc]);
     // The setup is still there: only the step was passed.
-    assert_eq!(step(&app), Some(Step::Theme));
-    press(&mut app, &[KeyCode::Esc, KeyCode::Enter]);
+    assert_eq!(step(&app), Some(Step::Found));
+    // Checking the machine again does not ask twice.
+    let effect = press(&mut app, &[KeyCode::Char('c')]);
+    answer(&mut app, &host, effect);
+    assert_eq!(step(&app), Some(Step::Found));
+    press(&mut app, &[KeyCode::Enter, KeyCode::Esc, KeyCode::Enter]);
     let shown = screen(&mut app, 120, 40);
     assert!(
         shown.contains("settings.json: the language of the AI stays a guess, not asked again"),
@@ -1882,8 +1895,10 @@ fn a_setup_that_asks_the_language_keeps_the_window_asked_once_away() {
     use volee_proto::language::Asked;
     let guess = crate::language::tests::guessed("français", Asked::Never);
     let (mut app, _host) = opened_with_language(guess.clone());
-    // The setup is closed without an answer: this run does not ask again.
-    press(&mut app, &[KeyCode::Esc]);
+    // The step is passed and the setup closed with nothing written: this run
+    // does not ask again.
+    press(&mut app, &[KeyCode::Esc, KeyCode::Esc]);
+    assert!(app.setup.is_none());
     let mut next = snapshot();
     next.decisions.clear();
     next.language = Some(Box::new(guess));

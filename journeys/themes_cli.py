@@ -246,7 +246,6 @@ def rex_cases(j, printed):
     j.require("the guided start opens and shows what it found",
               ui.sees("welcome to volee · what it found", timeout=30))
     ui.keys("Enter")
-    C.past_language(ui)
     j.require("its colours step", ui.sees("the colors of volee", "Dracula"))
     j.check("the colours step has the one greyed line too", ui.screen().count(NOT_FOUND) == 1
             and "Rex: dark" not in ui.screen(), ui.screen()[-600:])

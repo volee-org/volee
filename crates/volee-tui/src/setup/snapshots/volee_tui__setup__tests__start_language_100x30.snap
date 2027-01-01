@@ -4,7 +4,7 @@ expression: shown
 ---
  VOLEE   ◉ 1 waits for you  api-orders                                               ✓ 1 to review
  setup · nothing has been written
-  ┏━ the language of the AI · asked once ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+  ┏━ the language of the AI · asked first ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
   ┃                                                                                              ┃
   ┃  In which language do you want the AI to write to you?                                       ┃
   ┃                                                                                              ┃
@@ -29,6 +29,6 @@ expression: shown
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
-  ┃  ↵ keep “français”   type another language   ⌫ erase   esc skip: stays a guess               ┃
+  ┃  ↵ keep “français”   type another language   ⌫ erase   esc pass   ctrl+c quit                ┃
   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- SETUP   2 of 5 · the language of the AI                                         ↵ keep   esc skip
+ SETUP   1 of 5 · the language of the AI                                         ↵ keep   esc pass

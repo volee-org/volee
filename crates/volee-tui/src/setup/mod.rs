@@ -351,6 +351,8 @@ impl Wizard {
                         Step::Done
                     } else if configured {
                         Step::Known
+                    } else if self.language_is_asked_first() {
+                        Step::Language
                     } else {
                         Step::Found
                     };
@@ -835,7 +837,14 @@ impl Wizard {
     fn step_key(&mut self, key: KeyCode, host: &dyn SetupHost) -> Outcome {
         match (self.step, key) {
             (Step::Found, KeyCode::Enter) => self.go_on(),
-            (Step::Theme, KeyCode::Left) => self.before_theme(),
+            (Step::Found, KeyCode::Left) if self.language.is_some() => {
+                self.step = Step::Language;
+                self.cursor = 0;
+            }
+            (Step::Theme, KeyCode::Left) => {
+                self.step = Step::Found;
+                self.cursor = 0;
+            }
             (Step::Practice, KeyCode::Left) => {
                 self.step = Step::Theme;
                 self.cursor = 0;
@@ -996,7 +1005,8 @@ impl Wizard {
                 found.claude.minimum
             ));
         } else {
-            self.after_found();
+            self.step = Step::Theme;
+            self.cursor = 0;
         }
     }
 

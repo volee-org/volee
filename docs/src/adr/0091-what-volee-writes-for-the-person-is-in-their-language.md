@@ -56,9 +56,11 @@ The interface of volee is in English and stays so. This is only about what an AI
    window is kept over a line of `config.lua`, and the window says both. The day of a choice
    is not shown there yet.
 
-   The guided start has the field as its second step, after what was found and before the
-   colors, filled in advance; `↵` keeps what is written, `esc` passes the step and not the
-   setup, and the answer is written with the other choices on `y`, never before: the name
+   The guided start has the field as its first step, before what volee found, filled in
+   advance with the choice, else the guess as its source writes it, else "English": never
+   the code of the system's language, which the person did not write and no line quotes.
+   `↵` keeps what is written, `esc` passes the step and not the setup, every letter is
+   text there (`q` leaves volee only from the next screen), and the answer is written with the other choices on `y`, never before: the name
    as a change of `ai.language`, a pass as `language.skip`. It is part of a setup only
    while `asked` is `never`.
 
@@ -68,7 +70,8 @@ The interface of volee is in English and stays so. This is only about what an AI
    practice (ADR 0079) is neither on screen nor due, since it comes first. `↵` keeps what
    is written as the choice; `esc` keeps the guess and sends `language.skip`. It is put
    once per run whatever the daemon answers, so it cannot come back between the answer
-   and the next snapshot. At 100 columns the hint beside the field is dropped, not cut.
+   and the next snapshot. Until the person presses a key, its field follows what the
+   daemon says, so a guess that comes a moment late is the one `↵` keeps. At 100 columns the hint beside the field is dropped, not cut.
    Limit: the daemon does not tell a new install from an older one. A person who closes
    the guided start of a new install before `y` is asked by it again at the next start
    while it still opens by itself, and by the window otherwise.

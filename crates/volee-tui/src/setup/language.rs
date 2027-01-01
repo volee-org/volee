@@ -1,5 +1,5 @@
 //! The language of the AI in the guided start (ADR 0091): one field, filled in
-//! advance with what volee guesses, asked before the colors. `↵` keeps what is
+//! advance with what volee guesses, asked first, before what volee found. `↵` keeps what is
 //! written as the person's choice; `esc` passes, and the guess stays a guess.
 //! It is part of a setup only when the daemon says nobody chose nor passed.
 //! Nothing is written here: the answer is one of the lines `y` writes.
@@ -49,23 +49,33 @@ pub(crate) struct LanguageStep {
     pub(crate) kept: Option<Answer>,
     /// Why `↵` did not keep what is written.
     refused: Option<String>,
+    /// The person pressed a key in it: what is written is theirs from then on.
+    touched: bool,
 }
 
 impl Wizard {
     /// Makes the field part of this setup, or not: only while nobody chose nor
     /// passed. It is settled before the first choice, as the other question.
     pub(crate) fn ask_language(&mut self, language: Option<&AiLanguage>) {
-        if !matches!(self.step, Step::Looking | Step::Found) {
+        if !matches!(self.step, Step::Looking | Step::Language | Step::Found) {
             return;
         }
         let asks = language.filter(|language| language.asked == Asked::Never);
         self.language = match (asks, self.language.take()) {
+            // Until a key is pressed the field follows what the daemon says: a
+            // guess that comes a moment late is the one `↵` would keep.
+            (Some(language), Some(step)) if !step.touched => Some(LanguageStep {
+                field: Field::of(Some(language)),
+                guess: guessed_from(language),
+                ..step
+            }),
             (Some(_), Some(step)) => Some(step),
             (Some(language), None) => Some(LanguageStep {
                 field: Field::of(Some(language)),
                 guess: guessed_from(language),
                 kept: None,
                 refused: None,
+                touched: false,
             }),
             (None, _) => None,
         };
@@ -81,42 +91,28 @@ impl Wizard {
         }))
     }
 
-    /// The step after what was found: the language when it is asked, else the
-    /// colors.
-    pub(super) fn after_found(&mut self) {
-        self.step = if self.language.is_some() {
-            Step::Language
-        } else {
-            Step::Theme
-        };
-        self.cursor = 0;
-    }
-
-    /// `←` on the colors: back to the language when it is asked.
-    pub(super) fn before_theme(&mut self) {
-        self.step = if self.language.is_some() {
-            Step::Language
-        } else {
-            Step::Found
-        };
-        self.cursor = 0;
+    /// Whether the setup opens on the field: it is asked, and the person did
+    /// not go through it yet. It comes first, before what volee found.
+    pub(super) fn language_is_asked_first(&self) -> bool {
+        (self.language.as_ref()).is_some_and(|step| step.kept.is_none())
     }
 
     /// A key on the field. Every letter is text: none leaves the setup.
     pub(super) fn language_key(&mut self, key: KeyCode) {
         let Some(step) = &mut self.language else {
-            self.step = Step::Theme;
+            self.step = Step::Found;
             return;
         };
         step.refused = None;
+        step.touched = true;
         match step.field.key(key) {
             Typed::Kept(name) => {
                 step.kept = Some(Answer::Name(name));
-                self.step = Step::Theme;
+                self.step = Step::Found;
             }
             Typed::Left => {
                 step.kept = Some(Answer::Passed);
-                self.step = Step::Theme;
+                self.step = Step::Found;
             }
             Typed::Refused(why) => step.refused = Some(why),
             Typed::Stay => {}
@@ -150,7 +146,7 @@ pub(super) fn keys(wizard: &Wizard) -> String {
         || "↵ keep".to_owned(),
         |name| format!("↵ keep “{}”", honest(&name)),
     );
-    format!("{keep}   type another language   ⌫ erase   esc skip: stays a guess")
+    format!("{keep}   type another language   ⌫ erase   esc pass   ctrl+c quit")
 }
 
 /// The step as drawn: its lines, and the line of the field.

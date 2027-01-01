@@ -49,13 +49,12 @@ pub(crate) enum Typed {
 }
 
 impl Field {
-    /// The field as it opens: the person's choice, else what volee would
-    /// guess, else what the daemon proposes to start from.
+    /// The field as it opens: the person's choice, else what volee guesses,
+    /// written as its source writes it, else English. Never the code of the
+    /// system's language: the person did not write it, and no line quotes it.
     pub(crate) fn of(language: Option<&AiLanguage>) -> Self {
         let text = language.map_or_else(String::new, |language| {
-            (language.told().map(str::to_owned))
-                .or_else(|| language.prefill.clone())
-                .unwrap_or_default()
+            language.told().unwrap_or(ENGLISH).to_owned()
         });
         Self { text }
     }

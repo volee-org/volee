@@ -109,7 +109,6 @@ def to_the_ai(j, ui):
     j.require("the guided start opens", ui.sees("welcome to volee", timeout=30))
     time.sleep(2)  # Keys are ignored while the machine is looked at.
     ui.keys("Enter")
-    C.past_language(ui)
     j.require("colors", ui.sees("the colors of volee"))
     # What volee does of good practice by itself is asked once: the first guided start of
     # this run answers it in settings.json, and the next one goes to the choices at once.
