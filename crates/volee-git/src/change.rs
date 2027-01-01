@@ -76,6 +76,23 @@ impl GitCli {
             })
     }
 
+    /// How many commits `to` has after `from`: 0 when they are the same one.
+    /// `None` when `from` is not in the history of `to`, or is a commit git
+    /// does not know any more.
+    ///
+    /// # Errors
+    ///
+    /// When git does not answer, or does not know `to`.
+    pub fn commits_after(&self, dir: &Path, from: &str, to: &str) -> Result<Option<u32>, GitError> {
+        if from == to {
+            return Ok(Some(0));
+        }
+        if self.commit_of(dir, from)?.is_none() || !self.is_ancestor(dir, from, to)? {
+            return Ok(None);
+        }
+        self.count_commits(dir, to, Some(from)).map(Some)
+    }
+
     /// The tree of a change: its files in reading order, each with its group
     /// and its counts.
     ///
@@ -159,6 +176,8 @@ impl GitCli {
             notes,
             uncommitted,
             limits,
+            // What the person approved is not git's to say.
+            approved: None,
         })
     }
 

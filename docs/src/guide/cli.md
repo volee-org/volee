@@ -197,10 +197,12 @@ it never stops the session that runs it.
 volee review <agent> [--all] [--since <commit>] [--json]
 volee review <agent> --file <path> [--offset <line>] [--lines <count>] [--json]
 volee review <agent> --parts [--json]
+volee review <agent> --approve [--json]
+volee review <agent> --approve-back [--json]
 ```
 
 `volee review` prints what the branch of an agent changes against its base, as a pull
-request shows it. It only reads: nothing is marked, sent or merged.
+request shows it. Without `--approve` it only reads: nothing is marked, sent or merged.
 
 The files come in the order they are best read in: tests, interfaces and data (schemas,
 migrations, API descriptions), code, documentation, configuration. Lock files and
@@ -226,8 +228,19 @@ their manifests declare between them, and which ones this change adds or removes
 are facts from git and the manifests, read at the two commits of the change. The folders
 `node_modules`, `vendor`, `target` and `third_party` are not read.
 
-`--json` prints what the daemon answers: the tree, the diff or the parts, as the interface
-receives them (`change.tree`, `change.file` and `change.parts` on the socket).
+`--approve` ends your reading with nothing to report: volee keeps that you approved the
+commit the branch is at, and the work leaves To review. Files you did not read are said
+("2 of 5 files were not read") and do not refuse it; neither does a file edited and not
+committed, which is said too and is not in what you approved. The tree then starts with
+`approved at 4f1c2ab`. When the agent commits again, it says `approved at 4f1c2ab, 1
+commit since: it waits to be read again`, and the work is back in To review.
+`--approve-back` takes the approval away. Both are yours alone: typed by an agent, or from
+a place where volee cannot tell who asks, they are refused and nothing changes. Nothing is
+merged ([ADR 0089](../adr/0089-a-review-is-ended-where-it-is-read.md)).
+
+`--json` prints what the daemon answers: the tree, the diff, the parts or the approval, as
+the interface receives them (`change.tree`, `change.file`, `change.parts`,
+`change.approve` and `change.approve_back` on the socket).
 
 ## Launching
 

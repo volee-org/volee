@@ -26,7 +26,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use volee_core::change::{Anchor, Mark, Remark, RemarkState};
+use volee_core::change::{Anchor, Approval, Mark, Remark, RemarkState};
 use volee_core::time::Timestamp;
 
 /// The folder of these files, in volee's state.
@@ -85,6 +85,10 @@ pub(crate) struct Kept {
     /// The remarks, kept the same way.
     #[serde(default)]
     pub(crate) remarks: Vec<Value>,
+    /// The commit the person approved (ADR 0089), kept the same way. A
+    /// volee of 0.33.0 does not know it: it keeps it and writes it back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) approval: Option<Value>,
     /// What a newer version wrote beside them.
     #[serde(flatten)]
     pub(crate) other: BTreeMap<String, Value>,
@@ -118,6 +122,28 @@ impl Kept {
         self.marks.retain(|entry| {
             serde_json::from_value::<Mark>(entry.clone()).map_or(true, |mark| mark.path != path)
         });
+    }
+
+    /// What the person approved, when this version understands it.
+    pub(crate) fn approval(&self) -> Option<Approval> {
+        let approval: Approval = serde_json::from_value(self.approval.clone()?).ok()?;
+        (!approval.commit.is_empty()).then_some(approval)
+    }
+
+    /// Keeps `approval` in place of the one before. What a newer volee
+    /// wrote beside the fields this version knows stays.
+    pub(crate) fn approve(&mut self, approval: &Approval) -> Result<(), String> {
+        let new = serde_json::to_value(approval).map_err(|error| error.to_string())?;
+        match (&mut self.approval, new) {
+            (Some(Value::Object(old)), Value::Object(new)) => old.extend(new),
+            (old, new) => *old = Some(new),
+        }
+        Ok(())
+    }
+
+    /// Forgets the approval, understood or not. Says whether there was one.
+    pub(crate) fn unapprove(&mut self) -> bool {
+        self.approval.take().is_some()
     }
 
     /// The remarks this version understands, by their number.

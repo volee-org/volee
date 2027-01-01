@@ -135,7 +135,7 @@ fn object(name: Option<&str>) -> bool {
 
 /// Keeps the mark `params` asks for, or takes it away, and counts the files
 /// of the change that are read now.
-fn mark_in(place: &Place, target: &Target, params: &MarkParams, now: i64) -> Marked {
+pub(super) fn mark_in(place: &Place, target: &Target, params: &MarkParams, now: i64) -> Marked {
     if params.path.is_empty() || params.path.len() > MOST_PATH {
         return refused("`path` is the path of a file of the change");
     }

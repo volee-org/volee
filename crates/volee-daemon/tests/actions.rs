@@ -34,6 +34,9 @@ use volee_proto::act::{
     SetAside, TidyWorktree, UiSettings, WorkGet, WorkView, WorktreeList, WorktreeRow,
     WorktreesList, WorktreesSetAside, WorktreesTidy,
 };
+use volee_proto::change::{
+    Approve, ApproveBack, ApproveBackParams, ApproveParams, Tree, TreeParams,
+};
 use volee_proto::methods::{Empty, Shutdown, ViewAgents, ViewParams};
 use volee_proto::paths::Paths;
 use volee_proto::records::{
@@ -3851,4 +3854,107 @@ async fn a_commit_the_base_had_on_origin_only_is_kept() {
         there,
         "removed: {said:?}. After fetch --prune, named by: {named:?}"
     );
+}
+
+/// ADR 0089 over the socket: the person approves the commit they read, the
+/// work leaves To review, and one more commit brings it back with the
+/// reason. An agent that asks is refused.
+#[tokio::test]
+async fn the_person_approves_a_commit_and_the_work_comes_back_when_the_branch_moves() {
+    let options = Options {
+        personal_rules: None,
+        alive: false,
+    };
+    let daemon = start(options).await;
+    let tip = finished_work(&daemon).await.tip.unwrap();
+    let short = &tip[..7];
+    let shown = |wanted: fn(&volee_proto::ui::UiAgent) -> bool| {
+        let socket = daemon.socket.clone();
+        async move {
+            for _ in 0..TRIES {
+                let all = snapshot(&socket).await.agents;
+                if let Some(agent) = all.into_iter().find(|a| a.session_id == ID && wanted(a)) {
+                    return agent;
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            panic!("the agent is never shown that way");
+        }
+    };
+    let waiting = shown(|a| a.to_review.is_some()).await;
+    let review = waiting.to_review.unwrap();
+    assert!(review.waits && review.why.is_none() && waiting.approved.is_none());
+
+    let approve = || ApproveParams {
+        session_id: ID.to_owned(),
+        tip: tip.clone(),
+    };
+    let asks = client(&daemon.socket).await;
+    {
+        // An AI is above whoever calls: it is not the person.
+        let _agent = common::run_by(pid());
+        let refused = asks.call::<Approve>(approve()).await.unwrap();
+        let why = refused.note.unwrap();
+        assert!(
+            !refused.ok && why.contains("only the person approves a work"),
+            "{why}"
+        );
+    }
+    let approved = asks.call::<Approve>(approve()).await.unwrap();
+    assert!(approved.ok, "{:?}", approved.note);
+    assert_eq!(
+        approved.approved.unwrap().says(),
+        format!("approved at {short}")
+    );
+
+    let at_rest = shown(|a| a.to_review.as_ref().is_some_and(|review| !review.waits)).await;
+    assert_eq!(
+        at_rest.to_review.unwrap().why,
+        Some(format!("approved at {short}"))
+    );
+    assert!(at_rest.approved.unwrap().holds());
+    let tree = || TreeParams {
+        session_id: ID.to_owned(),
+        ..TreeParams::default()
+    };
+    let read = asks.call::<Tree>(tree()).await.unwrap();
+    assert!(read.approved.unwrap().holds());
+
+    // The agent commits again: the work is back, and says why.
+    std::fs::write(
+        daemon.worktree.join("docs/guide.md"),
+        "# Guide\nline three\n",
+    )
+    .unwrap();
+    git(&daemon.worktree, &["commit", "--quiet", "-am", "Say more"]);
+    let back = shown(|a| {
+        a.approved
+            .as_ref()
+            .is_some_and(|approved| !approved.holds())
+    })
+    .await;
+    let review = back.to_review.unwrap();
+    assert!(review.waits);
+    assert_eq!(
+        review.why,
+        Some(format!(
+            "back in To review: 1 commit since you approved {short}"
+        ))
+    );
+    let late = asks.call::<Approve>(approve()).await.unwrap();
+    assert!(
+        !late.ok
+            && late
+                .note
+                .unwrap()
+                .contains("the branch moved since you read it")
+    );
+
+    // Taken back: nothing is approved any more.
+    let params = ApproveBackParams {
+        session_id: ID.to_owned(),
+    };
+    assert!(asks.call::<ApproveBack>(params).await.unwrap().ok);
+    let none = shown(|a| a.approved.is_none() && a.to_review.is_some()).await;
+    assert!(none.to_review.unwrap().waits);
 }

@@ -1,14 +1,17 @@
 //! `volee review <agent>`: the change of an agent's branch as a pull request
 //! shows it (ADR 0086), from a shell. The tree of its files in reading order,
 //! with its groups and its counts; with `--file`, the diff of one of them.
-//! It only reads: nothing is marked, sent or merged.
+//! It only reads: nothing is marked, sent or merged. With `--approve` it
+//! ends the reading with nothing to report, and `--approve-back` takes that
+//! back (ADR 0089): both are the person's, and the daemon refuses an agent.
 
 use std::fmt::Write as _;
 
 use anyhow::Result;
 use volee_proto::change::{
-    ChangeTree, File, FileChange, FileDiff, FileParams, Group, GroupCount, LineKind, LinkChange,
-    Parts, PartsParams, Status, TouchedParts, Tree, TreeParams, folders,
+    Approve, ApproveBack, ApproveBackParams, ApproveParams, Approving, ChangeTree, File,
+    FileChange, FileDiff, FileParams, Group, GroupCount, LineKind, LinkChange, Parts, PartsParams,
+    Status, TouchedParts, Tree, TreeParams, folders,
 };
 use volee_proto::methods::Empty;
 use volee_proto::ui::UiSubscribe;
@@ -22,6 +25,7 @@ const NAMED_WHEN_FOLDED: usize = 3;
 
 /// What `volee review` was asked.
 #[derive(Debug, clap::Args)]
+#[allow(clippy::struct_excessive_bools)] // The flags of a command.
 pub(crate) struct Asked {
     /// The agent: its name, or the start of its session id.
     pub(crate) agent: String,
@@ -39,6 +43,14 @@ pub(crate) struct Asked {
     /// between them, not the tree.
     #[arg(long, conflicts_with_all = ["file", "all"])]
     pub(crate) parts: bool,
+    /// End your reading with nothing to report: volee keeps that you
+    /// approved the commit the branch is at. Files you did not read are
+    /// said, and do not refuse it. Only the person.
+    #[arg(long, conflicts_with_all = ["file", "all", "parts", "since", "approve_back"])]
+    pub(crate) approve: bool,
+    /// Take your approval of this branch back. Only the person.
+    #[arg(long, conflicts_with_all = ["file", "all", "parts", "since"])]
+    pub(crate) approve_back: bool,
     /// Only what changed after this commit, given by its whole name.
     #[arg(long, value_name = "COMMIT")]
     pub(crate) since: Option<String>,
@@ -62,6 +74,31 @@ pub(crate) async fn run(asked: Asked) -> Result<()> {
             uncounted: false,
         })
         .await?;
+    if asked.approve || asked.approve_back {
+        let approving = if asked.approve {
+            // The tip just read: a branch that moves meanwhile is refused.
+            let params = ApproveParams {
+                session_id,
+                tip: tree.to.clone(),
+            };
+            client.call::<Approve>(params).await?
+        } else {
+            let params = ApproveBackParams { session_id };
+            client.call::<ApproveBack>(params).await?
+        };
+        if asked.json {
+            println!("{}", serde_json::to_string_pretty(&approving)?);
+        } else {
+            print!(
+                "{}",
+                approving_text(&approving, &asked.agent, asked.approve)
+            );
+        }
+        if !approving.ok {
+            anyhow::bail!("nothing changed");
+        }
+        return Ok(());
+    }
     if asked.parts {
         let parts = client
             .call::<TouchedParts>(PartsParams {
@@ -103,6 +140,30 @@ pub(crate) async fn run(asked: Asked) -> Result<()> {
         print!("{}", file_text(&diff, &asked.agent));
     }
     Ok(())
+}
+
+/// What came of an approval, or of taking one back.
+pub(crate) fn approving_text(approving: &Approving, who: &str, approve: bool) -> String {
+    let mut text = String::new();
+    let who = one_line(who);
+    match (&approving.approved, approving.ok, approve) {
+        (Some(approved), true, _) => {
+            let _ = writeln!(text, "{who}: {}", approved.says());
+        }
+        (None, true, _) => {
+            let _ = writeln!(text, "{who}: the approval is taken back");
+        }
+        (_, false, true) => {
+            let _ = writeln!(text, "{who}: not approved");
+        }
+        (_, false, false) => {
+            let _ = writeln!(text, "{who}: nothing was taken back");
+        }
+    }
+    if let Some(note) = &approving.note {
+        let _ = writeln!(text, "{}", printable(note));
+    }
+    text
 }
 
 /// `3 files`, `1 file`.
@@ -249,6 +310,14 @@ pub(crate) fn tree_text(tree: &ChangeTree, who: &str, all: bool) -> String {
         first.push(format!("{} not listed", tree.left_out));
     }
     let _ = writeln!(text, "{}", first.join("  "));
+    if let Some(approved) = &tree.approved {
+        let waits = if approved.holds() {
+            ""
+        } else {
+            ": it waits to be read again"
+        };
+        let _ = writeln!(text, "{}{waits}", approved.says());
+    }
     for note in &tree.notes {
         let _ = writeln!(text, "note: {}", one_line(note));
     }
@@ -457,6 +526,57 @@ mod tests {
             counts,
             ..ChangeTree::default()
         }
+    }
+
+    #[test]
+    fn what_is_approved_is_said_with_how_far_the_branch_went() {
+        use volee_proto::change::{Approval, Approved};
+        let approval = Approval {
+            commit: "4f1c2ab".repeat(6),
+            read: 3,
+            files: 5,
+            ..Approval::default()
+        };
+        let mut approved = Approved {
+            approval,
+            since: Some(0),
+        };
+        let mut read = tree(vec![file("src/a.rs", Group::Code, 1, 1)]);
+        read.approved = Some(approved.clone());
+        let text = tree_text(&read, "cart-totals", false);
+        assert!(text.contains("\napproved at 4f1c2ab\n"), "{text}");
+
+        approved.since = Some(1);
+        read.approved = Some(approved.clone());
+        let text = tree_text(&read, "cart-totals", false);
+        let moved = "\napproved at 4f1c2ab, 1 commit since: it waits to be read again\n";
+        assert!(text.contains(moved), "{text}");
+
+        approved.since = Some(0);
+        let done = Approving {
+            ok: true,
+            note: approved.unread(),
+            approved: Some(approved),
+        };
+        assert_eq!(
+            approving_text(&done, "cart-totals", true),
+            "cart-totals: approved at 4f1c2ab\n2 of 5 files were not read\n"
+        );
+        let refused = Approving {
+            ok: false,
+            approved: None,
+            note: Some("refused: only the person approves a work: it is their word on it".into()),
+        };
+        let text = approving_text(&refused, "cart-totals", true);
+        assert!(text.starts_with("cart-totals: not approved\nrefused: only the person"));
+        let back = Approving {
+            ok: true,
+            ..Approving::default()
+        };
+        assert_eq!(
+            approving_text(&back, "cart-totals", false),
+            "cart-totals: the approval is taken back\n"
+        );
     }
 
     #[test]

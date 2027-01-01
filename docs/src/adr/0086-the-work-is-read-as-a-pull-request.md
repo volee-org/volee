@@ -153,7 +153,8 @@ What others do well, read in their pages on 2026-12-29:
 
 Staging, commits and rebases (lazygit). Editing, going to a definition (the editor,
 diffview). A diff that follows the syntax (difftastic). Discussion between several
-people, suggestions applied in one click, approvals, the checks of the forge (the forge;
+people, suggestions applied in one click, the approvals of others (the person's own
+is kept since [0089](0089-a-review-is-ended-where-it-is-read.md)), the checks of the forge (the forge;
 tuicr posts remarks there). volee reads the work of an agent before a merge, and sends
 remarks back to that agent.
 
