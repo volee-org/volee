@@ -146,7 +146,7 @@ the files git ignores without a word: build output, and also local settings or a
 | Summary | The agent's closing words, and one line of the change |
 | Risk | The level and its reasons |
 | Proof | Whether this very result is what the project's check passed on: see below |
-| AI review | The findings of `/code-review`, an opinion |
+| AI review | The findings of a session that only reads, an opinion |
 | Left open | What the agent says it did not do, and what volee noticed: unfinished plan steps, a failed last test run, code changed with no test run, uncommitted changes |
 | Files | Each file, lines added and removed, and whether tests were touched |
 | Commits | The commits of the branch |

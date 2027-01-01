@@ -200,6 +200,9 @@ volee review <agent> --parts [--json]
 volee review <agent> --summary [--whole] [--json]
 volee review <agent> --approve [--json]
 volee review <agent> --approve-back [--json]
+volee review <agent> --explain [--with-review] [--again] [--json]
+volee review <agent> --price [--json]
+volee review <agent> --stop-explain [--json]
 ```
 
 `volee review` prints what the branch of an agent changes against its base, as a pull
@@ -247,6 +250,19 @@ commit since: it waits to be read again`, and the work is back in To review.
 `--approve-back` takes the approval away. Both are yours alone: typed by an agent, or from
 a place where volee cannot tell who asks, they are refused and nothing changes. Nothing is
 merged ([ADR 0089](../adr/0089-a-review-is-ended-where-it-is-read.md)).
+
+`--explain` prints the explanation of the change: what it does, why, where to look
+first, and one path through the code with each link `found` or not found in the code at
+that commit ("4 of 5 links found"), then the model that answered, what it cost (the
+seconds, the tokens, an equivalent in money that is never a bill) and the language asked
+and come back. It asks the review session for it when this commit has none, which uses
+your quota, and waits; the second time it asks nothing and says so. After one more
+commit it prints the older one, said to be "of" its commit, until you ask with `--again`.
+`--with-review` asks for the review in the same session. `--price` says what each of the
+three asks would cost and asks nothing. `--stop-explain` stops a writing. Asking and
+stopping are yours alone, as an approval is; anybody may read. The text is in the language
+of the AI you chose ([the AI review](configuration.md#the-explanation-of-a-change),
+[ADR 0092](../adr/0092-a-change-is-explained-where-it-is-read.md)).
 
 `--json` prints what the daemon answers: the tree, the diff, the parts or the approval, as
 the interface receives them (`change.tree`, `change.file`, `change.parts`,

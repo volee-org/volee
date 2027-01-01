@@ -311,3 +311,72 @@ and says where its JSON output is. The second prints one line per session found 
 with the same columns as the table above, to compare with the two `medium both` lines.
 `TRIAL_LANGUAGE=German` asks for another language in the modes that take one. One session
 costs one to ten cents.
+
+## Measured again through the code
+
+The figures above were taken before anything was built, with the review as it was then
+(Claude Code's `/code-review` in plan mode). What is built is another session (ADR 0092:
+one kind, which only reads, with no shell, whose request is volee's own), so everything
+was measured again on 2027-01-01, through the code itself: git read by volee, the
+request, a real session, and the reading of its answer. One session per cell, the small
+model (`claude-haiku-5-5` answered every one, alone), Claude Code 2.1.358, the same
+made-up repository, answers asked in French.
+
+| Change | Ask | Seconds | Tokens read | Tokens written | Equivalent, USD | Planted defects found | Flow |
+| --- | --- | ---: | ---: | ---: | ---: | --- | --- |
+| small, 2 KB, 1 planted | both in one pass | 19 | 53,000 | 3,800 | 0.005 | 1 of 1 | none |
+| | explanation alone | 21 | 38,000 | 4,600 | 0.004 | | none |
+| | review alone, quick | 9 | 22,000 | 1,700 | 0.002 | 1 of 1 | |
+| medium, 19 KB, 2 planted | both in one pass | 35 | 73,000 | 7,900 | 0.009 | 2 of 2 | 5 of 5 links found |
+| | explanation alone | 29 | 69,000 | 6,700 | 0.008 | | 5 of 5 |
+| | review alone, quick | 21 | 42,000 | 4,400 | 0.006 | 2 of 2 | |
+| large, 125 KB, 5 planted | both in one pass | 33 | 138,000 | 7,000 | 0.017 | 4 of 5 | none given |
+| | explanation alone | 40 | 279,000 | 8,800 | 0.020 | | 6 of 6, of 6 parts, 4 other paths named |
+| | review alone, quick | 24 | 140,000 | 5,200 | 0.017 | 4 of 5 | |
+| | review alone, thorough | 46 | 148,000 | 10,000 | 0.021 | 5 of 5 (12 findings) | |
+
+What they say:
+
+- Every answer parsed. Every place to look at was in the code at that commit: none was
+  dropped. Every link of every flow was found on its line.
+- One pass costs about what the larger of the two asks costs alone, not their sum.
+- The quick review and the one pass missed one planted defect of five on the large
+  change (a sum of cents that is not rounded); the thorough review found the five. Before
+  the change of session, the thorough reading was also measured on a second made-up
+  change with five other defects: five of five.
+- Asked twice for one commit, the second asks nothing and says "this commit has its
+  explanation already".
+- The language: one explanation asked in German came back in French, because the
+  account's own instructions ask for French, and the data said so ("asked in Deutsch,
+  came back in French"). The sentence of the request had been softened that day; written
+  again as an order that names the language, three sessions of three came back in German
+  (the explanation of the small and of the medium change, the review of the medium one).
+- Thirteen sessions for this table and the language, and two for the probe below: about
+  0.13 USD as an equivalent.
+
+These are the figures volee says before asking, in three sizes (under 5 KB, under 40 KB,
+larger), until the machine has its own: the table `TRIAL` of
+`crates/volee-daemon/src/explain/mod.rs`. No figure of a picture is used.
+
+To play one cell again:
+
+```sh
+docs/plans/review-reading-trial/measure.sh medium both French
+```
+
+It appends `bench.rs` to the tests of the daemon, runs one real session, takes the bench
+out again and prints where the JSON of the result is. It is not a test of volee and never
+runs in CI.
+
+Two things the session relies on are measured and not promised by an option of Claude
+Code: a file outside its folder is refused, and the folder's own `CLAUDE.md` is not
+loaded under `--setting-sources user`. `docs/plans/review-reading-trial/probe.sh` asks
+both of two sessions (one as the review runs, one as a control) in a made-up folder:
+play it again for each version of Claude Code.
+
+What was not tried for real: the command `volee review <agent> --explain` against a real
+agent, from the socket to the screen, and "one more commit, it says of <commit>". Both
+need an agent in a folder Claude Code trusts, which is the work of a journey. The refusal
+was tried: an agent that asks is answered "only the person asks for an explanation: it
+spends their quota", and a branch with a very large diff is answered "too large", with
+nothing asked.
