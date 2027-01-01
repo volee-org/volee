@@ -10,7 +10,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr;
-use volee_proto::change::{Piece, RemarkState, Told, Voice, WorkSummary, Writer, from};
+use volee_proto::change::{Piece, RemarkState, Told, Voice, Whose, WorkSummary, Writer, from};
 use volee_proto::said::Said;
 
 use super::Window;
@@ -46,22 +46,19 @@ fn size(columns: usize) -> u16 {
     u16::try_from(columns).unwrap_or(u16::MAX)
 }
 
-/// Who wrote a text and when, and whose words they are.
+/// Whose request a text is and when: the one rule of `Told::whose`, in the
+/// words To review says it with.
 fn whose(told: &Told, now: i64) -> String {
-    let when = told
+    let ago = told
         .at
-        .map(|at| format!(", {} ago", age(now.saturating_sub(at))));
-    let when = when.unwrap_or_default();
-    match &told.by {
-        Writer::Person => format!("you{when} · your words"),
-        Writer::Agent { name } => {
-            let said_again = told.line.as_ref().filter(|_| !told.own_words());
-            match said_again {
-                Some(line) => format!("{name}{when} · its words, summed up in {}", line.language),
-                None => format!("{name}{when} · its words"),
-            }
-        }
-        Writer::Unknown => "volee cannot tell who wrote it".to_owned(),
+        .map(|at| format!("{} ago", age(now.saturating_sub(at))));
+    let whose = told.whose();
+    let says = whose.says(ago.as_deref());
+    // An agent's words may be said again in the person's language.
+    let said_again = told.line.as_ref().filter(|_| !told.own_words());
+    match (whose, said_again) {
+        (Whose::Agent(_), Some(line)) => format!("{says}, summed up in {}", line.language),
+        _ => says,
     }
 }
 
@@ -502,10 +499,15 @@ pub(super) fn draw_request(app: &App, window: &mut Window, buffer: &mut Buffer, 
     lines.extend(work_lines(window, inner));
     let most = area.height.saturating_sub(6);
     let rows = size(lines.len()).min(most);
-    let title = match &asked.by {
-        Writer::Person => format!("What you asked {}", window.name),
-        Writer::Agent { name } => format!("What {name} asked {}", window.name),
-        Writer::Unknown => format!("What {} was asked", window.name),
+    // "you asked" only for what is proven the person's: a launch is not.
+    let title = match asked.whose() {
+        Whose::YourWords | Whose::AskedByYou => format!("What you asked {}", window.name),
+        Whose::Agent(name) | Whose::Launched { wrote: Some(name) } => {
+            format!("What {name} asked {}", window.name)
+        }
+        Whose::Launched { wrote: None } | Whose::Unknown => {
+            format!("What {} was asked", window.name)
+        }
     };
     let room = small_window(buffer, area, width, rows + 2, &title);
     let shown = usize::from(room.height.saturating_sub(2));

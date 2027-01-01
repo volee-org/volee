@@ -1613,6 +1613,57 @@ fn the_top_says_what_the_work_is_and_whose_word_each_line_is() {
     assert!(text.contains("v the work"), "{text}");
 }
 
+/// To review and this window say whose request a work answers in the same
+/// words, for every case of the one rule (`Told::whose`): the two screens
+/// are read, and a difference fails.
+#[test]
+fn to_review_and_the_window_say_whose_request_it_is_in_the_same_words() {
+    use volee_proto::change::{Writer, from};
+    let lead = || Writer::Agent {
+        name: "shop-lead".to_owned(),
+    };
+    let person = || Some(Writer::Person);
+    let cases = [
+        (from::FIRST_PROMPT, Writer::Person, None, true),
+        (from::ACTION, Writer::Person, None, false),
+        (from::LAUNCH_TASK, Writer::Person, person(), false),
+        (from::LAUNCH_TASK, Writer::Unknown, person(), false),
+        (from::LAUNCH_TASK, lead(), person(), false),
+        (from::LAUNCH_TASK, lead(), Some(lead()), false),
+        (from::ACTION, lead(), None, false),
+        (from::FIRST_PROMPT, Writer::Unknown, None, false),
+    ];
+    for (from, by, launched, theirs) in cases {
+        let there =
+            crate::messages::finished_tests::asked_in_to_review(from, by.clone(), launched.clone());
+        let mut app = on_the_gateway(LARGE);
+        let mut summary = sample::summary(DONE, app.now);
+        let asked = summary.asked.as_mut().unwrap();
+        from.clone_into(&mut asked.from);
+        asked.by = by;
+        asked.launched = launched;
+        asked.line = None;
+        // The same age as the request of To review: two hours.
+        asked.at = Some(app.now - 2 * 3_600_000);
+        app.review.summary_asked = true;
+        app.reply(Reply::Summary(DONE.to_owned(), Ok(Box::new(summary))));
+        let here = screen(&mut app, LARGE.0, LARGE.1);
+        assert!(here.contains(&there), "{there}: {here}");
+        // "your words" only for what was typed in the session, on both.
+        assert_eq!(there.contains("your words"), theirs, "{there}");
+        assert_eq!(here.contains("your words"), theirs, "{there}: {here}");
+        // And the whole request, on `v`, says it again the same way.
+        keys(&mut app, "v");
+        let whole = screen(&mut app, LARGE.0, LARGE.1);
+        assert!(whole.contains(&there), "{there}: {whole}");
+        let yours = whole.contains("What you asked");
+        assert_eq!(
+            yours,
+            there.starts_with("you,") || there.starts_with("asked by you")
+        );
+    }
+}
+
 #[test]
 fn a_request_nobody_is_known_to_have_written_is_never_the_persons() {
     use volee_proto::change::{Restated, Writer};

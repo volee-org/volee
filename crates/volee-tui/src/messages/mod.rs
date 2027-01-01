@@ -715,7 +715,7 @@ pub(crate) fn fitted(mut keys: Vec<(u8, String)>, width: u16) -> String {
 }
 
 #[cfg(test)]
-mod finished_tests;
+pub(crate) mod finished_tests;
 #[cfg(test)]
 mod gone_tests;
 #[cfg(test)]

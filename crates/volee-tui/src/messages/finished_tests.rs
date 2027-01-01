@@ -22,6 +22,30 @@ fn on(snapshot: Snapshot) -> App {
     app
 }
 
+/// The line of ASKED that To review draws for a request said `from`, written
+/// `by` and launched by `launched`, two hours ago: what the review window
+/// must say in the same words.
+pub(crate) fn asked_in_to_review(
+    from: &str,
+    by: volee_proto::change::Writer,
+    launched: Option<volee_proto::change::Writer>,
+) -> String {
+    let mut app = on(night());
+    let mut told = parts(DONE);
+    let asked = told.asked.as_mut().unwrap();
+    from.clone_into(&mut asked.from);
+    asked.by = by;
+    asked.launched = launched;
+    app.reply(crate::act::Reply::Summary(
+        DONE.to_owned(),
+        Ok(Box::new(told)),
+    ));
+    let shown = screen(&mut app, (200, 60));
+    let line = shown.lines().find_map(|line| line.split_once("ASKED     "));
+    let (_, said) = line.expect("To review says who asked");
+    said.trim_end_matches(['║', '┃', '│', ' ']).to_owned()
+}
+
 /// What the daemon would say the work under the cursor is: the person's own
 /// words in their language, the word of the agent, and volee's facts.
 pub(super) fn parts(session: &str) -> volee_proto::change::WorkSummary {
