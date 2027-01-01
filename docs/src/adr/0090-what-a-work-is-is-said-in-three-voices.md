@@ -52,7 +52,10 @@ whose voice it is and where volee read it.** `change.summary`, and from a shell
    and nothing on a launch that had a row already, in any state. That fact travels apart
    from the writer (`Told.launched`): a screen says "launched by you", with the time, and
    never "your words" for it, because the person may launch a text an agent wrote (a
-   command an agent proposed, a brief they pasted). Who wrote the task of a launch is
+   command an agent proposed, a brief they pasted). The same holds for an action the
+   person asked in volee: a screen says "asked by you", and keeps "your words" for a
+   request proven typed in the session. One function says which it is for every screen
+   (`Told::whose`). Who wrote the task of a launch is
    then: the agent whose words the daemon keeps itself and the task holds (an action an
    agent asked or proposed, what one said came of an action; 24 characters at least,
    spaces not counted): "<agent> wrote it, you launched it"; else the agent that launched

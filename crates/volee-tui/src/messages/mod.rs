@@ -401,7 +401,7 @@ impl App {
                     "ctrl-d ctrl-u scroll" => "ctrl-d/u",
                     _ => continue,
                 };
-                *words = short.to_owned();
+                short.clone_into(words);
             }
         }
         // To review has one part: `tab` does nothing there.

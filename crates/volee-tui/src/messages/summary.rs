@@ -5,7 +5,7 @@
 //! The daemon writes the parts (`change.summary`); they are read for the work
 //! under the cursor, and again when that work changes.
 
-use volee_proto::change::{Told, WorkSummary, Writer};
+use volee_proto::change::{Told, WorkSummary};
 use volee_proto::ui::Place;
 
 use super::items::{Item, Kind};
@@ -109,16 +109,10 @@ fn body(out: &mut Vec<Line>, words: &str, width: usize, style: ratatui::style::S
     }
 }
 
-/// Who wrote a text, and when.
+/// Whose request it is, and when: the one rule of `Told::whose`.
 fn by(app: &App, told: &Told) -> String {
-    let when = (told.at)
-        .map(|at| format!(", {} ago", age(app.now - at)))
-        .unwrap_or_default();
-    match &told.by {
-        Writer::Person => format!("you{when} · your words, as you wrote them"),
-        Writer::Agent { name } => format!("{}{when} · its words", honest(name)),
-        Writer::Unknown => "volee cannot tell who wrote it".to_owned(),
-    }
+    let ago = told.at.map(|at| format!("{} ago", age(app.now - at)));
+    honest(&told.whose().says(ago.as_deref()))
 }
 
 /// ASKED: one sentence, and how to read all of it.

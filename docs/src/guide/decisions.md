@@ -114,9 +114,11 @@ only said what came of an action says that instead.
 Beside the list, the work under the cursor is in three parts, and each says whose word it is:
 
 - **Asked**: the first sentence of the request, in the words and the language it was written
-  in. `you · your words, as you wrote them` when volee can prove that you wrote it, the name
-  of the agent that wrote it otherwise, and `volee cannot tell who wrote it` when nothing
-  proves either. `v` shows the whole request, and `y` copies it there.
+  in. `you · your words` only for what volee can prove you typed in the session, `asked by
+  you` for an action you asked in volee, `launched by you` for a task you launched an agent
+  with (and `<agent> wrote it, you launched it` when an agent wrote it), the name of the
+  agent that wrote it otherwise, and `volee cannot tell who wrote it` when nothing proves
+  any of these. Both windows say it in the same words. `v` shows the whole request, and `y` copies it there.
 - **Done**: what the agent said in its last report. It is its word, not a proof, and the
   line says so.
 - **To know**: what volee checked itself. Whether the check ran on this very result, the

@@ -106,10 +106,7 @@ fn the_heading_says_that_nobody_waits_and_each_line_why_it_is_there() {
             for part in ["ASKED", "DONE", "TO KNOW", "its word, not a"] {
                 assert!(shown.contains(part), "{size:?} {part}: {shown}");
             }
-            assert!(
-                shown.contains("you, 2 h ago · your words, as you wrote them"),
-                "{size:?}: {shown}"
-            );
+            assert!(shown.contains("asked by you, 2 h ago"), "{size:?}: {shown}");
             assert!(
                 shown.contains("\u{201c}Retirer de l'arbre un lead arrêté"),
                 "{size:?}: {shown}"
@@ -640,7 +637,7 @@ fn the_line_of_a_work_says_its_size_and_the_proof_of_its_check() {
         if size.0 >= 200 {
             // The files left first: the proof keeps its agreed words.
             assert!(
-                done.contains("absent-birds · +32 −5 · tested on this result"),
+                done.contains("absent-birds · +32 −5 · ✓ tested on this result"),
                 "{done}"
             );
             assert!(other.contains("changed since the test"), "{other}");
@@ -738,5 +735,78 @@ fn the_three_parts_at_the_sizes_of_the_pictures() {
         key(&mut app, KeyCode::Char('v'));
         let whole = screen(&mut app, (width, height));
         insta::assert_snapshot!(format!("whole_request_{width}x{height}"), whole);
+    }
+}
+
+/// ASKED follows the one rule of `Told::whose`, case by case: the person's
+/// words only for what they typed in the session, and a launch or an action
+/// never reads as their words.
+#[test]
+fn asked_says_whose_request_it_is_from_what_is_proven() {
+    use volee_proto::change::{Writer, from};
+    let lead = || Writer::Agent {
+        name: "birds-nests".to_owned(),
+    };
+    let person = || Some(Writer::Person);
+    let cases = [
+        (
+            from::FIRST_PROMPT,
+            Writer::Person,
+            None,
+            "you, 2 h ago · your words",
+        ),
+        (from::ACTION, Writer::Person, None, "asked by you, 2 h ago"),
+        (
+            from::LAUNCH_TASK,
+            Writer::Unknown,
+            person(),
+            "launched by you, 2 h ago · volee cannot tell who wrote it",
+        ),
+        (
+            from::LAUNCH_TASK,
+            lead(),
+            person(),
+            "birds-nests wrote it, you launched it, 2 h ago",
+        ),
+        (
+            from::LAUNCH_TASK,
+            lead(),
+            Some(lead()),
+            "birds-nests, 2 h ago · its words",
+        ),
+        (
+            from::ACTION,
+            lead(),
+            None,
+            "birds-nests, 2 h ago · its words",
+        ),
+        (
+            from::FIRST_PROMPT,
+            Writer::Unknown,
+            None,
+            "volee cannot tell who wrote it",
+        ),
+    ];
+    for (from, by, launched, says) in cases {
+        let mut app = on(night());
+        let mut told = parts(DONE);
+        let asked = told.asked.as_mut().unwrap();
+        from.clone_into(&mut asked.from);
+        asked.by = by;
+        asked.launched = launched;
+        // The screen says what the rule says, word for word.
+        let ago = format!("{} ago", crate::draw::age(app.now - asked.at.unwrap()));
+        assert_eq!(asked.whose().says(Some(&ago)), says);
+        app.reply(crate::act::Reply::Summary(
+            DONE.to_owned(),
+            Ok(Box::new(told)),
+        ));
+        let shown = screen(&mut app, (200, 60));
+        assert!(
+            shown.contains(&format!("ASKED     {says}")),
+            "{says}: {shown}"
+        );
+        let theirs = says.contains("your words");
+        assert_eq!(shown.contains("your words"), theirs, "{says}: {shown}");
     }
 }

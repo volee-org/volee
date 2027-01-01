@@ -471,6 +471,23 @@ impl Told {
         self.by == Writer::Person
     }
 
+    /// Whose request it is, from what is proven and nothing more: the one
+    /// rule every screen follows for "ASKED" (ADR 0090, point 4).
+    #[must_use]
+    pub fn whose(&self) -> Whose<'_> {
+        let launched = self.launched == Some(Writer::Person);
+        match &self.by {
+            // Typed in the session: the only text that is the person's words.
+            Writer::Person if self.from == from::FIRST_PROMPT => Whose::YourWords,
+            // Asked in volee: the person ran it, and may not have written it.
+            Writer::Person => Whose::AskedByYou,
+            Writer::Agent { name } if launched => Whose::Launched { wrote: Some(name) },
+            Writer::Agent { name } => Whose::Agent(name),
+            Writer::Unknown if launched => Whose::Launched { wrote: None },
+            Writer::Unknown => Whose::Unknown,
+        }
+    }
+
     /// What a screen shows on one line: the line in the person's language
     /// when there is one and the text is not the person's own, else the
     /// first sentence as written.
@@ -479,6 +496,46 @@ impl Told {
         match &self.line {
             Some(line) if !self.own_words() => &line.text,
             _ => &self.sentence,
+        }
+    }
+}
+
+/// Whose request a text is, as far as a fact says ([`Told::whose`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Whose<'a> {
+    /// The person typed it in the session: their words.
+    YourWords,
+    /// The person asked it in volee. Who wrote the words is not proven.
+    AskedByYou,
+    /// The person launched the agent with it; `wrote` is the agent that
+    /// wrote it, when one is known.
+    Launched {
+        /// The agent that wrote the text.
+        wrote: Option<&'a str>,
+    },
+    /// An agent wrote it and gave it.
+    Agent(&'a str),
+    /// Nobody can tell.
+    Unknown,
+}
+
+impl Whose<'_> {
+    /// The words every screen says it with. `ago` is the age of the text
+    /// as the screen writes one ("2 h ago"), when it is known.
+    #[must_use]
+    pub fn says(&self, ago: Option<&str>) -> String {
+        let when = ago.map(|ago| format!(", {ago}")).unwrap_or_default();
+        match self {
+            Self::YourWords => format!("you{when} \u{b7} your words"),
+            Self::AskedByYou => format!("asked by you{when}"),
+            Self::Launched { wrote: Some(name) } => {
+                format!("{name} wrote it, you launched it{when}")
+            }
+            Self::Launched { wrote: None } => {
+                format!("launched by you{when} \u{b7} volee cannot tell who wrote it")
+            }
+            Self::Agent(name) => format!("{name}{when} \u{b7} its words"),
+            Self::Unknown => "volee cannot tell who wrote it".to_owned(),
         }
     }
 }
@@ -592,6 +649,75 @@ impl Method for Summary {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// One rule for whose request a text is: the person's words only for
+    /// what they typed in the session, "asked by you" for what they asked
+    /// in volee, and a launch never makes a text theirs.
+    #[test]
+    fn whose_a_request_is_follows_what_is_proven() {
+        let told = |from: &str, by: Writer, launched: Option<Writer>| Told {
+            from: from.to_owned(),
+            by,
+            launched,
+            ..Told::default()
+        };
+        let lead = || Writer::Agent {
+            name: "lead".to_owned(),
+        };
+        let person = || Some(Writer::Person);
+        let cases = [
+            (
+                told(from::FIRST_PROMPT, Writer::Person, None),
+                Whose::YourWords,
+                "you, 2 h ago \u{b7} your words",
+            ),
+            (
+                told(from::ACTION, Writer::Person, None),
+                Whose::AskedByYou,
+                "asked by you, 2 h ago",
+            ),
+            (
+                told(from::OBJECTIVE, Writer::Person, person()),
+                Whose::AskedByYou,
+                "asked by you, 2 h ago",
+            ),
+            (
+                told(from::LAUNCH_TASK, Writer::Unknown, person()),
+                Whose::Launched { wrote: None },
+                "launched by you, 2 h ago \u{b7} volee cannot tell who wrote it",
+            ),
+            (
+                told(from::LAUNCH_TASK, lead(), person()),
+                Whose::Launched {
+                    wrote: Some("lead"),
+                },
+                "lead wrote it, you launched it, 2 h ago",
+            ),
+            (
+                told(from::LAUNCH_TASK, lead(), Some(lead())),
+                Whose::Agent("lead"),
+                "lead, 2 h ago \u{b7} its words",
+            ),
+            (
+                told(from::ACTION, lead(), None),
+                Whose::Agent("lead"),
+                "lead, 2 h ago \u{b7} its words",
+            ),
+            (
+                told(from::FIRST_PROMPT, Writer::Unknown, None),
+                Whose::Unknown,
+                "volee cannot tell who wrote it",
+            ),
+        ];
+        for (told, whose, says) in cases {
+            assert_eq!(told.whose(), whose, "{told:?}");
+            assert_eq!(whose.says(Some("2 h ago")), says);
+            // Only what was typed in the session reads as the person's words.
+            let theirs = says.contains("your words");
+            assert_eq!(theirs, whose == Whose::YourWords, "{says}");
+        }
+        assert_eq!(Whose::AskedByYou.says(None), "asked by you");
+    }
 
     #[test]
     fn parameters_from_an_older_client_are_read() {

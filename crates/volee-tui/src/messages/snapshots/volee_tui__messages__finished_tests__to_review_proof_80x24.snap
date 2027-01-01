@@ -9,10 +9,10 @@ expression: shown
 ║   ✓ absent-birds   ✓                                                 ↓ next  ║
 ║                                                                              ║
 ║  absent-birds   ✓ has finished · 6 h                                         ║
-║  +32 −5 · 2 files · 1 commit · tested on this result                         ║
+║  +32 −5 · 2 files · 1 commit · ✓ tested on this result                       ║
 ║  A stopped lead leaves the tree at last                                      ║
 ║                                                                              ║
-║  ASKED     you, 2 h ago · your words, as you wrote them                      ║
+║  ASKED     asked by you, 2 h ago                                             ║
 ║    “Retirer de l'arbre un lead arrêté, sans perdre ses missions.”            ║
 ║    the first sentence of 3 lines · v the whole request, as it was written    ║
 ║                                                                              ║
@@ -21,8 +21,8 @@ expression: shown
 ║    Le lead arrêté quitte l'arbre, ses missions restent.                      ║
 ║    the start of what it said · o its conversation                            ║
 ║                                                                              ║
-║  ↓ 5 more lines   ctrl-d ctrl-u                                              ║
-║  One place to read: ↵ opens the review window, as d does. The review is      ║
-║  ended there, with d.                                                        ║
-╚═ ↵ read the change   m merge   f ask for a fix   z later   x seen   i write ═╝
+║  TO KNOW   what volee checked itself                                         ║
+║    check         ✓ tested on this result   cargo test, 12 min ago            ║
+║  ↓ 3 more lines   ctrl-d ctrl-u                                              ║
+╚═ ↵ read   m merge   f fix   z later   x seen   i write   o talk   v request ═╝
  TO REVIEW   M Messages 3  J Journal  W Worktrees  │ ? keys
