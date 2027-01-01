@@ -567,3 +567,92 @@ pub(crate) fn answer(kept: &mut Vec<Remark>, asked: &Asked) -> Answer {
         }
     }
 }
+
+/// The request of the invented work, as its person wrote it.
+const REQUEST: &str = "Let a customer be refunded from the order page, with the reason kept.
+
+- a button on the order page, only for an order that was paid
+- POST /orders/:id/refunds, with an amount and a reason
+- never more than what was captured, and not after 30 days (make it a setting)
+- go through the payment gateway we have, do not write a new client
+- keep every refund in the database: who, when, how much, why
+- remove the old refund script once the new path works
+
+Tests first. Do not touch the checkout. Gift cards can wait:
+say so in your report if you leave them out.
+
+Ask me before any change to the orders table itself.
+When done, tell me what I should read first.";
+
+/// What the agent of the invented work said when it ended.
+const REPORT: &str = "Endpoint, policy and gateway written, migration 0042 added, the old \
+refund path removed. Left open: gift cards.
+
+Read the tests first, then packages/payments/src/gateway.ts: the refund goes \
+through the client we have. The orders table is not changed.";
+
+/// What that invented work is: asked by the person two hours before `now`,
+/// done in the words of its agent, and what volee would have checked.
+pub(crate) fn summary(session: &str, now: i64) -> volee_proto::change::WorkSummary {
+    use volee_proto::change::{Facts, Piece, Told, Voice, WorkSummary, Writer, from};
+    let tree = tree();
+    let first = |text: &str| text.lines().next().unwrap_or_default().to_owned();
+    let fact = |text: String, from: &str| Piece {
+        text,
+        voice: Voice::Volee,
+        from: from.to_owned(),
+    };
+    let proof = volee_proto::act::ProofView {
+        key: "tested".to_owned(),
+        says: "tested on this result: bun test, 212 passed, at 4f1c2ab".to_owned(),
+    };
+    let counts = tree.counts;
+    let size = format!(
+        "{} files \u{b7} +{} \u{2212}{} \u{b7} 5 commits",
+        counts.files, counts.added, counts.removed
+    );
+    WorkSummary {
+        session_id: session.to_owned(),
+        tip: Some(tree.to.clone()),
+        subject: None,
+        asked: Some(Told {
+            sentence: first(REQUEST),
+            whole: REQUEST.to_owned(),
+            cut: false,
+            voice: Voice::Request,
+            from: from::FIRST_PROMPT.to_owned(),
+            by: Writer::Person,
+            at: Some(now - 2 * 3_600_000),
+            line: None,
+        }),
+        done: vec![Told {
+            sentence: first(REPORT),
+            whole: REPORT.to_owned(),
+            cut: false,
+            voice: Voice::Agent,
+            from: from::RESULT.to_owned(),
+            by: Writer::Unknown,
+            at: Some(now - 9 * 60_000),
+            line: None,
+        }],
+        know: vec![
+            fact(proof.says.clone(), from::CHECK),
+            fact(size, from::GIT),
+            fact("3 parts touched".to_owned(), from::MANIFESTS),
+            fact(
+                "start with packages/api/tests/orders/order_page.test.ts (tests)".to_owned(),
+                from::ORDER,
+            ),
+        ],
+        facts: Facts {
+            proof: Some(proof),
+            commits: 5,
+            counts,
+            to_read: counts.files.saturating_sub(counts.folded),
+            parts: Some(3),
+            start: Some("packages/api/tests/orders/order_page.test.ts".to_owned()),
+            ..Facts::default()
+        },
+        notes: Vec::new(),
+    }
+}

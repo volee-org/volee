@@ -4,8 +4,8 @@ expression: text
 ---
  VOLEE   ◉ 1 waits for you  api-orders                                               ✓ 1 to review
 ╔═ Review ══ docs-api ═════════════════════════════════════════════════════════════════ esc close ═╗
+║ waiting for the daemon to say what this work is…                                                 ║
 ║ waiting for the daemon to read the change of docs-api…                                    t tree ║
-║                                                                                                  ║
 ║                                                                                                  ║
 ║                                                                                                  ║
 ║                                                                                                  ║

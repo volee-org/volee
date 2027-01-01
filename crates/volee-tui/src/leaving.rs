@@ -553,6 +553,7 @@ impl App {
             | Call::Output(_)
             | Call::ChangeTree(_)
             | Call::ChangeFile(_)
+            | Call::Summary(_)
             | Call::Tails(_)
             | Call::Message(_)
             | Call::Film(_)

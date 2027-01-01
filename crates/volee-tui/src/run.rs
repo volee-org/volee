@@ -1368,6 +1368,17 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
                 let _ = sender.send(Message::Reply(Box::new(reply)));
                 return;
             }
+            Call::Summary(session) => {
+                let params = volee_proto::change::SummaryParams {
+                    session_id: session.clone(),
+                };
+                let read = blocking::call::<volee_proto::change::Summary>(&socket, params, slow)
+                    .map(Box::new)
+                    .map_err(|error| error.to_string());
+                let reply = Reply::Summary(session, read);
+                let _ = sender.send(Message::Reply(Box::new(reply)));
+                return;
+            }
             Call::ChangeFile(params) => {
                 let read =
                     blocking::call::<volee_proto::change::File>(&socket, (*params).clone(), slow)

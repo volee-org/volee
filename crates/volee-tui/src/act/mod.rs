@@ -101,6 +101,8 @@ pub enum Call {
     ChangeTree(volee_proto::change::TreeParams),
     /// The diff of one file of that change.
     ChangeFile(Box<volee_proto::change::FileParams>),
+    /// What the work of this session is: asked, done, to know (`change.summary`).
+    Summary(String),
     /// Mark a file of a change read, or take that mark away (`change.mark`).
     ChangeMark(Box<volee_proto::change::MarkParams>),
     /// The remarks of the person on a change: read them, write a draft, or
@@ -219,6 +221,11 @@ pub enum Reply {
     Output(String, String, Result<volee_proto::output::Output, String>),
     /// The tree of the change of this session, or why it is not read.
     ChangeTree(String, Result<Box<volee_proto::change::ChangeTree>, String>),
+    /// What the work of this session is, or why it is not read.
+    Summary(
+        String,
+        Result<Box<volee_proto::change::WorkSummary>, String>,
+    ),
     /// The diff of the file that was asked, or why it is not read.
     ChangeFile(
         Box<volee_proto::change::FileParams>,
@@ -1995,6 +2002,7 @@ impl App {
             Reply::Output(session, id, read) => self.output_read(&session, &id, read),
             Reply::ChangeTree(session, read) => return self.change_tree_read(&session, read),
             Reply::ChangeFile(asked, read) => return self.change_file_read(&asked, read),
+            Reply::Summary(session, read) => return self.change_summary_read(&session, read),
             Reply::ChangeMark(asked, marked) => return self.change_marked(&asked, marked),
             Reply::Remarks(asked, answer) => return self.remarks_answered(&asked, *answer),
             Reply::Message(id, read) => self.message_read(&id, read),

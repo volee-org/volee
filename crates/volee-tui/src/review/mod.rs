@@ -14,6 +14,7 @@ mod diff;
 mod draw;
 mod remarks;
 pub(crate) mod sample;
+mod summary;
 mod syntax;
 #[cfg(test)]
 mod tests;
@@ -142,6 +143,11 @@ pub(crate) struct Window {
     work: Option<Box<WorkView>>,
     /// They were asked of the daemon.
     work_asked: bool,
+    /// What the work is, in three parts: asked, done, to know.
+    summary: summary::Known,
+    summary_asked: bool,
+    /// The whole request is open over the window.
+    request: Option<summary::Request>,
     /// Every file by its path, not the reading order.
     plain: bool,
     folds: tree::Folds,
@@ -660,7 +666,11 @@ impl App {
             (!read).then(|| (file.path.clone(), 0))
         });
         let Some((path, offset)) = wanted else {
-            // The remarks once the first file is there, then the work.
+            // What the work is once the first file is there, then the remarks
+            // and the work.
+            if !std::mem::replace(&mut window.summary_asked, true) {
+                return Some(Effect::Call(Call::Summary(window.session.clone())));
+            }
             if !std::mem::replace(&mut window.remarks_asked, true) {
                 let params = volee_proto::change::RemarksParams {
                     session_id: window.session.clone(),
@@ -717,6 +727,9 @@ impl App {
         if window.send.is_some() {
             return window.send_key(key);
         }
+        if window.request.is_some() {
+            return window.request_key(key);
+        }
         let tree = window.on_the_tree(width);
         let page = isize::try_from(usize::from(window.view.text.height).max(2) - 1).unwrap_or(1);
         match key.code {
@@ -765,6 +778,7 @@ impl App {
                 }
             }
             KeyCode::Char('D') => return self.their_diff(),
+            KeyCode::Char('v') => window.open_request(),
             KeyCode::Char('c') => window.remark(tree, false),
             KeyCode::Char('C') => window.remark(tree, true),
             // It asks first, always: nothing leaves on this key.
@@ -898,6 +912,23 @@ impl App {
             }
             Err(why) => window.why = Some(why),
         }
+        self.next_review()
+    }
+
+    /// The daemon said what the work of `session` is, or why it cannot.
+    pub(crate) fn change_summary_read(
+        &mut self,
+        session: &str,
+        read: Result<Box<volee_proto::change::WorkSummary>, String>,
+    ) -> Option<Effect> {
+        let window = &mut *self.review;
+        if session != window.session || !window.summary_asked {
+            return None;
+        }
+        window.summary = match read {
+            Ok(summary) => summary::Known::Read(summary),
+            Err(why) => summary::Known::Failed(why),
+        };
         self.next_review()
     }
 

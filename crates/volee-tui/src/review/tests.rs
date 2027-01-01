@@ -62,6 +62,10 @@ fn serve(app: &mut App, mut effect: Option<Effect>) -> Option<Effect> {
                 let answer = KEPT.with_borrow_mut(|kept| sample::answer(kept, &asked));
                 app.reply(Reply::Remarks(asked, Box::new(answer)))
             }
+            Call::Summary(session) => {
+                let summary = Box::new(sample::summary(&session, app.now));
+                app.reply(Reply::Summary(session, Ok(summary)))
+            }
             // The closing words of the agent: the fixture has none.
             Call::Work(_) => None,
             other => panic!("the window asked {other:?}"),
@@ -1527,4 +1531,171 @@ fn the_words_that_changed_stand_out_over_the_colours() {
     // The keyword before it keeps its colour.
     let keyword = text[..text.find("pub amount").unwrap()].chars().count();
     assert_eq!(&marks[keyword..keyword + 3], ['k'; 3], "{kinds}");
+}
+
+#[test]
+fn the_top_says_what_the_work_is_and_whose_word_each_line_is() {
+    let mut large = on_the_gateway(LARGE);
+    let text = screen(&mut large, LARGE.0, LARGE.1);
+    // The request is the person's, quoted; the report is the word of the agent;
+    // what volee checked is said to be so.
+    assert!(
+        text.contains("ASKED    \u{201c}Let a customer be refunded"),
+        "{text}"
+    );
+    assert!(text.contains("you, 2 h ago · your words"), "{text}");
+    assert!(
+        text.contains("DONE     docs-api says: Endpoint, policy and gateway"),
+        "{text}"
+    );
+    assert!(
+        text.contains("TO KNOW  volee checked: ✓ tested on this result"),
+        "{text}"
+    );
+    // The file to start with by its name: its folder is in the tree.
+    assert!(
+        text.contains("start with order_page.test.ts (tests)"),
+        "{text}"
+    );
+    assert!(text.contains("v the whole request"), "{text}");
+
+    let mut small = on_the_gateway(SMALL);
+    let text = screen(&mut small, SMALL.0, SMALL.1);
+    assert!(
+        text.contains("✓ tested on this result · 16 files · docs-api says:"),
+        "{text}"
+    );
+    assert!(text.contains("v the work"), "{text}");
+}
+
+#[test]
+fn a_request_nobody_is_known_to_have_written_is_never_the_persons() {
+    use volee_proto::change::{Restated, Writer};
+    let mut app = on_the_gateway(LARGE);
+    let mut summary = sample::summary(DONE, app.now);
+    let asked = summary.asked.as_mut().unwrap();
+    asked.by = Writer::Unknown;
+    asked.at = None;
+    app.review.summary_asked = true;
+    app.reply(Reply::Summary(
+        DONE.to_owned(),
+        Ok(Box::new(summary.clone())),
+    ));
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(text.contains("volee cannot tell who wrote it"), "{text}");
+    assert!(!text.contains("your words"), "{text}");
+
+    // An agent wrote it, and a line says it again in short: both are said.
+    let asked = summary.asked.as_mut().unwrap();
+    asked.by = Writer::Agent {
+        name: "shop-lead".to_owned(),
+    };
+    asked.line = Some(Restated {
+        text: "Refund a customer from the order page.".to_owned(),
+        language: "en".to_owned(),
+        by: "model".to_owned(),
+        ..Restated::default()
+    });
+    summary.done.clear();
+    // A proof that says how to declare a check: the one line keeps its words.
+    summary.know[0].text =
+        "unknown: no check is declared (`volee repos check` declares one)".into();
+    summary.facts.proof.as_mut().unwrap().key = "unknown".to_owned();
+    app.reply(Reply::Summary(
+        DONE.to_owned(),
+        Ok(Box::new(summary.clone())),
+    ));
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(
+        text.contains("volee checked: ○ unknown: no check is declared   ·   16 files"),
+        "{text}"
+    );
+    summary.know.clear();
+    app.reply(Reply::Summary(DONE.to_owned(), Ok(Box::new(summary))));
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(
+        text.contains("\u{201c}Refund a customer from the order page.\u{201d}"),
+        "{text}"
+    );
+    assert!(
+        text.contains("shop-lead · its words, summed up in en"),
+        "{text}"
+    );
+    assert!(
+        text.contains("DONE     it said nothing volee can read"),
+        "{text}"
+    );
+    assert!(
+        text.contains("volee checked: nothing could be read"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_summary_the_daemon_cannot_give_is_said_and_an_answer_for_another_work_is_dropped() {
+    let mut app = on_the_gateway(LARGE);
+    app.review.summary_asked = true;
+    let other = sample::summary("somebody-else", app.now);
+    app.reply(Reply::Summary(
+        "somebody-else".to_owned(),
+        Ok(Box::new(other)),
+    ));
+    assert!(screen(&mut app, LARGE.0, LARGE.1).contains("docs-api says:"));
+    app.reply(Reply::Summary(
+        DONE.to_owned(),
+        Err("git did not answer".to_owned()),
+    ));
+    let text = screen(&mut app, LARGE.0, LARGE.1);
+    assert!(
+        text.contains("What this work is was not read: git did not answer"),
+        "{text}"
+    );
+    keys(&mut app, "v");
+    assert_eq!(
+        app.note.as_deref(),
+        Some("The summary was not read: git did not answer")
+    );
+}
+
+#[test]
+fn v_opens_the_whole_request_as_it_was_written() {
+    for (size, name) in [
+        (LARGE, "review_request_200x60"),
+        (SMALL, "review_request_100x30"),
+    ] {
+        let mut app = on_the_gateway(size);
+        keys(&mut app, "v");
+        let text = screen(&mut app, size.0, size.1);
+        assert!(text.contains("What you asked docs-api"), "{text}");
+        assert!(text.contains("you, 2 h ago · your words"), "{text}");
+        assert!(text.contains("- remove the old refund script once the new path works"));
+        assert!(
+            text.contains("14 lines · exactly as you wrote it"),
+            "{text}"
+        );
+        assert!(text.contains("y copy   esc close"), "{text}");
+        insta::assert_snapshot!(name, text);
+        // On a narrow screen the rest of the summary is there too, whole, a
+        // page further.
+        keys(&mut app, "  ");
+        let further = screen(&mut app, size.0, size.1);
+        assert_eq!(
+            further.contains("TO KNOW  what volee checked itself"),
+            size == SMALL,
+            "{further}"
+        );
+        keys(&mut app, "g");
+        // `y` copies the request, and the window stays; another key closes it.
+        let copied = press(&mut app, KeyCode::Char('y'));
+        assert!(matches!(&copied, Some(Effect::Copy(text)) if text.starts_with("Let a customer")));
+        assert!(screen(&mut app, size.0, size.1).contains("What you asked docs-api"));
+        let shown_before = shown(&app);
+        keys(&mut app, "x");
+        assert!(!screen(&mut app, size.0, size.1).contains("What you asked docs-api"));
+        assert_eq!(
+            shown(&app),
+            shown_before,
+            "the key that closes does nothing else"
+        );
+    }
 }

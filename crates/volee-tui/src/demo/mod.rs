@@ -511,6 +511,10 @@ impl App {
                 });
                 self.reply(Reply::ChangeTree(asked.session_id, Ok(tree)))
             }
+            Call::Summary(session) => {
+                let summary = Box::new(crate::review::sample::summary(&session, self.now));
+                self.reply(Reply::Summary(session, Ok(summary)))
+            }
             // And the remarks: nothing leaves the demo.
             Call::Remarks(asked) => {
                 let mut none = Vec::new();

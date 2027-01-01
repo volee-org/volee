@@ -171,8 +171,30 @@ it cannot be read, the screen shows what git and the hooks know.
 `d` on finished work opens the **review**: the files of the change on the left, the
 diff of one file beside them, drawn by volee. It opens at once and says what it waits
 for; the daemon reads the commits of the branch against its base, and nothing else.
-Files that are edited and not committed are not in the change, and the first line
-says how many there are.
+Files that are edited and not committed are not in the change, and the line above
+the files says how many there are.
+
+Its first lines say what the work is, in three parts that are never mixed, each with
+whose word it is:
+
+```text
+║ ASKED    “Let a customer be refunded from the order page, with the reason kept.”   you, 2 h ago · your words      v the whole request ║
+║ DONE     refunds-api says: Endpoint, policy and gateway written, migration 0042 added. Left open: gift cards.                       ║
+║ TO KNOW  volee checked: ✓ tested on this result: bun test, 212 passed, at 4f1c2ab   ·   12 files · +363 −74 · 5 commits             ║
+```
+
+- **ASKED** is the request as it was written, its first sentence, with who wrote it and
+  when. "volee cannot tell who wrote it" stands there when no fact says who did: a
+  prompt of a session says its text, not who typed it. `v` opens the whole request;
+  `y` copies it.
+- **DONE** is what the agent said when it ended: its word, not a proof.
+- **TO KNOW** is what volee checked itself: whether the check passed on this very
+  result, the size of the change, the parts it touches and the file to start with.
+
+On a narrow screen the three are one line (the check, the files, the start of what the
+agent says), and `v` opens them whole with the request.
+
+The picture below is of an earlier version, without these lines.
 
 ```text
 ╔═ Review ══ refunds · shop · feat/refunds → main · 1 commit · +2673 −62 ══════════════════════════════════ esc close ═╗

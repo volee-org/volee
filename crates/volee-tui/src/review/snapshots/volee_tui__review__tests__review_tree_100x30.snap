@@ -4,21 +4,22 @@ expression: text
 ---
  VOLEE   ◉ 1 waits for you  api-orders                                               ✓ 1 to review
 ╔═ Review ══ docs-api · +625 −130 ═════════════════════════════════════════════════════ esc close ═╗
+║ ✓ tested on this result · 16 files · docs-api says: Endpoint, policy and gateway w…  v the work  ║
 ║ 14 files to read · 2 folded                                                               t diff ║
 ║──────────────────────────────────────────────────────────────────────────────────────────────────║
-║ TESTS · 2                                      │▌   ○ M gateway.ts                        +16 −4 ║
-║  ▾ packages/api/tests/orders/                  │    ○ R client.ts → stripe_client.ts       +3 −3 ║
-║    ○ M order_page.test.ts               +12 −2 │  ▾ packages/ledger/src/                         ║
-║  ▾ packages/api/tests/refunds/                 │    ○ M entry.rs                           +9 −3 ║
-║    ○ A create_refund.test.ts               +84 │                                                 ║
-║                                                │ CONFIGURATION · 1                               ║
-║ INTERFACES AND DATA · 3                        │  ▾ packages/payments/                           ║
-║  ▾ packages/api/                               │    ○ M package.json                       +2 −1 ║
-║    ○ M openapi.yaml                        +46 │                                                 ║
-║  ▾ packages/db/migrations/                     │ FOLDED · 2 · lock, generated                    ║
-║    ○ A 0042_refunds.sql                    +31 │    ▸ M bun.lock                         +38 −12 ║
-║  ▾ packages/db/                                │    ▸ M packages/api/src/generated/cli… +212 −40 ║
-║    ○ M schema.prisma                     +3 −1 │                                                 ║
+║ TESTS · 2                                      │  ▾ packages/payments/src/                       ║
+║  ▾ packages/api/tests/orders/                  │▌   ○ M gateway.ts                        +16 −4 ║
+║    ○ M order_page.test.ts               +12 −2 │    ○ R client.ts → stripe_client.ts       +3 −3 ║
+║  ▾ packages/api/tests/refunds/                 │  ▾ packages/ledger/src/                         ║
+║    ○ A create_refund.test.ts               +84 │    ○ M entry.rs                           +9 −3 ║
+║                                                │                                                 ║
+║ INTERFACES AND DATA · 3                        │ CONFIGURATION · 1                               ║
+║  ▾ packages/api/                               │  ▾ packages/payments/                           ║
+║    ○ M openapi.yaml                        +46 │    ○ M package.json                       +2 −1 ║
+║  ▾ packages/db/migrations/                     │                                                 ║
+║    ○ A 0042_refunds.sql                    +31 │ FOLDED · 2 · lock, generated                    ║
+║  ▾ packages/db/                                │    ▸ M bun.lock                         +38 −12 ║
+║    ○ M schema.prisma                     +3 −1 │    ▸ M packages/api/src/generated/cli… +212 −40 ║
 ║                                                │                                                 ║
 ║ CODE · 8                                       │                                                 ║
 ║  ▾ packages/api/src/orders/                    │                                                 ║
@@ -29,6 +30,5 @@ expression: text
 ║    ○ A service.ts                          +96 │                                                 ║
 ║  ▾ packages/api/src/                           │                                                 ║
 ║    ○ M routes.ts                        +14 −1 │                                                 ║
-║  ▾ packages/payments/src/                      │                                                 ║
 ╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
  REVIEW   j k file   ↵ open   space read   c remark   ← → fold   t diff   ? keys   esc close

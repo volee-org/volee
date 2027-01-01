@@ -16,7 +16,7 @@ use super::diff::{self, At, Row};
 use super::syntax::{self, Kind, Painted, Piece, Side};
 use super::tree;
 use super::tree::Stop;
-use super::{Got, Read, TWO_COLUMNS, WIDE, Window, remarks};
+use super::{Got, Read, TWO_COLUMNS, WIDE, Window, remarks, summary};
 use crate::app::App;
 use crate::draw::windows::{foot, open_at, window as small_window, wrap};
 use crate::draw::{Counts, put};
@@ -1047,7 +1047,7 @@ fn frame_words(app: &App, window: &Window, short: bool) -> String {
 
 /// The keys of the window, over it.
 fn help(buffer: &mut Buffer, area: Rect) {
-    const LINES: [&str; 16] = [
+    const LINES: [&str; 17] = [
         "tab  ⇧tab     the next file that is read, the one before",
         "] [           the next change, the one before; goes on in the next file",
         "↑ ↓  j k      one line; in the tree, one file",
@@ -1061,6 +1061,7 @@ fn help(buffer: &mut Buffer, area: Rect) {
         "s             send every remark as one fix request: it shows it and asks first",
         "↵             show a folded file; load the rest of a long diff",
         "D             your own diff tool, when one is installed",
+        "v             the whole request, as it was written; y copies it",
         "wheel         moves the column it is over",
         "click         a file: shows it     a line: puts the cursor there",
         "esc  q        close",
@@ -1102,6 +1103,7 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer, area: Rect) {
         help(buffer, at);
     }
     remarks::draw(&mut window, buffer, at);
+    summary::draw_request(app, &mut window, buffer, at);
     *app.review = window;
 }
 
@@ -1145,6 +1147,9 @@ fn whole(app: &App, window: &mut Window, buffer: &mut Buffer, at: Rect, inside: 
         fg(theme::DIM),
     );
     window.view.close = Rect::new(closes, at.y, size(close_words.width()), 1);
+
+    // What the work is, before how far its reading is.
+    let inside = summary::under(app, window, buffer, inside, wide);
 
     let (words, style) = status(window, !wide);
     let in_tree = window.on_the_tree(width);
@@ -1259,6 +1264,9 @@ pub(crate) fn keys(app: &App) -> String {
     }
     if let Some(keys) = remarks::keys(window) {
         return keys;
+    }
+    if window.request.is_some() {
+        return "j k scroll   y copy   esc close".to_owned();
     }
     let tree_order = if window.plain {
         "T reading order"

@@ -244,6 +244,7 @@ The change of a finished work, file by file. `?` there shows these keys.
 | `s` | Send every remark as one fix request: it shows it and asks first |
 | `↵` | Show a folded file; load the rest of a long diff |
 | `D` | Your own diff tool, when one is installed. The review is there again when you quit it |
+| `v` | The whole request, as it was written: `j` `k` scroll, `y` copies it, any other key closes |
 | `?` | The keys of the review; any key closes them, and does nothing else |
 | `esc`, `q` | Close |
 

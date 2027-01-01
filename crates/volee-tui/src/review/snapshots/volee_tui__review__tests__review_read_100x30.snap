@@ -4,6 +4,7 @@ expression: text
 ---
  VOLEE   ◉ 1 waits for you  api-orders                                               ✓ 1 to review
 ╔═ Review ══ docs-api · +625 −130 ═════════════════════════════════════════════════════ esc close ═╗
+║ ✓ tested on this result · 16 files · docs-api says: Endpoint, policy and gateway w…  v the work  ║
 ║ 3 of 14 read ▰▱▱▱▱▱ · 2 folded                                                            t tree ║
 ║ ‹ openapi.yaml   A 0042_refunds.sql  +31    schema.prisma ›                  file 4/14 · chg 1/1 ║
 ║ @@ -0,0 +1,31 @@                                                                                 ║
@@ -29,6 +30,5 @@ expression: text
 ║      20 +     return invalid(input.errors);                                                      ║
 ║      21 +   }                                                                                    ║
 ║      22 +   const result = await run(input.value);                                               ║
-║      23 +   return json(result);                                                                 ║
 ╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
  REVIEW   tab file   ] [ change   space read   c remark   t tree   ? keys   esc close
