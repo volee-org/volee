@@ -159,6 +159,15 @@ impl Now {
         self.values.get(key).is_some_and(Settled::on)
     }
 
+    /// The word the setting `key` is; empty when it is none.
+    pub(crate) fn word(&self, key: &str) -> String {
+        let value = self
+            .values
+            .get(key)
+            .and_then(|settled| settled.value.as_str());
+        value.unwrap_or_default().to_owned()
+    }
+
     /// The reports to the agent above.
     pub(crate) fn reports(&self) -> volee_config::Reports {
         volee_config::Reports {
@@ -214,6 +223,10 @@ fn given(config: &volee_config::Config) -> Written {
     Written::keep(|spec| {
         let on = match spec.key {
             ANSWERS => config.lead.answers,
+            volee_config::settings::EXPLAIN => {
+                let word = config.review.explain.as_str();
+                return (spec.default.value() != word).then(|| Value::from(word));
+            }
             "review.auto" => config.review.auto,
             "reports.enabled" => config.reports.enabled,
             "reports.wake" => config.reports.wake,
@@ -276,6 +289,11 @@ impl Live {
     /// written meanwhile. Never in async code.
     pub(crate) fn on(&self, key: &str) -> bool {
         self.read_now().on(key)
+    }
+
+    /// The word the setting `key` is, for who may wait. Never in async code.
+    pub(crate) fn word(&self, key: &str) -> String {
+        self.read_now().word(key)
     }
 
     /// Returns once a file is not what it was at `read`. An edit by hand wakes

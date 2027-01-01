@@ -29,6 +29,10 @@ return {
     -- enabled = true,
     -- As soon as an agent has finished: it uses your quota. The settings change it too.
     -- auto = false,
+    -- An explanation of the change, written by the same session: "on_a_key" (only
+    -- when you ask), "several_parts" (ahead of time when the work touches several
+    -- parts) or "always". Ahead of time uses your quota.
+    -- explain = "on_a_key",
     -- timeout = 300,
     -- concurrency = 1,
   },

@@ -243,13 +243,37 @@ pub const ROWS: &[Row] = &[
 /// The keys that no row shows: a command changes them, under the same rules.
 /// The one that is missing on purpose is `sound.player`, a program volee runs:
 /// it is written in a file, by hand.
-const UNLISTED: &[Spec] = &[harmless(spec(
-    "sound.name",
-    Kept::Sound,
-    "name",
-    Kind::Sound,
-    Literal::Word(""),
-))];
+const UNLISTED: &[Spec] = &[
+    harmless(spec(
+        "sound.name",
+        Kept::Sound,
+        "name",
+        Kind::Sound,
+        Literal::Word(""),
+    )),
+    // When a finished work is explained without being asked (ADR 0092). Only
+    // on a key for everybody: nothing is spent that was not asked.
+    spec(
+        EXPLAIN,
+        Kept::Settings,
+        EXPLAIN,
+        Kind::OneOf(EXPLAIN_WHEN),
+        Literal::Word(EXPLAIN_WHEN_WORDS[0]),
+    ),
+];
+
+/// The key that says when a finished work is explained without being asked.
+pub const EXPLAIN: &str = "review.explain";
+
+/// What it can be: only on a key, ahead of time when the work touches several
+/// parts, always ahead of time.
+pub const EXPLAIN_WHEN_WORDS: [&str; 3] = ["on_a_key", "several_parts", "always"];
+
+const EXPLAIN_WHEN: &[Literal] = &[
+    Literal::Word(EXPLAIN_WHEN_WORDS[0]),
+    Literal::Word(EXPLAIN_WHEN_WORDS[1]),
+    Literal::Word(EXPLAIN_WHEN_WORDS[2]),
+];
 
 /// Every key, of the rows and of the commands.
 pub fn all() -> impl Iterator<Item = &'static Spec> {

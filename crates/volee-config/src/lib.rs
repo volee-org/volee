@@ -272,6 +272,9 @@ pub struct Review {
     /// Whether a finished-work card is reviewed as soon as it appears
     /// (`true`) or only when asked: it spends a quota, so it waits for a yes.
     pub auto: bool,
+    /// When a finished work is explained without being asked (ADR 0092):
+    /// `on_a_key` (never), `several_parts` or `always`.
+    pub explain: String,
     /// How long, in seconds, one reviewer may run.
     pub timeout: u64,
     /// How many reviews run at once.
@@ -283,6 +286,7 @@ impl Default for Review {
         Self {
             enabled: true,
             auto: false,
+            explain: settings::EXPLAIN_WHEN_WORDS[0].to_owned(),
             timeout: 300,
             concurrency: 1,
         }
@@ -1002,6 +1006,12 @@ impl Config {
                 "descriptions.timeout must be at least 1".to_owned(),
             ));
         }
+        if !settings::EXPLAIN_WHEN_WORDS.contains(&self.review.explain.as_str()) {
+            return Err(invalid(format!(
+                "review.explain must be one of {}",
+                settings::EXPLAIN_WHEN_WORDS.join(", ")
+            )));
+        }
         if self.review.timeout == 0 || self.review.concurrency == 0 {
             return Err(invalid(
                 "review.timeout and review.concurrency must be at least 1".to_owned(),
@@ -1443,6 +1453,13 @@ mod tests {
         assert_eq!(tuned.review.timeout, 9);
         assert!(parse("return { review = { concurrency = 0 } }").is_err());
         assert!(parse("return { review = { timeout = 0 } }").is_err());
+        assert_eq!(
+            defaults.explain, "on_a_key",
+            "nothing is spent that was not asked"
+        );
+        let ahead = parse("return { review = { explain = \"several_parts\" } }").unwrap();
+        assert_eq!(ahead.review.explain, "several_parts");
+        assert!(parse("return { review = { explain = \"sometimes\" } }").is_err());
     }
 
     #[test]
