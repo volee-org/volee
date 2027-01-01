@@ -35,6 +35,11 @@ that runs in the background, starts it if it is not there.
 | `--session <id>` | `volee events` | Only this session |
 | `--limit <n>` | `volee events` | Only the last ones |
 
+`volee ls` and `volee agents` say `waits for you` for an agent that rests and says that it does, and `seems to
+wait` when volee only guesses it. `interrupted` is the time an agent was cut after you told it something, when it
+did not go on. `delivered` is how many commits an agent handed over to the branch of its mission. No word of a
+message is printed.
+
 ## Start an agent
 
 | Command | What it does |
@@ -64,6 +69,12 @@ volee refuses a name that is already taken, and offers a free one.
 | `--worker-effort <effort>` | `mission`, `lead` | Their effort |
 | `--permission-mode <mode>` | the three | `manual`, `acceptEdits`, `auto` or `plan`. Refused to an agent |
 | `--lead-answers <yes or no>` | `worker`, `mission` | Whether its lead [answers its questions for you](../guides/work-with-a-lead.md#let-it-answer-questions-for-you). Refused to an agent |
+| `--questions-first` | `worker`, `mission` | For a vague task: the agent first asks you its questions, each with the answer it advises, then works. Off unless you give it. Anybody may ask for it |
+
+At a launch volee says what it has to say, and refuses nothing: why it chose this model, how many agents already
+work when this one makes more than three, and a file that this task and the action of another agent both name.
+The first two follow [good practice](../guides/good-practice.md#the-practices): set to `never`, they say nothing.
+The notice of a common file is always given. Only paths written in the tasks are compared.
 
 ### The model volee chooses
 
@@ -80,6 +91,42 @@ says why:
 
 *Best* and *light* are `opus` and `haiku`, unless [you say otherwise](settings.md#claude).
 
+### Your own instructions
+
+A lead, a coordinator and a worker each get a brief from volee. You add your own, in files you write beside
+`config.lua`: `instructions/lead.md`, `instructions/coordinator.md` and `instructions/worker.md` for all your
+projects, then `instructions/projects/<project>/coordinator.md` and `worker.md` for one.
+
+| Command | What it does |
+| --- | --- |
+| `volee instructions` | Lists the files there are, and how long each is |
+| `volee instructions show <role>` | Prints the whole text an agent of that role would get now: yours, then volee's. `<role>` is `lead`, `coordinator` or `worker` |
+
+`--repo <project>`, with `volee instructions show`, is the project it would work in.
+
+Your words are the first thing the agent reads, the general file then the project's, whole and as written. volee
+writes none of these files, and reads none from a repository. What always holds (your own yes for a push, a
+publication, an installation or a loss, the question tool, never wait in a loop) is said last in every brief, and
+no file changes it. A change reaches an agent at its next launch only. A file volee cannot read as text refuses the
+launch and names the file. An agent may read the text of its own role only.
+
+### The language of the AI
+
+The language every AI that volee starts or asks writes to you in: the answers, questions and reports of agents.
+[More in the guide](../guides/make-it-yours.md#the-language-of-the-ai)
+
+| Command | What it does |
+| --- | --- |
+| `volee language` | Says what it is, and how volee knows it: your choice, or a guess and where it comes from |
+| `volee language <name>` | Chooses it, as you name it: `français`, `Deutsch`, `pt-BR`. One line, 40 characters at most |
+| `volee language --guess` | Takes your choice back: it is the guess again, or the line of `config.lua` |
+| `volee language --skip` | Keeps the guess as a guess, and you are not asked again |
+
+`--json` prints what the daemon answers. Without a choice, volee reads the `language` setting of Claude Code, where
+it never writes, and with nothing there it is English. Only you choose: an agent is refused. An agent already at
+work keeps the language of its launch, and what goes into a repository follows that repository's rules. volee
+itself stays in English.
+
 ## Follow a mission
 
 | Command | What it does |
@@ -93,6 +140,8 @@ says why:
 | `volee mission rename <name> <new name>` | Gives it another name to show. Its branch keeps the first one |
 | `volee mission version <name> <x.y.z>` | Changes the version it prepares, or makes it prepare one |
 | `volee mission close <name>` | Closes the mission and [tidies what it leaves](../guides/tidy-up.md#close-a-mission) |
+| `volee mission coordinate <name>` | Starts a fresh [coordinator](../guides/good-practice.md#a-coordinator-when-a-mission-grows) above the agents of a mission that has none. Nobody is stopped |
+| `volee mission handover <agent> [<name>]` | Hands an agent over to another mission of the same project, with [the commits it still holds](../guides/good-practice.md#the-work-that-is-left). No commit moves |
 | `volee fix <repository> "<what is wrong>"` | Adds a fix to the [next version](../guides/run-a-mission.md#prepare-a-version) of a project |
 
 | Option | For | What it does |
@@ -100,16 +149,84 @@ says why:
 | `--all` | `ls` | Adds the closed ones |
 | `--json` | `ls`, `show`, `close` | Prints JSON |
 | `--model <model>`, `--effort <effort>` | `ask`, `start`, `volee fix` | Another model or effort. If the agent there runs with another one, a new agent does the action |
+| `--model <model>`, `--effort <effort>` | `coordinate` | The model and the effort of the coordinator |
 | `--now` | `ask`, `start` | Does not wait for the agent at work: a new one starts beside it |
 | `--untested` | `start` | Releases a version whose tests volee did not see pass |
 | `--before <number>` | `move` | The action it goes before |
 | `--summary <line>` | `close` | The line kept with it |
-| `--dry-run` | `close` | Says what would stop, go and stay. Changes nothing |
+| `--dry-run` | `close`, `handover` | Says what would stop, go and stay, or what would be done. Changes nothing |
 | `--remove <copy>` | `close` | Removes this copy even with files that git ignores, which are lost. Repeat it for another |
 | `--undone <numbers>` | `close` | Closes without these actions, asked and not done: `--undone 2,3` |
 | `--frozen` | `close` | Closes even if its coordinator is said to work, when volee saw that it ended its turn |
+| `--finished` | `close` | Closes it only when it is entirely over: refuses, and changes nothing, as soon as a copy would stay, an agent would be left, an action is not done or a consent is needed. What volee runs when it [closes a finished mission by itself](../guides/good-practice.md#a-finished-mission) |
+| `--stop-nobody` | `close --finished` | Refuses also when an agent would have to be stopped |
+| `--back` | `coordinate` | The way back: the mission is again under whoever asked for it. Its agents are told once. The coordinator is told that it coordinates nothing any more, and stays until you end it |
+| `--back` | `handover` | Takes it back: the agent is a worker of its first mission again. Nothing is undone in git |
+
+- **`volee mission coordinate`** is for you and the lead above the mission. The coordinator starts in Claude
+  Code's background, from what volee stores of the mission: its objective, its actions, its agents and what each
+  was asked, the last reports, the questions that wait. Each agent is told once, at its next step, that it reports
+  to the coordinator. It is refused, with the reason, for a mission that has a coordinator, that is being closed or
+  that nobody works in.
+- **`volee mission handover`** is for you, or a lead above both missions. The agent becomes a worker of the other
+  mission, gets one action there, and reads once, at its next step, how to deliver what it left. Without a mission,
+  the only one that can take it is chosen, and several are named. It is refused, with the reason, for an agent that
+  works, asks or still does an action, for a lead or a coordinator, when nothing is left, and from one project to
+  another. In 0.34.0 it happens only by this command: volee proposes no hand over and does none by itself.
+- **`volee mission close --finished`** refuses with one line per reason. `--remove`, `--frozen` and `--undone`
+  cannot be given with it.
 
 A mission is closed, renamed or released by you or by the lead above it, never by its coordinator.
+
+## Read a change
+
+`volee review` prints what the branch of an agent changes against its base, as a pull request shows it.
+[The same, in the interface](../guides/read-and-merge.md#read-the-change)
+
+| Command | What it does |
+| --- | --- |
+| `volee review <agent>` | The tree of its files in reading order, with its groups and its counts. It only reads |
+| `volee review <agent> --file <path>` | The diff of one file, each line with its number in the old and in the new file |
+| `volee review <agent> --parts` | The parts of the project the change touches, and the links between them |
+| `volee review <agent> --summary` | What the work is, in three parts: what was asked, what the agent says it did, and what volee checked itself |
+| `volee review <agent> --approve` | Ends your reading with nothing to report: volee keeps that you approved the commit the branch is at |
+| `volee review <agent> --approve-back` | Takes your approval back |
+| `volee review <agent> --explain` | The [explanation](../guides/read-and-merge.md#ask-an-ai-to-explain-it-or-to-read-it-too) of the change by an AI: what it does, why, where to look first, and one path through the code |
+| `volee review <agent> --price` | What the explanation, the review, or both would cost: the time, then the tokens. Asks nothing |
+| `volee review <agent> --stop-explain` | Stops the explanation that is being written |
+
+| Option | For | What it does |
+| --- | --- | --- |
+| `--all` | the tree | Lists every file: unfolds the lock files, the generated files and the folders of a large change |
+| `--since <commit>` | the tree | Only what changed after this commit, given by its whole name |
+| `--offset <line>` | `--file` | The first line to print, counted over the diff |
+| `--lines <count>` | `--file` | How many lines to print at most. `0` prints them all |
+| `--whole` | `--summary` | The whole request and the whole report, not their first sentence |
+| `--with-review` | `--explain` | Asks for the review too, in the same session |
+| `--again` | `--explain` | Asks again, for the last commit, even when an explanation is already written |
+| `--json` | all | Prints what the daemon answers, as JSON |
+
+- **The tree** gives the files in the order they are best read in: tests, interfaces and data, code,
+  documentation, configuration. Lock files and generated files hold on one line each group, with the reason volee
+  put them there, and their lines are counted apart. Each line says how the file changed (`A` added, `M` modified,
+  `D` deleted, `R` renamed, `C` copied, `T` became another kind of thing), its lines added and removed, and
+  `edited, not committed` for a file that differs in the copy from what was committed. Above 300 files the folders
+  are folded with their counts.
+- **`--file`** prints the first 2000 lines of a diff. The last line then says how many are left, and the command
+  that prints them. A line longer than 4096 bytes is cut and says by how much.
+- **`--parts`** reads each package a `Cargo.toml` or a `package.json` declares, and the links their manifests
+  declare between them. The folders `node_modules`, `vendor`, `target` and `third_party` are not read.
+- **`--summary`** prints `ASKED`, `DONE` and `TO KNOW`. `DONE` is the word of the agent, not a proof. Each line of
+  `TO KNOW` says where it comes from. No AI is called.
+- **`--approve`** says the files you did not read, and a file edited and not committed, and is refused for neither.
+  When the agent commits again, the work waits to be read again. Nothing is merged.
+- **`--explain`** asks the [review session](settings.md#the-ai-review) when this commit has no explanation, which
+  uses your quota, and costs nothing the second time. After one more commit it prints the older one, said to be of
+  its commit, until you ask with `--again`. The cost it prints is an equivalent in money, never a bill. Nothing is
+  asked for a change above 250 KB of diff.
+
+Approving, taking an approval back, asking for an explanation and stopping one are yours alone: typed by an
+agent, or from a place where volee cannot tell who asks, they are refused and nothing changes. Anybody may read.
 
 ## Answer and write
 
@@ -119,6 +236,7 @@ A mission is closed, renamed or released by you or by the lead above it, never b
 | `volee tell <agent> "<message>"` | Writes to it. `mission:<name>` writes to the coordinator of a mission. `-` reads the message on the standard input |
 | `volee tell --list` | Lists the last messages, and where each one is |
 | `volee tell --take-back <number>` | Takes back a message that has not left |
+| `volee report now <agent>` | Sends now the [reports volee holds](../guides/good-practice.md#a-report-that-asks-nothing) for an agent because they ask it nothing. `volee report` alone lists this command. The agent is woken to read them, once |
 
 | Option | For | What it does |
 | --- | --- | --- |
@@ -139,6 +257,8 @@ answer in your place, unless it is a lead you [allowed to](../guides/work-with-a
 | `volee link <session> mission <name>` | Makes it the coordinator of a mission |
 | `volee link <session> lead` | Makes it a lead |
 | `volee link <session> alone` | Takes its role away |
+| `volee fresh <lead>` | Gives a [lead that has grown heavy](../guides/good-practice.md#a-lead-that-has-grown-heavy) a fresh conversation: same name, same role, same agents under it |
+| `volee rename <lead> <name>` | Gives a lead another name to show: up to 40 letters, digits, `-`, `_` or `.` |
 
 | Option | For | What it does |
 | --- | --- | --- |
@@ -153,6 +273,18 @@ answer in your place, unless it is a lead you [allowed to](../guides/work-with-a
 | `--lead <lead>` | `link … worker`, `link … mission` | The lead it works for |
 | `--mission <name>` | `link … worker` | The mission it works for |
 | `--objective <text>` | `link … mission` | What the mission is for |
+| `--back` | `fresh` | Goes back to its earlier conversation, which is read again in full |
+
+- **`volee fresh`** is yours alone, and only for a lead volee started in the background. It is done once the lead
+  rests and nothing waits: until then `volee ls` says what holds it, and your yes is kept for thirty minutes. When
+  its notes are older than your last word to it, volee asks it for them first, which is one more turn of that
+  conversation. It does not ask when the cache of the lead is cold, and says so. The earlier conversation is
+  stopped, never removed. For a lead in a terminal of yours, volee only prepares the summary and says to type
+  `/clear` there.
+- **`volee rename`** is yours alone. Its session, its role, its missions, its messages and its links stay as they
+  are, and every name it had still means it. Claude Code goes on calling its session by the first name. A name
+  another agent has or had is refused. Giving the lead the name it was launched with takes the other one away. For
+  a coordinator, it is its mission that gets the name, as `volee mission rename` does.
 
 ## Take finished work, and tidy
 
@@ -184,6 +316,7 @@ for `volee release`.
 | `volee repos ls` | Lists the projects volee knows |
 | `volee repos add <path>` | Adds one |
 | `volee repos rm <name>` | Forgets one. The project itself is not touched |
+| `volee repos check <name> "<command>"` | Declares the command that says whether work on a project passes, or prints the one declared. volee never runs it: it sees an agent run it, and says before a merge whether what is delivered is what it passed on |
 | `volee completions <shell>` | Prints what completes the commands with tab: `bash`, `elvish`, `fish`, `powershell` or `zsh` |
 
 | Option | For | What it does |
@@ -197,38 +330,42 @@ for `volee release`.
 | `--project <folder>` | `volee doctor` | The project whose connection is checked |
 | `--user` | `volee doctor` | Only the connection of your account |
 | `--remove` | `volee doctor` | Takes volee's lines out of the project, or of your account with `--user` |
+| `--none` | `volee repos check` | Takes the declaration back |
 
 ## Choose your settings
-
-<!-- re-read with the next release: `volee config ls` will print a second line, "chosen in volee; config.lua says on,
-line 12". `volee config check` will say "what is chosen in volee over a line of this file wins". The window of the
-themes will say "config.lua sets theme = "nord": the one you keep here wins over it." `volee theme ls` will say "…:
-`theme set` wins over it.", or "chosen in volee; config.lua says "nord": `volee config reset theme` goes back to it."
-`theme set` will no longer refuse a key of config.lua. The line "config.lua sets sound.volume, which wins: change it
-there" goes away: the setting changes, and `sound set` no longer refuses a key of config.lua. `volee sound status`
-will say "(config.lua holds the rest, key by key)". -->
 
 | Command | What it does |
 | --- | --- |
 | `volee config ls` | Lists the settings, their value, and where each comes from |
 | `volee config set <name> <value>` | Changes one |
-| `volee config reset <name>` | Goes back to its default |
+| `volee config reset <name>` | Takes your choice away: back to what `config.lua` says, or to its default |
 | `volee config init` | Writes an example of `config.lua`, if there is none |
 | `volee config check` | Says whether `config.lua` is right |
 | `volee config path` | Says where it is |
 | `volee theme ls` | Lists the [themes](themes.md) |
-| `volee theme set <name>` | Chooses one |
+| `volee theme set <name>` | Chooses one, at once in every open window of volee |
 | `volee sound status` | Says what rings, and with which player |
 | `volee sound ls` | Lists the sounds of your system |
 | `volee sound test [<kind>]` | Plays one: `question`, `permission`, `opinion` or `finished` |
-| `volee sound set <name> <value>` | Changes one, such as `volume 40` or `permission.enabled on` |
+| `volee sound set <name> <value>` | Changes one, such as `volume 40` or `permission.enabled on`. Kept in `sound.json` |
+| `volee practice` | Shows what volee does of [good practice](../guides/good-practice.md) by itself, and the advice that is no longer said |
+| `volee practice set <position>` | Chooses `look_after` (volee does it), `propose` or `never`, for everything |
+| `volee practice reset` | Takes a choice away: it follows what is above it again |
+| `volee practice give-back <number>` | Has an advice said again, by its number in the list of `volee practice` |
 
 | Option | For | What it does |
 | --- | --- | --- |
 | `--repo <folder>` | `volee config init` | Writes a file that lists this project. Repeat it for another |
 | `--no-auto-review` | `volee config init` | Writes a file that turns the automatic review off. Without a file: `volee config set review.auto off` |
+| `--project <project>`, `--mission <mission>` | `volee practice` and its three commands | For one project or one mission, and not for everything |
+| `--only <practice>` | `volee practice set`, `reset` | Only this practice, by its name, such as `auto_merge` |
 
 The names are in [Settings](settings.md). An agent is refused.
+
+What you choose with these commands [wins over a line of `config.lua`](settings.md#what-you-choose-in-volee-wins),
+as what you choose with `,` in volee does. `volee config ls` then prints a second line under the setting, such as
+`chosen in volee; config.lua says on, line 12`, and `volee config reset` goes back to the file. `volee theme set`
+and `volee sound set` no longer refuse a setting that `config.lua` holds.
 
 ## Prepare the copies
 
@@ -275,6 +412,7 @@ volee tells an agent about these when it starts it. You do not need them.
 | --- | --- |
 | `volee done "<result>"` | Its action is done, and what came of it |
 | `volee waits "<why>"` | It cannot go on without your word, and has no other way to ask |
+| `volee note "<words>"` | For a lead: keeps in its notes what you decided. They are what it starts from if its conversation is replaced by a fresh one |
 | `volee feedback "<text>"` | Shows you something, asks what you think, and goes on |
 | `volee deliver` | Brings the work of a worker into the branch of its mission |
 | `volee propose <command>` | Types a command in [a pane or a window near it](multiplexers.md#what-each-one-can-do), and does not run it: you press Enter |
@@ -284,6 +422,7 @@ volee tells an agent about these when it starts it. You do not need them.
 | --- | --- | --- |
 | `--next <goal>` | `volee done` | An action it proposes, for you or the agent in charge of it to choose. Repeat it for another |
 | `--action <mission>/<number>` | `volee done` | Which action, when it had several |
+| `--stuck` | `volee done` | It is stuck after two failed tries: the words are what it tried and what it saw. The action is marked stuck, not done |
 | `--over` | `volee waits`, `volee feedback` | It no longer waits, or takes back what it asked |
 | `--look <address or file>` | `volee feedback` | What you are to look at |
 | `--answer <answer>` | `volee feedback` | An answer to choose from: two to six of them |
@@ -291,6 +430,16 @@ volee tells an agent about these when it starts it. You do not need them.
 | `--harness <kind>` | `volee mcp` | What the AI runs in, such as `codex` |
 | `--project <path>` | `volee propose` | During the setup only: a project to propose |
 | `--ignore <path>`, `--because <why>` | `volee propose` | During the setup only: a project to leave out, and why |
+
+- **`volee done --stuck`** keeps six lines at most, and the answer says when they were cut. Only the agent that
+  does the action says it, and the agent above reads the lines in its report. What volee then does follows
+  [good practice](../guides/good-practice.md#an-agent-that-is-stuck). In every case you, or the lead above, start
+  the action of a fresh agent: volee starts nobody, and never stops the agent that was stuck.
+- **`volee waits --back <agent>`** is yours: it shows again what that agent seemed to wait for, after you set it
+  aside with `x` or volee did because [the guess was old](../guides/good-practice.md#an-old-guess). volee does not
+  set that one aside by itself again. An agent may type it for itself only.
+- **`volee note`** writes in a file of volee's state folder that only that lead and you can read. Typed by anybody
+  else, it is refused.
 
 ## What a command answers
 

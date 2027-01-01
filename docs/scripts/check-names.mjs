@@ -305,7 +305,8 @@ const settingsPage = reference("settings");
 const rulesPage = reference("rules");
 const variablesPage = reference("environment");
 const sections = new Set([...configKeys].map((key) => key.split(".")[0]));
-const plain = (key) => key.replace(/^repos\.[^.]+$/, "repos").replace(/^repos\.[^.]+/, "repos.<name>");
+// `practice` is a table whose keys are positions, names of practices, of projects and of missions.
+const plain = (key) => key.replace(/^repos\.[^.]+$/, "repos").replace(/^repos\.[^.]+/, "repos.<name>").replace(/^practice\..+$/, "practice");
 const settingsWritten = new Set();
 const rulesWritten = new Set();
 

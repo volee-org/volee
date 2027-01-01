@@ -8,17 +8,26 @@ Tout marche sans aucun réglage. Pour changer quelque chose, il y a trois façon
 - **dans volee** : tapez `,`. Vous y trouvez les réglages que l'on change le plus, et chaque changement
   s'applique aussitôt ;
 - **depuis un terminal** : `volee config set` change les mêmes réglages, sauf un ;
-- **dans un fichier**, `~/.config/volee/config.lua`. Il en propose davantage et l'emporte sur les deux autres.
-
-<!-- re-read with the next release: config.lua no longer wins. What you choose in volee wins over it, both are shown,
-r goes back to the file, and volee never writes that file. A line held by config.lua will say "Written in config.lua.
-What you choose here wins over it:", with the keys "←→ change   e open it". A line chosen over it will say "Chosen in
-volee; config.lua says "on": r to go back to it.", with "←→ change   r config.lua   e open it". Elsewhere the key
-stays "r default". -->
+- **dans un fichier**, `~/.config/volee/config.lua`. Il en propose davantage.
 
 volee crée `config.lua` quand il n'y en a pas, pendant le premier démarrage ou avec `volee config init`. Il ne modifie
-jamais un fichier qui existe. Un réglage écrit dans ce fichier ne peut plus être changé dans volee, qui le dit sur sa
-ligne.
+jamais un fichier qui existe.
+
+## Ce que vous choisissez dans volee l'emporte
+
+Toutes les lignes des réglages se changent dans volee, que `config.lua` les donne ou non. Ce que vous choisissez dans
+volee, ou avec `volee config set`, par-dessus une ligne de `config.lua` l'emporte à partir de là.
+
+- **Les deux sont affichés.** La ligne dans volee et `volee config ls` donnent votre choix et ce que dit le fichier.
+- **Une touche revient en arrière.** `r` sur la ligne, ou `volee config reset <name>`, retire votre choix : la ligne
+  de `config.lua` vaut de nouveau, ou la valeur de départ quand le fichier ne dit rien.
+- **Le fichier peut l'emporter de nouveau.** Une ligne que vous écrivez dans `config.lua` après un choix l'emporte
+  jusqu'à ce que vous choisissiez de nouveau.
+- **`lead.answers` est plus prudent.** Il ne compte que si vous l'avez choisi dans la fenêtre, et un « non » que vous
+  écrivez dans `config.lua` après un oui est respecté. Revenir avec `r` à une ligne de `config.lua` qui laisse le lead
+  répondre vous le demande d'abord.
+
+Avant la 0.31.0, le fichier l'emportait, et un réglage écrit là ne pouvait plus être changé dans volee.
 
 ## Un exemple
 
@@ -52,7 +61,9 @@ Avec `,`, ou avec `volee config set <name> <value>`.
 | Nom | Ce que c'est | Au départ |
 | --- | --- | --- |
 | `lead.answers` | [Le lead répond pour vous](../guides/work-with-a-lead.md#le-laisser-répondre-aux-questions-pour-vous). Pas avec `volee config set` | désactivé |
-| `review.auto` | La relecture automatique : une IA relit chaque travail fini, sans que vous le demandiez. `on` (activée) ou `off` (éteinte) | activée, sauf si vous avez choisi le contraire au premier démarrage |
+| `review.auto` | La relecture automatique : une IA relit chaque travail fini, sans que vous le demandiez, sur votre quota. `on` (activée) ou `off` (éteinte) | éteinte. Une installation d'avant la 0.31.0 la garde activée |
+| `review.explain` | Quand [l'explication d'un changement](#lexplication-dun-changement) est écrite sans que vous la demandiez : `on_a_key` (jamais), `several_parts` (plusieurs parties) ou `always` (toujours) | `on_a_key` |
+| `ai.language` | [La langue dans laquelle l'IA vous écrit](../guides/make-it-yours.md#la-langue-de-lia). Aussi avec `volee language` | une supposition |
 | `reports` | Quand un agent finit, l'agent qui le dirige est réveillé (`wake`), l'apprend à son prochain tour (`wait`) ou n'en sait rien (`none`) | `wake` |
 | `sound.enabled` | Les sons | activé |
 | `sound.volume` | Le volume, de 0 à 100 | 70 |
@@ -68,22 +79,21 @@ Avec `,`, ou avec `volee config set <name> <value>`.
 | `birds_after` | Au bout de combien de minutes viennent [les oiseaux](../guides/birds.md) : 1, 5, 10, 30 ou `never` | 5 |
 | `birds.feathers` | `swallow` (hirondelle), `pompon` ou `nightingale` (rossignol). Pas dans `config.lua` | `swallow` |
 
-<!-- re-read with the next release: the automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. -->
-
-Par exemple, pour éteindre la relecture automatique :
+Par exemple, pour activer la relecture automatique :
 
 ```sh
-volee config set review.auto off
+volee config set review.auto on
 ```
 
-<!-- re-read with the next release: `volee config ls` will print a second line, "chosen in volee; config.lua says on,
-line 12". `volee config check` will say "what is chosen in volee over a line of this file wins". The line "config.lua
-sets sound.volume, which wins: change it there" goes away: the setting changes, and `sound set` no longer refuses a
-key of config.lua. `volee sound status` will say "(config.lua holds the rest, key by key)". For the birds and their
-delay, the window will say "…: what you keep here wins over it." -->
+La relecture automatique éteinte ne lance plus rien, même pas une relecture qui attendait. Une relecture déjà en
+cours va au bout. Réactivée, elle lit ce qui finit à partir de là : pour le reste, demandez avec `r`.
+
+[Les bonnes pratiques](#practice) se choisissent aussi dans volee, sur leur propre page des réglages (`,` puis `tab`),
+ou avec `volee practice`.
 
 `volee config ls` affiche ces réglages et dit d'où vient chaque valeur. Aucun agent ne peut les changer : volee regarde
-qui l'appelle.
+qui l'appelle. Un script sans terminal peut changer le thème, les animations, les oiseaux et les sons, mais ni le
+rappel ni les heures calmes. Le reste demande un terminal à vous, et `lead.answers` la fenêtre ou `config.lua`.
 
 :::caution
 Un agent qui peut lancer n'importe quelle commande sur votre machine peut quand même modifier `config.lua`, comme tous vos
@@ -118,6 +128,7 @@ nom et des réglages. Les projets ajoutés avec `volee repos add` n'ont besoin d
 | `path` | obligatoire | Le dossier du projet. `~` est accepté |
 | `base` | volee la trouve | La branche à laquelle le travail est comparé et dans laquelle il est fusionné |
 | `merge` | la première que permet votre hébergeur de code | Comment une pull request est fusionnée : `"merge"`, `"squash"` ou `"rebase"` |
+| `check` | aucune | La commande qui dit si un travail sur le projet passe, lancée depuis la racine d'une copie. volee ne la lance jamais : il voit un agent la lancer, et dit avant une fusion si ce qui est livré est bien ce qui a passé. `volee repos check <name> "<command>"` la déclare sans ce fichier, et l'emporte |
 | `versions` | volee le devine | `true` si une correction va dans la [prochaine version](../guides/run-a-mission.md#préparer-une-version). Au départ, oui quand la dernière étiquette ressemble à `v1.2.3` |
 
 #### La branche de base
@@ -136,16 +147,136 @@ trancher.
 
 ### review
 
-La relecture est celle de Claude Code, `/code-review`. Elle ne fait que lire et utilise votre compte.
+| Nom | Au départ | Ce que c'est |
+| --- | --- | --- |
+| `auto` | `false` | `true` : la relecture automatique, dès qu'un agent a fini un travail, sur votre quota. `false` : un travail n'est relu que quand vous tapez `r` |
+| `enabled` | `true` | `false` : aucune relecture, même avec `r` |
+| `timeout` | `300` | Le temps que peut prendre un relecteur, en secondes |
+| `concurrency` | `1` | Le nombre de relectures en même temps |
+| `explain` | `"on_a_key"` | Quand l'explication d'un travail fini est écrite sans que vous la demandiez : `"on_a_key"` (jamais), `"several_parts"` (quand le travail touche plusieurs parties) ou `"always"` (toujours). La ligne *explanation of a change* des réglages dit ce que dépense chaque valeur |
+
+Le modèle et le nombre de relecteurs sont dans les [règles](rules.md#review). Un relecteur lit vite et donne au plus
+six remarques. Un deuxième relecteur, qu'un changement à haut risque a au départ, lit à fond et en donne au plus
+douze.
+
+#### La relecture par IA
+
+La relecture est une session de Claude Code que volee lance dans la copie de l'agent, sur votre compte Claude, avec
+sa propre demande. Elle ne peut que lire :
+
+- trois outils, `Read`, `Grep` et `Glob` ;
+- pas de shell, aucun outil qui écrit, aucun outil réseau, aucun outil d'un serveur MCP ;
+- aucun hook, et un plafond sur son coût.
+
+volee lit lui-même les commits et le diff et les donne à la session comme des données. Sans shell, la session ne peut
+pas lancer vos tests ni lire plus d'historique que les commits du changement.
+
+Ce n'est plus `/code-review` de Claude Code, que vous pouvez toujours lancer vous-même dans une session à vous. Avant
+la 0.34.0, la session de relecture avait un shell limité aux commandes git et lisait les réglages de la copie :
+[passez à la 0.34.0 si vous utilisez la relecture par IA](../start/security.md#si-vous-utilisez-la-relecture-par-ia-passez-à-la-0340).
+
+#### L'explication d'un changement
+
+La même session peut expliquer un changement avant que vous lisiez son diff : ce qui change, pourquoi, cinq endroits
+au plus à regarder d'abord, ce qui n'y est pas et, quand cela aide, un parcours dans le code. Vous la demandez [dans
+la fenêtre de relecture](../guides/read-and-merge.md#demander-à-une-ia-de-lexpliquer-ou-de-le-lire-aussi), ou avec
+[`volee review <agent> --explain`](commands.md#lire-un-changement).
+
+- **Son coût est dit avant.** Les secondes d'abord, puis les tokens, qui comptent dans votre quota. L'équivalent en
+  argent n'est jamais une facture. Après, elle dit ce qu'elle a vraiment coûté et quel modèle a répondu.
+- **Elle est gardée pour le commit.** Redemander pour le même commit ne demande rien. Après un commit de plus, elle
+  est encore affichée, dite de l'ancien commit.
+- **volee vérifie ce qu'il peut.** Chaque endroit doit exister à ce commit, et chaque lien du parcours doit avoir son
+  nom sur cette ligne précise. Un lien introuvable est gardé, marqué et compté, comme dans `4 of 5 links found`. Le
+  reste est l'avis d'un modèle, et c'est dit.
+- **Dans votre langue.** Elle est écrite dans [la langue de l'IA](#ai), les noms du code laissés tels quels. Quand
+  la réponse est revenue dans une autre langue, elle le dit : vos propres consignes Claude Code peuvent l'emporter
+  sur la demande de volee.
+- **Vous seul demandez**, et vous seul arrêtez une écriture. Un agent peut lire ce qui est écrit.
+- **Pas au-dessus de 250 Ko de diff.** Rien n'est alors demandé, et volee le dit.
+
+#### Ce que la session lit de votre projet
+
+La session charge vos propres réglages et consignes Claude Code, et aucun fichier de réglages de la copie : l'agent
+dont le travail est lu aurait pu l'écrire. volee lui donne lui-même les consignes du projet, prises à la base du
+changement : `CLAUDE.md` et `AGENTS.md` de la racine, et les fichiers qu'ils nomment avec `@` dans le projet (un
+niveau, vingt fichiers, 60 Ko en tout). Elle ne reçoit pas le `CLAUDE.md` d'un sous-dossier, ni `.claude/rules`, ni
+une règle que le changement lui-même ajoute.
+
+### ai
 
 | Nom | Au départ | Ce que c'est |
 | --- | --- | --- |
-| `auto` | `true` | La relecture automatique. `false` : un travail n'est relu que quand vous tapez `r` |
-| `enabled` | `true` | `false` : aucune relecture, même avec `r` |
-| `timeout` | `300` | Le temps que peut prendre une relecture, en secondes |
-| `concurrency` | `1` | Le nombre de relectures en même temps |
+| `language` | une supposition | La langue dans laquelle vous écrit toute IA que volee lance ou interroge, telle que vous la nommez : `"français"`, `"Deutsch"`, `"pt-BR"`. Une ligne, 40 caractères au plus |
 
-Le modèle et le nombre de relecteurs sont dans les [règles](rules.md#review).
+```lua
+ai = { language = "français" }
+```
+
+Sans choix et sans cette ligne, volee lit le réglage `language` de Claude Code, où il n'écrit jamais, et s'il n'y a
+rien, c'est l'anglais. La ligne vaut jusqu'à ce que vous choisissiez dans volee ou avec `volee language` ;
+`volee language --guess` y revient. volee lui-même reste en anglais.
+
+### practice
+
+Ce que volee fait de lui-même parmi les [bonnes pratiques](../guides/good-practice.md) : une position, parmi trois.
+
+| Position | Ce que fait volee |
+| --- | --- |
+| `"look_after"` | Ce qui ne vous coûte rien, dit dans le Journal avec la façon de l'annuler. Ce qui a un coût reste seulement proposé |
+| `"propose"` | Rien de lui-même : il conseille à un moment calme, et une touche le fait |
+| `"never"` | Rien n'est fait, rien n'est dit |
+
+```lua
+practice = {
+  position = "propose",                    -- for everything
+  apart = { quiet_reports = "never" },     -- one practice, by its name
+  projects = {
+    docs = "look_after",                   -- a project, by its name in volee
+    api = { position = "never", apart = { auto_merge = "look_after" } },
+  },
+  missions = { ["big-move"] = "never" },   -- a mission, by its name
+}
+```
+
+`practice = "propose"` seul est la position pour tout. Le plus précis l'emporte : une mission, puis son projet, puis
+tout. Une pratique mise à part par son nom l'emporte sur la position d'une portée, même plus précise. Entre deux qui
+la nomment, la plus précise l'emporte.
+
+Les noms sont `heavy_session`, `model_by_task`, `quiet_reports`, `agents_at_once`, `coordinator_worth`,
+`auto_merge`, `old_guessed_waits`, `close_finished`, `stuck_agent`, `share_machine` et `hand_over`.
+[Ce que fait chacune](../guides/good-practice.md#les-pratiques). `same_file` protège le travail : aucune position ne
+l'éteint.
+
+- **Vous seul le changez**, dans volee ou avec `volee practice` : aucun agent ne le peut. Ce que vous y choisissez va
+  dans `settings.json` et l'emporte sur cette ligne, et `r` y revient.
+- **Certaines choses ne sont jamais faites sous une position générale.** `close_finished`, `stuck_agent`,
+  `share_machine` et `auto_merge` n'agissent d'eux-mêmes que là où ils sont mis à part par leur nom. `auto_merge`
+  agit aussi dans un projet que liste `auto_merge_repos` de vos [règles](rules.md), jusqu'à ce que vous choisissiez
+  quelque chose pour lui dans ce projet.
+- **Certaines sont seulement proposées dans la 0.34.0, quel que soit votre choix.** Une conversation neuve pour un
+  lead devenu lourd (`heavy_session`) et un coordinateur pour une mission qui grandit (`coordinator_worth`) attendent
+  votre accord. `hand_over` ne fait rien, sauf par votre commande, `volee mission handover`.
+- **Quel que soit votre choix**, volee ne supprime jamais un travail, ne fusionne jamais sur des vérifications qui
+  échouent, tournent encore ou sont illisibles, et ne publie jamais sans votre accord.
+- **Une pratique ajoutée par une version ultérieure** est proposée, pas faite, à quelqu'un qui a répondu dans volee
+  avant qu'elle existe. Une position écrite ici couvre ce qui vient plus tard.
+
+### share
+
+Lu seulement là où la pratique `share_machine` retient quelque chose. volee compte les suites de tests entières que
+les hooks de vos agents disent en cours. Il en tourne au moins autant : un script qui en enveloppe un autre, une
+commande en arrière-plan ou un autre terminal ne sont pas comptés. À partir de deux, la ligne du haut dit combien.
+
+| Nom | Au départ | Ce que c'est |
+| --- | --- | --- |
+| `at_once` | `2` | À partir de combien de suites de tests entières vues en même temps l'action suivante d'une mission attend. `0` ne retient rien |
+| `first` | `"nobody"` | Qui passe en premier quand une suite finit. `"nobody"` : toutes les actions retenues repartent ensemble. `"by_hand"` : aucune ne repart seule, vous dites laquelle avec `U`. `"nearest"` : la mission à qui il reste le moins d'actions, puis une de plus par minute |
+
+Les deux sont relus quand vous enregistrez le fichier. Seule l'action suivante d'une mission attend, là où un agent
+est au repos : aucune commande n'est retardée, refusée ou arrêtée. Une attente dure 15 minutes au plus, finit
+d'elle-même quand une suite finit, quand les suites ne peuvent pas être comptées et quand le daemon redémarre, et `U`
+la laisse partir. Une action que vous avez lancée vous-même n'est jamais retenue.
 
 ### lead
 
@@ -294,12 +425,24 @@ Après un changement, relancez `volee agents setup`.
 | --- | --- | --- |
 | `config.lua` | Vos réglages | Vous. volee le crée s'il n'existe pas |
 | `rules.lua` | Vos [règles](rules.md) | Vous |
-| `settings.json` | Ce que vous avez choisi avec `,` | volee |
+| `settings.json` | Ce que vous avez choisi avec `,`, bonnes pratiques comprises | volee |
 | `tui.json` | Le thème et les oiseaux | volee |
 | `sound.json` | Les sons | volee |
 | `repos.json` | Les projets que vous avez ajoutés | volee |
+| `instructions/` | [Vos propres consignes](commands.md#vos-propres-consignes) par rôle | Vous |
 
-Dans la fenêtre des thèmes, `b` change `background`, dans `tui.json` : `"terminal"` ou `"theme"`.
+Dans la fenêtre des thèmes, `b` change `background`, dans `tui.json` : `"terminal"` ou `"theme"`. `birds` garde le
+plumage et la façon de dessiner les oiseaux, et `birds_after` le délai que vous avez choisi. volee garde ce que le
+fichier contient d'autre.
+
+Ce que vous avez choisi par-dessus une ligne de `config.lua` est deux fois dans ces fichiers, la deuxième sous
+`over_config_lua`. Sans cela, comme pour un choix fait avant la 0.31.0, la ligne du fichier l'emporte. Pour les sons,
+ce que vous avez choisi l'emporte réglage par réglage, et `config.lua` tient le reste. Le programme qui joue le son
+n'est que dans `config.lua`.
+
+`sides.json`, dans le dossier où volee garde ce dont il se souvient ([`VOLEE_STATE_DIR`](environment.md)), contient le
+côté de l'arbre de chaque mission, pour que personne ne bouge d'un lancement au suivant. `sides.lock`, à côté, est
+tenu par la fenêtre qui écrit. Les perdre ne coûte que les côtés.
 
 Si volee ne peut pas lire un de ses fichiers, il le dit, le laisse tel quel et choisit la prudence : aucun son, pas de
 relecture automatique (sauf s'il se souvient que vous l'avez choisie), et le lead ne répond pas pour vous.

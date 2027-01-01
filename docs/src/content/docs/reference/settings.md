@@ -7,17 +7,25 @@ Everything works with no setting at all. When you want to change something, ther
 
 - **in volee**: press `,`. It has the settings that people change most, and each change counts immediately;
 - **from a terminal**: `volee config set` changes the same ones, all but one;
-- **in a file**, `~/.config/volee/config.lua`. It has more of them, and wins over the two others.
-
-<!-- re-read with the next release: config.lua no longer wins. What you choose in volee wins over it, both are shown,
-r goes back to the file, and volee never writes that file. A line held by config.lua will say "Written in config.lua.
-What you choose here wins over it:", with the keys "←→ change   e open it". A line chosen over it will say "Chosen in
-volee; config.lua says "on": r to go back to it.", with "←→ change   r config.lua   e open it". Elsewhere the key
-stays "r default". -->
+- **in a file**, `~/.config/volee/config.lua`. It has more of them.
 
 volee creates `config.lua` when there is none, during the first start or with `volee config init`. It
-never changes a file that exists. A setting written there can no longer be changed in volee, which
-says so on its line.
+never changes a file that exists.
+
+## What you choose in volee wins
+
+Every line of the settings changes in volee, whether or not `config.lua` says it. What you choose in volee, or
+with `volee config set`, over a line of `config.lua` wins from then on.
+
+- **Both are shown.** The line in volee and `volee config ls` give your choice and what the file says.
+- **One key goes back.** `r` on the line, or `volee config reset <name>`, takes your choice away: the line of
+  `config.lua` holds again, or the default when the file says nothing.
+- **The file can win again.** A line you write in `config.lua` after a choice wins until you choose again.
+- **`lead.answers` is more careful.** It counts only when you chose it in the window, and a "no" you write in
+  `config.lua` after a yes holds. Going back with `r` to a line of `config.lua` that lets the lead answer asks you
+  first.
+
+Before 0.31.0 the file won, and a setting written there could not be changed in volee.
 
 ## An example
 
@@ -51,7 +59,9 @@ With `,`, or with `volee config set <name> <value>`.
 | Name | What it is | Default |
 | --- | --- | --- |
 | `lead.answers` | [The lead answers for you](../guides/work-with-a-lead.md#let-it-answer-questions-for-you). Not with `volee config set` | off |
-| `review.auto` | Automatic review: an AI reviews each finished work, without your asking. `on` or `off` | on, unless you chose otherwise at the first start |
+| `review.auto` | Automatic review: an AI reviews each finished work, without your asking, on your quota. `on` or `off` | off. An installation from before 0.31.0 keeps it on |
+| `review.explain` | When [the explanation of a change](#the-explanation-of-a-change) is written without your asking: `on_a_key` (never), `several_parts` or `always` | `on_a_key` |
+| `ai.language` | [The language the AI writes to you in](../guides/make-it-yours.md#the-language-of-the-ai). Also with `volee language` | a guess |
 | `reports` | An agent that finishes wakes the one above it (`wake`), waits for its next turn (`wait`), or says nothing (`none`) | `wake` |
 | `sound.enabled` | Sounds | on |
 | `sound.volume` | The volume, from 0 to 100 | 70 |
@@ -67,22 +77,22 @@ With `,`, or with `volee config set <name> <value>`.
 | `birds_after` | After how many minutes [the birds](../guides/birds.md) come: 1, 5, 10, 30 or `never` | 5 |
 | `birds.feathers` | `swallow`, `pompon` or `nightingale`. Not in `config.lua` | `swallow` |
 
-<!-- re-read with the next release: the automatic review is off until you choose it on a new installation, and an installation that already runs keeps it on. -->
-
-To turn the automatic review off, for example:
+To turn the automatic review on, for example:
 
 ```sh
-volee config set review.auto off
+volee config set review.auto on
 ```
 
-<!-- re-read with the next release: `volee config ls` will print a second line, "chosen in volee; config.lua says on,
-line 12". `volee config check` will say "what is chosen in volee over a line of this file wins". The line "config.lua
-sets sound.volume, which wins: change it there" goes away: the setting changes, and `sound set` no longer refuses a
-key of config.lua. `volee sound status` will say "(config.lua holds the rest, key by key)". For the birds and their
-delay, the window will say "…: what you keep here wins over it." -->
+The automatic review switched off starts nothing more, not even a review that was waiting. One that runs already
+completes. Switched on again, it reads what finishes from then on: ask with `r` for the rest.
+
+[Good practice](#practice) is chosen in volee too, on its own page of the settings (`,` then `tab`), or with
+`volee practice`.
 
 `volee config ls` prints them, with where each value comes from. No agent can change them: volee looks
-at who calls.
+at who calls. A script with no terminal may change the theme, the animations, the birds and the sounds, but
+neither the reminder nor the quiet hours. The rest needs a terminal of yours, and `lead.answers` the window or
+`config.lua`.
 
 :::caution
 An agent that may run any command on your machine can still edit `config.lua`, as it can edit any of
@@ -117,6 +127,7 @@ gives a name and settings. Those you add with `volee repos add` need nothing her
 | `path` | required | Its folder. `~` works |
 | `base` | volee finds it | The branch that work is compared with and merged into |
 | `merge` | the first your code host allows | How a pull request is merged: `"merge"`, `"squash"` or `"rebase"` |
+| `check` | none | The command that says whether work on the project passes, run from the root of a copy. volee never runs it: it sees an agent run it, and says before a merge whether what is delivered is what it passed on. `volee repos check <name> "<command>"` declares it without this file, and wins |
 | `versions` | volee finds it | Whether a fix goes into the [next version](../guides/run-a-mission.md#prepare-a-version). By default, yes when the latest tag looks like `v1.2.3` |
 
 #### The base branch
@@ -135,16 +146,135 @@ settle it.
 
 ### review
 
-The review is the one of Claude Code, `/code-review`. It only reads, and uses your account.
+| Name | Default | What it is |
+| --- | --- | --- |
+| `auto` | `false` | `true`: automatic review, as soon as an agent has finished work, on your quota. `false`: work is reviewed only when you press `r` |
+| `enabled` | `true` | `false`: no review at all, not even with `r` |
+| `timeout` | `300` | Seconds one reviewer may take |
+| `concurrency` | `1` | How many run at the same time |
+| `explain` | `"on_a_key"` | When the explanation of a finished work is written without your asking: `"on_a_key"` (never), `"several_parts"` (when the work touches several parts) or `"always"`. The line *explanation of a change* of the settings says what each value spends |
+
+The model and the number of reviewers are in the [rules](rules.md#review). One reviewer reads quickly and gives at
+most six findings. A second reviewer, which a change of high risk has by default, reads thoroughly and gives at
+most twelve.
+
+#### The AI review
+
+The review is a session of Claude Code that volee starts in the copy of the agent, on your Claude account, with a
+request of its own. It can only read:
+
+- three tools, `Read`, `Grep` and `Glob`;
+- no shell, no tool that writes, no network tool, no tool of an MCP server;
+- no hook, and a ceiling on its cost.
+
+volee reads the commits and the diff itself and gives them to the session as data. Having no shell, the session
+cannot run your tests or read more history than the commits of the change.
+
+This is no longer `/code-review` of Claude Code, which you can still run yourself in a session of your own.
+Before 0.34.0 the review session had a shell limited to git commands and read the settings of the copy:
+[update if you use the AI review](../start/security.md#if-you-use-the-ai-review-update-to-0340).
+
+#### The explanation of a change
+
+The same session can explain a change before you read its diff: what changes, why, at most five places to look at
+first, what is not in it, and, when it helps, one path through the code. You ask for it [in the review
+window](../guides/read-and-merge.md#ask-an-ai-to-explain-it-or-to-read-it-too), or with
+[`volee review <agent> --explain`](commands.md#read-a-change).
+
+- **What it costs is said before.** The seconds first, then the tokens, which count in your quota. The equivalent
+  in money is never a bill. After, it says what it really cost and which model answered.
+- **It is kept for the commit.** Asking again for the same commit asks nothing. After one more commit it is still
+  shown, said to be of the older commit.
+- **volee checks what it can.** Each place must exist at that commit, and each link of the path must have its name
+  on that exact line. A link not found is kept, marked and counted, as in `4 of 5 links found`. The rest is the
+  opinion of a model, and is said to be.
+- **In your language.** It is written in [the language of the AI](#ai), names of the code left as they are. When
+  the answer came back in another language, it says so: your own Claude Code instructions can win over the request
+  of volee.
+- **Only you ask**, and only you stop a writing. An agent can read what is written.
+- **Not above 250 KB of diff.** Nothing is asked then, and volee says so.
+
+#### What the session reads of your project
+
+The session loads your own Claude Code settings and instructions, and no settings file of the copy: the agent
+whose work is read could have written it. volee gives it the instructions of the project itself, from the base of
+the change: `CLAUDE.md` and `AGENTS.md` of the root, and the files they name with `@` in the project (one level,
+twenty files, 60 KB in all). It is not given the `CLAUDE.md` of a sub-folder, `.claude/rules`, or a rule that the
+change itself adds.
+
+### ai
 
 | Name | Default | What it is |
 | --- | --- | --- |
-| `auto` | `true` | Automatic review. `false`: work is reviewed only when you press `r` |
-| `enabled` | `true` | `false`: no review at all, not even with `r` |
-| `timeout` | `300` | Seconds a review may take |
-| `concurrency` | `1` | How many run at the same time |
+| `language` | a guess | The language every AI that volee starts or asks writes to you in, as you name it: `"français"`, `"Deutsch"`, `"pt-BR"`. One line, 40 characters at most |
 
-The model and the number of reviewers are in the [rules](rules.md#review).
+```lua
+ai = { language = "français" }
+```
+
+Without a choice and without this line, volee reads the `language` setting of Claude Code, where it never writes,
+and with nothing there it is English. The line holds until you choose in volee or with `volee language`;
+`volee language --guess` goes back to it. volee itself stays in English.
+
+### practice
+
+What volee does of [good practice](../guides/good-practice.md) by itself: one position, among three.
+
+| Position | What volee does |
+| --- | --- |
+| `"look_after"` | What costs you nothing, said in the Journal with how to undo it. What has a cost is still only proposed |
+| `"propose"` | Nothing by itself: it advises at a calm moment, and one key does it |
+| `"never"` | Nothing is done, nothing is said |
+
+```lua
+practice = {
+  position = "propose",                    -- for everything
+  apart = { quiet_reports = "never" },     -- one practice, by its name
+  projects = {
+    docs = "look_after",                   -- a project, by its name in volee
+    api = { position = "never", apart = { auto_merge = "look_after" } },
+  },
+  missions = { ["big-move"] = "never" },   -- a mission, by its name
+}
+```
+
+`practice = "propose"` alone is the position for everything. The narrowest wins: a mission, then its project, then
+everything. A practice set apart by its name wins over the position of a scope, even a narrower one. Between two
+that name it, the narrowest wins.
+
+The names are `heavy_session`, `model_by_task`, `quiet_reports`, `agents_at_once`, `coordinator_worth`,
+`auto_merge`, `old_guessed_waits`, `close_finished`, `stuck_agent`, `share_machine` and `hand_over`.
+[What each one does](../guides/good-practice.md#the-practices). `same_file` protects the work: no position turns it
+off.
+
+- **Only you change it**, in volee or with `volee practice`: no agent does. What you choose there goes to
+  `settings.json` and wins over this line, and `r` goes back to it.
+- **Some things are never done under a general position.** `close_finished`, `stuck_agent`, `share_machine` and
+  `auto_merge` act by themselves only where they are set apart by their name. `auto_merge` also acts in a project
+  that `auto_merge_repos` of your [rules](rules.md) lists, until you choose something for it in that project.
+- **Some are only proposed in 0.34.0, whatever you choose.** A fresh conversation for a heavy lead
+  (`heavy_session`) and a coordinator for a mission that grows (`coordinator_worth`) wait for your yes.
+  `hand_over` does nothing but by your command, `volee mission handover`.
+- **Whatever you choose**, volee never deletes work, merges on checks that fail, still run or cannot be read, or
+  publishes without your yes.
+- **A practice added by a later version** is proposed, not done, to somebody who answered in volee before it
+  existed. A position written here covers what comes later.
+
+### share
+
+Read only where the practice `share_machine` holds something. volee counts the whole test runs that the hooks of
+your agents say are running. At least that many run: a wrapper, a command in the background or another terminal
+is not counted. From two, the top line says how many.
+
+| Name | Default | What it is |
+| --- | --- | --- |
+| `at_once` | `2` | From how many whole test runs seen at once the next action of a mission waits. `0` holds nothing |
+| `first` | `"nobody"` | Who goes first when a run ends. `"nobody"`: every held action goes on together. `"by_hand"`: none goes by itself, you say who with `U`. `"nearest"`: the mission with the fewest actions left, then one more a minute |
+
+Both are read again when you save the file. Only the next action of a mission waits, where an agent rests: no
+command is delayed, refused or stopped. A hold lasts 15 minutes at most, ends by itself when a run ends, when the
+runs cannot be counted and when the daemon starts again, and `U` lets it go. An action you started yourself is
+never held.
 
 ### lead
 
@@ -294,12 +424,23 @@ After a change, run `volee agents setup` again.
 | --- | --- | --- |
 | `config.lua` | Your settings | You. volee creates it when there is none |
 | `rules.lua` | Your [rules](rules.md) | You |
-| `settings.json` | What you chose with `,` | volee |
+| `settings.json` | What you chose with `,`, good practice included | volee |
 | `tui.json` | The theme and the birds | volee |
 | `sound.json` | The sounds | volee |
 | `repos.json` | The projects you added | volee |
+| `instructions/` | [Your own instructions](commands.md#your-own-instructions) per role | You |
 
-`background` in `tui.json` is what `b` changes in the theme window: `"terminal"` or `"theme"`.
+`background` in `tui.json` is what `b` changes in the theme window: `"terminal"` or `"theme"`. `birds` keeps the
+plumage and the way the birds are drawn, and `birds_after` the wait you chose. volee keeps what else the file
+holds.
+
+What you chose over a line of `config.lua` is in these files twice, the second time under `over_config_lua`.
+Without it, as for a choice made before 0.31.0, the line of the file wins. For the sounds, what you chose wins key
+by key, and `config.lua` holds the rest. The program that plays the sound is only in `config.lua`.
+
+`sides.json`, in the folder where volee keeps what it remembers ([`VOLEE_STATE_DIR`](environment.md)), holds the
+side of the tree each mission has, so that nobody moves from one start to the next. `sides.lock`, beside it, is
+held by the window that writes. Losing them costs only the sides.
 
 If volee cannot read one of its files, it says so, leaves it as it is, and takes the careful side: no
 sound, no review by itself unless it remembers that you chose it, and a lead that does not answer for

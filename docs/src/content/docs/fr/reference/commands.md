@@ -35,6 +35,11 @@ volee qui tourne en arrière-plan, le lance s'il n'est pas là.
 | `--session <id>` | `volee events` | Seulement cette session |
 | `--limit <n>` | `volee events` | Seulement les derniers événements |
 
+`volee ls` et `volee agents` disent `waits for you` (vous attend) pour un agent au repos qui dit qu'il attend, et
+`seems to wait` (semble attendre) quand volee ne fait que le supposer. `interrupted` (interrompu) est l'heure à
+laquelle un agent a été coupé après que vous lui avez dit quelque chose, quand il n'a pas continué. `delivered`
+(livré) est le nombre de commits qu'un agent a remis à la branche de sa mission. Aucun mot d'un message n'est affiché.
+
 ## Lancer un agent
 
 | Commande | Ce qu'elle fait |
@@ -63,6 +68,13 @@ en arrière-plan, et volee peut l'ouvrir. volee refuse un nom déjà pris et en 
 | `--worker-effort <effort>` | `mission`, `lead` | Le niveau d'effort des agents qu'il lance |
 | `--permission-mode <mode>` | les trois | Le mode d'autorisation : `manual`, `acceptEdits`, `auto` ou `plan`. Un agent ne peut pas utiliser cette option |
 | `--lead-answers <yes or no>` | `worker`, `mission` | `yes` : son lead [répond à ses questions pour vous](../guides/work-with-a-lead.md#le-laisser-répondre-aux-questions-pour-vous). Un agent ne peut pas utiliser cette option |
+| `--questions-first` | `worker`, `mission` | Pour une tâche vague : l'agent vous pose d'abord ses questions, chacune avec la réponse qu'il conseille, puis travaille. Inactive tant que vous ne la donnez pas. Tout le monde peut la demander |
+
+À un lancement, volee dit ce qu'il a à dire, et ne refuse rien : pourquoi il a choisi ce modèle, combien d'agents
+travaillent déjà quand celui-ci en fait plus de trois, et un fichier que nomment à la fois cette tâche et l'action
+d'un autre agent. Les deux premiers suivent [les bonnes pratiques](../guides/good-practice.md#les-pratiques) :
+réglés sur `never`, ils ne disent rien. L'avis sur un fichier commun est toujours donné. Seuls les chemins écrits
+dans les tâches sont comparés.
 
 ### Le modèle que volee choisit
 
@@ -79,6 +91,44 @@ pourquoi :
 
 *Best* (le meilleur) et *light* (le léger) sont `opus` et `haiku`, sauf si [vous en décidez autrement](settings.md#claude).
 
+### Vos propres consignes
+
+Un lead, un coordinateur et un worker reçoivent chacun des consignes de volee. Vous ajoutez les vôtres, dans des
+fichiers que vous écrivez à côté de `config.lua` : `instructions/lead.md`, `instructions/coordinator.md` et
+`instructions/worker.md` pour tous vos projets, puis `instructions/projects/<project>/coordinator.md` et `worker.md`
+pour un seul.
+
+| Commande | Ce qu'elle fait |
+| --- | --- |
+| `volee instructions` | Liste les fichiers qui existent, et la longueur de chacun |
+| `volee instructions show <role>` | Affiche tout le texte que recevrait maintenant un agent de ce rôle : le vôtre, puis celui de volee. `<role>` vaut `lead`, `coordinator` ou `worker` |
+
+`--repo <project>`, avec `volee instructions show`, est le projet où il travaillerait.
+
+Vos mots sont la première chose que lit l'agent, le fichier général puis celui du projet, en entier et tels quels.
+volee n'écrit aucun de ces fichiers, et n'en lit aucun dans un dépôt. Ce qui vaut toujours (votre propre accord pour
+un push, une publication, une installation ou une perte, l'outil de question, ne jamais attendre en boucle) est dit
+en dernier dans toutes les consignes, et aucun fichier ne le change. Un changement n'atteint un agent qu'à son
+prochain lancement. Un fichier que volee ne peut pas lire comme du texte fait refuser le lancement, et volee le
+nomme. Un agent ne peut lire que le texte de son propre rôle.
+
+### La langue de l'IA
+
+La langue dans laquelle vous écrit toute IA que volee lance ou interroge : les réponses, les questions et les comptes
+rendus des agents. [Plus de détails dans le guide](../guides/make-it-yours.md#la-langue-de-lia)
+
+| Commande | Ce qu'elle fait |
+| --- | --- |
+| `volee language` | Dit quelle est cette langue, et comment volee la connaît : votre choix, ou une supposition et d'où elle vient |
+| `volee language <name>` | La choisit, telle que vous la nommez : `français`, `Deutsch`, `pt-BR`. Une ligne, 40 caractères au plus |
+| `volee language --guess` | Retire votre choix : c'est de nouveau la supposition, ou la ligne de `config.lua` |
+| `volee language --skip` | Garde la supposition comme supposition, et la question ne vous est plus posée |
+
+`--json` affiche ce que répond le daemon. Sans choix, volee lit le réglage `language` de Claude Code, où il n'écrit
+jamais, et s'il n'y a rien, c'est l'anglais. Vous seul choisissez : un agent est refusé. Un agent déjà au travail
+garde la langue de son lancement, et ce qui va dans un dépôt suit les règles de ce dépôt. volee lui-même reste en
+anglais.
+
 ## Suivre une mission
 
 | Commande | Ce qu'elle fait |
@@ -92,6 +142,8 @@ pourquoi :
 | `volee mission rename <name> <new name>` | Change le nom affiché de la mission. Sa branche garde l'ancien nom |
 | `volee mission version <name> <x.y.z>` | Change le numéro de la version que la mission prépare, ou lui demande d'en préparer une |
 | `volee mission close <name>` | Clôt (ferme) la mission et [range ce qu'elle laisse](../guides/tidy-up.md#clore-une-mission) |
+| `volee mission coordinate <name>` | Lance un nouveau [coordinateur](../guides/good-practice.md#un-coordinateur-quand-la-mission-grandit) au-dessus des agents d'une mission qui n'en a pas. Personne n'est arrêté |
+| `volee mission handover <agent> [<name>]` | Passe un agent à une autre mission du même projet, avec [les commits qu'il tient encore](../guides/good-practice.md#le-travail-qui-reste). Aucun commit ne bouge |
 | `volee fix <repository> "<what is wrong>"` | Ajoute une correction à la [prochaine version](../guides/run-a-mission.md#préparer-une-version) d'un projet |
 
 | Option | Pour | Ce qu'elle fait |
@@ -99,17 +151,87 @@ pourquoi :
 | `--all` | `ls` | Ajoute les missions closes |
 | `--json` | `ls`, `show`, `close` | Affiche du JSON |
 | `--model <model>`, `--effort <effort>` | `ask`, `start`, `volee fix` | Le modèle ou le niveau d'effort de l'action. Si l'agent en place en utilise un autre, un nouvel agent se charge de l'action |
+| `--model <model>`, `--effort <effort>` | `coordinate` | Le modèle et le niveau d'effort du coordinateur |
 | `--now` | `ask`, `start` | N'attend pas la fin du travail en cours : un nouvel agent démarre à côté |
 | `--untested` | `start` | Publie une version dont volee n'a pas vu les tests réussir |
 | `--before <number>` | `move` | L'action devant laquelle placer celle-ci |
 | `--summary <line>` | `close` | La ligne conservée avec la mission |
-| `--dry-run` | `close` | Dit ce qui serait arrêté, supprimé et gardé. Ne change rien |
+| `--dry-run` | `close`, `handover` | Dit ce qui serait arrêté, supprimé et gardé, ou ce qui serait fait. Ne change rien |
 | `--remove <copy>` | `close` | Supprime cette copie, même si elle contient des fichiers que git ignore : ils sont perdus. Répétez l'option pour une autre copie |
 | `--undone <numbers>` | `close` | Clôt la mission sans ces actions, demandées mais pas faites : `--undone 2,3` |
 | `--frozen` | `close` | Clôt la mission même si Claude Code indique que le coordinateur travaille encore, à condition que volee ait vu son tour se terminer |
+| `--finished` | `close` | Ne la clôt que si elle est entièrement finie : refuse, sans rien changer, dès qu'une copie resterait, qu'un agent serait laissé, qu'une action n'est pas faite ou qu'un accord est nécessaire. C'est ce que lance volee quand il [clôt lui-même une mission finie](../guides/good-practice.md#une-mission-finie) |
+| `--stop-nobody` | `close --finished` | Refuse aussi quand il faudrait arrêter un agent |
+| `--back` | `coordinate` | Le retour : la mission est de nouveau sous celui qui l'a demandée. Ses agents sont prévenus une fois. Le coordinateur apprend qu'il ne coordonne plus rien, et reste jusqu'à ce que vous y mettiez fin |
+| `--back` | `handover` | Le reprend : l'agent est de nouveau un worker de sa première mission. Rien n'est défait dans git |
+
+- **`volee mission coordinate`** est pour vous et pour le lead qui dirige la mission. Le coordinateur démarre en
+  arrière-plan dans Claude Code, à partir de ce que volee garde de la mission : son objectif, ses actions, ses agents
+  et ce qui a été demandé à chacun, les derniers comptes rendus, les questions qui attendent. Chaque agent apprend
+  une fois, à sa prochaine étape, qu'il rend compte au coordinateur. La commande est refusée, avec la raison, pour
+  une mission qui a un coordinateur, qui est en train d'être close ou dans laquelle personne ne travaille.
+- **`volee mission handover`** est pour vous, ou pour un lead qui dirige les deux missions. L'agent devient un worker
+  de l'autre mission, y reçoit une action, et lit une fois, à sa prochaine étape, comment livrer ce qu'il a laissé.
+  Sans mission nommée, la seule qui peut le prendre est choisie, et s'il y en a plusieurs elles sont nommées. La
+  commande est refusée, avec la raison, pour un agent qui travaille, qui demande quelque chose ou qui fait encore une
+  action, pour un lead ou un coordinateur, quand il ne reste rien, et d'un projet à un autre. Dans la 0.34.0, cela ne
+  se fait que par cette commande : volee ne propose aucun passage et n'en fait aucun de lui-même.
+- **`volee mission close --finished`** refuse avec une ligne par raison. `--remove`, `--frozen` et `--undone` ne
+  peuvent pas être données avec elle.
 
 C'est vous, ou le lead qui dirige la mission, qui pouvez la clore, la renommer ou publier sa version. Son coordinateur
 ne le peut pas.
+
+## Lire un changement
+
+`volee review` affiche ce que la branche d'un agent change par rapport à sa base, comme le montre une pull request.
+[La même chose, dans l'interface](../guides/read-and-merge.md#lire-le-changement)
+
+| Commande | Ce qu'elle fait |
+| --- | --- |
+| `volee review <agent>` | L'arbre de ses fichiers dans l'ordre de lecture, avec ses groupes et ses comptes. Elle ne fait que lire |
+| `volee review <agent> --file <path>` | Le diff d'un fichier, chaque ligne avec son numéro dans l'ancien et dans le nouveau fichier |
+| `volee review <agent> --parts` | Les parties du projet que touche le changement, et les liens entre elles |
+| `volee review <agent> --summary` | Ce qu'est ce travail, en trois parties : ce qui était demandé, ce que l'agent dit avoir fait, et ce que volee a vérifié lui-même |
+| `volee review <agent> --approve` | Finit votre lecture sans rien à signaler : volee retient que vous avez approuvé le commit où en est la branche |
+| `volee review <agent> --approve-back` | Retire votre approbation |
+| `volee review <agent> --explain` | L'[explication](../guides/read-and-merge.md#demander-à-une-ia-de-lexpliquer-ou-de-le-lire-aussi) du changement par une IA : ce qu'il fait, pourquoi, où regarder d'abord, et un parcours dans le code |
+| `volee review <agent> --price` | Ce que coûteraient l'explication, la relecture, ou les deux : le temps, puis les tokens. Ne demande rien |
+| `volee review <agent> --stop-explain` | Arrête l'explication en cours d'écriture |
+
+| Option | Pour | Ce qu'elle fait |
+| --- | --- | --- |
+| `--all` | l'arbre | Liste tous les fichiers : déplie les fichiers de verrouillage, les fichiers générés et les dossiers d'un gros changement |
+| `--since <commit>` | l'arbre | Seulement ce qui a changé après ce commit, donné par son nom entier |
+| `--offset <line>` | `--file` | La première ligne à afficher, comptée sur le diff |
+| `--lines <count>` | `--file` | Le nombre de lignes à afficher au plus. `0` les affiche toutes |
+| `--whole` | `--summary` | Toute la demande et tout le compte rendu, pas seulement leur première phrase |
+| `--with-review` | `--explain` | Demande aussi la relecture, dans la même session |
+| `--again` | `--explain` | Redemande, pour le dernier commit, même quand une explication est déjà écrite |
+| `--json` | toutes | Affiche ce que répond le daemon, en JSON |
+
+- **L'arbre** donne les fichiers dans l'ordre où ils se lisent le mieux : les tests, les interfaces et les données,
+  le code, la documentation, la configuration. Les fichiers de verrouillage et les fichiers générés tiennent sur une
+  ligne par groupe, avec la raison pour laquelle volee les y a mis, et leurs lignes sont comptées à part. Chaque ligne
+  dit comment le fichier a changé (`A` ajouté, `M` modifié, `D` supprimé, `R` renommé, `C` copié, `T` devenu une
+  autre sorte de chose), ses lignes ajoutées et retirées, et `edited, not committed` pour un fichier qui diffère, dans
+  la copie, de ce qui est dans un commit. Au-dessus de 300 fichiers, les dossiers sont repliés avec leurs comptes.
+- **`--file`** affiche les 2000 premières lignes d'un diff. La dernière ligne dit alors combien il en reste, et la
+  commande qui les affiche. Une ligne de plus de 4096 octets est coupée et dit de combien.
+- **`--parts`** lit chaque paquet que déclare un `Cargo.toml` ou un `package.json`, et les liens que leurs manifestes
+  déclarent entre eux. Les dossiers `node_modules`, `vendor`, `target` et `third_party` ne sont pas lus.
+- **`--summary`** affiche `ASKED`, `DONE` et `TO KNOW`. `DONE` est la parole de l'agent, pas une preuve. Chaque ligne
+  de `TO KNOW` dit d'où elle vient. Aucune IA n'est appelée.
+- **`--approve`** dit les fichiers que vous n'avez pas lus, et un fichier modifié hors d'un commit, et n'est refusée
+  pour aucun des deux. Quand l'agent fait un nouveau commit, le travail attend d'être relu. Rien n'est fusionné.
+- **`--explain`** interroge la [session de relecture](settings.md#la-relecture-par-ia) quand ce commit n'a pas
+  d'explication, ce qui consomme votre quota, et ne coûte rien la deuxième fois. Après un commit de plus, elle affiche
+  l'ancienne, dite de son commit, jusqu'à ce que vous redemandiez avec `--again`. Le coût affiché est un équivalent en
+  argent, jamais une facture. Rien n'est demandé pour un changement de plus de 250 Ko de diff.
+
+Approuver, retirer une approbation, demander une explication et en arrêter une n'appartiennent qu'à vous : tapées
+par un agent, ou depuis un endroit où volee ne peut pas dire qui demande, ces commandes sont refusées et rien ne
+change. Tout le monde peut lire.
 
 ## Répondre et écrire
 
@@ -119,6 +241,7 @@ ne le peut pas.
 | `volee tell <agent> "<message>"` | Écrit à l'agent. `mission:<name>` écrit au coordinateur d'une mission. `-` lit le message sur l'entrée standard |
 | `volee tell --list` | Liste les derniers messages et dit où en est chacun |
 | `volee tell --take-back <number>` | Annule un message qui n'est pas encore parti |
+| `volee report now <agent>` | Envoie maintenant les [comptes rendus que volee retient](../guides/good-practice.md#un-compte-rendu-qui-ne-demande-rien) pour un agent parce qu'ils ne lui demandent rien. `volee report` seule liste cette commande. L'agent est réveillé pour les lire, une fois |
 
 | Option | Pour | Ce qu'elle fait |
 | --- | --- | --- |
@@ -139,6 +262,8 @@ pas répondre à votre place, sauf si c'est un lead à qui vous [l'avez permis](
 | `volee link <session> mission <name>` | Fait de la session le coordinateur d'une mission |
 | `volee link <session> lead` | Fait de la session un lead |
 | `volee link <session> alone` | Retire son rôle à la session |
+| `volee fresh <lead>` | Donne à un [lead devenu lourd](../guides/good-practice.md#un-lead-devenu-lourd) une conversation neuve : même nom, même rôle, mêmes agents sous ses ordres |
+| `volee rename <lead> <name>` | Donne à un lead un autre nom affiché : 40 lettres, chiffres, `-`, `_` ou `.` au plus |
 
 | Option | Pour | Ce qu'elle fait |
 | --- | --- | --- |
@@ -153,6 +278,18 @@ pas répondre à votre place, sauf si c'est un lead à qui vous [l'avez permis](
 | `--lead <lead>` | `link … worker`, `link … mission` | Le lead pour lequel la session travaille |
 | `--mission <name>` | `link … worker` | La mission pour laquelle la session travaille |
 | `--objective <text>` | `link … mission` | L'objectif de la mission |
+| `--back` | `fresh` | Revient à sa conversation d'avant, qui est relue en entier |
+
+- **`volee fresh`** n'appartient qu'à vous, et ne vaut que pour un lead que volee a lancé en arrière-plan. C'est fait
+  dès que le lead est au repos et que rien n'attend : d'ici là, `volee ls` dit ce qui le retient, et votre accord est
+  gardé trente minutes. Quand ses notes sont plus anciennes que votre dernier mot, volee les lui demande d'abord, ce
+  qui fait un tour de plus dans cette conversation. Il ne les demande pas quand le cache du lead est froid, et le
+  dit. La conversation d'avant est arrêtée, jamais supprimée. Pour un lead dans un terminal à vous, volee prépare
+  seulement le résumé et dit de taper `/clear` dans ce terminal.
+- **`volee rename`** n'appartient qu'à vous. Sa session, son rôle, ses missions, ses messages et ses liens restent
+  tels quels, et tous les noms qu'il a eus le désignent encore. Claude Code continue d'appeler sa session par le
+  premier nom. Un nom qu'un autre agent a ou a eu est refusé. Redonner au lead le nom de son lancement retire
+  l'autre. Pour un coordinateur, c'est sa mission qui reçoit le nom, comme avec `volee mission rename`.
 
 ## Prendre un travail fini, et ranger
 
@@ -184,6 +321,7 @@ coordinateur, pour `volee release`.
 | `volee repos ls` | Liste les projets que volee connaît |
 | `volee repos add <path>` | Ajoute un projet |
 | `volee repos rm <name>` | Oublie un projet. Ses fichiers ne sont pas touchés |
+| `volee repos check <name> "<command>"` | Déclare la commande qui dit si un travail sur un projet passe, ou affiche celle qui est déclarée. volee ne la lance jamais : il voit un agent la lancer, et dit avant une fusion si ce qui est livré est bien ce qui a passé |
 | `volee completions <shell>` | Affiche ce qui complète les commandes avec tab : `bash`, `elvish`, `fish`, `powershell` ou `zsh` |
 
 | Option | Pour | Ce qu'elle fait |
@@ -197,38 +335,42 @@ coordinateur, pour `volee release`.
 | `--project <folder>` | `volee doctor` | Le projet dont le lien avec l'agent est vérifié |
 | `--user` | `volee doctor` | Vérifie seulement le lien de votre compte avec l'agent |
 | `--remove` | `volee doctor` | Retire les lignes de volee du projet, ou de votre compte avec `--user` |
+| `--none` | `volee repos check` | Retire la déclaration |
 
 ## Choisir vos réglages
-
-<!-- re-read with the next release: `volee config ls` will print a second line, "chosen in volee; config.lua says on,
-line 12". `volee config check` will say "what is chosen in volee over a line of this file wins". The window of the
-themes will say "config.lua sets theme = "nord": the one you keep here wins over it." `volee theme ls` will say "…:
-`theme set` wins over it.", or "chosen in volee; config.lua says "nord": `volee config reset theme` goes back to it."
-`theme set` will no longer refuse a key of config.lua. The line "config.lua sets sound.volume, which wins: change it
-there" goes away: the setting changes, and `sound set` no longer refuses a key of config.lua. `volee sound status`
-will say "(config.lua holds the rest, key by key)". -->
 
 | Commande | Ce qu'elle fait |
 | --- | --- |
 | `volee config ls` | Liste les réglages, avec leur valeur et l'endroit d'où elle vient |
 | `volee config set <name> <value>` | Change un réglage |
-| `volee config reset <name>` | Remet un réglage à sa valeur de départ |
+| `volee config reset <name>` | Retire votre choix : retour à ce que dit `config.lua`, ou à la valeur de départ |
 | `volee config init` | Écrit un exemple de `config.lua`, s'il n'y en a pas |
 | `volee config check` | Dit si `config.lua` est juste |
 | `volee config path` | Dit où est `config.lua` |
 | `volee theme ls` | Liste les [thèmes](themes.md) |
-| `volee theme set <name>` | Choisit un thème |
+| `volee theme set <name>` | Choisit un thème, aussitôt dans toutes les fenêtres ouvertes de volee |
 | `volee sound status` | Dit ce qui sonne, et avec quel programme |
 | `volee sound ls` | Liste les sons de votre système |
 | `volee sound test [<kind>]` | Joue le son de `question`, `permission`, `opinion` ou `finished` |
-| `volee sound set <name> <value>` | Change un réglage du son, comme `volume 40` ou `permission.enabled on` |
+| `volee sound set <name> <value>` | Change un réglage du son, comme `volume 40` ou `permission.enabled on`. Gardé dans `sound.json` |
+| `volee practice` | Montre ce que volee fait de lui-même parmi les [bonnes pratiques](../guides/good-practice.md), et les conseils qui ne sont plus donnés |
+| `volee practice set <position>` | Choisit `look_after` (volee s'en occupe), `propose` ou `never`, pour tout |
+| `volee practice reset` | Retire un choix : il suit de nouveau ce qui est au-dessus de lui |
+| `volee practice give-back <number>` | Fait redonner un conseil, par son numéro dans la liste de `volee practice` |
 
 | Option | Pour | Ce qu'elle fait |
 | --- | --- | --- |
 | `--repo <folder>` | `volee config init` | Écrit un fichier où ce projet est listé. Répétez l'option pour un autre projet |
 | `--no-auto-review` | `volee config init` | Écrit un fichier qui désactive la relecture automatique. Sans fichier : `volee config set review.auto off` |
+| `--project <project>`, `--mission <mission>` | `volee practice` et ses trois commandes | Pour un projet ou une mission, et non pour tout |
+| `--only <practice>` | `volee practice set`, `reset` | Seulement cette pratique, par son nom, comme `auto_merge` |
 
 Les noms des réglages sont dans [Les réglages](settings.md). Un agent ne peut pas les changer.
+
+Ce que vous choisissez avec ces commandes [l'emporte sur une ligne de `config.lua`](settings.md#ce-que-vous-choisissez-dans-volee-lemporte),
+comme ce que vous choisissez avec `,` dans volee. `volee config ls` affiche alors une deuxième ligne sous le réglage,
+comme `chosen in volee; config.lua says on, line 12`, et `volee config reset` revient au fichier. `volee theme set`
+et `volee sound set` ne refusent plus un réglage que tient `config.lua`.
 
 ## Préparer les copies
 
@@ -275,6 +417,7 @@ volee les explique à un agent quand il le lance. Vous n'en avez pas besoin.
 | --- | --- |
 | `volee done "<result>"` | Dit que son action est faite, et ce qu'elle a donné |
 | `volee waits "<why>"` | Dit que l'agent ne peut pas continuer sans vous, quand il n'a pas d'autre façon de le demander |
+| `volee note "<words>"` | Pour un lead : garde dans ses notes ce que vous avez décidé. C'est de là qu'il repart si sa conversation est remplacée par une neuve |
 | `volee feedback "<text>"` | Vous montre quelque chose et demande votre avis. L'agent continue sans attendre |
 | `volee deliver` | Amène le travail d'un worker dans la branche de sa mission |
 | `volee propose <command>` | Tape une commande dans [un panneau ou une fenêtre près de l'agent](multiplexers.md#ce-que-chacun-permet), sans la lancer : c'est vous qui appuyez sur `entrée` |
@@ -284,6 +427,7 @@ volee les explique à un agent quand il le lance. Vous n'en avez pas besoin.
 | --- | --- | --- |
 | `--next <goal>` | `volee done` | Une action que l'agent propose : vous la choisissez, ou l'agent qui le dirige. Il répète l'option pour une autre |
 | `--action <mission>/<number>` | `volee done` | L'action qui est faite, quand l'agent en avait plusieurs |
+| `--stuck` | `volee done` | L'agent est bloqué après deux essais ratés : les mots disent ce qu'il a essayé et ce qu'il a vu. L'action est marquée bloquée, pas faite |
 | `--over` | `volee waits`, `volee feedback` | L'agent n'attend plus, ou retire sa demande |
 | `--look <address or file>` | `volee feedback` | L'adresse ou le fichier que l'agent vous invite à regarder |
 | `--answer <answer>` | `volee feedback` | Une des réponses au choix : il en faut entre deux et six |
@@ -291,6 +435,18 @@ volee les explique à un agent quand il le lance. Vous n'en avez pas besoin.
 | `--harness <kind>` | `volee mcp` | Le programme dans lequel tourne l'IA, comme `codex` |
 | `--project <path>` | `volee propose` | Pendant la mise en place seulement : un projet à proposer |
 | `--ignore <path>`, `--because <why>` | `volee propose` | Pendant la mise en place seulement : un projet à laisser de côté, et pourquoi |
+
+- **`volee done --stuck`** garde six lignes au plus, et la réponse dit quand elles ont été coupées. Seul l'agent qui
+  fait l'action le dit, et l'agent qui le dirige lit ces lignes dans son compte rendu. Ce que volee fait ensuite suit
+  [les bonnes pratiques](../guides/good-practice.md#un-agent-bloqué). Dans tous les cas, c'est vous, ou le lead qui
+  dirige la mission, qui lancez l'action d'un nouvel agent : volee ne lance personne, et n'arrête jamais l'agent qui
+  était bloqué.
+- **`volee waits --back <agent>`** est à vous : elle montre de nouveau ce que cet agent semblait attendre, après que
+  vous l'avez mis de côté avec `x`, ou que volee l'a fait parce que [la supposition était
+  vieille](../guides/good-practice.md#une-vieille-supposition). volee ne le met plus de côté de lui-même. Un agent ne
+  peut la taper que pour lui-même.
+- **`volee note`** écrit dans un fichier du dossier d'état de volee que seuls ce lead et vous pouvez lire. Tapée par
+  quelqu'un d'autre, elle est refusée.
 
 ## Ce que répond une commande
 

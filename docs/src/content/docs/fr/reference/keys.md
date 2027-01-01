@@ -481,7 +481,7 @@ il peut se faire maintenant.
 | `tab` | Passe aux bonnes pratiques, puis de nouveau aux réglages |
 | `esc`, `,` ou `q` | Ferme les réglages |
 
-Une ligne que règle `config.lua` se change ici aussi : [votre choix l'emporte](settings.md), les deux valeurs sont
+Une ligne que règle `config.lua` se change ici aussi : [votre choix l'emporte](settings.md#ce-que-vous-choisissez-dans-volee-lemporte), les deux valeurs sont
 affichées, et `r` revient au fichier.
 
 ### Les bonnes pratiques

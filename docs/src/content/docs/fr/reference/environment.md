@@ -37,6 +37,20 @@ volee tient compte aussi de `XDG_CONFIG_HOME` et de `XDG_STATE_HOME`.
 | `VOLEE_BIRDS_AFTER_MS` | Pour un essai : quand les oiseaux arrivent, en millisecondes |
 | `VOLEE_AGENT_REGISTRY` | Un fichier qui dit qui travaille pour qui, [écrit par un autre outil](#un-registre-dagents-extérieur) |
 
+## Pour un essai
+
+Ces variables raccourcissent un délai ou réduisent une taille des [bonnes pratiques](../guides/good-practice.md), pour
+voir en quelques minutes ce qui prend des heures. Le daemon les lit une fois, à son lancement. Une valeur qui n'est
+pas un nombre est ignorée.
+
+| Variable | Ce qu'elle change | Sans elle |
+| --- | --- | --- |
+| `VOLEE_GUESSED_WAIT_OLD_SECS` | Au bout de combien de secondes une attente que volee ne faisait que supposer est vieille | 24 heures |
+| `VOLEE_CLOSE_AFTER_SECS` | Combien de secondes après sa fin une mission finie est close, là où vous l'avez choisi. Jamais moins de 10 | 10 minutes |
+| `VOLEE_FRESH_HEAVY_TOKENS` | À partir de combien de tokens la conversation d'un lead est lourde, quel que soit son modèle | 200 000 à 300 000, selon le modèle |
+| `VOLEE_FRESH_QUIET_SECS` | Après votre accord pour une conversation neuve, combien de secondes depuis votre dernier mot au lead volee attend | 2 minutes |
+| `VOLEE_SHARE_HOLD_SECS` | Combien de secondes au plus l'action suivante d'une mission est retenue, tant que des suites de tests entières tournent. Jamais plus de 15 minutes | 15 minutes |
+
 ## Ce que volee met dans vos agents
 
 | Variable | Ce que c'est |

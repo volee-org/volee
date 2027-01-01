@@ -479,7 +479,7 @@ it can be done now.
 | `tab` | Goes to good practice, then to the settings again |
 | `esc`, `,` or `q` | Closes |
 
-A line that `config.lua` sets changes here too: [your choice wins](settings.md),
+A line that `config.lua` sets changes here too: [your choice wins](settings.md#what-you-choose-in-volee-wins),
 both values are shown, and `r` goes back to the file.
 
 ### Good practice

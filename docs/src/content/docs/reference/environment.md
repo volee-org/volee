@@ -36,6 +36,19 @@ Without a [port](settings.md#hooks) of its own in its settings, it finds a free 
 | `VOLEE_BIRDS_AFTER_MS` | For a trial: when the birds come, in milliseconds |
 | `VOLEE_AGENT_REGISTRY` | A file that says who works for whom, [written by another tool](#external-agent-registry) |
 
+## For a trial
+
+These lower a delay or a size of [good practice](../guides/good-practice.md), to see in minutes what takes hours.
+The daemon reads them once, when it starts. A value that is not a number is ignored.
+
+| Variable | What it changes | Without it |
+| --- | --- | --- |
+| `VOLEE_GUESSED_WAIT_OLD_SECS` | After how many seconds a wait volee only guessed is old | 24 hours |
+| `VOLEE_CLOSE_AFTER_SECS` | How many seconds after it ends a finished mission is closed, where you chose that. Never under 10 | 10 minutes |
+| `VOLEE_FRESH_HEAVY_TOKENS` | From how many tokens the conversation of a lead is heavy, whatever its model | 200,000 to 300,000, by the model |
+| `VOLEE_FRESH_QUIET_SECS` | After your yes to a fresh conversation, how many seconds since your last word to the lead volee waits | 2 minutes |
+| `VOLEE_SHARE_HOLD_SECS` | How many seconds the next action of a mission is held at most, while whole test runs go on. Never above 15 minutes | 15 minutes |
+
 ## What volee sets in your agents
 
 | Variable | What it is |
