@@ -33,7 +33,7 @@ export const WORDS = {
   },
   box: {
     name: 'Messages', journal: 'J Journal', worktrees: 'W Worktrees', messages: 'M Messages', review: 'R To review', history: 'H History', close: 'esc close',
-    forYou: 'For you', between: 'Between agents', other: '←→ the other part', toAnswer: '{n} to answer', opinion: '{n} opinion', opinions: '{n} opinions', toRead: 'R {n} to review',
+    forYou: 'For you', between: 'Between agents', other: 'tab the other part', toAnswer: '{n} to answer', opinion: '{n} opinion', opinions: '{n} opinions', toRead: 'R {n} to review',
     groups: { ask: 'TO ANSWER', opinion: 'YOUR OPINION', read: 'TO READ', done: 'ANSWERED' },
     of: '{role} of {mission}',
     permission: 'asks you a permission', question: 'asks you a question', asksOpinion: 'asks your opinion, and goes on', finished: 'has finished', result: 'has a result to read',
@@ -51,7 +51,7 @@ export const WORDS = {
     answeredAll: 'You have answered everything.', works: ['No agent works now.', '1 agent works.', '{n} agents work.'],
     empty: ['Nobody waits for you.', '', 'You can look away: this window fills when an agent needs you.'],
     keys: {
-      choose: '↑↓ 1-{n} choose', send: '↵ send', merge: '↵ read, then merge', read: '↵ open', talk1: '↵ open', fix: '↵ write', write: 'i write', undo: 'u undo', next: 'n next, it comes back', talk: 'o its conversation', part: '←→ between agents', see: 'e see what it shows', aside: 'x set aside',
+      choose: '↑↓ 1-{n} choose', send: '↵ send', merge: '↵ read, then merge', read: '↵ open', talk1: '↵ open', fix: '↵ write', write: 'i write', undo: 'u undo', next: 'n next, it comes back', talk: 'o its conversation', part: 'tab between agents', see: 'e see what it shows', aside: 'x set aside',
       on: '↵ go on', changes: 'd changes', sendWords: '↵ send your answer', backWords: 'esc back to the answers', nextShort: 'n next',
     },
   },
@@ -251,17 +251,17 @@ export const TALK = {
 
 export const GUIDE = {
   en: {
-    first: 'Press <kbd>esc</kbd> to go back to the tree.', title: 'Four things to try', sub: 'Or explore: the keys of this demo are in ?.', focus: 'Click the screen, or press Tab until it lights up. Then:', start: 'Start', again: 'Do it again', reset: 'Start over', done: 'Done', next: 'Next mission', skip: 'Hide the guide', show: 'Show the guide',
-    screen: 'The screen of volee, with invented agents', live: 'Live demo', hint: 'The keyboard works inside the screen. Tab leaves it.', english: 'volee speaks English.', byHand: 'The buttons under the screen are its keys.', pressed: 'Buttons for the keys',
+    first: 'Press <kbd>esc</kbd> to go back to the tree.', title: 'Four things to try', sub: 'Or explore: the keys of this demo are in ?.', focus: 'Click the screen, or press Tab until it lights up. Then:', start: 'Start', again: 'Do it again', reset: 'Start over', done: 'Done', next: 'The next one', skip: 'Hide the guide', show: 'Show the guide',
+    screen: 'The screen of volee, with invented agents', live: 'Live demo', hint: 'The keyboard works inside the screen. Tab leaves it. In Messages, tab changes part, as in volee: press esc first, or shift+tab.', english: 'volee speaks English.', byHand: 'The buttons under the screen are its keys.', pressed: 'Buttons for the keys',
     missions: [
       { name: 'Answer a question', steps: [
-        ['Press <kbd>M</kbd>.', 'Messages gathers all that waits for you, so that nothing gets lost.'],
+        ['Press <kbd>M</kbd>.', 'Messages gathers in one place what waits for your answer, from every agent.'],
         ['Press <kbd>n</kbd> until <b>search-spike</b> is in front of you.', 'n goes to the next one that waits. The one you skip comes back.'],
         ['Choose <kbd>1</kbd> or <kbd>2</kbd>.', 'A digit only chooses. Nothing has left yet.'],
         ['Press <kbd>↵</kbd> to send it.', 'It leaves after five seconds: <kbd>u</kbd> takes it back until then.']],
         end: 'search-spike goes back to work. In volee, you could also have answered in its conversation.' },
       { name: 'Refuse a risky command', steps: [
-        ['Open <kbd>M</kbd>, then <b>search-spike</b>: it asks for permission.', 'It wants to delete the whole <code>data</code> folder to empty one index.'],
+        ['Press <kbd>M</kbd>, then <kbd>n</kbd> until <b>search-spike</b> is in front of you: it asks for permission.', 'It wants to delete the whole <code>data</code> folder to empty one index.'],
         ['Read the red line, then choose <kbd>2</kbd>, Deny.', 'volee says what the command does when it knows it. It stays silent when it does not.'],
         ['Press <kbd>↵</kbd> to send the refusal.', 'No answer is never a yes: if you do nothing, volee approves nothing.']],
         end: 'The command never ran. search-spike looks for another way.', wrong: 'You allowed it. Nothing is deleted here, but in a real project the folder would be gone.' },
@@ -269,7 +269,7 @@ export const GUIDE = {
         ['Press <kbd>R</kbd>.', 'To review gathers the finished work. It holds nobody up: you read it when you like.'],
         ['With <b>docs-fix</b> under the cursor, press <kbd>↵</kbd>.', 'The review window opens: the files on the left, the change beside them. What was asked, what the agent says it did and what volee checked stay on top.'],
         ['Read, then press <kbd>d</kbd>.', 'The review ends where it is read. <kbd>]</kbd> goes to the next change, <kbd>space</kbd> marks a file read.'],
-        ['Choose <kbd>2</kbd>, Nothing to report, and merge, then press <kbd>↵</kbd>.', 'volee keeps which commit you approved, then asks for the merge once more.'],
+        ['Choose <kbd>2</kbd>, Nothing to report, and merge, then press <kbd>↵</kbd>.', 'A file you did not read does not stop the merge: volee only tells you which. It keeps which commit you approved, then asks for the merge once more.'],
         ['Press <kbd>y</kbd>.', 'Here, nothing is merged before your <kbd>y</kbd>.']],
         end: 'Merged. The branch is still there, and <kbd>J</kbd> keeps the trace.' },
       { name: 'Ask for an explanation', steps: [

@@ -153,9 +153,11 @@ for (const home of ["", "fr/"]) {
     await expect(page.locator("#try")).toBeHidden();
     await expect(page.locator("#guide")).toBeVisible();
     await followTheGuide(page, (key) => page.keyboard.press(key), async () => {
+      // In Messages tab changes part, as in volee: esc first, as the guide says.
+      if (await page.evaluate(() => voleeDemo.Demo.E.win === "messages")) await page.keyboard.press("Escape");
       await tabTo("#guide .go", `${alt}Tab`);
       await page.keyboard.press("Enter");
-      await expect(page.locator("#screen"), "the next mission gives the keyboard to the screen").toBeFocused();
+      await expect(page.locator("#screen"), "the next task gives the keyboard to the screen").toBeFocused();
     });
     await page.keyboard.press(`${alt}Tab`);
     await expect(page.locator("#screen"), "tab leaves the screen").not.toBeFocused();
@@ -165,6 +167,25 @@ for (const home of ["", "fr/"]) {
     expect(await page.evaluate(() => voleeDemo.Demo.hand)).toBe(false);
   });
 }
+
+test("in Messages tab goes to the other part, as in volee, and shift+tab still leaves", async ({ page }, testInfo) => {
+  test.skip(isPhone(testInfo), "a phone uses the buttons");
+  await page.goto("");
+  await page.locator("#play").click();
+  await page.locator("#screen").focus();
+  await page.keyboard.press("M");
+  await expect(page.locator("#screen .rows")).toContainText("tab the other part");
+  const between = () => page.evaluate(() => voleeDemo.Demo.E.between);
+  await page.keyboard.press("ArrowRight");
+  expect(await between(), "an arrow is not a key of Messages").toBeFalsy();
+  await page.keyboard.press("Tab");
+  expect(await between()).toBe(true);
+  await expect(page.locator("#screen")).toBeFocused();
+  await page.keyboard.press("Tab");
+  expect(await between()).toBeFalsy();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.locator("#screen")).not.toBeFocused();
+});
 
 test("the demo is taken in the middle of the tour, and given back", async ({ page }, testInfo) => {
   test.skip(isPhone(testInfo), "a phone has no tour");

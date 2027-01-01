@@ -263,7 +263,7 @@ export class Engine {
   walk() { return (this.order?.length ? this.order : this.agents.map(a => a.id)); }
   pick(id) { this.selected = id; this.note('pick', id); }
   inBox(k, by) {
-    if (['left', 'right'].includes(k)) { this.between = !this.between; return; }
+    if (k === 'tab') { this.between = !this.between; return; } if (['left', 'right'].includes(k)) return;
     if (this.between) { if (by) this.at.between = Math.max(0, Math.min(TEAM.between.length - 1, this.at.between + by)); else this.say(TEAM.betweenWords.only); return; }
     const all = this.items(), f = this.flown;
     if (k === 'n' || k === 'N') { if (!all.length) return this.say(WORDS.said.nothing); const i = all.findIndex(x => x.line === this.line); return this.turn(all[(i < 0 ? 0 : i + (k === 'n' ? 1 : all.length - 1)) % all.length].line); }
@@ -293,7 +293,7 @@ export class Engine {
   }
   /* A click on something drawn. */
   act(d) {
-    if (d.key) return this.press({ '↵': 'enter', esc: 'esc', '␣': ' ', tab: 'right' }[d.key] ?? d.key);
+    if (d.key) return this.press({ '↵': 'enter', esc: 'esc', '␣': ' ' }[d.key] ?? d.key);
     this.said = null; if (this.win === 'birds') return this.close();
     if (d.pick) return this.pick(d.pick); if (d.line) { this.field = null; if (this.win !== 'messages') return this.openBox(d.line); this.between = false; return this.turn(d.line); }
     if (d.choice !== undefined) { this.field = null; return this.choose(d.choice); } if (d.shape) { this.shape = d.shape; return; } if (d.filter) { this.filter = d.filter; return; }
