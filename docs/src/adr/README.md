@@ -95,7 +95,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0091](0091-what-volee-writes-for-the-person-is-in-their-language.md) | What an AI writes for the person is in their language (proposed) |
 | [0092](0092-a-change-is-explained-where-it-is-read.md) | A change is explained where it is read (proposed) |
 | [0093](0093-one-subject-is-one-mission.md) | One subject is one mission |
-| [0094](0094-volee-protects-the-subscription.md) | volee protects the person's subscription (proposed) |
+| [0094](0094-volee-protects-the-subscription.md) | volee protects the person's subscription |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.

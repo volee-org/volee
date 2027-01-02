@@ -7,8 +7,8 @@
   [0067](0067-the-settings-of-one-agent.md). Uses
   [0063](0063-an-agent-keeps-its-role-in-a-new-session.md) to move the role, and is one
   practice of [0079](0079-volee-looks-after-good-practice.md) (5.1, a heavy session).
-  [0094](0094-volee-protects-the-subscription.md) (proposed), point 3, would amend section 6: the next action
-  of a heavy worker goes to a fresh one.
+  [0094](0094-volee-protects-the-subscription.md) point 3, amends section 6: the next action of a heavy
+  worker goes to a fresh one, and who directs it is told when it grows heavy during one.
 - Date: 2026-12-29
 
 ## Context
@@ -334,6 +334,7 @@ nothing is lost or the step is not made, and the Journal says it.
 - **A worker is never replaced.** Its work is in git and its task was one action. A heavy
   worker ends its action, and the next action goes to a fresh worker when the person or
   the lead says yes (ADR 0079, 5.1). The old one is released on the proofs of ADR 0050.
+  Since ADR 0094 (point 3), who directs it is told when it grows heavy during an action.
 - **A coordinator** has one mission and no worktree, so the same steps would hold. This
   record does not turn them on: it stays an advice, at the boundary between two actions,
   until the lead's case has been lived with.

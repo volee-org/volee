@@ -1,9 +1,10 @@
 # 0094. volee protects the person's subscription
 
-- Status: Proposed. Would extend [0079](0079-volee-looks-after-good-practice.md) (5.1, 5.2, 5.3 and 5.9),
-  amend section 6 of [0080](0080-a-heavy-lead-is-replaced-by-a-fresh-one.md) (a worker), and add a preview to
-  what a mission holds ([0061](0061-all-work-is-a-mission.md)). That one subject is one mission is a record of
-  its own, [0093](0093-one-subject-is-one-mission.md).
+- Status: Accepted on 2027-01-02, with two changes of the person: Haiku stays for tidying (point 1), and who
+  directs an agent that grows heavy during an action is told (point 3). Extends
+  [0079](0079-volee-looks-after-good-practice.md) (5.1, 5.2, 5.3 and 5.9), amends section 6 of
+  [0080](0080-a-heavy-lead-is-replaced-by-a-fresh-one.md) (a worker), and adds a preview to what a mission holds
+  ([0061](0061-all-work-is-a-mission.md)). Beside [0093](0093-one-subject-is-one-mission.md).
 - Date: 2027-01-02
 
 ## Context
@@ -14,9 +15,7 @@ list](https://platform.claude.com/docs/en/about-claude/pricing) of 2 January 202
 % of the use on the most expensive model; 44 % writing the cache, 29 % reading it again, 27 % output;
 conversations up to 366k tokens. Effort `max` was used by a few agents for a large part, not counted again.
 [How we measured](../content/docs/project/how-we-measured.md) says what such figures cannot say: one person,
-and nobody publishes how a quota weighs a token.
-
-Two things follow. **The model matters for 71 %**, writes and output, which cost half as much on Opus 5.6 as
+and nobody publishes how a quota weighs a token. Two things follow. **The model matters for 71 %**, writes and output, which cost half as much on Opus 5.6 as
 on Fable 5.2; the 29 % that is read again costs the same on both, and half on Sonnet 5.6. **Writing the cache
 is the first cost**: a cold wake, which writes a whole conversation again, and a new session nobody needed,
 which writes its start, weigh more than a warm long conversation that goes on.
@@ -29,7 +28,7 @@ The positions, and what is never automatic, are those of ADR 0079. A new practic
 | --- | --- | --- | --- | --- |
 | 1. Model by difficulty (`model_by_task`) | an agent's `max` with no yes, in every position | the strongest model an agent names for ordinary work | the model and effort of the table | the table is used, as today; the question is `propose` |
 | 2. One subject, one mission | see [0093](0093-one-subject-is-one-mission.md) | | | no setting |
-| 3. A fresh agent (`heavy_session`) | replacing one in the middle of work, or one that holds something | the next action to a fresh agent | the same, done | `propose` |
+| 3. A fresh agent (`heavy_session`) | replacing one in the middle of work, or one that holds something | the next action to a fresh agent; during one, told above | the same, done | `propose` |
 | 4. Fewer wakes (`quiet_reports`) | holding a report that needs the parent | "always", after a wake for nothing | hold and group | `propose` |
 | 5. Use, shown | a number with no source | | | shown to all: a fact has no position |
 | 6. The limit (`quota_stop`) | stopping an agent that works | what to pause | next actions wait | `propose` |
@@ -42,27 +41,29 @@ The positions, and what is never automatic, are those of ADR 0079. A new practic
 reason; `never` leaves the person's own default (`follows_the_words`,
 `crates/volee-tui/src/launch/advice.rs`).
 
-**Missing.** It has two levels, `Best` and `Light`, which are `opus` and `haiku` (`claude.best` and
-`claude.light`, `crates/volee-config/src/lib.rs`). An in-depth analysis gives `max` with no question. And
-`launch::choose` (`crates/volee-tui/src/launch/mod.rs`), called by `crates/volee-cli/src/cmd/launch.rs`,
-returns at once when a model and an effort are both named: they pass without a word.
+**Missing.** Two levels only (`claude.best`, `claude.light`). An in-depth analysis gives `max` with no question.
+A model and an effort that are both named pass without a word.
 
-**Three levels**, as the person decided, each name a default to change in the settings:
+**Three levels**, the light one with two rows, each name a default to change in the settings:
 
 | Level | Rows of the table | Model | Effort |
 | --- | --- | --- | --- |
 | hard | said to be hard or risky; a review before a release; an analysis in depth | `claude.hard`, `fable` | `high` |
 | ordinary | writes code; investigates, reviews; coordinates; **any doubt** | `claude.best`, `opus` | `medium` |
-| light | tidies, renames; only reads, lists, checks (`best` today) | `claude.light`, `sonnet` | `low` |
+| light, reads | only reads, lists, checks (`best` before) | `claude.reads`, `sonnet` | `low` |
+| light, tidies | tidies, renames | `claude.light`, `haiku` | `low` |
 
-`best` and `light` keep their names, and who wrote one keeps its value. For who wrote no `light`, the default
-moves from `haiku` to `sonnet`: **tidying gets dearer** (Haiku 5.5 costs 10 to 20 times less by the list, for
-prompts up to 100k), and readings, on `opus` today, cost half. Haiku stays possible in the settings.
+`best` and `light` keep their names, their meaning and their defaults: an old file says the same. The table
+never answers `max`. What an agent that leads nothing asks gets `best` at most, with the effort of its row.
 
-A new person has the three levels. For who updates, `hard` is `best` until they choose: one line of the
-question ADR 0079 puts once after an update offers the strongest model. Who answered that question before is
-not asked again: they get an advice, at the first task the table calls hard. Where the account lacks a model,
-`best` takes its place, and it is said.
+**Who is new.** `claude.hard` holds when it is written. Else it is `fable` for who answered the question of
+good practice in the guided start with this list or a later one (`known` of 2 or more, no `asked`), and `best`
+for everybody else, in doubt too: nothing changes silently. Any first answer given elsewhere writes `asked`.
+Who updates is offered the strongest model by an advice, at the first task the table calls hard.
+
+**An account without that model.** volee cannot know it before a launch: no list of an account's models is
+documented. So a launch on `claude.hard` names `best` to fall back to (`--fallback-model`), and its line says
+so. By [the page](https://code.claude.com/docs/en/model-config), some plans pay Fable with usage credits.
 
 **A level alone never replaces an agent** that is free, warm and not heavy (ADR 0061, point 5): a new one
 writes its start again. The screen that proposes one then (`crates/volee-tui/src/missions/doer.rs`) follows.
@@ -72,24 +73,25 @@ writes its start again. The screen that proposes one then (`crates/volee-tui/src
 - *The strongest model for work the table calls ordinary or light.* `propose`: one question to the person,
   with both reasons: the table's model (first), the named one this time, always in this mission. `look_after`:
   the table's model is used, and the launch prints it. `never`: it passes, and the launch prints it.
-- *Effort `max`*, from an agent, or from the table: always one question, in every position. It says the price
-  of a token on that model, and what agents at `max` used here per request against the others (point 5), or
-  "nobody can tell before". The choices are `high` (first), `max`, drop it.
+- *Effort `max`*, from an agent: always one question, in every position. It says the price of a token on that
+  model, and what agents at `max` used here per request (point 5), or "nobody can tell before". The choices are
+  `high` (first), `max`, drop it.
 - The launch waits as a next action, and starts nothing meanwhile. Launched again within the table, it starts
   at once and the question goes. Only the person answers, as in ADR 0093, section 5.
 - *The person* who names a model or `max` is not asked: the launch prints what it means.
 
-The same table goes in the briefs of a lead and a coordinator (`choice_of`,
-`crates/volee-tui/src/launch/briefs.rs`), which today lets them name a model "when the choice volee printed is
-wrong". A subagent's model is its agent's choice: volee cannot refuse it.
+The briefs of a lead and a coordinator say the same. A subagent's model is its agent's choice.
 
 ### 3. A fresh agent when the conversation is too heavy
 
 **Kept.** For a lead: the sizes (`Values::heavy_from`, `crates/volee-daemon/src/fresh/values.rs`), the
-conditions (`when.rs`), the steps, the way back, and `ONLY_ON_A_YES`. For a worker nothing exists: ADR 0080
-says that it is never replaced, and no code reads the size of a worker before its next action.
+conditions (`when.rs`), the steps, the way back, and `ONLY_ON_A_YES`. For a worker nothing exists.
 
-**A worker is still never replaced during an action.** What changes is who gets the next one.
+**A worker is still never replaced during an action, and volee never writes to it.** When it grows heavy there,
+the agent *above* it is told, once per action: its size, what is not committed, and the advice (commit, write
+the state, rest: a fresh agent takes the rest). It goes with the next report, and is never a wake of its own
+when that parent is cold. The parent decides. Under a person with no lead, it is an advice on the screen. It
+follows the position of `heavy_session`. Then, who gets the next action:
 
 - *Heavy*: the same `heavy_from`, by model, window and cache (200k, 250k or 300k; 120k when cold).
 - *When*: its action is done or said stuck, and another waits. With none waiting, it is released.
@@ -192,9 +194,6 @@ that it starts none with its shell is only a line of its brief.
 ## Consequences
 
 - The table reads words. Hard work said in plain words gets the middle model, and may cost a second try.
-- Nothing here is a gain until the measure says so. `KNOWN` goes to 2, and the guide changes with the code.
-
-## Alternatives considered
-
-- **Always the strongest model:** what the 24 hours above show.
-- **Stop agents at the limit, or replace one during its action:** work cut there is paid twice.
+- Nothing here is a gain until the measure says so. `KNOWN` goes to 2.
+- Refused: always the strongest model; stopping agents at the limit, or replacing one during its action, for work
+  cut there is paid twice.
