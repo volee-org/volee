@@ -16,6 +16,7 @@ use volee_proto::work::{
 use volee_store::NewJournalEntry;
 
 use super::next::{self, Who};
+use super::subject;
 use super::under_way::{Launches, is_seen, preparations};
 use super::{NEVER_CAME, add, asker, closed_list, may_lead, not_closing, record_of};
 use crate::delegation::Caller;
@@ -32,6 +33,10 @@ const LONGEST: usize = 8000;
 /// are read (ADR 0065): it never says that something waits.
 pub(super) const SEEN: &str =
     "The person sees that in volee and starts it there: do not ask for it";
+
+/// What the Journal says of an action that joined a mission after an unsure answer
+/// (ADR 0093).
+const NOT_SURE: &str = "volee was not sure that it has the subject of this mission";
 
 /// Words as they are kept, or why they are not.
 pub(super) fn words(text: &str, by: &Asker, what: &str) -> Result<String, String> {
@@ -106,13 +111,8 @@ pub(super) struct Here<'a> {
 
 /// Notes that the client which has the answer launches an agent for the action:
 /// nobody else does meanwhile.
-fn launches_one(store: &LaunchStore, did: &Did, now: i64) -> Result<(), String> {
-    let Some(of) = did
-        .answer
-        .action
-        .as_ref()
-        .filter(|_| did.answer.launch.is_some())
-    else {
+pub(super) fn launches_one(store: &LaunchStore, answer: &Answer, now: i64) -> Result<(), String> {
+    let Some(of) = answer.action.as_ref().filter(|_| answer.launch.is_some()) else {
         return Ok(());
     };
     let launches = store.open()?;
@@ -158,7 +158,7 @@ pub(super) async fn alone(
             by: by.clone(),
         });
         if let Ok(did) = &did {
-            launches_one(&store, did, now)?;
+            launches_one(&store, &did.answer, now)?;
         }
         did.map(|mut did| {
             // The Journal says what the mission is called now.
@@ -179,26 +179,33 @@ pub(super) async fn alone(
         Ok(did) => did,
         Err(why) => (Did::refused(why), Asker::default(), None),
     };
-    if let Some(noted) = did.noted {
-        if let Some(actions) = shared.services.get().and_then(|s| s.actions.clone()) {
-            actions.note(&NewJournalEntry {
-                at: crate::acts::now_ms(),
-                repo: "",
-                branch: title.as_deref().unwrap_or_default(),
-                tip: "",
-                kind: "action",
-                ok: true,
-                automatic: false,
-                message: &if by.is_person() {
-                    noted
-                } else {
-                    format!("{noted} (by {})", by.spoken())
-                },
-            });
-        }
+    if let Some(text) = did.noted {
+        noted(shared, title.as_deref().unwrap_or_default(), &text, &by);
         crate::ui::launches_changed(shared);
     }
     Ok(did.answer)
+}
+
+/// Writes in the Journal what `by` did in a mission.
+pub(crate) fn noted(shared: &Shared, mission: &str, text: &str, by: &Asker) {
+    let Some(actions) = shared.services.get().and_then(|s| s.actions.clone()) else {
+        return;
+    };
+    let text = if by.is_person() {
+        text.to_owned()
+    } else {
+        format!("{text} (by {})", by.spoken())
+    };
+    actions.note(&NewJournalEntry {
+        at: crate::acts::now_ms(),
+        repo: "",
+        branch: mission,
+        tip: "",
+        kind: "action",
+        ok: true,
+        automatic: false,
+        message: &text,
+    });
 }
 
 /// `mission.done`.
@@ -539,13 +546,34 @@ fn change(
     } else {
         "changes what it has to do"
     };
-    may_lead(
+    // What it was refused to open a moment ago may go there, as an idea at least.
+    let asks = matches!(params.what, Change::Ask { .. });
+    let unsure = asks && subject::was_unsure(here, mission)?;
+    let may = may_lead(
         here.snapshot,
         here.caller,
         mission,
         release || versioned,
         what,
-    )?;
+    );
+    if let (
+        true,
+        Err(_),
+        Change::Ask {
+            words,
+            model,
+            effort,
+            ..
+        },
+    ) = (unsure, &may, &params.what)
+    {
+        let named = (model.clone(), effort.clone());
+        let mut did = subject::propose(here, mission, words, named, &params.key, true)?;
+        subject::settled(here, mission)?;
+        did.noted = did.noted.map(|noted| format!("{noted}. {NOT_SURE}"));
+        return Ok(did);
+    }
+    may?;
     match (params.what, action) {
         (
             Change::Ask {
@@ -555,7 +583,15 @@ fn change(
                 now,
             },
             _,
-        ) => ask(here, mission, &words, (model, effort), now, &params.key),
+        ) => {
+            let named = (model, effort);
+            let mut did = ask(here, mission, &words, named, now, &params.key, unsure)?;
+            if unsure {
+                subject::settled(here, mission)?;
+                did.noted = did.noted.map(|noted| format!("{noted}. {NOT_SURE}"));
+            }
+            Ok(did)
+        }
         (
             Change::Start {
                 model,
@@ -602,13 +638,14 @@ pub(super) fn rewritten(
     }
 }
 
-fn ask(
+pub(super) fn ask(
     here: &Here,
     mission: &LaunchRecord,
     text: &str,
     named: (Option<String>, Option<String>),
     now: bool,
     key: &str,
+    unsure: bool,
 ) -> Result<Did, String> {
     if let Some(id) = asked_with(mission, key, &here.by) {
         let mut did = said(here, mission, id, now, "asked");
@@ -624,6 +661,7 @@ fn ask(
         id = add(record, &text, Origin::Asked, here.by.clone(), here.now);
         name(record, id, named);
         keyed(record, id, key);
+        marked(record, id, unsure);
         // Who coordinates asks for what is to be done: it says it once.
         let asks = here.by.session.as_ref();
         let own = !record.no_session && asks.is_some() && asks == record.session_id.as_ref();
@@ -646,6 +684,13 @@ pub(super) fn asked_with(mission: &LaunchRecord, key: &str, by: &Asker) -> Optio
 pub(super) fn keyed(record: &mut LaunchRecord, id: u32, key: &str) {
     if let Some(action) = record.actions.iter_mut().find(|a| a.id == id) {
         action.key = (!key.is_empty()).then(|| key.to_owned());
+    }
+}
+
+/// Notes that volee was not sure that an action has the subject of its mission.
+pub(super) fn marked(record: &mut LaunchRecord, id: u32, unsure: bool) {
+    if let Some(action) = record.actions.iter_mut().find(|a| a.id == id) {
+        action.unsure = unsure;
     }
 }
 

@@ -74,6 +74,19 @@ pub(crate) async fn dispatch(
             means(shared, &mut record);
             respond(crate::trees::give_seat(shared, peer, record).await)
         }
+        volee_proto::subject::LaunchOpen::NAME => {
+            let mut params = parse::<volee_proto::subject::LaunchOpen>(params)?;
+            means(shared, &mut params.record);
+            respond(missions::open(shared, peer, params).await)
+        }
+        volee_proto::subject::SubjectList::NAME => {
+            parse::<volee_proto::subject::SubjectList>(params)?;
+            respond(missions::subject::list(shared).await)
+        }
+        volee_proto::subject::SubjectAnswer::NAME => {
+            let params = parse::<volee_proto::subject::SubjectAnswer>(params)?;
+            respond(missions::subject::answer(shared, peer, params).await)
+        }
         volee_proto::trees::MissionDeliver::NAME => {
             let params = parse::<volee_proto::trees::MissionDeliver>(params)?;
             respond(crate::trees::deliver(shared, peer, params).await)

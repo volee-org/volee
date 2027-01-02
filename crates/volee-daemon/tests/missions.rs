@@ -4931,7 +4931,7 @@ async fn a_name_used_in_another_repository_and_an_unknown_base_still_launch() {
         ..world.worker("fix")
     };
     let why = world.seat(same).await.unwrap_err();
-    assert!(why.contains("already called fix"), "{why}");
+    assert!(why.contains("launch it with --mission fix"), "{why}");
 }
 
 /// A coordinator is told once of what is asked, whatever is erased of the letters.
@@ -5289,6 +5289,7 @@ async fn two_launches_of_one_name_never_share_a_folder() {
     let why = world
         .seat(LaunchRecord {
             id: "four".to_owned(),
+            task: Some("Sort the drawers".to_owned()),
             ..world.worker("tax")
         })
         .await;
@@ -5441,7 +5442,7 @@ async fn a_renamed_mission_keeps_all_it_has() {
             ..world.worker(name)
         };
         let why = world.seat(new).await.unwrap_err();
-        assert!(why.contains(name), "{why}");
+        assert!(why.contains("launch it with --mission"), "{why}");
     }
     let said = world.rename("proto", "volee-0.28").await;
     assert!(!said.ok && said.message.contains("already"), "{said:?}");
@@ -6567,7 +6568,7 @@ async fn an_agent_with_no_hook_of_its_launch_is_what_the_person_says() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_launch_keeps_who_launched_it_as_the_daemon_saw_it() {
     use volee_proto::work::Asker;
-    const ITS_WORDS: &str = "Count the totals of every cart\nand round them once";
+    const ITS_WORDS: &str = "Count the totals of every bill\nand round them once";
     let world = start().await;
     // The person, from a shell of theirs.
     world.launched("cart", None, common::a_process()).await;
@@ -6611,6 +6612,7 @@ async fn a_launch_keeps_who_launched_it_as_the_daemon_saw_it() {
         task: Some(format!(
             "{ITS_WORDS}\n\nWhat was done right before:\nNothing yet"
         )),
+        mission: Some("totals".to_owned()),
         ..world.worker("again")
     };
     world.seat(started).await.unwrap();
@@ -7295,3 +7297,7 @@ mod hand_over;
 /// A lead is given another name (ADR 0087).
 #[path = "missions/lead_names.rs"]
 mod lead_names;
+
+/// One subject is one mission (ADR 0093).
+#[path = "missions/subjects.rs"]
+mod subjects;

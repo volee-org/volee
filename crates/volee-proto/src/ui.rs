@@ -128,6 +128,10 @@ pub struct Snapshot {
     /// as such.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub opinions: Vec<crate::questions::FeedbackCard>,
+    /// The launches that wait for the person to say whether theirs is another
+    /// subject than an open mission, the oldest first (ADR 0093).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub beside: Vec<crate::subject::Waiting>,
     /// The missions volee launched: the open ones by name, then the closed
     /// ones, the newest first.
     #[serde(default)]

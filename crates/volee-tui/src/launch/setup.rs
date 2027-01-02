@@ -403,6 +403,7 @@ End with this exact next step for the person, on its own line, and write nothing
                 lines,
             },
             open: None,
+            elsewhere: false,
         };
         if let Err(why) = self.write() {
             return done(false, vec![why]);
@@ -450,6 +451,7 @@ End with this exact next step for the person, on its own line, and write nothing
                 lines: vec![why],
             },
             open: None,
+            elsewhere: false,
         };
         if let Err(why) = self.write() {
             return failed(why);
@@ -471,6 +473,7 @@ End with this exact next step for the person, on its own line, and write nothing
                 ],
             },
             open: Some(attach),
+            elsewhere: false,
         }
     }
 

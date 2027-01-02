@@ -669,6 +669,10 @@ enum LaunchCommand {
         /// Claude Code's `--effort`, the same way.
         #[arg(long)]
         effort: Option<String>,
+        /// Why it is another subject than an open mission, when volee is not
+        /// sure: the person is asked, and nothing starts before they answer.
+        #[arg(long, value_name = "WHY", conflicts_with = "mission")]
+        because: Option<String>,
         #[command(flatten)]
         chosen: Chosen,
     },
@@ -693,6 +697,10 @@ enum LaunchCommand {
         /// The effort of the workers it launches.
         #[arg(long)]
         worker_effort: Option<String>,
+        /// Why it is another subject than an open mission, when volee is not
+        /// sure: the person is asked, and nothing starts before they answer.
+        #[arg(long, value_name = "WHY")]
+        because: Option<String>,
         #[command(flatten)]
         chosen: Chosen,
     },
@@ -739,6 +747,7 @@ impl From<LaunchCommand> for cmd::launch::Asked {
             permission_mode: None,
             lead_answers: None,
             questions_first: false,
+            because: None,
         };
         match command {
             LaunchCommand::Worker {
@@ -748,8 +757,10 @@ impl From<LaunchCommand> for cmd::launch::Asked {
                 mission,
                 model,
                 effort,
+                because,
                 chosen,
             } => Self {
+                because,
                 repos: vec![repository],
                 mission,
                 model,
@@ -767,8 +778,10 @@ impl From<LaunchCommand> for cmd::launch::Asked {
                 effort,
                 worker_model,
                 worker_effort,
+                because,
                 chosen,
             } => Self {
+                because,
                 repos,
                 permission_mode: chosen.permission_mode,
                 lead_answers: chosen.lead_answers,
@@ -969,6 +982,21 @@ enum MissionCommand {
         /// The mission's name.
         mission: String,
         /// Print the mission as JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// The launches that wait for you: is each another subject than an open
+    /// mission? Open it, join it to that mission, or drop it. Only you answer.
+    Beside {
+        /// The number of the launch; all of them when absent.
+        request: Option<u32>,
+        /// What becomes of it.
+        #[arg(requires = "request")]
+        becomes: Option<cmd::beside::Becomes>,
+        /// The mission it joins, when there are several.
+        #[arg(requires = "becomes")]
+        mission: Option<String>,
+        /// Print JSON instead.
         #[arg(long)]
         json: bool,
     },
@@ -1271,6 +1299,12 @@ async fn mission(what: MissionCommand) -> anyhow::Result<()> {
     match what {
         MissionCommand::Ls { all, json } => cmd::mission::list(all, json).await,
         MissionCommand::Show { mission, json } => cmd::work::show(mission, json).await,
+        MissionCommand::Beside {
+            request,
+            becomes,
+            mission,
+            json,
+        } => cmd::beside::beside(request, becomes, mission, json).await,
         MissionCommand::Ask {
             mission,
             words,
@@ -1770,6 +1804,9 @@ mod tests {
         assert_eq!(asked.lead_answers, Some(false));
         assert!(launch(&["--permission-mode", "bypassPermissions"]).is_err());
         assert!(launch(&["--lead-answers", "general"]).is_err());
+        // Another subject than an open mission, or one more agent in it: not both.
+        assert!(launch(&["--because", "only the words"]).is_ok());
+        assert!(launch(&["--because", "only the words", "--mission", "cart"]).is_err());
     }
 
     #[test]

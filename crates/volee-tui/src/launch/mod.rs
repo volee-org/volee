@@ -12,6 +12,7 @@ mod briefs;
 mod form;
 pub mod grow;
 mod lead;
+mod opening;
 pub mod own;
 pub(crate) mod paths;
 pub mod prepare;
@@ -30,6 +31,7 @@ use volee_proto::ui::Place;
 
 pub use action::for_action;
 pub use form::{Form, FormKey, Parents};
+pub use opening::said_yes;
 pub use run::{Done, launch, new_session_id, propose};
 pub(crate) use run::{SETTLE, about_a_session, background, with_own_settings};
 use seat::{action_words, seat_words};
@@ -140,6 +142,13 @@ pub struct Request {
     /// It is the coordinator that joins the open mission of this name, whose
     /// first agent has that name too (ADR 0084): no name is asked of it here.
     pub joins: bool,
+    /// Why it is another subject than an open mission (ADR 0093), when whoever
+    /// launches says so: the person is asked then.
+    pub because: Option<String>,
+    /// The launch that waits which the person opens with this one.
+    pub yes: Option<u32>,
+    /// Whether volee chose the model, and the effort: [`choose`] says so.
+    pub chosen: (bool, bool),
 }
 
 /// What launching needs from the program that was started.
@@ -201,6 +210,7 @@ pub fn choose(request: &mut Request, setup: &Setup) -> Option<String> {
         ),
         (None, None) => choice.line(best, light),
     };
+    request.chosen = (request.model.is_none(), request.effort.is_none());
     let model = choice.model(best, light).to_owned();
     request.model.get_or_insert(model);
     request.effort.get_or_insert(choice.effort.to_owned());
@@ -406,6 +416,9 @@ pub struct Plan {
     pub fetch: Option<PathBuf>,
     /// What volee remembers of it.
     pub record: LaunchRecord,
+    /// What the daemon is told beside that when it opens a mission (ADR 0093).
+    /// Its record is the one above.
+    pub opens: volee_proto::subject::OpenParams,
 }
 
 impl Plan {
@@ -539,6 +552,7 @@ pub fn role_text(role: &volee_proto::roles::Role, setup: &Setup) -> Option<Strin
 
 /// The plan of `request`, its session called `id` when it opens in a tab.
 /// `place` is where volee runs. Refusals are one sentence for the person.
+#[allow(clippy::too_many_lines)] // One command, word by word.
 pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<Plan, String> {
     check_name(&request.name)?;
     if let Some(taken) = taken(request, setup) {
@@ -645,6 +659,7 @@ pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<
             trees: (request.kind == Kind::Mission).then(Vec::new),
             ..LaunchRecord::default()
         },
+        opens: opening::of(request),
     })
 }
 

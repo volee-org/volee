@@ -1500,6 +1500,7 @@ fn the_mode_is_told_by_a_label_a_color_and_the_cursor() {
 
 #[test]
 fn a_wheel_turn_scrolls_in_both_modes_and_changes_neither() {
+    #[allow(clippy::large_stack_arrays)] // Two screens, in a test.
     for mut app in [reading(80, 24), viewing(80, 24)] {
         let before = mode(&app);
         screen(&mut app, 100, 30);
@@ -1824,6 +1825,7 @@ fn a_conversation_written_in_does_not_move_to_another_session() {
         press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
         app
     };
+    #[allow(clippy::large_stack_arrays)] // Two screens, in a test.
     for (app, waited) in [(opening(), "so "), (viewing(80, 24), "")] {
         for ended in [false, true] {
             let mut app = app.clone();

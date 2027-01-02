@@ -293,6 +293,7 @@ fn read(path: &Path, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> Result
         brief: None,
         fetch: None,
         record: waiting.record,
+        opens: volee_proto::subject::OpenParams::default(),
     })
 }
 
@@ -321,6 +322,7 @@ mod tests {
             argv: words.map(str::to_owned).to_vec(),
             brief: None,
             fetch: None,
+            opens: volee_proto::subject::OpenParams::default(),
             record: LaunchRecord {
                 id: "l1".to_owned(),
                 session_id: Some("l1".to_owned()),

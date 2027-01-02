@@ -61,7 +61,19 @@ pub(crate) fn of(snapshot: &Snapshot) -> Vec<Call<'_>> {
             known: false,
         })
     });
-    asked.chain(waits).collect()
+    // What an agent launched, and only the person opens (ADR 0093).
+    let beside = snapshot.beside.iter().filter_map(|waiting| {
+        Some(Call {
+            id: format!("beside:{}", waiting.id),
+            session: waiting.by.session.as_deref()?,
+            kind: Kind::Question,
+            at: waiting.at,
+            in_words: false,
+            line: &waiting.because,
+            known: false,
+        })
+    });
+    asked.chain(waits).chain(beside).collect()
 }
 
 /// The calls already seen.
@@ -139,6 +151,26 @@ mod tests {
         // Missed by one listing, it is not new when it comes back.
         assert_eq!(news(&mut seen, &Snapshot::default()), 0);
         assert_eq!(news(&mut seen, &waiting(Some(300))), 0);
+    }
+
+    #[test]
+    fn a_launch_that_waits_for_the_person_calls_once() {
+        let mut waiting = volee_proto::subject::Waiting {
+            id: 2,
+            at: 200,
+            by: volee_proto::work::Asker::agent("s", "boss"),
+            ..volee_proto::subject::Waiting::default()
+        };
+        let snapshot = |waiting: &volee_proto::subject::Waiting| Snapshot {
+            beside: vec![waiting.clone()],
+            ..Snapshot::default()
+        };
+        let mut seen = Seen::new(100);
+        assert_eq!(news(&mut seen, &snapshot(&waiting)), 1);
+        assert_eq!(news(&mut seen, &snapshot(&waiting)), 0);
+        // What the person typed themself does not call them.
+        (waiting.id, waiting.by) = (3, volee_proto::work::Asker::person());
+        assert_eq!(news(&mut seen, &snapshot(&waiting)), 0);
     }
 
     /// The first listing failed, and gave nobody.

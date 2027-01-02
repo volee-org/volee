@@ -60,6 +60,7 @@ pub mod rpc;
 pub mod said;
 pub mod settings;
 pub mod share;
+pub mod subject;
 pub mod trees;
 pub mod tune;
 pub mod ui;

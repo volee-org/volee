@@ -94,6 +94,8 @@ pub(crate) struct Asked {
     pub(crate) permission_mode: Option<String>,
     pub(crate) lead_answers: Option<bool>,
     pub(crate) questions_first: bool,
+    /// Why it is another subject than an open mission (ADR 0093).
+    pub(crate) because: Option<String>,
 }
 
 /// Where what is launched from this terminal runs.
@@ -137,7 +139,7 @@ fn perform(asked: Asked) -> Result<()> {
             .collect::<Result<_, _>>()
             .map_err(anyhow::Error::msg)?
     };
-    let mut request = Request {
+    let request = Request {
         kind: asked.kind,
         name: asked.name,
         task: asked.task,
@@ -156,21 +158,35 @@ fn perform(asked: Asked) -> Result<()> {
         words: None,
         from_outside: false,
         questions_first: asked.questions_first,
-        joins: false,
+        because: asked.because,
+        ..Request::default()
     };
+    start(request, &setup, &snapshot)
+}
+
+/// The person opens the launch `waiting` beside the missions that may have its
+/// subject (ADR 0093): it is the launch whoever asked wanted.
+pub(super) fn beside(waiting: &volee_proto::subject::Waiting) -> Result<()> {
+    let mut setup = setup(&paths()?)?;
+    let snapshot = running()?;
+    setup.busy = launch::Busy::of(&snapshot);
+    start(launch::said_yes(waiting, &snapshot), &setup, &snapshot)
+}
+
+fn start(mut request: Request, setup: &Setup, snapshot: &volee_proto::ui::Snapshot) -> Result<()> {
     // The advice of a launch (ADR 0079): never a refusal, and nothing of what
     // the person said "never" to, where the model is then their own default.
-    let around = launch::advice::Around::of(&snapshot);
-    let (follows, advice) = launch::advice::for_request(&request, &setup, &around);
+    let around = launch::advice::Around::of(snapshot);
+    let (follows, advice) = launch::advice::for_request(&request, setup, &around);
     let chosen = follows
-        .then(|| launch::choose(&mut request, &setup))
+        .then(|| launch::choose(&mut request, setup))
         .flatten();
-    let adapters = adapters(&setup);
-    let place = typed_in(&setup, &adapters);
-    let plan = launch::plan(&request, &setup, &launch::new_session_id(), place)
+    let adapters = adapters(setup);
+    let place = typed_in(setup, &adapters);
+    let plan = launch::plan(&request, setup, &launch::new_session_id(), place)
         .map_err(anyhow::Error::msg)?;
-    let mut done = launch::launch(&plan, &setup, &adapters);
-    if done.ok {
+    let mut done = launch::launch(&plan, setup, &adapters);
+    if done.ok && !done.elsewhere {
         let chosen = chosen.map(|line| format!("model      {line}"));
         done.report.lines.extend(chosen);
         let advice = advice

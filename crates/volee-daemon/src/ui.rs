@@ -729,11 +729,16 @@ pub(crate) async fn put_record(
     record: LaunchRecord,
 ) -> Result<Empty, DaemonError> {
     may_put_record(shared, peer, &record).await?;
-    let open = crate::missions::told(shared, peer, record).await?;
-    if !open {
-        return Err(DaemonError::InvalidParams(
-            "this launch was closed meanwhile".to_owned(),
-        ));
+    match crate::missions::told(shared, peer, record, None).await? {
+        crate::missions::Told::Open(_) => {}
+        crate::missions::Told::Closed => {
+            return Err(DaemonError::InvalidParams(
+                "this launch was closed meanwhile".to_owned(),
+            ));
+        }
+        crate::missions::Told::Stopped(stopped) => {
+            return Err(DaemonError::InvalidParams(stopped.in_words()));
+        }
     }
     launches_changed(shared);
     Ok(Empty {})
@@ -2401,7 +2406,11 @@ impl Sources {
         };
         let (rested, again): (Vec<_>, Vec<_>) = ended.into_iter().partition(|(_, rested)| *rested);
         let rows = |found: Vec<(Start, bool)>| found.into_iter().map(|(s, _)| s.agent).collect();
+        let beside = self.store().map_or_else(Vec::new, |store| {
+            crate::missions::subject::Kept::shown(&store, &launches)
+        });
         Snapshot {
+            beside,
             lapsed,
             opinions: Vec::new(),
             revision: 0,

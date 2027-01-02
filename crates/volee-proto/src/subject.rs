@@ -1,0 +1,164 @@
+//! One subject is one mission (ADR 0093): what a launch that would open a
+//! mission is told when an open one has its subject, or may have it, and the
+//! launches that wait for the person to say that theirs is another one.
+
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+
+use crate::methods::{Empty, Method};
+use crate::records::LaunchRecord;
+use crate::work::{Answer, Asker};
+
+/// Opens the mission of a launch: `mission.seat` for a worker of no mission,
+/// `records.put` for a coordinator, with what those two cannot say. It is
+/// judged first, under the lock that guards the names.
+#[derive(Debug, Clone, Copy)]
+pub struct LaunchOpen;
+
+impl Method for LaunchOpen {
+    const NAME: &'static str = "launch.open";
+    type Params = OpenParams;
+    type Output = Opened;
+}
+
+/// Parameters of [`LaunchOpen`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpenParams {
+    /// The launch.
+    pub record: LaunchRecord,
+    /// What its record does not say.
+    #[serde(default)]
+    pub more: More,
+    /// Why it is another subject, when whoever launches says so. A reason, never
+    /// a yes: the person is asked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub because: Option<String>,
+    /// The launch of [`SubjectList`] that the person opens beside the others with
+    /// this call. Refused to anybody else.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub yes: Option<u32>,
+}
+
+/// What was asked of a launch and is not on its record.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct More {
+    /// Every repository it names.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub repos: Vec<PathBuf>,
+    /// The model somebody named, and not the one volee chose.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// The effort somebody named.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<String>,
+    /// The model of the workers of a coordinator.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worker_model: Option<String>,
+    /// And their effort.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worker_effort: Option<String>,
+    /// It asks the person its questions before it works.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub questions_first: bool,
+}
+
+/// What became of a launch that would open a mission.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Opened {
+    /// It has a subject of its own: its mission is open, and its client starts
+    /// the agent.
+    Alone {
+        /// The launch, with its place when it is a worker.
+        record: Box<LaunchRecord>,
+        /// What an agent that launches is told of the other open missions.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        said: Vec<String>,
+    },
+    /// It has the subject of an open mission, and is an action of it now. The
+    /// launch itself is not written: [`Answer::launch`] says who to start.
+    Joined(Box<Answer>),
+    /// volee is not sure that it is another subject: nothing starts.
+    Unsure {
+        /// What to say, with the ways on.
+        message: String,
+        /// The missions it may be the subject of.
+        candidates: Vec<Candidate>,
+    },
+    /// It waits for the person, under this number: nothing starts before they
+    /// answer.
+    Waits {
+        /// Its number in [`SubjectList`].
+        id: u32,
+        /// What to say.
+        message: String,
+    },
+}
+
+/// An open mission that a launch may be the subject of.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Candidate {
+    /// The launch it is written on: what tells it apart.
+    pub launch: String,
+    /// What it is called.
+    pub name: String,
+    /// What it is for, in one line.
+    pub objective: String,
+    /// What was found in both, in words.
+    pub fact: String,
+}
+
+/// A launch that waits for the person: is it another subject?
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Waiting {
+    /// Its number.
+    pub id: u32,
+    /// The launch, which nobody started.
+    pub record: LaunchRecord,
+    /// What its record does not say.
+    #[serde(default)]
+    pub more: More,
+    /// Why it is another subject, in the words of who launched it.
+    pub because: String,
+    /// The missions it would be opened beside.
+    pub beside: Vec<Candidate>,
+    /// Who launched it.
+    pub by: Asker,
+    /// When, in milliseconds since the Unix epoch.
+    pub at: i64,
+}
+
+/// The launches that wait for the person, the oldest first.
+#[derive(Debug, Clone, Copy)]
+pub struct SubjectList;
+
+impl Method for SubjectList {
+    const NAME: &'static str = "subject.list";
+    type Params = Empty;
+    type Output = Vec<Waiting>;
+}
+
+/// The person joins one of them to a mission, or drops it. To open it beside
+/// the others is a launch: [`OpenParams::yes`].
+#[derive(Debug, Clone, Copy)]
+pub struct SubjectAnswer;
+
+impl Method for SubjectAnswer {
+    const NAME: &'static str = "subject.answer";
+    type Params = AnswerParams;
+    type Output = Answer;
+}
+
+/// Parameters of [`SubjectAnswer`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AnswerParams {
+    /// Its number.
+    pub id: u32,
+    /// The mission it joins, one of [`Waiting::beside`]; `None` drops it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub join: Option<String>,
+    /// The session of the agent that asks, as it says: it is refused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+}

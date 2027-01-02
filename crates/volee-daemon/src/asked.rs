@@ -14,7 +14,7 @@ use volee_proto::records::{
 use volee_proto::rpc::RpcError;
 use volee_proto::{
     act, anomaly, between, conversation, disk, film, letters, notice, prepare, questions, roles,
-    settings, trees, tune, ui, waits, work,
+    settings, subject, trees, tune, ui, waits, work,
 };
 use volee_store::NewJournalEntry;
 
@@ -72,6 +72,7 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         work::MissionAct::NAME => ToItsEnd("a change of a mission"),
         work::MissionRename::NAME => ToItsEnd("another name for a mission"),
         work::LeadRename::NAME => ToItsEnd("another name for a lead"),
+        subject::SubjectAnswer::NAME => ToItsEnd("the answer to a launch that waits"),
         volee_proto::grow::MissionGrow::NAME => ToItsEnd("a coordinator above a mission"),
         volee_proto::grow::MissionGrowBack::NAME => ToItsEnd("taking a coordinator back"),
         volee_proto::hand::MissionHandOver::NAME => ToItsEnd("handing an agent over"),
@@ -113,7 +114,7 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         // Held for the client that is about to start an agent: with that client gone,
         // nobody starts it, and a place or a name kept for it would only stand in the way
         // of whoever asks next.
-        trees::MissionSeat::NAME | AgainClaim::NAME => WithItsClient,
+        trees::MissionSeat::NAME | subject::LaunchOpen::NAME | AgainClaim::NAME => WithItsClient,
         // What an interface shows or looks at now.
         ui::UiSubscribe::NAME | waits::UiFocus::NAME | trees::LiveLooking::NAME => WithItsClient,
         // Read in the parents of a hook: once it left, there is nothing to read. The next
@@ -124,6 +125,7 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         | ViewAgents::NAME
         | ui::AgentPanes::NAME
         | questions::Answers::NAME
+        | subject::SubjectList::NAME
         | questions::OpenFeedback::NAME
         | letters::LettersList::NAME
         | act::WorkGet::NAME

@@ -701,6 +701,7 @@ impl Form {
             from_outside: false,
             questions_first: self.questions && self.kind != Kind::Lead,
             joins: false,
+            ..Request::default()
         }
     }
 

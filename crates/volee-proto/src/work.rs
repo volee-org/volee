@@ -15,6 +15,7 @@ pub const GOAL: usize = 120;
 
 /// One thing asked of a mission.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(clippy::struct_excessive_bools)] // Each is a fact of its own.
 pub struct Action {
     /// Its number in the mission, from 1. It does not change when the order does:
     /// the order is the one of the list.
@@ -109,6 +110,10 @@ pub struct Action {
     /// what another one was stuck on.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub fresh: bool,
+    /// It was joined to this mission after volee said that it was not sure it
+    /// has its subject (ADR 0093).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unsure: bool,
 }
 
 /// Whether somebody asked for an action or an agent of the mission proposed it.

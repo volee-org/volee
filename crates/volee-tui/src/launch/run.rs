@@ -11,13 +11,14 @@ use std::time::{Duration, Instant};
 use volee_mux::exec::NoAnswer;
 use volee_mux::{Multiplexer, Pane, Run, Whereabouts, exec};
 use volee_proto::blocking::{self, BlockingError};
+use volee_proto::methods::Method;
 use volee_proto::records::{
     CloseParams, FailedParams, LAUNCH_VARIABLE, LaunchRecord, LaunchStarts, NewBranch,
     RecordsClose, RecordsPut, Seat,
 };
 use volee_proto::trees::MissionSeat;
 
-use super::{Plan, Setup, Where};
+use super::{Plan, Setup, Where, opening};
 use crate::app::Report;
 use crate::terminal::{self, Attach};
 
@@ -42,6 +43,9 @@ pub struct Done {
     /// A session to open in volee's own terminal, now that it started in
     /// Claude Code's background.
     pub open: Option<Attach>,
+    /// It happened another way than asked: it joined an open mission, or waits for
+    /// the person (ADR 0093). What was chosen for its own agent is then nobody's.
+    pub elsewhere: bool,
 }
 
 impl Done {
@@ -51,11 +55,20 @@ impl Done {
     }
 }
 
-fn done(title: String, ok: bool, lines: Vec<String>) -> Done {
+pub(super) fn done(title: String, ok: bool, lines: Vec<String>) -> Done {
     Done {
         ok,
         report: Report { title, lines },
         open: None,
+        elsewhere: false,
+    }
+}
+
+/// What ended another way than asked.
+pub(super) fn elsewhere(title: String, ok: bool, lines: Vec<String>) -> Done {
+    Done {
+        elsewhere: true,
+        ..done(title, ok, lines)
     }
 }
 
@@ -166,8 +179,12 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
     let mut plan = plan.clone();
     plan.record.branch = new_branch(&plan.record);
     // Before the session starts, so that its first hook finds it linked.
+    let (given, said) = match opening::given(&title, &plan, setup, adapters) {
+        Ok(given) => given,
+        Err(done) => return *done,
+    };
     if plan.record.kind == volee_proto::ui::Place::Worker {
-        match a_seat(setup, &plan.record) {
+        match given.unwrap_or_else(|| once_more::<MissionSeat>(setup, &plan.record)) {
             Ok(record) => {
                 note = note
                     .into_iter()
@@ -187,7 +204,10 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
                 return failed(format!("not launched: {error}"));
             }
         }
-    } else if let Err(why) = put(setup, plan.record.clone()) {
+    } else if let Err(why) = match given {
+        Some(given) => given.map(|_| ()).map_err(|error| error.to_string()),
+        None => put(setup, plan.record.clone()),
+    } {
         // Without an answer in time, it may have been taken since.
         close(setup, &plan.record.id, false);
         return failed(format!("the daemon did not take the record: {why}"));
@@ -214,6 +234,7 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
     match outcome {
         Ok((mut lines, open)) => {
             lines.extend(note);
+            lines.extend(said);
             // A mission of one that grows (ADR 0084).
             if let (volee_proto::ui::Place::Worker, Some(mission)) =
                 (plan.record.kind, &plan.record.mission)
@@ -239,10 +260,16 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
     }
 }
 
-/// Asks for the place of a worker, and once more when the daemon stopped before
+/// Asks for the place of a launch, and once more when the daemon stopped before
 /// it answered: the launch is the same one, so it gets one place.
-fn a_seat(setup: &Setup, record: &LaunchRecord) -> Result<LaunchRecord, BlockingError> {
-    let ask = || blocking::call::<MissionSeat>(&setup.socket, record.clone(), SEAT);
+pub(super) fn once_more<M: Method>(
+    setup: &Setup,
+    params: &M::Params,
+) -> Result<M::Output, BlockingError>
+where
+    M::Params: Clone,
+{
+    let ask = || blocking::call::<M>(&setup.socket, params.clone(), SEAT);
     let said = ask();
     if !matches!(said, Err(BlockingError::Closed | BlockingError::Io(_))) {
         return said;
@@ -831,6 +858,7 @@ mod tests {
             env: vec![(LAUNCH_VARIABLE.to_owned(), "id".to_owned())],
             cwd: dir.path().to_owned(),
             place: Where::Background,
+            opens: volee_proto::subject::OpenParams::default(),
             brief: None,
             record: LaunchRecord {
                 id: "id".to_owned(),
@@ -864,6 +892,7 @@ mod tests {
             place: Where::Background,
             brief: None,
             record: LaunchRecord::default(),
+            opens: volee_proto::subject::OpenParams::default(),
             fetch: None,
         };
         let there = Path::new("/work/api/.claude/worktrees/cart-2");
@@ -897,6 +926,7 @@ mod tests {
                 env: vec![(LAUNCH_VARIABLE.to_owned(), "id".to_owned())],
                 cwd: "/work/api".into(),
                 place: Where::Background,
+                opens: volee_proto::subject::OpenParams::default(),
                 brief: Some(("/b".into(), "Brief.\n".to_owned())),
                 record: LaunchRecord {
                     id: "id".to_owned(),
@@ -1023,6 +1053,7 @@ mod tests {
             env: Vec::new(),
             cwd: dir.path().to_owned(),
             place: Where::Background,
+            opens: volee_proto::subject::OpenParams::default(),
             brief: None,
             record: LaunchRecord {
                 id: "l1".to_owned(),
@@ -1073,12 +1104,12 @@ mod tests {
             id: "cart".to_owned(),
             ..LaunchRecord::default()
         };
-        assert_eq!(a_seat(&setup, &record).unwrap(), record);
+        assert_eq!(once_more::<MissionSeat>(&setup, &record).unwrap(), record);
         let asked = daemon.join().unwrap();
         assert_eq!(asked[0], asked[1]);
         // A daemon that is not there, or that refuses, is not asked twice.
         assert!(matches!(
-            a_seat(&setup, &record),
+            once_more::<MissionSeat>(&setup, &record),
             Err(BlockingError::Unreachable(_))
         ));
     }

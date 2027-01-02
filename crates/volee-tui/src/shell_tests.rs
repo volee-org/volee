@@ -463,6 +463,7 @@ fn what_opens_or_closes_by_itself_holds_the_keys_typed_for_what_it_replaced() {
         closes.open_drawer(drawer);
         closes.now += 5_000;
         closes.by_itself(App::close_drawer);
+        #[allow(clippy::large_stack_arrays)] // Two screens, in a test.
         for mut app in [opens, closes] {
             for code in [KeyCode::Enter, KeyCode::Char('1'), KeyCode::Char('m')] {
                 assert_eq!(key(&mut app, code), None, "{drawer:?} {code:?}");

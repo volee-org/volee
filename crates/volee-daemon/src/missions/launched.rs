@@ -9,11 +9,14 @@ use volee_git::{Git as _, GitCli};
 use volee_mux::programs::ReadMachine;
 use volee_proto::records::{CloseParams, FailedParams, LaunchRecord, LaunchedFor};
 use volee_proto::roles::{LinkParams, Linked, Role};
+use volee_proto::subject::Opened;
 use volee_proto::ui::{Place, Snapshot, UiAgent};
 use volee_proto::work::{Action, Origin, Step, frozen};
 
+use super::acts::{Here, launches_one};
 use super::rights::open_one;
-use super::under_way::{Launches, STARTS_MS};
+use super::subject::{self, Ask, Gate, Opens, Stopped};
+use super::under_way::{Launches, STARTS_MS, preparations};
 use super::{GIVEN_UP, letter_key, put_back, record_of, who_is_told};
 use super::{
     add, asker, begin, is_only, is_open, is_taken, led, may_lead, new, next, opened_by, shown_by,
@@ -389,28 +392,167 @@ fn may_add(
     }
 }
 
-/// Writes a launch a client put. `false` when it was closed meanwhile.
+/// What became of a launch that a client put.
+pub(crate) enum Told {
+    /// It is written.
+    Open(Opens),
+    /// It was closed meanwhile.
+    Closed,
+    /// It would open a mission, and does not ([`subject`]).
+    Stopped(Box<Stopped>),
+}
+
+/// Writes a launch a client put. The one of a coordinator opens a mission: it is
+/// judged first, with what its client says in `ask` (ADR 0093).
 pub(crate) async fn told(
     shared: &Arc<Shared>,
     peer: Option<u32>,
     mut record: LaunchRecord,
-) -> Result<bool, DaemonError> {
+    ask: Option<Ask>,
+) -> Result<Told, DaemonError> {
     let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
     crate::launches::from_client(&mut record, caller == Caller::Person);
     let store = crate::ui::launch_store(shared)?;
+    let (preparations, post) = (preparations(shared), post_of(shared));
     let told = blocking(move || {
+        let failed = DaemonError::Unavailable;
+        let dirs = subject::dirs_of(&record, ask.as_ref());
+        let opens = record.kind == Place::Mission && record.mission.is_some();
+        // Git is read before the lock, and never under it.
+        let ground = if opens {
+            Some(subject::read(&store.open().map_err(failed)?, &dirs))
+        } else {
+            None
+        };
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
-        let launches = store.open().map_err(DaemonError::Unavailable)?;
-        let who = crate::launches::Who::of(&record, &snapshot, &caller, &launches);
-        if !launches.iter().any(|known| known.id == record.id) {
+        let launches = store.open().map_err(failed)?;
+        let all = Launches {
+            store: &store,
+            snapshot: &snapshot,
+            preparations: &preparations,
+        };
+        let mut opens = Opens::default();
+        let new = !launches.iter().any(|known| known.id == record.id);
+        if let Some(ground) = ground.filter(|_| new) {
+            let gate = judged(&all, &launches, &caller, &mut record, &ground, ask.as_ref());
+            match gate.map_err(DaemonError::InvalidParams)? {
+                Gate::Opens(more) => opens = more,
+                Gate::Stops(stopped) => return Ok(Told::Stopped(stopped)),
+            }
+        }
+        let mut who = crate::launches::Who::of(&record, &snapshot, &caller, &launches);
+        if let Some(waited) = opens.yes.as_ref().filter(|waited| !waited.by.is_person()) {
+            who.wrote = Some(waited.by.clone());
+        }
+        if new {
             may_add(&store, &snapshot, &caller, &launches, &record)
                 .map_err(DaemonError::InvalidParams)?;
         }
-        store
-            .told(record, peer, who)
-            .map_err(DaemonError::Unavailable)
+        if !store.told(record, peer, who).map_err(failed)? {
+            return Ok(Told::Closed);
+        }
+        if let Some(waited) = &opens.yes {
+            subject::opened(&store, post.as_deref(), &snapshot, waited.id).map_err(failed)?;
+        }
+        Ok(Told::Open(opens))
     });
     told.await?
+}
+
+/// Where a message is left for an agent, when this daemon has one.
+pub(crate) fn post_of(shared: &Shared) -> Option<Arc<crate::letters::Post>> {
+    shared.services.get().and_then(|s| s.post.clone())
+}
+
+/// Judges `record`, which would open a mission (ADR 0093). One the person says yes
+/// to is the launch of whoever asked: it goes under the same agent.
+pub(crate) fn judged(
+    all: &Launches<'_>,
+    launches: &[LaunchRecord],
+    caller: &Caller,
+    record: &mut LaunchRecord,
+    ground: &subject::Ground,
+    ask: Option<&Ask>,
+) -> Result<Gate, String> {
+    let launches = launches.to_vec();
+    let launches = match caller {
+        Caller::Agent(session) => crate::trees::with_caller(launches, all.snapshot, session),
+        _ => crate::trees::with_links(launches, all.snapshot),
+    };
+    let now = crate::acts::now_ms();
+    let here = Here {
+        snapshot: all.snapshot,
+        caller,
+        by: asker(all.snapshot, caller),
+        launches: &launches,
+        store: all.store,
+        preparations: all.preparations,
+        now,
+    };
+    let gate = subject::gate(&here, ground, record, ask)?;
+    match &gate {
+        Gate::Opens(opens) => {
+            if let Some(waited) = &opens.yes {
+                record.parent.clone_from(&waited.record.parent);
+            }
+        }
+        Gate::Stops(stopped) => {
+            if let Opened::Joined(answer) = &stopped.opened {
+                launches_one(all.store, answer, now)?;
+            }
+        }
+    }
+    Ok(gate)
+}
+
+/// Takes away the mission called `name` when it is only what is left of a launch
+/// that never came: it has no subject any more. Whether it went.
+pub(crate) fn cleared_left(
+    all: &Launches<'_>,
+    launches: &[LaunchRecord],
+    name: &str,
+    machine: ReadMachine,
+) -> Result<bool, String> {
+    let left = record_of(launches, name);
+    left.map_or(Ok(false), |left| cleared(all, launches, left, machine))
+}
+
+/// `launch.open`.
+pub(crate) async fn open(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    params: volee_proto::subject::OpenParams,
+) -> Result<Opened, DaemonError> {
+    let volee_proto::subject::OpenParams {
+        record,
+        more,
+        because,
+        yes,
+    } = params;
+    let ask = Some(Ask { more, because, yes });
+    match (record.kind, &record.mission) {
+        (Place::Worker, None) => crate::trees::give_place(shared, peer, record, ask).await,
+        (Place::Mission, Some(name)) => {
+            let name = name.clone();
+            crate::ui::may_put_record(shared, peer, &record).await?;
+            let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
+            match told(shared, peer, record.clone(), ask).await? {
+                Told::Open(opens) => {
+                    crate::ui::launches_changed(shared);
+                    let said = opens.say(shared, &name, &asker(&snapshot, &caller));
+                    let record = Box::new(record);
+                    Ok(Opened::Alone { record, said })
+                }
+                Told::Closed => Err(DaemonError::InvalidParams(
+                    "this launch was closed meanwhile".to_owned(),
+                )),
+                Told::Stopped(stopped) => Ok(stopped.say(shared, &asker(&snapshot, &caller))),
+            }
+        }
+        _ => Err(DaemonError::InvalidParams(
+            "this launch opens no mission".to_owned(),
+        )),
+    }
 }
 
 /// Notes on `mission` what `worker` was started for.

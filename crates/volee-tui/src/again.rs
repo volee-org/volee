@@ -113,6 +113,7 @@ fn plan(start: &Start, setup: &Setup, alone: bool) -> Plan {
         brief: None,
         fetch: None,
         record,
+        opens: volee_proto::subject::OpenParams::default(),
     }
 }
 

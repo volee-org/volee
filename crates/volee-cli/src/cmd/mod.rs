@@ -6,6 +6,7 @@ pub(crate) mod agent_hooks;
 pub(crate) mod agents;
 pub(crate) mod anomalies;
 pub(crate) mod answer;
+pub(crate) mod beside;
 pub(crate) mod config;
 pub(crate) mod daemon;
 pub(crate) mod doctor;

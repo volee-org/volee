@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use volee_git::{AdvanceRefusal, Advanced, Git, GitCli};
 use volee_proto::records::{LaunchRecord, MissionTree, NewBranch, Seat};
 use volee_proto::roles::RoleSource;
+use volee_proto::subject::Opened;
 use volee_proto::trees::{DeliverParams, Delivered};
 use volee_proto::ui::{Place, Snapshot, UiAgent};
 use volee_store::{NewJournalEntry, Store};
@@ -18,6 +19,7 @@ use crate::asides::{self, Aside};
 use crate::delegation::Caller;
 use crate::error::DaemonError;
 use crate::missions;
+use crate::missions::subject::{self, Ask, Gate, Opens, Stopped};
 use crate::server::Shared;
 use crate::support::blocking;
 
@@ -637,13 +639,43 @@ fn lives_in(
 pub(crate) async fn give_seat(
     shared: &Arc<Shared>,
     peer: Option<u32>,
-    mut record: LaunchRecord,
+    record: LaunchRecord,
 ) -> Result<LaunchRecord, DaemonError> {
+    match give_place(shared, peer, record, None).await? {
+        Opened::Alone { record, .. } => Ok(*record),
+        stopped => {
+            let stopped = Stopped {
+                opened: stopped,
+                noted: None,
+            };
+            Err(DaemonError::InvalidParams(stopped.in_words()))
+        }
+    }
+}
+
+/// What the lock gave a worker: its place, or why it opens nothing.
+enum Placed {
+    Given(Box<(LaunchRecord, Option<MissionTree>, Opens)>),
+    Stopped(Box<Stopped>),
+}
+
+/// Gives a worker its place. One of no mission opens one, and is judged first,
+/// with what its client says in `ask` (ADR 0093).
+#[allow(clippy::too_many_lines)] // One place, given under one lock.
+pub(crate) async fn give_place(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    mut record: LaunchRecord,
+    ask: Option<Ask>,
+) -> Result<Opened, DaemonError> {
     let (store, asked) = (crate::ui::launch_store(shared)?, record.clone());
     let known = blocking(move || missions::asked_again(&store, &asked)).await?;
     if let Some(known) = known.map_err(DaemonError::Unavailable)? {
         copy_into(shared, &known, None).await?;
-        return Ok(known.as_said());
+        return Ok(Opened::Alone {
+            record: Box::new(known.as_said()),
+            said: Vec::new(),
+        });
     }
     crate::ui::may_put_record(shared, peer, &record).await?;
     let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
@@ -656,7 +688,17 @@ pub(crate) async fn give_seat(
     let store = crate::ui::launch_store(shared)?;
     let preparations = missions::preparations(shared);
     let (config, machine) = (shared.settings.clone(), shared.programs);
-    let (given, made) = blocking(move || {
+    let post = missions::post_of(shared);
+    let by = missions::asker(&snapshot, &caller);
+    let placed = blocking(move || {
+        // Git is read before the lock, and never under it.
+        let opens = record.kind == Place::Worker && record.mission.is_none();
+        let ground = if opens {
+            let dirs = subject::dirs_of(&record, ask.as_ref());
+            Some(subject::read(&store.open()?, &dirs))
+        } else {
+            None
+        };
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
         if store.is_written(&record.id, peer)? {
             return Err("refused: this launch has its place already".to_owned());
@@ -665,16 +707,35 @@ pub(crate) async fn give_seat(
             missions::not_closing(&store, mission)?;
         }
         let mut launches = store.open()?;
-        // Read before the launch is given the number of a new action, and kept
-        // only on a launch that never had a row.
-        if !store.was_written(&record.id)? {
-            crate::launches::Who::of(&record, &snapshot, &caller, &launches).note(&mut record);
-        }
         let all = missions::Launches {
             store: &store,
             snapshot: &snapshot,
             preparations: &preparations,
         };
+        let mut opens = Opens::default();
+        // One a daemon that stopped opened for it already was judged then.
+        let left = missions::opened_by(&record.id);
+        if let Some(ground) = ground.filter(|_| launches.iter().all(|l| l.id != left)) {
+            if missions::cleared_left(&all, &launches, &record.name, machine)? {
+                launches = store.open()?;
+            }
+            let ask = ask.as_ref();
+            match missions::judged(&all, &launches, &caller, &mut record, &ground, ask)? {
+                Gate::Opens(more) => opens = more,
+                Gate::Stops(stopped) => return Ok(Placed::Stopped(stopped)),
+            }
+        }
+        // Who asked, when the person says yes to the launch of an agent.
+        let waited = opens.yes.as_ref().map(|waited| waited.by.clone());
+        // Read before the launch is given the number of a new action, and kept
+        // only on a launch that never had a row.
+        if !store.was_written(&record.id)? {
+            let mut who = crate::launches::Who::of(&record, &snapshot, &caller, &launches);
+            if let Some(waited) = waited.as_ref().filter(|by| !by.is_person()) {
+                who.wrote = Some(waited.clone());
+            }
+            who.note(&mut record);
+        }
         let opened = missions::opened(&all, &launches, &mut record, machine)?;
         if opened.is_some() {
             launches = store.open()?;
@@ -713,7 +774,11 @@ pub(crate) async fn give_seat(
             let begin = |record: &mut LaunchRecord| {
                 let mut begun = given.clone();
                 begun.action = asked;
-                missions::started(record, &begun, by, at);
+                let id = missions::started(record, &begun, by, at);
+                let mut actions = record.actions.iter_mut();
+                if let (Some(waited), Some(action)) = (waited, actions.find(|a| a.id == id)) {
+                    action.by = waited;
+                }
             };
             if !store.join(&given, of.map(|record| record.id.as_str()), begin, peer)? {
                 if let Some(tree) = made {
@@ -726,14 +791,26 @@ pub(crate) async fn give_seat(
         if let (Err(_), Some(id)) = (&given, &opened) {
             store.close(id)?;
         }
-        given
+        let (given, made) = given?;
+        if let Some(waited) = &opens.yes {
+            subject::opened(&store, post.as_deref(), &snapshot, waited.id)?;
+        }
+        Ok(Placed::Given(Box::new((given, made, opens))))
     })
     .await?
     .map_err(DaemonError::InvalidParams)?;
+    let (given, made, opens) = match placed {
+        Placed::Given(given) => *given,
+        Placed::Stopped(stopped) => return Ok(stopped.say(shared, &by)),
+    };
     crate::ui::launches_changed(shared);
+    let said = opens.say(shared, given.mission.as_deref().unwrap_or_default(), &by);
     copy_into(shared, &given, made).await?;
     // Its client goes on with the session it chose, proven or not.
-    Ok(given.as_said())
+    Ok(Opened::Alone {
+        record: Box::new(given.as_said()),
+        said,
+    })
 }
 
 /// Copies what `.worktreeinclude` names into the worktree of the mission, for

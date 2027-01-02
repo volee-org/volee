@@ -82,6 +82,12 @@ impl Names {
             .collect()
     }
 
+    /// Every name the open mission opened as `name` was given since.
+    pub(super) fn given(&self, name: &str) -> Vec<String> {
+        let of = self.of(name, None).into_iter();
+        of.map(str::to_owned).collect()
+    }
+
     /// What the open mission opened as `name` is called, when it was given a name.
     pub(crate) fn now(&self, name: &str) -> Option<String> {
         self.of(name, None).last().map(|&now| now.to_owned())

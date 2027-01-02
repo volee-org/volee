@@ -324,6 +324,7 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
         unread: false,
         lapsed: Vec::new(),
         opinions: Vec::new(),
+        beside: Vec::new(),
         looks_again: true,
         rested: Vec::new(),
         again: Vec::new(),

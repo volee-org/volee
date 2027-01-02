@@ -1,0 +1,189 @@
+//! Opening the mission of a launch (ADR 0093): the daemon judges whether an open
+//! one has its subject, and this client does what it says.
+
+use volee_proto::blocking::BlockingError;
+use volee_proto::mission::display_name;
+use volee_proto::records::LaunchRecord;
+use volee_proto::subject::{LaunchOpen, More, OpenParams, Opened, Waiting};
+use volee_proto::ui::{Place, Snapshot};
+use volee_proto::work::Answer;
+
+use super::{Done, Kind, Plan, Repo, Request, Setup, run};
+
+/// Whether `plan` opens a mission, unless one has its subject.
+pub(super) fn opens(plan: &Plan) -> bool {
+    match plan.record.kind {
+        Place::Mission => true,
+        Place::Worker => plan.record.mission.is_none(),
+        _ => false,
+    }
+}
+
+/// What a launch says beside its record. What volee chose is not named.
+pub(super) fn of(request: &Request) -> OpenParams {
+    let named = |chosen: bool, value: &Option<String>| value.clone().filter(|_| !chosen);
+    let (model, effort) = request.chosen;
+    OpenParams {
+        more: More {
+            repos: request.repos.iter().map(|repo| repo.path.clone()).collect(),
+            model: named(model, &request.model),
+            effort: named(effort, &request.effort),
+            worker_model: request.worker_model.clone(),
+            worker_effort: request.worker_effort.clone(),
+            questions_first: request.questions_first,
+        },
+        because: request.because.clone(),
+        yes: request.yes,
+        ..OpenParams::default()
+    }
+}
+
+/// Asks the daemon to open it. A daemon from before this cannot be asked.
+pub(super) fn ask(setup: &Setup, plan: &Plan) -> Result<Opened, BlockingError> {
+    let params = OpenParams {
+        record: plan.record.clone(),
+        ..plan.opens.clone()
+    };
+    run::once_more::<LaunchOpen>(setup, &params)
+}
+
+/// What the daemon gave the launch that opens a mission, if it was asked, and what it
+/// says beside that.
+type Given = (Option<Result<LaunchRecord, BlockingError>>, Vec<String>);
+
+/// Opens the mission of `plan`, when it is to open one. The error is how the launch
+/// ended, when it is not its own agent that starts.
+pub(super) fn given(
+    title: &str,
+    plan: &Plan,
+    setup: &Setup,
+    adapters: &[Box<dyn volee_mux::Multiplexer>],
+) -> Result<Given, Box<Done>> {
+    if !opens(plan) {
+        return Ok((None, Vec::new()));
+    }
+    let title = title.to_owned();
+    match ask(setup, plan) {
+        Ok(Opened::Alone { record, said }) => Ok((Some(Ok(*record)), said)),
+        Ok(Opened::Joined(answer)) => Err(Box::new(joined(title, *answer, plan, setup, adapters))),
+        Ok(Opened::Unsure { message, .. }) => Err(Box::new(run::done(title, false, vec![message]))),
+        Ok(Opened::Waits { message, .. }) => {
+            Err(Box::new(run::elsewhere(title, true, vec![message])))
+        }
+        Err(BlockingError::OlderDaemon) => Ok((None, Vec::new())),
+        Err(error) => Ok((Some(Err(error)), Vec::new())),
+    }
+}
+
+/// The launch is an action of an open mission now: starts the agent it needs, if
+/// it needs one.
+pub(super) fn joined(
+    title: String,
+    answer: Answer,
+    plan: &Plan,
+    setup: &Setup,
+    adapters: &[Box<dyn volee_mux::Multiplexer>],
+) -> Done {
+    let lines: Vec<String> = answer.message.lines().map(str::to_owned).collect();
+    let Some(agent) = answer.launch else {
+        return run::elsewhere(title, answer.ok, lines);
+    };
+    let mut done = super::for_action(&agent, setup, adapters, plan.place);
+    if !done.ok {
+        let (mission, action) = (agent.record.mission, agent.record.action);
+        done.report.lines.push(format!(
+            "The action waits: `{} mission start {} {} --now` launches a new agent for it",
+            super::launcher(setup),
+            mission.unwrap_or_default(),
+            action.unwrap_or_default()
+        ));
+    }
+    done.report.title = title;
+    done.report.lines.splice(0..0, lines);
+    done.elsewhere = true;
+    done
+}
+
+/// The launch that `waiting` is, which the person opens beside the others: the
+/// same words, under the agent that asked.
+pub fn said_yes(waiting: &Waiting, snapshot: &Snapshot) -> Request {
+    let (record, more) = (&waiting.record, &waiting.more);
+    let mut repos: Vec<Repo> = more.repos.iter().map(|path| Repo::at(path)).collect();
+    if repos.is_empty() {
+        repos.push(Repo::at(&record.cwd));
+    }
+    let mut agents = snapshot.agents.iter();
+    let above = agents.find(|agent| Some(&agent.session_id) == record.parent.as_ref());
+    Request {
+        kind: if record.kind == Place::Mission {
+            Kind::Mission
+        } else {
+            Kind::Worker
+        },
+        name: record.name.clone(),
+        task: record.task.clone().unwrap_or_default(),
+        repos,
+        parent: record.parent.clone(),
+        parent_name: above.map(display_name),
+        model: more.model.clone(),
+        effort: more.effort.clone(),
+        permission_mode: record.permission_mode.clone(),
+        lead_answers: record.lead_answers,
+        worker_model: more.worker_model.clone(),
+        worker_effort: more.worker_effort.clone(),
+        questions_first: more.questions_first,
+        yes: Some(waiting.id),
+        ..Request::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::launch::{choose, new_session_id, plan};
+
+    #[test]
+    fn what_volee_chose_is_not_said_to_be_named_and_a_yes_is_the_same_launch() {
+        let setup = Setup::default();
+        let mut request = Request {
+            name: "texts".to_owned(),
+            task: "Write the texts".to_owned(),
+            repos: vec![Repo::at("/work/shop".as_ref())],
+            effort: Some("high".to_owned()),
+            because: Some("only the words".to_owned()),
+            parent: Some("s-boss".to_owned()),
+            ..Request::default()
+        };
+        choose(&mut request, &setup);
+        let asked = plan(
+            &request,
+            &setup,
+            &new_session_id(),
+            crate::launch::Where::Background,
+        );
+        let asked = asked.unwrap();
+        assert!(opens(&asked) && asked.record.model.is_some());
+        assert_eq!(asked.opens.more.model, None);
+        assert_eq!(asked.opens.more.effort.as_deref(), Some("high"));
+        assert_eq!(asked.opens.because.as_deref(), Some("only the words"));
+        let waiting = Waiting {
+            id: 4,
+            record: asked.record.clone(),
+            more: asked.opens.more.clone(),
+            ..Waiting::default()
+        };
+        let yes = said_yes(&waiting, &Snapshot::default());
+        assert_eq!((yes.yes, yes.because.as_ref()), (Some(4), None));
+        assert_eq!((&yes.name, &yes.task), (&request.name, &request.task));
+        assert_eq!((yes.model, &yes.parent), (None, &request.parent));
+        // One more in an open mission opens none.
+        request.mission = Some("landing".to_owned());
+        let more = plan(
+            &request,
+            &setup,
+            &new_session_id(),
+            crate::launch::Where::Background,
+        );
+        assert!(!opens(&more.unwrap()));
+    }
+}

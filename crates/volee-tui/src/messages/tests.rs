@@ -1604,6 +1604,7 @@ fn a_sentence_after_an_i_that_was_refused_does_nothing() {
     select(&mut just_come, "birds-nests");
     just_come.selected = Some("actions-daemon".to_owned());
     just_come.arm();
+    #[allow(clippy::large_stack_arrays)] // Two screens, in a test.
     for mut app in [just_come, inbox(nothing_to_do())] {
         let (lines, on) = (app.requests(), app.selected.clone());
         assert_eq!(key(&mut app, KeyCode::Char('i')), None);
