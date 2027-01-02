@@ -264,7 +264,12 @@ impl Practices {
                 mission: offer.mission.as_deref(),
             };
             let verdict = said.stance(practice, offer.part, &place).verdict;
-            let proposed = verdict == Verdict::Propose || asks_first(practice.name, verdict);
+            // What only tells has no act that volee could look after: it is said all the
+            // same.
+            let tells = offer.part == Part::Advice && offer.yes.is_none();
+            let proposed = verdict == Verdict::Propose
+                || asks_first(practice.name, verdict)
+                || tells && verdict == Verdict::Do;
             // One that left the picture rests for good: the person ended it. Before
             // the first listing nobody knows who runs, and it may be at work.
             let listed = snapshot.updated_at.is_some();
@@ -478,6 +483,29 @@ mod tests {
         listed.updated_at = Some(1);
         let shown = practices.advice(&listed).expect("it is shown");
         assert_eq!(shown.about, "a");
+    }
+
+    /// volee looks after the practice, and nothing can be looked after here: it is said.
+    #[test]
+    fn an_advice_with_no_act_is_said_where_volee_looks_after_its_practice() {
+        let dir = tempfile::tempdir().unwrap();
+        let practices = practices(dir.path());
+        let params = SetParams {
+            guided: false,
+            scope: Scope::All,
+            practice: Some(HEAVY_SESSION.to_owned()),
+            position: Some(Position::LookAfter),
+        };
+        assert!(practices.set(&params, By::Interface).ok);
+        let works = machine(vec![agent("a", AgentState::Working)]);
+        let mut tells = offer(HEAVY_SESSION, "a", "e1", 10);
+        tells.agent = None;
+        practices.offer(tells.clone());
+        assert_eq!(practices.advice(&works), None);
+        tells.part = Part::Advice;
+        tells.event = "e2".to_owned();
+        practices.offer(tells);
+        assert!(practices.advice(&works).is_some());
     }
 
     /// An agent that said it is stuck ended its turn on what failed twice, and
