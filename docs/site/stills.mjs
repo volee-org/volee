@@ -1,5 +1,5 @@
 // Real screens of volee with numbered marks, made by `docs/films/stills`: one folder of `public` for each
-// story (`who` for guides/roles, `lead` for guides/work-with-a-lead). A page writes
+// story (`who` for guides/roles, `lead` for guides/work-with-a-lead, `review` for guides/read-and-merge). A page writes
 // one as any picture, so that GitHub shows it:
 //
 //   ![What the screen shows, for who cannot see it.](../../../../public/who/one.webp)
@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { imageMetadata } from 'astro/assets/utils';
 import { BASE } from './pages.mjs';
 
-const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url)), FOLDERS = ['who', 'lead'], MOST = 150 * 1024;
+const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url)), FOLDERS = ['who', 'lead', 'review'], MOST = 150 * 1024;
 const files = FOLDERS.flatMap((folder) => (existsSync(PUBLIC + folder) ? readdirSync(PUBLIC + folder).filter((f) => f.endsWith('.webp')).map((f) => `${folder}/${f}`) : []));
 const sizes = new Map(await Promise.all(files.map(async (f) => [f.slice(0, -5), await imageMetadata(readFileSync(PUBLIC + f), f)])));
 const escaped = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');

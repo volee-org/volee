@@ -14,7 +14,8 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { cellsOf, draw, helper, openTerminal, page, THEMES, wordsOf } from "../screen.mjs";
+import { cellsOf, helper, openTerminal, wordsOf } from "../screen.mjs";
+import { picture, placed } from "./marks.mjs";
 
 const { values: options } = parseArgs({ options: { volee: { type: "string" }, out: { type: "string" }, words: { type: "boolean" }, story: { type: "string", default: "who" } } });
 if (!options.volee) throw new Error("give the program to show: --volee <binary>");
@@ -24,10 +25,6 @@ const out = options.out ?? join(here, "../../public", options.story);
 const { chromium } = createRequire(join(here, "../../package.json"))("@playwright/test");
 
 const THEME = "dark", COLUMNS = 130, ROWS = 38;
-/** A whole screen is 1590 points wide: it is shown at half of that, or less. */
-const CELL = { width: 12, height: 26 }, MARGIN = [13, 15];
-/** The most a picture may weigh. */
-const MOST = 150 * 1024;
 const sleep = (seconds) => new Promise((done) => setTimeout(done, seconds * 1000));
 
 /** The parts of the screen that the pictures show, in cells: left, top, width, height. */
@@ -167,27 +164,6 @@ const LEAD = [
   { shot: "close", part: [4, 2, 122, 18], marks: [["The mission links is finished. Close it?", 42, 0], ["1 Close the mission", 24, 0]] },
 ];
 
-/** Where the marks of a picture go, in cells of the whole screen. */
-function placed(name, rows, marks) {
-  const lines = rows.map((row) => row.map(({ letter }) => letter));
-  return marks.map(([words, right, down], index) => {
-    const y = lines.findIndex((line) => line.join("").includes(words));
-    if (y < 0) throw new Error(`${name}: the screen does not write "${words}"`);
-    // A letter is one cell here: the screens of volee hold no wide letter where a mark looks.
-    const x = [...lines[y].join("").slice(0, lines[y].join("").indexOf(words))].length + right, at = y + down;
-    for (const cell of [x, x + 1]) {
-      const letter = lines[at]?.[cell];
-      if (letter !== " ") throw new Error(`${name}: the mark ${index + 1} would hide "${letter}", ${right + cell - x} right and ${down} down of "${words}"`);
-    }
-    return { number: index + 1, x, y: at };
-  });
-}
-
-const STYLE = `
-  #screen { padding: ${MARGIN.map((one) => `${one}px`).join(" ")}; }
-  b { position: absolute; box-sizing: border-box; width: 24px; height: 24px; margin: 1px 0; border-radius: 50%; background: #f9e2af; color: #11111b;
-      font: 700 15px/24px Mono, Menlo, monospace; text-align: center; box-shadow: 0 0 0 2px ${THEMES[THEME].ground}; }`;
-
 async function main() {
   const agents = await helper("stills/who.py", volee);
   let terminal, browser;
@@ -230,21 +206,7 @@ async function main() {
         for (const { number, x, y } of marks) if (x < left || x + 1 >= left + width || y < top || y >= top + height) throw new Error(`${step.shot}: the mark ${number} is outside of the picture`);
         const cut = !step.alone && (left || top || width < COLUMNS || height < ROWS);
         for (const [name, [left, top, width, height]] of [[step.shot, step.part], ...(cut ? [[`${step.shot}-whole`, WHOLE]] : [])]) {
-        const part = rows.slice(top, top + height).map((row) => row.slice(left, left + width));
-        const size = { width: width * CELL.width + 2 * MARGIN[1], height: height * CELL.height + 2 * MARGIN[0] };
-        const tab = await browser.newPage({ viewport: size });
-        const rounds = marks.map(({ number, x, y }) => `<b style="left:${(x - left) * CELL.width}px;top:${(y - top) * CELL.height}px">${number}</b>`).join("");
-        await tab.setContent(`${page(THEME, { ...size, cell: CELL, margin: MARGIN }, STYLE)}<div id="screen"><div id="cells">${draw(part, THEME, CELL)}${rounds}</div></div>`);
-        await tab.evaluate(() => document.fonts.ready);
-        const png = (await tab.screenshot()).toString("base64");
-        const webp = Buffer.from(await tab.evaluate(async (data) => {
-          const image = new Image(); image.src = `data:image/png;base64,${data}`; await image.decode();
-          const canvas = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height });
-          canvas.getContext("2d").drawImage(image, 0, 0);
-          return canvas.toDataURL("image/webp", 0.8).split(",")[1];
-        }, png), "base64");
-        await tab.close();
-        if (webp.length > MOST) throw new Error(`${name}: ${webp.length} bytes, more than ${MOST}`);
+        const { webp, size } = await picture(browser, name, rows, [left, top, width, height], marks);
         writeFileSync(join(out, `${name}.webp`), webp);
         made.push(`${name}.webp ${size.width}x${size.height} ${Math.round(webp.length / 1024)} kB`);
         }

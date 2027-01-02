@@ -42,6 +42,20 @@
     "note": "Two real agents, on the haiku model, in the auto mode of Claude Code. The home of the trial allowed in advance: Edit, Write, Read, and the commands cd, git, grep, cat, head, tail, ls, volee, echo, printf, pwd, npm, node, wc, od, sed, sort, true, test. Without the last eleven, the auto mode refused the rebase volee asks for, two runs out of four, and the agent asked the person instead of delivering.",
     "volee": "volee 0.34.0 (585c64c)"
   },
+  "diff-en": {
+    "width": 1708,
+    "height": 1250,
+    "seconds": 57.7,
+    "volee": "volee 0.34.0 (585c64c)",
+    "note": "Made by docs/films/diff.mjs, with a played agent."
+  },
+  "diff-fr": {
+    "width": 1708,
+    "height": 1250,
+    "seconds": 57.7,
+    "volee": "volee 0.34.0 (585c64c)",
+    "note": "Made by docs/films/diff.mjs, with a played agent."
+  },
   "explain": {
     "width": 930,
     "height": 1102,

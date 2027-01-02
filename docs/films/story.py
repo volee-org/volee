@@ -105,10 +105,12 @@ SECOND = {
 
 
 class Story:
+    project, written = PROJECT, {"first": FIRST, "second": SECOND}
+
     def __init__(self, bench):
         self.bench, self.agent, self.calls = bench, None, 0
         self.shop = os.path.join(bench.env["HOME"], "code", "shop")
-        for path, text in PROJECT.items():
+        for path, text in self.project.items():
             self._write(self.shop, path, text)
         self._git(self.shop, "init", "-q", "-b", "main")
         self._git(self.shop, "add", "-A")
@@ -216,7 +218,7 @@ class Story:
 
     def edits(self, which, path):
         """It writes one file of its change, for real."""
-        text = {"first": FIRST, "second": SECOND}[which][path]
+        text = self.written[which][path]
         given, call = {"file_path": os.path.join(self.agent.cwd, path), "content": text}, self._call()
         self._send("PreToolUse", tool_name="Write", tool_input=given, tool_use_id=call)
         self._write(self.agent.cwd, path, text)
@@ -302,11 +304,11 @@ class Story:
         return {"log": open(os.path.join(self.bench.root, "daemon.log")).read()[-3000:]}
 
 
-def main():
+def main(played=Story):
     binary = os.path.abspath(sys.argv[1])
     journey.as_the_person()
     with perfkit.Work() as work, perfkit.Bench(binary, work) as bench:
-        story = Story(bench)
+        story = played(bench)
         bench.start_daemon()
         print("@@" + json.dumps({"env": bench.env, "command": [binary], "folder": bench.root}), flush=True)
         for line in sys.stdin:
@@ -316,4 +318,5 @@ def main():
             print("@@" + json.dumps(getattr(story, verb)(*words) or {}), flush=True)
 
 
-main()
+if __name__ == "__main__":
+    main()

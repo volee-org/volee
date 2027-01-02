@@ -167,3 +167,23 @@ beside the change. Two things differ from a real agent, and the film says that t
 conversation is empty, so the film leaves it at once; and its session ends when its work is finished, so volee
 hands the remark over by resuming it. The explanation of a change and the AI review are a model's words: they are
 not in this film.
+
+`banded.mjs` holds what the films with a band share: the take, the cuts, the band and the files.
+
+## The film of a change
+
+`diff.mjs` makes the film of guides/read-and-merge, "Read a change and comment the code": the same band, the same
+played agent (`diff.py` adds its project and its change to `story.py`), from the key that opens a change to the one
+that sends the remarks. What comes before, the launch and the work, is played and not filmed.
+
+```sh
+node docs/films/diff.mjs film --volee <binary> --take <folder>
+node docs/films/diff.mjs draw --take <folder> --out docs/public/films --language en --site
+node docs/films/diff.mjs draw --take <folder> --out docs/public/films --language fr --site
+node docs/films/stills/diff.mjs --take <folder>
+```
+
+Without `--site`, `draw` also makes the sheet with the last picture of each step. The last command makes the two
+screens with numbered marks of the same page, in `docs/public/review`, from the same take. The entries of
+`films.json` are written by hand, with what `draw` prints. Old and new side by side (`u`) is not in the film: it
+needs 160 columns in 0.34.0, and the film has 120.
