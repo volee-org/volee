@@ -6,7 +6,7 @@ mod answers;
 mod ground;
 mod kept;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use volee_core::subject::{self as rule, Answer as Judgement, Match, Side, Values};
 use volee_mux::shell::quote;
@@ -317,7 +317,8 @@ pub(super) fn gate(
         return said_yes(here, &court, &memory, record, &found, id);
     }
     let again = if found.same.is_none() && found.unsure.is_empty() {
-        reworded(here, ground, &court, &memory, &mut found)
+        let asked = (record.name.as_str(), words.as_str());
+        reworded(here, ground, asked, &court, &memory, &mut found)
     } else {
         None
     };
@@ -399,10 +400,12 @@ pub(super) fn gate(
 }
 
 /// Looks whether the launch is other words for what its caller was refused a moment
-/// ago, and returns those: it is judged on them too.
+/// ago, and returns those: it is judged on them too. One that shares nothing with
+/// them is another launch, and is judged on its own words only.
 fn reworded<'a>(
     here: &Here<'_>,
     ground: &Ground,
+    (name, words): (&str, &str),
     court: &Court<'a>,
     memory: &Kept,
     found: &mut Found<'a>,
@@ -412,7 +415,11 @@ fn reworded<'a>(
     };
     let here_too = |refused: &&Refused| {
         let mut projects = ground.projects.iter();
-        refused.by == *by && projects.any(|p| refused.roots.contains(&p.root))
+        let before = (refused.name.as_str(), refused.words.as_str());
+        refused.by == *by
+            && projects.any(|p| {
+                refused.roots.contains(&p.root) && share(&p.root, &p.areas, (name, words), before)
+            })
     };
     memory.refused.iter().filter(here_too).find_map(|refused| {
         let before = court.judge(&refused.name, &refused.words);
@@ -423,6 +430,42 @@ fn reworded<'a>(
         found.unsure.extend(before.unsure);
         Some(refused.words.clone())
     })
+}
+
+/// Whether two launches, each its name and its short line, have at least one
+/// subject word, area, path or number in common. The rule says it, asked for one
+/// word in common: each word of a side is a text of its own there, so that what
+/// else the line says sets nothing apart.
+fn share(root: &Path, areas: &[String], one: (&str, &str), other: (&str, &str)) -> bool {
+    let values = Values {
+        words_in_common: 1,
+        words_with_name: 1,
+        ..values()
+    };
+    let text = |(name, words): (&str, &str)| format!("{name} {words}");
+    let side = |objective: String| Side {
+        repository: root.display().to_string(),
+        objective,
+        ..Side::default()
+    };
+    let has = |whole: String, parts: &str| {
+        let words = parts.split_whitespace().map(|word| rule::Action {
+            number: 0,
+            goal: word.to_owned(),
+        });
+        let parts = rule::Mission {
+            side: Side {
+                actions: words.collect(),
+                // Whole too: `issue 12` is a number in two words.
+                ..side(parts.to_owned())
+            },
+            finished: false,
+        };
+        let judged = rule::judge(&side(whole), &[parts], areas, &values);
+        !matches!(judged.answer, Judgement::Other(_))
+    };
+    let (one, other) = (text(one), text(other));
+    has(one.clone(), &other) || has(other, &one)
 }
 
 fn stopped(opened: Opened, noted: Option<String>) -> Gate {
@@ -740,4 +783,64 @@ fn gone(id: u32) -> String {
          beside`",
         command_name()
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn two_launches_share_a_word_an_area_a_path_or_a_number() {
+        let areas = ["crates", "crates/shop-daemon", "crates/shop-cli"].map(str::to_owned);
+        let shop = Path::new("/shop");
+        let alike = |one: &str, other: &str| {
+            let (there, back) = (("one", one), ("two", other));
+            let said = share(shop, &areas, there, back);
+            assert_eq!(said, share(shop, &areas, back, there), "{one} / {other}");
+            said
+        };
+        for (one, other) in [
+            (
+                "Translate the landing page into Spanish",
+                "Shorten the texts of the landing",
+            ),
+            // Other areas, and a word in common all the same.
+            (
+                "Sort the invoices of the daemon",
+                "Print the invoices of the cli",
+            ),
+            // One area, in other words.
+            (
+                "Shorten the start of the readme",
+                "Draw a colour for the logo",
+            ),
+            (
+                "Make the daemon start quicker",
+                "Split crates/shop-daemon/src/cart.rs",
+            ),
+            ("Round up in src/cart.rs", "Split src/cart.rs"),
+            ("Cart loses its items, issue 12", "Totals are wrong (#12)"),
+        ] {
+            assert!(alike(one, other), "{one} / {other}");
+        }
+        for (one, other) in [
+            (
+                "Translate the landing page into Spanish",
+                "Repair the menu of the phone",
+            ),
+            // Words that say nothing of the subject, and the name of the repository.
+            ("Fix the cart of the shop", "Fix the menu of the shop"),
+            ("Cart loses its items, #12", "Totals are wrong, #13"),
+            ("Fix src/cart.rs", "Fix src/menu.rs"),
+        ] {
+            assert!(!alike(one, other), "{one} / {other}");
+        }
+        // The name is read as well.
+        assert!(share(
+            shop,
+            &areas,
+            ("landing-words", "Do it"),
+            ("x", "Translate the landing page")
+        ));
+    }
 }

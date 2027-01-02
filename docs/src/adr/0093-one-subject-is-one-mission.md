@@ -92,7 +92,9 @@ whose agent is stopped or heavy is joined all the same: the action goes to a fre
 Three holes are closed here:
 
 - *Other words for the same thing*, after a refusal: for `reworded_within`, a launch of the same caller in
-  the same repository is judged on the refused words as well as on the new ones.
+  the same repository that shares a subject word, an area, a path or a number with the refused one is judged on the
+  refused words as well as on its own. One that shares nothing is another launch: a lead that starts several things at
+  once is held only for the one in doubt.
 - *Joining is free and arguing is not*: an action joined after an unsure is marked "volee was not sure", in
   the Journal and on the action.
 - *A lead may answer for the person* (ADR 0031). Not here.

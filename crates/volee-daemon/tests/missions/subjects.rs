@@ -18,6 +18,9 @@ const VARIATIONS: &str = "Five variations of the landing page of the product";
 const TEXTS: &str = "Translate the landing page into Spanish, with the product names";
 /// One that is another.
 const MENU: &str = "Repair the menu of the phone";
+/// What [`TEXTS`] asks, in words that share only one with it, and too few with
+/// [`LANDING`] to be seen alone.
+const SPANISH: &str = "Put every sentence in Spanish for the visitors";
 const WHY: &str = "only the words of the page change";
 
 impl World {
@@ -227,11 +230,14 @@ async fn a_doubt_starts_nothing_and_an_agent_that_joins_is_marked() {
     }
     assert_eq!(world.open_ones().await, ["landing"]);
     // Other words for the same thing, a moment after.
-    let other = unsure(world.open(world.asks("menu", MENU, Some("boss"))).await);
+    let spanish = world.asks("spanish", SPANISH, Some("boss"));
+    let other = unsure(world.open(spanish).await);
     assert!(other.contains("a moment ago you asked"), "{other}");
+    assert!(other.contains("mission ask landing"), "{other}");
     // The person is not held by what an agent was refused, and is told nothing more.
     drop(by);
-    let Ok(Opened::Alone { said, .. }) = world.open(world.asks("menu", MENU, None)).await else {
+    let person = world.asks("spanish", SPANISH, None);
+    let Ok(Opened::Alone { said, .. }) = world.open(person).await else {
         panic!("the person launches another subject")
     };
     assert_eq!(said, Vec::<String>::new());
@@ -250,6 +256,31 @@ async fn a_doubt_starts_nothing_and_an_agent_that_joins_is_marked() {
     let next = world.asks("speed", "Measure how fast the tests run", Some("boss"));
     let opened = world.open(next).await;
     assert!(matches!(opened, Ok(Opened::Alone { .. })), "{opened:?}");
+}
+
+/// A lead that launches several things at once is held for the one in doubt only.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_unrelated_launch_right_after_a_refusal_opens() {
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    let _by = common::run_by(boss);
+    world.landing(Some("boss")).await;
+    unsure(world.open(world.asks("texts", TEXTS, Some("boss"))).await);
+    let opened = world.open(world.asks("menu", MENU, Some("boss"))).await;
+    let Ok(Opened::Alone { said, .. }) = opened else {
+        panic!("{opened:?}")
+    };
+    // As for any other: it is told what is open, and so is the Journal.
+    let line = format!("mission ask landing '{MENU}'");
+    assert!(said.join("\n").contains(&line), "{said:?}");
+    assert!(world.journal_says("opened beside landing"));
+    // What was refused still is, in its words and in others.
+    unsure(world.open(world.asks("texts", TEXTS, Some("boss"))).await);
+    unsure(
+        world
+            .open(world.asks("spanish", SPANISH, Some("boss")))
+            .await,
+    );
 }
 
 /// The program stops the doubles it can see, and says what is open beside the rest.
