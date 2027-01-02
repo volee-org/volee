@@ -467,6 +467,9 @@ pub(crate) struct StopFacts {
     /// When the person cleared its conversation, which did nothing since. Only
     /// the reports say it.
     pub(crate) cleared: Option<i64>,
+    /// When the last report on the end of one of its turns was made. Only the reports
+    /// say it: see [`StopFacts::untold_since`].
+    pub(crate) told: Option<i64>,
 }
 
 fn name_of(agent: &UiAgent) -> String {
@@ -758,8 +761,9 @@ fn actions_of(
     let mut text = String::new();
     let its = |a: &&Action| a.agent.is_some() && a.agent == child.launch;
     let turn = facts.and_then(|stop| stop.prompted).unwrap_or_default();
+    let untold = facts.map_or(0, StopFacts::untold_since);
     for action in mission.actions.iter().filter(its) {
-        if action.state == ActionStep::Done && action.done_at.is_some_and(|at| at >= turn) {
+        if action.state == ActionStep::Done && action.done_at.is_some_and(|at| at >= untold) {
             if action.stuck {
                 let lines = action.result.as_deref().unwrap_or_default();
                 let _ = write!(
@@ -1324,6 +1328,14 @@ fn letter_with(
 }
 
 impl StopFacts {
+    /// Since when what it did was not told. An agent that gets its next action as soon as
+    /// it rests works again before the turn that ended settles, and no report is made of
+    /// that one: the next report says what came of both.
+    fn untold_since(&self) -> i64 {
+        let turn = self.prompted.unwrap_or_default();
+        self.told.map_or(turn, |told| told.min(turn))
+    }
+
     /// When the session last did something in a turn, or ended one.
     pub(crate) fn sign(&self) -> Option<i64> {
         self.open.map(|(_, at)| at).max(self.at)
@@ -2180,6 +2192,14 @@ impl File {
         let ids: Vec<String> = waiting.iter().map(|r| r.id.clone()).collect();
         self.delivered(&ids, &format!("hook {hook}"), now);
         Some((text, waiting))
+    }
+
+    /// When the last report on the end of a turn of `child` was made; before the first,
+    /// when reports were first made here.
+    fn told_of(&self, child: &str) -> Option<i64> {
+        let of = |r: &&Report| r.child == child && r.key.starts_with("e:");
+        let last = self.reports.iter().filter(of).map(|r| r.created_at).max();
+        last.or(self.started_at)
     }
 
     /// Whether the report on what `child` was asked at `asked` is here, or
@@ -3049,7 +3069,7 @@ fn round(
     // of its mark, before it leaves.
     let _written = Written(path);
     let mut unheard: Vec<Report> = Vec::new();
-    let (mut whole, stops, with_workers, launches) = {
+    let (mut whole, mut stops, with_workers, launches) = {
         let store = store.lock().unwrap_or_else(PoisonError::into_inner);
         let launches: Vec<LaunchRecord> = store
             .open_launches()
@@ -3083,6 +3103,11 @@ fn round(
             .collect();
         (whole, stops, with_workers, launches)
     };
+    let before = read(path);
+    for (session, facts) in &mut stops {
+        facts.told = before.told_of(session);
+    }
+    let stops = stops;
     let mut found = events(
         &whole,
         &stops,
@@ -3092,7 +3117,6 @@ fn round(
         now,
         pace.settle_ms(),
     );
-    let before = read(path);
     for event in found.iter_mut().filter(|e| e.what == What::Ended) {
         let child = whole.agents.iter().find(|a| a.session_id == event.child);
         let Some(mission) = child.and_then(|a| a.mission.as_deref()) else {

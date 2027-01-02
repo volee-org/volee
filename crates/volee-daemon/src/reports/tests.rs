@@ -2711,3 +2711,54 @@ fn a_report_held_while_another_action_goes_on_leaves_when_it_stops() {
     assert_eq!(woken(&file, &cold, later), [id]);
     assert!(!file.ask_again(|_, _| false));
 }
+
+/// volee gives an agent its next action as soon as it rests, before the turn that ended
+/// settles: no report is made of that turn, and the next one says what came of both.
+#[test]
+fn what_an_agent_did_in_a_turn_nobody_was_told_of_is_in_the_next_report() {
+    let mut worker = rested("api", "coord", 60_000);
+    worker.launch = Some("l".to_owned());
+    let mut tree = mission_tree(worker);
+    let action = |id: u32, done_at| Action {
+        id,
+        goal: format!("Goal {id}"),
+        state: ActionStep::Done,
+        agent: Some("l".to_owned()),
+        done_at: Some(done_at),
+        result: Some(format!("result {id}")),
+        ..Action::default()
+    };
+    tree.missions.push(MissionCard {
+        name: "refunds".to_owned(),
+        actions: vec![action(1, NOW - 500_000), action(2, NOW - 70_000)],
+        ..MissionCard::default()
+    });
+    let text = |told| {
+        let facts = StopFacts {
+            turn: Some(9),
+            at: Some(NOW - 60_000),
+            prompted: Some(NOW - 400_000),
+            told,
+            ..StopFacts::default()
+        };
+        let stops = HashMap::from([("api".to_owned(), facts)]);
+        let found = events(&tree, &stops, &HashSet::new(), "volee", NOW);
+        assert_eq!(
+            found.len(),
+            1,
+            "one report for the turn and its actions: {found:?}"
+        );
+        found[0].text.clone()
+    };
+    let both = text(Some(NOW - 900_000));
+    assert!(
+        both.contains("result 1") && both.contains("result 2"),
+        "{both}"
+    );
+    // Told already: not said twice.
+    let last = text(Some(NOW - 450_000));
+    assert!(
+        !last.contains("result 1") && last.contains("result 2"),
+        "{last}"
+    );
+}

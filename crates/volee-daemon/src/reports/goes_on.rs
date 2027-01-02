@@ -37,7 +37,7 @@ pub(super) fn of(
     now: i64,
 ) -> Option<String> {
     let facts = facts.filter(|stop| stop.cut(now).is_none() && stop.error.is_none())?;
-    let (turn, parent) = (facts.prompted.unwrap_or_default(), child.parent.as_deref()?);
+    let (turn, parent) = (facts.untold_since(), child.parent.as_deref()?);
     let waits = child.waits_for_person.is_some()
         || child.asks_above.is_some()
         || unanswered(snapshot, child).is_some();
