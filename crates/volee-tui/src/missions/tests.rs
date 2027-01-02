@@ -595,6 +595,29 @@ fn the_end_of_an_action_offers_what_comes_next() {
     assert_eq!((model.as_str(), effort.as_str()), ("opus", "high"));
 }
 
+#[test]
+fn a_level_alone_never_replaces_an_agent_that_is_warm_and_not_heavy() {
+    use volee_proto::weight::Cache;
+    let proposed = |tokens: u64, minutes: i64, lifetime_secs: u32| {
+        let mut app = app("login-times");
+        let now = app.now;
+        change(&mut app, |machine| {
+            let mut agents = machine.agents.iter_mut();
+            let agent = agents.find(|a| a.session_id == "login-times").unwrap();
+            agent.context_tokens = Some(tokens);
+            agent.context_window = None;
+            agent.cache = Some(Cache::of(now - minutes * 60_000, lifetime_secs, now));
+        });
+        let card = app.card("login-times").unwrap().clone();
+        app.doer(&card, "Rename the two config files", None, false)
+    };
+    let stays = proposed(60_000, 1, 3_600);
+    assert!(!stays.new, "{}", stays.words());
+    assert_eq!(stays.named(), (None, None), "nothing is named for it");
+    assert!(proposed(250_000, 1, 3_600).new, "heavy");
+    assert!(proposed(60_000, 90, 3_600).new, "cold");
+}
+
 /// The person chooses a step, reads it, and starts it.
 fn starts(app: &mut App, digit: char) -> Option<Effect> {
     assert_eq!(key(app, KeyCode::Char(digit)), None, "it only chooses");

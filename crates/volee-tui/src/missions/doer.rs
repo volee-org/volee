@@ -3,9 +3,14 @@
 
 use volee_core::choice::choose;
 use volee_proto::ui::{MissionCard, UiAgent};
+use volee_proto::weight::CacheState;
 use volee_proto::work::{Action, Origin, Step};
 
 use crate::app::{App, Status};
+
+/// From how many tokens a warm conversation is heavy for some model: the lowest
+/// size of `heavy_session` (ADR 0079, named values). The daemon knows the others.
+const HEAVY: u64 = 200_000;
 
 /// Who would do an action.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -87,7 +92,8 @@ impl App {
 
     /// Who would do what `words` ask in this mission: with `named`, what the
     /// person chose or the action names. Another agent is proposed only when the
-    /// words were recognised: in doubt, the one there goes on.
+    /// words were recognised: in doubt, the one there goes on. So does one that is
+    /// free, warm and not heavy, whatever the level ([`App::goes_on`]).
     /// `by_hand`: the person named them on this screen.
     pub(crate) fn doer(
         &self,
@@ -138,7 +144,13 @@ impl App {
             };
         }
         match own {
-            Some(own) if !choice.recognised || !other_model(model.as_ref()) => own,
+            Some(own)
+                if !choice.recognised
+                    || !other_model(model.as_ref())
+                    || hand.is_some_and(|hand| self.goes_on(hand)) =>
+            {
+                own
+            }
             _ => Doer {
                 new: true,
                 model,
@@ -146,6 +158,26 @@ impl App {
                 why: choice.recognised.then_some(choice.reason),
             },
         }
+    }
+
+    /// Whether `agent` rests, with the cache of its conversation still warm, and not
+    /// heavy: a new one would write its start again, so a level of work alone never
+    /// replaces it (ADR 0094, point 1). What was not read is no reason to keep it.
+    fn goes_on(&self, agent: &UiAgent) -> bool {
+        let warm = (agent.cache.as_ref()).is_some_and(|c| c.at(self.now) == CacheState::Warm);
+        // Two thirds of a smaller window, as the daemon counts.
+        let window = agent.context_window.as_ref().map(|window| window.tokens);
+        let heavy = window.map_or(HEAVY, |window| HEAVY.min(window / 3 * 2));
+        let light = agent.context_tokens.is_some_and(|tokens| tokens < heavy);
+        warm && light && self.rests(agent)
+    }
+
+    /// Whether an agent could be given something now.
+    fn rests(&self, agent: &UiAgent) -> bool {
+        matches!(
+            self.own_status(agent),
+            Status::Idle | Status::Finished | Status::Result | Status::Stuck | Status::Merged
+        )
     }
 
     /// The agents of a mission that could get `action` now, as far as this screen
@@ -165,17 +197,11 @@ impl App {
             let its = |a: &Action| a.holds_its_agent() && a.agent == agent.launch;
             agent.launch.is_some() && card.actions.iter().any(its)
         };
-        let rests = |agent: &UiAgent| {
-            matches!(
-                self.own_status(agent),
-                Status::Idle | Status::Finished | Status::Result | Status::Stuck | Status::Merged
-            )
-        };
         let all = self.snapshot.agents.iter();
         // A fresh agent takes it: none that is there could.
         all.filter(|_| !action.fresh)
             .filter(|agent| super::facts::works_for(agent, card))
-            .filter(|agent| agent.alive && agent.ended.is_none() && rests(agent))
+            .filter(|agent| agent.alive && agent.ended.is_none() && self.rests(agent))
             .filter(|agent| !holds(agent) && fits(agent))
             .collect()
     }

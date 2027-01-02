@@ -23,6 +23,7 @@ mod subject;
 mod together;
 mod view;
 
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use crate::again;
@@ -183,12 +184,11 @@ pub struct Setup {
     pub instructions: PathBuf,
 }
 
-/// Gives `request` the model and the effort its words deserve, where it names
-/// none (ADR 0061). Returns the line that says the choice; `None` when nothing
-/// was chosen: a lead is launched on what the person set in Claude Code.
-pub fn choose(request: &mut Request, setup: &Setup) -> Option<String> {
+/// What the words of `request` deserve; `None` for a lead, which is launched on
+/// what the person set in Claude Code.
+fn of_words(request: &Request) -> Option<volee_core::choice::Choice> {
     use volee_core::choice::{Choice, choose};
-    let choice = match request.kind {
+    Some(match request.kind {
         Kind::Lead => return None,
         Kind::Mission => Choice::COORDINATES,
         Kind::Worker => {
@@ -199,19 +199,50 @@ pub fn choose(request: &mut Request, setup: &Setup) -> Option<String> {
                 choice
             }
         }
-    };
-    if request.model.is_some() && request.effort.is_some() {
-        return None;
-    }
+    })
+}
+
+/// The line of a launch that names a model or an effort the table would not have
+/// chosen: what was named, what it means, and the choice of the table (ADR 0094,
+/// point 1). `None` when it names none, or the same.
+pub fn named(request: &Request, setup: &Setup) -> Option<String> {
+    let (model, effort) = (request.model.as_deref(), request.effort.as_deref());
+    let means = of_words(request)?.against(&setup.models, model, effort)?;
+    let mut said: Vec<String> = model.map(str::to_owned).into_iter().collect();
+    said.extend(effort.map(|effort| format!("{effort} effort")));
+    Some(format!("{}, as named: {means}", said.join(", ")))
+}
+
+/// Gives `request` the model and the effort its words deserve, where it names
+/// none (ADR 0061). Returns the one line that says the level, the model, the
+/// effort and why, or what it means to name others; `None` for a lead.
+pub fn choose(request: &mut Request, setup: &Setup) -> Option<String> {
+    let choice = of_words(request)?;
+    let named = named(request, setup);
     let model = setup.models.of(choice.tier).to_owned();
     let line = choice.line_with(
         request.model.as_ref().unwrap_or(&model),
         request.effort.as_deref().unwrap_or(choice.effort),
     );
+    let mut line = named.unwrap_or(line);
     request.chosen = (request.model.is_none(), request.effort.is_none());
+    if request.model.is_none() && falls_back(&model, &setup.models) {
+        // Nothing says before a launch which models an account has.
+        let _ = write!(
+            line,
+            " ({} if this account has no {model})",
+            setup.models.best
+        );
+    }
     request.model.get_or_insert(model);
     request.effort.get_or_insert(choice.effort.to_owned());
     Some(line)
+}
+
+/// Whether `model`, chosen by volee, is the one of hard work alone: an account may
+/// not have it, and Claude Code then goes on with the one of ordinary work.
+fn falls_back(model: &str, models: &volee_core::choice::Models) -> bool {
+    model == models.hard && models.hard != models.best
 }
 
 /// What runs now and cannot be started a second time: the live agents and
@@ -592,6 +623,11 @@ pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<
         argv.extend(["--session-id".to_owned(), id.to_owned()]);
     }
     flag(&mut argv, "--model", &request.model);
+    let strongest = request.model.as_ref().filter(|model| {
+        request.chosen.0 && request.kind != Kind::Lead && falls_back(model, &setup.models)
+    });
+    let instead = strongest.map(|_| setup.models.best.clone());
+    flag(&mut argv, again::FALL_BACK, &instead);
     flag(&mut argv, "--effort", &request.effort);
     flag(&mut argv, "--permission-mode", &request.permission_mode);
     if let Some(settings) = &setup.settings {

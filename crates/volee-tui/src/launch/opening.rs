@@ -117,10 +117,13 @@ pub fn start(
 ) -> Result<Done, String> {
     let around = advice::Around::of(snapshot);
     let (follows, advice) = advice::for_request(&request, setup, &around);
-    // "never" for that practice is the person's own default.
-    let chosen = follows
-        .then(|| super::choose(&mut request, setup))
-        .flatten();
+    // "never" for that practice is the person's own default: nothing is chosen, and
+    // what the launch names is still said.
+    let chosen = if follows {
+        super::choose(&mut request, setup)
+    } else {
+        super::named(&request, setup)
+    };
     let plan = super::plan(&request, setup, &super::new_session_id(), place)?;
     let mut done = super::launch(&plan, setup, adapters);
     if done.ok && !done.elsewhere {

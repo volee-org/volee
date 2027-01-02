@@ -331,12 +331,12 @@ fn choice_of(request: &Request) -> (String, String, String) {
     }
     let _ = write!(
         told,
-        "volee chooses the model and the effort from the words of a task (writes code, looks at \
-         something, reviews before a release, in-depth analysis, mechanical work) and prints its \
+        "volee chooses the model and the effort from the words of a task (hard or in depth; \
+         ordinary, or any doubt; only reads; only tidies) and prints its \
          choice with the reason: say in the task what it is, and say the choice to whoever you \
          work for, in one line. Name them yourself (`--model`, `--effort`) only when the person \
-         chose them, or when the choice volee printed is wrong for this task: naming another \
-         model starts a new agent."
+         chose them, or when the printed choice is wrong for this task, and never `max`: \
+         naming another model starts a new agent."
     );
     (
         told,

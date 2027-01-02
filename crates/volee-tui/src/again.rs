@@ -40,15 +40,19 @@ const PAUSES: [Duration; 3] = [
     Duration::from_secs(8),
 ];
 
+/// The option that names the model to go on with when the first is not there.
+pub(crate) const FALL_BACK: &str = "--fallback-model";
+
 /// What Claude Code does not keep in a conversation, of the words `argv` of a
 /// launch without its task: the program, the names, the settings file, the
-/// model and the permission mode are left out.
+/// models and the permission mode are left out.
 pub(crate) fn options(argv: &[String]) -> Vec<String> {
     let mut kept = Vec::new();
     let mut words = argv.iter().skip(1);
     while let Some(word) = words.next() {
         match word.as_str() {
-            "-w" | "--name" | "--session-id" | "--settings" | "--model" | "--permission-mode" => {
+            "-w" | "--name" | "--session-id" | "--settings" | "--model" | FALL_BACK
+            | "--permission-mode" => {
                 words.next();
             }
             _ => kept.push(word.clone()),

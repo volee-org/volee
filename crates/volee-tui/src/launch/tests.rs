@@ -70,7 +70,10 @@ fn what_a_launch_does_not_name_is_chosen_from_its_words_and_said() {
         is(
             "sonnet",
             "low",
-            Some("light work, sonnet, low effort: prepares or tidies")
+            Some(
+                "sonnet, as named: it uses more of the quota. By its words: light work, haiku, \
+                 low effort: prepares or tidies"
+            )
         )
     );
     assert_eq!(
@@ -78,12 +81,22 @@ fn what_a_launch_does_not_name_is_chosen_from_its_words_and_said() {
         is(
             "haiku",
             "high",
-            Some("light work, haiku, high effort: prepares or tidies")
+            Some(
+                "high effort, as named: it uses more of the quota. By its words: light work, \
+                 haiku, low effort: prepares or tidies"
+            )
         )
     );
     assert_eq!(
         asked(Kind::Worker, Some("sonnet"), Some("high")),
-        is("sonnet", "high", None)
+        is(
+            "sonnet",
+            "high",
+            Some(
+                "sonnet, high effort, as named: it uses more of the quota. By its words: light \
+                 work, haiku, low effort: prepares or tidies"
+            )
+        )
     );
     // The task of a coordinator is the mission's: it writes none of it.
     assert_eq!(
@@ -95,6 +108,45 @@ fn what_a_launch_does_not_name_is_chosen_from_its_words_and_said() {
         )
     );
     assert_eq!(asked(Kind::Lead, None, None), (None, None, None));
+}
+
+/// The strongest model may not be there: the launch names the one to go on with, and
+/// says so. Nothing of it is kept among the options the daemon gives again.
+#[test]
+fn hard_work_names_the_model_to_fall_back_to() {
+    let mut setup = setup();
+    let launched = |setup: &Setup, model: Option<&str>| {
+        let mut request = Request {
+            task: "Rewrite the lock, it is risky".into(),
+            model: model.map(str::to_owned),
+            effort: None,
+            ..worker()
+        };
+        let line = choose(&mut request, setup).unwrap();
+        (
+            line,
+            plan(&request, setup, "id", Where::Background).unwrap(),
+        )
+    };
+    let (line, plan) = launched(&setup, None);
+    assert_eq!(
+        line,
+        "hard work, opus, high effort: said to be hard or risky"
+    );
+    assert!(!plan.argv.contains(&"--fallback-model".to_owned()));
+    setup.models.hard = "fable".to_owned();
+    let (line, plan) = launched(&setup, None);
+    assert_eq!(
+        line,
+        "hard work, fable, high effort: said to be hard or risky (opus if this account has no \
+         fable)"
+    );
+    let said = words(&["--model", "fable", "--fallback-model", "opus"]);
+    assert!(plan.argv.windows(4).any(|four| four == said));
+    assert!(!plan.record.options.contains(&"--fallback-model".to_owned()));
+    // Named, it is that one and no other.
+    let (_, plan) = launched(&setup, Some("fable"));
+    assert!(!plan.argv.contains(&"--fallback-model".to_owned()));
 }
 
 fn worker() -> Request {

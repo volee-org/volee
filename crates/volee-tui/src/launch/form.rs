@@ -751,7 +751,7 @@ mod tests {
             Some("web"),
             Path::new("/home/me"),
             Path::new("/home/me/code"),
-            Default::default(),
+            Models::default(),
         )
     }
 

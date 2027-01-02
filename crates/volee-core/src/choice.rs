@@ -2,6 +2,8 @@
 //! the three levels of ADR 0094): English and French. A table read in order; in
 //! doubt, it writes code. It never answers `max`: that is the person's to say.
 
+use std::cmp::Ordering;
+
 use crate::plain::words_of;
 
 /// Which model, by what the work is worth: the settings name it for each, so
@@ -110,6 +112,52 @@ impl Choice {
         self
     }
 
+    /// What naming `model` and `effort` means beside this choice, when one of
+    /// them differs; `None` for one that is not named. An exact name is the same as
+    /// its family, and one of no family volee knows is said to be unknown.
+    #[must_use]
+    pub fn against(
+        &self,
+        models: &Models,
+        model: Option<&str>,
+        effort: Option<&str>,
+    ) -> Option<String> {
+        let table = models.of(self.tier);
+        let same = |model: &str| {
+            let family = strength(model);
+            model.eq_ignore_ascii_case(table) || family.is_some() && family == strength(table)
+        };
+        let model = model.filter(|model| !same(model));
+        let other = effort.filter(|effort| !effort.eq_ignore_ascii_case(self.effort));
+        if model.is_none() && other.is_none() {
+            return None;
+        }
+        let order = |one: Option<&str>, its: &str, rank: fn(&str) -> Option<usize>| match one {
+            None => Some(Ordering::Equal),
+            Some(one) => Some(rank(one)?.cmp(&rank(its)?)),
+        };
+        let orders = [
+            order(model, table, strength),
+            order(other, self.effort, |effort| {
+                EFFORTS.iter().position(|known| *known == effort)
+            }),
+        ];
+        let more = orders.contains(&Some(Ordering::Greater));
+        let less = orders.contains(&Some(Ordering::Less));
+        let means = if effort == Some("max") {
+            "max uses far more of the quota, and only the person asks for it"
+        } else if orders.contains(&None) {
+            "volee cannot tell which uses more of the quota"
+        } else if more && less {
+            "one of the two uses more of the quota, the other less"
+        } else if more {
+            "it uses more of the quota"
+        } else {
+            "it uses less of the quota, and may need a second try"
+        };
+        Some(format!("{means}. By its words: {}", self.line(models)))
+    }
+
     /// One line for who launches: `ordinary work, opus, medium effort: writes
     /// code`.
     #[must_use]
@@ -127,6 +175,18 @@ impl Choice {
             self.reason
         )
     }
+}
+
+/// The efforts, the lightest first.
+const EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
+
+/// How strong the family of a model is, the lightest first; `None` for one volee
+/// does not know.
+fn strength(model: &str) -> Option<usize> {
+    let model = model.to_ascii_lowercase();
+    ["haiku", "sonnet", "opus", "fable"]
+        .iter()
+        .position(|family| model.contains(family))
 }
 
 // A word that ends with `*` stands for all that start so.
@@ -769,6 +829,43 @@ mod tests {
             let tier = choose(text).tier;
             assert!(matches!(tier, Tier::Hard | Tier::Best), "{text}");
         }
+    }
+
+    #[test]
+    fn what_is_named_is_said_beside_the_table_only_when_it_differs() {
+        let models = Models::default();
+        let tidies = choose("Rename the files");
+        let said = |model, effort| tidies.against(&models, model, effort);
+        assert_eq!(said(None, None), None);
+        assert_eq!(said(Some("haiku"), Some("low")), None);
+        assert_eq!(said(Some("claude-haiku-5-5"), None), None);
+        let table = "By its words: light work, haiku, low effort: prepares or tidies";
+        for (model, effort, means) in [
+            (Some("fable"), None, "it uses more of the quota"),
+            (
+                Some("claude-opus-5-6"),
+                Some("low"),
+                "it uses more of the quota",
+            ),
+            (None, Some("high"), "it uses more of the quota"),
+            (
+                Some("haiku"),
+                Some("max"),
+                "max uses far more of the quota, and only the person asks for it",
+            ),
+            (
+                Some("mine"),
+                None,
+                "volee cannot tell which uses more of the quota",
+            ),
+        ] {
+            assert_eq!(said(model, effort), Some(format!("{means}. {table}")));
+        }
+        let code = choose("Fix the cart");
+        let less = code.against(&models, Some("haiku"), None).unwrap();
+        assert!(less.starts_with("it uses less of the quota, and may need a second try. "));
+        let both = code.against(&models, Some("haiku"), Some("high")).unwrap();
+        assert!(both.starts_with("one of the two uses more"), "{both}");
     }
 
     #[test]
