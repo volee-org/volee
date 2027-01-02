@@ -114,7 +114,7 @@ fn waits(snapshot: &Snapshot, agent: &UiAgent) -> Option<String> {
 
 /// What it would like the person's opinion on, in words (ADR 0072). The answer goes
 /// to it, and would start it again.
-fn asks_an_opinion(snapshot: &Snapshot, agent: &UiAgent) -> Option<String> {
+pub(crate) fn asks_an_opinion(snapshot: &Snapshot, agent: &UiAgent) -> Option<String> {
     let mut open = snapshot.opinions.iter();
     let one = open.find(|one| one.session_id.as_ref() == Some(&agent.session_id))?;
     let about = one.about.as_ref();
@@ -147,7 +147,18 @@ pub(crate) fn undelivered(git: &GitCli, seat: &Seat, taken: bool) -> Result<(), 
     if !seat.folder.is_dir() {
         return Ok(());
     }
-    let said = |error: volee_git::GitError| format!("git did not answer: {error}");
+    files_left(git, seat)?;
+    commits_left(git, seat, taken)
+}
+
+fn silent(error: &volee_git::GitError) -> String {
+    format!("git did not answer: {error}")
+}
+
+/// What is not committed in its worktree: files, new ones included, or a merge or a
+/// rebase under way.
+pub(crate) fn files_left(git: &GitCli, seat: &Seat) -> Result<(), String> {
+    let said = |error: volee_git::GitError| silent(&error);
     if let Some(what) = git.under_way(&seat.folder).map_err(said)? {
         return Err(format!("{what} is under way in its worktree"));
     }
@@ -159,6 +170,12 @@ pub(crate) fn undelivered(git: &GitCli, seat: &Seat, taken: bool) -> Result<(), 
         };
         return Err(format!("not committed in its worktree: {first}{more}"));
     }
+    Ok(())
+}
+
+/// The commits of its worktree that the branch of its mission does not have.
+pub(crate) fn commits_left(git: &GitCli, seat: &Seat, taken: bool) -> Result<(), String> {
+    let said = |error: volee_git::GitError| silent(&error);
     if taken && seat.own {
         return match git.current_branch(&seat.folder).map_err(said)? {
             Some(_) => Ok(()),
@@ -468,7 +485,12 @@ fn is_worktree(folder: &Path) -> bool {
 /// Why what it did would be lost, when it works in `folder` and not in its own. The
 /// main checkout is the person's, and the place of one of the `others` is that agent's:
 /// what is there is not its work, and going to look there keeps nobody.
-fn elsewhere(git: &GitCli, seat: &Seat, others: &[&Seat], folder: &Path) -> Option<String> {
+pub(crate) fn elsewhere(
+    git: &GitCli,
+    seat: &Seat,
+    others: &[&Seat],
+    folder: &Path,
+) -> Option<String> {
     let there = crate::agents_view::git_root(folder)?;
     let is = |place: &Path| crate::acts::same(&there, place);
     let is_taken = |other: &&Seat| is(&other.folder) || is(&other.mission_folder);

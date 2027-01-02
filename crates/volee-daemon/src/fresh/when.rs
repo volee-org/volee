@@ -86,8 +86,9 @@ pub(crate) struct Facts {
     pub(crate) view_open: bool,
     /// Whether a draft is kept for it; `None` when the file cannot be read.
     pub(crate) draft: Option<bool>,
-    /// A message of the person to it waits, or was handed over and is not proven.
-    pub(crate) letter_on_its_way: bool,
+    /// A message of the person to it waits, or was handed over and is not proven;
+    /// `None` when the messages cannot be read.
+    pub(crate) letter_on_its_way: Option<bool>,
     /// Its last prompt that is the person's, or not proven to be somebody else's.
     pub(crate) prompted_at: Option<i64>,
     /// The last word of the person to it: that prompt, or their last message
@@ -96,8 +97,9 @@ pub(crate) struct Facts {
 
     pub(crate) notes: Notes,
 
-    /// A report or a message of volee to it was sent and is not proven.
-    pub(crate) in_flight: bool,
+    /// A report or a message of volee to it was sent and is not proven; `None` when
+    /// they cannot be read.
+    pub(crate) in_flight: Option<bool>,
     /// Something else of volee holds its session.
     pub(crate) claimed: bool,
 
@@ -158,49 +160,47 @@ impl Refusal {
     /// The sentence, for the line of the lead and for the Journal. `when` writes
     /// a time for a person.
     pub(crate) fn said(&self, when: impl Fn(i64) -> String) -> String {
+        let yet = if *self == Self::Works { " yet" } else { "" };
+        format!("not replaced{yet}: {}", self.why(when))
+    }
+
+    /// The same, without what it holds back.
+    pub(super) fn why(&self, when: impl Fn(i64) -> String) -> String {
         match self {
-            Self::Works => "not replaced yet: it works".to_owned(),
+            Self::Works => "it works".to_owned(),
             Self::RunsWith(what) => {
-                format!(
-                    "not replaced: something still runs with it ({what}), and would end with it"
-                )
+                format!("something still runs with it ({what}), and would end with it")
             }
-            Self::Asks => "not replaced: it asks something".to_owned(),
-            Self::SeemsToAsk => "not replaced: it seems to wait for you (read in its last \
+            Self::Asks => "it asks something".to_owned(),
+            Self::SeemsToAsk => "it seems to wait for you (read in its last \
                                  words, a guess). Answer it, or write to it"
                 .to_owned(),
-            Self::IsAsked(agent) => format!("not replaced: {agent} asks it something"),
-            Self::ChangeWaits => {
-                "not replaced: a change of its settings waits for your yes".to_owned()
-            }
-            Self::Writing => "not replaced: you are writing to it".to_owned(),
-            Self::NotQuiet => "not replaced: you wrote to it a moment ago".to_owned(),
-            Self::OnItsWay => {
-                "not replaced: a message to it is on its way and not proven yet".to_owned()
-            }
-            Self::Held => "not replaced: volee starts it or ends it for something else".to_owned(),
+            Self::IsAsked(agent) => format!("{agent} asks it something"),
+            Self::ChangeWaits => "a change of its settings waits for your yes".to_owned(),
+            Self::Writing => "you are writing to it".to_owned(),
+            Self::NotQuiet => "you wrote to it a moment ago".to_owned(),
+            Self::OnItsWay => "a message to it is on its way and not proven yet".to_owned(),
+            Self::Held => "volee starts it or ends it for something else".to_owned(),
             Self::Notes(word) => {
                 let word = word.map_or_else(String::new, |at| format!(" ({})", when(at)));
                 format!(
-                    "not replaced: its notes are older than your last word to it{word}, or it has \
+                    "its notes are older than your last word to it{word}, or it has \
                      none. What you decided since would be lost"
                 )
             }
             Self::Mode(moved) => format!(
-                "not replaced: its mode was changed in its conversation ({}, chosen: {}); a fresh \
+                "its mode was changed in its conversation ({}, chosen: {}); a fresh \
                  one would start in {}. Say which",
                 moved.now, moved.chosen, moved.chosen
             ),
-            Self::Terminal => "not replaced: it is in a terminal of yours. Its handover is ready: \
+            Self::Terminal => "it is in a terminal of yours. Its handover is ready: \
                                type `/clear` there"
                 .to_owned(),
-            Self::NotOurs => "not replaced: volee did not start it, and does not know the options \
+            Self::NotOurs => "volee did not start it, and does not know the options \
                               it runs with"
                 .to_owned(),
-            Self::Temporary => {
-                "not replaced: volee cannot tell whether it has temporary files".to_owned()
-            }
-            Self::Unread(what) => format!("not replaced: volee cannot read {what}"),
+            Self::Temporary => "volee cannot tell whether it has temporary files".to_owned(),
+            Self::Unread(what) => format!("volee cannot read {what}"),
         }
     }
 
@@ -317,14 +317,26 @@ pub(crate) fn refusal(facts: &Facts, quiet_ms: i64) -> Option<Refusal> {
     if !facts.background {
         return Some(Refusal::Terminal);
     }
-    // 2. It rests. A wait read in its words holds it as a question does.
+    let groups = [turn, runs, asked];
+    (groups.iter().find_map(|group| group(facts)))
+        .or_else(|| written_to(facts, quiet_ms))
+        .or_else(|| notes(facts))
+        // What is carried.
+        .or_else(|| facts.mode_moved.clone().map(Refusal::Mode))
+        .or_else(|| temporary(facts))
+}
+
+/// 2. It rests. A wait read in its words holds it as a question does.
+pub(super) fn turn(facts: &Facts) -> Option<Refusal> {
     match facts.rest {
-        Rest::Works => return Some(Refusal::Works),
-        Rest::Asks => return Some(Refusal::Asks),
-        Rest::Rests if facts.waits_in_words => return Some(Refusal::SeemsToAsk),
-        Rest::Rests => {}
+        Rest::Works => Some(Refusal::Works),
+        Rest::Asks => Some(Refusal::Asks),
+        Rest::Rests => facts.waits_in_words.then_some(Refusal::SeemsToAsk),
     }
-    // 3. Nothing runs with it.
+}
+
+/// 3. Nothing runs with it.
+pub(super) fn runs(facts: &Facts) -> Option<Refusal> {
     let Some(tasks) = &facts.tasks else {
         return Some(Refusal::Unread("what its last turn left running"));
     };
@@ -338,17 +350,19 @@ pub(crate) fn refusal(facts: &Facts, quiet_ms: i64) -> Option<Refusal> {
     if crons > 0 {
         runs.push(format!("{crons} scheduled"));
     }
-    if !runs.is_empty() {
-        return Some(Refusal::RunsWith(runs.join(", ")));
-    }
-    // 4. No question waits.
+    (!runs.is_empty()).then(|| Refusal::RunsWith(runs.join(", ")))
+}
+
+/// 4. No question waits.
+pub(super) fn asked(facts: &Facts) -> Option<Refusal> {
     if let Some(agent) = &facts.asked_by {
         return Some(Refusal::IsAsked(agent.clone()));
     }
-    if facts.change_waits {
-        return Some(Refusal::ChangeWaits);
-    }
-    // 5. The person is not writing to it.
+    facts.change_waits.then_some(Refusal::ChangeWaits)
+}
+
+/// 5. The person is not writing to it, and 7. nothing of volee is in flight to it.
+pub(super) fn written_to(facts: &Facts, quiet_ms: i64) -> Option<Refusal> {
     let Some(shown) = facts.shown else {
         return Some(Refusal::Unread(SHOWN));
     };
@@ -358,42 +372,38 @@ pub(crate) fn refusal(facts: &Facts, quiet_ms: i64) -> Option<Refusal> {
     if shown || draft || facts.view_open {
         return Some(Refusal::Writing);
     }
-    if facts.letter_on_its_way {
+    let (Some(letter), Some(in_flight)) = (facts.letter_on_its_way, facts.in_flight) else {
+        return Some(Refusal::Unread("the messages to it"));
+    };
+    if letter {
         return Some(Refusal::OnItsWay);
     }
-    if facts
-        .prompted_at
-        .is_some_and(|at| facts.now - at < quiet_ms)
-    {
+    let recent = |at: i64| facts.now - at < quiet_ms;
+    if facts.prompted_at.is_some_and(recent) {
         return Some(Refusal::NotQuiet);
     }
-    // 7. Nothing of volee is in flight to it.
-    if facts.in_flight {
+    if in_flight {
         return Some(Refusal::OnItsWay);
     }
-    if facts.claimed {
-        return Some(Refusal::Held);
-    }
-    // 6. Its notes are newer than the person's last word: both dates say so.
+    facts.claimed.then_some(Refusal::Held)
+}
+
+/// 6. Its notes are newer than the person's last word: both dates say so.
+fn notes(facts: &Facts) -> Option<Refusal> {
     let word = facts.last_word_at;
     match facts.notes {
-        Notes::Missing => return Some(Refusal::Notes(word)),
-        Notes::Unreadable => return Some(Refusal::Unread("when its notes were written")),
+        Notes::Missing => Some(Refusal::Notes(word)),
+        Notes::Unreadable => Some(Refusal::Unread("when its notes were written")),
         Notes::Written { file, hook } => {
             let after = |at: i64| word.is_none_or(|word| at > word);
-            if !after(file) || !hook.is_some_and(after) {
-                return Some(Refusal::Notes(word));
-            }
+            (!after(file) || !hook.is_some_and(after)).then_some(Refusal::Notes(word))
         }
     }
-    // What is carried.
-    if let Some(moved) = &facts.mode_moved {
-        return Some(Refusal::Mode(moved.clone()));
-    }
-    if !facts.temporary_known {
-        return Some(Refusal::Temporary);
-    }
-    None
+}
+
+/// What its temporary folder holds can be told.
+pub(super) fn temporary(facts: &Facts) -> Option<Refusal> {
+    (!facts.temporary_known).then_some(Refusal::Temporary)
 }
 
 #[cfg(test)]
@@ -425,6 +435,8 @@ mod tests {
                 hook: Some(NOW - 2 * HOUR + 59_000),
             },
             temporary_known: true,
+            letter_on_its_way: Some(false),
+            in_flight: Some(false),
             ..Facts::default()
         }
     }
@@ -550,6 +562,12 @@ mod tests {
         assert_eq!(shown, Refusal::Unread("whether a terminal shows it"));
         let draft = refused(|f| f.draft = None);
         assert_eq!(draft, Refusal::Unread("whether you keep a draft for it"));
+        for change in [
+            (|f: &mut Facts| f.letter_on_its_way = None) as fn(&mut Facts),
+            |f| f.in_flight = None,
+        ] {
+            assert_eq!(refused(change), Refusal::Unread("the messages to it"));
+        }
     }
 
     /// Whether a terminal shows a lead is read from the list of every program:
@@ -609,8 +627,11 @@ mod tests {
     #[test]
     fn nothing_is_on_its_way_to_it() {
         let sentence = "not replaced: a message to it is on its way and not proven yet";
-        assert_eq!(said(&refused(|f| f.letter_on_its_way = true)), sentence);
-        assert_eq!(said(&refused(|f| f.in_flight = true)), sentence);
+        assert_eq!(
+            said(&refused(|f| f.letter_on_its_way = Some(true))),
+            sentence
+        );
+        assert_eq!(said(&refused(|f| f.in_flight = Some(true))), sentence);
         let held = refused(|f| f.claimed = true);
         assert_eq!(held, Refusal::Held);
         assert!(held.passes());
@@ -726,7 +747,7 @@ mod tests {
             |f| f.asked_by = Some("w1".to_owned()),
             |f| f.shown = Some(true),
             |f| f.prompted_at = Some(NOW - 60_000),
-            |f| f.in_flight = true,
+            |f| f.in_flight = Some(true),
             |f| f.background = false,
         ] {
             let mut held = stale(260_000, CacheState::Warm);

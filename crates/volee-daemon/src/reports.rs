@@ -2406,6 +2406,19 @@ pub(crate) fn read(path: &Path) -> File {
     held(&mut all, path).file.clone()
 }
 
+/// Whether a report waits for `parent`; `None` when the file is there and cannot be
+/// read, which [`read`] takes for an empty one.
+pub(crate) fn waits_for(path: &Path, parent: &str) -> Option<bool> {
+    match std::fs::read_to_string(path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(_) => return None,
+        Ok(text) => {
+            serde_json::from_str::<File>(&text).ok()?;
+        }
+    }
+    Some(!read(path).waiting_for(parent).is_empty())
+}
+
 /// The volee command a parent can run: the one the person named
 /// (`VOLEE_COMMAND`), else this program when it is called volee, else
 /// `volee`.

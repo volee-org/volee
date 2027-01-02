@@ -5,11 +5,16 @@
 //! [`when`] says whether and when, on facts that were read; [`values`] holds
 //! the sizes and the one line a quality trial changes; [`handover`] writes what
 //! the fresh lead starts from.
+//!
+//! [`worker`] says the same of a worker (ADR 0094, point 3): it is never replaced,
+//! its next action goes to a fresh agent once nothing of it would be lost.
 
 pub(crate) mod count;
+pub(crate) mod facts;
 pub(crate) mod handover;
 pub(crate) mod kept;
 pub(crate) mod service;
 pub(crate) mod steps;
 pub(crate) mod values;
 pub(crate) mod when;
+pub(crate) mod worker;

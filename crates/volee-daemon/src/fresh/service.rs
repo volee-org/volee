@@ -21,14 +21,15 @@ use volee_proto::fresh::{Fresh, LeadParams, NoteParams, State};
 use volee_proto::records::LaunchRecord;
 use volee_proto::tune::{Busy, Temporary};
 use volee_proto::ui::{Place, Snapshot, UiAgent};
-use volee_store::{LetterState, NewJournalEntry};
+use volee_store::NewJournalEntry;
 
 use super::count::{self, Count};
+use super::facts;
 use super::handover::{self, Named, Paths};
 use super::kept::{self, Asked, Lead, Making, Went};
 use super::steps::{self, End, Hands, Plan, Stage};
 use super::values::{ONLY_ON_A_YES, Values};
-use super::when::{self, Facts, Moment, Notes, Refusal, Rest, Verdict};
+use super::when::{self, Facts, Moment, Notes, Refusal, Verdict};
 use crate::actions::Actions;
 use crate::actions::fix::PATIENCE;
 use crate::acts::{caller_of, now_ms};
@@ -465,52 +466,7 @@ impl Service {
         lead: &Seen<'_>,
         was: &Lead,
     ) -> Facts {
-        let now = now_ms();
-        let agent = lead.agent;
-        let session = agent.session_id.as_str();
-        let digest = store.digest(session);
-        let rest = match Busy::of(snapshot, agent) {
-            Some(Busy::Answer) => Rest::Asks,
-            Some(Busy::Subagent | Busy::Turn) => Rest::Works,
-            None => {
-                // The hooks know a turn that starts before the list does.
-                let ended = digest.ended.as_ref().map_or(0, |turn| turn.at);
-                if digest.active.is_some_and(|(_, at)| at > ended) {
-                    Rest::Works
-                } else {
-                    Rest::Rests
-                }
-            }
-        };
-        let ended = |id: &String| {
-            let drone = agent.drones.iter().find(|drone| drone.id == *id);
-            drone.is_some_and(|drone| drone.ended_at.is_some())
-        };
-        let tasks = digest.left_running().map(|ids| {
-            let runs = ids.iter().filter(|id| !ended(id));
-            runs.cloned().collect::<Vec<_>>()
-        });
-        let below = handover::under(snapshot, session);
-        let asks = |one: &&&UiAgent| {
-            let card = |card: &volee_proto::ui::DecisionCard| card.session_id == one.session_id;
-            one.asks_above.as_ref().is_some_and(|asks| !asks.offer)
-                || snapshot.decisions.iter().any(card)
-        };
-        let asked_by = below.iter().find(asks).map(|one| {
-            let named = one.name.clone();
-            named.unwrap_or_else(|| claude::short(&one.session_id).to_owned())
-        });
-        let tuned = crate::tune::kept::read(&self.dir().join(crate::tune::FILE));
-        let letters = store
-            .with(|store| store.open_letters(now))
-            .unwrap_or_default();
-        let mine = || letters.iter().filter(|letter| letter.session_id == session);
-        let open = |state: LetterState| matches!(state, LetterState::Waiting | LetterState::Sent);
-        let written = store.with(|store| store.letters(Some(session), 50));
-        let last_letter = written.ok().and_then(|letters| {
-            let persons = letters.iter().filter(|letter| letter.sender.is_none());
-            persons.map(|letter| letter.created_at).max()
-        });
+        let session = lead.agent.session_id.as_str();
         let notes = match handover::written_at(&Paths::new(self.dir(), &lead.key).notes()) {
             Ok(None) => Notes::Missing,
             Err(_) => Notes::Unreadable,
@@ -519,50 +475,18 @@ impl Service {
                 hook: was.noted_at,
             },
         };
-        let given = tuned.as_ref().ok().and_then(|kept| kept.given.get(session));
-        let mode_moved = lead.record.and_then(|record| {
-            let runs = plan::current(record, &digest.runs_with, given);
-            plan::moved(record, &runs, given)
+        let (facts, _) = facts::read(&facts::Of {
+            snapshot,
+            store,
+            dir: self.dir(),
+            agent: lead.agent,
+            record: lead.record,
+            views: &self.shared.views,
         });
-        let temporary = crate::tune::temporary::of(session, digest.job_dir.as_deref());
         let facts = Facts {
-            now,
-            ours: lead.record.is_some(),
-            background: agent.background,
-            tokens: agent.context_tokens,
-            window: agent.context_window.map(|window| window.tokens),
-            model: agent.model.clone(),
-            cache: agent.cache.map(|cache| cache.at(now)),
-            answered_at: agent.cache.and_then(|cache| cache.last_answer_at),
-            lifetime_ms: agent
-                .cache
-                .and_then(|cache| cache.lifetime_secs)
-                .map(|s| i64::from(s) * 1_000),
-            cold_at: agent.cache.and_then(|cache| cache.cold_at),
-            rest,
-            waits_in_words: agent.waits_for_person.is_some(),
-            tasks,
-            crons: (digest.weight.crons).map(|crons| u32::try_from(crons).unwrap_or(u32::MAX)),
-            programs: Some(
-                (crate::tune::ends_with(agent).into_iter())
-                    .map(|ends| ends.what)
-                    .collect(),
-            ),
-            asked_by,
-            change_waits: tuned
-                .as_ref()
-                .is_ok_and(|kept| kept.changes.contains_key(session)),
-            shown: None,
-            view_open: !self.shared.views.of(session).is_empty(),
-            draft: draft(self.dir(), session),
-            letter_on_its_way: mine().any(|l| l.sender.is_none() && open(l.state)),
-            prompted_at: digest.person_at,
-            last_word_at: digest.person_at.max(last_letter),
             notes,
-            in_flight: mine().any(|l| l.sender.is_some() && l.state == LetterState::Sent),
             claimed: self.actions.claimed(session) && !self.holds(session),
-            mode_moved,
-            temporary_known: !matches!(temporary, Temporary::Unknown) && tuned.is_ok(),
+            ..facts
         };
         self.with_shown(facts, session)
     }
@@ -572,8 +496,7 @@ impl Service {
     /// only of a lead that nothing else holds back.
     fn with_shown(&self, mut facts: Facts, session: &str) -> Facts {
         if when::needs_shown(&facts, &self.values, self.values.quiet_on_a_yes_ms) {
-            facts.shown = process::commands()
-                .map(|all| crate::tune::is_open(all.values().map(String::as_str), session));
+            facts.shown = facts::is_shown(session);
         }
         facts
     }
@@ -1196,18 +1119,6 @@ impl Service {
         }
         Ok(text)
     }
-}
-
-/// Whether a draft is kept for `session` in the interface; `None` when the file
-/// cannot be read. Only the presence of its entry is read.
-fn draft(dir: &Path, session: &str) -> Option<bool> {
-    let text = match std::fs::read_to_string(dir.join("drafts.json")) {
-        Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Some(false),
-        Err(_) => return None,
-    };
-    let drafts = serde_json::from_str::<Value>(&text).ok()?;
-    Some(drafts.get(session).is_some() || drafts.pointer("/drafts")?.get(session).is_some())
 }
 
 /// The hands of the steps: Claude Code, the stores and the claims.
