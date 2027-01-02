@@ -177,19 +177,21 @@ impl Form {
         let alone = several.len() == 1;
         let join = |one: &Candidate| {
             let name = cut(&one.name, NAMED);
-            let label = if alone {
-                "The same".to_owned()
+            if alone {
+                let joins = format!("joins {name}, as one more action");
+                ("The same".to_owned(), joins)
             } else {
-                format!("The same as {name}")
-            };
-            (label, format!("joins {name}, as one more action"))
+                let label = format!("The same as {name}");
+                (label, "one more action there".to_owned())
+            }
         };
         let mut answers: Vec<_> = several.iter().take(JOINS).map(join).collect();
-        let beside = if alone { "it" } else { "them" };
-        answers.push((
-            "Another subject".to_owned(),
-            format!("opens {} beside {beside}", cut(&self.name, NAMED)),
-        ));
+        let opens = if alone {
+            format!("opens {} beside it", cut(&self.name, NAMED))
+        } else {
+            "its own mission, beside them".to_owned()
+        };
+        answers.push(("Another subject".to_owned(), opens));
         answers
     }
 

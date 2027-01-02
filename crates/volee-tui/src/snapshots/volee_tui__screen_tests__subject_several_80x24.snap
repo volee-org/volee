@@ -18,10 +18,10 @@ expression: shown
 ┃║    prices   in common: page                                                ║┃
 ┃║    menu     in common: page                                                ║┃
 ┃║    and 1 more: footer                                                      ║┃
-┃║    › 1 The same as landing    joins landing, as one more action            ║┃
-┃║      2 The same as prices     joins prices, as one more action             ║┃
-┃║      3 The same as menu       joins menu, as one more action               ║┃
-┃║      4 Another subject        opens translate-landing-page-… beside them   ║┃
+┃║    › 1 The same as landing    one more action there                        ║┃
+┃║      2 The same as prices     one more action there                        ║┃
+┃║      3 The same as menu       one more action there                        ║┃
+┃║      4 Another subject        its own mission, beside them                 ║┃
 ┃║                                                                            ║┃
 ┃║  ↑↓ 1-4 choose, then ↵ launches   tab next field   esc cancel              ║┃
 ┗╚════════════════════════════════════════════════════════════════════════════╝┛

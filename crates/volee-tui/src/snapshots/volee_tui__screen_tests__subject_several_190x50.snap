@@ -32,10 +32,10 @@ expression: shown
 │                                │┃              ║    prices   in common: page                                                              ║           •┈│ +40 −0 ↑1                      │ ┃
 │                                │┃    On their o║    menu     in common: page                                                              ║           ┊ │ Documents the orders endpoints │ ┃
 │                                │┃    ╭╌ nightly║    and 1 more: footer                                                                    ║           ┊ │ docs/orders                    │ ┃
-│                                │┃    ╎ deps    ║    › 1 The same as landing    joins landing, as one more action                          ║           ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
-│                                │┃    ╎ ctx ▰▰▰▱║      2 The same as prices     joins prices, as one more action                           ║           ┊ │ Haiku 4.5                      │ ┃
-│                                │┃    ╎ Opus 5.5║      3 The same as menu       joins menu, as one more action                             ║           ┊ ╰────────────────────────────────╯ ┃
-│                                │┃    ╰╌╌╌╌╌╌╌╌╌║      4 Another subject        opens translate-landing-page-… beside them                 ║           ┊                                    ┃
+│                                │┃    ╎ deps    ║    › 1 The same as landing    one more action there                                      ║           ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
+│                                │┃    ╎ ctx ▰▰▰▱║      2 The same as prices     one more action there                                      ║           ┊ │ Haiku 4.5                      │ ┃
+│                                │┃    ╎ Opus 5.5║      3 The same as menu       one more action there                                      ║           ┊ ╰────────────────────────────────╯ ┃
+│                                │┃    ╰╌╌╌╌╌╌╌╌╌║      4 Another subject        its own mission, beside them                               ║           ┊                                    ┃
 ╰─ ? keys ───────────────────────╯┃              ║                                                                                          ║           ┊                                    ┃
 ╭─ api-orders ───────────────────╮┃              ║  ↑↓ 1-4 choose, then ↵ launches   tab next field   esc cancel                            ║           ┊                                    ┃
 │ ◉ permission · 12 min          │┃              ║                                                                                          ║           ┊                                    ┃

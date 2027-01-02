@@ -715,6 +715,8 @@ impl Form {
             from_outside: false,
             questions_first: self.questions && self.kind != Kind::Lead,
             joins: false,
+            // What the words propose is not named, for a mission it would join.
+            chosen: (!self.modelled, !self.measured),
             ..Request::default()
         }
     }

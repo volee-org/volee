@@ -2297,7 +2297,9 @@ fn start(app: &App, request: launch::Request, home: &Path, way: &Way, sender: &S
         ) {
             Ok(plan) => {
                 let done = launch::launch(&plan, &setup, &adapters);
-                open = done.open;
+                // One that joined a mission is not the agent that was asked: what
+                // became of it is read first.
+                open = done.open.filter(|_| !done.elsewhere);
                 started = done.ok;
                 done.report
             }
