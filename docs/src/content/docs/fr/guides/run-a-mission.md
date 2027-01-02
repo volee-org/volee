@@ -112,6 +112,9 @@ ses **actions**.
 ![Dans l'arbre, la mission slow-cart tient sur une carte : une action faite, trois à venir. La touche + se rapproche et donne la liste : la première est faite, avec son résultat, et l'agent en propose trois autres. La touche - revient à la carte.](../../../../../public/films/mission-actions.webp)
 *`✓` est fait, et son résultat est à lire (_to read_). _Nothing written yet_ (rien d'écrit) : aucun fichier n'a changé. Chaque `?` n'est que proposé, et attend un choix.*
 
+Pour voir ce qu'elle a consommé, tapez `volee usage` et le nom de la mission dans un terminal. La commande donne
+[les tokens de chaque agent](../reference/commands.md#ce-que-vos-agents-ont-consommé), avec ceux qui sont déjà partis.
+
 ## Réorienter la mission
 
 | Pour | Faites |

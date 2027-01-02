@@ -174,7 +174,7 @@ fn a_mission_that_was_closed_is_told_from_the_next_one_of_its_name() {
     assert!(mission.closed);
     assert_eq!(told(&mission), [("a", Reading::Whole, Some(1))]);
     let all = world.reader.usage(None).unwrap().unwrap();
-    assert!(all.missions.is_empty());
+    assert_eq!(all.missions, []);
     assert_eq!(all.others.len(), 1, "{all:?}");
     world.launch("b", 20, |_| {});
     let mission = world.mission("m");
@@ -188,7 +188,7 @@ fn a_launch_taken_back_that_wrote_nothing_is_no_agent() {
     let world = World::new();
     world.launch("a", 1, |_| {});
     world.store.close_launch("a", 2).unwrap();
-    assert!(world.mission("m").agents.is_empty());
+    assert_eq!(world.mission("m").agents, []);
 }
 
 #[test]

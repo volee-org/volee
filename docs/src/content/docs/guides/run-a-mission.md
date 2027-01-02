@@ -107,6 +107,9 @@ its agents. On a mission that one agent does, `+` shows what it has to do: its *
 ![In the tree, the mission slow-cart is one card: 1 done, 3 next. The + key comes closer and lists its actions: the first is done, with its result, and the agent proposes three others. The - key goes back to the card.](../../../../public/films/mission-actions.webp)
 *`✓` is done, and its result is _to read_. _Nothing written yet_: no file was changed. Each `?` is only proposed, and waits for a choice.*
 
+To see what it used, type `volee usage` and the name of the mission in a terminal. It gives
+[the tokens of each agent](../reference/commands.md#what-your-agents-used), with those that already left.
+
 ## Change its course
 
 | You would like to | Do this |

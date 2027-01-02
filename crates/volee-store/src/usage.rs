@@ -279,7 +279,7 @@ mod tests {
         let more = [request(1, 7, 0), request(3, 1, 0)];
         assert!(store.put_usage(&next, known, false, &more).unwrap());
         assert_eq!(outputs(&store, "s"), [7, 1]);
-        assert_eq!(store.usage_files("s").unwrap(), [next.clone()]);
+        assert_eq!(store.usage_files("s").unwrap(), std::slice::from_ref(&next));
         let again = read("/a", "s", 4);
         let known = Some(next.reached);
         assert!(

@@ -27,10 +27,11 @@ that runs in the background, starts it if it is not there.
 | `volee agents` | Lists the sessions with their branch, how far it is from its base, and what is finished |
 | `volee anomalies` | Lists what volee finds wrong by itself: a message that did not arrive, a question that nobody answered. It repairs nothing |
 | `volee events` | Lists what your agents told volee, the oldest first |
+| `volee usage [mission]` | Shows what each mission and each of its agents used. [More below](#what-your-agents-used) |
 
 | Option | For | What it does |
 | --- | --- | --- |
-| `--json` | the four | Prints JSON, for a program |
+| `--json` | the five | Prints JSON, for a program |
 | `--all` | `volee agents` | Adds the sessions that ended |
 | `--session <id>` | `volee events` | Only this session |
 | `--limit <n>` | `volee events` | Only the last ones |
@@ -39,6 +40,49 @@ that runs in the background, starts it if it is not there.
 wait` when volee only guesses it. `interrupted` is the time an agent was cut after you told it something, when it
 did not go on. `delivered` is how many commits an agent handed over to the branch of its mission. No word of a
 message is printed.
+
+### What your agents used
+
+`volee usage` shows the missions that are open, then the agents in no mission, such as a lead. With a name, it shows
+that mission only, even closed.
+
+```text
+$ volee usage cart
+cart
+2 of 3 agents read
+
+tokens, read             requests   input  read again written 5m      1h       ?  output   largest
+all                           212      3k       21.4M          0    610k       0    184k      163k
+  Sonnet 5.6 66%, Opus 5.6 34%
+cart                           96      1k        7.2M          0    240k       0     52k      118k
+  Opus 5.6 100%
+api, released                 116      2k       14.2M          0    370k       0    132k      163k
+  Sonnet 5.6 100%
+web                       unknown
+
+weight, an estimate by the list prices read on 2 January 2027
+all                            $8.63
+cart                           $4.40
+api, released                  $4.22
+web                       unknown
+
+unknown: volee has no transcript of it to read. No sum counts it.
+```
+
+There are two tables, because they do not say the same thing.
+
+- **The tokens are read** in the files Claude Code writes. Each request counts once. `read again` comes from the cache,
+  `written 5m` and `1h` went to the cache for that time, and `?` is when Claude Code does not say. `largest` is the
+  longest conversation sent in one request. Under each agent, the part of each model.
+- **The weight is an estimate**, by the list prices of the models and their date. It compares two agents. It is not what
+  you pay, and nobody publishes how a subscription counts.
+
+An agent counts with its subagents and its earlier conversations. One that was `released`, or `moved` to another
+mission, still counts for what it did here. `unknown` is an agent whose file volee cannot read: it is never shown as
+zero, and no sum counts it. `in part` means that the rest is not read yet, or is gone.
+
+volee reads what is new every 30 seconds, and keeps only numbers. When two agents share the start of a conversation,
+the mission counts it once: it can be less than the sum of its agents.
 
 ## Start an agent
 
@@ -118,7 +162,8 @@ An agent can name a model or an effort too. For two of them, you choose before a
 | The strongest model, for work that is ordinary or light | It follows [your choice](../guides/good-practice.md#a-model-for-each-kind-of-task) for `model_by_task`: volee uses its own model and says so, asks you, or lets it pass and says so |
 
 The question gives the price of that model, and the date it was read. Nobody can tell before how much the agent will
-use. The agent is told not to wait. If it asks again with less, its work starts at once, and the question goes. When the
+use. For `max`, once volee has measured at least three agents at `max` and three below it, the question says what each
+wrote for a request here. The agent is told not to wait. If it asks again with less, its work starts at once, and the question goes. When the
 subject is not sure either, you are asked that first.
 
 ```text

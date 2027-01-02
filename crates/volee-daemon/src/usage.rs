@@ -161,7 +161,7 @@ impl Reader {
     /// The effort of the last turn of `session`, else the one it was launched with.
     fn effort(&self, store: &Store, known: &Known, session: &str) -> u8 {
         let said = self.digests.as_ref().map(|all| all.of(store, session));
-        let said = said.and_then(|digest| Some(effort_rank(&digest.effort.as_ref()?)));
+        let said = said.and_then(|digest| Some(effort_rank(digest.effort.as_ref()?)));
         said.unwrap_or_else(|| {
             let of = |launch: &&Launched| launch.0.is_of(session);
             let launch = known.launches.iter().rev().find(of);
@@ -363,6 +363,23 @@ struct Group {
     members: Vec<Member>,
 }
 
+impl Group {
+    /// The same with each session once, as the last launch of it says, and without the
+    /// launches that were taken back before any session was known.
+    fn each_once(mut self) -> Self {
+        let mut seen = BTreeSet::new();
+        self.members.reverse();
+        self.members.retain(|member| {
+            let Some(session) = &member.session else {
+                return !member.taken_back;
+            };
+            seen.insert(session.clone())
+        });
+        self.members.reverse();
+        self
+    }
+}
+
 impl Known {
     /// How many times a mission called `name` was closed before `at`, and when the one
     /// that was open then was.
@@ -444,29 +461,9 @@ impl Known {
                 None => {}
             }
         }
-        for role in &self.roles.roles {
-            let (mission, place) = match &role.role {
-                Role::Coordinator { mission, .. } => (Some(mission), Place::Mission),
-                Role::Worker { mission, .. } => (mission.as_ref(), Place::Worker),
-                Role::Lead => (None, Place::Lead),
-                Role::Alone => continue,
-            };
-            // Its launch says it already.
-            let same = |launch: &Launched| {
-                launch.0.is_of(&role.session_id) && launch.0.mission.as_ref() == mission
-            };
-            if self.launches.iter().any(same) {
-                continue;
-            }
-            let short = || role.session_id.chars().take(8).collect();
-            let member = Member {
-                session: Some(role.session_id.clone()),
-                name: role.name.clone().unwrap_or_else(short),
-                place,
-                ..Member::default()
-            };
+        for (mission, at, member) in self.linked() {
             match mission {
-                Some(name) => drop(of(name, role.at, Some(member))),
+                Some(name) => drop(of(name, at, Some(member))),
                 None => none.members.push(member),
             }
         }
@@ -479,20 +476,37 @@ impl Known {
             .iter()
             .filter_map(|key| groups.remove(key))
             .chain(std::iter::once(none))
-            .map(|mut group| {
-                // Of two that are one session, the last one that was written.
-                let mut seen = BTreeSet::new();
-                group.members.reverse();
-                group.members.retain(|member| {
-                    let Some(session) = &member.session else {
-                        return !member.taken_back;
-                    };
-                    seen.insert(session.clone())
-                });
-                group.members.reverse();
-                group
-            })
+            .map(Group::each_once)
             .collect()
+    }
+
+    /// The sessions somebody linked that no launch says the same of: their mission, since
+    /// when, and who they are.
+    fn linked(&self) -> Vec<(Option<&str>, i64, Member)> {
+        let mut all = Vec::new();
+        for role in &self.roles.roles {
+            let (mission, place) = match &role.role {
+                Role::Coordinator { mission, .. } => (Some(mission.as_str()), Place::Mission),
+                Role::Worker { mission, .. } => (mission.as_deref(), Place::Worker),
+                Role::Lead => (None, Place::Lead),
+                Role::Alone => continue,
+            };
+            let said = |launch: &Launched| {
+                launch.0.is_of(&role.session_id) && launch.0.mission.as_deref() == mission
+            };
+            if self.launches.iter().any(said) {
+                continue;
+            }
+            let short = || role.session_id.chars().take(8).collect();
+            let member = Member {
+                session: Some(role.session_id.clone()),
+                name: role.name.clone().unwrap_or_else(short),
+                place,
+                ..Member::default()
+            };
+            all.push((mission, role.at, member));
+        }
+        all
     }
 
     /// `session` and those its work went through before, the oldest first.

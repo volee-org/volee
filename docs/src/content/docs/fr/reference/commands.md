@@ -27,10 +27,11 @@ volee qui tourne en arrière-plan, le lance s'il n'est pas là.
 | `volee agents` | Liste les sessions avec leur branche, son écart avec sa base, et ce qui est fini |
 | `volee anomalies` | Liste les anomalies que volee détecte seul : un message qui n'est pas arrivé, une question restée sans réponse. Cette commande ne répare rien |
 | `volee events` | Liste ce que vos agents ont dit à volee, du plus ancien au plus récent |
+| `volee usage [mission]` | Montre ce que chaque mission et chacun de ses agents ont consommé. [Détails plus bas](#ce-que-vos-agents-ont-consommé) |
 
 | Option | Pour | Ce qu'elle fait |
 | --- | --- | --- |
-| `--json` | les quatre | Affiche du JSON, pour un programme |
+| `--json` | les cinq | Affiche du JSON, pour un programme |
 | `--all` | `volee agents` | Ajoute les sessions terminées |
 | `--session <id>` | `volee events` | Seulement cette session |
 | `--limit <n>` | `volee events` | Seulement les derniers événements |
@@ -39,6 +40,51 @@ volee qui tourne en arrière-plan, le lance s'il n'est pas là.
 `seems to wait` (semble attendre) quand volee ne fait que le supposer. `interrupted` (interrompu) est l'heure à
 laquelle un agent a été coupé après que vous lui avez dit quelque chose, quand il n'a pas continué. `delivered`
 (livré) est le nombre de commits qu'un agent a remis à la branche de sa mission. Aucun mot d'un message n'est affiché.
+
+### Ce que vos agents ont consommé
+
+`volee usage` montre les missions ouvertes, puis les agents sans mission, comme un lead. Avec un nom, la commande ne
+montre que cette mission, même fermée.
+
+```text
+$ volee usage cart
+cart
+2 of 3 agents read
+
+tokens, read             requests   input  read again written 5m      1h       ?  output   largest
+all                           212      3k       21.4M          0    610k       0    184k      163k
+  Sonnet 5.6 66%, Opus 5.6 34%
+cart                           96      1k        7.2M          0    240k       0     52k      118k
+  Opus 5.6 100%
+api, released                 116      2k       14.2M          0    370k       0    132k      163k
+  Sonnet 5.6 100%
+web                       unknown
+
+weight, an estimate by the list prices read on 2 January 2027
+all                            $8.63
+cart                           $4.40
+api, released                  $4.22
+web                       unknown
+
+unknown: volee has no transcript of it to read. No sum counts it.
+```
+
+Il y a deux tableaux, parce qu'ils ne disent pas la même chose.
+
+- **Les tokens sont lus** dans les fichiers que Claude Code écrit. Chaque requête compte une fois. `read again` (relu)
+  vient du cache, `written 5m` et `1h` (écrit) sont allés dans le cache pour cette durée, et `?` sert quand Claude Code
+  ne la dit pas. `largest` (le plus grand) est la plus longue conversation envoyée en une requête. Sous chaque agent, la
+  part de chaque modèle.
+- **Le poids (`weight`) est une estimation**, selon les prix publics des modèles et leur date. Il sert à comparer deux
+  agents. Ce n'est pas ce que vous payez, et personne ne publie comment un abonnement compte.
+
+Un agent compte avec ses sous-agents et ses conversations précédentes. Celui qui a été libéré (`released`), ou qui est
+passé à une autre mission (`moved`), compte encore pour ce qu'il a fait ici. `unknown` (inconnu) est un agent dont volee
+ne peut pas lire le fichier : il n'est jamais montré comme zéro, et aucune somme ne le compte. `in part` (en partie) veut
+dire que le reste n'est pas encore lu, ou n'existe plus.
+
+volee lit ce qui est nouveau toutes les 30 secondes, et ne garde que des nombres. Quand deux agents partagent le début
+d'une conversation, la mission le compte une fois : elle peut donner moins que la somme de ses agents.
 
 ## Lancer un agent
 
@@ -119,7 +165,8 @@ Un agent peut nommer un modèle ou un effort, lui aussi. Pour deux d'entre eux, 
 | Le modèle le plus fort, pour un travail ordinaire ou léger | Cela suit [votre choix](../guides/good-practice.md#un-modèle-pour-chaque-genre-de-tâche) pour `model_by_task` : volee prend son propre modèle et le dit, vous pose la question, ou laisse passer et le dit |
 
 La question donne le prix de ce modèle, et la date où il a été lu. Personne ne peut dire avant combien l'agent
-consommera. L'agent est prévenu de ne pas attendre. S'il redemande avec moins, son travail démarre tout de suite, et la
+consommera. Pour `max`, dès que volee a mesuré au moins trois agents à `max` et trois en dessous, la question dit ce que
+chacun a écrit par requête ici. L'agent est prévenu de ne pas attendre. S'il redemande avec moins, son travail démarre tout de suite, et la
 question disparaît. Quand le sujet n'est pas sûr non plus, c'est lui qui vous est demandé d'abord.
 
 ```text

@@ -157,6 +157,8 @@ fn what_a_command_prints_may_go_unread() {
         &["ls", "--json"],
         &["anomalies"],
         &["anomalies", "--json"],
+        &["usage"],
+        &["usage", "--json"],
         &["agents"],
         &["agents", "--json"],
         &["mission", "ls"],
