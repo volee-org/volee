@@ -179,15 +179,19 @@ fn one(here: &Here<'_>, with: &With<'_>, params: &SplitParams, left: &Left) -> R
             stays(here, with, (source, action), (branch, commits), target)?
         }
     };
-    let text = did.noted.as_deref().map(|noted| {
-        let noted = noted.split_once(": ").map_or(noted, |(_, rest)| rest);
-        let by = here.by.spoken();
+    let text = did.answer.action.as_ref().map(|to| {
         let by = if here.by.is_person() {
             String::new()
         } else {
-            format!(" (by {by})")
+            format!(" (by {})", here.by.spoken())
         };
-        format!("{name}: action {id}: {noted}{by}")
+        let (to, goal) = (format!("{}/{}", to.mission, to.id), &action.goal);
+        let what = match &stands {
+            Stands::Waits => format!("went to {to}"),
+            Stands::Apart(apart) => format!("went to {to} with {}", apart.launch.name),
+            Stands::Mixed { .. } => format!("was split off to {to}, and its work stays here"),
+        };
+        format!("{name}: action {id} {what}. {goal}{by}")
     });
     *left.lock().unwrap_or_else(PoisonError::into_inner) = text.map(|text| (name.to_owned(), text));
     Ok(did)
@@ -366,6 +370,13 @@ fn apart<'a>(
     }
     if seat.own && has_delivered(here, launch, seat, action)? {
         return Ok(None);
+    }
+    if !seat.folder.is_dir() {
+        return Err(format!(
+            "nothing was changed: the folder where {} works is gone: {}",
+            launch.name,
+            seat.folder.display()
+        ));
     }
     let tip = with.git.head(&seat.folder).map_err(|error| said(&error))?;
     let Some(tip) = tip else {
@@ -582,11 +593,13 @@ fn waits(
     } else {
         Did::done(name, Some(gone.id), proposed(name, gone.id))
     };
+    let then = did.answer.message;
+    let named = format!("action {} is there: ", gone.id);
     did.answer.message = format!(
         "action {id} of {} is {name}/{} now: {}{}",
         name_of(source),
         gone.id,
-        did.answer.message,
+        then.strip_prefix(&named).unwrap_or(&then),
         ended.said(name_of(source), (name, gone.id)),
     );
     did.noted = Some(joined(source, id, name, gone.id, &action.goal));

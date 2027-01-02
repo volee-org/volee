@@ -128,6 +128,7 @@ async fn an_action_nobody_started_opens_its_own_mission() {
     assert_eq!(refs(&world), before);
     assert!(world.journal_says("split off from landing/3"));
     assert!(world.journal_says(&format!("opened as {name}")));
+    assert!(world.journal_says(&format!("landing: action 3 went to {name}/1")));
     // While that agent is on its way, it is nobody's to move.
     let again = world.split(&name, 1, Some("landing")).await;
     refused(&again, "is being launched");
