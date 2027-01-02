@@ -309,11 +309,23 @@ toujours vous qui répondez aux demandes d'autorisation : volee n'accepte cette 
 | Nom | Au départ | Ce que c'est |
 | --- | --- | --- |
 | `command` | `"claude"` | Où est le programme `claude`, si volee ne le trouve pas |
-| `best` | `"opus"` | Le modèle d'un agent que vous lancez pour écrire du code, relire ou analyser |
-| `light` | `"haiku"` | Le modèle d'un agent que vous lancez pour ranger ou préparer |
+| `hard` | `"fable"` ou celui de `best` : voir plus bas | Le modèle du travail difficile |
+| `best` | `"opus"` | Le modèle du travail ordinaire : écrire du code, relire, et tout ce dont volee n'est pas sûr |
+| `reads` | `"sonnet"` | Le modèle du travail léger qui ne fait que lire, lister ou vérifier |
+| `light` | `"haiku"` | Le modèle du travail léger qui range ou prépare |
 
-volee choisit entre les deux [quand vous n'en nommez pas](commands.md#le-modèle-que-volee-choisit). La relecture d'un
+volee choisit entre eux [quand vous n'en nommez pas](commands.md#le-modèle-que-volee-choisit). La relecture d'un
 travail fini a [son propre modèle](rules.md#review).
+
+**Ce que vaut `hard` au départ.** Si vous commencez avec cette version, c'est `"fable"`, dès que vous répondez à la
+question des [bonnes pratiques](../guides/good-practice.md) dans le démarrage guidé. Si vous aviez déjà volee, il reste
+le modèle de `best` tant que vous n'écrivez pas la ligne vous-même : une mise à jour ne fait jamais passer votre travail
+difficile à un modèle plus cher.
+
+**Votre compte n'a peut-être pas ce modèle.** volee ne peut pas le savoir avant de lancer un agent. Il demande donc à
+Claude Code de continuer dans ce cas avec le modèle de `best`, et le dit au lancement. Avec certains abonnements, Fable se
+[paie aussi en crédits d'utilisation](https://code.claude.com/docs/en/model-config) : écrivez `hard = "opus"` si vous n'en
+voulez pas.
 
 ### descriptions
 

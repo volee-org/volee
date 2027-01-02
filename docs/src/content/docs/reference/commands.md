@@ -75,23 +75,38 @@ volee refuses a name that is already taken, and offers a free one.
 A launch on the subject of an open mission [joins that mission](../guides/run-a-mission.md#one-subject-one-mission).
 For the rest, volee says what it has to say, and refuses nothing: why it chose this model, how many agents already
 work when this one makes more than three, and a file that this task and the action of another agent both name.
-The first two follow [good practice](../guides/good-practice.md#the-practices): set to `never`, they say nothing.
+The first two follow [good practice](../guides/good-practice.md#the-practices): set to `never`, they say nothing, but for
+a model or an effort you name that volee would not have chosen.
 The notice of a common file is always given. Only paths written in the tasks are compared.
 
 ### The model volee chooses
 
-When you name no model, volee chooses one from the words of the task, in English or in French, and
-says why:
+When you name no model, volee chooses one from the words of the task, in English or in French. There are three levels:
 
-| The task asks to | Model | Effort |
-| --- | --- | --- |
-| Write code, or volee is not sure | best | `medium`, or `high` if it says that it is hard or risky |
-| Look at something | best | `medium` |
-| Review before a release | best | `high` |
-| Analyze in depth, if the task says those words | best | `max` |
-| Prepare, tidy, do something mechanical | light | `low` |
+| Level | The task | Model | Effort |
+| --- | --- | --- | --- |
+| Hard | Says that it is hard or risky, reviews before a release, or analyzes in depth | `hard` | `high` |
+| Ordinary | Writes code, looks into something, reviews, or volee is not sure | `best` | `medium` |
+| Light | Only reads, lists or checks | `reads` | `low` |
+| Light | Tidies, renames, prepares | `light` | `low` |
 
-*Best* and *light* are `opus` and `haiku`, unless [you say otherwise](settings.md#claude).
+[Your settings](settings.md#claude) name the model of each. An agent that leads nobody never gets the model of `hard`
+for what it asks.
+
+One line says the level, the model, the effort and why:
+
+```text
+model      light work, sonnet, low effort: only reads, lists or checks
+```
+
+If you name a model or an effort yourself, it is used. When volee would have chosen another, the line says what yours
+means for your quota, and what volee would have chosen:
+
+```text
+model      opus, max effort, as named: max uses far more of the quota, and only the person asks for it. By its words: light work, haiku, low effort: prepares or tidies
+```
+
+volee never chooses the effort `max` by itself. Name it when you want it: `--effort max`.
 
 ### Your own instructions
 

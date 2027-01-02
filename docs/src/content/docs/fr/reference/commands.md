@@ -75,23 +75,39 @@ Un lancement sur le sujet d'une mission ouverte [rejoint cette mission](../guide
 Pour le reste, volee dit ce qu'il a à dire, et ne refuse rien : pourquoi il a choisi ce modèle, combien d'agents
 travaillent déjà quand celui-ci en fait plus de trois, et un fichier que nomment à la fois cette tâche et l'action
 d'un autre agent. Les deux premiers suivent [les bonnes pratiques](../guides/good-practice.md#les-pratiques) :
-réglés sur `never`, ils ne disent rien. L'avis sur un fichier commun est toujours donné. Seuls les chemins écrits
+réglés sur `never`, ils ne disent rien, sauf pour un modèle ou un effort que vous nommez et que volee n'aurait pas
+choisi. L'avis sur un fichier commun est toujours donné. Seuls les chemins écrits
 dans les tâches sont comparés.
 
 ### Le modèle que volee choisit
 
-Quand vous ne nommez pas de modèle, volee en choisit un d'après les mots de la tâche, en anglais ou en français, et dit
-pourquoi :
+Quand vous ne nommez pas de modèle, volee en choisit un d'après les mots de la tâche, en anglais ou en français. Il y a
+trois niveaux :
 
-| La tâche demande de | Modèle | Effort |
-| --- | --- | --- |
-| Écrire du code, ou volee n'est pas sûr | best | `medium`, ou `high` si la tâche se dit difficile ou risquée |
-| Regarder quelque chose | best | `medium` |
-| Relire avant une publication | best | `high` |
-| Analyser en profondeur, si la tâche emploie ces mots | best | `max` |
-| Préparer, ranger, faire quelque chose de mécanique | light | `low` |
+| Niveau | La tâche | Modèle | Effort |
+| --- | --- | --- | --- |
+| Difficile | Se dit difficile ou risquée, relit avant une publication, ou analyse en profondeur | `hard` | `high` |
+| Ordinaire | Écrit du code, examine quelque chose, relit, ou volee n'est pas sûr | `best` | `medium` |
+| Léger | Ne fait que lire, lister ou vérifier | `reads` | `low` |
+| Léger | Range, renomme, prépare | `light` | `low` |
 
-*Best* (le meilleur) et *light* (le léger) sont `opus` et `haiku`, sauf si [vous en décidez autrement](settings.md#claude).
+[Vos réglages](settings.md#claude) nomment le modèle de chacun. Un agent qui ne dirige personne n'obtient jamais le
+modèle de `hard` pour ce qu'il demande.
+
+Une ligne dit le niveau, le modèle, l'effort et pourquoi :
+
+```text
+model      light work, sonnet, low effort: only reads, lists or checks
+```
+
+Si vous nommez vous-même un modèle ou un effort, c'est lui qui sert. Quand volee en aurait choisi un autre, la ligne dit
+ce que le vôtre change pour votre quota, et ce que volee aurait choisi :
+
+```text
+model      opus, max effort, as named: max uses far more of the quota, and only the person asks for it. By its words: light work, haiku, low effort: prepares or tidies
+```
+
+volee ne choisit jamais de lui-même l'effort `max`. Nommez-le quand vous le voulez : `--effort max`.
 
 ### Vos propres consignes
 

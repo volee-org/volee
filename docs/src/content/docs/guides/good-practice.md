@@ -92,10 +92,16 @@ advice says what that wake sent again. *never*: every report leaves at once.
 conversation is not free: each model has its own cache, so the whole conversation is computed again.
 
 **What volee does.** When you start an agent from volee, the window fills in a model and an effort from the words of the
-task, and says why. The model you name always wins. volee never changes the model of an agent by itself.
+task, and says why: the strongest for hard work, a middle one for ordinary work, a small one to read or to tidy. In
+doubt, the work is ordinary. The model you name always wins, and volee says what it means for your quota. volee never
+chooses the effort `max`, and never changes the model of an agent by itself. [The three
+levels](../reference/commands.md#the-model-volee-chooses)
+
+An agent that is free, and whose conversation is recent and not too long, goes on whatever the level: a new one would
+read everything again.
 
 **Your choice:** `model_by_task`. *volee looks after it* and *volee proposes* do the same here. *never*: the window
-proposes nothing.
+proposes nothing, and a launch only speaks of a model you name that volee would not have chosen.
 
 **Source.** [Prompt caching](https://code.claude.com/docs/en/prompt-caching) and [Manage
 costs](https://code.claude.com/docs/en/costs).

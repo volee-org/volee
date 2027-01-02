@@ -307,11 +307,21 @@ Permissions stay yours: volee refuses them from any agent.
 | Name | Default | What it is |
 | --- | --- | --- |
 | `command` | `"claude"` | The program, if volee does not find it |
-| `best` | `"opus"` | The model of an agent you start to write code, to review or to analyze |
-| `light` | `"haiku"` | The model of an agent you start to tidy or to prepare |
+| `hard` | `"fable"` or the one of `best`: see below | The model of hard work |
+| `best` | `"opus"` | The model of ordinary work: write code, review, and anything volee is not sure of |
+| `reads` | `"sonnet"` | The model of light work that only reads, lists or checks |
+| `light` | `"haiku"` | The model of light work that tidies or prepares |
 
-volee chooses between the two [when you name none](commands.md#the-model-volee-chooses). The review of
+volee chooses between them [when you name none](commands.md#the-model-volee-chooses). The review of
 finished work has [a model of its own](rules.md#review).
+
+**What `hard` is at first.** If you start with this version, it is `"fable"`, from the moment you answer the question of
+[good practice](../guides/good-practice.md) in the guided start. If you already had volee, it stays the model of `best`
+until you write the line yourself: an update never moves your hard work to a dearer model.
+
+**Your account may not have that model.** volee cannot know it before it starts an agent. So it tells Claude Code to go
+on with the model of `best` in that case, and says so when it starts the agent. On some plans, Fable is also [paid with
+usage credits](https://code.claude.com/docs/en/model-config): write `hard = "opus"` if you do not want it.
 
 ### descriptions
 
