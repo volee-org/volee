@@ -113,7 +113,7 @@ test("the words of the home page never touch its drawing", async ({ page }, test
     });
     const where = `${path || "home"} at ${width}`;
     expect(words.length, where).toBeGreaterThan(5);
-    expect(words.filter(({ right }) => right > oak.left + 1), `${where}: over the drawing`).toEqual([]);
+    expect(words.filter(({ right }) => right > oak.left - 16), `${where}: over the drawing, or with no gap beside it`).toEqual([]);
     expect(words.filter((one) => one.right > bubble.left && one.left < bubble.right && one.bottom > bubble.top && one.top < bubble.bottom), `${where}: under the question`).toEqual([]);
     expect(edge, `${where}: the drawing begins with the ground of the words`).toEqual([ground]);
     expect(folded, `${where}: a link of the top on two lines`).toEqual([]);
