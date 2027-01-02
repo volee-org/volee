@@ -128,7 +128,7 @@ Claude Code peut ensuite montrer l'agent deux fois dans `claude agents` : la ses
 ## Quand le travail est trop gros pour un seul agent
 
 Dites-le à votre lead si vous en avez un, ou tapez `espace`, `a`, `m` : les deux lancent un **coordinateur**, un
-agent qui mène une mission : il répartit l'objectif entre plusieurs autres, dans un ou plusieurs projets. Vous n'avez toujours qu'une seule branche à lire et à fusionner par projet.
+agent qui mène une mission. Il répartit l'objectif entre plusieurs autres, dans un ou plusieurs projets. Vous n'avez toujours qu'une seule branche à lire et à fusionner par projet.
 [Mener une mission](run-a-mission.md)
 
 Pour confier plusieurs tâches sans rapport depuis une seule conversation, [travaillez avec un

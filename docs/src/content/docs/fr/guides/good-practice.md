@@ -67,7 +67,7 @@ peuvent changer d'une version à la suivante. Cette liste, elle, ne change pas p
 
 ## Les pratiques
 
-Lead, coordinateur, worker : chacun est un agent, la même session Claude Code. Seul son rôle change, c'est-à-dire
+Lead, coordinateur, worker : chacun est un agent, la même session Claude Code. Seul son rôle change :
 ce qui lui est demandé. Un **lead** est un agent qui parle avec vous et suit tout, un **coordinateur** un agent qui
 mène une mission, un **worker** un agent qui fait une tâche dans un projet. [Qui est qui](roles.md)
 
