@@ -127,6 +127,9 @@ pub struct SetParams {
     /// The position; `None` takes the choice away.
     #[serde(default)]
     pub position: Option<Position>,
+    /// Whether it is the answer of the guided start: a new person's.
+    #[serde(default)]
+    pub guided: bool,
 }
 
 /// Changes one position, for the person only. What was refused says why.

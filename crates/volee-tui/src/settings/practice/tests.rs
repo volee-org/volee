@@ -106,6 +106,7 @@ fn asked(effect: Option<Effect>) -> Ask {
 
 fn set(scope: Scope, practice: Option<&str>, position: Option<Position>) -> Ask {
     Ask::Set(SetParams {
+        guided: false,
         scope,
         practice: practice.map(str::to_owned),
         position,
@@ -267,7 +268,7 @@ fn nobody_is_asked_by_an_older_daemon_once_answered_or_over_something_else() {
     key(&mut app, KeyCode::Char(','));
     app.take(calm(unanswered()));
     assert!(matches!(app.overlay, Some(Overlay::Settings(_))));
-    assert_eq!(KNOWN, 1);
+    assert_eq!(KNOWN, 2);
 }
 
 #[test]

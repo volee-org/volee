@@ -168,6 +168,7 @@ pub(crate) fn set(position: Option<&str>, scope: Scope, only: Option<String>) ->
         },
     };
     said(&ask::<PracticeSet>(SetParams {
+        guided: false,
         scope,
         practice: only,
         position,

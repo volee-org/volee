@@ -366,6 +366,7 @@ mod tests {
     fn set(practices: &Practices, scope: Scope, practice: Option<&str>, position: Position) {
         let done = practices.set(
             &SetParams {
+                guided: false,
                 scope,
                 practice: practice.map(str::to_owned),
                 position: Some(position),

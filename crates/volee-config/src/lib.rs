@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
+use volee_core::choice::Models;
 
 pub mod chosen;
 pub mod hook_port;
@@ -349,9 +350,13 @@ pub struct Ai {
 pub struct Claude {
     /// The program, a name found on `PATH` or a path.
     pub command: String,
-    /// The model of the work that needs the best one (ADR 0061): a name that
-    /// follows its new versions, or an exact one.
+    /// The model of hard work (ADR 0094): a name that follows its new versions,
+    /// or an exact one. Unset: see [`Config::models`].
+    pub hard: Option<String>,
+    /// The model of ordinary work, and of any doubt (ADR 0061).
     pub best: String,
+    /// The model of what only reads, lists or checks.
+    pub reads: String,
     /// The model of what needs no thought: preparing, tidying.
     pub light: String,
 }
@@ -360,7 +365,9 @@ impl Default for Claude {
     fn default() -> Self {
         Self {
             command: "claude".to_owned(),
+            hard: None,
             best: "opus".to_owned(),
+            reads: "sonnet".to_owned(),
             light: "haiku".to_owned(),
         }
     }
@@ -818,7 +825,34 @@ fn leads_nowhere(path: &Path) -> bool {
         .any(Path::is_symlink)
 }
 
+/// The model of hard work for who starts with volee (ADR 0094, point 1).
+pub const STRONGEST: &str = "fable";
+
 impl Config {
+    /// The model of each level of work. Hard work is on `claude.hard` when it is
+    /// written; else on [`STRONGEST`] for a new person, as `settings.json` beside
+    /// `config_file` tells one, and on `claude.best` for everybody else: an update
+    /// changes nobody's model of hard work.
+    pub fn models(&self, config_file: &Path) -> Models {
+        let kept = chosen::Kept::Settings.beside(config_file);
+        let table = chosen::read(&kept).ok().map(serde_json::Value::Object);
+        let lua = self.unread.is_none().then_some(&self.practice);
+        let new = practice::said(lua, table.as_ref()).starts_with_three_levels();
+        let or = |name: &str, otherwise: &str| {
+            let name = name.trim();
+            if name.is_empty() { otherwise } else { name }.to_owned()
+        };
+        let usual = Models::default();
+        let best = or(&self.claude.best, &usual.best);
+        let unsaid = if new { STRONGEST } else { &best };
+        Models {
+            hard: or(self.claude.hard.as_deref().unwrap_or_default(), unsaid),
+            reads: or(&self.claude.reads, &usual.reads),
+            light: or(&self.claude.light, &usual.light),
+            best,
+        }
+    }
+
     /// Loads `path`, expanding `~` with `home`, then the repositories of
     /// `repos.json` beside it. A missing file means the defaults; a link that
     /// leads nowhere is an error.
@@ -1234,6 +1268,35 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn hard_work_changes_model_only_for_a_new_person_or_by_a_line() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join(CONFIG_FILE);
+        let hard = |lua: &str, settings: &str| {
+            std::fs::write(dir.path().join("settings.json"), settings).unwrap();
+            parse(lua).unwrap().models(&file).hard
+        };
+        let new = r#"{"practice": {"position": "propose", "known": 2}}"#;
+        let earlier = r#"{"practice": {"position": "propose", "known": 1}}"#;
+        assert_eq!(hard("return {}", new), "fable");
+        assert_eq!(hard("return {}", earlier), "opus");
+        assert_eq!(hard("return {}", "{ broken"), "opus");
+        let own = r#"return { claude = { best = "mine" } }"#;
+        assert_eq!(hard(own, earlier), "mine", "as before");
+        let said = r#"return { claude = { hard = "opus" } }"#;
+        assert_eq!(hard(said, new), "opus");
+        // An old file means what it meant; readings have a model of their own.
+        let old = parse(r#"return { claude = { light = "small" } }"#).unwrap();
+        let models = old.models(&file);
+        assert_eq!((&*models.reads, &*models.light), ("sonnet", "small"));
+        // A file that does not load may say otherwise: nothing is spent on a guess.
+        std::fs::write(dir.path().join("settings.json"), new).unwrap();
+        std::fs::write(&file, "return {").unwrap();
+        let error = Config::load(&file, dir.path()).unwrap_err();
+        let config = Config::instead_of(&file, dir.path(), &error);
+        assert_eq!(config.models(&file).hard, "opus");
     }
 
     #[test]

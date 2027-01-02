@@ -238,6 +238,7 @@ impl App {
                     position.says()
                 ));
                 return Some(Effect::Practice(Ask::Set(SetParams {
+                    guided: false,
                     scope: Scope::All,
                     practice: None,
                     position: Some(position),
@@ -314,6 +315,7 @@ impl App {
                     };
                     if to != chosen {
                         effect = Some(Ask::Set(SetParams {
+                            guided: false,
                             scope,
                             practice: name.map(str::to_owned),
                             position: to,

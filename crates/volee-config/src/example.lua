@@ -53,9 +53,13 @@ return {
     -- The Claude Code program volee runs itself (the review, the resume of a
     -- stopped session). Set it when `claude` is not on the daemon's PATH.
     -- command = "claude",
-    -- The models volee chooses between when a launch names none: for code and
-    -- anything that needs thought, and for preparing and tidying.
+    -- The models volee chooses between when a launch names none: for hard work
+    -- (unset: "fable" when you started with this choice, else the one of `best`),
+    -- for code and any doubt, for what only reads, lists or checks, and for
+    -- preparing and tidying.
+    -- hard = "fable",
     -- best = "opus",
+    -- reads = "sonnet",
     -- light = "haiku",
   },
 

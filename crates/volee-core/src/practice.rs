@@ -91,8 +91,12 @@ const fn practice(name: &'static str, class: Class, advises: bool) -> Practice {
     }
 }
 
-/// The list that this volee knows. It grows by one when a version adds a practice.
-pub const KNOWN: u16 = 1;
+/// The list that this volee knows. It grows by one when a version adds a practice,
+/// or changes what one of them does for who starts with it: [`THREE_LEVELS`].
+pub const KNOWN: u16 = 2;
+
+/// The list where the model by kind of task has three levels (ADR 0094, point 1).
+pub const THREE_LEVELS: u16 = 2;
 
 /// A session grown heavy.
 pub const HEAVY_SESSION: &str = "heavy_session";
@@ -281,7 +285,8 @@ pub struct Said {
     /// ([`KNOWN`] then). A position written in `config.lua` covers every list.
     #[serde(default)]
     pub known: u16,
-    /// Whether the question was put to somebody who updated: it is not put twice.
+    /// Whether the question was put to somebody who updated, or answered elsewhere
+    /// than in the guided start: it is not put twice.
     #[serde(default)]
     pub asked: bool,
     /// Why nothing can be told, when a file cannot be read: volee then does
@@ -437,6 +442,14 @@ impl Said {
     /// Whether the question has an answer: a position for everything.
     pub fn answered(&self) -> bool {
         (self.entries.iter()).any(|entry| entry.scope == Scope::All && entry.practice.is_none())
+    }
+
+    /// Whether the person started with the three levels of model: they answered
+    /// the question in the guided start, with that list. False for who updates,
+    /// for who never answered, and whenever nothing can be told: hard work then
+    /// stays on the model it had (ADR 0094, point 1).
+    pub fn starts_with_three_levels(&self) -> bool {
+        self.unreadable.is_none() && !self.asked && self.known >= THREE_LEVELS && self.answered()
     }
 
     /// The entry of `practice` (`None`: of the scope itself) in the narrowest

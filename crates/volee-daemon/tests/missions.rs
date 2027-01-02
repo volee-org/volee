@@ -328,6 +328,7 @@ impl World {
     /// The person chooses what volee does of good practice.
     async fn practice(&self, practice: Option<&str>, position: Position) {
         let params = SetParams {
+            guided: false,
             scope: Scope::All,
             practice: practice.map(str::to_owned),
             position: Some(position),
@@ -6981,6 +6982,7 @@ impl World {
     /// The person sets `practice` for `scope`.
     async fn scoped(&self, scope: Scope, practice: &str, position: Position) {
         let params = SetParams {
+            guided: false,
             scope,
             practice: Some(practice.to_owned()),
             position: Some(position),

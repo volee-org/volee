@@ -32,19 +32,9 @@ pub(crate) fn setup(paths: &Paths) -> Result<Setup> {
         here: std::env::current_dir().unwrap_or_default(),
         env,
         busy: launch::Busy::default(),
-        models: models(config.claude),
+        models: config.models(&paths.config_file()),
         instructions: paths.config_dir.join(launch::own::FOLDER),
     })
-}
-
-/// The model of each level of work.
-fn models(claude: volee_config::Claude) -> volee_core::choice::Models {
-    volee_core::choice::Models {
-        hard: claude.best.clone(),
-        best: claude.best,
-        light: claude.light,
-        ..volee_core::choice::Models::default()
-    }
 }
 
 fn claude_program(config: &volee_config::Config, env: &volee_mux::Vars) -> String {
@@ -69,8 +59,9 @@ pub(crate) fn reach(paths: &Paths) -> volee_tui::close::Reach {
 
 /// volee's configuration; a file that does not load leaves the defaults.
 fn load(paths: &Paths, home: &Path) -> volee_config::Config {
-    volee_config::Config::load(&paths.config_file(), home)
-        .unwrap_or_else(|_| volee_config::Config::default().with_added(&paths.config_file(), home))
+    let file = paths.config_file();
+    volee_config::Config::load(&file, home)
+        .unwrap_or_else(|error| volee_config::Config::instead_of(&file, home, &error))
 }
 
 /// The repositories something can be launched in, as they are now.

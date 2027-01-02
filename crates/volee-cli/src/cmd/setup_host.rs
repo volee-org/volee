@@ -228,6 +228,7 @@ impl SetupHost for Host {
         let done = volee_proto::blocking::call::<PracticeSet>(
             &self.paths.socket,
             SetParams {
+                guided: true,
                 scope: Scope::All,
                 practice: None,
                 position: Some(position),

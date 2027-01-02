@@ -356,6 +356,7 @@ impl Practices {
             Answer::Always => {
                 let set = self.set(
                     &SetParams {
+                        guided: false,
                         scope: offer.always.clone(),
                         practice: Some(offer.practice.to_owned()),
                         position: Some(Position::LookAfter),
@@ -410,6 +411,7 @@ mod tests {
         let store = Store::open(&dir.join("volee.db")).unwrap();
         let practices = Practices::new(dir.join("config.lua"), Box::new(Vec::new), Some(store));
         let all = SetParams {
+            guided: false,
             scope: Scope::All,
             practice: None,
             position: Some(Position::Propose),
@@ -560,6 +562,7 @@ mod tests {
         practices.offer(offer(QUIET_REPORTS, "a", "e1", 10));
         for position in [Position::Never, Position::LookAfter] {
             let shop = SetParams {
+                guided: false,
                 scope: Scope::Project("shop".to_owned()),
                 practice: None,
                 position: Some(position),
@@ -619,6 +622,7 @@ mod tests {
         // both projects of the mission say propose.
         let set = |scope: Scope, practice: Option<&str>, position| {
             let params = SetParams {
+                guided: false,
                 scope,
                 practice: practice.map(str::to_owned),
                 position: Some(position),
@@ -655,6 +659,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let practices = practices(dir.path());
         let apart = SetParams {
+            guided: false,
             scope: Scope::All,
             practice: Some(HAND_OVER.to_owned()),
             position: Some(Position::LookAfter),

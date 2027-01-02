@@ -405,6 +405,7 @@ impl Practices {
             scope,
             practice,
             position,
+            guided,
         } = params;
         if let Some(name) = practice {
             match rule::find(name) {
@@ -432,7 +433,7 @@ impl Practices {
         let lua = state.as_ref().and_then(|state| state.lua.as_ref());
         let held = position.is_some() && lua.is_none_or(|lua| lua.positions.contains_key(&at));
         let file = self.settings_file();
-        if let Err(error) = files::choose(&file, &at, *position, held) {
+        if let Err(error) = files::choose(&file, &at, *position, (held, *guided)) {
             return acted(
                 false,
                 format!(
@@ -688,6 +689,7 @@ mod tests {
 
     fn set(scope: Scope, practice: Option<&str>, position: Option<Position>) -> SetParams {
         SetParams {
+            guided: false,
             scope,
             practice: practice.map(str::to_owned),
             position,

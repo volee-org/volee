@@ -14,7 +14,8 @@
 //! A scope with a position only may be written as that word. `settings.json`
 //! also keeps `known`, the list of practices that was there when the question
 //! was answered, and `asked`, once the question was put to somebody who
-//! updated. Everything here is pure but [`choose`] and [`asked`], which write
+//! updated, or answered elsewhere than in the guided start: without it, the
+//! person is a new one (ADR 0094, point 1). Everything here is pure but [`choose`] and [`asked`], which write
 //! `settings.json` as [`crate::chosen::change`] does. `config.lua` is never
 //! written.
 
@@ -24,7 +25,7 @@ use std::path::Path;
 
 use serde::Deserialize;
 use serde_json::{Map, Value};
-use volee_core::practice::{self, Entry, KNOWN, Position, Said, Scope, Source};
+use volee_core::practice::{self, Entry, KNOWN, Position, Said, Scope, Source, THREE_LEVELS};
 
 use crate::chosen::{Kept, change};
 
@@ -268,8 +269,14 @@ fn tidy(own: &mut Map<String, Value>) {
 
 /// Puts in `table`, the whole of `settings.json`, the position chosen for `at`,
 /// or takes it away. `held`: `config.lua` says something of it, which this
-/// choice then wins over. What volee does not know in the file stays.
-pub fn keep(table: &mut Map<String, Value>, at: &At, position: Option<Position>, held: bool) {
+/// choice then wins over. `guided`: it is the answer of the guided start. What volee
+/// does not know in the file stays.
+pub fn keep(
+    table: &mut Map<String, Value>,
+    at: &At,
+    position: Option<Position>,
+    (held, guided): (bool, bool),
+) {
     let mut own = match table.remove(KEY) {
         Some(Value::Object(own)) => own,
         // One word for everything: the same, as a table.
@@ -300,6 +307,13 @@ pub fn keep(table: &mut Map<String, Value>, at: &At, position: Option<Position>,
     }
     // The answer to the question is given for the list that is known now.
     if *at == (Scope::All, None) {
+        // Who answered an earlier list, or answers elsewhere than in the guided
+        // start, is not a new person: no later answer makes them one.
+        let before = own.get(KNOWN_KEY).and_then(Value::as_u64);
+        let new = before.map_or(guided, |known| known >= u64::from(THREE_LEVELS));
+        if !new {
+            own.insert(ASKED.to_owned(), Value::Bool(true));
+        }
         match position {
             Some(_) => own.insert(KNOWN_KEY.to_owned(), Value::from(KNOWN)),
             None => own.remove(KNOWN_KEY),
@@ -323,9 +337,15 @@ pub fn keep(table: &mut Map<String, Value>, at: &At, position: Option<Position>,
 }
 
 /// Keeps the position chosen for `at` in the `settings.json` at `path`; `None`
-/// takes the choice away. A file that cannot be read is left as it is.
-pub fn choose(path: &Path, at: &At, position: Option<Position>, held: bool) -> io::Result<()> {
-    change(path, |table| keep(table, at, position, held))
+/// takes the choice away. `how`: as [`keep`] takes it. A file that cannot be read is
+/// left as it is.
+pub fn choose(
+    path: &Path,
+    at: &At,
+    position: Option<Position>,
+    how: (bool, bool),
+) -> io::Result<()> {
+    change(path, |table| keep(table, at, position, how))
 }
 
 /// Remembers in the `settings.json` at `path` that the question was put to
@@ -430,7 +450,7 @@ mod tests {
         );
         // Chosen over the line: the choice holds, and the line is said.
         let mut table = Map::new();
-        keep(&mut table, &all(), Some(Position::LookAfter), true);
+        keep(&mut table, &all(), Some(Position::LookAfter), (true, false));
         let both = said(Some(&lua), Some(&Value::Object(table.clone())));
         assert_eq!(
             (
@@ -442,9 +462,10 @@ mod tests {
         );
         assert_eq!(both.known, KNOWN);
         assert!(both.answered());
-        // Taken away: the line holds again, and nothing is left behind.
-        keep(&mut table, &all(), None, false);
-        assert_eq!(Value::Object(table), json!({}));
+        // Taken away: the line holds again, and the question is not put again.
+        keep(&mut table, &all(), None, (false, false));
+        let left = json!({ "practice": { "asked": true } });
+        assert_eq!(Value::Object(table), left);
     }
 
     #[test]
@@ -466,16 +487,16 @@ mod tests {
             r#"{"review": {"auto": true}, "practice": {"later": 4, "missions": {"fix": "never"}}}"#,
         )
         .unwrap();
-        choose(&file, &all(), Some(Position::Propose), false).unwrap();
+        choose(&file, &all(), Some(Position::Propose), (false, false)).unwrap();
         choose(
             &file,
             &project("app", Some(AUTO_MERGE)),
             Some(Position::LookAfter),
-            false,
+            (false, false),
         )
         .unwrap();
         let mission = (Scope::Mission("fix".to_owned()), Some(QUIET_REPORTS.into()));
-        choose(&file, &mission, Some(Position::Propose), false).unwrap();
+        choose(&file, &mission, Some(Position::Propose), (false, false)).unwrap();
         asked(&file).unwrap();
         let table = Value::Object(crate::chosen::read(&file).unwrap());
         assert_eq!(
@@ -485,7 +506,7 @@ mod tests {
                 "practice": {
                     "later": 4,
                     "position": "propose",
-                    "known": 1,
+                    "known": 2,
                     "asked": true,
                     "projects": { "app": { "apart": { "auto_merge": "look_after" } } },
                     "missions": { "fix": { "position": "never", "apart": { "quiet_reports": "propose" } } },
@@ -495,7 +516,13 @@ mod tests {
         let now = said(Some(&Lines::default()), Some(&table));
         assert_eq!(now.entries.len(), 4);
         assert!(now.asked);
-        choose(&file, &project("app", Some(AUTO_MERGE)), None, false).unwrap();
+        choose(
+            &file,
+            &project("app", Some(AUTO_MERGE)),
+            None,
+            (false, false),
+        )
+        .unwrap();
         let table = Value::Object(crate::chosen::read(&file).unwrap());
         assert_eq!(table["practice"].get("projects"), None);
     }
@@ -524,5 +551,36 @@ mod tests {
         );
         let none = crate::Config::parse("return {}", path, home).unwrap();
         assert_eq!(none.practice, Lines::default());
+    }
+
+    /// Hard work gets the strongest model by itself only for who started with it.
+    #[test]
+    fn a_new_person_is_told_from_one_who_updates() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("settings.json");
+        let starts = |before: &str, guided: Option<bool>| {
+            std::fs::write(&file, before).unwrap();
+            if let Some(guided) = guided {
+                choose(&file, &all(), Some(Position::LookAfter), (false, guided)).unwrap();
+            }
+            let table = Value::Object(crate::chosen::read(&file).unwrap());
+            said(Some(&Lines::default()), Some(&table)).starts_with_three_levels()
+        };
+        let new = r#"{"practice": {"position": "propose", "known": 2}}"#;
+        let earlier = r#"{"practice": {"position": "propose", "known": 1}}"#;
+        assert!(starts("{}", Some(true)), "the guided start");
+        assert!(starts(new, None) && starts(new, Some(false)), "it stays");
+        assert!(!starts("{}", None), "nobody answered");
+        assert!(
+            !starts("{}", Some(false)),
+            "after an update, or by a command"
+        );
+        assert!(!starts(earlier, None), "an earlier list");
+        assert!(!starts(earlier, Some(false)), "changed since");
+        assert!(!starts(r#"{"practice": {"asked": true}}"#, Some(true)));
+        // Written in config.lua alone: volee cannot tell.
+        let lua = read(Some(&Value::from("propose")), "config.lua");
+        assert!(!said(Some(&lua), Some(&json!({}))).starts_with_three_levels());
+        assert!(!said(None, Some(&json!({}))).starts_with_three_levels());
     }
 }
