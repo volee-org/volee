@@ -221,3 +221,61 @@ fn a_round_is_bounded_and_says_what_is_left() {
     assert_eq!(round(ROUND), 0);
     assert_eq!(output("a"), 6);
 }
+
+#[test]
+fn effort_max_is_compared_only_when_three_agents_were_measured_on_each_side() {
+    let row = |session: &str, effort, requests, output| OfEffort {
+        session_id: session.to_owned(),
+        effort,
+        requests,
+        output,
+    };
+    let mut rows = vec![
+        row("a", 5, 1, 4_000),
+        row("b", 5, 3, 4_000),
+        row("c", 5, 1, 2_000),
+        row("d", 3, 1, 900),
+        row("e", 4, 1, 1_100),
+    ];
+    assert_eq!(compared(&rows, &[]), None);
+    rows.push(row("f", 2, 2, 1_000));
+    let said = compared(&rows, &[]).unwrap();
+    assert_eq!(
+        said,
+        "here 2000 tokens written a request at max, 750 below it (3 and 3 agents)"
+    );
+    // `c` went on from `b`: they are one agent.
+    let step = WentOn {
+        session_id: "b".to_owned(),
+        into: "c".to_owned(),
+        via: "clear".to_owned(),
+        at: 1,
+    };
+    assert_eq!(compared(&rows, &[step]), None);
+}
+
+#[test]
+fn the_effort_of_a_launch_is_kept_with_what_it_used() {
+    let world = World::new();
+    for (name, effort) in [
+        ("a", "max"),
+        ("b", "max"),
+        ("c", "max"),
+        ("d", "low"),
+        ("e", "high"),
+        ("f", "low"),
+    ] {
+        world.launch(name, 1, |worker| {
+            worker.options = vec!["--effort".to_owned(), effort.to_owned()];
+        });
+        let output = if effort == "max" { 50 } else { 20 };
+        world.writes(&format!("{name}.jsonl"), &[reply(name, output, 1)]);
+    }
+    assert_eq!(at_max(&world.store), None);
+    world.reader.everyone(0).unwrap();
+    let said = at_max(&world.store).unwrap();
+    assert!(
+        said.contains("50 tokens written a request at max, 20 below it"),
+        "{said}"
+    );
+}

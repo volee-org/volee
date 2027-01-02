@@ -21,7 +21,7 @@ use volee_proto::ui::Place;
 use volee_proto::usage::{
     AgentUse, Estimate, Gone, MissionUse, ModelUse, Reading, TokensUsed, Usage, UsageParams, Used,
 };
-use volee_store::{Store, StoreError, UsageFile, UsageReached, UsageRequest, WentOn};
+use volee_store::{OfEffort, Store, StoreError, UsageFile, UsageReached, UsageRequest, WentOn};
 
 use crate::digest::Digests;
 use crate::error::DaemonError;
@@ -282,6 +282,51 @@ pub(crate) async fn read(shared: &Shared, params: UsageParams) -> Result<Usage, 
         }
     }
     Ok(usage)
+}
+
+/// The fewest agents that say something of an effort: fewer are an anecdote.
+const MEASURED: usize = 3;
+
+/// What agents at effort `max` wrote here for each request, against the others, for who
+/// chooses it. `None` when too few were measured on either side: nobody can tell.
+pub(crate) fn at_max(store: &Store) -> Option<String> {
+    let read = || Ok::<_, StoreError>((store.usage_by_effort()?, store.went_on()?));
+    match read() {
+        Ok((rows, steps)) => compared(&rows, &steps),
+        Err(error) => {
+            tracing::warn!(%error, "cannot read what agents at max used");
+            None
+        }
+    }
+}
+
+fn compared(rows: &[OfEffort], steps: &[WentOn]) -> Option<String> {
+    // An agent that went on in other sessions is one.
+    let agent = |session: &str| {
+        let mut at = session.to_owned();
+        for _ in 0..steps.len() {
+            match steps.iter().find(|step| step.session_id == at) {
+                Some(step) => at.clone_from(&step.into),
+                None => break,
+            }
+        }
+        at
+    };
+    let side = |max: bool| {
+        let of: Vec<&OfEffort> = rows
+            .iter()
+            .filter(|row| (row.effort == effort_rank("max")) == max)
+            .collect();
+        let agents: BTreeSet<String> = of.iter().map(|row| agent(&row.session_id)).collect();
+        let requests: i64 = of.iter().map(|row| row.requests).sum();
+        let output: i64 = of.iter().map(|row| row.output).sum();
+        (agents.len() >= MEASURED && requests > 0).then(|| (output / requests, agents.len()))
+    };
+    let ((max, of_max), (below, of_below)) = (side(true)?, side(false)?);
+    Some(format!(
+        "here {max} tokens written a request at max, {below} below it ({of_max} and {of_below} \
+         agents)"
+    ))
 }
 
 /// What says who was in which mission.

@@ -188,8 +188,16 @@ fn told(id: u32, above: &Above, by: &Asker) -> String {
 fn waits(
     here: &Here<'_>,
     memory: &mut Kept,
-    row: Waiting,
+    mut row: Waiting,
 ) -> Result<(u32, String, Option<String>), String> {
+    if let Some(above) = row
+        .above
+        .as_mut()
+        .filter(|above| above.what == What::Effort)
+    {
+        let used = |store: &volee_store::Store| Ok(crate::usage::at_max(store));
+        above.used = here.store.with(used).ok().flatten();
+    }
     let above = row.above.clone().unwrap_or_default();
     let name = row.record.name.clone();
     let (id, is_new) = if row.id == 0 {
