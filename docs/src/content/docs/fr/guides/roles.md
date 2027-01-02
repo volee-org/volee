@@ -8,7 +8,7 @@ change : ce qui lui est demandé.
 
 | Son rôle | Ce que fait cet agent | Ce que volee lui refuse | Ce qui est seulement sa consigne |
 | --- | --- | --- | --- |
-| **Lead** | Parle avec vous et suit tout | Les outils qui modifient un fichier, quand volee le lance | Ne pas modifier un fichier par une commande. Ne pas fusionner, clore ni pousser sans votre demande |
+| **Lead** | Parle avec vous et suit tout | Les outils qui modifient un fichier, quand volee le lance | Ne pas modifier un fichier par une commande. Ne pas fusionner, clore ni pousser sans votre accord |
 | **Coordinateur** | Mène une mission | Les mêmes outils, quand volee le lance | Dire qui touche à quoi. Ne jamais clore sa mission |
 | **Worker** | Fait une tâche dans un projet | Rien dans ses outils : vos autorisations s'appliquent | Rester dans ses fichiers, et apporter son travail dans la branche de sa mission |
 | **Seul** | Ce que vous lui avez demandé dans son terminal | Rien | Rien : volee ne lui a écrit aucune consigne |
@@ -48,11 +48,11 @@ les autres : c'est **l'arbre**. Les écrans de volee sont en anglais.
 
 Les deux donnent la même mission.
 
-**Un lead est un choix.** Une mission sans lead est une façon entière d'utiliser volee : c'est vous qui
+**Un lead est un choix.** Une mission sans lead est une façon à part entière d'utiliser volee : c'est vous qui
 êtes au-dessus d'elle. [Mener une mission](run-a-mission.md) raconte cette façon du début à la fin, et
 [travailler avec un lead](work-with-a-lead.md) raconte une journée avec un lead.
 
-Rien ici n'est une marche à monter. Un seul agent suffit souvent : [votre façon de
+Rien ici n'est une marche à gravir. Un seul agent suffit souvent : [votre façon de
 travailler](your-way.md) passe d'abord.
 
 Cette page suit un travail inventé pendant qu'il grandit. Chaque image est un vrai écran de volee
@@ -76,16 +76,16 @@ ouvre les missions, et vous tient au courant. volee le prévient quand un agent 
 | Donner une autorisation à un agent | volee refuse : c'est vous qui répondez |
 | Répondre à une question pour vous | volee refuse, sauf si vous [l'activez](work-with-a-lead.md) |
 | Fusionner quand les derniers tests ont échoué | volee refuse. Vous le pouvez toujours |
-| Fusionner, ou clore une mission, sans votre demande | Sa consigne est de ne pas le faire |
+| Fusionner, ou clore une mission, sans votre accord | Sa consigne est de ne pas le faire |
 | Pousser | Sa consigne est de ne pas le faire |
 
 Une session dont vous faites un lead avec `L` garde ses outils d'édition.
 
 **Ce qu'un lead fait de lui-même.** Il ouvre une mission, ajoute un agent à une mission sous lui, et
 donne un coordinateur à une mission sous lui. Sa consigne est de ne jamais avoir plus de trois agents à
-la fois sans votre oui.
+la fois sans votre accord.
 
-**Quand en avoir un.** Vous avez plusieurs objectifs, pour des jours. Ou vous passez votre temps à dire à
+**Quand en avoir un.** Vous avez plusieurs objectifs, sur plusieurs jours. Ou vous passez votre temps à dire à
 vos agents quoi faire ensuite. Pour trois petites tâches aujourd'hui, trois agents suffisent. Un seul
 lead suffit pour tous vos projets.
 
@@ -175,7 +175,7 @@ Chaque agent a un cadre arrondi, et la mission un cadre carré.
           ╰────────────────╯
 ```
 
-En mots : avec un seul agent, une seule carte est à la fois la mission et son agent. Avec un deuxième
+En clair : avec un seul agent, une seule carte est à la fois la mission et son agent. Avec un deuxième
 agent, la mission a une carte à elle en haut, et chaque agent a une carte dessous. Avec un
 coordinateur, la carte du haut est celle de ce nouvel agent.
 
@@ -207,7 +207,7 @@ coordinateur. Pour une mission sans coordinateur, utilisez la commande.
 ![La mission links avec deux agents. En haut, la carte MISSION links, 2 working, qui nomme deux projets : shop, shop-docs. Sous elle, deux cartes : links, qui modifie guide.md, et links-docs, dans shop-docs.](../../../../../public/who/projects.webp)
 
 1. La carte de la mission. Ce n'est plus un agent : elle compte ses agents, `2 working` (2 au
-   travail), et ses actions en cours, `2 doing`.
+   travail), et ses actions en cours, `2 doing` (2 en cours).
 2. Les projets de la mission.
 3. Le premier agent. Il n'a pas été arrêté, et il garde sa place dans le projet.
 4. Le deuxième agent, dans l'autre projet.
@@ -222,7 +222,7 @@ coordinateur. Pour une mission sans coordinateur, utilisez la commande.
      une fusion dans main             une fusion dans main
 ```
 
-En mots : un objectif, et dans chaque projet une branche `mission/links`, ses agents, et sa propre
+En clair : un objectif, et dans chaque projet une branche `mission/links`, ses agents, et sa propre
 fusion.
 
 - Un agent travaille dans un seul projet.
@@ -234,8 +234,8 @@ fusion.
   d'un coup.
 - [Une branche par projet](run-a-mission.md#une-branche-par-projet)
 
-La liste de gauche a toujours une seule ligne : la mission. Personne n'a encore la charge de cette
-mission : c'est celui qui l'a demandée, le lead ici, ou vous.
+La liste de gauche a toujours une seule ligne : la mission. Aucun agent ne mène encore cette
+mission : celui qui l'a demandée en a la charge, ici le lead, ou vous.
 
 ### Quand volee propose un coordinateur
 
@@ -251,7 +251,7 @@ agent a dit :
 | Une tâche nomme l'action que fait un autre agent | <em lang="en">the task of links-fr names action 1, which links does</em> |
 | Ni l'un ni l'autre, et trois agents travaillent dans la mission | <em lang="en">3 agents work in it</em> |
 
-Deux agents dont les tâches n'ont rien en commun ne reçoivent aucun conseil : les deux d'au-dessus
+Deux agents dont les tâches n'ont rien en commun ne reçoivent aucun conseil : les deux ci-dessus
 n'en ont reçu aucun.
 
 Le guide en français a les mêmes liens morts. Le lead ajoute un troisième agent, `links-fr`, et sa
@@ -288,7 +288,7 @@ needed* (un coordinateur quand il le faut), et choisissez *never* (jamais). Ou t
 `volee practice set never --only coordinator_worth`. [Un coordinateur quand la mission
 grandit](good-practice.md#un-coordinateur-quand-la-mission-grandit)
 
-### Avant et après votre oui
+### Avant et après votre accord
 
 Le même endroit de l'arbre, avant et après :
 
@@ -314,7 +314,7 @@ prochaine étape, et personne n'est réveillé. Le Journal (`J`) en garde une li
 
 `+` sur la carte du coordinateur montre la même mission :
 
-![La mission links vue de plus près, après le oui. Deux lignes pour ses branches : mission/links pour shop vers main, et mission/links pour shop-docs vers main, toutes deux pas encore publiées. Puis ses trois actions, chacune avec un agent dessus.](../../../../../public/who/branches.webp)
+![La mission links vue de plus près, après votre accord. Deux lignes pour ses branches : mission/links pour shop vers main, et mission/links pour shop-docs vers main, toutes deux pas encore publiées. Puis ses trois actions, chacune avec un agent dessus.](../../../../../public/who/branches.webp)
 
 1. La branche de la mission dans `shop`.
 2. La branche de la mission dans `shop-docs`.
@@ -401,7 +401,7 @@ volee n'en lance aucune et n'en arrête aucune. Il les montre.
 
 `O` (`maj` et `o`) les ouvre pour l'agent sélectionné :
 
-![Le haut gauche de la fenêtre launched by search. Une liste de cinq : npm test, échoué, puis trois commandes qui tournent, puis Explore, un sous-agent. Dessous, la commande npm test en entier, et son état : échoué.](../../../../../public/who/launched-window.webp)
+![Le coin en haut à gauche de la fenêtre launched by search. Une liste de cinq : npm test, échoué, puis trois commandes qui tournent, puis Explore, un sous-agent. Dessous, la commande npm test en entier, et son état : échoué.](../../../../../public/who/launched-window.webp)
 
 1. Ce qui a échoué vient d'abord.
 2. Puis ce qui tourne.
@@ -446,7 +446,7 @@ Les cadres :
 | --- | --- |
 | Double | Un lead |
 | Simple, aux coins carrés | Une mission |
-| Léger, aux coins arrondis | Un worker |
+| Fin, aux coins arrondis | Un worker |
 | En tirets | Une session seule |
 
 Dans le panneau, la ligne *role* d'un agent d'une mission dit *agent* tant qu'il n'a modifié aucun
@@ -462,7 +462,7 @@ fichier, puis *worker* : c'est le même agent. [Tous les signes](../reference/si
 | Faire une deuxième chose en même temps, dans la même mission | Un deuxième agent | « Mets un deuxième agent dessus », ou `volee launch worker` avec `--mission` |
 | Travailler dans un deuxième projet pour le même objectif | Un agent de plus, dans ce projet | « La documentation aussi », ou `volee launch worker` avec `--mission` |
 | Que quelqu'un dise qui touche à quoi | Un coordinateur | `!` puis `y`, quand volee le propose. Ou « Donne un coordinateur à links » |
-| Lancer un gros objectif, dans un projet ou plusieurs | Une mission avec son coordinateur | « C'est un gros, dans les deux projets », ou `espace` `a` `m` |
+| Lancer un gros objectif, dans un projet ou plusieurs | Une mission avec son coordinateur | « C'est un gros objectif, dans les deux projets », ou `espace` `a` `m` |
 | Ne plus dire à chaque agent quoi faire ensuite | Un lead | `espace` `a` `l` |
 | Donner un rôle à une session que j'ai déjà | Un lien | `L` |
 | Voir ce qu'un agent a lancé | La fenêtre de ce qu'il a lancé | `O` |
