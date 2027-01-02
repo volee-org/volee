@@ -172,7 +172,11 @@ impl World {
 
     /// Lists a lead, and waits until it is one.
     async fn lead(&self, id: &str) -> u32 {
-        let pid = common::a_process();
+        self.lead_as(id, common::a_process()).await
+    }
+
+    /// The same, in the process `pid`: a real one is written to, and never resumed.
+    async fn lead_as(&self, id: &str, pid: u32) -> u32 {
         self.list(id, &self.repo, AgentState::Idle, pid);
         let params = LinkParams {
             session: id.to_owned(),
@@ -518,11 +522,22 @@ fn slow_machine() -> Result<Vec<volee_mux::programs::Program>, String> {
 }
 
 /// The same, which reads the programs of the machine with `programs`.
-#[allow(clippy::too_many_lines)] // One daemon, and what stands in for the rest.
 async fn start_on(
     every: Duration,
     callers: volee_mux::process::ReadLine,
     programs: volee_mux::programs::ReadMachine,
+) -> World {
+    start_at(every, callers, programs, None).await
+}
+
+/// The same. With `wakes`, who leads is woken by the reports, which are looked at as it
+/// says; else nobody is.
+#[allow(clippy::too_many_lines)] // One daemon, and what stands in for the rest.
+async fn start_at(
+    every: Duration,
+    callers: volee_mux::process::ReadLine,
+    programs: volee_mux::programs::ReadMachine,
+    wakes: Option<volee_daemon::Pace>,
 ) -> World {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
@@ -590,6 +605,8 @@ async fn start_on(
         programs,
         ..EvidenceSources::default()
     };
+    evidence.settings.reports.wake = wakes.is_some();
+    evidence.pace = wakes.unwrap_or_default();
     evidence.settings.review.enabled = false;
     // Never the sounds nor the notifications of this machine.
     let rang = Arc::new(Mutex::new(Vec::new()));
@@ -7400,3 +7417,7 @@ mod subjects;
 /// An action leaves the mission it was put in (ADR 0093, section 6).
 #[path = "missions/split.rs"]
 mod split;
+
+/// One agent that does one action after the other, and how often who leads is woken.
+#[path = "missions/in_a_row.rs"]
+mod in_a_row;
