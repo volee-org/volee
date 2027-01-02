@@ -34,7 +34,7 @@ blockquote { margin: 0; padding: 1.25rem 1.5rem; background: var(--raise); box-s
 /* ---- the roles: four situations, each a drawing and its sentence ---- */
 .roles-four { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem 2rem; margin: 1.5rem 0; } .roles-four .picture { margin: 0 auto .75rem; }
 /* A lead and its missions: a row of its own, and on a phone the missions one under the other. */
-.roles-four .roles-lead { grid-column: 1 / -1; } .roles-lead .under { display: none; } .roles-lead > p { max-width: 44rem; margin-inline: auto; } .roles-lead .beside { display: block; width: 100%; max-width: 940px; height: auto; margin-inline: auto; }
+.roles-four .roles-lead { grid-column: 1 / -1; max-width: none; } .roles-lead .under { display: none; } .roles-lead > p { max-width: 44rem; margin-inline: auto; } .roles-lead .beside { display: block; width: 100%; max-width: 940px; height: auto; margin-inline: auto; }
 @media (max-width: 899px) { .roles-four { grid-template-columns: repeat(2, minmax(0, 1fr)); } } @media (max-width: 760px) { .roles-lead .beside { display: none; } .roles-lead .under { display: block; } } @media (max-width: 559px) { .roles-four { grid-template-columns: minmax(0, 1fr); } }
 
 .code.tall { position: relative; } .code.tall .copy { position: absolute; right: 0; top: 0; height: 2.25rem; }
@@ -52,3 +52,8 @@ blockquote { margin: 0; padding: 1.25rem 1.5rem; background: var(--raise); box-s
 /* ---- good practice: without volee, with volee ---- */
 .versus { max-width: 62rem; margin: 1.25rem 0 1rem; } .versus td { width: 50%; } .versus td:first-child { color: var(--soft); } .versus td + td { padding-left: .875rem; border-left: 1px solid var(--line); font-weight: 550; }
 @media (max-width: 559px) { .versus thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .versus, .versus tbody, .versus tr, .versus td { display: block; width: auto; } .versus tr { padding: .625rem 0; border-top: 1px solid var(--line); } .versus td, .versus td + td { padding: .125rem 0; border: 0; } .versus td::before { content: attr(data-label); display: block; font-size: .75rem; font-weight: 650; color: var(--soft); } }
+/* The film of one work: its still picture, the film over it once asked for, and its seven steps. */
+.story-film { margin: 1.25rem 0; max-width: 854px; } .story-frame { position: relative; border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; } .story-frame img, .story-frame video { display: block; width: 100%; height: auto; } .story-frame video { position: absolute; inset: 0; height: 100%; }
+.story-film figcaption { display: flex; gap: 1rem; align-items: flex-start; justify-content: space-between; } .story-button { flex: none; font: inherit; font-weight: 650; color: var(--ink); background: none; border: 1.5px solid var(--edge); padding: .5rem .9rem; min-height: 44px; cursor: pointer; }
+.story-steps li { margin-bottom: .35rem; } @media (max-width: 699px) { .story-film figcaption { flex-direction: column; } }
+.story-steps ol { list-style: decimal; padding-left: 1.5rem; }

@@ -114,6 +114,18 @@ Why share the work out? Each agent keeps only its task in mind, and the lead fol
 It also uses more of your quota, and a small task is better with one agent:
 [a day with a lead, from a wish to a merge](guides/work-with-a-lead.md).
 
+## One work, from a sentence to a merge
+
+The screens are those of volee 0.34.0, in an invented project. The agent is played from a script: no AI model ran. The band above the screen is not part of volee: it says the step and its keys.
+
+1. **Launch a work**: `space`, `a`, `w`, your sentence, `tab`, `→` to choose the project, `↵`. volee shows the command it will run, then runs it. Once you have a lead, you say the same sentence to it and it opens the mission: both give the same mission.
+2. **The agent works**: `esc` leaves its conversation, which volee opens after a launch. Its card says what it is doing.
+3. **It asks, you answer**: `M`, then `1` and `↵`.
+4. **Its work is finished**: `esc`, then `R` opens To review.
+5. **Read the change**: `d`, then `tab` from file to file.
+6. **Write a remark on a line**: `j` to the line, `c`, your remark, `↵`, then `d`, `↵` and `↵` to send it.
+7. **It corrects, you merge**: `esc`, `R`, then `m`, `m` and `y`.
+
 ## One mission, one branch
 
 When you give work from volee, it goes into a **mission**: one thing you want done. Press `space`,

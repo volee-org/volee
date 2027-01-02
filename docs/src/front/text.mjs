@@ -10,7 +10,7 @@ import wordsEn from './texts/words.en.json';
 import wordsFr from './texts/words.fr.json';
 import { BASE, PAGES, pageIn, written } from '../../site/pages.mjs';
 
-const SECTIONS = ['demo', 'problem', 'practice', 'start', 'roles', 'missions', 'ask', 'guard', 'settings', 'works', 'away', 'install', 'faq'];
+const SECTIONS = ['demo', 'problem', 'practice', 'start', 'roles', 'story', 'missions', 'ask', 'guard', 'settings', 'works', 'away', 'install', 'faq'];
 const HOME = { en: homeEn, fr: homeFr }, WORDS = { en: wordsEn, fr: wordsFr };
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

@@ -113,8 +113,20 @@ n'importe quel agent. [Ce que vous pouvez ajouter, et ce dont vous pouvez vous
 passer](guides/your-way.md)
 
 Pourquoi répartir le travail ? Chaque agent ne garde en tête que sa tâche, et le lead suit l'ensemble d'après de
-courts comptes rendus. Cela utilise aussi plus de votre quota, et une petite tâche va mieux à un seul agent :
+courts comptes rendus. Cela consomme aussi davantage de votre quota, et une petite tâche se fait mieux avec un seul agent :
 [une journée avec un lead, du souhait à la fusion](guides/work-with-a-lead.md).
+
+## Un travail, d'une phrase à sa fusion
+
+Les écrans sont ceux de volee 0.34.0, dans un projet inventé. L'agent est joué par un script : aucun modèle d'IA n'a tourné. La bande au-dessus de l'écran ne fait pas partie de volee : elle dit l'étape et ses touches.
+
+1. **Lancez un travail** : `espace`, `a`, `w`, votre phrase, `tab`, `→` pour choisir le projet, `↵`. volee montre la commande, puis la lance. Dès que vous avez un lead, vous lui dites la même phrase et c'est lui qui ouvre la mission : les deux donnent la même mission.
+2. **L'agent travaille** : `esc` quitte sa conversation, que volee ouvre après un lancement. Sa carte dit ce qu'il fait.
+3. **Il demande, vous répondez** : `M`, puis `1` et `↵`.
+4. **Son travail est fini** : `esc`, puis `R` ouvre To review.
+5. **Lisez le changement** : `d`, puis `tab` d'un fichier à l'autre.
+6. **Écrivez une remarque sur une ligne** : `j` jusqu'à la ligne, `c`, votre remarque, `↵`, puis `d`, `↵` et `↵` pour l'envoyer.
+7. **Il corrige, vous fusionnez** : `esc`, `R`, puis `m`, `m` et `y`.
 
 ## Une mission, une branche
 

@@ -8,7 +8,7 @@ description: Installer volee, répondre à un agent, lui confier un travail et f
 ![Un travail dans volee, en sept étapes. Une phrase est tapée dans la fenêtre new mission, qui montre la commande qu’elle va lancer, et l’agent démarre. Sa carte dit ce qu’il fait. Il demande à lancer npm test : Messages montre la commande, et Allow, this time only est envoyé. Son travail est fini : To review dit ce qui a été demandé, ce que l’agent dit avoir fait et ce que volee a vérifié. Le changement est lu fichier par fichier, les tests d’abord. Une remarque est écrite sur une ligne de page.js et part en une seule demande de correction, relue mot pour mot avant son envoi. L’agent corrige, le travail revient avec deux commits, et il est fusionné dans main : volee dit le commit de fusion et sa preuve.](../../../../../public/films/story-fr.webp)
 *Un travail, de la phrase qui le demande à sa fusion, dans volee 0.34.0. L’agent est joué par un script : aucun modèle d’IA n’a tourné. La bande au-dessus de l’écran ne fait pas partie de volee : elle dit l’étape et ses touches.*
 
-1. **Lancez un travail** : `space`, `a`, `w`, votre phrase, `tab`, `→` pour choisir le projet, `↵`. volee montre
+1. **Lancez un travail** : `espace`, `a`, `w`, votre phrase, `tab`, `→` pour choisir le projet, `↵`. volee montre
    la commande, puis la lance. Dès que vous avez un lead, vous lui dites la même phrase et c'est lui qui ouvre
    la mission : les deux donnent la même mission.
 2. **L'agent travaille** : `esc` quitte sa conversation, que volee ouvre après un lancement. Sa carte dit ce
@@ -62,8 +62,7 @@ dit donc `+15 −12` pour `docs-fix`, et sa relecture montre un changement plus 
 mots. Avec vos propres agents, chaque travail montre son propre changement.
 L'interface est en anglais.
 
-Lead, coordinateur, worker : chacun est un agent, la même session Claude Code. Seul son rôle change, c'est-à-dire
-ce qui lui est demandé. Un **lead** est un agent qui parle avec vous et suit tout, un **coordinateur** un agent qui
+Lead, coordinateur, worker : chacun est un agent, la même session Claude Code. Seul son rôle change : ce qui lui est demandé. Un **lead** est un agent qui parle avec vous et suit tout, un **coordinateur** un agent qui
 mène une mission, un **worker** un agent qui fait une tâche dans un projet. [Qui est qui](../guides/roles.md)
 
 Le milieu de l'écran est un arbre : le lead en haut, une branche par mission, et une carte par agent. Une carte
@@ -210,7 +209,7 @@ montre la commande sous **WILL RUN** (ce qui va être lancé). `↵` la lance.
 Commencez petit : « ajoute une ligne sur l'installation dans le README, et fais un commit ».
 
 Plus tard, si vous choisissez d'avoir un lead, un agent qui parle avec vous et suit tout, il fait la même
-chose à partir d'une phrase de vous. [Travailler avec un lead](../guides/work-with-a-lead.md)
+chose à partir d'une seule de vos phrases. [Travailler avec un lead](../guides/work-with-a-lead.md)
 
 L'agent travaille sur une copie séparée de votre projet : vos propres fichiers ne bougent pas. Cette copie est
 dans un nouveau dossier du projet, `.claude/`, que `git status` montre ensuite. L'agent s'ouvre dans volee. S'il demande si vous faites confiance au dossier, choisissez *Yes, I trust this folder* dans sa

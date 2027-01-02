@@ -25,6 +25,7 @@ import Problem from './parts/Problem.astro';
 import Questions from './parts/Questions.astro';
 import Roles from './parts/Roles.astro';
 import Start from './parts/Start.astro';
+import Story from './parts/Story.astro';
 import Settings from './parts/Settings.astro';
 import Works from './parts/Works.astro';
 
@@ -66,6 +67,7 @@ const title = plain(t('h1')), about = plain(t('about')), at = (path) => new URL(
       <Practice t={t} />
       <Start t={t} />
       <Roles t={t} lang={lang} />
+      <Story t={t} lang={lang} />
       <Missions t={t} />
       <Ask t={t} />
       <Guard t={t} />
