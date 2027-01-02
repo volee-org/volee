@@ -143,7 +143,18 @@ chaque lancement aux missions ouvertes de son projet :
   ajoute sa tâche, ou dit pourquoi c'est un autre sujet.
 - **Un autre sujet** : sa mission s'ouvre. volee dit aussi à un agent quelles autres missions sont ouvertes.
 
-Quand un agent dit que c'est un autre sujet, **vous seul répondez**, même si un autre répond à vos autres questions :
+Quand un agent dit que c'est un autre sujet, **vous seul répondez**, même si un autre répond à vos autres questions. La
+question arrive dans Messages (`M`), et la ligne du haut la compte. Elle dit ce que l'agent veut, ce qui est ouvert, ce
+que les deux ont en commun, et la raison de l'agent :
+
+- **Join** (rejoindre) : une action de plus dans la mission ouverte.
+- **Open it beside** (ouvrir à côté) : une mission à elle, et son agent démarre.
+- **Drop it** (abandonner) : personne ne le fait.
+
+Rien n'est choisi pour vous : choisissez avec `↓` ou un chiffre, puis `↵`. Si la mission ouverte se ferme avant, la
+question disparaît, et volee demande à l'agent de relancer.
+
+Dans un terminal :
 
 ```sh
 # Ce qui vous attend, avec la raison :
@@ -155,6 +166,11 @@ volee mission beside 3 join refunds
 # Personne ne le fait :
 volee mission beside 3 drop
 ```
+
+**Quand vous lancez une mission vous-même**, la fenêtre le dit avant que vous tapiez `↵` :
+
+- `SAME SUBJECT` (même sujet) : `↵` rejoint la mission ouverte, et `ctrl+n` en ouvre une autre.
+- `NOT SURE` (pas sûr) : vous dites lequel, *the same* (le même) ou *another subject* (un autre sujet), et `↵` le fait.
 
 volee lit des mots, pas des idées : il arrête les doublons qu'il voit, et pas tous.
 

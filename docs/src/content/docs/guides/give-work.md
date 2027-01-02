@@ -23,6 +23,9 @@ The window may add a line before you start: the agents that already work when th
 or a file that the task of another agent names too. It says so and refuses nothing.
 [Good practice](good-practice.md#not-too-many-agents-at-once)
 
+When an open mission has the same subject, or may have it, the window says so in the place of the command, and you
+choose. [One subject, one mission](run-a-mission.md#one-subject-one-mission)
+
 The first time in a project, your agent may ask whether you trust the folder. Answer in its conversation. If it does not
 start, and the reason is *Workspace not trusted*, type `claude` once in that project, choose *Yes, I trust this folder*, and
 start again.

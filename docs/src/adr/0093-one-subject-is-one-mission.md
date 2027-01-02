@@ -106,8 +106,13 @@ The question is a card volee holds, as the one of a change of settings (`request
 person answers it: the daemon reads who calls (`person_only`, `crates/volee-daemon/src/delegation.rs`), a
 lead that answers questions does not answer this one, and no message and no option is a yes. The yes is
 for those words beside those missions: a candidate that closes takes the card away, and the caller is told
-to launch again. The client that reads the yes starts the agent (ADR 0015). The card of the interface is still to
-come: until then `volee mission beside` lists what waits, and there the person opens, joins or drops it.
+to launch again. The client that reads the yes starts the agent (ADR 0015). The card is a line of For you, in
+Messages, and `volee mission beside` lists the same in a terminal. To join comes first there, then to open beside, then
+to drop; nothing is chosen for the person.
+
+The form of the interface asks `subject.judge` while the person types, which opens, joins and keeps nothing. Their
+answer leaves with the launch (`subject` of `launch.open`, refused from anyone else) and names the missions they read:
+one opened since stops the launch.
 
 | Who launches | Same | Unsure |
 | --- | --- | --- |

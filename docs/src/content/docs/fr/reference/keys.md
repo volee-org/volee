@@ -611,6 +611,8 @@ La fenêtre de `espace a l`, `espace a w` et `espace a m`.
 | `espace` | Coche un projet, ou une case |
 | `d` | Sur le modèle ou le niveau d'effort : garde le vôtre, ou suit la tâche |
 | `ctrl+o` | Montre toute la commande. `esc` revient aux champs |
+| `ctrl+n` | Sous `SAME SUBJECT` : ouvre une autre mission, ou rejoint finalement celle qui est ouverte |
+| `↑` `↓`, ou `1` à `9` | Sous `NOT SURE` : dit si c'est le même sujet. `↵` y va d'abord |
 | `↵` | Lance l'agent. Sur un chemin tapé pour une mission : l'ajoute |
 | `esc` | Ferme la fenêtre, sans rien lancer |
 

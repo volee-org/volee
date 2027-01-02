@@ -138,7 +138,18 @@ launch with the open missions of its project:
   task there, or says why it is another subject.
 - **Another subject**: its mission opens. An agent is also told which other missions are open.
 
-When an agent says that it is another subject, **only you answer**, whoever answers your other questions:
+When an agent says that it is another subject, **only you answer**, whoever answers your other questions. The
+question comes in Messages (`M`), and the top line counts it. It says what the agent wants, what is open, what the two
+have in common, and the reason of the agent:
+
+- **Join**: one more action in the open mission.
+- **Open it beside**: a mission of its own, and its agent starts.
+- **Drop it**: nobody does it.
+
+Nothing is chosen for you: pick with `↓` or a digit, then `↵`. If the open mission closes first, the question leaves,
+and volee asks the agent to launch again.
+
+In a terminal:
 
 ```sh
 # What waits for you, with the reason:
@@ -150,6 +161,11 @@ volee mission beside 3 join refunds
 # Nobody does it:
 volee mission beside 3 drop
 ```
+
+**When you start a mission yourself**, the window says it before you press `↵`:
+
+- `SAME SUBJECT`: `↵` joins the open mission, and `ctrl+n` opens another one.
+- `NOT SURE`: you say which, *the same* or *another subject*, and `↵` does it.
 
 volee reads words, not ideas: it stops the doubles it can see, and not every one.
 

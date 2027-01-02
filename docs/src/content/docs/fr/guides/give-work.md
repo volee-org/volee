@@ -24,6 +24,9 @@ La fenêtre peut ajouter une ligne avant le lancement : les agents déjà au tra
 trois, ou un fichier que la tâche d'un autre agent cite aussi. Elle le dit et ne refuse rien.
 [Les bonnes pratiques](good-practice.md#pas-trop-dagents-à-la-fois)
 
+Quand une mission ouverte a le même sujet, ou l'a peut-être, la fenêtre le dit à la place de la commande, et vous
+choisissez. [Un sujet, une mission](run-a-mission.md#un-sujet-une-mission)
+
 La première fois dans un projet, votre agent peut demander si vous faites confiance au dossier.
 Répondez-lui dans sa conversation. S'il ne démarre pas et que la raison est *Workspace not trusted* (dossier non approuvé),
 tapez `claude` une fois dans ce projet, choisissez *Yes, I trust this folder* (oui, je fais confiance à ce dossier), puis relancez.

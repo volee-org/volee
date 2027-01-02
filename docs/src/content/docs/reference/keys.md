@@ -607,6 +607,8 @@ The window of `space a l`, `space a w` and `space a m`.
 | `space` | Ticks a project, or a box |
 | `d` | On the model or the effort: keeps your own, or follows the task |
 | `ctrl+o` | Shows the whole command. `esc` goes back to the fields |
+| `ctrl+n` | Under `SAME SUBJECT`: opens another mission, or joins after all |
+| `↑` `↓`, or `1` to `9` | Under `NOT SURE`: says whether it is the same subject. `↵` goes there first |
 | `↵` | Starts the agent. On a typed path of a mission: adds it |
 | `esc` | Closes, starts nothing |
 
