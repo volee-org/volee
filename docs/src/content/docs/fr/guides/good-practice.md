@@ -313,6 +313,29 @@ vous avez réglé cette pratique à part, par son nom : l'attente. `share.at_onc
 **La source.** Aucune dans la documentation de Claude Code : cette pratique est propre à volee, et mesurée sur une seule
 machine.
 
+### La limite de votre abonnement
+
+**Le problème.** À la limite, tous les agents s'arrêtent au milieu de leur travail, jusqu'à la remise à zéro.
+
+**Ce que fait volee.** Il lit la part utilisée, sur les 5 heures et sur la semaine. À partir de 80 % de l'une ou de
+l'autre, la suite peut attendre la remise à zéro : l'action suivante d'une mission, l'agent neuf qui la ferait, et un
+lancement demandé par un agent. Ensuite tout repart un par un, à une minute d'intervalle. Aucun agent au travail n'est
+arrêté. **Ce que vous lancez vous-même n'attend jamais** : volee vous prévient seulement. Le Journal dit ce qui attend,
+pourquoi et jusqu'à quand, et `volee usage --let-go` le laisse partir.
+
+Claude Code ne donne cette part qu'à une ligne d'état. volee en met donc une aux agents qu'il démarre, et elle exécute
+la vôtre : même texte, mêmes couleurs. Il n'écrit dans aucun de vos fichiers. Dans un projet qui a sa propre ligne
+d'état, ou quand volee ne peut pas lire laquelle est la vôtre, il n'en met pas. La limite est alors inconnue
+(*unknown*), et volee propose la même pause au premier arrêt par la limite.
+
+**Votre choix :** `quota_stop`. *volee looks after it* : la suite attend. *volee proposes* : un conseil chaque fois qu'une
+des deux périodes approche de sa limite, avec les agents qui ont le plus consommé dans la dernière heure ; avec votre
+accord, la suite attend. *never* : rien. `limit.near` et `limit.read`, dans `config.lua`, disent à partir de quelle part,
+et si volee la lit.
+
+**La source.** [La ligne d'état](https://code.claude.com/docs/en/statusline) de Claude Code, pour la part. Les 80 % sont un
+choix de départ de volee, pas une mesure.
+
 ## Avec une autre IA que Claude Code
 
 L'agent que volee prend en charge aujourd'hui est [Claude Code](../reference/agents.md). Ces pratiques ne lui sont pas

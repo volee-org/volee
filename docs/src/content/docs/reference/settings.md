@@ -253,8 +253,8 @@ everything. A practice set apart by its name wins over the position of a scope, 
 that name it, the narrowest wins.
 
 The names are `heavy_session`, `model_by_task`, `quiet_reports`, `agents_at_once`, `coordinator_worth`,
-`auto_merge`, `old_guessed_waits`, `close_finished`, `stuck_agent`, `share_machine` and `hand_over`.
-[What each one does](../guides/good-practice.md#the-practices). `same_file` protects the work: no position turns it
+`auto_merge`, `old_guessed_waits`, `close_finished`, `stuck_agent`, `share_machine`, `quota_stop` and
+`hand_over`. [What each one does](../guides/good-practice.md#the-practices). `same_file` protects the work: no position turns it
 off.
 
 - **Only you change it**, in volee or with `volee practice`: no agent does. What you choose there goes to
@@ -290,6 +290,19 @@ Both are read again when you save the file. Only the next action of a mission wa
 command is delayed, refused or stopped. A hold lasts 15 minutes at most, ends by itself when a run ends, when the
 runs cannot be counted and when the daemon starts again, and `U` lets it go. An action you started yourself is
 never held.
+
+### limit
+
+The [limit of your subscription](../guides/good-practice.md#the-limit-of-your-subscription), for the practice
+`quota_stop`.
+
+| Name | Default | What it is |
+| --- | --- | --- |
+| `read` | `true` | The agents volee starts get a status line that reads the share used, and runs yours. `false`: they get none, and the limit is unknown |
+| `near` | `80` | From which share the limit is near, in percent, of the 5 hours or of the week |
+
+`near` is read again when you save the file. `read` counts for the agents started after. An agent keeps the status
+line you had when it was started.
 
 ### lead
 

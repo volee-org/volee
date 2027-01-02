@@ -254,8 +254,8 @@ tout. Une pratique mise à part par son nom l'emporte sur la position d'une port
 la nomment, la plus précise l'emporte.
 
 Les noms sont `heavy_session`, `model_by_task`, `quiet_reports`, `agents_at_once`, `coordinator_worth`,
-`auto_merge`, `old_guessed_waits`, `close_finished`, `stuck_agent`, `share_machine` et `hand_over`.
-[Ce que fait chacune](../guides/good-practice.md#les-pratiques). `same_file` protège le travail : aucune position ne
+`auto_merge`, `old_guessed_waits`, `close_finished`, `stuck_agent`, `share_machine`, `quota_stop` et
+`hand_over`. [Ce que fait chacune](../guides/good-practice.md#les-pratiques). `same_file` protège le travail : aucune position ne
 la désactive.
 
 - **Vous seul le changez**, dans volee ou avec `volee practice` : aucun agent ne le peut. Ce que vous y choisissez va
@@ -292,6 +292,19 @@ Les deux sont relus quand vous enregistrez le fichier. Seule l'action suivante d
 est au repos : aucune commande n'est retardée, refusée ou arrêtée. Une attente dure 15 minutes au plus, finit
 d'elle-même quand une suite finit, quand les suites ne peuvent pas être comptées et quand le daemon est relancé, et `U`
 la laisse partir. Une action que vous avez lancée vous-même n'est jamais retenue.
+
+### limit
+
+La [limite de votre abonnement](../guides/good-practice.md#la-limite-de-votre-abonnement), pour la pratique
+`quota_stop`.
+
+| Nom | Au départ | Ce que c'est |
+| --- | --- | --- |
+| `read` | `true` | Les agents que volee démarre ont une ligne d'état qui lit la part utilisée, et exécute la vôtre. `false` : ils n'en ont pas, et la limite est inconnue |
+| `near` | `80` | À partir de quelle part la limite est proche, en pourcentage, sur les 5 heures ou sur la semaine |
+
+`near` est relu quand vous enregistrez le fichier. `read` vaut pour les agents démarrés ensuite. Un agent garde la
+ligne d'état que vous aviez quand il a été démarré.
 
 ### lead
 

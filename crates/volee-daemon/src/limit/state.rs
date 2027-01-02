@@ -146,7 +146,7 @@ impl State {
     }
 
     /// What is to be written, when it changed since the last call.
-    pub(super) fn to_keep(&mut self) -> Option<Kept> {
+    pub(super) fn take_changed(&mut self) -> Option<Kept> {
         std::mem::take(&mut self.dirty).then(|| self.kept.clone())
     }
 
@@ -315,10 +315,10 @@ impl State {
     pub(super) fn settle(&mut self, now: i64) {
         self.cross(now);
         self.held.retain(|held| now - held.asked_at < FORGOTTEN_MS);
-        let untils: Vec<Option<i64>> = (self.held.iter())
+        let ends: Vec<Option<i64>> = (self.held.iter())
             .map(|held| self.holding(held.verdict))
             .collect();
-        for (held, until) in self.held.iter_mut().zip(&untils) {
+        for (held, until) in self.held.iter_mut().zip(&ends) {
             // Another window may have come near since.
             if let Some(until) = until {
                 held.shown.until = *until;
@@ -629,8 +629,8 @@ mod tests {
         let mut state = state();
         state.seen(&says(1, 81, 5), NOW);
         state.let_go(None, NOW);
-        let kept = state.to_keep().unwrap();
-        assert_eq!(state.to_keep(), None);
+        let kept = state.take_changed().unwrap();
+        assert_eq!(state.take_changed(), None);
         let text = serde_json::to_string(&kept).unwrap();
         let mut state = State::new(80, Some(1), serde_json::from_str(&text).unwrap());
         assert_eq!(ask(&mut state, 1, Verdict::Do, NOW), Keep::Go);

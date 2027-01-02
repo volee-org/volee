@@ -27,7 +27,8 @@ that runs in the background, starts it if it is not there.
 | `volee agents` | Lists the sessions with their branch, how far it is from its base, and what is finished |
 | `volee anomalies` | Lists what volee finds wrong by itself: a message that did not arrive, a question that nobody answered. It repairs nothing |
 | `volee events` | Lists what your agents told volee, the oldest first |
-| `volee usage [mission]` | Shows what each mission and each of its agents used. [More below](#what-your-agents-used) |
+| `volee usage [mission]` | Shows how near the limit of your subscription is, then what each mission and each of its agents used. [More below](#what-your-agents-used) |
+| `volee usage [mission] --let-go` | Lets what waits for the limit of your subscription go on now |
 
 | Option | For | What it does |
 | --- | --- | --- |
@@ -69,6 +70,17 @@ web                       unknown
 unknown: volee has no transcript of it to read. No sum counts it.
 ```
 
+The first line, above this, is the limit of your subscription:
+
+```text
+Limit: 82 % of the 5 hours (again in 1 h 10), 40 % of the week (again in 3 days); read 2 min ago
+```
+
+It is what Claude Code said last to an agent that volee started. After half an hour with nothing newer, it is said to be
+`old`. `Limit unknown` says why. Under it is what [waits for the
+limit](../guides/good-practice.md#the-limit-of-your-subscription). `volee usage --let-go` lets it go, and nothing waits
+then before another window comes near. With the name of a mission, only what waits there goes. No agent can type it.
+
 There are two tables, because they do not say the same thing.
 
 - **The tokens are read** in the files Claude Code writes. Each request counts once. `read again` comes from the cache,
@@ -81,7 +93,8 @@ An agent counts with its subagents and its earlier conversations. One that was `
 mission, still counts for what it did here. `unknown` is an agent whose file volee cannot read: it is never shown as
 zero, and no sum counts it. `in part` means that the rest is not read yet, or is gone.
 
-volee reads what is new every 30 seconds, and keeps only numbers. When two agents share the start of a conversation,
+volee reads what is new every 30 seconds, and keeps only numbers. Seven days after a mission is closed, it keeps the
+sums of each agent and model, and no longer each request. When two agents share the start of a conversation,
 the mission counts it once: it can be less than the sum of its agents.
 
 ## Start an agent

@@ -219,7 +219,7 @@ impl Service {
 
     /// Writes what stays over a restart, when it changed.
     pub(crate) fn keep(&self, store: &Store) {
-        let Some(kept) = self.state().to_keep() else {
+        let Some(kept) = self.state().take_changed() else {
             return;
         };
         let text = serde_json::to_string(&kept).unwrap_or_default();

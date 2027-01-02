@@ -420,7 +420,7 @@ mod tests {
         use std::os::unix::fs::PermissionsExt as _;
         let dir = tempfile::tempdir().unwrap();
         let setup = setup(dir.path());
-        keep(&plan(&setup), &setup).unwrap();
+        keep(&plan(&setup), &setup, false).unwrap();
         let path = file(&setup, "l1");
         assert!(!fs::read_to_string(&path).unwrap().contains("secret"));
         assert_eq!(
@@ -465,7 +465,7 @@ mod tests {
     fn the_plan_of_a_process_that_was_killed_is_given_back() {
         let dir = tempfile::tempdir().unwrap();
         let setup = setup(dir.path());
-        keep(&plan(&setup), &setup).unwrap();
+        keep(&plan(&setup), &setup, false).unwrap();
         let path = file(&setup, "l1");
         let mine = take(&path).unwrap();
         give_back(&setup, "l1");
@@ -482,7 +482,7 @@ mod tests {
     fn what_is_given_up_cannot_go_on() {
         let dir = tempfile::tempdir().unwrap();
         let setup = setup(dir.path());
-        keep(&plan(&setup), &setup).unwrap();
+        keep(&plan(&setup), &setup, false).unwrap();
         forget(&setup, "l1");
         assert!(
             resume(&setup, "l1", false)

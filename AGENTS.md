@@ -198,6 +198,11 @@ installs nothing, says what is missing, and runs no test.
   otherwise (ADR 0085). In 0.32.0 it is only by the command: volee makes no hand over
   advice and hands nobody over by itself, whatever the setting, until
   `volee_proto::hand::ONLY_BY_THE_COMMAND` is lifted (ADR 0085).
+- While the limit of the subscription is near, only what volee gives waits: a next action, its
+  fresh agent, a launch an agent asks for. Nobody at work is stopped, and the launch of a person
+  never waits. The share comes from a status line put through `--settings` on the agents volee
+  starts, never in a file of the person: it runs theirs, and volee puts none when it is not sure
+  which one that is. It hands over numbers only (ADR 0094, point 6).
 - The daemon runs commands in a new worktree only when the person agreed to
   exactly them (ADR 0053). Anything new that changes what runs goes in what the
   yes binds (`volee-prepare`). Never show, log or store the content of a settings

@@ -299,6 +299,27 @@ and who goes first.
 
 **Source.** None in the documentation of Claude Code: it is volee's own, measured on one machine.
 
+### The limit of your subscription
+
+**The problem.** At the limit, every agent stops in the middle of its work, until the reset.
+
+**What volee does.** It reads the share that is used, of the 5 hours and of the week. From 80 % of either, what is next
+can wait for the reset: the next action of a mission, the fresh agent that would do it, and a launch that an agent asks
+for. After the reset they go on one at a time, a minute apart. Nobody at work is stopped. **What you launch yourself
+never waits**: volee only tells you. The Journal says what waits, why and until when, and `volee usage --let-go` lets it go.
+
+Claude Code gives this share to a status line only. So volee puts one on the agents it starts, and it runs yours: same
+output, same colours. It writes in no file of yours. In a project that has a status line of its own, or when volee
+cannot read which one is yours, it puts none. Then the limit is *unknown*, and volee offers the same pause at the
+first stop by the limit.
+
+**Your choice:** `quota_stop`. *volee looks after it*: what is next waits. *volee proposes*: one advice each time a window
+comes near, with the agents that used the most in the last hour; on your yes, it waits. *never*: nothing.
+`limit.near` and `limit.read`, in `config.lua`, say from which share, and whether volee reads it at all.
+
+**Source.** [The status line](https://code.claude.com/docs/en/statusline) of Claude Code, for the share. The 80 % is a
+default of volee, not measured.
+
 ## With another AI than Claude Code
 
 The agent volee supports today is [Claude Code](../reference/agents.md). These practices are not all tied to it.

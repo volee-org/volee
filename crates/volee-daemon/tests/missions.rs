@@ -7421,3 +7421,7 @@ mod split;
 /// One agent that does one action after the other, and how often who leads is woken.
 #[path = "missions/in_a_row.rs"]
 mod in_a_row;
+
+/// What is next waits while the limit of the subscription is near.
+#[path = "missions/limit.rs"]
+mod limit;

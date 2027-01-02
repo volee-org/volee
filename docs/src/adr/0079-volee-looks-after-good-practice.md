@@ -432,11 +432,8 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
 - Class: none. It is a fact, shown to everybody.
 
 **5.9 Quota stops (`quota_stop`).**
-- **Not in this version, and not shown.** In volee 0.32.0 nothing reads this practice
-  yet: it is in no window, not in `volee practice`, counted nowhere, and volee refuses
-  to set it by its name. A position stored or written in `config.lua` for it is kept
-  and ignored (`volee_core::practice::NOT_IN_THIS_VERSION`). It leaves that list in the
-  change that gives it a reader.
+- **Read since ADR 0094, point 6** (`crates/volee-daemon/src/limit.rs`): it says what waits while
+  the limit of the subscription is near. Before, nothing read it.
 - Page: "After a claude.ai usage limit stops your session, wait in the open session and
   continue the task automatically after the reset"
   (<https://code.claude.com/docs/en/settings-reference>, `autoContinueAtUsageLimit`).

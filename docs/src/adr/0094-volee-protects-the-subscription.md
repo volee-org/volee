@@ -150,8 +150,7 @@ read is said: "3 of 4 agents".
 ### 6. An alert before the limit
 
 **Kept.** An agent stopped by the limit is shown as waiting, and its parent is not woken (`note_quota`,
-`crates/volee-daemon/src/digest/weight.rs`). No code reads a percentage, and `quota_stop` is in
-`NOT_IN_THIS_VERSION` (`crates/volee-core/src/practice.rs`).
+`crates/volee-daemon/src/digest/weight.rs`). Before this, no code read a percentage, and nothing read `quota_stop`.
 
 **Added.** The source is the status line (`rate_limits`, ADR 0079, 5.9), given to subscribers only, after a
 first answer. volee puts one on the agents it starts, through `--settings`, never in the person's file.
@@ -162,6 +161,16 @@ what the person writes to. **To pause is to start nothing more**: next actions w
 `crates/volee-daemon/src/share.rs` holds them already for the machine, and new launches with them, until the
 limit resets or one key lets them go. An agent at work ends its action. **The fallback**, with no percentage:
 volee says that the limit is unknown, and offers the same pause at the first stop by it (`StopFailure`).
+
+**As built** (`crates/volee-daemon/src/limit.rs`, `crates/volee-harness/src/status_line.rs`):
+
+- *The person's own line* is run by volee's, which becomes it (`exec`), with the same input. volee puts none where a
+  project names another one, or where a settings file cannot be read. It is the one of the day of the launch.
+- *What is handed over*: two shares, their reset times, and two digests. One tells the accounts apart (the folder of the
+  configuration), one tells an answer said again, as on `claude attach`, from a new one.
+- *A launch that an agent asks for* waits in the small program that waits already for a worktree (ADR 0053), which
+  starts it: the daemon starts nobody. The launch of a person never waits.
+- *With no share known*, a stop by the limit holds for 5 hours at most, and ends when nobody is stopped any more.
 
 ### 8. Previews belong to the mission
 
@@ -191,6 +200,8 @@ that it starts none with its shell is only a line of its brief.
 | the sizes of `heavy_from` | 120k to 300k | ADR 0079: prices put in a formula, never tried |
 | `report_group_window` | 5 minutes | ADR 0079: replayed on 5,252 wakes |
 | `quota_near`; `recent_use` (what to pause first) | 80 %, either window; 1 hour | defaults, not measured |
+| a reading is old; one start after another, after the reset | 30 minutes; 1 minute | defaults, not measured |
+| requests kept one by one after a mission is closed | 7 days, then its sums | a default, not measured |
 
 ## Consequences
 

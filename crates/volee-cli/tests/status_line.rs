@@ -1,6 +1,8 @@
 //! `volee hook share`, the status line of the agents volee starts (ADR 0094, point 6): the
 //! person's own line prints, ends and lasts as if volee were not there.
 
+#![allow(clippy::unwrap_used)]
+
 use std::io::Write;
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};

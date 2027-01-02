@@ -54,34 +54,41 @@ pub(crate) async fn let_go(mission: Option<String>) -> Result<()> {
 
 /// How near the limit of the subscription is, on the first line, then what waits for it.
 fn limit_says(limit: &Limit, now: i64) -> String {
-    let mut text = match &limit.read {
-        Some(read) => {
-            let window = |window: Option<Window>, name: &str| {
-                let window = window?;
-                let again = lasts(window.resets_at - now);
-                Some(format!("{} % of {name} (again in {again})", window.used))
-            };
-            let both = [
-                window(read.five_hour, "the 5 hours"),
-                window(read.seven_day, "the week"),
-            ];
-            let both: Vec<String> = both.into_iter().flatten().collect();
-            let old = if read.old { ", old" } else { "" };
-            let ago = lasts(now - read.at);
-            format!("Limit: {}; read {ago} ago{old}\n", both.join(", "))
-        }
-        None => {
-            let why = limit.unknown.as_deref().unwrap_or("nobody said it");
-            format!("Limit unknown: {why}\n")
-        }
+    let mut text = if let Some(read) = &limit.read {
+        let window = |window: Option<Window>, name: &str| {
+            let window = window?;
+            let again = lasts(window.resets_at - now);
+            Some(format!("{} % of {name} (again in {again})", window.used))
+        };
+        let both = [
+            window(read.five_hour, "the 5 hours"),
+            window(read.seven_day, "the week"),
+        ];
+        let both: Vec<String> = both.into_iter().flatten().collect();
+        let old = if read.old { ", old" } else { "" };
+        let ago = match now - read.at {
+            ..60_000 => "just now".to_owned(),
+            ago => format!("{} ago", lasts(ago)),
+        };
+        format!("Limit: {}; read {ago}{old}\n", both.join(", "))
+    } else {
+        let why = limit.unknown.as_deref().unwrap_or("nobody said it");
+        format!("Limit unknown: {why}\n")
     };
-    if let Some(near) = limit.near.as_ref().filter(|near| near.let_go) {
-        let _ = writeln!(text, "{}, and you let what waited go", near.seen);
+    match &limit.near {
+        Some(near) if near.let_go => {
+            let _ = writeln!(text, "{}, and you let what waited go", near.seen);
+        }
+        // No share says it: what an agent was told is all there is.
+        Some(near) if limit.read.is_none() => {
+            let _ = writeln!(text, "{}", near.seen);
+        }
+        _ => {}
     }
     for held in &limit.held {
         let of = match (&held.mission, held.action) {
             (Some(mission), Some(id)) => format!("{mission}, action #{id}: "),
-            (Some(mission), None) => format!("{mission}, launch of "),
+            (Some(mission), None) if *mission != held.what => format!("{mission}, launch of "),
             _ => "launch of ".to_owned(),
         };
         let until = if held.until > now {
@@ -339,6 +346,7 @@ mod tests {
         let mut released = agent("api", Reading::Whole, Some(used(40, 1_000)));
         released.gone = Some(Gone::Released);
         let usage = Usage {
+            limit: None,
             missions: vec![MissionUse {
                 name: "cart".to_owned(),
                 read: 1,
@@ -372,6 +380,7 @@ mod tests {
         let mut one = agent(&long, Reading::Part, Some(whole.clone()));
         one.gone = Some(Gone::Released);
         let usage = Usage {
+            limit: None,
             missions: vec![MissionUse {
                 name: long,
                 used: whole,

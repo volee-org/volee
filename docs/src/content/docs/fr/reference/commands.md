@@ -27,7 +27,8 @@ volee qui tourne en arrière-plan, le lance s'il n'est pas là.
 | `volee agents` | Liste les sessions avec leur branche, son écart avec sa base, et ce qui est fini |
 | `volee anomalies` | Liste les anomalies que volee détecte seul : un message qui n'est pas arrivé, une question restée sans réponse. Cette commande ne répare rien |
 | `volee events` | Liste ce que vos agents ont dit à volee, du plus ancien au plus récent |
-| `volee usage [mission]` | Montre ce que chaque mission et chacun de ses agents ont consommé. [Détails plus bas](#ce-que-vos-agents-ont-consommé) |
+| `volee usage [mission] --let-go` | Laisse partir maintenant ce qui attend la limite de votre abonnement |
+| `volee usage [mission]` | Montre où en est la limite de votre abonnement, puis ce que chaque mission et chacun de ses agents ont consommé. [Détails plus bas](#ce-que-vos-agents-ont-consommé) |
 
 | Option | Pour | Ce qu'elle fait |
 | --- | --- | --- |
@@ -69,6 +70,18 @@ web                       unknown
 unknown: volee has no transcript of it to read. No sum counts it.
 ```
 
+La première ligne, au-dessus de ce texte, est la limite de votre abonnement :
+
+```text
+Limit: 82 % of the 5 hours (again in 1 h 10), 40 % of the week (again in 3 days); read 2 min ago
+```
+
+C'est ce que Claude Code a dit en dernier à un agent démarré par volee. Après une demi-heure sans rien de plus récent,
+elle est dite ancienne (`old`). `Limit unknown` (limite inconnue) dit pourquoi. En dessous vient ce qui [attend la
+limite](../guides/good-practice.md#la-limite-de-votre-abonnement). `volee usage --let-go` le laisse partir, et plus rien
+n'attend ensuite avant qu'une autre période approche de sa limite. Avec le nom d'une mission, seul ce qui y attend part.
+Aucun agent ne peut taper cette commande.
+
 Il y a deux tableaux, parce qu'ils ne disent pas la même chose.
 
 - **Les tokens sont lus** dans les fichiers que Claude Code écrit. Chaque requête compte une fois. `read again` (relu)
@@ -83,7 +96,8 @@ passé à une autre mission (`moved`), compte encore pour ce qu'il a fait ici. `
 ne peut pas lire le fichier : il n'est jamais montré comme zéro, et aucune somme ne le compte. `in part` (en partie) veut
 dire que le reste n'est pas encore lu, ou n'existe plus.
 
-volee lit ce qui est nouveau toutes les 30 secondes, et ne garde que des nombres. Quand deux agents partagent le début
+volee lit ce qui est nouveau toutes les 30 secondes, et ne garde que des nombres. Sept jours après la
+fermeture d'une mission, il garde les sommes de chaque agent et de chaque modèle, et non plus chaque requête. Quand deux agents partagent le début
 d'une conversation, la mission le compte une fois : elle peut donner moins que la somme de ses agents.
 
 ## Lancer un agent
