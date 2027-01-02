@@ -1658,7 +1658,7 @@ async fn a_fix_gives_no_right_to_the_agent_that_asks() {
     assert!(!world.fix(signed).await.ok);
     let opened = world.fix("The total is wrong").await;
     assert!(opened.opened, "{opened:?}");
-    // It names neither the most, nor chooses it by its words.
+    // The most is the person's to choose, and nothing chooses it by its words.
     let params = FixParams {
         repo: world.repo.clone(),
         words: "Another one".to_owned(),
@@ -1666,7 +1666,8 @@ async fn a_fix_gives_no_right_to_the_agent_that_asks() {
         ..FixParams::default()
     };
     let most = world.client.call::<MissionFix>(params).await.unwrap();
-    assert!(!most.ok && most.message.contains("max effort"), "{most:?}");
+    assert!(most.message.contains("the person is asked"), "{most:?}");
+    assert!(most.ok && most.action.is_none(), "{most:?}");
     let first = opened.launch.as_ref().unwrap();
     assert!(first.from_outside);
     assert_eq!(first.words, "The total is wrong");
@@ -7318,6 +7319,10 @@ mod hand_over;
 /// A lead is given another name (ADR 0087).
 #[path = "missions/lead_names.rs"]
 mod lead_names;
+
+/// More than the table, named by an agent (ADR 0094).
+#[path = "missions/above.rs"]
+mod above;
 
 /// One subject is one mission (ADR 0093).
 #[path = "missions/subjects.rs"]

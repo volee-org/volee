@@ -40,6 +40,7 @@ use crate::acts::{caller_of, now_ms};
 use crate::asides::Aside;
 use crate::delegation::Caller;
 use crate::error::DaemonError;
+use crate::missions::above;
 use crate::missions::{
     Launches, STARTS_MS, asker, led, linked_coordinator, may_lead, preparations, record_of, whose,
 };
@@ -342,6 +343,12 @@ fn begin(
         "starts a coordinator above the agents of a mission",
     )?;
     volee_proto::work::check_name(&params.name)?;
+    if *caller != Caller::Person {
+        let projects = place::projects(record, snapshot);
+        let effort = params.options.windows(2).find(|two| two[0] == "--effort");
+        let named = (params.model.as_deref(), effort.map(|two| two[1].as_str()));
+        above::of_coordinator(&shared.practice.table(), &projects, &name, named)?;
+    }
     let preparations = preparations(shared);
     let all = Launches {
         store,

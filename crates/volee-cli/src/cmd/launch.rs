@@ -165,14 +165,18 @@ fn perform(asked: Asked) -> Result<()> {
     start(request, &setup, &snapshot)
 }
 
-/// The person opens the launch `waiting` beside the missions that may have its
-/// subject (ADR 0093): it is the launch whoever asked wanted.
-pub(super) fn beside(waiting: &volee_proto::subject::Waiting) -> Result<()> {
+/// The person lets the launch `waiting` go on: beside the missions that may have its
+/// subject (ADR 0093), or with what they `pick` of its model or its effort (ADR 0094).
+/// It is the launch whoever asked wanted.
+pub(super) fn goes_on(
+    waiting: &volee_proto::subject::Waiting,
+    pick: Option<volee_proto::above::Pick>,
+) -> Result<()> {
     let setup = setup(&paths()?)?;
     let snapshot = running()?;
     let adapters = adapters(&setup);
     let place = typed_in(&setup, &adapters);
-    let done = launch::open_beside(waiting, &setup, &snapshot, &adapters, place);
+    let done = launch::open_beside(waiting, pick, &setup, &snapshot, &adapters, place);
     say(&done.map_err(anyhow::Error::msg)?)
 }
 

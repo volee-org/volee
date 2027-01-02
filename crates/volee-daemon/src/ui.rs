@@ -2421,7 +2421,10 @@ impl Sources {
         let beside = self.store().map_or_else(Vec::new, |store| {
             crate::missions::pending::Kept::shown(&store, &launches)
         });
+        // Two questions, which are not shown alike.
+        let (above, beside) = beside.into_iter().partition(|one| one.above.is_some());
         Snapshot {
+            above,
             beside,
             lapsed,
             opinions: Vec::new(),

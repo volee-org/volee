@@ -1,6 +1,7 @@
 //! What calls the person, and what is new among it: shared by the sound and by
 //! the notification, so that both speak of the same things.
 
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot, WaitsForPerson};
@@ -22,7 +23,7 @@ pub(crate) struct Call<'a> {
     /// Whether an agent asks nothing volee holds: it waits in its words.
     pub(crate) in_words: bool,
     /// What it asks, or waits for.
-    pub(crate) line: &'a str,
+    pub(crate) line: Cow<'a, str>,
     /// It called before, under another id.
     known: bool,
 }
@@ -46,7 +47,7 @@ pub(crate) fn of(snapshot: &Snapshot) -> Vec<Call<'_>> {
         kind: card(asked),
         at: asked.created_at,
         in_words: false,
-        line: &asked.summary,
+        line: Cow::from(&asked.summary),
         known,
     });
     let waits = snapshot.agents.iter().filter_map(|agent| {
@@ -57,19 +58,25 @@ pub(crate) fn of(snapshot: &Snapshot) -> Vec<Call<'_>> {
             kind: Kind::Question,
             at: *since,
             in_words: true,
-            line: why,
+            line: Cow::from(why),
             known: false,
         })
     });
-    // What an agent launched, and only the person opens (ADR 0093).
-    let beside = snapshot.beside.iter().filter_map(|waiting| {
+    // What an agent launched, and only the person opens (ADR 0093), or chooses the
+    // model or the effort of (ADR 0094): one question after the other.
+    let beside = snapshot.beside.iter().chain(&snapshot.above);
+    let beside = beside.filter_map(|waiting| {
+        let asked = waiting.above.as_ref();
         Some(Call {
-            id: format!("beside:{}", waiting.id),
+            id: match asked.map(|above| above.what) {
+                None => format!("beside:{}", waiting.id),
+                Some(what) => format!("above:{}:{what:?}", waiting.id),
+            },
             session: waiting.by.session.as_deref()?,
             kind: Kind::Question,
             at: waiting.at,
             in_words: false,
-            line: &waiting.because,
+            line: asked.map_or(Cow::from(&waiting.because), |above| above.asks().into()),
             known: false,
         })
     });

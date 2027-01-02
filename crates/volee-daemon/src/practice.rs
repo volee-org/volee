@@ -82,6 +82,8 @@ struct State {
     share: Option<volee_config::Share>,
     /// The projects volee knows, by name, with their main checkout.
     repos: Vec<(String, PathBuf)>,
+    /// The model of each level of work.
+    models: volee_core::choice::Models,
     /// What the two files say, put together.
     said: Said,
     /// The projects `rules.lua` lets merge by themselves, and when that was read.
@@ -90,6 +92,15 @@ struct State {
 
 /// The repositories the personal `rules.lua` lists in `auto_merge_repos`.
 pub(crate) type Listed = Box<dyn Fn() -> Vec<String> + Send + Sync>;
+
+/// What a launch is judged on (ADR 0094, point 1): the models of the settings, the
+/// positions, and the projects by name with their main checkout.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Table {
+    pub(crate) models: volee_core::choice::Models,
+    pub(crate) said: Said,
+    pub(crate) repos: Vec<(String, PathBuf)>,
+}
 
 /// The setting, and what was refused.
 pub(crate) struct Practices {
@@ -169,15 +180,22 @@ impl Practices {
     }
 
     fn read(&self, stamps: Vec<Stamp>) -> State {
-        let (lua, repos) = match volee_config::Config::load(&self.config_file, &self.home) {
+        let (lua, repos, models) = match volee_config::Config::load(&self.config_file, &self.home) {
             Ok(config) => {
+                let models = config.models(&self.config_file);
                 let repos = config.current_repos();
                 let repos = repos.into_iter().map(|(name, repo)| (name, repo.path));
-                (Some((config.practice, config.share)), repos.collect())
+                (
+                    Some((config.practice, config.share)),
+                    repos.collect(),
+                    models,
+                )
             }
             Err(error) => {
                 tracing::warn!(%error, "config.lua does not load: nothing new is done");
-                (None, Vec::new())
+                let file = &self.config_file;
+                let config = volee_config::Config::instead_of(file, &self.home, &error);
+                (None, Vec::new(), config.models(file))
             }
         };
         let (lua, share) = lua.unzip();
@@ -191,9 +209,20 @@ impl Practices {
             lua,
             share,
             repos,
+            models,
             said,
             merging,
         }
+    }
+
+    /// The table of the models, and what the person chose for it. Blocking.
+    pub(crate) fn table(&self) -> Table {
+        let state = self.state();
+        state.as_ref().map_or_else(Table::default, |state| Table {
+            models: state.models.clone(),
+            said: state.said.clone(),
+            repos: state.repos.clone(),
+        })
     }
 
     /// The projects whose main checkout `rules.lua` lists, by name.

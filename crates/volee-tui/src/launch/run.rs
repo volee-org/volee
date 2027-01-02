@@ -186,6 +186,7 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
     if plan.record.kind == volee_proto::ui::Place::Worker {
         match given.unwrap_or_else(|| once_more::<MissionSeat>(setup, &plan.record)) {
             Ok(record) => {
+                runs_on(&mut plan, record.model.as_deref());
                 note = note
                     .into_iter()
                     .chain(renamed(&plan.record, &record))
@@ -205,7 +206,9 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
             }
         }
     } else if let Err(why) = match given {
-        Some(given) => given.map(|_| ()).map_err(|error| error.to_string()),
+        Some(given) => given
+            .map(|record| runs_on(&mut plan, record.model.as_deref()))
+            .map_err(|error| error.to_string()),
         None => put(setup, plan.record.clone()),
     } {
         // Without an answer in time, it may have been taken since.
@@ -257,6 +260,23 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
             }
             done(title, false, lines)
         }
+    }
+}
+
+/// Starts `plan` on `model` when the daemon gave it another one than the one named:
+/// volee looks after the model there (ADR 0094).
+fn runs_on(plan: &mut Plan, model: Option<&str>) {
+    let Some(model) = model.filter(|model| plan.record.model.as_deref() != Some(*model)) else {
+        return;
+    };
+    plan.record.model = Some(model.to_owned());
+    let all = plan.argv.len();
+    let last = plan.argv.iter().position(|word| word == "--");
+    let options = &mut plan.argv[..last.unwrap_or(all)];
+    if let Some(at) = options.iter().position(|word| word == "--model")
+        && let Some(word) = options.get_mut(at + 1)
+    {
+        model.clone_into(word);
     }
 }
 

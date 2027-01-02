@@ -1,6 +1,7 @@
 //! Opening the mission of a launch (ADR 0093): the daemon judges whether an open
 //! one has its subject, and this client does what it says.
 
+use volee_proto::above::{Pick, What};
 use volee_proto::blocking::BlockingError;
 use volee_proto::mission::display_name;
 use volee_proto::records::LaunchRecord;
@@ -19,6 +20,15 @@ pub(super) fn opens(plan: &Plan) -> bool {
     }
 }
 
+/// Whether the daemon judges `plan` before it is written: it opens a mission, or it
+/// names a model or an effort that no action asked for (ADR 0094).
+fn is_judged(plan: &Plan) -> bool {
+    let more = &plan.opens.more;
+    let names = more.model.is_some() || more.effort.is_some();
+    let of_an_action = plan.record.action.is_some();
+    opens(plan) || plan.opens.yes.is_some() || names && !of_an_action
+}
+
 /// What a launch says beside its record. What volee chose is not named.
 pub(super) fn of(request: &Request) -> OpenParams {
     let named = |chosen: bool, value: &Option<String>| value.clone().filter(|_| !chosen);
@@ -34,6 +44,7 @@ pub(super) fn of(request: &Request) -> OpenParams {
         },
         because: request.because.clone(),
         yes: request.yes,
+        pick: request.pick,
         subject: request.subject.clone(),
         ..OpenParams::default()
     }
@@ -52,7 +63,7 @@ pub(super) fn ask(setup: &Setup, plan: &Plan) -> Result<Opened, BlockingError> {
 /// says beside that.
 type Given = (Option<Result<LaunchRecord, BlockingError>>, Vec<String>);
 
-/// Opens the mission of `plan`, when it is to open one. The error is how the launch
+/// Has `plan` judged, and its mission opened when it is to open one. The error is how the launch
 /// ended, when it is not its own agent that starts.
 pub(super) fn given(
     title: &str,
@@ -60,7 +71,7 @@ pub(super) fn given(
     setup: &Setup,
     adapters: &[Box<dyn volee_mux::Multiplexer>],
 ) -> Result<Given, Box<Done>> {
-    if !opens(plan) {
+    if !is_judged(plan) {
         return Ok((None, Vec::new()));
     }
     let title = title.to_owned();
@@ -127,6 +138,9 @@ pub fn start(
     let plan = super::plan(&request, setup, &super::new_session_id(), place)?;
     let mut done = super::launch(&plan, setup, adapters);
     if done.ok && !done.elsewhere {
+        // The daemon gave it another model than the one named, and said so.
+        let is_said = (done.report.lines.iter()).any(|line| line.starts_with("model "));
+        let chosen = chosen.filter(|_| !is_said);
         let chosen = chosen.map(|line| format!("model      {line}"));
         done.report.lines.extend(chosen);
         let advice = advice
@@ -137,10 +151,12 @@ pub fn start(
     Ok(done)
 }
 
-/// The person opens the launch `waiting` beside the missions that may have its subject:
-/// it is the launch whoever asked wanted.
+/// The person lets the launch `waiting` go on: beside the missions that may have its
+/// subject, or with what they `pick` of its model or its effort. It is the launch
+/// whoever asked wanted.
 pub fn open_beside(
     waiting: &Waiting,
+    pick: Option<Pick>,
     setup: &Setup,
     snapshot: &Snapshot,
     adapters: &[Box<dyn volee_mux::Multiplexer>],
@@ -151,7 +167,7 @@ pub fn open_beside(
         ..setup.clone()
     };
     start(
-        said_yes(waiting, snapshot),
+        said_yes(waiting, pick, snapshot),
         &setup,
         snapshot,
         adapters,
@@ -159,10 +175,18 @@ pub fn open_beside(
     )
 }
 
-/// The launch that `waiting` is, which the person opens beside the others: the
-/// same words, under the agent that asked.
-fn said_yes(waiting: &Waiting, snapshot: &Snapshot) -> Request {
+/// The launch that `waiting` is, as the person answers: the same words, under the
+/// agent that asked.
+fn said_yes(waiting: &Waiting, pick: Option<Pick>, snapshot: &Snapshot) -> Request {
     let (record, more) = (&waiting.record, &waiting.more);
+    let (mut model, mut effort) = (more.model.clone(), more.effort.clone());
+    if pick == Some(Pick::Table) {
+        match waiting.above.as_ref().map(|above| above.what) {
+            Some(What::Effort) => effort = Some("high".to_owned()),
+            Some(What::Model) => model = None,
+            None => {}
+        }
+    }
     let mut repos: Vec<Repo> = more.repos.iter().map(|path| Repo::at(path)).collect();
     if repos.is_empty() {
         repos.push(Repo::at(&record.cwd));
@@ -170,24 +194,27 @@ fn said_yes(waiting: &Waiting, snapshot: &Snapshot) -> Request {
     let mut agents = snapshot.agents.iter();
     let above = agents.find(|agent| Some(&agent.session_id) == record.parent.as_ref());
     Request {
-        kind: if record.kind == Place::Mission {
-            Kind::Mission
-        } else {
-            Kind::Worker
+        kind: match record.kind {
+            Place::Mission => Kind::Mission,
+            Place::Lead => Kind::Lead,
+            _ => Kind::Worker,
         },
+        mission: (record.mission.clone()).filter(|_| record.kind == Place::Worker),
+        action: record.action,
         name: record.name.clone(),
         task: record.task.clone().unwrap_or_default(),
         repos,
         parent: record.parent.clone(),
         parent_name: above.map(display_name),
-        model: more.model.clone(),
-        effort: more.effort.clone(),
+        model,
+        effort,
         permission_mode: record.permission_mode.clone(),
         lead_answers: record.lead_answers,
         worker_model: more.worker_model.clone(),
         worker_effort: more.worker_effort.clone(),
         questions_first: more.questions_first,
         yes: Some(waiting.id),
+        pick,
         ..Request::default()
     }
 }
@@ -195,6 +222,8 @@ fn said_yes(waiting: &Waiting, snapshot: &Snapshot) -> Request {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use volee_proto::above::Above;
+
     use crate::launch::{choose, new_session_id, plan};
 
     #[test]
@@ -222,13 +251,42 @@ mod tests {
             more: asked.opens.more.clone(),
             ..Waiting::default()
         };
-        let yes = said_yes(&waiting, &Snapshot::default());
+        let yes = said_yes(&waiting, None, &Snapshot::default());
         assert_eq!((yes.yes, yes.because.as_ref()), (Some(4), None));
         assert_eq!((&yes.name, &yes.task), (&request.name, &request.task));
         assert_eq!((yes.model, &yes.parent), (None, &request.parent));
-        // One more in an open mission opens none.
+        // One more in an open mission opens none. It is judged for what it names.
         request.mission = Some("landing".to_owned());
-        let more = plan(&request, &setup, &new_session_id(), Where::Background);
-        assert!(!opens(&more.unwrap()));
+        let more = |request: &Request| {
+            plan(request, &setup, &new_session_id(), Where::Background).unwrap()
+        };
+        assert!(!opens(&more(&request)) && is_judged(&more(&request)));
+        request.effort = None;
+        assert!(!is_judged(&more(&request)));
+    }
+
+    #[test]
+    fn what_the_person_picks_is_the_launch_that_was_asked_with_that_alone_changed() {
+        let of = |what: What, pick: Pick| {
+            let mut waiting = Waiting {
+                above: Some(Above {
+                    what,
+                    ..Above::default()
+                }),
+                ..Waiting::default()
+            };
+            (waiting.more.model, waiting.more.effort) =
+                (Some("fable".to_owned()), Some("max".to_owned()));
+            waiting.record.mission = Some("cart".to_owned());
+            waiting.record.kind = Place::Worker;
+            let yes = said_yes(&waiting, Some(pick), &Snapshot::default());
+            assert_eq!(yes.mission.as_deref(), Some("cart"));
+            (yes.model, yes.effort)
+        };
+        let some = |word: &str| Some(word.to_owned());
+        let high = of(What::Effort, Pick::Table);
+        assert_eq!(high, (some("fable"), some("high")));
+        assert_eq!(of(What::Model, Pick::Table), (None, some("max")));
+        assert_eq!(of(What::Model, Pick::Always), (some("fable"), some("max")));
     }
 }

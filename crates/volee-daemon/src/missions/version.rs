@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use volee_git::{Git as _, GitCli, GitError};
+use volee_proto::above::Door;
 use volee_proto::records::LaunchRecord;
 use volee_proto::ui::{Place, Snapshot};
 use volee_proto::work::{
@@ -12,6 +13,7 @@ use volee_proto::work::{
     out_already, tests_unknown, waits_for,
 };
 
+use super::above::{Named, Settled, Work, settles};
 use super::acts::{Did, Here, alone, asked_with, keyed, name as named, new_agent, rewritten};
 use super::acts::{said, words};
 use super::launched::never_had_one;
@@ -425,11 +427,40 @@ pub(crate) async fn fix(
     let config = shared.settings.clone();
     let says = params.by.clone();
     alone(shared, peer, says, move |here| {
-        let git = GitCli::new();
-        let repo = Repository::read(&config, &git, &params.repo)?;
-        put(here, &git, &repo, params)
+        let named = (params.model.clone(), params.effort.clone());
+        goes_on(here, &config, &params, named)
     })
     .await
+}
+
+/// Notes what is wrong with what is `named` for it: as it was asked, or as the person
+/// chose since (ADR 0094).
+pub(super) fn goes_on(
+    here: &Here,
+    config: &volee_config::Config,
+    params: &FixParams,
+    named: Named,
+) -> Result<Did, String> {
+    let git = GitCli::new();
+    let repo = Repository::read(config, &git, &params.repo)?;
+    let text = words(&params.words, &here.by, "what is wrong")?;
+    let work = Work {
+        into: None,
+        cwd: &repo.path,
+        words: &text,
+        named,
+        door: Door::Fix(Box::new(params.clone())),
+    };
+    let ((model, effort), line) = match settles(here, work)? {
+        Settled::Goes(named, line) => (named, line),
+        Settled::Waits(did) => return Ok(did),
+    };
+    let params = FixParams {
+        model,
+        effort,
+        ..params.clone()
+    };
+    Ok(put(here, &git, &repo, params)?.with(line))
 }
 
 /// The request something was asked with, and what it names.
@@ -453,13 +484,6 @@ fn put(here: &Here, git: &GitCli, repo: &Repository, params: FixParams) -> Resul
         return Err(format!("refused: volee cannot tell who asks: {doubt}"));
     }
     let text = words(&params.words, &here.by, "what is wrong")?;
-    if params.effort.as_deref() == Some("max") && !super::acts::leads(here.snapshot, &here.by) {
-        return Err(
-            "refused: max effort is for the person or a lead to ask for. Name another one, or \
-             none"
-                .to_owned(),
-        );
-    }
     for mission in here.launches {
         if let Some(id) = asked_with(mission, &params.key, &here.by) {
             let first = waits_for_one(here, mission).filter(|first| *first != id);

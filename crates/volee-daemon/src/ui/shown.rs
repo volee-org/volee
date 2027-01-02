@@ -37,6 +37,7 @@ fn same_beside_agents(a: &Snapshot, b: &Snapshot) -> bool {
         && a.settled == b.settled
         // A launch that waits for the person is often all that moved.
         && a.beside == b.beside
+        && a.above == b.above
         && a.again == b.again
         && a.rested == b.rested
         && a.lead_answers == b.lead_answers

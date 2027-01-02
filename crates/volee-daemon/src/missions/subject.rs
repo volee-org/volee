@@ -10,14 +10,15 @@ use std::path::{Path, PathBuf};
 
 use volee_core::subject::{self as rule, Answer as Judgement, Match, Side, Values};
 use volee_mux::shell::quote;
+use volee_proto::above::Pick;
 use volee_proto::paths::command_name;
 use volee_proto::records::LaunchRecord;
 use volee_proto::subject::{Candidate, Judged, More, Opened, Said, Waiting};
 use volee_proto::ui::Place;
-use volee_proto::work::{Asker, Origin, Step, one_line, undone};
+use volee_proto::work::{ActParams, Asker, Change, Origin, Step, one_line, undone};
 
 use super::acts::{self, Did, Here};
-use super::pending::{self, Kept, Refused, gone, kept};
+use super::pending::{self, Kept, Refused, kept};
 use super::{Names, add, closed_list, led, may_lead, split};
 use crate::delegation::{Caller, person_only};
 use crate::server::Shared;
@@ -33,6 +34,7 @@ pub(crate) struct Ask {
     pub(crate) because: Option<String>,
     pub(crate) yes: Option<u32>,
     pub(crate) subject: Option<Said>,
+    pub(crate) pick: Option<Pick>,
 }
 
 /// What the rule says of a launch.
@@ -53,6 +55,11 @@ pub(crate) struct Opens {
     pub(crate) noted: Option<String>,
     /// What waited, and the person said yes to.
     pub(crate) yes: Option<Box<Waiting>>,
+    /// The model it starts on, when volee gives it the one of the table instead of
+    /// the one that was named (ADR 0094).
+    pub(crate) model: Option<String>,
+    /// The strongest model is no question in this mission from now on.
+    pub(crate) always: bool,
 }
 
 impl Opens {
@@ -535,7 +542,7 @@ fn refusal(candidates: &[Candidate], task: &str, again: Option<&str>, person: bo
     let asks = candidates.iter().map(|one| ask_line(&one.name, task));
     lines.extend(asks.map(|line| format!("  {line}")));
     let then = if person {
-        format!("It is kept, and `{program} mission beside` opens it.")
+        format!("It is kept, and `{program} mission choose` opens it.")
     } else {
         "The person is asked, and nothing starts before they answer.".to_owned()
     };
@@ -592,7 +599,7 @@ fn opens(here: &Here<'_>, court: &Court<'_>, record: &LaunchRecord, found: &Foun
     Opens {
         said,
         noted: Some(beside(record, &names, "")),
-        yes: None,
+        ..Opens::default()
     }
 }
 
@@ -623,11 +630,26 @@ fn join(
         "asks for something there",
     )
     .is_ok();
-    let mut did = if may {
-        acts::ask(here, mission, task, named, false, key, false)?
-    } else {
-        propose(here, mission, task, named, key, false)?
+    let asked = ActParams {
+        mission: name_of(mission).to_owned(),
+        what: Change::Ask {
+            words: task.to_owned(),
+            model: named.0.clone(),
+            effort: named.1.clone(),
+            now: false,
+        },
+        by: None,
+        key: key.to_owned(),
     };
+    let mut did = acts::asks(here, mission, &asked, (task, named, false), (!may, false))?;
+    if did.waits {
+        // Its subject is settled: what is left to choose is said after it.
+        did.answer.message = format!(
+            "it has the subject of {called}, and goes there: {fact}\n{}",
+            did.answer.message
+        );
+        return Ok(did);
+    }
     let id = did.answer.action.as_ref().map_or(0, |action| action.id);
     let above = led(mission, here.snapshot);
     let undo = if may_lead(here.snapshot, here.caller, &above, true, "splits it off").is_ok() {
@@ -743,6 +765,7 @@ fn waits(
         beside,
         by: here.by.clone(),
         at: here.now,
+        ..Waiting::default()
     };
     let (id, is_new) = pending::once(memory, waiting);
     let noted = is_new.then_some(noted);
@@ -760,7 +783,7 @@ fn waits(
     let message = if here.by.is_person() {
         format!(
             "not launched yet: volee keeps it as {id}. Is it another subject than {names}? Answer \
-             here: `{program} mission beside {id} open`, `join` or `drop`"
+             here: `{program} mission choose {id} open`, `join` or `drop`"
         )
     } else {
         format!(
@@ -848,24 +871,7 @@ fn said_yes(
     found: &Found<'_>,
     id: u32,
 ) -> Result<Gate, String> {
-    person_only(
-        here.caller,
-        "opens a mission beside one that may have its subject",
-    )?;
-    let waiting = memory.waiting.iter().find(|waiting| waiting.id == id);
-    let waiting = waiting.ok_or_else(|| gone(id))?;
-    let what = |l: &LaunchRecord| (l.kind, l.name.clone(), l.task.clone(), l.cwd.clone());
-    if what(record) != what(&waiting.record) {
-        return Err(format!(
-            "refused: this is not the launch that waits as {id}"
-        ));
-    }
-    if let Some(closed) = pending::closed_one(here.store, here.launches, waiting) {
-        return Err(format!(
-            "the mission {closed} is closed since: nothing was launched. Whoever asked is told to \
-             launch it again"
-        ));
-    }
+    let waiting = pending::asked_as(here, memory, record, id)?;
     let read: Vec<&str> = waiting.beside.iter().map(|b| b.launch.as_str()).collect();
     if let Some(new) = unread(court, found, &read) {
         return Err(format!(
@@ -878,7 +884,8 @@ fn said_yes(
     Ok(Gate::Opens(Opens {
         said: Vec::new(),
         noted: Some(beside(record, &names, ", as the person said")),
-        yes: Some(Box::new(waiting.clone())),
+        yes: Some(Box::new(waiting)),
+        ..Opens::default()
     }))
 }
 

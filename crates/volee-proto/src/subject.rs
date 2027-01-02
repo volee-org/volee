@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use crate::above::{Above, Agreed, Door, Pick};
 use crate::methods::{Empty, Method};
 use crate::records::LaunchRecord;
 use crate::work::{Answer, Asker};
@@ -42,6 +43,9 @@ pub struct OpenParams {
     /// found. Refused from anyone else.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subject: Option<Said>,
+    /// With [`Self::yes`], what the person answers of the model or the effort.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pick: Option<Pick>,
 }
 
 /// What the person says of the subject of a launch. Missions are named by the id of
@@ -157,7 +161,8 @@ pub struct Candidate {
     pub fact: String,
 }
 
-/// A launch that waits for the person: is it another subject?
+/// A launch that waits for the person: is it another subject, or, once that is
+/// settled, may it have the model or the effort it names ([`Self::above`])?
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Waiting {
     /// Its number.
@@ -175,6 +180,15 @@ pub struct Waiting {
     pub by: Asker,
     /// When, in milliseconds since the Unix epoch.
     pub at: i64,
+    /// What it names above the table, when that is what is asked now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub above: Option<Above>,
+    /// What the person agreed to of it already.
+    #[serde(default)]
+    pub agreed: Agreed,
+    /// What their answer lets go on.
+    #[serde(default)]
+    pub door: Door,
 }
 
 /// The launches that wait for the person, the oldest first.
@@ -206,6 +220,10 @@ pub struct AnswerParams {
     /// The mission it joins, one of [`Waiting::beside`]; `None` drops it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub join: Option<String>,
+    /// What they answer of its model or its effort, and it goes on. Not for a launch
+    /// ([`Door::Launch`]), which their client makes with [`OpenParams::pick`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pick: Option<Pick>,
     /// The session of the agent that asks, as it says: it is refused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by: Option<String>,

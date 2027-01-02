@@ -132,6 +132,10 @@ pub struct Snapshot {
     /// subject than an open mission, the oldest first (ADR 0093).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub beside: Vec<crate::subject::Waiting>,
+    /// Those that wait for the person to choose their model or their effort (ADR
+    /// 0094). Not among [`Self::beside`]: that question is another one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub above: Vec<crate::subject::Waiting>,
     /// The missions volee launched: the open ones by name, then the closed
     /// ones, the newest first.
     #[serde(default)]

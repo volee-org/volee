@@ -271,6 +271,7 @@ fn plain() -> Snapshot {
         lapsed: Vec::new(),
         opinions: Vec::new(),
         beside: Vec::new(),
+        above: Vec::new(),
         looks_again: true,
         rested: Vec::new(),
         again: Vec::new(),

@@ -66,6 +66,7 @@ impl World {
         let params = BesideParams {
             id,
             join: join.map(str::to_owned),
+            pick: None,
             by: None,
         };
         self.client.call::<SubjectAnswer>(params).await.unwrap()

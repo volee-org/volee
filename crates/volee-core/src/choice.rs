@@ -69,6 +69,32 @@ impl Models {
             Tier::Light => &self.light,
         }
     }
+
+    /// Whether `model` is the strongest one: that of hard work, where it is above the
+    /// one of ordinary work, else any that is above it.
+    #[must_use]
+    pub fn is_strongest(&self, model: &str) -> bool {
+        let same = |other: &str| model.eq_ignore_ascii_case(other);
+        if same(&self.best) {
+            return false;
+        }
+        let (hard, best) = (strength(&self.hard), strength(&self.best));
+        if same(&self.hard) {
+            return true;
+        }
+        let from = hard.filter(|hard| Some(*hard) > best);
+        let from = from.or(best.map(|best| best + 1));
+        match (strength(model), from) {
+            (Some(model), Some(from)) => model >= from,
+            _ => false,
+        }
+    }
+}
+
+/// Whether `effort` is the most there is, which the table never answers.
+#[must_use]
+pub fn is_the_most(effort: &str) -> bool {
+    effort.trim().eq_ignore_ascii_case("max")
 }
 
 /// What a request deserves.
@@ -158,6 +184,13 @@ impl Choice {
         Some(format!("{means}. By its words: {}", self.line(models)))
     }
 
+    /// Whether naming `model` is more than the table gives (ADR 0094, point 1): the
+    /// strongest one, for work it calls ordinary or light.
+    #[must_use]
+    pub fn is_below(&self, models: &Models, model: &str) -> bool {
+        self.tier != Tier::Hard && models.is_strongest(model)
+    }
+
     /// One line for who launches: `ordinary work, opus, medium effort: writes
     /// code`.
     #[must_use]
@@ -184,6 +217,10 @@ const EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
 /// does not know.
 fn strength(model: &str) -> Option<usize> {
     let model = model.to_ascii_lowercase();
+    // The name Claude Code gives the strongest one an account has.
+    if model.strip_suffix("[1m]").unwrap_or(&model) == "best" {
+        return Some(3);
+    }
     ["haiku", "sonnet", "opus", "fable"]
         .iter()
         .position(|family| model.contains(family))
@@ -680,6 +717,33 @@ mod tests {
     fn said(text: &str) -> (Tier, &'static str, bool) {
         let choice = choose(text);
         (choice.tier, choice.effort, choice.recognised)
+    }
+
+    #[test]
+    fn the_strongest_is_told_from_the_models_of_the_settings() {
+        let of = |hard: &str, best: &str| Models {
+            hard: hard.to_owned(),
+            best: best.to_owned(),
+            ..Models::default()
+        };
+        for (models, strongest, not) in [
+            (of("fable", "opus"), "claude-fable-5-2[1m]", "opus"),
+            // Who updated: the one of hard work is the one of ordinary work.
+            (of("opus", "opus"), "fable", "claude-opus-5-6"),
+            (of("opus", "opus"), "best", "sonnet"),
+            (of("opus", "sonnet"), "opus", "sonnet"),
+            (of("fable", "sonnet"), "fable", "opus"),
+            (of("mine", "opus"), "mine", "other"),
+        ] {
+            assert!(models.is_strongest(strongest), "{strongest} {models:?}");
+            assert!(!models.is_strongest(not), "{not} {models:?}");
+        }
+        assert!(!of("fable", "fable").is_strongest("fable"));
+        let models = of("fable", "opus");
+        assert!(choose("Fix the total").is_below(&models, "fable"));
+        assert!(!choose("Fix the total").is_below(&models, "opus"));
+        assert!(!choose("Fix this risky race").is_below(&models, "fable"));
+        assert!(is_the_most("MAX") && !is_the_most("xhigh"));
     }
 
     #[test]

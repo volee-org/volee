@@ -2,10 +2,14 @@
 //! starts again goes on with it: the launches it refused a moment ago, and those
 //! that wait for the person.
 
+use std::mem::discriminant;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
+use volee_proto::above::Door;
+use volee_proto::records::LaunchRecord;
 use volee_proto::subject::Waiting;
+use volee_proto::work::Asker;
 use volee_store::{Store, StoreError};
 
 use crate::ui::LaunchStore;
@@ -40,9 +44,29 @@ pub(crate) struct Kept {
     /// The oldest first.
     #[serde(default)]
     pub(in crate::missions) waiting: Vec<Waiting>,
+    /// The open missions where the person lets the strongest model be named, each time,
+    /// by the id of their launch (ADR 0094).
+    #[serde(default)]
+    pub(in crate::missions) always: Vec<String>,
     /// The last number given: one is never used again.
     #[serde(default)]
     last: u32,
+}
+
+/// Whether `one` is the launch `record` of `by`, or the same thing asked, through
+/// `door`.
+pub(in crate::missions) fn is_it(
+    one: &Waiting,
+    by: &Asker,
+    record: &LaunchRecord,
+    door: &Door,
+) -> bool {
+    let of = |record: &LaunchRecord| (record.name.clone(), record.task.clone());
+    let into = |record: &LaunchRecord| record.mission.clone();
+    one.by.session == by.session
+        && of(&one.record) == of(record)
+        && into(&one.record) == into(record)
+        && discriminant(&one.door) == discriminant(door)
 }
 
 impl Kept {
@@ -63,20 +87,34 @@ impl Kept {
         Ok(kept)
     }
 
+    /// Takes away what waits of a launch that is asked again within the table: the
+    /// question goes (ADR 0094). One that waits for its subject stays.
+    pub(in crate::missions) fn within(
+        &mut self,
+        by: &Asker,
+        record: &LaunchRecord,
+        door: &Door,
+        store: &LaunchStore,
+    ) -> Result<(), String> {
+        let before = self.waiting.len();
+        let asked = |one: &Waiting| one.above.is_some() && is_it(one, by, record, door);
+        self.waiting.retain(|one| !asked(one));
+        if self.waiting.len() == before {
+            return Ok(());
+        }
+        self.write(store)
+    }
+
     /// The launches that wait for the person, to show them. `launches` are the open
     /// ones: a request whose mission closed is taken away by the next round.
-    pub(crate) fn shown(
-        store: &Store,
-        launches: &[volee_proto::records::LaunchRecord],
-    ) -> Vec<Waiting> {
+    pub(crate) fn shown(store: &Store, launches: &[LaunchRecord]) -> Vec<Waiting> {
         let text = store.kept(KEY).unwrap_or_else(|error| {
             tracing::warn!(%error, "cannot read the launches that wait for the person");
             None
         });
         let kept = text.and_then(|text| serde_json::from_str::<Self>(&text).ok());
         let mut waiting = kept.unwrap_or_default().waiting;
-        let is_open = |id: &String| launches.iter().any(|l| l.id == *id);
-        waiting.retain(|one| one.beside.iter().all(|one| is_open(&one.launch)));
+        waiting.retain(|one| super::closed_one(launches, |_| false, one).is_none());
         waiting
     }
 

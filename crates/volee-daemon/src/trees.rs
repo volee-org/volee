@@ -727,6 +727,7 @@ pub(crate) async fn give_place(
     let store = crate::ui::launch_store(shared)?;
     let preparations = missions::preparations(shared);
     let (config, machine) = (shared.settings.clone(), shared.programs);
+    let practice = Arc::clone(&shared.practice);
     let post = missions::post_of(shared);
     let by = missions::asker(&snapshot, &caller);
     let placed = blocking(move || {
@@ -738,6 +739,8 @@ pub(crate) async fn give_place(
         } else {
             None
         };
+        let dirs = subject::dirs_of(&record, ask.as_ref());
+        let around = missions::Around::read(&practice, &record, ask.as_ref(), &dirs);
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
         if store.is_written(&record.id, peer)? {
             return Err("refused: this launch has its place already".to_owned());
@@ -754,12 +757,12 @@ pub(crate) async fn give_place(
         let mut opens = Opens::default();
         // One a daemon that stopped opened for it already was judged then.
         let left = missions::opened_by(&record.id);
-        if let Some(ground) = ground.filter(|_| launches.iter().all(|l| l.id != left)) {
-            if missions::cleared_left(&all, &launches, &record.name, machine)? {
+        if launches.iter().all(|l| l.id != left) {
+            if ground.is_some() && missions::cleared_left(&all, &launches, &record.name, machine)? {
                 launches = store.open()?;
             }
-            let ask = ask.as_ref();
-            match missions::judged(&all, &launches, &caller, &mut record, &ground, ask)? {
+            let (judges, ask) = ((ground.as_ref(), &around), ask.as_ref());
+            match missions::judged(&all, &launches, &caller, &mut record, judges, ask)? {
                 Gate::Opens(more) => opens = more,
                 Gate::Stops(stopped) => return Ok(Placed::Stopped(stopped)),
             }
@@ -831,9 +834,8 @@ pub(crate) async fn give_place(
             store.close(id)?;
         }
         let (given, made) = given?;
-        if let Some(waited) = &opens.yes {
-            pending::opened(&store, post.as_deref(), &snapshot, waited.id)?;
-        }
+        let into = given.mission.as_deref();
+        pending::opened(&store, post.as_deref(), &snapshot, &opens, into)?;
         Ok(Placed::Given(Box::new((given, made, opens))))
     })
     .await?

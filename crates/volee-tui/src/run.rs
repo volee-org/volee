@@ -2359,7 +2359,7 @@ fn open_beside(
     thread::spawn(move || {
         let adapters = volee_mux::detect(&home, &setup.env);
         let place = launch::Where::Background;
-        let done = launch::open_beside(&waiting, &setup, &snapshot, &adapters, place);
+        let done = launch::open_beside(&waiting, None, &setup, &snapshot, &adapters, place);
         // It does not open: it is the agent of whoever launched it.
         let answer = match done {
             Ok(done) => volee_proto::work::Answer {

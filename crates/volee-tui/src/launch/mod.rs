@@ -149,6 +149,8 @@ pub struct Request {
     pub because: Option<String>,
     /// The launch that waits which the person opens with this one.
     pub yes: Option<u32>,
+    /// What they answer of its model or its effort (ADR 0094).
+    pub pick: Option<volee_proto::above::Pick>,
     /// What the person says of its subject, in the dialog.
     pub subject: Option<volee_proto::subject::Said>,
     /// Whether volee chose the model, and the effort: [`choose`] says so.

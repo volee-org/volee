@@ -26,6 +26,7 @@
 //! - [`blocking`]: a minimal synchronous client for hook commands, which must
 //!   start and answer in milliseconds.
 
+pub mod above;
 pub mod act;
 pub mod again;
 pub mod anomaly;

@@ -16,6 +16,7 @@ pub mod named;
 pub mod parts;
 pub mod plain;
 pub mod practice;
+pub mod price;
 pub mod proof;
 pub mod reading;
 pub mod reconcile;

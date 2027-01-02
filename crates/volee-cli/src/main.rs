@@ -985,12 +985,14 @@ enum MissionCommand {
         #[arg(long)]
         json: bool,
     },
-    /// The launches that wait for you: is each another subject than an open
-    /// mission? Open it, join it to that mission, or drop it. Only you answer.
+    /// The launches that wait for you, in one list. Is it another subject than an
+    /// open mission? Then open it, or join it to that one. Does it name effort max,
+    /// or the strongest model for ordinary work? Then choose. Only you answer.
+    #[command(name = "choose", visible_alias = "beside")]
     Beside {
         /// The number of the launch; all of them when absent.
         request: Option<u32>,
-        /// What becomes of it.
+        /// What becomes of it: one of the answers it is listed with.
         #[arg(requires = "request")]
         becomes: Option<cmd::beside::Becomes>,
         /// The mission it joins, when there are several.

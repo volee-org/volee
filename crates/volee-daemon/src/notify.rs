@@ -177,7 +177,7 @@ fn words(call: &Call<'_>, agents: &[UiAgent]) -> (String, String) {
         Kind::Permission => "waits for a permission",
         _ => "waits for a question",
     };
-    (format!("volee: {name} {what}"), one_line(call.line))
+    (format!("volee: {name} {what}"), one_line(&call.line))
 }
 
 #[cfg(test)]

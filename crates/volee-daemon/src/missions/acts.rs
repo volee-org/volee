@@ -6,8 +6,10 @@ use std::sync::{Arc, PoisonError};
 
 use volee_core::state::AgentState;
 use volee_git::GitCli;
+use volee_proto::above::Door;
 use volee_proto::prepare::Preparation;
 use volee_proto::records::LaunchRecord;
+use volee_proto::subject::Waiting;
 use volee_proto::ui::{Place, Snapshot};
 use volee_proto::waits::{Unanswered, unanswered};
 use volee_proto::work::{
@@ -15,12 +17,14 @@ use volee_proto::work::{
 };
 use volee_store::NewJournalEntry;
 
+use super::above::{Named, Settled, Work, settles};
 use super::next::{self, Who};
 use super::subject;
 use super::under_way::{Launches, is_seen, preparations};
 use super::{NEVER_CAME, add, asker, closed_list, may_lead, not_closing, record_of};
 use crate::delegation::Caller;
 use crate::error::DaemonError;
+use crate::practice::Table;
 use crate::server::Shared;
 use crate::support::blocking;
 use crate::trees::ONE;
@@ -67,6 +71,8 @@ pub(super) struct Did {
     pub(super) noted: Option<String>,
     /// The agent said that it is stuck: what a fresh one is proposed with.
     pub(super) stuck: Option<super::stuck::Stuck>,
+    /// It is not done: it waits for the person ([`super::above`]).
+    pub(super) waits: bool,
 }
 
 impl Did {
@@ -76,15 +82,13 @@ impl Did {
                 message: why.into(),
                 ..Answer::default()
             },
-            noted: None,
-            stuck: None,
+            ..Self::default()
         }
     }
 
     pub(super) fn done(mission: &str, id: Option<u32>, message: String) -> Self {
         Self {
             noted: Some(format!("{mission}: {message}")),
-            stuck: None,
             answer: Answer {
                 ok: true,
                 message,
@@ -94,7 +98,16 @@ impl Did {
                 }),
                 ..Answer::default()
             },
+            ..Self::default()
         }
+    }
+
+    /// The same, with what is said of its model.
+    pub(super) fn with(mut self, line: Option<String>) -> Self {
+        if let Some(line) = line {
+            self.answer.message = format!("{}. The model is {line}", self.answer.message);
+        }
+        self
     }
 }
 
@@ -107,6 +120,10 @@ pub(super) struct Here<'a> {
     pub(super) store: &'a LaunchStore,
     pub(super) preparations: &'a [Preparation],
     pub(super) now: i64,
+    /// The models of the settings, and what the person chose for them.
+    pub(super) table: &'a Table,
+    /// The request the person answers, when this does what it asked.
+    pub(super) row: Option<&'a Waiting>,
 }
 
 /// Notes that the client which has the answer launches an agent for the action:
@@ -139,7 +156,9 @@ pub(super) async fn alone(
     let (caller, snapshot) = crate::acts::caller_of(shared, peer, says).await;
     let store = crate::ui::launch_store(shared)?;
     let preparations = preparations(shared);
+    let practice = Arc::clone(&shared.practice);
     let did = blocking(move || {
+        let table = practice.table();
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
         let launches = store.open()?;
         let launches = match &caller {
@@ -156,6 +175,8 @@ pub(super) async fn alone(
             preparations: &preparations,
             now,
             by: by.clone(),
+            table: &table,
+            row: None,
         });
         if let Ok(did) = &did {
             launches_one(&store, &did.answer, now)?;
@@ -570,12 +591,10 @@ fn change(
     ) = (unsure, &may, &params.what)
     {
         let named = (model.clone(), effort.clone());
-        let mut did = subject::propose(here, mission, words, named, &params.key, true)?;
-        subject::settled(here, mission, words)?;
-        did.noted = did.noted.map(|noted| format!("{noted}. {NOT_SURE}"));
-        return Ok(did);
+        return asks(here, mission, &params, (words, named, false), (true, true));
     }
     may?;
+    let asked = params.clone();
     match (params.what, action) {
         (
             Change::Ask {
@@ -587,12 +606,7 @@ fn change(
             _,
         ) => {
             let named = (model, effort);
-            let mut did = ask(here, mission, &words, named, now, &params.key, unsure)?;
-            if unsure {
-                subject::settled(here, mission, &words)?;
-                did.noted = did.noted.map(|noted| format!("{noted}. {NOT_SURE}"));
-            }
-            Ok(did)
+            asks(here, mission, &asked, (&words, named, now), (false, unsure))
         }
         (
             Change::Start {
@@ -607,7 +621,8 @@ fn change(
             if action.release && action.state == Step::Next {
                 super::version::not_free(here, mission, out)?;
             }
-            start(here, mission, action, (model, effort), now, untested)
+            let named = (model, effort);
+            starts(here, mission, action, &asked, (named, now, untested))
         }
         (Change::Drop { .. }, Some(action)) => drop_one(here, mission, action, out),
         (Change::Move { before, .. }, Some(action)) => put_before(here, mission, action, before),
@@ -615,6 +630,91 @@ fn change(
             super::version::renumber(here, config, mission, &number, out)
         }
         _ => Err("this action is gone".to_owned()),
+    }
+}
+
+/// Asks for `words` in `mission`, or proposes it there, once what it names is settled
+/// (ADR 0094).
+pub(super) fn asks(
+    here: &Here,
+    mission: &LaunchRecord,
+    params: &ActParams,
+    (text, named, now): (&str, Named, bool),
+    (proposes, unsure): (bool, bool),
+) -> Result<Did, String> {
+    if asked_with(mission, &params.key, &here.by).is_none() {
+        // What is refused is refused first: nobody is asked about it.
+        words(text, &here.by, "what you ask")?;
+        if let Some(why) = closed_list(mission) {
+            return Err(why.to_owned());
+        }
+    }
+    let door = Door::Act {
+        params: Box::new(params.clone()),
+        proposes,
+        unsure,
+    };
+    let (named, line) = match settles(here, Work::of(mission, text, named, door))? {
+        Settled::Goes(named, line) => (named, line),
+        Settled::Waits(did) => return Ok(did),
+    };
+    let mut did = if proposes {
+        subject::propose(here, mission, text, named, &params.key, unsure)?
+    } else {
+        ask(here, mission, text, named, now, &params.key, unsure)?
+    };
+    if unsure {
+        subject::settled(here, mission, text)?;
+        did.noted = did.noted.map(|noted| format!("{noted}. {NOT_SURE}"));
+    }
+    Ok(did.with(line))
+}
+
+/// Starts `action` with what is named for it now, once that is settled.
+fn starts(
+    here: &Here,
+    mission: &LaunchRecord,
+    action: &Action,
+    params: &ActParams,
+    (named, now, untested): (Named, bool, bool),
+) -> Result<Did, String> {
+    let text = action.words.as_ref().unwrap_or(&action.goal);
+    let door = Door::Act {
+        params: Box::new(params.clone()),
+        proposes: false,
+        unsure: false,
+    };
+    let (named, line) = match settles(here, Work::of(mission, text, named, door))? {
+        Settled::Goes(named, line) => (named, line),
+        Settled::Waits(did) => return Ok(did),
+    };
+    Ok(start(here, mission, action, named, now, untested)?.with(line))
+}
+
+/// Does what an agent asked with `params`, now that the person chose `named` for it.
+pub(super) fn goes_on(
+    here: &Here,
+    params: &ActParams,
+    (proposes, unsure): (bool, bool),
+    named: Named,
+    out: Option<&str>,
+) -> Result<Did, String> {
+    let mission = open(here, &params.mission)?;
+    match &params.what {
+        Change::Ask { words, now, .. } => {
+            let asked = (words.as_str(), named, *now);
+            asks(here, mission, params, asked, (proposes, unsure))
+        }
+        Change::Start {
+            id, now, untested, ..
+        } => {
+            let (mission, action) = find(here, &params.mission, *id)?;
+            if action.release && action.state == Step::Next {
+                super::version::not_free(here, mission, out)?;
+            }
+            starts(here, mission, action, params, (named, *now, *untested))
+        }
+        _ => Err("nothing in this names a model or an effort".to_owned()),
     }
 }
 

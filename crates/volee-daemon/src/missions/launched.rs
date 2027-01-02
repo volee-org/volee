@@ -2,7 +2,7 @@
 //! here runs under the lock that gives the places.
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError};
 
 use volee_git::{Git as _, GitCli};
@@ -14,16 +14,18 @@ use volee_proto::ui::{Place, Snapshot, UiAgent};
 use volee_proto::work::{Action, Origin, Step, frozen};
 
 use super::acts::{Here, launches_one};
-use super::pending;
 use super::rights::open_one;
 use super::subject::{self, Ask, Gate, Opens, Stopped};
 use super::under_way::{Launches, STARTS_MS, preparations};
 use super::{GIVEN_UP, letter_key, put_back, record_of, who_is_told};
+use super::{above, pending};
 use super::{
     add, asker, begin, is_only, is_open, is_taken, led, may_lead, new, next, opened_by, shown_by,
 };
 use crate::delegation::{Caller, Doubt};
 use crate::error::DaemonError;
+use crate::grow::place::Projects;
+use crate::practice::{Practices, Table};
 use crate::server::Shared;
 use crate::support::blocking;
 use crate::trees::ONE;
@@ -415,10 +417,12 @@ pub(crate) async fn told(
     crate::launches::from_client(&mut record, caller == Caller::Person);
     let store = crate::ui::launch_store(shared)?;
     let (preparations, post) = (preparations(shared), post_of(shared));
+    let practice = Arc::clone(&shared.practice);
     let told = blocking(move || {
         let failed = DaemonError::Unavailable;
         let dirs = subject::dirs_of(&record, ask.as_ref());
         let opens = record.kind == Place::Mission && record.mission.is_some();
+        let around = Around::read(&practice, &record, ask.as_ref(), &dirs);
         // Git is read before the lock, and never under it.
         let ground = if opens {
             Some(subject::read(&store.open().map_err(failed)?, &dirs))
@@ -434,8 +438,9 @@ pub(crate) async fn told(
         };
         let mut opens = Opens::default();
         let new = !launches.iter().any(|known| known.id == record.id);
-        if let Some(ground) = ground.filter(|_| new) {
-            let gate = judged(&all, &launches, &caller, &mut record, &ground, ask.as_ref());
+        if new {
+            let judges = (ground.as_ref(), &around);
+            let gate = judged(&all, &launches, &caller, &mut record, judges, ask.as_ref());
             match gate.map_err(DaemonError::InvalidParams)? {
                 Gate::Opens(more) => opens = more,
                 Gate::Stops(stopped) => return Ok(Told::Stopped(stopped)),
@@ -449,12 +454,12 @@ pub(crate) async fn told(
             may_add(&store, &snapshot, &caller, &launches, &record)
                 .map_err(DaemonError::InvalidParams)?;
         }
+        let mission = record.mission.clone();
         if !store.told(record, peer, who).map_err(failed)? {
             return Ok(Told::Closed);
         }
-        if let Some(waited) = &opens.yes {
-            pending::opened(&store, post.as_deref(), &snapshot, waited.id).map_err(failed)?;
-        }
+        let post = post.as_deref();
+        pending::opened(&store, post, &snapshot, &opens, mission.as_deref()).map_err(failed)?;
         Ok(Told::Open(opens))
     });
     told.await?
@@ -474,7 +479,12 @@ fn as_linked(all: &Launches<'_>, launches: &[LaunchRecord], caller: &Caller) -> 
     }
 }
 
-fn here<'a>(all: &Launches<'a>, launches: &'a [LaunchRecord], caller: &'a Caller) -> Here<'a> {
+fn here<'a>(
+    all: &Launches<'a>,
+    launches: &'a [LaunchRecord],
+    caller: &'a Caller,
+    table: &'a Table,
+) -> Here<'a> {
     Here {
         snapshot: all.snapshot,
         caller,
@@ -483,6 +493,8 @@ fn here<'a>(all: &Launches<'a>, launches: &'a [LaunchRecord], caller: &'a Caller
         store: all.store,
         preparations: all.preparations,
         now: crate::acts::now_ms(),
+        table,
+        row: None,
     }
 }
 
@@ -504,26 +516,63 @@ pub(crate) async fn judge(
             preparations: &preparations,
         };
         let launches = as_linked(&all, &launches, &caller);
-        let here = here(&all, &launches, &caller);
+        let table = Table::default();
+        let here = here(&all, &launches, &caller, &table);
         subject::judge(&here, &ground, &params.name, &params.task)
     });
     found.await?.map_err(DaemonError::Unavailable)
 }
 
-/// Judges `record`, which would open a mission (ADR 0093). One the person says yes
-/// to is the launch of whoever asked: it goes under the same agent.
+/// What a launch is judged on beside the launches: read before the lock.
+pub(crate) struct Around {
+    table: Table,
+    projects: Projects,
+}
+
+impl Around {
+    /// Of the launch `record`, which works in `dirs`. Blocking: it may ask git. Nothing
+    /// is read for one that names nothing: it is not made to wait.
+    pub(crate) fn read(
+        practice: &Practices,
+        record: &LaunchRecord,
+        ask: Option<&Ask>,
+        dirs: &[PathBuf],
+    ) -> Self {
+        let named = record.model.is_some() || super::effort_of(record).is_some();
+        if !named && ask.is_none() {
+            return Self {
+                table: Table::default(),
+                projects: Projects::default(),
+            };
+        }
+        let table = practice.table();
+        let projects = above::projects(&table, dirs, true);
+        Self { table, projects }
+    }
+}
+
+/// Judges `record`: its subject when it would open a mission (ADR 0093), then what it
+/// names (ADR 0094). One the person says yes to is the launch of whoever asked: it
+/// goes under the same agent.
 pub(crate) fn judged(
     all: &Launches<'_>,
     launches: &[LaunchRecord],
     caller: &Caller,
     record: &mut LaunchRecord,
-    ground: &subject::Ground,
+    (ground, around): (Option<&subject::Ground>, &Around),
     ask: Option<&Ask>,
 ) -> Result<Gate, String> {
     let launches = as_linked(all, launches, caller);
-    let here = here(all, &launches, caller);
+    let here = here(all, &launches, caller, &around.table);
     let now = here.now;
-    let gate = subject::gate(&here, ground, record, ask)?;
+    let gate = match ground {
+        Some(ground) => subject::gate(&here, ground, record, ask)?,
+        None => Gate::Opens(Opens::default()),
+    };
+    let gate = match gate {
+        Gate::Opens(opens) => above::gate(&here, &around.projects, record, ask, opens)?,
+        stops @ Gate::Stops(_) => stops,
+    };
     match &gate {
         Gate::Opens(opens) => {
             if let Some(waited) = &opens.yes {
@@ -563,24 +612,27 @@ pub(crate) async fn open(
         because,
         yes,
         subject,
+        pick,
     } = params;
     let ask = Some(Ask {
         more,
         because,
         yes,
         subject,
+        pick,
     });
     match (record.kind, &record.mission) {
-        (Place::Worker, None) => crate::trees::give_place(shared, peer, record, ask).await,
-        (Place::Mission, Some(name)) => {
-            let name = name.clone();
+        (Place::Worker, _) => crate::trees::give_place(shared, peer, record, ask).await,
+        (Place::Mission, Some(_)) | (Place::Lead, _) => {
+            let name = record.mission.clone().unwrap_or_default();
             crate::ui::may_put_record(shared, peer, &record).await?;
             let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
             match told(shared, peer, record.clone(), ask).await? {
                 Told::Open(opens) => {
                     crate::ui::launches_changed(shared);
+                    let mut record = Box::new(record);
+                    record.model = opens.model.clone().or(record.model);
                     let said = opens.say(shared, &name, &asker(&snapshot, &caller));
-                    let record = Box::new(record);
                     Ok(Opened::Alone { record, said })
                 }
                 Told::Closed => Err(DaemonError::InvalidParams(

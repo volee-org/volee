@@ -143,6 +143,7 @@ fn each_answer_is_asked_once_and_to_open_it_is_a_launch() {
         Some(Effect::Call(Call::Beside(AnswerParams {
             id: 3,
             join: join.map(str::to_owned),
+            pick: None,
             by: None,
         })))
     };

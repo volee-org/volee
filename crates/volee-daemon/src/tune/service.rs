@@ -34,6 +34,7 @@ use crate::acts::{caller_of, now_ms};
 use crate::delegation::{Caller, answers_for};
 use crate::digest::Digest;
 use crate::error::DaemonError;
+use crate::missions::above;
 use crate::prepare::cards::is_card_of;
 use crate::server::Shared;
 use crate::support::blocking;
@@ -84,6 +85,24 @@ impl Known {
         let runs = plan::current(record, &self.digest.runs_with, given);
         plan::moved(record, &runs, given)
     }
+}
+
+/// Why the person says whether `wanted`, which a lead asks, is given: it is more than
+/// the table gives the work of that agent (ADR 0094, point 1). `Err` where volee looks
+/// after the model: nothing changes.
+fn above_the_table(
+    shared: &Shared,
+    store: &LaunchStore,
+    known: &Known,
+    wanted: &Wanted,
+) -> Result<Option<String>, String> {
+    above::of_running(
+        &shared.practice.table(),
+        &store.open()?,
+        known.record.as_ref(),
+        known.agent.repo.as_deref(),
+        (wanted.model.as_deref(), wanted.effort.as_deref()),
+    )
 }
 
 fn known(store: &LaunchStore, snapshot: &Snapshot, session: &str) -> Result<Known, String> {
@@ -227,6 +246,7 @@ pub(crate) async fn ask(
     };
     let delegation = Arc::clone(&shared.delegation);
     let asides = path.with_file_name(crate::asides::FILE);
+    let here = Arc::clone(shared);
     let done = blocking(move || {
         let general = delegation.on();
         let known = known(&store, &snapshot, &session)?;
@@ -251,7 +271,11 @@ pub(crate) async fn ask(
                 claimed: actions.claimed(&session),
             };
             let moved = known.moved(&kept::read(&path)?);
-            let for_the_person = person_says(by.is_some(), moved.as_ref());
+            let named = match &by {
+                Some(_) => above_the_table(&here, &store, &known, &wanted)?,
+                None => None,
+            };
+            let for_the_person = person_says(by.is_some(), moved.as_ref()).or(named);
             why = Some(match next(&snapshot, agreed) {
                 Next::AskAgain(why) | Next::Drop(why) => return Err(why),
                 // Written down all the same: the next look asks them.
@@ -895,7 +919,10 @@ impl Tuner {
             && let Ok(kept) = kept::read(&self.path)
             && let Ok(store) = crate::ui::launch_store(&self.shared)
             && let Ok(known) = known(&store, snapshot, session)
-            && let Some(why) = person_says(true, known.moved(&kept).as_ref())
+            && let Some(why) = person_says(true, known.moved(&kept).as_ref()).or_else(|| {
+                let wanted = &entry.change.wanted;
+                above_the_table(&self.shared, &store, &known, wanted).unwrap_or_else(Some)
+            })
         {
             return Next::AskAgain(why);
         }

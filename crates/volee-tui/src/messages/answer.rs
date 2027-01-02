@@ -611,6 +611,7 @@ impl App {
         Some(Effect::Call(Call::Beside(AnswerParams {
             id: waiting.id,
             join,
+            pick: None,
             by: None,
         })))
     }
