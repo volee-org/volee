@@ -176,8 +176,8 @@ pub struct Setup {
     pub env: Vars,
     /// What already runs, so that a name is never used twice.
     pub busy: Busy,
-    /// The best and the light model of the configuration, in this order.
-    pub models: (String, String),
+    /// The model of each level of work, as the configuration names them.
+    pub models: volee_core::choice::Models,
     /// The folder of the person's own instructions per role (ADR 0078); empty
     /// when there is none to read.
     pub instructions: PathBuf,
@@ -203,18 +203,12 @@ pub fn choose(request: &mut Request, setup: &Setup) -> Option<String> {
     if request.model.is_some() && request.effort.is_some() {
         return None;
     }
-    let (best, light) = &setup.models;
-    let line = match (&request.model, &request.effort) {
-        (Some(model), _) => choice.line(model, model),
-        (None, Some(effort)) => format!(
-            "{}, {effort} effort as asked: {}",
-            choice.model(best, light),
-            choice.reason
-        ),
-        (None, None) => choice.line(best, light),
-    };
+    let model = setup.models.of(choice.tier).to_owned();
+    let line = choice.line_with(
+        request.model.as_ref().unwrap_or(&model),
+        request.effort.as_deref().unwrap_or(choice.effort),
+    );
     request.chosen = (request.model.is_none(), request.effort.is_none());
-    let model = choice.model(best, light).to_owned();
     request.model.get_or_insert(model);
     request.effort.get_or_insert(choice.effort.to_owned());
     Some(line)

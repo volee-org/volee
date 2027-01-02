@@ -32,9 +32,19 @@ pub(crate) fn setup(paths: &Paths) -> Result<Setup> {
         here: std::env::current_dir().unwrap_or_default(),
         env,
         busy: launch::Busy::default(),
-        models: (config.claude.best, config.claude.light),
+        models: models(config.claude),
         instructions: paths.config_dir.join(launch::own::FOLDER),
     })
+}
+
+/// The model of each level of work.
+fn models(claude: volee_config::Claude) -> volee_core::choice::Models {
+    volee_core::choice::Models {
+        hard: claude.best.clone(),
+        best: claude.best,
+        light: claude.light,
+        ..volee_core::choice::Models::default()
+    }
 }
 
 fn claude_program(config: &volee_config::Config, env: &volee_mux::Vars) -> String {

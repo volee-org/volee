@@ -1,16 +1,72 @@
-//! The model and the effort a request deserves, from its words (ADR 0061):
-//! English and French. A table read in order; in doubt, it writes code.
+//! The model and the effort a request deserves, from its words (ADR 0061, and
+//! the three levels of ADR 0094): English and French. A table read in order; in
+//! doubt, it writes code. It never answers `max`: that is the person's to say.
 
 use crate::plain::words_of;
 
-/// Which model, by what it is worth: the settings name it for each agent, so
+/// Which model, by what the work is worth: the settings name it for each, so
 /// that a new version of a model changes nothing here.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tier {
-    /// The best one.
+    /// Hard work: the strongest one.
+    Hard,
+    /// Ordinary work, and any doubt.
     Best,
-    /// A light one, for what needs no thought.
+    /// Light work that only reads, lists or checks.
+    Reads,
+    /// Light work that tidies or prepares.
     Light,
+}
+
+impl Tier {
+    /// The level, as a launch says it: the two light rows are one.
+    #[must_use]
+    pub const fn level(self) -> &'static str {
+        match self {
+            Self::Hard => "hard",
+            Self::Best => "ordinary",
+            Self::Reads | Self::Light => "light",
+        }
+    }
+}
+
+/// The name of the model of each level, as the settings give them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Models {
+    /// For [`Tier::Hard`].
+    pub hard: String,
+    /// For [`Tier::Best`].
+    pub best: String,
+    /// For [`Tier::Reads`].
+    pub reads: String,
+    /// For [`Tier::Light`].
+    pub light: String,
+}
+
+impl Default for Models {
+    /// Those of somebody who chose nothing: hard work is on the ordinary model.
+    fn default() -> Self {
+        let [best, reads, light] = ["opus", "sonnet", "haiku"].map(str::to_owned);
+        Self {
+            hard: best.clone(),
+            best,
+            reads,
+            light,
+        }
+    }
+}
+
+impl Models {
+    /// The name of the model of `tier`.
+    #[must_use]
+    pub fn of(&self, tier: Tier) -> &str {
+        match tier {
+            Tier::Hard => &self.hard,
+            Tier::Best => &self.best,
+            Tier::Reads => &self.reads,
+            Tier::Light => &self.light,
+        }
+    }
 }
 
 /// What a request deserves.
@@ -18,7 +74,7 @@ pub enum Tier {
 pub struct Choice {
     /// The model.
     pub tier: Tier,
-    /// The effort: `low`, `medium`, `high` or `max`.
+    /// The effort: `low`, `medium` or `high`.
     pub effort: &'static str,
     /// Why, in a few words, to show beside it.
     pub reason: &'static str,
@@ -40,33 +96,34 @@ impl Choice {
     /// For an agent that hands out the work of a mission and writes none.
     pub const COORDINATES: Self = Self::row(Tier::Best, "medium", "coordinates a mission");
 
-    /// The same for a request of an agent that leads nothing: the most is spent
-    /// only when the person or a lead asks for it.
+    /// The same for a request of an agent that leads nothing: the strongest
+    /// model is spent only when the person or a lead asks for the work.
     #[must_use]
     pub fn without_the_most(self) -> Self {
-        if self.effort == "max" {
-            return Self::row(self.tier, "high", "an analysis in depth, asked by an agent");
+        if self.tier == Tier::Hard {
+            return Self {
+                tier: Tier::Best,
+                reason: "hard work, asked by an agent that leads nothing",
+                ..self
+            };
         }
         self
     }
 
-    /// The name of its model, between the two the settings give.
+    /// One line for who launches: `ordinary work, opus, medium effort: writes
+    /// code`.
     #[must_use]
-    pub const fn model<'a>(&self, best: &'a str, light: &'a str) -> &'a str {
-        match self.tier {
-            Tier::Best => best,
-            Tier::Light => light,
-        }
+    pub fn line(&self, models: &Models) -> String {
+        self.line_with(models.of(self.tier), self.effort)
     }
 
-    /// One line for who launches: `opus, medium effort: writes code`.
+    /// The same with the model and the effort that run.
     #[must_use]
-    pub fn line(&self, best: &str, light: &str) -> String {
+    pub fn line_with(&self, model: &str, effort: &str) -> String {
         let doubt = if self.recognised { "" } else { " (in doubt)" };
         format!(
-            "{}, {} effort: {}{doubt}",
-            self.model(best, light),
-            self.effort,
+            "{} work, {model}, {effort} effort: {}{doubt}",
+            self.tier.level(),
             self.reason
         )
     }
@@ -124,15 +181,19 @@ const HARD: &[&str] = &[
     "difficult",
     "tricky",
     "risky",
-    "risk*",
+    "risk",
     "dangerous",
     "delicate",
-    "complex*",
+    "complex",
+    "complexe",
+    "complexes",
     "critical",
     "difficile*",
     "dur",
     "dure",
-    "risque*",
+    "risque",
+    "risquee",
+    "risquees",
     "delicat*",
     "dangereu*",
     "critique*",
@@ -168,7 +229,8 @@ const TIDIES: &[&str] = &[
 ];
 /// What is small even when somebody says to fix it.
 const SMALL: &[&str] = &["typo*", "coquille*", "orthograph*"];
-/// Looks at something, and changes nothing.
+/// Looks at something, and changes nothing. What only reads is told apart by
+/// [`only_reads`].
 const LOOKS: &[&str] = &[
     "look*",
     "check*",
@@ -205,6 +267,150 @@ const LOOKS: &[&str] = &[
     "relire",
     "audit*",
     "revue*",
+];
+/// Reads what is there and says it: a request that starts with one.
+const LISTS: &[&str] = &[
+    "list", "lists", "read", "count", "lis", "lire", "liste", "lister", "listez", "compte",
+    "compter", "comptez", "releve",
+];
+/// Looks for something, or says whether it is so.
+const CHECKS: &[&str] = &[
+    "check", "verify", "find", "search", "verifie", "verifier", "verifiez", "cherche", "chercher",
+    "trouve", "trouver",
+];
+/// Asks for a judgement: no longer reading only.
+const THINKS: &[&str] = &[
+    "why",
+    "how",
+    "pourquoi",
+    "comment",
+    "cause*",
+    "reason*",
+    "raison*",
+    "investigat*",
+    "analy*",
+    "explain*",
+    "expliqu*",
+    "compar*",
+    "explor*",
+    "understand",
+    "comprend*",
+    "study",
+    "etudi*",
+    "enquet*",
+    "propos*",
+    "suggest*",
+    "recommend*",
+    "decide*",
+    "best",
+    "better",
+    "meilleur*",
+    "should",
+    "design*",
+    "plan",
+    "plans",
+];
+/// Something is wrong: to look for it is to investigate.
+const SYMPTOMS: &[&str] = &[
+    "crash*",
+    "leak*",
+    "slow*",
+    "fail*",
+    "problem*",
+    "wrong",
+    "broken",
+    "bug*",
+    "race",
+    "deadlock*",
+    "regression*",
+    "plant*",
+    "lent*",
+    "fuite*",
+    "echou*",
+    "echec*",
+    "probleme*",
+    "casse*",
+    "panne*",
+];
+/// Changes something too, in words [`WRITES`] does not have: enough to doubt.
+const ALSO_CHANGES: &[&str] = &[
+    "move*",
+    "update*",
+    "improve*",
+    "optimi*",
+    "install*",
+    "deploy*",
+    "merge",
+    "rebase",
+    "commit",
+    "push",
+    "put",
+    "set",
+    "convert*",
+    "split",
+    "extract*",
+    "edit*",
+    "adjust*",
+    "generat*",
+    "solve*",
+    "resolv*",
+    "translat*",
+    "upgrade*",
+    "send",
+    "deplac*",
+    "mets",
+    "mettre",
+    "amelior*",
+    "installe*",
+    "genere*",
+    "resou*",
+    "tradui*",
+    "envoie",
+    "envoyer",
+    "pousse*",
+    "fusionne*",
+];
+/// Names of things as often as work: work only where a verb stands.
+const THINGS: &[&str] = &[
+    "code",
+    "codes",
+    "coded",
+    "bug",
+    "bugs",
+    "build",
+    "builds",
+    "change",
+    "changes",
+    "changement*",
+    "commit",
+    "set",
+    "split",
+    "push",
+    "correction*",
+];
+/// What may come before the verb of a request.
+const POLITE: &[&str] = &[
+    "please",
+    "just",
+    "only",
+    "now",
+    "first",
+    "can",
+    "could",
+    "you",
+    "to",
+    "juste",
+    "seulement",
+    "simplement",
+    "peux",
+    "pourrais",
+    "tu",
+    "d",
+    "abord",
+];
+/// A verb may follow these.
+const LINKS: &[&str] = &[
+    "and", "then", "to", "also", "or", "et", "puis", "ensuite", "aussi", "ou", "de", "pour",
 ];
 const REVIEWS: &[&str] = &[
     "review*",
@@ -282,8 +488,61 @@ const GOES_ON: &[&str] = &[
 ];
 /// What says that it is not wanted, a few words before.
 const NOT: &[&str] = &[
-    "no", "not", "without", "never", "don", "dont", "pas", "sans", "aucun*", "ni", "non", "jamais",
+    "no", "not", "nothing", "rien", "without", "never", "don", "dont", "pas", "sans", "aucun*",
+    "ni", "non", "jamais",
 ];
+
+/// The parts of a text between its signs: a refusal or a verb holds in its own.
+fn sentences(text: &str) -> impl Iterator<Item = Vec<String>> {
+    text.split(['.', ',', ';', ':', '!', '?', '\n', '(', ')'])
+        .map(words_of)
+        .filter(|words| !words.is_empty())
+}
+
+/// Whether the word at `at` is not wanted: a refusal stands just before it.
+fn is_refused(words: &[String], at: usize) -> bool {
+    words[at.saturating_sub(4)..at]
+        .iter()
+        .any(|word| is(word, NOT))
+}
+
+/// Whether the words say that the work is hard or risky. Not `hard-coded`, nor
+/// `not hard`.
+fn is_said_hard(text: &str) -> bool {
+    sentences(text).any(|words| {
+        words.iter().enumerate().any(|(at, word)| {
+            let next = words.get(at + 1);
+            let thing = word == "hard" && next.is_some_and(|next| is(next, HARD_THINGS));
+            is(word, HARD) && !thing && !is_refused(&words, at)
+        })
+    })
+}
+
+/// Whether the request only reads, lists or checks: its first sentence starts
+/// with such a verb, and nothing in it changes, tidies, judges or looks for what
+/// is wrong. Anything else is a doubt, and a doubt is ordinary work.
+fn only_reads(text: &str) -> bool {
+    let parts: Vec<Vec<String>> = sentences(text).collect();
+    let mut first = parts.iter().flatten().skip_while(|word| is(word, POLITE));
+    let Some(verb) = first.next() else {
+        return false;
+    };
+    let lists = is(verb, LISTS);
+    if !lists && !is(verb, CHECKS) {
+        return false;
+    }
+    !parts.iter().any(|words| {
+        words.iter().enumerate().any(|(at, word)| {
+            let changes = is(word, WRITES) || is(word, ALSO_CHANGES);
+            let verb = at == 0 || is(&words[at - 1], LINKS) || is(&words[at - 1], POLITE);
+            (changes && (verb || !is(word, THINGS)))
+                || is(word, TIDIES)
+                || is(word, THINKS)
+                || is(word, REVIEWS)
+                || (!lists && is(word, SYMPTOMS))
+        })
+    })
+}
 
 /// Whether an analysis in depth is asked for, in so many words. Not when the
 /// request is to change something, when the words are a name, or when they say
@@ -295,9 +554,7 @@ fn asks_for_depth(text: &str) -> bool {
     if all.iter().any(changes) {
         return false;
     }
-    let mut sentences = text.split(['.', ',', ';', ':', '!', '?', '\n', '(', ')']);
-    sentences.any(|sentence| {
-        let words = words_of(sentence);
+    sentences(text).any(|words| {
         words.windows(2).enumerate().any(|(at, pair)| {
             let (one, two) = (pair[0].as_str(), pair[1].as_str());
             let phrase = matches!((one, two), ("in", "depth") | ("en", "profondeur")) && studied;
@@ -306,10 +563,9 @@ fn asks_for_depth(text: &str) -> bool {
             let next = words
                 .get(at + 2)
                 .filter(|next| !(phrase && is(next, STUDIES)));
-            let refused = words[at.saturating_sub(4)..at]
-                .iter()
-                .any(|word| is(word, NOT));
-            (phrase || named) && !refused && next.is_none_or(|next| is(next, GOES_ON))
+            (phrase || named)
+                && !is_refused(&words, at)
+                && next.is_none_or(|next| is(next, GOES_ON))
         })
     })
 }
@@ -326,34 +582,34 @@ fn asks_for_depth(text: &str) -> bool {
 pub fn choose(text: &str) -> Choice {
     let words = words_of(text);
     let first = |among: &[&str]| words.iter().position(|word| is(word, among));
-    let hard = words.iter().enumerate().any(|(at, word)| {
-        let thing = words.get(at + 1).is_some_and(|next| is(next, HARD_THINGS));
-        is(word, HARD) && !(word == "hard" && thing)
-    });
     let writes = first(WRITES);
     if asks_for_depth(text) {
-        return Choice::row(Tier::Best, "max", "an analysis in depth, as asked");
+        return Choice::row(Tier::Hard, "high", "in depth; max is the person's to ask");
     }
     let review = first(REVIEWS).filter(|at| writes.is_none_or(|writes| *at < writes));
     if review.is_some() && first(RELEASES).is_some() {
-        return Choice::row(Tier::Best, "high", "a review before a release");
+        return Choice::row(Tier::Hard, "high", "a review before a release");
+    }
+    let looks = first(LOOKS).is_some();
+    if is_said_hard(text) {
+        return Choice {
+            recognised: writes.is_some() || looks || first(TIDIES).is_some(),
+            ..Choice::row(Tier::Hard, "high", "said to be hard or risky")
+        };
+    }
+    if only_reads(text) {
+        return Choice::row(Tier::Reads, "low", "only reads, lists or checks");
     }
     let small = first(SMALL).is_some() && words.iter().filter(|word| is(word, WRITES)).count() <= 1;
-    let looks = first(LOOKS).is_some();
-    if !hard && (small || writes.is_none() && !looks && first(TIDIES).is_some()) {
+    if small || writes.is_none() && !looks && first(TIDIES).is_some() {
         return Choice::row(Tier::Light, "low", "prepares or tidies");
     }
     if looks && writes.is_none() {
         return Choice::row(Tier::Best, "medium", "looks at something");
     }
-    let (effort, reason) = if hard {
-        ("high", "writes code, said to be hard or risky")
-    } else {
-        ("medium", "writes code")
-    };
     Choice {
         recognised: writes.is_some(),
-        ..Choice::row(Tier::Best, effort, reason)
+        ..Choice::row(Tier::Best, "medium", "writes code")
     }
 }
 
@@ -368,36 +624,93 @@ mod tests {
 
     #[test]
     fn each_kind_of_work_has_its_model_and_its_effort() {
-        use Tier::{Best, Light};
-        for (text, tier, effort) in [
-            ("Fix the cart that loses its items", Best, "medium"),
-            ("Corrige le panier qui perd ses articles", Best, "medium"),
-            ("Ajoute un bouton pour écarter un dossier", Best, "medium"),
-            ("Find and fix the crash at start", Best, "medium"),
+        use Tier::{Best, Hard, Light, Reads};
+        for (tier, effort, texts) in [
             (
-                "Implement the merge queue, this one is tricky",
-                Best,
+                Hard,
                 "high",
+                &[
+                    "Implement the merge queue, this one is tricky",
+                    "Réécris le verrou, c'est risqué",
+                    "Fix the lock: there is a risk of losing data",
+                    "Look at why the daemon stops, it is hard to reproduce",
+                    "Prepare the migration, it is risky",
+                    "Corrige la reprise, c'est un point délicat",
+                    "Review everything before the release",
+                    "Relecture avant publication",
+                    "Do an in-depth analysis of the scheduler",
+                    "Fais une analyse approfondie du planificateur",
+                    "Étudie le code en profondeur",
+                    "Analyse approfondie : où passe le temps ?",
+                    "Look into the locks in depth, then report",
+                ][..],
             ),
-            ("Réécris le verrou, c'est risqué", Best, "high"),
-            ("Remove the hard-coded path", Best, "medium"),
-            ("Look at why the daemon is slow", Best, "medium"),
-            ("Regarde pourquoi le daemon est lent", Best, "medium"),
-            ("Review the branch", Best, "medium"),
-            ("Review everything before the release", Best, "high"),
-            ("Relecture avant publication", Best, "high"),
-            ("Fix the review screen of the release", Best, "medium"),
-            ("Do an in-depth analysis of the scheduler", Best, "max"),
-            ("Fais une analyse approfondie du planificateur", Best, "max"),
-            ("Étudie le code en profondeur", Best, "max"),
-            ("Analyse approfondie : où passe le temps ?", Best, "max"),
-            ("Look into the locks in depth, then report", Best, "max"),
-            ("Rename the files of the folder", Light, "low"),
-            ("Prépare les notes de la version", Light, "low"),
-            ("Fix a typo in the README", Light, "low"),
-            ("Range le dossier docs", Light, "low"),
+            (
+                Best,
+                "medium",
+                &[
+                    "Fix the cart that loses its items",
+                    "Corrige le panier qui perd ses articles",
+                    "Ajoute un bouton pour écarter un dossier",
+                    "Find and fix the crash at start",
+                    "Check the links and fix the dead ones",
+                    "Vérifie les liens et corrige ceux qui sont morts",
+                    "Remove the hard-coded path",
+                    "Fix the typo in the parser and add a test, nothing hard",
+                    "Corrige le bouton, rien de difficile là, pas de risque",
+                    "Review the branch",
+                    "Fix the review screen of the release",
+                    "Look at why the daemon is slow",
+                    "Regarde pourquoi le daemon est lent",
+                    "Find why it crashes",
+                    "Trouve pourquoi ça plante",
+                    "Find the memory leak",
+                    "Check how the cache is written",
+                    "Compare the two parsers",
+                    "Read the page and tell me which design is best",
+                    "Check the file, then change the title",
+                    "List the files, then move them to docs",
+                    "Look at how the files are sorted",
+                    "Look at the list of the agents",
+                    "Measure how fast the tests run",
+                ][..],
+            ),
+            (
+                Reads,
+                "low",
+                &[
+                    "List the files",
+                    "List the hard-coded paths",
+                    "Liste les fichiers du dossier",
+                    "List the risks named in the record",
+                    "List the changes since the last tag",
+                    "List the open bugs",
+                    "Read the code of the parser and say what it exports",
+                    "Lis le journal et donne les trois dernières lignes",
+                    "Check that every link of the site answers",
+                    "Vérifie que les liens du site répondent",
+                    "Please count the tests of each crate",
+                    "Find the files that name the old address",
+                    "Peux-tu chercher où est le port ?",
+                ][..],
+            ),
+            (
+                Light,
+                "low",
+                &[
+                    "Rename the files of the folder",
+                    "Prépare les notes de la version",
+                    "Fix a typo in the README",
+                    "Range le dossier docs",
+                    "Trie les imports",
+                    "Liste les fichiers puis renomme-les",
+                ][..],
+            ),
         ] {
-            assert_eq!(said(text), (tier, effort, true), "{text}");
+            let wrong: Vec<_> = (texts.iter().map(|text| (text, said(text))))
+                .filter(|(_, said)| *said != (tier, effort, true))
+                .collect();
+            assert!(wrong.is_empty(), "not {tier:?} {effort}: {wrong:#?}");
         }
     }
 
@@ -407,21 +720,26 @@ mod tests {
             "",
             "The cart loses its items",
             "Le panier perd ses articles",
+            "The count of the cart",
         ] {
             assert_eq!(said(text), (Tier::Best, "medium", false), "{text}");
         }
-        assert_eq!(said("It is a hard one"), (Tier::Best, "high", false));
-        let line = choose("The cart").line("opus", "haiku");
-        assert_eq!(line, "opus, medium effort: writes code (in doubt)");
+        // A list that is wrong is not a request to list.
+        assert_eq!(said("The list of agents is wrong").0, Tier::Best);
+        assert_eq!(said("It is a hard one"), (Tier::Hard, "high", false));
+        let line = choose("The cart").line(&Models::default());
+        assert_eq!(
+            line,
+            "ordinary work, opus, medium effort: writes code (in doubt)"
+        );
     }
 
     #[test]
-    fn the_most_is_never_spent_without_the_words_for_it() {
+    fn the_strongest_is_never_spent_without_the_words_for_it() {
         for text in [
             "Add an exhaustive match on the states",
             "Fix the deeply nested list",
             "Show the nodes in depth 3 of the tree",
-            "A complete rewrite of the parser, very hard and risky",
             "Refactor the analysis module",
             "Fix the title of the deep research screen",
             "Look at the deep research screen",
@@ -432,8 +750,10 @@ mod tests {
             "Look at the scheduler, without a deep analysis",
             "Pas d'analyse approfondie : corrige juste le bouton",
             "Regarde le planificateur, mais pas en profondeur",
+            "Fix the hard reset of the disk",
+            "This is not hard: add a button",
         ] {
-            assert_ne!(choose(text).effort, "max", "{text}");
+            assert_ne!(choose(text).tier, Tier::Hard, "{text}");
         }
     }
 
@@ -443,9 +763,19 @@ mod tests {
             "Clean up the cache and fix its lock",
             "Prepare the migration, it is risky",
             "Rename the field and change every caller",
-            "Look at how the files are sorted",
+            "Check the config, it is a delicate one",
+            "Find the best name for the command",
         ] {
-            assert_eq!(choose(text).tier, Tier::Best, "{text}");
+            let tier = choose(text).tier;
+            assert!(matches!(tier, Tier::Hard | Tier::Best), "{text}");
         }
+    }
+
+    #[test]
+    fn an_agent_that_leads_nothing_never_gets_the_strongest() {
+        let choice = choose("Do a deep analysis of the cart").without_the_most();
+        assert_eq!((choice.tier, choice.effort), (Tier::Best, "high"));
+        let choice = choose("List the files");
+        assert_eq!(choice.without_the_most(), choice);
     }
 }

@@ -5,7 +5,6 @@ use volee_core::choice::choose;
 use volee_proto::ui::{MissionCard, UiAgent};
 use volee_proto::work::{Action, Origin, Step};
 
-use super::choice;
 use crate::app::{App, Status};
 
 /// Who would do an action.
@@ -106,8 +105,7 @@ impl App {
             why: None,
         });
         let choice = choose(words);
-        let (best, light) = &self.launching.models;
-        let model = Some(choice::model(&choice, best, light).to_owned());
+        let model = Some(self.launching.models.of(choice.tier).to_owned());
         let effort = Some(choice.effort.to_owned());
         let other_model = |model: Option<&String>| {
             let own = own.as_ref().and_then(|own| own.model.as_ref());
@@ -139,9 +137,8 @@ impl App {
                 },
             };
         }
-        let deeper = choice.effort == "max" && other_effort(effort.as_ref());
         match own {
-            Some(own) if !choice.recognised || !(other_model(model.as_ref()) || deeper) => own,
+            Some(own) if !choice.recognised || !other_model(model.as_ref()) => own,
             _ => Doer {
                 new: true,
                 model,

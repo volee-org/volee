@@ -9,7 +9,7 @@ use super::advice::{self, Advice, Around};
 use super::paths::{self, Suggestion};
 use super::{ITS_CHOICE, Kind, LEAD_EFFORTS, LEAD_MODELS, Repo, Request, Taken};
 use crate::missions::choice;
-use volee_core::choice::{self as table, Choice};
+use volee_core::choice::{self as table, Choice, Models};
 
 /// Who a new agent can be put under.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -90,9 +90,9 @@ pub struct Form {
     pub(crate) parents: Parents,
     /// 0 is nobody.
     pub(crate) under: usize,
-    /// The models offered, and the best and the light one of the settings.
+    /// The models offered, and those of the settings by level.
     pub(crate) models: Vec<String>,
-    pub(crate) tiers: (String, String),
+    pub(crate) tiers: Models,
     pub(crate) model: usize,
     pub(crate) effort: usize,
     pub(crate) worker_model: usize,
@@ -141,7 +141,7 @@ impl Form {
         repo: Option<&str>,
         home: &Path,
         here: &Path,
-        tiers: (String, String),
+        tiers: Models,
     ) -> Self {
         let at = repo.and_then(|name| repos.iter().position(|r| r.name == name));
         // With no repository listed, a path is the only choice.
@@ -155,7 +155,7 @@ impl Form {
             directory: volee_config::with_tilde(here, home),
             remember: true,
             home: home.to_owned(),
-            models: choice::models(&tiers.0, &tiers.1),
+            models: choice::models(&tiers),
             tiers,
             ..Self::default()
         };
@@ -208,8 +208,7 @@ impl Form {
             return;
         }
         if !self.modelled {
-            let (best, light) = &self.tiers;
-            let model = choice.map_or("sonnet", |c| choice::model(&c, best, light));
+            let model = choice.map_or("sonnet", |c| self.tiers.of(c.tier));
             self.model = at(&self.models, model);
         }
         if !self.measured {
@@ -803,13 +802,13 @@ mod tests {
         assert_eq!(request.model.as_deref(), Some("opus"));
         assert_eq!(request.effort.as_deref(), Some("medium"));
         text(&mut form, " Look in depth");
-        assert_eq!(form.request().effort.as_deref(), Some("max"));
-        // One step left is the next cheaper one, and it is theirs.
+        assert_eq!(form.request().effort.as_deref(), Some("high"));
+        // The most is never proposed. One step right of it, and it is theirs.
         go_to(&mut form, Field::Effort);
-        keys(&mut form, &[KeyCode::Left]);
+        keys(&mut form, &[KeyCode::Right]);
         go_to(&mut form, Field::Task);
         text(&mut form, " and a deep review");
-        assert_eq!(form.request().effort.as_deref(), Some("high"));
+        assert_eq!(form.request().effort.as_deref(), Some("max"));
         // A name of theirs stays; emptied, it follows the words again.
         go_to(&mut form, Field::Name);
         text(&mut form, "ab");
@@ -843,7 +842,7 @@ mod tests {
         go_to(&mut form, Field::Agents);
         keys(&mut form, &[KeyCode::Left]);
         assert_eq!(form.request().repos[0].name, "web");
-        assert_eq!(form.request().effort.as_deref(), Some("max"));
+        assert_eq!(form.request().effort.as_deref(), Some("high"));
     }
 
     #[test]

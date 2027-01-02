@@ -174,17 +174,11 @@ fn with_words(value: &str, said: &[String], room: usize) -> String {
     words.map_or_else(|| value.to_owned(), |words| format!("{value}   {words}"))
 }
 
-/// What is said of the effort: the words that asked for it, what it costs.
-fn effort_words(form: &Form) -> [String; 2] {
-    if choice::EFFORTS[form.effort] != "max" {
-        return [String::new(), String::new()];
-    }
-    let cost = "costs far more of your quota · ← high".to_owned();
-    if form.measured {
-        return [String::new(), cost];
-    }
-    let asked = choice::asked_for_depth(&form.task);
-    [format!("{asked} · {cost}"), cost]
+/// What is said of the effort: what the most costs. Only the person names it.
+fn effort_words(form: &Form) -> [String; 1] {
+    let most = choice::EFFORTS[form.effort] == "max";
+    let cost = "costs far more of your quota · ← high";
+    [if most { cost } else { "" }.to_owned()]
 }
 
 #[allow(clippy::too_many_lines)] // One field per arm, read from top to bottom.

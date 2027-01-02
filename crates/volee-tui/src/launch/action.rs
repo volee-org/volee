@@ -124,7 +124,7 @@ mod tests {
         };
         assert_eq!(chosen("Fix the total", false), "medium");
         assert_eq!(chosen("Rename the files of the folder", true), "low");
-        assert_eq!(chosen("Do a deep analysis of the cart", false), "max");
+        assert_eq!(chosen("Do a deep analysis of the cart", false), "high");
         assert_eq!(chosen("Do a deep analysis of the cart", true), "high");
     }
 

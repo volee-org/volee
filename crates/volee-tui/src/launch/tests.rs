@@ -18,7 +18,7 @@ fn setup() -> Setup {
         ],
         socket: "/state/volee.sock".into(),
         here: "/code".into(),
-        models: ("opus".into(), "haiku".into()),
+        models: volee_core::choice::Models::default(),
         env: [
             ("PATH", "/usr/bin"),
             ("VOLEE_STATE_DIR", "/state"),
@@ -61,7 +61,7 @@ fn what_a_launch_does_not_name_is_chosen_from_its_words_and_said() {
         is(
             "haiku",
             "low",
-            Some("haiku, low effort: prepares or tidies")
+            Some("light work, haiku, low effort: prepares or tidies")
         )
     );
     // What is named is kept.
@@ -70,7 +70,7 @@ fn what_a_launch_does_not_name_is_chosen_from_its_words_and_said() {
         is(
             "sonnet",
             "low",
-            Some("sonnet, low effort: prepares or tidies")
+            Some("light work, sonnet, low effort: prepares or tidies")
         )
     );
     assert_eq!(
@@ -78,7 +78,7 @@ fn what_a_launch_does_not_name_is_chosen_from_its_words_and_said() {
         is(
             "haiku",
             "high",
-            Some("haiku, high effort as asked: prepares or tidies")
+            Some("light work, haiku, high effort: prepares or tidies")
         )
     );
     assert_eq!(
@@ -91,7 +91,7 @@ fn what_a_launch_does_not_name_is_chosen_from_its_words_and_said() {
         is(
             "opus",
             "medium",
-            Some("opus, medium effort: coordinates a mission")
+            Some("ordinary work, opus, medium effort: coordinates a mission")
         )
     );
     assert_eq!(asked(Kind::Lead, None, None), (None, None, None));

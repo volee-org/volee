@@ -425,9 +425,24 @@ fn the_launch_window_says_what_it_proposes_and_what_depth_costs() {
         insta::assert_snapshot!(format!("launch_{width}x{height}"), shown);
         app.paste(", in depth");
         let shown = screen(&mut app, width, height);
+        // The words alone never ask for the most; the person does, and reads its cost.
+        assert!(shown.contains("‹ high ›"), "{shown}");
+        assert!(
+            shown.contains("hard: in depth; max is the person's to ask"),
+            "{shown}"
+        );
+        assert!(!shown.contains("quota · ← high"), "{shown}");
+        app.key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+        for _ in 0..12 {
+            if screen(&mut app, width, height).contains("▸ effort") {
+                break;
+            }
+            app.key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+        }
+        app.key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
+        let shown = screen(&mut app, width, height);
         assert!(shown.contains("‹ max ›"), "{shown}");
         assert!(shown.contains("quota · ← high"), "{shown}");
-        assert_eq!(shown.contains("you wrote \"in depth\""), width > 80);
         app.look.colorless = true;
         assert_eq!(screen(&mut app, width, height), shown);
     }

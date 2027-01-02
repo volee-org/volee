@@ -317,8 +317,7 @@ impl App {
         if effort {
             level = turned(&NAMED_EFFORTS.map(str::to_owned), &level, right);
         } else {
-            let (best, light) = &self.launching.models;
-            model = turned(&named_models(best, light), &model, right);
+            model = turned(&named_models(&self.launching.models), &model, right);
         }
         (model, level)
     }
