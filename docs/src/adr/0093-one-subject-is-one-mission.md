@@ -41,9 +41,9 @@ only the **short line** is read, never the whole task: two long tasks always sha
 ### 2. The words
 
 - Words are read as `choice.rs` reads them: lower case, no accents, and here no plural. Left out: empty
-  words (those of `name_from`, and up, they, were), numbers, the name of the repository, paths, addresses,
-  and a closed list of **work words**, which say what is done and not to what (fix, finish, redesign, new,
-  version, current, variation, page, and verbs of `choice.rs`, in full: `check*` would take `checkout`).
+  words (those of `name_from`, and up, they, were), numbers, the name of the repository, paths (`Next.js` is a
+  product, not one), addresses, and a closed list of **work words**, which say what is done and not to what (fix,
+  finish, redesign, new, version, current, variation, page, and verbs of `choice.rs`, in full: `check*` would take `checkout`).
 - A closed table of pairs puts French and English together (`remboursement` and `refund`).
 - What is left are the **subject words**; a side that has none matches nothing but S1 and S2. The **stem**
   of a name is its subject words: `landing` for `landing-redesign` and for `landing-5-variations`.
@@ -55,9 +55,9 @@ only the **short line** is read, never the whole task: two long tasks always sha
 
 | | Fact | Alone, it gives |
 | --- | --- | --- |
-| S1 | each side names one issue or pull request, and it is the same one of this repository | **same** |
+| S1 | each side names one issue or pull request, and it is the same one of this repository; and they do not write other paths | **same** |
 | S2 | the same words, once cleaned of accents and case | **same** |
-| S3 | the same stem, and the same set of subject words, one of which is no area; and each does not say other numbers (ADR 93, ADR 94) | **same** |
+| S3 | the same stem, and the same set of subject words, one of which is no area; and they say no other numbers (ADR 93, ADR 94) and write no other paths | **same** |
 | V | both sides name areas, and none is common | **other**, whatever words they share |
 | D1 | two subject words in common when one is in the name of the mission, three when none is, or all those of one side | unsure |
 | D2 | all the subject words of one side are areas, and the other side names one of them, or its branch changed files there | unsure |
@@ -149,8 +149,7 @@ beside each join.
 | 17 | "Cart loses its items, #12" | the same words, #13 | unsure | the same |
 | 18 | `refunds`: "Write the code of the refunds, and only that" | "Write the code of the menu, and only that" | other | two words in common, none in the name |
 | 19 | "You read the guide as a beginner and you report…" | the same line, cut too | unsure | never S2 nor S3; D1 |
-
-Case 2 is reached only by the fixed family `site`, and case 1 falls to case 3 as soon as one objective says more.
+| 20 | "Fix the rounding in src/cart.rs" | "Fix the rounding in src/refund.rs" | unsure | the paths differ, so not S3; D1 |
 
 ## Measured
 

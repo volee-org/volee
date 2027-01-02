@@ -403,8 +403,11 @@ impl Pair<'_> {
 
     /// The first fact of the rule between two texts.
     fn texts(&self, launch: &Text, mission: &Text) -> Option<Fact> {
+        // Two files are two works, even for one issue: unsure at most.
+        let places_differ = launch.paths_differ(mission);
         if let (Some(one), Some(other)) = (launch.about(), mission.about())
             && one == other
+            && !places_differ
         {
             return Some(Fact::SameNumber(one));
         }
@@ -415,8 +418,10 @@ impl Pair<'_> {
         }
         // The numbers are no subject words, so they are asked here. S2 needs
         // nothing: they are among the words it compares.
-        let equal =
-            whole && launch.words.keys().eq(mission.words.keys()) && !launch.counts_differ(mission);
+        let equal = whole
+            && launch.words.keys().eq(mission.words.keys())
+            && !launch.counts_differ(mission)
+            && !places_differ;
         let place = |key: &String| !self.ground.named_by(key).is_empty();
         if equal && !launch.words.keys().all(place) && self.one_stem() {
             return Some(Fact::SameSubject(written(&launch.words)));

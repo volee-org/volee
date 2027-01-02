@@ -16,6 +16,25 @@ pub fn same(one: &str, other: &str) -> bool {
         || other.ends_with(one)
 }
 
+/// Products whose name reads as a file name. It grows by one case at a time;
+/// one written with its folder (`src/next.js`) is a file.
+const PRODUCTS: &[&str] = &[
+    "alpine.js",
+    "chart.js",
+    "d3.js",
+    "discord.js",
+    "ember.js",
+    "express.js",
+    "nest.js",
+    "next.js",
+    "node.js",
+    "nuxt.js",
+    "react.js",
+    "socket.io",
+    "three.js",
+    "vue.js",
+];
+
 /// The paths `words` write: names joined by `/`, a folder that ends with one,
 /// or a file name with an extension. What is not written is not there.
 pub fn paths_in(words: &str) -> Vec<String> {
@@ -50,7 +69,8 @@ pub fn paths_in(words: &str) -> Vec<String> {
         let path =
             named && parts.len() > 1 && (parts.len() > 2 || extension(last) || word.ends_with('/'));
         let folder = named && parts.len() == 1 && word.ends_with('/');
-        let file = named && parts.len() == 1 && extension(last);
+        let product = PRODUCTS.contains(&last.to_lowercase().as_str());
+        let file = named && parts.len() == 1 && extension(last) && !product;
         if (path || folder || file) && !paths.iter().any(|known| known == word) {
             paths.push(word.trim_matches('/').to_owned());
         }
@@ -101,6 +121,12 @@ mod tests {
             paths_in("Make the cart faster and tidy the refunds"),
             [""; 0]
         );
+    }
+
+    #[test]
+    fn the_name_of_a_product_is_no_file() {
+        let words = "Move the shop to Next.js (and node.js), not app.js nor src/next.js.";
+        assert_eq!(paths_in(words), ["app.js", "src/next.js"]);
     }
 
     #[test]

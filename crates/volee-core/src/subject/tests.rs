@@ -207,6 +207,12 @@ const ROWS: &[Row] = &[
         ),
         "unsure D1",
     ),
+    row(
+        20,
+        ("rounding", "Fix the rounding in src/cart.rs"),
+        ("rounding-2", "Fix the rounding in src/refund.rs"),
+        "unsure D1",
+    ),
 ];
 
 #[test]
@@ -281,6 +287,37 @@ fn case_15_is_found_when_the_site_has_a_folder_of_that_name() {
         let judged = judge(&launch, &mission, &areas(&[folder]), &Values::default());
         assert_eq!(judged.to_string(), line);
     }
+}
+
+#[test]
+fn two_launches_that_write_different_paths_are_never_the_same() {
+    let asked_of = |one: &str, other: &str| {
+        let mission = open(side("rounding", one));
+        short(&asked(&side("rounding-2", other), &[mission]))
+    };
+    let first = "Fix the rounding in src/cart.rs";
+    for (other, answer) in [
+        ("Fix the rounding in src/refund.rs", "unsure D1"),
+        (
+            "Fix the rounding in src/cart.rs and src/refund.rs",
+            "unsure D1",
+        ),
+        // A folder is not the file it holds.
+        ("Fix the rounding in src/", "unsure D1"),
+        // One that writes none, or the same one without its folder, is equal.
+        ("Fix the rounding", "same S3"),
+        ("Fix a rounding in cart.rs", "same S3"),
+    ] {
+        assert_eq!(asked_of(first, other), answer, "{other}");
+    }
+    // Nor for one issue.
+    let two = asked_of("Fix #12 in src/cart.rs", "Fix #12 in src/refund.rs");
+    assert!(two.starts_with("unsure"), "{two}");
+    // A product is no path.
+    assert_eq!(
+        asked_of("Move the shop menu to Next.js", "Move the menu to Next.js"),
+        "same S3"
+    );
 }
 
 #[test]

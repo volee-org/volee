@@ -230,6 +230,18 @@ impl Text {
         !self.counts.is_empty() && !other.counts.is_empty() && self.counts != other.counts
     }
 
+    /// Whether both write paths, and not the same ones: a file named without
+    /// its folder is the one that ends so, a folder is not the file it holds.
+    pub(super) fn paths_differ(&self, other: &Self) -> bool {
+        let one = |a: &str, b: &str| Path::new(a).ends_with(b) || Path::new(b).ends_with(a);
+        let all_in = |some: &[String], others: &[String]| {
+            let mut some = some.iter();
+            some.all(|path| others.iter().any(|other| one(path, other)))
+        };
+        let both = !self.paths.is_empty() && !other.paths.is_empty();
+        both && !(all_in(&self.paths, &other.paths) && all_in(&other.paths, &self.paths))
+    }
+
     /// Every number it names.
     pub(super) fn numbers(&self) -> BTreeSet<u32> {
         self.numbers.iter().map(|named| named.number).collect()
