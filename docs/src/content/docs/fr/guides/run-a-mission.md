@@ -30,7 +30,7 @@ et ses workers : [les étapes sont plus bas](#lancer-une-mission-avec-un-coordin
 | Répondre aux agents | `M` ouvre Messages, où vous répondez à ceux qui vous attendent | [Répondre à un agent](answer-an-agent.md) |
 | Suivre | L'arbre, et `+` pour vous rapprocher d'une mission ou d'un agent | [Voir où elle en est](#voir-où-elle-en-est) |
 | Donner l'étape suivante | `w` écrit à un agent, `↵` puis `i` ouvre sa conversation | [Réorienter la mission](#réorienter-la-mission) |
-| Lire et fusionner | `m` sur un travail fini | [Lire et fusionner](read-and-merge.md) |
+| Lire et fusionner | `m` sur un travail fini | [Lire et fusionner son travail](read-and-merge.md) |
 | Clore | `espace`, `a`, `c` | [Clore la mission](#clore-la-mission) |
 
 Une autorisation vient à vous dans les deux cas : un lead n'autorise jamais une commande.
@@ -38,7 +38,7 @@ Une autorisation vient à vous dans les deux cas : un lead n'autorise jamais une
 **Mettre un lead au-dessus plus tard.** Sélectionnez le coordinateur de la mission et tapez `L` : la fenêtre place
 la session sous un lead. Depuis un shell, `volee link <session> mission <name> --lead <lead>` enregistre la même
 chose. Rien n'est tapé dans les agents et rien ne bouge : la branche, les copies et le travail restent tels quels.
-Ce qui change, c'est qui est prévenu : désormais volee dit au lead quand la mission finit, échoue ou demande, et le
+Ce qui change, c'est qui est prévenu : désormais volee dit au lead quand la mission finit, échoue ou demande quelque chose, et le
 lead peut lui donner l'action suivante.
 [Mettre vos propres sessions sous ses ordres](work-with-a-lead.md#mettre-vos-propres-sessions-sous-ses-ordres)
 
