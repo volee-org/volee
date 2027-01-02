@@ -17,6 +17,7 @@ use super::next::{self, Who};
 use super::under_way::STARTS_MS;
 use super::{GIVEN_UP, NEVER_CAME, begin, letter_key, received, record_of, who_is_told};
 use crate::digest::Digest;
+use crate::fresh::next::Kept;
 use crate::letters::{Post, REMINDER, VOLEE};
 use crate::prepare::cards::{is_card_of, was_started};
 #[cfg(test)]
@@ -378,6 +379,8 @@ pub(crate) struct Keeper {
     pub(crate) pace: crate::pace::Pace,
     /// What holds a next action while the machine is shared (ADR 0079, 5.16).
     pub(crate) share: Arc<crate::share::Share>,
+    /// What says that a fresh agent does it instead (ADR 0094, point 3).
+    pub(crate) scale: crate::fresh::next::Scale,
 }
 
 /// Leaves a message of volee's for `session`, once for its key.
@@ -494,6 +497,7 @@ impl Keeper {
         let stops = self.stops(&snapshot, &sessions)?;
         let mut before = self.unseen.lock().unwrap_or_else(PoisonError::into_inner);
         let mut unseen = Unseen::new();
+        let mut waits = Vec::new();
         for mission in missions {
             // A state shows before git is read for it, and what an agent needs is told
             // from both: the reading that is under way ends in another round.
@@ -501,6 +505,8 @@ impl Keeper {
             if snapshot.agents.iter().filter(is_its).any(|a| a.unread) {
                 let its = before.iter().filter(|(key, _)| key.0 == mission.id);
                 unseen.extend(its.map(|(key, since)| (key.clone(), *since)));
+                let name = mission.mission.clone().unwrap_or_default();
+                waits.extend(mission.actions.iter().map(|a| (name.clone(), a.id)));
                 continue;
             }
             let ways = self.ways(mission, &launches)?;
@@ -522,7 +528,7 @@ impl Keeper {
                         continue;
                     }
                 }
-                if matches!(&need, Need::Hand(_)) {
+                if let Need::Hand(to) = &need {
                     // It waits where it is, as it would for an agent that works.
                     let (held, said) = self.share.holds(mission, id, now);
                     if let (Some(said), Some(of)) = (said, of) {
@@ -531,11 +537,26 @@ impl Keeper {
                     if held {
                         continue;
                     }
+                    if let Some(to) = launches.iter().find(|l| l.id == *to) {
+                        let of = of.unwrap_or_default();
+                        let at = (id, to);
+                        let all = (&*snapshot, &self.store);
+                        match self.scale.keeps(all, &launches, mission, at, now) {
+                            Kept::Goes(None) => {}
+                            Kept::Goes(Some(said)) => self.post.note_action(of, &said),
+                            waits_for_one => {
+                                changed |= waits_for_one == Kept::Anew;
+                                waits.push((of.to_owned(), id));
+                                continue;
+                            }
+                        }
+                    }
                 }
                 changed |= self.meet(&snapshot, mission, &launches, id, &need, now)?;
             }
         }
         *before = unseen;
+        self.scale.forget(&waits);
         Ok(changed)
     }
 

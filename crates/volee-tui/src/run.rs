@@ -352,6 +352,9 @@ fn interface(options: &Options, alone: bool) -> Closed {
         )
     });
     let mut looked_at: Option<String> = None;
+    // The fresh agents this interface was asked to start, each once.
+    let mut taken: std::collections::HashSet<volee_proto::fresh::Next> =
+        std::collections::HashSet::new();
     let mut on_screen: Option<Buffer> = None;
     let mut selection = Select::default();
     let mut focus = crate::focus::Focus::new(options.socket.clone());
@@ -424,6 +427,15 @@ fn interface(options: &Options, alone: bool) -> Closed {
             let effect = received(&mut app, &mut demo, message, (viewed.number, tools));
             if let Some(then) = app.then.take() {
                 let _ = sender.send(Message::Then(Box::new(then)));
+            }
+            if snapshot {
+                let asked = &app.snapshot.practice.starts;
+                taken.retain(|next| asked.contains(next));
+                for next in asked {
+                    if taken.insert(next.clone()) {
+                        start_instead(&app, next.clone(), &home, &way, &sender);
+                    }
+                }
             }
             if snapshot && app.act.settings.editors.is_empty() {
                 fetch_settings(&options.socket, &sender);
@@ -2341,6 +2353,37 @@ fn start_for_action(
         // It does not open: the person is at the mission, not at the agent.
         let why = (!done.ok).then(|| done.report.lines.join("\n"));
         let _ = sender.answer(Message::Launched(agent.record.name, done.report, None), why);
+    });
+}
+
+/// Starts a fresh agent for a next action, off the loop, as the daemon asks an open
+/// interface to (ADR 0094, point 3). Nothing opens over what the person does: the
+/// Journal says what became of it, and the agent is in the list.
+fn start_instead(
+    app: &App,
+    next: volee_proto::fresh::Next,
+    home: &Path,
+    way: &Way,
+    sender: &Sender<Message>,
+) {
+    let (setup, home) = (app.launching.clone(), home.to_owned());
+    let (way, sender) = (way.clone(), sender.clone());
+    thread::spawn(move || {
+        // Another interface may have it: then there is nothing to wait for here.
+        let Some(agent) = launch::take(&setup, &next) else {
+            return;
+        };
+        let deed = Deed::here(format!("the launch of {}", agent.record.name));
+        let sender = way.carry(Some(deed), &sender);
+        let adapters = volee_mux::detect(&home, &setup.env);
+        let done = launch::for_action(&agent, &setup, &adapters, launch::Where::Background);
+        // Nobody waits for it on a screen: what failed went back to the daemon, which
+        // wrote it in the Journal.
+        let reply = Reply::Practice(Acted {
+            ok: true,
+            message: done.report.lines.join("\n"),
+        });
+        let _ = sender.send(Message::Reply(Box::new(reply)));
     });
 }
 

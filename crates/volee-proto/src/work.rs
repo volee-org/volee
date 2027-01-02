@@ -847,6 +847,11 @@ pub struct NewAgent {
     /// agent then works in the worktree of the mission.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub release_first: Option<String>,
+    /// That session is heavy, and the action would go to it otherwise (ADR 0094,
+    /// point 3): when it cannot be released, or nothing starts, nobody else is
+    /// launched and [`crate::fresh::FreshNextBack`] says so.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub instead: bool,
 }
 
 #[cfg(test)]

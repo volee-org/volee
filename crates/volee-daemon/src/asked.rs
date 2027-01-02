@@ -92,6 +92,9 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         volee_proto::fresh::FreshReplace::NAME => ToItsEnd("a fresh conversation for a lead"),
         volee_proto::fresh::FreshBack::NAME => ToItsEnd("the way back of a fresh lead"),
         volee_proto::fresh::FreshNote::NAME => ToItsEnd("a note of a lead"),
+        volee_proto::fresh::FreshNext::NAME | volee_proto::fresh::FreshNextBack::NAME => {
+            ToItsEnd("a fresh agent for the next action")
+        }
         // The disk and the settings.
         settings::SettingsSet::NAME => ToItsEnd("a setting"),
         volee_proto::practice::PracticeSet::NAME
@@ -451,6 +454,8 @@ mod tests {
             volee_proto::practice::PracticeRead::NAME,
             volee_proto::grow::MissionGrow::NAME,
             volee_proto::grow::MissionGrowBack::NAME,
+            volee_proto::fresh::FreshNext::NAME,
+            volee_proto::fresh::FreshNextBack::NAME,
             volee_proto::hand::MissionHandOver::NAME,
             volee_proto::split::MissionSplit::NAME,
             volee_proto::history::MissionPast::NAME,

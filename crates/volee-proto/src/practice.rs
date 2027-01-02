@@ -42,6 +42,10 @@ pub struct View {
     /// The one advice to show now, when there is one (ADR 0079, section 4).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub advice: Option<Box<Advice>>,
+    /// The next actions an open interface starts by itself with a fresh agent,
+    /// because the person said so (ADR 0094, point 3).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub starts: Vec<crate::fresh::Next>,
 }
 
 /// One advice, as the person reads it: what was seen, why it matters, and what

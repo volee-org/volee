@@ -111,6 +111,8 @@ pub(crate) struct Practices {
     state: Mutex<Option<State>>,
     /// The advice that waits, and the one that is shown.
     board: Mutex<advice::Board>,
+    /// The next actions that wait for a fresh agent.
+    pub(crate) next: Arc<crate::fresh::next::Board>,
 }
 
 impl std::fmt::Debug for Practices {
@@ -150,6 +152,7 @@ impl Practices {
             store: Mutex::new(store),
             state: Mutex::new(None),
             board: Mutex::default(),
+            next: Arc::default(),
         }
     }
 
@@ -424,6 +427,7 @@ impl Practices {
             silenced: self.silenced(),
             known: true,
             advice: self.advice(snapshot).map(Box::new),
+            starts: self.next.starts(),
         }
     }
 
@@ -638,6 +642,7 @@ pub(crate) async fn read(shared: &Arc<Shared>) -> Result<View, DaemonError> {
         silenced: practices.silenced(),
         known: true,
         advice: None,
+        starts: Vec::new(),
     })
     .await
 }

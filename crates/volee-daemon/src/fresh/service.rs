@@ -1494,7 +1494,7 @@ pub(crate) async fn dispatch(
     params: Value,
 ) -> Result<Value, volee_proto::rpc::RpcError> {
     use crate::handlers::{parse, respond};
-    use volee_proto::fresh::{FreshBack, FreshNote, FreshReplace};
+    use volee_proto::fresh::{FreshBack, FreshNext, FreshNextBack, FreshNote, FreshReplace};
     use volee_proto::methods::Method;
     match method {
         FreshNote::NAME => respond(note(shared, peer, parse::<FreshNote>(params)?).await),
@@ -1502,6 +1502,13 @@ pub(crate) async fn dispatch(
             respond(ask(shared, peer, parse::<FreshReplace>(params)?, false).await)
         }
         FreshBack::NAME => respond(ask(shared, peer, parse::<FreshBack>(params)?, true).await),
+        FreshNext::NAME => {
+            respond(crate::missions::fresh(shared, peer, parse::<FreshNext>(params)?).await)
+        }
+        FreshNextBack::NAME => {
+            let params = parse::<FreshNextBack>(params)?;
+            respond(crate::missions::fresh_back(shared, peer, params).await)
+        }
         other => Err(volee_proto::rpc::RpcError::new(
             volee_proto::rpc::METHOD_NOT_FOUND,
             format!("unknown method `{other}`"),

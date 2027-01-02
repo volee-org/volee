@@ -193,6 +193,54 @@ impl Method for FreshNote {
     type Output = Acted;
 }
 
+/// The next action of a worker whose conversation is heavy, that an open interface
+/// starts with a fresh agent (ADR 0094, point 3): the daemon starts none.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Next {
+    /// The mission.
+    pub mission: String,
+    /// The number of the action.
+    pub action: u32,
+    /// Since when it waits for that: the same action offered again is another one.
+    pub since: i64,
+}
+
+/// An interface takes that launch: the daemon judges again that nothing would be
+/// lost, and answers with the agent to launch. For one interface, and the person's.
+#[derive(Debug, Clone, Copy)]
+pub struct FreshNext;
+
+impl Method for FreshNext {
+    const NAME: &'static str = "fresh.next";
+    type Params = Next;
+    type Output = crate::work::Answer;
+}
+
+/// Parameters of [`FreshNextBack`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NextBackParams {
+    /// The mission.
+    pub mission: String,
+    /// The number of the action.
+    pub action: u32,
+    /// Why no fresh agent does it, for the Journal.
+    pub why: String,
+    /// The agent this client runs in, when one does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+}
+
+/// The fresh agent did not start: the action goes to the agent that is there, and
+/// volee does not try a fresh one for it again.
+#[derive(Debug, Clone, Copy)]
+pub struct FreshNextBack;
+
+impl Method for FreshNextBack {
+    const NAME: &'static str = "fresh.next_back";
+    type Params = NextBackParams;
+    type Output = crate::work::Answer;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

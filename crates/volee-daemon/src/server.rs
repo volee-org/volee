@@ -730,6 +730,7 @@ fn spawn_post(
                     unseen: std::sync::Mutex::default(),
                     pace: shared.pace,
                     share: Arc::clone(&shared.share),
+                    scale: crate::fresh::next::Scale::new(shared),
                 },
                 stop.clone(),
             ));

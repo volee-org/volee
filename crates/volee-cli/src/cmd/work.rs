@@ -290,6 +290,8 @@ fn waits(program: &str, mission: &str, action: u32) -> String {
 async fn launched(agent: NewAgent) -> Result<()> {
     let action = agent.record.action.unwrap_or_default();
     let mission = agent.record.mission.clone().unwrap_or_default();
+    // Its agent is there, and has it again: the last line says so.
+    let instead = agent.instead;
     let done = tokio::task::spawn_blocking(move || {
         let setup = super::launch::setup(&crate::connect::paths()?)?;
         let adapters = super::launch::adapters(&setup);
@@ -301,6 +303,9 @@ async fn launched(agent: NewAgent) -> Result<()> {
     .await
     .context("the launch did not finish")??;
     let text = done.report.lines.join("\n");
+    if !done.ok && instead {
+        bail!("{}", printable(&text));
+    }
     if !done.ok {
         // What was asked is not lost with the launch.
         bail!(

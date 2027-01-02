@@ -240,24 +240,29 @@ pub(crate) fn heavy_words(size: u64, moment: Moment) -> String {
 
 /// Judges a lead. `quiet_ms`: how long the person must not have written to it.
 pub(crate) fn judge(facts: &Facts, values: &Values, quiet_ms: i64) -> Verdict {
-    let Some(size) = facts.tokens else {
+    if facts.tokens.is_none() {
         return Verdict::Unmeasured;
+    }
+    let Some((tokens, moment)) = heavy(facts, values) else {
+        return Verdict::Light;
     };
+    match refusal(facts, quiet_ms) {
+        Some(why) => Verdict::Refused { tokens, why },
+        None => Verdict::Now { tokens, moment },
+    }
+}
+
+/// The size of a heavy conversation, of a lead or of a worker: one table for all,
+/// by model, window and cache. `None`: light, or nobody measured it.
+pub(crate) fn heavy(facts: &Facts, values: &Values) -> Option<(u64, Moment)> {
+    let size = facts.tokens?;
     let cache = facts.cache.unwrap_or(CacheState::Unknown);
     let from = values.heavy_from(Ratio::of(facts.model.as_deref()), facts.window, cache);
-    if size < from {
-        return Verdict::Light;
-    }
-    match refusal(facts, quiet_ms) {
-        Some(why) => Verdict::Refused { tokens: size, why },
-        None => Verdict::Now {
-            tokens: size,
-            moment: match cache {
-                CacheState::Cold => Moment::Cold,
-                CacheState::Warm | CacheState::Unknown => Moment::Warm,
-            },
-        },
-    }
+    let moment = match cache {
+        CacheState::Cold => Moment::Cold,
+        CacheState::Warm | CacheState::Unknown => Moment::Warm,
+    };
+    (size >= from).then_some((size, moment))
 }
 
 /// The size of a lead that only its notes hold back: every other condition

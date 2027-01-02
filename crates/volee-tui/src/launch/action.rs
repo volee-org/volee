@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use volee_mux::Multiplexer;
 use volee_proto::blocking;
+use volee_proto::fresh::{FreshNext, FreshNextBack, Next, NextBackParams};
 use volee_proto::methods::Empty;
 use volee_proto::mission::display_name;
 use volee_proto::ui::UiSubscribe;
@@ -49,10 +50,39 @@ pub(super) fn request(agent: &NewAgent, setup: &Setup, above: Option<String>) ->
     }
 }
 
+/// Takes the launch of a fresh agent that an open interface is asked for (ADR 0094,
+/// point 3). `None` when another interface has it, or when the daemon, which judges
+/// again, gives the action to the agent there: its Journal says so.
+pub(crate) fn take(setup: &Setup, next: &Next) -> Option<NewAgent> {
+    let answer = blocking::call::<FreshNext>(&setup.socket, next.clone(), ANSWER).ok()?;
+    answer.launch.filter(|_| answer.ok).map(|agent| *agent)
+}
+
+/// Gives back an action no fresh agent does: what volee does with it now.
+fn back(agent: &NewAgent, why: &str, setup: &Setup) -> String {
+    let record = &agent.record;
+    let params = NextBackParams {
+        mission: record.mission.clone().unwrap_or_default(),
+        action: record.action.unwrap_or_default(),
+        why: why.to_owned(),
+        by: setup.env.get("CLAUDE_CODE_SESSION_ID").cloned(),
+    };
+    match blocking::call::<FreshNextBack>(&setup.socket, params, ANSWER) {
+        Ok(answer) => answer.message,
+        Err(error) => format!(
+            "the daemon did not answer ({error}): within two minutes it says that nobody has the \
+             action"
+        ),
+    }
+}
+
 /// Launches the agent an action needs, as `volee launch worker` does. The agent
 /// it takes over from is released first, so that it works in the worktree of the
 /// mission; when that is refused, it gets a worktree of its own, and the report
 /// says why. The last line says the model, when volee chose it.
+///
+/// One launched instead of an agent that is heavy ([`NewAgent::instead`]) starts only
+/// once that one is released: else the action goes to it, and nobody is launched.
 pub fn for_action(
     agent: &NewAgent,
     setup: &Setup,
@@ -67,9 +97,16 @@ pub fn for_action(
         };
         match release::release(before, &asked, &reach(setup)) {
             Ok(lines) => said.extend(lines),
+            Err(why) if agent.instead => {
+                let went = back(agent, &why, setup);
+                let mut done = Done::refused(format!("new worker {}", agent.record.name), why);
+                done.report.lines.push(went);
+                return done;
+            }
             Err(why) => said.push(why),
         }
     }
+    let setup_of = setup;
     let mut setup = setup.clone();
     let mut above = None;
     if let Ok(now) = blocking::call::<UiSubscribe>(&setup.socket, Empty {}, ANSWER) {
@@ -86,6 +123,10 @@ pub fn for_action(
         Ok(plan) => launch(&plan, &setup, adapters),
         Err(why) => Done::refused(format!("new worker {}", request.name), why),
     };
+    if agent.instead && !done.ok {
+        let went = back(agent, &done.report.lines.join(". "), setup_of);
+        done.report.lines.push(went);
+    }
     said.append(&mut done.report.lines);
     if done.ok {
         said.extend(chosen.map(|line| format!("model      {line}")));

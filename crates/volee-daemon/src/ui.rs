@@ -190,6 +190,11 @@ impl Ui {
     pub(crate) fn is_open_in(&self, peer: Option<u32>) -> bool {
         peer.is_some_and(|pid| self.open.is_in(pid))
     }
+
+    /// Whether an interface is open at all: the daemon starts nobody without one.
+    pub(crate) fn is_open_somewhere(&self) -> bool {
+        self.open.any()
+    }
 }
 
 /// Where a snapshot comes from, besides the view and the held requests.

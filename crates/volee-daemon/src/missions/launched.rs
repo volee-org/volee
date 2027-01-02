@@ -495,6 +495,8 @@ fn here<'a>(
         now: crate::acts::now_ms(),
         table,
         row: None,
+        // What joins a mission by a launch goes through the watch, like the rest.
+        scale: None,
     }
 }
 

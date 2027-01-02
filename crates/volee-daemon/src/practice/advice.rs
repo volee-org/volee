@@ -89,12 +89,7 @@ impl std::fmt::Debug for Offer {
 
 impl Offer {
     fn id(&self) -> String {
-        let subject = match &self.subject {
-            Subject::Agent(id) => format!("agent:{id}"),
-            Subject::Project(name) => format!("project:{name}"),
-            Subject::Mission(name) => format!("mission:{name}"),
-        };
-        format!("{}/{subject}/{}", self.practice, self.event)
+        id_of(self.practice, &self.subject, &self.event)
     }
 
     fn is_about(&self, practice: &str, subject: &Subject) -> bool {
@@ -135,6 +130,16 @@ impl Offer {
         let first = u8::from(class != Some(Class::Forced));
         (first, std::cmp::Reverse(self.cost), self.id())
     }
+}
+
+/// What names the advice `event` of `practice` about `subject`.
+fn id_of(practice: &str, subject: &Subject, event: &str) -> String {
+    let subject = match subject {
+        Subject::Agent(id) => format!("agent:{id}"),
+        Subject::Project(name) => format!("project:{name}"),
+        Subject::Mission(name) => format!("mission:{name}"),
+    };
+    format!("{practice}/{subject}/{event}")
 }
 
 /// What waits to be said, and what is.
@@ -216,6 +221,12 @@ impl Practices {
         let shown = board.shown.take();
         board.offers.retain(|one| !one.is_about(practice, subject));
         board.shown = shown.filter(|id| board.offers.iter().any(|one| one.id() == *id));
+    }
+
+    /// Whether the person answered the advice `event` of `practice` about `subject`.
+    pub(crate) fn was_answered(&self, practice: &str, subject: &Subject, event: &str) -> bool {
+        let board = self.board();
+        (board.spent.iter()).any(|id| *id == id_of(practice, subject, event))
     }
 
     /// Withdraws every advice of `practice` whose subject and event `still` does

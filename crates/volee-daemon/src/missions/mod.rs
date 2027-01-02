@@ -9,6 +9,7 @@ mod closes;
 mod door;
 mod facts;
 pub(crate) mod finished;
+mod instead;
 mod keep;
 mod launched;
 mod names;
@@ -35,13 +36,14 @@ pub(crate) use alive::{Alive, agents_of, another_lives, harness, lives_in};
 pub(crate) use closes::may_close;
 pub(crate) use door::first_words;
 pub(crate) use facts::{EVERY as FACTS_EVERY, Looker, look};
+pub(crate) use instead::{fresh, fresh_back};
 pub(crate) use keep::{Keeper, wait_for_an_agent, watch};
 pub(crate) use launched::{
     Around, Halves, Told, asked_again, cleared_left, give_up, joined, judge, judged, launched_for,
     linked, not_started, open, opened, post_of, started, taken_back, told,
 };
 pub(crate) use names::{Names, as_called, give, rename, resolve, resolve_role, resolve_some};
-pub(crate) use next::effort_of;
+pub(crate) use next::{agent_of, effort_of};
 pub(crate) use next::{cited, inline, quoted, whose};
 pub(crate) use rights::{asker, called, coordinators, led, linked_coordinator, may_lead, unlink};
 pub(crate) use split::split;

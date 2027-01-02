@@ -223,6 +223,7 @@ mod tests {
             }],
             known: true,
             advice: None,
+            starts: Vec::new(),
         }
     }
 

@@ -18,6 +18,7 @@ use volee_proto::work::{
 use volee_store::NewJournalEntry;
 
 use super::above::{Named, Settled, Work, settles};
+use super::instead::Instead;
 use super::next::{self, Who};
 use super::subject;
 use super::under_way::{Launches, is_seen, preparations};
@@ -124,6 +125,9 @@ pub(super) struct Here<'a> {
     pub(super) table: &'a Table,
     /// The request the person answers, when this does what it asked.
     pub(super) row: Option<&'a Waiting>,
+    /// What says whether the agent that is free is heavy, when the client that asks
+    /// can launch a fresh one instead.
+    pub(super) scale: Option<&'a crate::fresh::next::Scale>,
 }
 
 /// Notes that the client which has the answer launches an agent for the action:
@@ -157,6 +161,7 @@ pub(super) async fn alone(
     let store = crate::ui::launch_store(shared)?;
     let preparations = preparations(shared);
     let practice = Arc::clone(&shared.practice);
+    let scale = crate::fresh::next::Scale::new(shared);
     let did = blocking(move || {
         let table = practice.table();
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
@@ -177,6 +182,7 @@ pub(super) async fn alone(
             by: by.clone(),
             table: &table,
             row: None,
+            scale: Some(&scale),
         });
         if let Ok(did) = &did {
             launches_one(&store, &did.answer, now)?;
@@ -959,11 +965,14 @@ fn goes(here: &Here, mission: &LaunchRecord, id: u32, who: Who<'_>, what: &str) 
         return Did::refused("this action is gone");
     };
     match who {
-        Who::Free(launch) => Did::done(
-            &name,
-            Some(id),
-            format!("action {id} is {what}: {} gets it now", launch.name),
-        ),
+        Who::Free(launch) => match super::instead::of(here, mission, id, launch) {
+            Instead::Starts(free) => super::instead::start(here, mission, action, &free, what),
+            Instead::Goes(more) => Did::done(
+                &name,
+                Some(id),
+                format!("action {id} is {what}: {} gets it now{more}", launch.name),
+            ),
+        },
         Who::Busy(launch) => {
             // Within the minute volee waits before it says that what it did has no result.
             let agent = next::agent_of(here.snapshot, launch);
@@ -1064,6 +1073,7 @@ pub(super) fn new_agent(here: &Here, mission: &LaunchRecord, action: &Action) ->
         release_first: (!action.fresh)
             .then(|| release_first(here, mission))
             .flatten(),
+        instead: false,
     }
 }
 

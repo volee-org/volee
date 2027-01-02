@@ -388,5 +388,6 @@ pub(crate) fn invented() -> View {
         silenced: Vec::new(),
         known: true,
         advice: None,
+        starts: Vec::new(),
     }
 }
