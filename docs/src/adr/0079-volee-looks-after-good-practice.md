@@ -253,7 +253,8 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
 - Which reports ask nothing, a fixed list and no model: a question only the person
   answers (held, or asked in the agent's terminal), a turn that ended on a wait for the
   person with no action done and nothing asked above, and the report of a stop by the
-  quota (5.9). The end of a turn, a failure, a message to a stopped parent, a
+  quota (5.9), and, since ADR 0094, point 4, an action done that leaves the parent nothing to
+  decide while another one goes on. Any other end of a turn, a failure, a message to a stopped parent, a
   coordinator that rests, a question the lead may answer and a report nobody could hear
   need the parent. A permission and a question the lead answers already woke nobody.
 - A report that needs the parent is never delayed: it leaves as in 0.31 and takes along

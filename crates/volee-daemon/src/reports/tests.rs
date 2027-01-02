@@ -2762,3 +2762,19 @@ fn what_an_agent_did_in_a_turn_nobody_was_told_of_is_in_the_next_report() {
         "{last}"
     );
 }
+
+#[test]
+fn a_letter_says_what_was_held_before_it_and_why() {
+    let mut file = File::default();
+    for at in [0, 1, 2] {
+        waiting(&mut file, "coord", NOW + at, What::Ended);
+    }
+    let said = |file: &File| letter(&file.reports.iter().collect::<Vec<_>>(), None, "volee");
+    assert!(!said(&file).contains("volee held"));
+    file.reports[0].quiet_at = Some(NOW);
+    let one = "- volee held the report on api until now: it asked you nothing";
+    assert!(said(&file).contains(one), "{}", said(&file));
+    file.reports[1].quiet_at = Some(NOW);
+    let two = "- volee held 2 of these reports until now (api): they asked you nothing";
+    assert!(said(&file).contains(two), "{}", said(&file));
+}

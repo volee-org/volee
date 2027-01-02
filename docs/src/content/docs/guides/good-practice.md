@@ -77,8 +77,10 @@ Each one has a name. It is the name you give to `--only`, and the one the page *
 starts a new turn, and Claude Code then sends the whole conversation of that agent again.
 
 **What volee does.** A report that asks nothing of the agent above waits for its next turn, and goes with it. An example:
-a worker asks *you* a question, and the agent above has nothing to do about it. Reports that come within 5 minutes go
-together. A report that needs the agent above still wakes it at once. A report that waits is shown, and `space`, `a`, `h`
+a worker asks *you* a question, and the agent above has nothing to do about it. Another: a worker did its action and gave
+its result, its check did not fail, it proposes nothing, and another action of the mission goes on. Once that one stops
+or fails, the report leaves at once, and the last action of a mission always wakes. Reports that come within 5 minutes go
+together, and say which of them volee held and why. A report that needs the agent above still wakes it at once. A report that waits is shown, and `space`, `a`, `h`
 sends it now, as `volee report now` does.
 
 **Your choice:** `quiet_reports`. *volee looks after it*: as above. *volee proposes*: every report leaves at once, and an

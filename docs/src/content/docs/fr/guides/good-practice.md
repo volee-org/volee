@@ -79,8 +79,10 @@ Chacune a un nom. C'est celui que vous donnez à `--only`, et celui que montre l
 un agent au repos ouvre un nouveau tour, et Claude Code renvoie alors toute la conversation de cet agent.
 
 **Ce que fait volee.** Un compte rendu qui ne demande rien à l'agent du dessus attend son prochain tour, et part avec lui. Un
-exemple : un worker *vous* pose une question, et l'agent du dessus n'a rien à y faire. Les comptes rendus qui arrivent en moins
-de 5 minutes partent ensemble. Un compte rendu dont l'agent du dessus a besoin le réveille toujours tout de suite. Un compte rendu
+exemple : un worker *vous* pose une question, et l'agent du dessus n'a rien à y faire. Un autre : un worker a fini son action
+et donné son résultat, son contrôle n'a pas échoué, il ne propose rien, et une autre action de la mission continue. Si celle-ci
+s'arrête ou échoue, le compte rendu part tout de suite, et la dernière action d'une mission réveille toujours. Les comptes
+rendus qui arrivent en moins de 5 minutes partent ensemble, et disent lesquels volee a retenus et pourquoi. Un compte rendu dont l'agent du dessus a besoin le réveille toujours tout de suite. Un compte rendu
 en attente est affiché, et `espace`, `a`, `h` l'envoie maintenant, comme `volee report now`.
 
 **Votre choix :** `quiet_reports`. *volee looks after it* : comme ci-dessus. *volee proposes* : chaque compte rendu part tout de

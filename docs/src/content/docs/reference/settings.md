@@ -265,6 +265,8 @@ off.
 - **Some are only proposed in 0.34.0, whatever you choose.** A fresh conversation for a heavy lead
   (`heavy_session`) and a [coordinator](../guides/roles.md) for a mission that grows (`coordinator_worth`) wait for your yes.
   `hand_over` does nothing but by your command, `volee mission handover`.
+- **`quiet_reports` is also for an action that is done** while another one of the mission goes on, when it leaves the
+  agent above [nothing to decide](../guides/good-practice.md#a-report-that-asks-nothing).
 - **`heavy_session` is also for a [heavy worker](../guides/good-practice.md#a-worker-that-has-grown-heavy).** Its next
   action goes to a fresh agent: done under `look_after`, on your yes under `propose`.
 - **Whatever you choose**, volee never deletes work, merges on checks that fail, still run or cannot be read, or

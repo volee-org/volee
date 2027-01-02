@@ -125,13 +125,27 @@ the screen. It follows the position of `heavy_session`. Then, who gets the next 
 nothing never wakes a cold parent, or one of 120k or more whose cache is unknown. To a warm one, those of 5
 minutes go together, and leave before the cache ends. One that needs the parent is never delayed.
 
-**Left to do.** So the dearest wakes, the cold ones, are spared, but only for the reports of a closed list
+**Added.** So the dearest wakes, the cold ones, are spared, but only for the reports of a closed list
 (ADR 0079, 5.3): a question only the person answers, a turn that ended on a wait for them, a stop by the
 quota. One kind joins it:
 
 - *an action done that leaves the parent nothing to decide*: it has a result, it is not stuck, its check did
   not fail, it proposes nothing, and another asked action of the mission is in progress or starts by itself.
   The last one always wakes: somebody must say what comes of the whole.
+
+What the code makes of it (`crates/volee-daemon/src/reports/goes_on.rs`):
+
+- The other action counts only when its agent is under the same parent, which will hear how it ends: a coordinator
+  and the lead above it are judged each for itself. An action that waits for somebody to start an agent, or that the
+  coordinator has to give, does not start by itself.
+- Looked at again at each round: once that other action stops, fails, waits for the quota or is dropped, the held
+  report asks again and leaves. When it is done, its own report, on its way, takes the held one along: 30 seconds are
+  left for it.
+- The check is the one of ADR 0079, 5.4, asked when the report is made. Failed, cut, or not readable: it wakes. A
+  project that declares no check has none that failed.
+- The turn an agent ended and the action it did in it are one report, never two. An agent that gets its next action as
+  soon as it rests works again before that report is made: the next one says what came of both.
+- The letter says which of its reports volee held, and why.
 
 What agents send each other by Claude Code's own tool is not volee's to hold; the briefs ask for less of it.
 

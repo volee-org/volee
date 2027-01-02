@@ -267,6 +267,8 @@ la désactive.
 - **Certaines sont seulement proposées dans la 0.34.0, quel que soit votre choix.** Une conversation neuve pour un
   lead devenu lourd (`heavy_session`) et un [coordinateur](../guides/roles.md) pour une mission qui grandit (`coordinator_worth`) attendent
   votre accord. `hand_over` ne fait rien, sauf par votre commande, `volee mission handover`.
+- **`quiet_reports` vaut aussi pour une action terminée** pendant qu'une autre de la mission continue, quand elle ne
+  laisse à l'agent du dessus [rien à décider](../guides/good-practice.md#un-compte-rendu-qui-ne-demande-rien).
 - **`heavy_session` vaut aussi pour un [worker devenu lourd](../guides/good-practice.md#un-worker-devenu-lourd).** Son
   action suivante va à un agent neuf : c'est fait sous `look_after`, avec votre accord sous `propose`.
 - **Quel que soit votre choix**, volee ne supprime jamais un travail, ne fusionne jamais sur des vérifications qui

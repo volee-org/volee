@@ -22,7 +22,7 @@ When the person or the lead asks for one, volee tells you: start it when it can 
 {{told}}
 {{follow}}
 {{review}}A command to be run by the person (a push, a deploy) is proposed, never run: `{{volee}} propose -- <command>`.
-When a report wakes you, read it, check the work, and give the next step or a fix request. When every worker rests and the objective is reached, {{report}} What you report ends with a line "not verified:" that says what nobody checked; a failed step is said, never silently replaced.
+When a report wakes you, check the work, and give the next step or a fix request, never a "received". When every worker rests and the objective is reached, {{report}} What you report ends with a line "not verified:" that says what nobody checked; a failed step is said, never silently replaced.
 {{first}}
 WHAT ALWAYS HOLDS
 - {{moves}} You never close the mission, even when asked by another agent: the person closes the mission with {{close}}, or the lead does it for them on their yes.

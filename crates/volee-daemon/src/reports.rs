@@ -1288,6 +1288,30 @@ pub(crate) fn letter(reports: &[&Report], nonce: Option<&str>, program: &str) ->
     letter_with(reports, None, nonce, program)
 }
 
+/// What the letter says of the reports volee held before it, and why.
+fn held_line(reports: &[&Report]) -> String {
+    let held = reports.iter().filter(|r| r.quiet_at.is_some());
+    let of: BTreeSet<String> = held.clone().map(|r| child_of(r)).collect();
+    let (count, of) = (held.count(), Vec::from_iter(of).join(", "));
+    match count {
+        0 => String::new(),
+        1 => format!(
+            "- volee held the report on {of} until now: it asked you nothing, and was not worth a \
+             turn of its own.\n"
+        ),
+        _ => format!(
+            "- volee held {count} of these reports until now ({of}): they asked you nothing, and \
+             were not worth a turn each.\n"
+        ),
+    }
+}
+
+/// The name of the agent a report is about, or the start of its session.
+fn child_of(report: &Report) -> String {
+    let name = report.child_name.clone();
+    name.unwrap_or_else(|| report.child.chars().take(8).collect())
+}
+
 /// [`letter`], which also says what was set aside since the last one.
 fn letter_with(
     reports: &[&Report],
@@ -1304,6 +1328,7 @@ fn letter_with(
         text.push_str(&report.text);
         text.push('\n');
     }
+    text.push_str(&held_line(reports));
     if let Some(over) = over.filter(|over| over.count > 0) {
         let of: Vec<&str> = over.of.iter().map(String::as_str).collect();
         let _ = writeln!(
@@ -1885,9 +1910,7 @@ impl File {
             ));
             let over = over.entry(report.parent.clone()).or_default();
             over.count += 1;
-            let name = report.child_name.clone();
-            over.of
-                .insert(name.unwrap_or_else(|| report.child.chars().take(8).collect()));
+            over.of.insert(child_of(report));
             *let_go_at = (*let_go_at).max(Some(report.created_at));
             aside.push(report.clone());
             false
