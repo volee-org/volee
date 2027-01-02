@@ -6,9 +6,13 @@ description: Follow one goal from its first action to its end, with one agent or
 A **mission** is a goal, the agents that work on it, and the list of what
 they have to do. volee opens one each time you give work, even to a single agent.
 
-A mission is not an agent: it has agents. With several agents, one of them is the **coordinator**, an agent that
-leads one mission: it splits the goal between the others, the **workers**, agents that each do one task in one
-project, and follows them. [Who is who](roles.md) shows a mission that grows, and says when a coordinator is worth it.
+A mission is not an agent: it has agents. Each **worker** is an agent that does one task in one project. A mission
+with several agents may also have a **coordinator**, an agent that leads one mission: it splits the goal between the
+workers, and follows them. Without one, whoever asked for the mission is in charge of it: you, or your lead.
+
+volee proposes a coordinator when the tasks of two agents meet, or from three agents. You can also open the mission
+with one: `space`, `a`, `m`. [The goal grows](roles.md#the-goal-grows) shows a mission that gets its coordinator on
+the way.
 
 ## One mission, without a lead
 
@@ -33,11 +37,27 @@ its workers: [the steps are below](#start-a-mission-with-a-coordinator).
 
 A permission comes to you in both cases: a lead never allows a command.
 
-**Put a lead above it later.** Select the coordinator of the mission and press `L`: the window puts the session
-under a lead. From a shell, `volee link <session> mission <name> --lead <lead>` records the same thing. Nothing is
-typed into the agents and nothing moves: the branch, the copies and the work stay as they are. What changes is who
-hears: from then on volee tells the lead when the mission ends, fails or asks, and the lead can give it the next
-action. [Put your own sessions under it](work-with-a-lead.md#put-your-own-sessions-under-it)
+**Put a lead above it later.** It depends on who is in the mission:
+
+- **It has a coordinator.** Select the coordinator, press `L`, and choose *new mission under* your lead. volee asks for
+  a name: give the one of the mission, then `↵`. The mission hangs under the lead, with its workers.
+- **It has one agent and no coordinator.** Select that agent, press `L`, and choose *worker of lead*, with the name of
+  your lead. Its mission goes with it.
+
+From a shell, the same two:
+
+```sh
+# The coordinator of a mission:
+volee link <session> mission <name> --lead <lead>
+# The only agent of a mission:
+volee link <session> worker --lead <lead>
+```
+
+`<session>` is the name of that agent, `<name>` the one of the mission, `<lead>` the one of your lead. `volee ls`
+lists them. Nothing is typed into the agents and nothing moves: the branch, the copies and the work stay as they
+are. What changes is who hears: from then on volee tells the lead when the mission ends, fails or asks, and the lead
+can give it the next action.
+[Put your own sessions under it](work-with-a-lead.md#put-your-own-sessions-under-it)
 
 **When a lead becomes worth it.** Several goals at once, or you no longer want to follow each one. It is a choice,
 not a step: [a day with a lead](work-with-a-lead.md).
@@ -69,7 +89,7 @@ also told not to go over three workers at once without your yes. Each one uses y
 
 ## See where it is
 
-In the tree, a mission is a branch: the card of its coordinator, and under it a card for each worker. The card of
+In the tree, a mission is a branch: the card of its coordinator, or of the mission alone when it has none, and under it a card for each worker. The card of
 the mission says `finished` only once nobody works there. Until then it counts: `1 finished · 1 working`.
 
 `+` goes closer, one step at a time, and `-` goes back. A mission seen closer has what its coordinator says above
@@ -83,9 +103,6 @@ its agents. On a mission that one agent does, `+` shows what it has to do: its *
 | `?` | An agent proposed it. It starts only if you, or the agent in charge, choose it |
 
 `↑` `↓` choose one, and `o` opens its whole result.
-
-When two coordinators are linked to one mission, it stays one card: the second is under the first, as one of
-its agents. A known limit: the closer view of that second coordinator still shows the actions of the mission.
 
 ![In the tree, the mission slow-cart is one card: 1 done, 3 next. The + key comes closer and lists its actions: the first is done, with its result, and the agent proposes three others. The - key goes back to the card.](../../../../public/films/mission-actions.webp)
 *`✓` is done, and its result is _to read_. _Nothing written yet_: no file was changed. Each `?` is only proposed, and waits for a choice.*
@@ -114,7 +131,9 @@ volee mission drop refunds 4
 ## One branch for each project
 
 A mission makes one branch in each project it touches, named `mission/` and the name of the
-mission. The workers bring what they do into it, piece by piece. When two of them change the same
+mission. No worker that the mission starts works in your own folder. In each project, the first one works in the copy
+volee makes for the mission, right on its branch. Each other one gets a copy of its own, and **delivers**: it brings
+its commits into that branch, piece by piece. When two of them change the same
 file, volee tells both. [Who settles the conflict](when-changes-conflict.md#between-two-workers-of-a-mission)
 
 ![In the tree, the mission start-guide has two actions under way, and two agents at work. The plus key opens the mission: what was asked, then its two actions. Later, the same view says that one agent rests and the other has finished: each action says what its agent did, and the top line counts one work to review. The minus key goes back to the tree, where the three cards have a tick.](../../../../public/films/deliver.webp)

@@ -6,9 +6,14 @@ description: Suivre un objectif de la première action à la dernière, avec un 
 Une **mission**, c'est un objectif, les agents qui y travaillent et la liste de ce qu'ils ont à faire.
 volee en ouvre une chaque fois que vous confiez un travail, même à un seul agent.
 
-Une mission n'est pas un agent : elle a des agents. Avec plusieurs agents, l'un d'eux est le **coordinateur**, un
-agent qui mène une mission : il répartit l'objectif entre les autres, les **workers**, des agents qui font chacun
-une tâche dans un projet, et suit leur travail. [Qui est qui](roles.md) montre une mission qui grandit, et dit quand un coordinateur en vaut la peine.
+Une mission n'est pas un agent : elle a des agents. Chaque **worker** est un agent qui fait une tâche dans un projet.
+Une mission à plusieurs agents peut aussi avoir un **coordinateur**, un agent qui mène une mission : il répartit
+l'objectif entre les workers, et suit leur travail. Sans coordinateur, c'est celui qui a demandé la mission qui la
+dirige : vous, ou votre lead.
+
+volee propose un coordinateur quand les tâches de deux agents se touchent, ou à partir de trois agents. Vous pouvez
+aussi ouvrir la mission avec un coordinateur : `espace`, `a`, `m`. [L'objectif grandit](roles.md#lobjectif-grandit)
+montre une mission qui reçoit le sien en chemin.
 
 ## Une mission, sans lead
 
@@ -34,11 +39,27 @@ et ses workers : [les étapes sont plus bas](#lancer-une-mission-avec-un-coordin
 
 Une autorisation vient à vous dans les deux cas : un lead n'autorise jamais une commande.
 
-**Mettre un lead au-dessus plus tard.** Sélectionnez le coordinateur de la mission et tapez `L` : la fenêtre place
-la session sous un lead. Depuis un shell, `volee link <session> mission <name> --lead <lead>` enregistre la même
-chose. Rien n'est tapé dans les agents et rien ne bouge : la branche, les copies et le travail restent tels quels.
-Ce qui change, c'est qui est prévenu : désormais volee dit au lead quand la mission finit, échoue ou demande quelque chose, et le
-lead peut lui donner l'action suivante.
+**Mettre un lead au-dessus plus tard.** Cela dépend de qui est dans la mission :
+
+- **Elle a un coordinateur.** Sélectionnez le coordinateur, tapez `L` et choisissez *new mission under* (nouvelle
+  mission sous) votre lead. volee demande un nom : donnez celui de la mission, puis `↵`. La mission se place sous le
+  lead, avec ses workers.
+- **Elle a un seul agent, sans coordinateur.** Sélectionnez cet agent, tapez `L` et choisissez *worker of lead*
+  (worker du lead), avec le nom de votre lead. Sa mission vient avec lui.
+
+Depuis un shell, les deux mêmes :
+
+```sh
+# Le coordinateur d'une mission :
+volee link <session> mission <name> --lead <lead>
+# Le seul agent d'une mission :
+volee link <session> worker --lead <lead>
+```
+
+`<session>` est le nom de cet agent, `<name>` celui de la mission, `<lead>` celui de votre lead. `volee ls` en donne la
+liste. Rien n'est tapé dans les agents et rien ne bouge : la branche, les copies et le travail restent tels quels.
+Ce qui change, c'est qui est prévenu : désormais volee dit au lead quand la mission finit, échoue ou demande quelque
+chose, et le lead peut lui donner l'action suivante.
 [Mettre vos propres sessions sous ses ordres](work-with-a-lead.md#mettre-vos-propres-sessions-sous-ses-ordres)
 
 **Quand un lead en vaut la peine.** Plusieurs objectifs à la fois, ou vous ne voulez plus suivre chacun. C'est un
@@ -71,7 +92,7 @@ votre quota.
 
 ## Voir où elle en est
 
-Dans l'arbre, une mission est une branche : la carte de son coordinateur, et dessous une carte par worker. La
+Dans l'arbre, une mission est une branche : la carte de son coordinateur, ou celle de la mission seule quand elle n'en a pas, et dessous une carte par worker. La
 carte de la mission ne dit `finished` (fini) que lorsque plus personne n'y travaille. D'ici là, elle compte :
 `1 finished · 1 working` (1 fini, 1 au travail).
 
@@ -87,10 +108,6 @@ ses **actions**.
 | `?` | Est proposée par un agent. Elle ne démarre que si vous, ou l'agent responsable, la choisissez |
 
 `↑` `↓` en sélectionnent une, et `o` ouvre son résultat en entier.
-
-Quand deux coordinateurs sont reliés à une même mission, elle reste une seule carte : le second est sous le
-premier, comme un de ses agents. Une limite connue : la vue rapprochée de ce second coordinateur montre encore
-les actions de la mission.
 
 ![Dans l'arbre, la mission slow-cart tient sur une carte : une action faite, trois à venir. La touche + se rapproche et donne la liste : la première est faite, avec son résultat, et l'agent en propose trois autres. La touche - revient à la carte.](../../../../../public/films/mission-actions.webp)
 *`✓` est fait, et son résultat est à lire (_to read_). _Nothing written yet_ (rien d'écrit) : aucun fichier n'a changé. Chaque `?` n'est que proposé, et attend un choix.*
@@ -119,7 +136,9 @@ volee mission drop refunds 4
 ## Une branche par projet
 
 Une mission crée une branche dans chaque projet qu'elle touche, nommée `mission/` suivi du nom de la
-mission. Les workers y livrent leur travail, morceau par morceau. Quand deux d'entre eux modifient le
+mission. Aucun worker lancé par la mission ne travaille dans votre propre dossier. Dans chaque projet, le premier
+travaille dans la copie que volee crée pour la mission, directement sur sa branche. Chacun des autres reçoit une copie
+à lui, et **livre** : il apporte ses commits dans cette branche, morceau par morceau. Quand deux d'entre eux modifient le
 même fichier, volee les prévient tous les deux. [Qui règle le conflit](when-changes-conflict.md#entre-deux-workers-dune-mission)
 
 ![Dans l'arbre, la mission start-guide a deux actions en cours, et deux agents au travail. La touche plus ouvre la mission : ce qui est demandé, puis ses deux actions. Plus tard, la même vue dit qu'un agent se repose et que l'autre a fini : chaque action dit ce que son agent a fait, et la ligne du haut compte un travail à relire. La touche moins revient à l'arbre, où les trois cartes ont une coche.](../../../../../public/films/deliver.webp)
