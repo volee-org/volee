@@ -238,11 +238,10 @@ Who merges, what happens with conflicts, how volee is tested: [more questions](q
 
 ### Does it send my code somewhere?
 
-volee has no server and no account. But it runs `claude`, with your own Claude account. The
-start of each agent's task goes to Anthropic, to write the line that says what
-the agent is for. A finished change goes there too when you ask for an AI review or for an
-explanation of it, or each time if you turned the automatic review on: on a new installation it is off
-until you choose it. All of it can be switched off.
+volee has no server and no account. But it runs `claude`, with your own Claude account. The start of each agent's
+task goes to Anthropic, to write the line that says what the agent is for. A finished change goes there too when
+you ask for an AI review or for an explanation of it, or each time a work finishes if you turned that on: on a new
+installation, neither starts by itself. All of it can be switched off.
 
 ### Does it use my tokens?
 

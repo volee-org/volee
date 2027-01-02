@@ -198,7 +198,8 @@ la fenêtre de relecture](../guides/read-and-merge.md#demander-à-une-ia-de-lexp
 - **Dans votre langue.** Elle est écrite dans [la langue de l'IA](#ai), les noms du code laissés tels quels. Quand
   la réponse est revenue dans une autre langue, elle le dit : vos propres consignes Claude Code peuvent l'emporter
   sur la demande de volee.
-- **Vous seul demandez**, et vous seul arrêtez une écriture. Un agent peut lire ce qui est écrit.
+- **Vous seul demandez**, ou `review.explain` si vous l'avez réglé ainsi, et vous seul arrêtez une écriture. Un
+  agent peut lire ce qui est écrit.
 - **Pas au-dessus de 250 Ko de diff.** Rien n'est alors demandé, et volee le dit.
 
 Deux limites connues de la 0.34.0 : en français, une ligne d'une explication peut commencer par `:`, et les noms du

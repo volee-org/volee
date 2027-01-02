@@ -21,9 +21,9 @@ checked, each line with whose word it is.
   [Who should update, and how](../start/security.md#from-0190-to-0330-update-if-you-use-the-ai-review).
 - The AI review is now a session volee starts itself, which only reads. `r` and the automatic review work as before
   from your side. It is no longer Claude Code's `/code-review`, which you can still run yourself.
-- `a` in the review window asks a small model to explain the change: what it does, why, where to look first. Nothing
-  is written until you ask, and what it costs is said before. volee checks each place it names; the rest is the
-  opinion of a model, and it gates nothing.
+- `a` in the review window asks a small model to explain the change: what it does, why, where to look first.
+  Nothing is written until you ask, and what it costs is said before, unless you set it to be written ahead of
+  time. volee checks each place it names; the rest is the opinion of a model, and it gates nothing.
 - `d` in the review window approves what you read. The work comes back to To review when the agent commits again.
 - One setting for the language an AI writes to you in: `volee language`, or the settings (`,`). volee's own screens
   stay in English.

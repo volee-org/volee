@@ -9,6 +9,9 @@ deuxième IA deux sortes d'aide pour cette lecture. **La relecture par IA** cher
 présentées comme tel : aucune ne décide, ne fusionne ni ne bloque quoi que ce soit, et vous lisez toujours le
 changement.
 
+Chacune démarre quand vous la demandez, ou d'elle-même chaque fois qu'un agent finit un travail, si vous l'avez
+activé. Sur une nouvelle installation, aucune ne démarre d'elle-même.
+
 Les deux sont demandées à une même sorte de session, que cette page appelle la session de relecture : une session
 de Claude Code que volee lance de lui-même, à part de l'agent qui a écrit le code.
 
@@ -17,10 +20,10 @@ de Claude Code que volee lance de lui-même, à part de l'agent qui a écrit le 
 | Quoi | La relecture par IA | L'explication |
 | --- | --- | --- |
 | Quand elle démarre | Quand vous tapez `r`. D'elle-même sur chaque travail fini seulement si vous avez activé *automatic review* (relecture automatique) | Quand vous tapez `a`. À l'avance seulement si vous avez mis *explanation of a change* (explication d'un changement) sur plus que *only on a key* (seulement sur une touche) |
-| Sur une nouvelle installation | Désactivée tant que vous ne demandez pas | Désactivée tant que vous ne demandez pas |
+| Sur une nouvelle installation | Seulement quand vous demandez | Seulement quand vous demandez |
 | Ce qu'elle peut faire | Lire le changement et les fichiers du dossier de l'agent. Pas de shell, aucun outil qui écrit | La même chose |
 | Ce qui sort de votre machine | Le changement, et les fichiers que la session ouvre, vont chez Anthropic par votre compte Claude | La même chose |
-| Ce qu'elle utilise | Votre quota Claude | Votre quota Claude. Le temps et les tokens sont annoncés avant votre demande |
+| Ce qu'elle utilise | Votre quota Claude | Votre quota Claude. Le temps et les tokens sont annoncés avant votre demande, mais pas quand elle est écrite à l'avance |
 | Comment la désactiver | `review = { enabled = false }` dans `config.lua` : aucune relecture, même avec `r` | Laissez le réglage sur *only on a key*, et ne tapez pas `a` |
 
 <!-- film: the explanation with its drawings, then the AI review, in the review window -->
@@ -58,9 +61,10 @@ Ce n'est pas `/code-review` de Claude Code, que vous pouvez toujours lancer vous
 
 - **Quand vous demandez.** `r` sur un travail fini, dans l'arbre, dans To review (`R`) ou sur le travail ouvert.
   Dans la fenêtre de relecture (`d`), `r` montre d'abord ce qu'elle utiliserait, et rien ne part avant `↵`.
-- **D'elle-même, seulement si vous l'avez activée.** Avec *automatic review* activé, une relecture démarre dès qu'un
-  agent a fini un travail, c'est-à-dire dès que sa branche a des commits que sa base n'a pas. C'est la ligne
-  *automatic review* des réglages (`,`), ou `review = { auto = true }` dans `config.lua`.
+- **D'elle-même, seulement si vous l'avez activée.** Avec *automatic review* activé, une relecture démarre, et le
+  changement est envoyé, dès qu'un agent a fini un travail, c'est-à-dire dès que sa branche a des commits que sa
+  base n'a pas. C'est la ligne *automatic review* des réglages (`,`), ou `review = { auto = true }` dans
+  `config.lua`.
 - **Sur une nouvelle installation, elle est désactivée.** Une installation d'avant la 0.31.0 la garde activée tant que
   vous ne la changez pas.
 - **Une fois par commit.** Un commit qui a été relu n'est pas relu à nouveau : ce qui a été trouvé est gardé pour
@@ -160,15 +164,17 @@ ont une boîte à eux.
   demandes : l'explication et la relecture en un seul passage, l'explication seule, la relecture seule. Chacune dit
   les secondes à attendre, puis les tokens qu'elle lit et qu'elle écrit, mesurés sur votre propre machine dès
   que quelques-unes y ont tourné. Rien ne part avant `↵`. `ctrl+x` arrête une écriture.
-- **À l'avance, seulement si vous l'avez choisi.** La ligne *explanation of a change* des réglages a trois valeurs :
-  *only on a key*, quand le travail touche plusieurs parties, ou toujours. C'est
+- **À l'avance, seulement si vous l'avez choisi.** La ligne *explanation of a change* des réglages a trois
+  valeurs : *only on a key*, quand le travail touche plusieurs parties, ou toujours. Avec les deux dernières, le changement
+  est envoyé quand le travail est fini, et rien ne vous est demandé à ce moment-là. C'est
   [`review.explain`](../reference/settings.md#review) dans `config.lua`, et `on_a_key` tant que vous ne le changez
   pas. À l'avance, elle partage une seule session avec la relecture automatique : jamais deux sessions pour un
   commit.
 - **Depuis un terminal.** `volee review <agent> --explain` ; `--price` dit ce qu'elle utiliserait, et ne demande rien.
 - **Pas au-dessus de 250 Ko de diff.** Rien n'est alors demandé, et volee le dit.
 
-Vous seul demandez, et vous seul arrêtez une écriture. Un agent peut lire une explication déjà écrite.
+Vous seul demandez ou changez ce réglage, et vous seul arrêtez une écriture. Un agent peut lire une explication
+déjà écrite.
 
 ### Sa langue
 

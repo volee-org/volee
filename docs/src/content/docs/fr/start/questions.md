@@ -33,11 +33,10 @@ partie de ces essais. [Comment volee est testé](../project/how-volee-is-tested.
 
 ## Est-ce que ça envoie mon code quelque part ?
 
-volee n'a ni serveur ni compte. Mais il lance `claude`, avec votre propre compte Claude. Le
-début de la tâche de chaque agent part chez Anthropic, pour écrire la ligne qui dit à quoi sert
-l'agent. Un changement fini y part aussi quand vous en demandez une relecture par IA ou une
-explication, ou à chaque fois si vous avez activé la relecture automatique : sur une installation neuve,
-elle est désactivée tant que vous ne l'avez pas choisie. Tout cela se désactive.
+volee n'a ni serveur ni compte. Mais il lance `claude`, avec votre propre compte Claude. Le début de la tâche de
+chaque agent part chez Anthropic, pour écrire la ligne qui dit à quoi sert l'agent. Un changement fini y part aussi
+quand vous en demandez une relecture par IA ou une explication, ou à chaque travail fini si vous l'avez activé :
+sur une installation neuve, aucune des deux ne démarre d'elle-même. Tout cela se désactive.
 
 ## Est-ce que ça utilise mes tokens ?
 

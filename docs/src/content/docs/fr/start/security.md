@@ -14,7 +14,7 @@ Une version plus ancienne, de la 0.19.0 à la 0.33.0, avec la relecture par IA :
 | Votre question | La réponse |
 | --- | --- |
 | Peut-il autoriser une commande sans moi ? | **Non.** Votre silence ne vaut jamais un oui, et si un agent essaie de répondre à votre place, volee refuse |
-| Envoie-t-il mon code quelque part ? | **Oui, à Anthropic, avec votre propre compte Claude.** Sans vous le demander, il envoie le début de la tâche de chaque agent. Il envoie aussi les changements quand vous demandez une relecture par IA ou une explication, ou à chaque fois si vous avez activé la relecture automatique : sur une installation neuve, elle est désactivée tant que vous ne l'avez pas choisie. À nous, il n'envoie rien : nous n'avons aucun serveur |
+| Envoie-t-il mon code quelque part ? | **Oui, à Anthropic, avec votre propre compte Claude.** Sans vous le demander, il envoie le début de la tâche de chaque agent. Il envoie aussi les changements quand vous demandez une relecture par IA ou une explication, ou à chaque travail fini si vous l'avez activé : sur une installation neuve, aucune des deux ne démarre d'elle-même. À nous, il n'envoie rien : nous n'avons aucun serveur |
 | Peut-il fusionner sans moi ? | **Seulement si vous l'activez**, projet par projet. Il fusionne alors les changements à faible risque, ou davantage si vos règles le permettent, mais jamais un changement à haut risque. Il attend les vérifications de la pull request chez votre [hébergeur de code](../reference/code-hosts.md), et la fusion est refusée quand l'une échoue ou ne peut pas être lue. Une vérification qui apparaît plus d'une minute après la réussite des autres n'est pas attendue, sauf si elle est obligatoire là-bas : rendez obligatoires celles qui comptent, pour la branche où vous fusionnez |
 | Un agent peut-il fusionner ? | **Oui, un « lead »**, c'est-à-dire un agent qui parle avec vous et suit tout. Il ne peut fusionner que le travail sous ses ordres. Sa consigne est d'attendre que vous le demandiez, mais volee ne peut pas vérifier que vous l'avez fait |
 | Quelqu'un sur le réseau peut-il l'atteindre ? | **Non.** Il n'écoute que sur votre machine |
@@ -38,16 +38,17 @@ Mais il lance trois programmes qui vont sur le réseau avec vos identifiants :
 | Ce qui part | Quand | Pour l'arrêter |
 | --- | --- | --- |
 | **Vers Anthropic :** le début de la tâche d'un agent, pour écrire la ligne qui dit à quoi il sert | **Activé au départ.** Une fois par agent, puis de nouveau si sa tâche change | `descriptions`, plus bas |
-| **Vers Anthropic :** les changements d'un travail fini, pour une relecture ou une explication par une deuxième IA | Quand vous la demandez. Toute seule seulement si vous l'avez activée : sur une installation neuve, la relecture est désactivée tant que vous ne l'avez pas choisie, et une explication n'est écrite que sur une touche. Une installation plus ancienne que la 0.31.0 garde la relecture activée | *automatic review* et *explanation of a change*, dans les réglages |
+| **Vers Anthropic :** les changements d'un travail fini, pour une relecture ou une explication par une deuxième IA | Quand vous la demandez. Toute seule seulement si vous l'avez activée : sur une installation neuve, aucune des deux ne démarre d'elle-même. Une installation plus ancienne que la 0.31.0 garde la relecture activée | *automatic review* et *explanation of a change*, dans les réglages |
 | **Vers Anthropic :** un compte rendu, un message, votre avis ou l'action suivante, à un agent au repos | Quand un agent qu'il dirige finit ou pose une question, quand quelqu'un lui écrit, quand vous répondez | *reports*, dans les réglages, pour les comptes rendus seulement |
 | **Vers Anthropic :** les noms et emplacements de vos projets, et ce qu'ouvre l'IA du premier démarrage : les fichiers qui décrivent un projet, comme son README. [Un hook de volee lui refuse le reste](#ce-que-peuvent-faire-les-sessions-dia-de-volee) | Seulement si vous acceptez [de l'aide au premier démarrage](first-start.md#3-une-ia-complète-la-liste-si-vous-le-voulez) | Tapez `m` sur cet écran : vous choisissez vos projets à la main, sans IA |
 | **Vers GitHub :** des questions sur vos pull requests, et la demande d'en fusionner une | Pendant que des agents travaillent sur des branches ; quand vous fusionnez | Sans `gh`, rien n'y part, mais volee ne peut pas fusionner un projet hébergé sur GitHub. [Chez un autre hébergeur](../reference/code-hosts.md), il ne fusionne jamais |
 | **Vers l'hébergeur de votre projet :** un `git fetch`, et la liste de ses étiquettes | Avant que volee lance un agent ; pendant qu'une mission (un objectif et ses agents) prépare une version | Aucun réglage ne l'arrête |
 
-Tout ce qui part vers Anthropic compte dans votre quota Claude. La ligne qui décrit un agent
-demande un appel court à un petit modèle ; une relecture ou une explication lit tout le changement, et volee dit ce que coûte une explication avant que vous la demandiez. Quand vous changez le
-modèle d'un agent, toute sa conversation est renvoyée, une seule fois : plus elle est
-longue, plus elle utilise de quota.
+Tout ce qui part vers Anthropic compte dans votre quota Claude. La ligne qui décrit un agent demande un appel court
+à un petit modèle ; une relecture ou une explication lit tout le changement, et volee dit ce que coûte une
+explication avant que vous la demandiez. Rien n'est annoncé avant celles qui démarrent toutes seules. Quand vous
+changez le modèle d'un agent, toute sa conversation est renvoyée, une seule fois : plus elle est longue, plus elle
+utilise de quota.
 
 La relecture et les comptes rendus se règlent dans volee : tapez `,`. Le changement prend effet
 immédiatement. Les descriptions se désactivent dans `~/.config/volee/config.lua` ; lancez ensuite `volee

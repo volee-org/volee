@@ -87,9 +87,9 @@ combien il y en a.
 
 ## Demander à une IA de l'expliquer, ou de le lire aussi
 
-Ce sont deux avis d'une IA, et l'écran le dit. Aucun ne bloque quoi que ce soit, et **aucun n'est demandé
-sans vous**, sauf si vous en avez décidé autrement. [À quoi sert chacun, ce qu'il peut faire et ce qu'il
-envoie](ai-review.md).
+Ce sont deux avis d'une IA, et l'écran le dit. Aucun ne bloque quoi que ce soit. Chacun démarre **quand vous le
+demandez**, ou **de lui-même** chaque fois qu'un agent finit un travail, si vous l'avez activé. [À quoi sert
+chacun, ce qu'il peut faire et ce qu'il envoie](ai-review.md).
 
 **L'explication** (`a`, dans To review ou dans la fenêtre de relecture) dit ce que fait le changement,
 pourquoi, où regarder d'abord, et ce qu'il ne contient pas. Quand cela aide, elle dessine les parties de
@@ -118,11 +118,11 @@ sous **AI review**, sur le travail, chacune à sa ligne. Elle peut laisser passe
 Cette IA ne peut que lire. Elle n'a pas de shell, donc elle ne peut pas lancer vos tests, et elle n'a aucun
 outil qui écrit. Elle lit le changement que volee lui donne, et les fichiers du dossier de l'agent.
 
-Les deux envoient le changement à Anthropic et utilisent votre quota Claude. La relecture se lance toute
-seule sur chaque travail fini seulement si vous avez activé [le réglage *automatic
-review*](../start/security.md#ce-qui-sort-de-votre-machine) (relecture automatique). Il est désactivé sur
-une nouvelle installation ; une installation d'avant la 0.31.0 le garde activé tant que vous ne le changez
-pas.
+Les deux envoient le changement à Anthropic et utilisent votre quota Claude : quand vous le demandez, ou à chaque
+travail fini si vous l'avez activé. [Les réglages](../start/security.md#ce-qui-sort-de-votre-machine) sont
+*automatic review* (relecture automatique) et *explanation of a change* (explication d'un changement). Sur une
+nouvelle installation, aucune des deux ne démarre d'elle-même ; une installation d'avant la 0.31.0 garde la
+relecture activée tant que vous ne la changez pas.
 
 ## Demander une correction
 

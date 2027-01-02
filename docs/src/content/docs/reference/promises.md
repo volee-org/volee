@@ -86,9 +86,10 @@ that fails refuses.
 
 ## The AI review and the explanation
 
-volee starts them only when you ask, or when you turned the automatic review on. Since 0.34.0 the session only
-reads: three tools, no shell, no tool that writes, no network tool, no tool of an MCP server, no hook, and a
-ceiling on its cost. It loads your own Claude Code settings and never those of the copy it reads.
+volee starts them when you ask, or by themselves each time a work finishes, if you turned that on. On a new
+installation, neither starts by itself. Since 0.34.0 the session only reads: three tools, no shell, no tool that
+writes, no network tool, no tool of an MCP server, no hook, and a ceiling on its cost. It loads your own Claude
+Code settings and never those of the copy it reads.
 
 - That it cannot read outside the copy it reviews, and does not load the `CLAUDE.md` of that copy, is measured on
   Claude Code 2.1.358. No option of Claude Code promises it.

@@ -163,7 +163,7 @@ built to pass for you: see [What volee trusts](#what-volee-trusts).
   | --- | --- | --- |
   | Resuming a stopped session, to give it a message, your opinion, a report or the next action of its mission | On | *reports* in the settings (`,`), or `reports = { wake = false }`: for the reports only |
   | Describing an agent in one line, from the beginning of its task, with no tool | On | `descriptions = { model = false }` in `config.lua` |
-  | Reviewing or explaining finished work, in a session that only reads (see below) | The automatic review is off on a new installation until you choose it; an installation older than 0.31.0 keeps it on. An explanation is written only on a key, unless you set `review.explain` otherwise | *automatic review* and *explanation of a change* in the settings, or `review = { auto = false }`: then only when you ask |
+  | Reviewing or explaining finished work, in a session that only reads (see below) | Only when you ask. Each starts by itself when a work finishes only if you turned that on: `review.auto` for the review, `review.explain` for the explanation. On a new installation, neither does; one older than 0.31.0 keeps the automatic review on | *automatic review* and *explanation of a change* in the settings, or `review = { auto = false, explain = "on_a_key" }`: then only when you ask |
 
 - **The session that reviews or explains a change only reads.** What it reads goes to Anthropic.
   - It has three tools (`Read`, `Grep`, `Glob`): no shell, no tool that writes, no network tool,

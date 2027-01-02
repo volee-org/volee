@@ -90,14 +90,17 @@ part of volee: it says the step and the keys.
 `volee demo` lets you press the same keys on invented agents, and
 [First steps](https://volee-org.github.io/volee/start/first-steps/) goes through them one by one.
 
-### A second opinion, when you ask
+### A second opinion, when you want one
 
-Before you read a finished change, volee can ask a second AI for help, and only when you ask: `r` for a
-review that looks for defects, `a` for an explanation with a drawing of the parts the change touches. Both
-run in a session volee starts apart from your agent, which can only read: no shell, no tool that writes.
-They use your Claude quota and send the change to Anthropic, and what they use is said before anything
-leaves. Both are opinions: they merge nothing and decide nothing, and you still read the change.
-[The AI review and the explanation](https://volee-org.github.io/volee/guides/ai-review/)
+Before you read a finished change, volee can ask a second AI for help: `r` for a review that looks for
+defects, `a` for an explanation with a drawing of the parts the change touches. Each starts **when you
+ask**, or **by itself** each time an agent finishes a work, if you turn that on in the settings (`,`). On a
+new installation, neither starts by itself.
+
+Both run in a session volee starts apart from your agent, which can only read: no shell, no tool that
+writes. They use your Claude quota and send the change to Anthropic. Both are opinions: they merge nothing
+and decide nothing, and you still read the change. [The AI review and the
+explanation](https://volee-org.github.io/volee/guides/ai-review/)
 
 ### For something larger
 
@@ -129,10 +132,10 @@ that moves is a fact.
 
 ## What it does to your machine
 
-- **What it sends.** volee has no server, no account and no usage statistics. But it runs `claude` with your
-  own account, on your quota, and **the beginning of each agent's task goes to Anthropic without being
+- **What it sends.** volee has no server, no account and no usage statistics. But it runs `claude` with
+  your own account, on your quota, and **the beginning of each agent's task goes to Anthropic without being
   asked**, to write one line about it. A finished change goes too when you ask for an AI review or an
-  explanation of it.
+  explanation of it, or each time a work finishes if you turned that on.
 - **What it keeps.** Your history, which holds your prompts and your agents' commands, stays on your machine
   in `~/.local/state/volee/daemon`, **not encrypted**.
 - **What it writes.** With your yes, its own lines in `~/.claude/settings.json`, and the copies of your

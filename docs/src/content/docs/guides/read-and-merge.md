@@ -82,8 +82,9 @@ are.
 
 ## Ask an AI to explain it, or to read it too
 
-Both are opinions of an AI, and are said to be. Neither blocks anything, and **neither is asked without you**,
-unless you chose otherwise. [What each is for, what it may do and what it sends](ai-review.md).
+Both are opinions of an AI, and are said to be. Neither blocks anything. Each starts **when you ask**, or **by
+itself** each time an agent finishes a work, if you turn that on. [What each is for, what it may do and what it
+sends](ai-review.md).
 
 **The explanation** (`a`, in To review or in the review window) says what the change does, why, where to look
 first, and what is not in it. When it helps, it draws the parts of your project that the change touches, and
@@ -111,9 +112,10 @@ the work, each remark at its line. It may miss something.
 That AI can only read. It has no shell, so it cannot run your tests, and it has no tool that writes. It reads
 the change that volee gives it, and the files of the folder of the agent.
 
-Both send the change to Anthropic and use your Claude quota. The review runs by itself on each finished work
-only if you turned on [the *automatic review* setting](../start/security.md#what-leaves-your-machine). It is
-off on a new installation; an installation from before 0.31.0 keeps it on until you change it.
+Both send the change to Anthropic and use your Claude quota: when you ask, or each time a work finishes if you
+turned that on. [The settings](../start/security.md#what-leaves-your-machine) are *automatic review* and
+*explanation of a change*. On a new installation, neither starts by itself; an installation from before 0.31.0
+keeps the review on until you change it.
 
 ## Ask for a fix
 

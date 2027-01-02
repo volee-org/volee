@@ -14,7 +14,7 @@ An older version, from 0.19.0 to 0.33.0, with the AI review in use:
 | Your question | The answer |
 | --- | --- |
 | Can it allow a command without me? | **No.** Silence is never a yes, and when an agent tries to answer for you, volee refuses |
-| Does it send my code somewhere? | **Yes, to Anthropic, through your own Claude account.** Without being asked: the beginning of each agent's task. The changes themselves, when you ask for an AI review or an explanation, or each time if you turned the automatic review on: on a new installation it is off until you choose it. Never to us: volee has no server |
+| Does it send my code somewhere? | **Yes, to Anthropic, through your own Claude account.** Without being asked: the beginning of each agent's task. The changes themselves, when you ask for an AI review or an explanation, or each time a work finishes if you turned that on: on a new installation, neither starts by itself. Never to us: volee has no server |
 | Can it merge without me? | **Not by itself, unless you turn it on**, project by project. Then low risk changes, or more if your own rules say so; never one rated high. It waits for the checks of the pull request on your [code host](../reference/code-hosts.md), and is refused when one fails or cannot be read. A check that appears more than a minute after the others passed is not waited for, unless it is required there: make the ones that count required, for the branch you merge into |
 | Can an agent merge? | **Yes, a lead**: an agent that talks with you and follows everything, for the work under it only. It is told to do so only when you ask, and volee cannot check that you did |
 | Can someone on the network reach it? | **No.** It listens on your machine only |
@@ -36,15 +36,16 @@ programs that use the network, with your sign-ins: `claude`, `gh` and `git`.
 | What goes | When | To stop it |
 | --- | --- | --- |
 | **To Anthropic:** the beginning of an agent's task, to write the line that says what it is for | **On.** Once per agent, again if its task changes | `descriptions` below |
-| **To Anthropic:** the changes of a finished work, for a review or an explanation by a second AI | When you ask. By itself only if you turned it on: on a new installation the review is off until you choose it, and an explanation is written only on a key. An installation older than 0.31.0 keeps the review on | *automatic review* and *explanation of a change*, in the settings |
+| **To Anthropic:** the changes of a finished work, for a review or an explanation by a second AI | When you ask. By itself only if you turned it on: on a new installation, neither starts by itself. An installation older than 0.31.0 keeps the review on | *automatic review* and *explanation of a change*, in the settings |
 | **To Anthropic:** a report, a message, your opinion or the next task, to an agent at rest | When an agent it is in charge of ends or asks, when somebody writes to it, when you answer | *reports*, in the settings, for the reports only |
 | **To Anthropic:** the names and places of your projects, and what the AI of the first start opens: the files that describe a project, such as its README. [A hook of volee refuses the rest](#what-the-ai-sessions-of-volee-may-do) | Only if you accept [help the first time](first-start.md#3-an-ai-completes-the-list-if-you-want) | Press `m` on that screen: you do the same by hand, without an AI |
 | **To GitHub:** questions about your pull requests, and the merge of one | While agents work on branches; when you merge | Without `gh`, nothing goes there, and volee cannot merge a project that is on GitHub. [On another host](../reference/code-hosts.md), it never merges |
 | **To where your project is hosted:** a `git fetch`, and the list of its tags | Before volee starts an agent; while a mission, a goal and its agents, prepares a version | No setting |
 
-All that goes to Anthropic uses your Claude quota. A description is one short call to a
-small model; a review or an explanation reads the whole change, and volee says what an explanation costs before you ask. When you change the model of an agent, its whole
-conversation is sent again, one time: the longer it is, the more quota that uses.
+All that goes to Anthropic uses your Claude quota. A description is one short call to a small model; a review or an
+explanation reads the whole change, and volee says what an explanation costs before you ask. Nothing is said before
+those that start by themselves. When you change the model of an agent, its whole conversation is sent again, one
+time: the longer it is, the more quota that uses.
 
 The review and the reports are in volee's settings: press `,`. The change counts immediately. The
 descriptions are turned off in `~/.config/volee/config.lua`, then with `volee daemon

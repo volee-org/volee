@@ -8,6 +8,9 @@ of help with that reading. **The AI review** looks for defects in the change. **
 change does and where to look first. Both are opinions of a model, and are said to be: neither decides, merges or
 blocks anything, and you still read the change.
 
+Each starts when you ask, or by itself each time an agent finishes a work, if you turn that on. On a new
+installation, neither starts by itself.
+
 Both are asked of one kind of session, which this page calls the review session: a session of Claude Code that
 volee starts by itself, apart from the agent that wrote the code.
 
@@ -16,10 +19,10 @@ volee starts by itself, apart from the agent that wrote the code.
 | What | The AI review | The explanation |
 | --- | --- | --- |
 | When it starts | When you press `r`. By itself on each finished work only if you turned *automatic review* on | When you press `a`. Ahead of time only if you set *explanation of a change* to more than *only on a key* |
-| On a new installation | Off until you ask | Off until you ask |
+| On a new installation | Only when you ask | Only when you ask |
 | What it may do | Read the change and the files of the agent's folder. No shell, no tool that writes | The same |
 | What leaves your machine | The change, and the files the session opens, go to Anthropic through your Claude account | The same |
-| What it uses | Your Claude quota | Your Claude quota. The time and the tokens are said before you ask |
+| What it uses | Your Claude quota | Your Claude quota. The time and the tokens are said before you ask, not when it is written ahead of time |
 | How to turn it off | `review = { enabled = false }` in `config.lua`: no review at all, not even with `r` | Leave the setting on *only on a key*, and do not press `a` |
 
 <!-- film: the explanation with its drawings, then the AI review, in the review window -->
@@ -55,9 +58,9 @@ This is not `/code-review` of Claude Code, which you can still run yourself in a
 
 - **When you ask.** `r` on a finished work, in the tree, in To review (`R`) or on the open work. In the review
   window (`d`), `r` first shows what it would use, and nothing leaves before `↵`.
-- **By itself, only if you turned it on.** With *automatic review* on, a review starts as soon as an agent has
-  finished work, that is, as soon as its branch has commits that its base does not have. It is the line
-  *automatic review* of the settings (`,`), or `review = { auto = true }` in `config.lua`.
+- **By itself, only if you turned it on.** With *automatic review* on, a review starts, and the change is sent, as
+  soon as an agent has finished work, that is, as soon as its branch has commits that its base does not have. It is
+  the line *automatic review* of the settings (`,`), or `review = { auto = true }` in `config.lua`.
 - **On a new installation it is off.** An installation from before 0.31.0 keeps it on until you change it.
 - **Once for a commit.** A commit that was reviewed is not reviewed again: what was found is kept for it. When the
   agent commits again, it is a new change to review.
@@ -152,13 +155,14 @@ In the parts touched, no file of the change is left out: those that are in no pa
   tokens it reads and writes, measured on your own machine once it has run some. Nothing leaves before `↵`. `ctrl+x`
   stops a writing.
 - **Ahead of time, only if you chose it.** The line *explanation of a change* of the settings has three values:
-  *only on a key*, when the work touches several parts, or always. It is
-  [`review.explain`](../reference/settings.md#review) in `config.lua`, and `on_a_key` unless you change it. Ahead
-  of time it shares one session with the automatic review: never two sessions for one commit.
+  *only on a key*, when the work touches several parts, or always. In the last two, the change is sent when the
+  work finishes, and nothing is asked of you then. It is [`review.explain`](../reference/settings.md#review) in
+  `config.lua`, and `on_a_key` unless you change it. Ahead of time it shares one session with the automatic review:
+  never two sessions for one commit.
 - **From a shell.** `volee review <agent> --explain`; `--price` says what it would use, and asks nothing.
 - **Not above 250 KB of diff.** Nothing is asked then, and volee says so.
 
-Only you ask, and only you stop a writing. An agent can read an explanation that is written.
+Only you ask or change that setting, and only you stop a writing. An agent can read an explanation that is written.
 
 ### Its language
 

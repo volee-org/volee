@@ -197,7 +197,8 @@ window](../guides/read-and-merge.md#ask-an-ai-to-explain-it-or-to-read-it-too), 
 - **In your language.** It is written in [the language of the AI](#ai), names of the code left as they are. When
   the answer came back in another language, it says so: your own Claude Code instructions can win over the request
   of volee.
-- **Only you ask**, and only you stop a writing. An agent can read what is written.
+- **Only you ask**, or `review.explain` if you set it so, and only you stop a writing. An agent can read what is
+  written.
 - **Not above 250 KB of diff.** Nothing is asked then, and volee says so.
 
 Two known limits of 0.34.0: in French, a line of an explanation may begin with `:`, and names of the code keep
