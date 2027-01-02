@@ -107,7 +107,7 @@ export const SCREENS = {
     read: ["live/mod.rs:normal_key", "live/mod.rs:ended_key", "live/mod.rs:leave_view"],
   },
   "Write to an agent": { read: ["act/mod.rs:text_key[enter esc u]", "write.rs:write_key"] },
-  "A new lead or mission": { read: ["launch/form.rs:key", "app.rs:press[o]"], besides: { backspace: TYPED } },
+  "A new lead or mission": { read: ["launch/form.rs:key", "launch/subject.rs:answer_key", "app.rs:press[o n]"], besides: { backspace: TYPED } },
   Link: { read: ["link.rs:key"], besides: { backspace: TYPED } },
   Resume: { read: ["act/again.rs:again_key"] },
   Prepare: {
