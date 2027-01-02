@@ -3092,9 +3092,9 @@ fn round(
         now,
         pace.settle_ms(),
     );
+    let before = read(path);
     for event in found.iter_mut().filter(|e| e.what == What::Ended) {
-        let mut agents = whole.agents.iter();
-        let child = agents.find(|a| a.session_id == event.child);
+        let child = whole.agents.iter().find(|a| a.session_id == event.child);
         let Some(mission) = child.and_then(|a| a.mission.as_deref()) else {
             continue;
         };
@@ -3110,10 +3110,12 @@ fn round(
             );
         } else if event.asks
             && event.key.starts_with("e:")
+            && !before.said(&event.key)
             && let Some(child) = child
         {
             let facts = stops.get(&child.session_id);
-            event.while_on = goes_on::of(&whole, &launches, child, facts, now);
+            event.while_on = goes_on::of(&whole, &launches, child, facts, now)
+                .filter(|_| !goes_on::check_failed(actions, agents, child));
             event.asks = event.while_on.is_none();
         }
     }

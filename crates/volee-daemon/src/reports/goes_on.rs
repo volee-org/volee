@@ -7,17 +7,21 @@
 //! goes on, whose end the same parent will be told: [`still`] is looked at again at each
 //! round, and the report wakes its parent once that no longer holds.
 //!
-//! Pure.
+//! Pure, but for [`check_failed`].
 
 use volee_core::AgentState;
 use volee_core::proof::Doubt;
+use volee_proto::act::ProofView;
 use volee_proto::records::LaunchRecord;
 use volee_proto::ui::{MissionCard, Place, Snapshot, UiAgent};
 use volee_proto::waits::unanswered;
 use volee_proto::work::{Action, Origin, Step};
 
 use super::{StopFacts, at_rest, busy, mission_of};
+use crate::actions::Actions;
+use crate::agents_view::Agents;
 use crate::missions::wait_for_an_agent;
+use crate::review::Target;
 
 /// How long after the last turn of an agent its report may still come: the turn settles,
 /// and git is read.
@@ -37,7 +41,7 @@ pub(super) fn of(
     let waits = child.waits_for_person.is_some()
         || child.asks_above.is_some()
         || unanswered(snapshot, child).is_some();
-    if waits || child.interrupted.is_some() || check_may_have_failed(child) {
+    if waits || child.interrupted.is_some() {
         return None;
     }
     let mission = mission_of(snapshot, child)?;
@@ -168,10 +172,29 @@ fn agent_under<'a>(snapshot: &'a Snapshot, launch: &str, parent: &str) -> Option
     (stands && agent.parent.as_deref() == Some(parent)).then_some(agent)
 }
 
-/// Whether the check of what `child` did failed, or volee cannot say that it did not. A
-/// project that declares none has none that failed.
-fn check_may_have_failed(child: &UiAgent) -> bool {
-    child.proof.as_ref().map_or(child.finished, |proof| {
+/// What volee knows of the check of what `child` did, asked for now: the card says it
+/// only once the whole mission rests. Git is read: only for a report not made yet.
+pub(super) fn check_failed(actions: &Actions, agents: &Agents, child: &UiAgent) -> bool {
+    let known = agents.known();
+    let mut cards = known.iter().flat_map(|now| &now.view.agents);
+    let Some(card) = cards.find(|card| card.session_id == child.session_id) else {
+        return true;
+    };
+    if card.repo.is_none() {
+        // No project, and no check.
+        return false;
+    }
+    let said = Target::of(card).and_then(|target| {
+        let tip = target.tip()?;
+        actions.proof(&target, &tip, &card.session_id)
+    });
+    may_have_failed(said.map(|said| said.view()).as_ref())
+}
+
+/// Whether the check failed, or volee cannot say that it did not. A project that
+/// declares none has none that failed.
+fn may_have_failed(proof: Option<&ProofView>) -> bool {
+    proof.is_none_or(|proof| {
         let undeclared = proof.says.contains(Doubt::NotDeclared.says());
         proof.key == "failed" || proof.key == "unknown" && !undeclared
     })
@@ -179,7 +202,6 @@ fn check_may_have_failed(child: &UiAgent) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use volee_proto::act::ProofView;
     use volee_proto::ui::WaitsForPerson;
     use volee_proto::weight::QuotaWait;
     use volee_proto::work::Asker;
@@ -358,28 +380,19 @@ mod tests {
                 declared: true,
             });
         });
-        for (key, says) in [
-            ("failed", "failed: the last run"),
-            ("unknown", "unknown: cut"),
-        ] {
-            asks(key, &|t| {
-                t.agents[0].proof = Some(ProofView {
-                    key: key.to_owned(),
-                    says: says.to_owned(),
-                });
-            });
-        }
-        asks("its check is not read yet", &|t| {
-            t.agents[0].finished = true
-        });
     }
 
     #[test]
-    fn a_project_with_no_check_has_none_that_failed() {
-        let says = format!("unknown: {}", Doubt::NotDeclared.says());
-        let key = "unknown".to_owned();
-        let none = two().with(|t| t.agents[0].proof = Some(ProofView { key, says }));
-        assert!(none.quiet());
+    fn a_check_that_failed_or_cannot_be_read_wakes_it() {
+        let says = |key: &str, says: &str| {
+            let (key, says) = (key.to_owned(), says.to_owned());
+            may_have_failed(Some(&ProofView { key, says }))
+        };
+        assert!(says("failed", "failed: the last run") && says("unknown", "unknown: cut"));
+        assert!(may_have_failed(None));
+        assert!(!says("tested", "tested") && !says("never", "never tested"));
+        // A project with no check has none that failed.
+        assert!(!says("unknown", Doubt::NotDeclared.says()));
     }
 
     #[test]
