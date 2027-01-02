@@ -25,7 +25,7 @@ const SPANISH: &str = "Put every sentence in Spanish for the visitors";
 const WHY: &str = "only the words of the page change";
 
 impl World {
-    fn asks(&self, name: &str, task: &str, parent: Option<&str>) -> OpenParams {
+    pub(super) fn asks(&self, name: &str, task: &str, parent: Option<&str>) -> OpenParams {
         OpenParams {
             record: LaunchRecord {
                 task: Some(task.to_owned()),
@@ -36,13 +36,13 @@ impl World {
         }
     }
 
-    async fn open(&self, params: OpenParams) -> Result<Opened, String> {
+    pub(super) async fn open(&self, params: OpenParams) -> Result<Opened, String> {
         let said = self.client.call::<LaunchOpen>(params).await;
         said.map_err(|error| error.to_string())
     }
 
     /// Opens `landing`, asked by `parent`.
-    async fn landing(&self, parent: Option<&str>) {
+    pub(super) async fn landing(&self, parent: Option<&str>) {
         let opened = self.open(self.asks("landing", LANDING, parent)).await;
         assert!(matches!(opened, Ok(Opened::Alone { .. })), "{opened:?}");
         self.mission("landing", |_| true).await;
@@ -91,7 +91,7 @@ impl World {
     }
 
     /// The names of the open missions.
-    async fn open_ones(&self) -> Vec<String> {
+    pub(super) async fn open_ones(&self) -> Vec<String> {
         let snapshot = self.snapshot(|s| !s.missions.is_empty()).await;
         let open = snapshot.missions.into_iter();
         open.filter(|m| m.closed_on.is_none())
@@ -99,7 +99,7 @@ impl World {
             .collect()
     }
 
-    fn journal_says(&self, words: &str) -> bool {
+    pub(super) fn journal_says(&self, words: &str) -> bool {
         let journal = self.store.journal(50).unwrap();
         journal.iter().any(|line| line.message.contains(words))
     }
@@ -523,11 +523,7 @@ async fn a_script_neither_joins_nor_asks() {
 }
 
 /// Another daemon on the same database: the one that starts after a stop.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_launch_still_waits_for_a_daemon_that_starts_again() {
-    let world = start().await;
-    world.landing(None).await;
-    let id = world.argued(None).await;
+pub(super) async fn starts_again(world: &World) -> Client {
     let first = Paths::rooted(world.repo.with_file_name("volee"));
     let paths = Paths {
         socket: first.socket.with_file_name("again.sock"),
@@ -553,7 +549,15 @@ async fn a_launch_still_waits_for_a_daemon_that_starts_again() {
         paths,
     };
     tokio::spawn(Daemon::serve(listener, config));
-    let again = Client::connect(&socket).await.unwrap();
+    Client::connect(&socket).await.unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_launch_still_waits_for_a_daemon_that_starts_again() {
+    let world = start().await;
+    world.landing(None).await;
+    let id = world.argued(None).await;
+    let again = starts_again(&world).await;
     let waiting = again.call::<SubjectList>(Empty {}).await.unwrap();
     assert_eq!(waiting.len(), 1);
     assert_eq!((waiting[0].id, waiting[0].because.as_str()), (id, WHY));

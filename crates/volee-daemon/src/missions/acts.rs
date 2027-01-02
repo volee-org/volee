@@ -491,7 +491,7 @@ fn find<'a>(
         .ok_or_else(|| format!("the mission {mission} has no action {id}"))
 }
 
-fn open<'a>(here: &Here<'a>, mission: &str) -> Result<&'a LaunchRecord, String> {
+pub(super) fn open<'a>(here: &Here<'a>, mission: &str) -> Result<&'a LaunchRecord, String> {
     let record = record_of(here.launches, mission);
     let record = record.ok_or_else(|| format!("no open mission is called {mission}"))?;
     not_closing(here.store, mission)?;
@@ -710,7 +710,7 @@ pub(super) fn name(
 
 /// Why `action`, which the agent it was launched for did not get, is not given again:
 /// that agent came, runs, or may still come, and two would do it (ADR 0061).
-fn still_comes(here: &Here, action: &Action) -> Result<(), String> {
+pub(super) fn still_comes(here: &Here, action: &Action) -> Result<(), String> {
     let its = |l: &&LaunchRecord| {
         action.agent.as_ref() == Some(&l.id) && l.action == Some(action.id) && l.done_at.is_none()
     };
@@ -1065,7 +1065,7 @@ fn drop_one(
 }
 
 /// The name of the agent an action went to.
-fn name_of_agent(here: &Here, action: &Action) -> String {
+pub(super) fn name_of_agent(here: &Here, action: &Action) -> String {
     let its = |l: &&LaunchRecord| Some(&l.id) == action.agent.as_ref();
     let launch = here.launches.iter().find(its);
     launch.map_or_else(|| "its agent".to_owned(), |l| l.name.clone())

@@ -65,6 +65,60 @@ pub fn held_by(repo: &Path, tip: &str, other: &str, lacking: &[&str]) -> Result<
     }
 }
 
+/// A commit, as [`made`] lists it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Made {
+    /// Its whole id.
+    pub id: String,
+    /// When its author made it, in seconds since the Unix epoch: writing it again
+    /// does not change that.
+    pub at: i64,
+    /// Its first line.
+    pub subject: String,
+}
+
+/// The commits that one of `tips` has and none of `lacking` has, the oldest first. A
+/// name of either that is no commit here is left out.
+///
+/// # Errors
+///
+/// When git does not answer.
+pub fn made(repo: &Path, tips: &[&str], lacking: &[&str]) -> Result<Vec<Made>, GitError> {
+    let mut args = ["log", "--no-show-signature", "--reverse", "--topo-order"]
+        .map(str::to_owned)
+        .to_vec();
+    args.push("--format=%H %at %s".to_owned());
+    let options = args.len();
+    for name in tips {
+        if exists(repo, name)? {
+            args.push((*name).to_owned());
+        }
+    }
+    if args.len() == options {
+        return Ok(Vec::new());
+    }
+    for name in lacking {
+        if exists(repo, name)? {
+            args.push(format!("^{name}"));
+        }
+    }
+    args.push("--".to_owned());
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let (code, said) = ask(repo, &args)?;
+    if code != Some(0) {
+        return Err(failed(&args, code, &said));
+    }
+    let read = |line: &str| {
+        let mut parts = line.splitn(3, ' ');
+        Some(Made {
+            id: parts.next()?.to_owned(),
+            at: parts.next()?.parse().ok()?,
+            subject: parts.next().unwrap_or_default().to_owned(),
+        })
+    };
+    Ok(said.lines().filter_map(read).collect())
+}
+
 /// The files that conflict when `theirs` is merged into `ours`, as `git merge`
 /// would find them; none when it merges cleanly. Nothing is merged: git writes
 /// the result as loose objects nothing refers to, which it prunes by itself.
@@ -157,6 +211,10 @@ mod tests {
         bench.git(&["update-ref", "refs/remotes/origin/main", "mission/one~1"]);
         assert_eq!(beyond(repo, "mission/one", &lacking).unwrap(), 1);
         assert!(beyond(repo, "no-such-branch", &["main"]).is_err());
+        let list = made(repo, &["mission/one", "gone"], &["main", "nobody"]).unwrap();
+        assert_eq!(list.len(), 2);
+        assert!(list.iter().all(|one| one.id.len() == 40 && one.at > 0));
+        assert_eq!(made(repo, &["gone"], &["main"]).unwrap(), []);
     }
 
     #[test]

@@ -129,6 +129,12 @@ pub(crate) async fn dispatch(
             missions::resolve_some(shared, &mut params.to);
             respond(crate::hand::asked(shared, peer, params).await)
         }
+        volee_proto::split::MissionSplit::NAME => {
+            let mut params = parse::<volee_proto::split::MissionSplit>(params)?;
+            missions::resolve(shared, &mut params.mission);
+            missions::resolve_some(shared, &mut params.into);
+            respond(missions::split(shared, peer, params).await)
+        }
         volee_proto::grow::MissionGrowBack::NAME => {
             let mut params = parse::<volee_proto::grow::MissionGrowBack>(params)?;
             missions::resolve(shared, &mut params.mission);

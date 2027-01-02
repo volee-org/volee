@@ -44,6 +44,44 @@ pub(crate) fn rewrite(
     store.rewrite_launch(id, &body(&record)?)
 }
 
+/// Changes the open launches `ids` as one fact, and writes `new` with them: a daemon
+/// that dies leaves all of it or nothing. `false`, and nothing written, when one of
+/// them is closed, or somebody else writes them all the time.
+pub(crate) fn change_together(
+    store: &Store,
+    new: Option<&LaunchRecord>,
+    ids: &[&str],
+    change: impl Fn(&mut LaunchRecord),
+    now: i64,
+) -> Result<bool, StoreError> {
+    /// How often they are read again when somebody else wrote one meanwhile.
+    const TRIES: usize = 5;
+    let new = match new {
+        Some(new) => Some((new.id.as_str(), body(new)?)),
+        None => None,
+    };
+    for _ in 0..TRIES {
+        let mut swaps = Vec::new();
+        for known in store.open_launches()? {
+            let Ok(mut record) = serde_json::from_str::<LaunchRecord>(&known) else {
+                continue;
+            };
+            if ids.contains(&record.id.as_str()) {
+                change(&mut record);
+                swaps.push((record.id.clone(), known, body(&record)?));
+            }
+        }
+        if swaps.len() != ids.len() {
+            return Ok(false);
+        }
+        let new = new.as_ref().map(|(id, body)| (*id, body.as_str()));
+        if store.swap_launches(new, &swaps, now)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// Changes each open launch `change` says it changed. One that somebody else
 /// writes at the same moment is read again. Whether one changed.
 pub(crate) fn change_all(

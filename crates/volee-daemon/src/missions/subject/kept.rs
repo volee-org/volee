@@ -76,6 +76,12 @@ impl Kept {
         waiting
     }
 
+    /// Whether a launch waits for the person beside the mission `launch`.
+    pub(crate) fn is_beside(&self, launch: &str) -> bool {
+        let mut beside = self.waiting.iter().flat_map(|waiting| &waiting.beside);
+        beside.any(|one| one.launch == launch)
+    }
+
     pub(super) fn write(&self, store: &LaunchStore) -> Result<(), String> {
         let text = serde_json::to_string(self).map_err(|error| error.to_string())?;
         store.with(|store| store.keep(KEY, &text))

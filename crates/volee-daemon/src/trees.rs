@@ -291,6 +291,44 @@ fn noted(record: &mut LaunchRecord, tree: &MissionTree, there: bool) {
     }
 }
 
+/// The branch of `mission` in `repo`, and its worktree, made when it has none yet:
+/// for an agent that goes there with a folder of its own. Whether it was made now.
+pub(crate) fn branch_of(
+    store: &crate::ui::LaunchStore,
+    config: &volee_config::Config,
+    launches: &[LaunchRecord],
+    mission: &LaunchRecord,
+    repo: &Path,
+) -> Result<(MissionTree, bool), String> {
+    let mut trees = mission.trees.iter().flatten();
+    let known = trees.find(|tree| tree.repo == repo);
+    if let Some(tree) = known.filter(|tree| tree.made_at != 0) {
+        if tree.folder.is_dir() {
+            return Ok((tree.clone(), false));
+        }
+        return Err(format!(
+            "the worktree of the mission {} is gone: {}",
+            mission.name,
+            tree.folder.display()
+        ));
+    }
+    let around = Around {
+        git: &GitCli::new(),
+        base: &|repo| {
+            let repos = config.current_repos();
+            volee_config::repo_at(&repos, repo)?.1.base.clone()
+        },
+        // Nobody is given that folder.
+        lived_in: &|_| false,
+        under_way: &|_| true,
+        note: &|id, tree, there| {
+            let open = store.rewrite(id, |record| noted(record, tree, there))?;
+            open.then_some(()).ok_or_else(|| CLOSED.to_owned())
+        },
+    };
+    Ok((make(repo, mission, known, launches, &around)?, true))
+}
+
 /// Gives the worker of `record` its place, and makes the branch of its mission
 /// when it is the first there: that branch is given too.
 fn seat(

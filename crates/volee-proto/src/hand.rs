@@ -53,6 +53,10 @@ pub struct Handed {
     /// Whether the agent was told.
     #[serde(default)]
     pub told: bool,
+    /// Its action was split off and took it along (ADR 0093): the way back is
+    /// another split, which takes the action back too.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub split: bool,
 }
 
 /// **The switch of this version.** volee makes no hand over advice and hands

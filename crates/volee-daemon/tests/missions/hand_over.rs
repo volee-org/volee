@@ -6,7 +6,7 @@ use volee_proto::hand::{HandOverParams, MissionHandOver};
 use super::*;
 
 /// What the hook of `id` is answered, as Claude Code reads it.
-async fn hears(world: &World, id: &str) -> String {
+pub(super) async fn hears(world: &World, id: &str) -> String {
     use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
     let message = hook_of(world.addr, id, &world.repo, "UserPromptSubmit", "go");
     let mut stream = TcpStream::connect(world.addr).await.unwrap();
@@ -26,14 +26,14 @@ async fn hand(world: &World, agent: &str, to: Option<&str>, back: bool) -> Acted
     world.client.call::<MissionHandOver>(params).await.unwrap()
 }
 
-fn commit(folder: &Path, file: &str, text: &str) -> String {
+pub(super) fn commit(folder: &Path, file: &str, text: &str) -> String {
     std::fs::write(folder.join(file), text).unwrap();
     git(folder, &["add", "."]);
     git(folder, &["commit", "-qm", file]);
     git(folder, &["rev-parse", "HEAD"]).trim().to_owned()
 }
 
-fn refs(world: &World) -> String {
+pub(super) fn refs(world: &World) -> String {
     git(
         &world.repo,
         &["for-each-ref", "--format=%(refname) %(objectname)"],
@@ -43,7 +43,7 @@ fn refs(world: &World) -> String {
 /// The mission `cart` with its first agent, and `web`, a second worker in a
 /// worktree of its own, at rest with its action done. The process of `web`
 /// and its folder.
-async fn cart_and_web(world: &World) -> (u32, PathBuf) {
+pub(super) async fn cart_and_web(world: &World) -> (u32, PathBuf) {
     let first = common::a_process();
     world.launched("cart", None, first).await;
     let pid = common::a_process();
@@ -73,13 +73,13 @@ async fn cart_and_web(world: &World) -> (u32, PathBuf) {
     (pid, seat.folder)
 }
 
-async fn says_done(world: &World, pid: u32, action: (&str, u32)) {
+pub(super) async fn says_done(world: &World, pid: u32, action: (&str, u32)) {
     let _by = common::run_by(pid);
     let said = world.done("Right", &[], Some(action)).await;
     assert!(said.ok, "{said:?}");
 }
 
-async fn deliver(world: &World, pid: u32) -> volee_proto::trees::Delivered {
+pub(super) async fn deliver(world: &World, pid: u32) -> volee_proto::trees::Delivered {
     let _by = common::run_by(pid);
     let said = world
         .client
@@ -87,7 +87,7 @@ async fn deliver(world: &World, pid: u32) -> volee_proto::trees::Delivered {
     said.await.unwrap()
 }
 
-fn mission_of(snapshot: &Snapshot, id: &str) -> Option<String> {
+pub(super) fn mission_of(snapshot: &Snapshot, id: &str) -> Option<String> {
     let mut agents = snapshot.agents.iter();
     agents.find(|a| a.session_id == id)?.mission.clone()
 }

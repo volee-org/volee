@@ -62,15 +62,15 @@ pub(crate) fn command(volee: &str, agent: &str, mission: Option<&str>) -> String
     }
 }
 
-fn real(path: &Path) -> PathBuf {
+pub(crate) fn real(path: &Path) -> PathBuf {
     path.canonicalize().unwrap_or_else(|_| path.to_owned())
 }
 
-fn local(branch: &str) -> String {
+pub(crate) fn local(branch: &str) -> String {
     format!("refs/heads/{branch}")
 }
 
-fn remote(branch: &str) -> String {
+pub(crate) fn remote(branch: &str) -> String {
     format!("refs/remotes/origin/{branch}")
 }
 
@@ -129,7 +129,7 @@ fn launch_of<'a>(launches: &'a [LaunchRecord], agent: &UiAgent) -> Option<&'a La
 }
 
 /// The branch of the mission of `record` its agent has a place on.
-fn tree_of<'a>(mission: &'a LaunchRecord, seat: &Seat) -> Option<&'a MissionTree> {
+pub(crate) fn tree_of<'a>(mission: &'a LaunchRecord, seat: &Seat) -> Option<&'a MissionTree> {
     let mut trees = mission.trees.iter().flatten();
     trees.find(|tree| tree.branch == seat.branch && tree.folder == seat.mission_folder)
 }
@@ -515,6 +515,7 @@ pub(crate) fn hand_over(
         words: text,
         action: None,
         told: false,
+        split: false,
     };
     let (parent, objective) = (to_record.parent.clone(), to_record.objective.clone());
     let place = Seat {
@@ -661,6 +662,15 @@ pub(crate) fn back(
             "{name} was not handed over: there is nothing to go back to"
         ));
     };
+    if handed.split {
+        return Err(format!(
+            "{name} came with its action, which goes back with it: {} mission split {}/{} --into {}",
+            crate::reports::program(),
+            shown(snapshot, &handed.to),
+            handed.action.unwrap_or_default(),
+            shown(snapshot, &handed.from),
+        ));
+    }
     if record_of(&launches, &handed.from).is_none() {
         return Err(format!(
             "the mission {} was closed since: {name} stays a worker of {}",

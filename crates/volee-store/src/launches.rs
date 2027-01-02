@@ -73,6 +73,30 @@ impl Store {
         Ok(changed > 0)
     }
 
+    /// Changes several open launches as one fact, with the launch `new` when there
+    /// is one: each of `swaps` is its id, its body as it is known and the one it
+    /// gets. `false`, and nothing written, when one of them was changed or closed
+    /// meanwhile.
+    pub fn swap_launches(
+        &self,
+        new: Option<(&str, &str)>,
+        swaps: &[(String, String, String)],
+        at: i64,
+    ) -> Result<bool, StoreError> {
+        // Dropped before its commit, it writes nothing.
+        let transaction = self.connection.unchecked_transaction()?;
+        for (id, known, body) in swaps {
+            if !self.swap_launch(id, known, body)? {
+                return Ok(false);
+            }
+        }
+        if let Some((id, body)) = new {
+            self.put_launch(id, body, at)?;
+        }
+        transaction.commit()?;
+        Ok(true)
+    }
+
     /// When the open launch `id` was first written, in milliseconds since the
     /// Unix epoch.
     pub fn launch_opened_at(&self, id: &str) -> Result<Option<i64>, StoreError> {
@@ -208,6 +232,25 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn launches_change_together_or_not_at_all() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("v.db")).unwrap();
+        store.put_launch("a", "one", 1).unwrap();
+        store.put_launch("b", "two", 2).unwrap();
+        let swap = |id: &str, known: &str, body: &str| [id, known, body].map(str::to_owned);
+        let swaps = |second: &str| {
+            [swap("a", "one", "one more"), swap("b", second, "two more")].map(Into::into)
+        };
+        // The second was changed meanwhile: neither the first nor the new one is written.
+        let new = Some(("c", "three"));
+        assert!(!store.swap_launches(new, &swaps("older"), 3).unwrap());
+        assert_eq!(store.open_launches().unwrap(), ["one", "two"]);
+        assert!(store.swap_launches(new, &swaps("two"), 3).unwrap());
+        let all = store.open_launches().unwrap();
+        assert_eq!(all, ["one more", "two more", "three"]);
+    }
 
     #[test]
     fn a_launch_is_replaced_closed_and_opened_again() {

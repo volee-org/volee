@@ -598,11 +598,11 @@ async fn start_on(
         move || volee_sound::Settings::load(&sounds, &home),
         move |kind, _| rings.lock().unwrap().push(kind),
     ));
-    let (notified, notifier) = (root.join("notified"), root.join("notify"));
+    let (notified, program) = (root.join("notified"), root.join("notify"));
     let script = format!("#!/bin/sh\necho \"$@\" >> '{}'\n", notified.display());
-    std::fs::write(&notifier, script).unwrap();
-    std::fs::set_permissions(&notifier, std::fs::Permissions::from_mode(0o755)).unwrap();
-    evidence.notifier = Some(volee_daemon::Notifier::with(notifier.to_string_lossy()));
+    std::fs::write(&program, script).unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    evidence.notifier = Some(volee_daemon::Notifier::with(program.to_string_lossy()));
     "false".clone_into(&mut evidence.settings.claude.command);
     let (socket, database) = (paths.socket.clone(), paths.database());
     let config = Config {
@@ -7320,3 +7320,7 @@ mod lead_names;
 /// One subject is one mission (ADR 0093).
 #[path = "missions/subjects.rs"]
 mod subjects;
+
+/// An action leaves the mission it was put in (ADR 0093, section 6).
+#[path = "missions/split.rs"]
+mod split;

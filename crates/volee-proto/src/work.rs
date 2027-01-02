@@ -114,6 +114,10 @@ pub struct Action {
     /// has its subject (ADR 0093).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unsure: bool,
+    /// The mission it was split off to while its work stayed here, mixed with the
+    /// rest: an action there says which commits to bring over (ADR 0093).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub split: Option<String>,
 }
 
 /// Whether somebody asked for an action or an agent of the mission proposed it.

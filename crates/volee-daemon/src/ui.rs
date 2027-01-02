@@ -1026,6 +1026,18 @@ impl LaunchStore {
         self.with(|store| crate::launches::rewrite(store, id, change))
     }
 
+    /// Changes the open launches `ids` as one fact, with `new` when there is one;
+    /// `false`, and nothing written, when one of them was closed.
+    pub(crate) fn change_together(
+        &self,
+        new: Option<&LaunchRecord>,
+        ids: &[&str],
+        change: impl Fn(&mut LaunchRecord),
+    ) -> Result<bool, String> {
+        let now = crate::acts::now_ms();
+        self.with(|store| crate::launches::change_together(store, new, ids, change, now))
+    }
+
     /// Whether there is, or was, a launch `id`, for the process `from`.
     pub(crate) fn is_written(&self, id: &str, from: Option<u32>) -> Result<bool, String> {
         self.with(|store| crate::launches::is_written(store, id, from))

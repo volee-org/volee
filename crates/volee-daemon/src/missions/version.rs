@@ -613,7 +613,7 @@ fn opens(
         Some(version) => format!("{}-{}", plain(&repo.name), version.number),
         None => name_from(text),
     };
-    let name = free(here, git, repo, &wanted)?;
+    let name = free(here, git, &repo.path, &wanted)?;
     let goal = match &version {
         Some(_) => format!("The next version of {}", repo.name),
         None => text.to_owned(),
@@ -684,18 +684,18 @@ pub(super) fn plain(name: &str) -> String {
 
 /// `wanted`, or with a number: no open mission has it, and what a closed one
 /// left (its branch, its folder) is never taken over.
-fn free(here: &Here, git: &GitCli, repo: &Repository, wanted: &str) -> Result<String, String> {
+pub(super) fn free(here: &Here, git: &GitCli, repo: &Path, wanted: &str) -> Result<String, String> {
     for more in 1..100 {
         let name = if more == 1 {
             wanted.to_owned()
         } else {
             format!("{wanted}-{more}")
         };
-        let folder = repo.path.join(".claude/worktrees").join(&name);
+        let folder = repo.join(".claude/worktrees").join(&name);
         if !is_taken(here.store, here.launches, &name)
             && !folder.exists()
             && git
-                .branch_tip(&repo.path, &format!("mission/{name}"))
+                .branch_tip(repo, &format!("mission/{name}"))
                 .map_err(|error| error.to_string())?
                 .is_none()
         {
