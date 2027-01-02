@@ -3,8 +3,7 @@
 - Status: Proposed. Would amend [0061](0061-all-work-is-a-mission.md): two open missions of one repository
   may not have the same subject, as they may not have the same name today. Not a practice of
   [0079](0079-volee-looks-after-good-practice.md): no setting turns it off. Goes with
-  [0094](0094-volee-protects-the-subscription.md), which says what the rest of 0.35.0 does for the
-  person's subscription.
+  [0094](0094-volee-protects-the-subscription.md), the rest of 0.35.0 for the person's subscription.
 - Date: 2027-01-02
 
 ## Context
@@ -12,18 +11,10 @@
 A mission opened beside another one on the same subject costs twice: two agents read the same files, and
 their branches meet at the merge. It happened twice (cases 1 and 2 below).
 
-What volee does today, by the code:
-
-- **Only names are compared.** The client refuses a name in use (`taken` and `no_room`,
-  `crates/volee-tui/src/launch/mod.rs`), and the daemon refuses it again under one lock (`may_add`,
-  `free_name` and `told`, `crates/volee-daemon/src/missions/launched.rs`).
-- **The lead is asked to look.** "when an open mission covers the subject, ask it there"
-  (`crates/volee-tui/src/launch/briefs/lead.md`). It is an instruction: nothing checks it.
-- **One door joins already.** `volee fix` adds an action to the open mission of the next version (ADR
-  0061). That stays as it is.
-- **The same words are noticed, too late.** When a launched agent comes after its mission was closed,
-  `of_a_closed_mission` (`crates/volee-daemon/src/missions/door.rs`) looks for a mission that asks for the
-  same goal, word for word.
+Today only names are compared: the client refuses a name in use (`taken`,
+`crates/volee-tui/src/launch/mod.rs`), and the daemon again, under one lock (`told`,
+`crates/volee-daemon/src/missions/launched.rs`). The lead is asked to look for an open mission (`lead.md`),
+and nothing checks it. `volee fix` joins already the mission of the next version (ADR 0061): that stays.
 
 The person decided: one subject is one mission, always. Work that an open mission covers joins it without
 asking. A second mission on that subject opens only on the person's yes.
@@ -44,7 +35,8 @@ one is named in the answer, with the command that closes it.
 
 **What is compared.** Its name and the names it was shown with (`names.rs`, ADR 0068), its objective, and
 each action that was not dropped, **one at a time**: the words of ten actions put together would look like
-everything. Then the files its branch changed, which git says.
+everything. Then the files its branch changed, which git says. Of a launch, an objective and an action,
+only the **short line** is read, never the whole task: two long tasks always share words (see Measured).
 
 ### 2. The words
 
@@ -54,8 +46,7 @@ everything. Then the files its branch changed, which git says.
   version, current, variation, page, and verbs of `choice.rs`, in full: `check*` would take `checkout`).
 - A closed table of pairs puts French and English together (`remboursement` and `refund`).
 - What is left are the **subject words**; a side that has none matches nothing but S1 and S2. The **stem**
-  of a name is its subject words: `landing-redesign` and `landing-5-variations` both have the stem
-  `landing`.
+  of a name is its subject words: `landing` for `landing-redesign` and for `landing-5-variations`.
 - An **area** is a place of the repository that a word names: a folder of its first two levels, by its
   name or the end of it (`daemon` for `crates/volee-daemon`), and one family that is fixed because its
   words never look alike: `site` (site, website, doc, documentation, guide, readme, logo, demo).
@@ -66,9 +57,9 @@ everything. Then the files its branch changed, which git says.
 | --- | --- | --- |
 | S1 | each side names one issue or pull request, and it is the same one of this repository | **same** |
 | S2 | the same words, once cleaned of accents and case | **same** |
-| S3 | the same stem, and the same set of subject words, one of which is no area; and not when each says numbers and they differ | **same** |
+| S3 | the same stem, and the same set of subject words, one of which is no area; and each does not say other numbers (ADR 93, ADR 94) | **same** |
 | V | both sides name areas, and none is common | **other**, whatever words they share |
-| D1 | two subject words in common, or all those of one side | unsure |
+| D1 | two subject words in common when one is in the name of the mission, three when none is, or all those of one side | unsure |
 | D2 | all the subject words of one side are areas, and the other side names one of them, or its branch changed files there | unsure |
 | D3 | a path both write, or that one writes and the other's branch changed (`paths_in`, `same`, `crates/volee-core/src/named.rs`) | unsure |
 | D4 | a stem that holds the other one | unsure |
@@ -76,9 +67,9 @@ everything. Then the files its branch changed, which git says.
 | | nothing of this | **other** |
 
 **The side it leans to.** A false match mixes two works in one branch, in silence. A missed one costs
-tokens. So S1 to S3 ask for equality, never for a likeness, and everything that is only alike is unsure.
-Unsure is cheap when the subject is the same: the caller joins with one more command, and the person is
-not asked.
+tokens. So S1 to S3 ask for equality, never for a likeness, and everything that is only alike is unsure. A
+line that volee cut (it ends with `…`) is equal to none. Unsure is cheap when the subject is the same: the
+caller joins with one more command, and the person is not asked.
 
 ### 4. Three answers
 
@@ -90,25 +81,20 @@ not asked.
 - **Unsure: nothing starts and nothing is merged.** The launch is refused, with each candidate, its
   objective and the fact. The caller then does one of two things:
   - it joins: `volee mission ask <name> "<task>"`;
-  - it launches again with `--because "<why it is another subject>"`. This is a reason, not a yes: the
-    launch is kept and becomes **one question to the person**, which quotes it. Join is the first choice,
-    open beside it the second, drop it the third.
+  - it launches again with `--because "<why it is another subject>"`. This is a reason, not a yes: the launch
+    is kept and becomes **one question to the person**, which quotes it: join, open beside it, or drop it.
 
-With `--because`, a *same* becomes that question too. Two missions that are both *same* are unsure: volee
-names them and chooses none.
+With `--because`, a *same* becomes that question too. Two missions that are both *same* are unsure. A mission
+whose agent is stopped or heavy is joined all the same: the action goes to a fresh agent in its worktree
+(ADR 0061, point 5; ADR 0094, point 3).
 
-**A mission whose agent is stopped or heavy** is joined all the same: the action goes to a fresh agent in
-the worktree of the mission (ADR 0061, point 5; ADR 0094, point 3). It is never a reason to open a second
-one.
+Three holes in the first idea are closed here:
 
-**Three holes in the first idea, closed here.**
-
-- *Other words for the same thing.* A lead that was refused could launch again with words that do not
-  match. So for `reworded_within`, a launch of the same caller in the same repository is judged on the
-  refused words as well as on the new ones.
-- *Joining is free and arguing is not*, so a lead will lean to join what it should not. An action joined
-  after an unsure keeps the mark "volee was not sure", in the Journal and on the action.
-- *A lead may answer for the person* (ADR 0031). Not here: see below.
+- *Other words for the same thing*, after a refusal: for `reworded_within`, a launch of the same caller in
+  the same repository is judged on the refused words as well as on the new ones.
+- *Joining is free and arguing is not*: an action joined after an unsure is marked "volee was not sure", in
+  the Journal and on the action.
+- *A lead may answer for the person* (ADR 0031). Not here.
 
 ### 5. How the person says yes
 
@@ -126,27 +112,21 @@ to launch again. The client that reads the yes starts the agent (ADR 0015).
 | An agent volee knows | it joins | refused, then a card with `--because` |
 | A script or a program volee cannot tell (`Caller::Unknown`) | refused, with the name: it adds nothing to an open mission today either (ADR 0061) | refused, with no card: a job that runs each hour would ask each hour |
 
-**With no interface open**, the command ends at once, says that it waits for the person, and holds no
-agent. The card stays, the system's notification calls them (`notify.rs`), and nothing starts before they
-open volee and answer. There is no delay after which it is taken for a yes.
+**With no interface open**, the command ends at once, says that it waits, and holds no agent. The card stays,
+a notification calls the person, and nothing starts before they answer: no delay is a yes.
 
 ### 6. Undoing a wrong join
 
-`volee mission split <mission>/<number>`, by the person, or by a lead on their yes:
+`volee mission split <mission>/<number>`, by the person, or by a lead on their yes. The Journal names it
+beside each join.
 
 - **not started**: the action leaves and opens its own mission. Nothing else moves;
-- **started in a folder of its own, not delivered**: the launch of its agent goes to the new mission, in
-  place, as a hand over does (ADR 0085). No commit moves;
-- **started in the worktree of the mission, or delivered**: the work is mixed, and volee does not pretend
-  to separate it. It opens the new mission, lists the commits made while that action was in progress, and
-  leaves every branch as it is. Bringing them over is an action for an agent, and taking them out of the
-  first branch is the person's choice.
+- **started in a folder of its own, not delivered**: its launch goes to the new mission, in place (ADR 0085);
+- **started in the worktree of the mission, or delivered**: the work is mixed. volee opens the new mission,
+  lists the commits made while that action was in progress, and leaves every branch as it is. Bringing them
+  over is an action for an agent, and taking them out of the first branch is the person's choice.
 
-The line of the Journal that says a join names this command.
-
-## The cases
-
-They are the unit tests of `crates/volee-core/src/subject.rs`.
+## The cases, which are the unit tests of `crates/volee-core/src/subject.rs`
 
 | # | Open mission | New launch | Answer | What decides |
 | --- | --- | --- | --- | --- |
@@ -167,36 +147,54 @@ They are the unit tests of `crates/volee-core/src/subject.rs`.
 | 15 | "Finish the site" | "Redesign the landing page" | other, **missed** | `landing` names no area; found only if a folder of the site has that name |
 | 16 | "Write ADR 93" | "Write ADR 94" | unsure | the numbers differ, so not S3; D1 |
 | 17 | "Cart loses its items, #12" | the same words, #13 | unsure | the same |
+| 18 | `refunds`: "Write the code of the refunds, and only that" | "Write the code of the menu, and only that" | other | two words in common, none in the name |
+| 19 | "You read the guide as a beginner and you report…" | the same line, cut too | unsure | never S2 nor S3; D1 |
 
-**Said plainly.** Case 2, one of the two that started this, is only reached as unsure, and only by the
-fixed family `site`: without it there is no word in common. Case 1 is same with the words above, and falls
-to case 3 as soon as one objective says more. In both, nothing starts twice: the lead reads the name of
-the open mission and joins it.
+Case 2 is reached only by the fixed family `site`, and case 1 falls to case 3 as soon as one objective says more.
+
+## Measured
+
+On the missions of one machine, 2027-01-02, by a replay that only reads: 33 missions, of which 6 still have
+their actions (100) and so a date of opening: the 27 others are only in the last row, where the repository of
+most is taken from their name. Each launch is judged against the missions open at its time. Each cell: same /
+unsure / other.
+
+| | Whole task, two words | Short line, two words | Short line, this rule |
+| --- | --- | --- | --- |
+| A mission that opens, beside the others (4) | 0 / 3 / 1 | 0 / 0 / 4 | 0 / 0 / 4 |
+| An action alone, beside the other missions (41) | 0 / 28 / 13 | 0 / 9 / 32 | 0 / 2 / 39 |
+| An action, beside its own mission before it (94) | 0 / 90 / 4 | 2 / 56 / 36 | 0 / 43 / 51 |
+| Any two objectives of a repository, no date (315 pairs) | 0 / 222 / 93 | 0 / 23 / 292 | 0 / 9 / 306 |
+
+- **Read one by one,** the 9 unsures of the second row were 1 right, 2 arguable and 6 wrong (by "only",
+  "whether"); the 2 left are 1 right and 1 wrong. Of the two *same* of the third row, whose line was
+  cut at one place, one was the same task sent again and one was another task. The two known doubles, in
+  their real words, are unsure (D1 and D4).
+- **The price** is in the third row: 15 actions are no longer brought home, most often by a short line that
+  has only two words in common.
+- **Not measured:** S1 and S3 never decided; the files of old branches are gone, so D2 and D3 had only the
+  words. With so few missions, 2 and 3 are a guess that these counts do not contradict.
 
 ## Named values
 
 | Name | Value | Where it comes from |
 | --- | --- | --- |
-| `words_in_common` (D1) | 2 | a default, not measured; the cases above hold with it |
+| `words_in_common` (D1) | 3 | Measured, above: 2 stopped 9 launches of 41 |
+| `words_with_name` (D1) | 2 | Measured, above: enough when the name has one of them |
 | `area_depth` | 2 levels | a default, not measured: `docs/site` and `crates/volee-daemon` are two deep |
 | `reworded_within` | 30 minutes | a default, not measured |
 
-The lists of work words, pairs and areas grow by one case at a time, each with its row above.
+The lists of words, pairs and areas grow by one case at a time, each with its row.
 
 ## Consequences
 
-- An agent that does not belong to volee keeps the rule: it reads the launch, never the agent. One that is
-  started outside volee opens no mission, and is not seen here.
-- A subject in two repositories is two missions unless one launch names both: a miss that is accepted.
-- A doubtful launch waits for the person, at night too. The rest of the mission goes on.
-- In a small repository, unsure will come often. How often is counted ([the
-  measure](../../../journeys/MEASURE.md)).
+- Two repositories are two missions, unless one launch names both. A doubtful launch waits, at night too.
+- How often unsure comes is counted at each version ([the measure](../../../journeys/MEASURE.md)).
 
 ## Alternatives considered
 
-- **Ask a model whether two subjects are the same:** it costs what the rule saves, and cannot be tested.
-- **A score with a threshold:** nobody can say why 0.61 joins; a fact can be read and argued with.
-- **Join when unsure:** two works in one branch, found at the merge.
-- **Open when unsure, and say so:** it is today's line of the brief, and case 2 passed through it.
-- **A setting:** the person decided that there is none.
-- **An option that forces the second mission:** an agent would pass it.
+- **Ask a model:** it costs what the rule saves, and cannot be tested. **A score with a threshold:** nobody can
+  say why 0.61 joins; a fact can be read and argued with.
+- **Leave out the frequent words, by a count:** too few missions to count on. **Join when unsure:** two works in
+  one branch. **Open when unsure, and say so:** case 2 passed through it. **A setting:** the person decided
+  that there is none. **An option that forces it:** an agent would pass it.

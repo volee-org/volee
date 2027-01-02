@@ -53,7 +53,7 @@ fn actions(words: &[&str]) -> Vec<Action> {
     let numbered = (1..).zip(words);
     let action = |(number, words): (u32, &&str)| Action {
         number,
-        words: (*words).to_owned(),
+        goal: (*words).to_owned(),
     };
     numbered.map(action).collect()
 }
@@ -189,6 +189,24 @@ const ROWS: &[Row] = &[
         ("cart-loses-items-13", "Cart loses its items, #13"),
         "unsure D1",
     ),
+    row(
+        18,
+        ("refunds", "Write the code of the refunds, and only that"),
+        ("menu", "Write the code of the menu, and only that"),
+        "other",
+    ),
+    row(
+        19,
+        (
+            "proofread",
+            "You read the guide as a beginner and you report…",
+        ),
+        (
+            "proofread-again",
+            "You read the guide as a beginner and you report…",
+        ),
+        "unsure D1",
+    ),
 ];
 
 #[test]
@@ -305,14 +323,34 @@ fn actions_are_compared_one_at_a_time_and_the_one_that_matched_is_said() {
         &[open(mission.clone())],
     );
     assert_eq!(short(&apart), "other");
-    let judged = asked(&side("", "Totals of the cart in euros"), &[open(mission)]);
+    let launch = side("", "Round the totals of the cart in euros");
+    let judged = asked(&launch, &[open(mission)]);
     let Answer::Unsure(found) = &judged.answer else {
         panic!("{judged}");
     };
     assert_eq!(found[0].decides.mission, Place::Action(3));
     assert_eq!(found[0].decides.launch, Place::Objective);
-    let line = "quality, action 3: words in common (cart, totals)";
+    let line = "quality, action 3: words in common (cart, round, totals)";
     assert_eq!(found[0].to_string(), line);
+}
+
+#[test]
+fn two_words_are_enough_when_one_is_in_the_name_of_the_mission() {
+    let launch = side("", "Show the totals of the cart in euros");
+    for (name, answer) in [("cart", "unsure D1"), ("quality", "other")] {
+        let mission = side(name, "Round the totals of the cart");
+        let judged = asked(&launch, &[open(mission)]);
+        assert_eq!(short(&judged), answer, "{name}: {judged}");
+    }
+}
+
+#[test]
+fn a_line_that_was_cut_is_never_the_same() {
+    let cut = "You read the refunds and you report…";
+    for launch in [cut, "You read the refunds and you report"] {
+        let judged = asked(&side("read", launch), &[open(side("read", cut))]);
+        assert_eq!(short(&judged), "unsure D1", "{launch}");
+    }
 }
 
 #[test]

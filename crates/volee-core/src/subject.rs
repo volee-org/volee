@@ -1,8 +1,9 @@
 //! Whether a new launch has the subject of an open mission (ADR 0093). Pure:
 //! facts in, answer out. No model is asked and no disk is read.
 //!
-//! Every text of a side is compared alone: the words of sixty actions put
-//! together would look like everything. What is equal is the same subject; what
+//! Every text of a side is compared alone, and is its short line: the words of
+//! sixty actions put together, or those of a whole task, would look like
+//! everything. What is equal is the same subject; what
 //! is only alike is unsure, and each answer says the fact it rests on.
 
 mod read;
@@ -21,6 +22,9 @@ use read::{Ground, Text, Words};
 pub struct Values {
     /// How many subject words in common make two texts alike (D1).
     pub words_in_common: usize,
+    /// How many are enough when one of them is in the name of the mission: the
+    /// name says what it is about.
+    pub words_with_name: usize,
     /// How many levels of folders are areas.
     pub area_depth: usize,
     /// How long a launch that was refused is judged on its refused words too.
@@ -31,7 +35,8 @@ pub struct Values {
 impl Default for Values {
     fn default() -> Self {
         Self {
-            words_in_common: 2,
+            words_in_common: 3,
+            words_with_name: 2,
             area_depth: 2,
             reworded_within: Duration::from_secs(30 * 60),
         }
@@ -43,8 +48,8 @@ impl Default for Values {
 pub struct Action {
     /// Its number in the mission.
     pub number: u32,
-    /// What it asks for.
-    pub words: String,
+    /// What it asks for, in its short line: never the whole task.
+    pub goal: String,
 }
 
 /// What is known of a launch, or of a mission.
@@ -56,7 +61,8 @@ pub struct Side {
     pub name: String,
     /// The other names it was shown with.
     pub shown: Vec<String>,
-    /// Its objective: for a launch, what is asked.
+    /// Its objective, in its short line: for a launch, what is asked. Never the
+    /// whole task, which says how to work in the words of every other one.
     pub objective: String,
     /// Its actions, without the dropped ones.
     pub actions: Vec<Action>,
@@ -339,7 +345,7 @@ impl<'a> Heard<'a> {
                 .collect(),
             objective: Text::read(&side.objective, ground),
             actions: actions
-                .map(|action| (action.number, Text::read(&action.words, ground)))
+                .map(|action| (action.number, Text::read(&action.goal, ground)))
                 .collect(),
             changed: &side.changed,
         }
@@ -402,12 +408,15 @@ impl Pair<'_> {
         {
             return Some(Fact::SameNumber(one));
         }
-        if !launch.all.is_empty() && launch.all == mission.all {
+        // The end of a line that was cut is not known: it is never equal.
+        let whole = !launch.cut && !mission.cut;
+        if whole && !launch.all.is_empty() && launch.all == mission.all {
             return Some(Fact::SameWords(launch.raw.clone()));
         }
         // The numbers are no subject words, so they are asked here. S2 needs
         // nothing: they are among the words it compares.
-        let equal = launch.words.keys().eq(mission.words.keys()) && !launch.counts_differ(mission);
+        let equal =
+            whole && launch.words.keys().eq(mission.words.keys()) && !launch.counts_differ(mission);
         let place = |key: &String| !self.ground.named_by(key).is_empty();
         if equal && !launch.words.keys().all(place) && self.one_stem() {
             return Some(Fact::SameSubject(written(&launch.words)));
@@ -440,12 +449,20 @@ impl Pair<'_> {
         })
     }
 
-    /// D1: enough words in common, or all those of one side.
+    /// D1: enough words in common, or all those of one side. Any two tasks
+    /// share two words: they count when the name of the mission has one.
     fn in_common(&self, launch: &Words, mission: &Words) -> Option<Fact> {
         let common = launch.iter().filter(|(key, _)| mission.contains_key(*key));
         let common: Words = common.map(|(k, v)| (k.clone(), v.clone())).collect();
         let all = common.len() == launch.len() || common.len() == mission.len();
-        let enough = all || common.len() >= self.values.words_in_common;
+        let mut names = self.mission.names.iter();
+        let in_name = names.any(|(_, stem)| common.keys().any(|key| stem.contains_key(key)));
+        let needed = if in_name {
+            self.values.words_with_name
+        } else {
+            self.values.words_in_common
+        };
+        let enough = all || common.len() >= needed;
         (!common.is_empty() && enough).then(|| Fact::WordsInCommon(written(&common)))
     }
 

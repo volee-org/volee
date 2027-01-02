@@ -163,6 +163,8 @@ struct Number {
 pub(super) struct Text {
     /// As it is written.
     pub(super) raw: String,
+    /// It ends with `…`: volee cut it to one short line.
+    pub(super) cut: bool,
     /// Every word, in order.
     pub(super) all: Vec<String>,
     /// Its subject words.
@@ -213,6 +215,7 @@ impl Text {
         });
         Self {
             raw: raw.to_owned(),
+            cut: raw.trim_end().ends_with('…'),
             all: words_of(raw),
             areas: areas.collect(),
             words,
