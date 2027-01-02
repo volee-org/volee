@@ -213,6 +213,15 @@ impl Choice {
 /// The efforts, the lightest first.
 const EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
 
+/// Where an effort is among them, from 1 (low) to 5 (max); 0 for one nobody knows.
+#[must_use]
+pub fn effort_rank(effort: &str) -> u8 {
+    (1..)
+        .zip(EFFORTS)
+        .find(|(_, known)| *known == effort)
+        .map_or(0, |(rank, _)| rank)
+}
+
 /// How strong the family of a model is, the lightest first; `None` for one volee
 /// does not know.
 fn strength(model: &str) -> Option<usize> {

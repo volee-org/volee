@@ -387,6 +387,11 @@ pub(crate) async fn dispatch(
             parse::<volee_proto::anomaly::Anomalies>(params)?;
             respond(crate::anomalies::list(shared).await)
         }
+        volee_proto::usage::UsageRead::NAME => {
+            let mut params = parse::<volee_proto::usage::UsageRead>(params)?;
+            missions::resolve_some(shared, &mut params.mission);
+            respond(crate::usage::read(shared, params).await)
+        }
         volee_proto::between::Between::NAME => respond(
             crate::between::between(shared, parse::<volee_proto::between::Between>(params)?).await,
         ),

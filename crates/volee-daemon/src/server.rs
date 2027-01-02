@@ -336,6 +336,8 @@ impl Daemon {
             &stop,
         )
         .await?;
+        let adding_up = crate::usage::Reader::of(&shared)
+            .map(|reader| tokio::spawn(crate::usage::watch(reader, stop.clone())));
         tracing::info!(socket = ?listener.local_addr().ok(), "volee daemon ready");
         let mut connections = JoinSet::new();
         let (cut, uncut) = watch::channel(false);
@@ -379,6 +381,7 @@ impl Daemon {
             reviewing,
             describing,
             erasing,
+            adding_up,
             Some(watching_rules),
         ]
         .into_iter()

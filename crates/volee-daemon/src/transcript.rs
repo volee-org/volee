@@ -39,6 +39,8 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use serde_json::Value;
+use sha2::{Digest as _, Sha256};
+use volee_core::usage::Tokens;
 use volee_proto::conversation::{MAX_TEXT, MAX_TOTAL, Message, Speaker, Tail};
 
 /// A line longer than this is skipped (a pasted blob, not conversation).
@@ -487,12 +489,16 @@ fn with_known_cache(mut found: Meta, before: Option<&Meta>) -> Meta {
 }
 
 /// What a reply of the main thread says of itself: its model and its `usage`.
-/// `<synthetic>` is not a reply of a model.
 fn reply(line: &[u8]) -> Option<(Value, String)> {
-    let mut value: Value = serde_json::from_slice(line).ok()?;
-    if value.get("type").and_then(Value::as_str) != Some("assistant")
-        || value.get("isSidechain").and_then(Value::as_bool) == Some(true)
-    {
+    answered(line)
+        .filter(|(value, _)| value.get("isSidechain").and_then(Value::as_bool) != Some(true))
+}
+
+/// What a reply says of itself, be it of a subagent. `<synthetic>` is not a reply of a
+/// model.
+fn answered(line: &[u8]) -> Option<(Value, String)> {
+    let value: Value = serde_json::from_slice(line).ok()?;
+    if value.get("type").and_then(Value::as_str) != Some("assistant") {
         return None;
     }
     let model = value.pointer("/message/model")?.as_str()?.to_owned();
@@ -500,7 +506,7 @@ fn reply(line: &[u8]) -> Option<(Value, String)> {
         return None;
     }
     value.pointer("/message/usage")?;
-    Some((value.take(), model))
+    Some((value, model))
 }
 
 /// The lifetime of what a reply wrote to the cache, in seconds. A reply that
@@ -560,6 +566,198 @@ fn meta_of(tail: &[u8]) -> Option<Meta> {
         }
     }
     found
+}
+
+/// How many bytes at the start of a transcript, and before the place reached in it, say
+/// that it is still the same file.
+const PRINT: u64 = 1024;
+/// How deep the files of subagents are looked for under the folder of their session.
+const DEPTH: usize = 4;
+
+/// Every transcript there is, with its session: read from the names only.
+pub(crate) fn all(projects: &Path) -> Vec<(String, PathBuf)> {
+    let entries = |dir: &Path| std::fs::read_dir(dir).into_iter().flatten().flatten();
+    entries(projects)
+        .flat_map(|project| entries(&project.path()))
+        .filter_map(|entry| {
+            let name = entry.file_name().into_string().ok()?;
+            let session = name.strip_suffix(".jsonl")?;
+            (file_of(session)? == name).then(|| (session.to_owned(), entry.path()))
+        })
+        .collect()
+}
+
+/// The transcripts of the subagents of the session written at `path`: in the folder
+/// beside it that has its name.
+pub(crate) fn of_subagents(path: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut folders = vec![(path.with_extension("").join("subagents"), 0)];
+    while let Some((folder, depth)) = folders.pop() {
+        for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+            let path = entry.path();
+            // A link is not followed: it could go round.
+            match entry.file_type() {
+                Ok(kind) if kind.is_dir() && depth < DEPTH => folders.push((path, depth + 1)),
+                Ok(kind) if kind.is_file() && path.extension().is_some_and(|e| e == "jsonl") => {
+                    found.push(path);
+                }
+                _ => {}
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+/// The place reached in a transcript: the start of a line, and a digest of what is
+/// before it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Place {
+    pub(crate) upto: u64,
+    pub(crate) print: i64,
+}
+
+/// What a request used, as one line of a transcript says it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Used {
+    /// A digest of its `message.id` and its `requestId`; with no id, the place of its line.
+    pub(crate) key: Result<i64, u64>,
+    pub(crate) at: Option<i64>,
+    pub(crate) model: String,
+    pub(crate) tokens: Tokens,
+}
+
+/// A piece of a transcript, read for what its requests used.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct Piece {
+    /// The file shrank or is another one: it was read from its start.
+    pub(crate) anew: bool,
+    /// Where the next piece starts.
+    pub(crate) place: Place,
+    /// In the order of the file, a request once for each line that says it.
+    pub(crate) used: Vec<Used>,
+    /// How many bytes are after this piece. A last line that is not ended is none: it was
+    /// looked at.
+    pub(crate) behind: u64,
+}
+
+/// Reads what was added to the transcript at `path` since `known`, no further than the
+/// line that ends after `budget` bytes. One line at a time is held. A last line that is
+/// not ended yet is read again the next time; it counts already when it is whole.
+pub(crate) fn used(path: &Path, known: Option<Place>, budget: u64) -> std::io::Result<Piece> {
+    let mut file = std::fs::File::open(path)?;
+    let size = file.metadata()?.len();
+    let from = match known {
+        Some(place) if place.upto <= size && print(&mut file, place.upto)? == place.print => {
+            place.upto
+        }
+        _ => 0,
+    };
+    file.seek(SeekFrom::Start(from))?;
+    // What is added while it is read is for the next time.
+    let mut reader = BufReader::with_capacity(256 * 1024, (&mut file).take(size - from));
+    let mut piece = Piece {
+        anew: known.is_some_and(|place| place.upto > from),
+        ..Piece::default()
+    };
+    let mut at = from;
+    let mut line = Vec::new();
+    while at - from < budget {
+        let (length, ended) = next_line(&mut reader, &mut line)?;
+        if length == 0 {
+            break;
+        }
+        piece.used.extend(used_by(&line, at));
+        if !ended {
+            piece.behind = 0;
+            break;
+        }
+        at += length;
+        piece.behind = size - at;
+    }
+    drop(reader);
+    piece.place = Place {
+        upto: at,
+        print: print(&mut file, at)?,
+    };
+    Ok(piece)
+}
+
+/// The next line, without more of it than [`MAX_LINE`]: how long it is, and whether it
+/// is ended.
+fn next_line(reader: &mut impl BufRead, line: &mut Vec<u8>) -> std::io::Result<(u64, bool)> {
+    line.clear();
+    let mut length = 0;
+    loop {
+        let bytes = reader.fill_buf()?;
+        if bytes.is_empty() {
+            return Ok((length, false));
+        }
+        let end = bytes.iter().position(|byte| *byte == b'\n');
+        let taken = end.map_or(bytes.len(), |end| end + 1);
+        if line.len() <= MAX_LINE {
+            line.extend_from_slice(&bytes[..taken]);
+        }
+        reader.consume(taken);
+        length += taken as u64;
+        if end.is_some() {
+            return Ok((length, true));
+        }
+    }
+}
+
+/// A digest of the start of `file`, and of what is right before `upto`.
+fn print(file: &mut std::fs::File, upto: u64) -> std::io::Result<i64> {
+    let mut digest = Sha256::new();
+    for from in [0, upto.saturating_sub(PRINT)] {
+        file.seek(SeekFrom::Start(from))?;
+        let mut bytes = Vec::new();
+        file.take(PRINT.min(upto)).read_to_end(&mut bytes)?;
+        digest.update(&bytes);
+    }
+    Ok(number(digest))
+}
+
+/// The first bytes of a digest, as a number.
+fn number(digest: Sha256) -> i64 {
+    let mut first = [0; 8];
+    first.copy_from_slice(&digest.finalize()[..8]);
+    i64::from_be_bytes(first)
+}
+
+/// What the line that starts at `place` says a request used.
+fn used_by(line: &[u8], place: u64) -> Option<Used> {
+    // Most of a transcript is what tools answered: it is not parsed.
+    if line.len() > MAX_LINE || !std::str::from_utf8(line).ok()?.contains("\"usage\"") {
+        return None;
+    }
+    let (value, model) = answered(line)?;
+    let usage = value.pointer("/message/usage")?;
+    let count = |key: &str| usage.pointer(key).and_then(Value::as_u64).unwrap_or(0);
+    let written_5m = count("/cache_creation/ephemeral_5m_input_tokens");
+    let written_1h = count("/cache_creation/ephemeral_1h_input_tokens");
+    let text = |key: &str| value.pointer(key).and_then(Value::as_str);
+    let key = text("/message/id").map(|id| {
+        let mut digest = Sha256::new();
+        digest.update(id);
+        digest.update([0]);
+        digest.update(text("/requestId").unwrap_or_default());
+        number(digest)
+    });
+    Some(Used {
+        key: key.ok_or(place),
+        at: text("/timestamp").and_then(parse_time),
+        model,
+        tokens: Tokens {
+            input: count("/input_tokens"),
+            read: count("/cache_read_input_tokens"),
+            written_5m,
+            written_1h,
+            written_unknown: count("/cache_creation_input_tokens")
+                .saturating_sub(written_5m.saturating_add(written_1h)),
+            output: count("/output_tokens"),
+        },
+    })
 }
 
 /// What Claude Code writes in place of the end of a turn that `esc` cut.
@@ -1449,6 +1647,116 @@ mod tests {
 
     /// Measured on 2.1.358: the nearest is the first after two `/clear`, and the
     /// last in a copy of a copy.
+    fn replied(id: Option<&str>, output: u64) -> String {
+        let mut line = serde_json::json!({
+            "type": "assistant", "timestamp": "2027-01-02T10:00:00.000Z", "requestId": "r",
+            "message": {"model": "claude-opus-5-6", "usage": {
+                "input_tokens": 1, "cache_read_input_tokens": 20,
+                "cache_creation_input_tokens": 600, "output_tokens": output,
+                "cache_creation": {"ephemeral_5m_input_tokens": 100,
+                                   "ephemeral_1h_input_tokens": 200}}}});
+        if let Some(id) = id {
+            line["message"]["id"] = id.into();
+        }
+        format!("{line}\n")
+    }
+
+    fn outputs(piece: &Piece) -> Vec<u64> {
+        piece.used.iter().map(|used| used.tokens.output).collect()
+    }
+
+    #[test]
+    fn a_request_is_read_with_its_kinds_and_a_line_without_an_id_by_its_place() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.jsonl");
+        let first = replied(Some("m"), 5);
+        let side = replied(None, 7).replace("\"type\"", "\"isSidechain\":true,\"type\"");
+        let none = replied(Some("x"), 9).replace("claude-opus-5-6", "<synthetic>");
+        std::fs::write(
+            &path,
+            format!("{first}not json \"usage\"\n{none}{first}{side}"),
+        )
+        .unwrap();
+        let piece = used(&path, None, u64::MAX).unwrap();
+        assert_eq!(outputs(&piece), [5, 5, 7]);
+        assert_eq!(piece.used[0], piece.used[1]);
+        assert!(piece.used[0].key.is_ok() && piece.used[0].at.is_some());
+        assert!(piece.used[2].key.is_err_and(|place| place > 0));
+        let expected = Tokens {
+            input: 1,
+            read: 20,
+            written_5m: 100,
+            written_1h: 200,
+            written_unknown: 300,
+            output: 5,
+        };
+        assert_eq!(piece.used[0].tokens, expected);
+    }
+
+    #[test]
+    fn only_what_was_added_is_read_and_a_cut_last_line_is_read_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.jsonl");
+        let (one, two, three) = (
+            replied(Some("1"), 1),
+            replied(Some("2"), 2),
+            replied(Some("3"), 3),
+        );
+        std::fs::write(&path, format!("{one}{}", &two[..60])).unwrap();
+        let first = used(&path, None, u64::MAX).unwrap();
+        assert_eq!((outputs(&first), first.behind), (vec![1], 0));
+        assert_eq!(first.place.upto, one.len() as u64);
+        // Whole, and its end not written yet: it counts, and is read again.
+        std::fs::write(&path, format!("{one}{two}{}", three.trim_end())).unwrap();
+        let next = used(&path, Some(first.place), u64::MAX).unwrap();
+        assert_eq!((outputs(&next), next.anew), (vec![2, 3], false));
+        std::fs::write(&path, format!("{one}{two}{three}")).unwrap();
+        let last = used(&path, Some(next.place), u64::MAX).unwrap();
+        assert_eq!((outputs(&last), last.behind), (vec![3], 0));
+        let quiet = used(&path, Some(last.place), u64::MAX).unwrap();
+        assert_eq!((outputs(&quiet), quiet.place), (vec![], last.place));
+    }
+
+    #[test]
+    fn a_file_that_shrank_or_changed_is_read_again_and_a_long_one_by_pieces() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.jsonl");
+        let lines: Vec<String> = (1..=3).map(|n| replied(Some(&n.to_string()), n)).collect();
+        std::fs::write(&path, lines.concat()).unwrap();
+        let first = used(&path, None, 1).unwrap();
+        assert_eq!(outputs(&first), [1]);
+        assert_eq!(first.behind, (lines[1].len() + lines[2].len()) as u64);
+        let rest = used(&path, Some(first.place), u64::MAX).unwrap();
+        assert_eq!((outputs(&rest), rest.behind), (vec![2, 3], 0));
+        std::fs::write(&path, &lines[1]).unwrap();
+        let shrank = used(&path, Some(rest.place), u64::MAX).unwrap();
+        assert_eq!((outputs(&shrank), shrank.anew), (vec![2], true));
+        std::fs::write(&path, lines[2].repeat(4)).unwrap();
+        let other = used(&path, Some(rest.place), u64::MAX).unwrap();
+        assert_eq!((outputs(&other), other.anew), (vec![3; 4], true));
+    }
+
+    #[test]
+    fn the_transcripts_of_subagents_are_found_beside_the_one_of_their_session() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = dir.path().join("-work");
+        let deep = project.join("s-1/subagents/workflows/w");
+        std::fs::create_dir_all(&deep).unwrap();
+        let of = [
+            project.join("s-1/subagents/agent-a.jsonl"),
+            deep.join("agent-b.jsonl"),
+        ];
+        let main = project.join("s-1.jsonl");
+        for path in of
+            .iter()
+            .chain([&main, &project.join("s-1/subagents/a.meta.json")])
+        {
+            std::fs::write(path, "").unwrap();
+        }
+        assert_eq!(all(dir.path()), [("s-1".to_owned(), main.clone())]);
+        assert_eq!(of_subagents(&main), of);
+    }
+
     #[test]
     fn a_session_goes_on_with_the_nearest_one_its_transcript_names() {
         let dir = tempfile::tempdir().unwrap();

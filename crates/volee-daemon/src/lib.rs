@@ -74,6 +74,7 @@ mod transcript;
 mod trees;
 mod tune;
 mod ui;
+mod usage;
 mod waits;
 mod weight;
 mod work;

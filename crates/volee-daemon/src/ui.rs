@@ -289,6 +289,11 @@ impl Ui {
         LaunchStore(Arc::clone(&self.sources))
     }
 
+    /// The roles that were linked, as the files say them now.
+    pub(crate) fn roles(&self) -> volee_proto::roles::RolesFile {
+        self.sources.roles()
+    }
+
     /// The newest snapshot: what the screen shows. Its states are of the newest
     /// listing and its numbers of the last reading of git. An act judged on those
     /// waits for [`Self::caught_up`] first, and what acts by itself looks at

@@ -152,6 +152,7 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         | act::WorktreesList::NAME
         | act::ProjectsList::NAME
         | anomaly::Anomalies::NAME
+        | volee_proto::usage::UsageRead::NAME
         | between::Between::NAME
         | film::FilmRead::NAME
         | prepare::PrepareLook::NAME

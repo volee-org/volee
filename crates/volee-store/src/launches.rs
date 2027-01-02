@@ -218,6 +218,16 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    /// Every launch with when it was first written and when it was taken back, the
+    /// oldest first.
+    pub fn launch_times(&self) -> Result<Vec<(String, i64, Option<i64>)>, StoreError> {
+        let mut statement = self.connection.prepare(
+            "SELECT body, opened_at, closed_at FROM launch_records ORDER BY opened_at, rowid",
+        )?;
+        let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
     /// Every launch, taken back or not, the oldest first: who the sessions
     /// that are gone were.
     pub fn all_launches(&self) -> Result<Vec<String>, StoreError> {

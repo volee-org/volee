@@ -24,6 +24,7 @@ mod questions;
 mod reviews;
 mod risk;
 mod store;
+mod usage;
 mod went_on;
 
 pub use actions::{Delivery, JournalEntry, NewJournalEntry};
@@ -39,4 +40,5 @@ pub use plumages::StoredPlumage;
 pub use questions::{Answer, Asker, Asking, Ended, Feedback, NewFeedback, Question};
 pub use reviews::{NewFinding, NewReview, StoredReview, status as review_status};
 pub use store::{Store, refuse_earlier};
+pub use usage::{OfEffort, UsageFile, UsageReached, UsageRequest};
 pub use went_on::WentOn;

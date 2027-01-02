@@ -292,6 +292,38 @@ const MIGRATIONS: &[&str] = &[
     );
     CREATE INDEX check_runs_repo ON check_runs (repo, command, id);
     ",
+    // 20: how far each transcript was read for what it used, and its requests, in
+    // numbers (ADR 0094, point 5). The key of a request is a digest of its ids, or
+    // its place in the file when it has none; the effort goes from 1 (low) to 5
+    // (max), 0 when nobody knows.
+    "
+    CREATE TABLE usage_files (
+        id         INTEGER PRIMARY KEY,
+        path       TEXT    NOT NULL UNIQUE,
+        session_id TEXT    NOT NULL,
+        upto       INTEGER NOT NULL,
+        print      INTEGER NOT NULL,
+        size       INTEGER NOT NULL,
+        changed_at INTEGER NOT NULL,
+        behind     INTEGER NOT NULL
+    );
+    CREATE INDEX usage_files_session ON usage_files (session_id);
+    CREATE TABLE usage_requests (
+        file            INTEGER NOT NULL REFERENCES usage_files (id),
+        named           INTEGER NOT NULL,
+        key             INTEGER NOT NULL,
+        at              INTEGER,
+        model           TEXT    NOT NULL,
+        effort          INTEGER NOT NULL,
+        input           INTEGER NOT NULL,
+        read            INTEGER NOT NULL,
+        written_5m      INTEGER NOT NULL,
+        written_1h      INTEGER NOT NULL,
+        written_unknown INTEGER NOT NULL,
+        output          INTEGER NOT NULL,
+        PRIMARY KEY (file, named, key)
+    ) WITHOUT ROWID;
+    ",
 ];
 
 /// The newest schema version this build understands.

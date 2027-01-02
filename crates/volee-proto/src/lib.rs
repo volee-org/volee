@@ -66,6 +66,7 @@ pub mod subject;
 pub mod trees;
 pub mod tune;
 pub mod ui;
+pub mod usage;
 pub mod waits;
 pub mod web;
 pub mod weight;
