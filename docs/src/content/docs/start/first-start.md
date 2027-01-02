@@ -144,7 +144,7 @@ If sessions are open, or if you have no lead, the screen *your sessions* follows
   its place in volee changes.
 - ***Create your lead***, under *YOU HAVE NO LEAD YET*, is ticked, but **a lead is optional**: `space` unticks it, volee works as well without one,
   and you can start one any day. A
-  [lead](../guides/work-with-a-lead.md) is an agent you talk to, and that hands out work to others. It starts at once and
+  [lead](../guides/work-with-a-lead.md) is an agent that talks with you and follows everything: it hands out work to others. It starts at once and
   uses your quota. It looks for what is left lying around: sessions with no role or that are over, copies and
   branches whose work is already merged. Then it asks you what to do with them. It is told to delete nothing without your yes.
 

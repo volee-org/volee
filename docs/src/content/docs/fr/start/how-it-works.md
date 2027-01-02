@@ -73,8 +73,8 @@ attendre.
 dans sa propre copie du projet. Une mission peut n'avoir qu'un seul agent. Vous en ouvrez une vous-même, ou un
 [lead](../guides/work-with-a-lead.md) l'ouvre à partir de ce que vous lui dites, si vous avez choisi d'en avoir un. Une mission n'est pas un agent : elle a des agents.
 
-**Lead.** Un agent qui distribue le travail aux autres et les suit. Vous lui dites ce que vous
-voulez. Vous n'en avez pas besoin pour commencer.
+**Lead.** Un lead est un agent qui parle avec vous et suit tout : il distribue le travail aux
+autres. Vous lui dites ce que vous voulez. Vous n'en avez pas besoin pour commencer.
 
 C'est tout ce qu'il faut savoir. Quand plusieurs agents travaillent ensemble, [les
 rôles](../guides/roles.md) disent qui fait quoi.

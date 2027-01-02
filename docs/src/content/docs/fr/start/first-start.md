@@ -151,7 +151,7 @@ Si des sessions sont ouvertes, ou si vous n'avez pas de lead, l'écran *your ses
   worker (chacun des trois est un agent : seul son rôle change), ou *on its own* (seule). `←` et `→` le changent, `espace` laisse la session sans rôle. La session continue :
   seule sa place dans volee change.
 - ***Create your lead*** (créer votre lead), sous *YOU HAVE NO LEAD YET* (vous n'avez pas encore de lead), est coché, mais **un lead est facultatif** : `espace` décoche la ligne,
-  volee marche aussi bien sans, et vous pourrez en lancer un n'importe quel jour. Un [lead](../guides/work-with-a-lead.md) est un agent à qui vous parlez et qui distribue le travail à
+  volee marche aussi bien sans, et vous pourrez en lancer un n'importe quel jour. Un [lead](../guides/work-with-a-lead.md) est un agent qui parle avec vous et suit tout : il distribue le travail à
   d'autres. Il démarre aussitôt et utilise votre quota. Il cherche ce qui traîne : les sessions sans rôle ou terminées, les
   copies et les branches dont le travail est déjà fusionné. Puis il vous demande quoi en faire. Il a pour consigne de ne
   rien supprimer sans votre accord.

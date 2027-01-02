@@ -230,8 +230,8 @@ In words: one goal, and in each project one branch `mission/links`, its agents, 
   after the other, in the order of the mission. Nothing merges them all at once.
 - [One branch for each project](run-a-mission.md#one-branch-for-each-project)
 
-The rail still has one line: the mission. Nobody is in charge of this mission yet: whoever asked for
-it is, the lead here, or you.
+The rail still has one line: the mission. No agent leads this mission yet: whoever asked for it
+is in charge of it, the lead here, or you.
 
 ### When volee proposes a coordinator
 
