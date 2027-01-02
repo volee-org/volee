@@ -243,7 +243,7 @@ task goes to Anthropic, to write the line that says what the agent is for. A fin
 you ask for an AI review or for an explanation of it, or each time a work finishes if you turned that on: on a new
 installation, neither starts by itself. An installation from before 0.31.0 keeps the automatic review on. A report,
 a message, your opinion or the next task goes there as well, when volee gives it to an agent at rest: of these, only
-the reports can be switched off. All the rest can.
+the reports can be switched off. What is named before them can all be switched off.
 
 ### Does it use my tokens?
 
