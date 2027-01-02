@@ -158,14 +158,37 @@ une question attend, vous êtes en train de lui écrire, ou ses notes sont plus 
   --back` revient en arrière. Personne n'a encore prouvé qu'un lead neuf travaille aussi bien que celui qu'il remplace.
 - **Seulement un lead que volee a lancé en arrière-plan.** Pour un lead ouvert dans votre propre terminal, volee prépare
   le résumé, et sa ligne vous dit d'y taper `/clear`.
-- **Seulement un lead.** Un worker et un coordinateur ne sont jamais remplacés de cette façon.
+- **Seulement un lead.** Un coordinateur n'est jamais remplacé, et pour un worker c'est différent : voir plus bas.
 
 **Votre choix :** `heavy_session`. *volee proposes* et *volee looks after it* : un conseil. *never* : rien n'est dit, et la
-taille reste affichée.
+taille reste affichée. Le même nom décide pour un worker devenu lourd.
 
 **La source.** [Best practices](https://code.claude.com/docs/en/best-practices). Les tailles viennent de [nos propres
 chiffres](../project/how-we-measured.md) : un lead est dit lourd à partir de 250 000 tokens environ, et de 120 000 une
 fois son cache froid.
+
+### Un worker devenu lourd
+
+**Le problème.** Un worker qui enchaîne les actions garde toute la conversation des précédentes, et chaque tour la
+renvoie.
+
+**Ce que fait volee.** Quand un worker lourd a fini son action et qu'une autre attend, un agent neuf prend celle-ci. Il
+travaille dans le même dossier, et part du résultat de l'action d'avant. Le worker lourd est d'abord libéré : sa
+conversation est arrêtée, jamais supprimée, et le Journal dit comment la reprendre.
+
+volee garde le worker en place quand quelque chose pourrait se perdre, et le Journal dit pourquoi : un commit pas livré,
+un fichier pas committé, quelque chose qui tourne encore, une question, un message en route, ou des mots que vous lui avez
+écrits pendant son action. Un fait que volee ne peut pas lire compte comme l'un d'eux.
+
+- **volee doit être ouvert.** Le daemon ne démarre aucun agent : sans volee ouvert, l'action va au worker en place.
+- **Si l'agent neuf ne démarre pas**, l'action attend, et volee le dit.
+- **Pendant une action, personne n'est remplacé** et volee n'écrit rien au worker. L'agent au-dessus de lui est prévenu une
+  fois : la taille, ce qui n'est pas committé, et quoi conseiller. S'il n'y a personne au-dessus, le conseil est pour vous.
+
+**Votre choix :** `heavy_session`, comme pour un lead. *volee proposes* : vous avez cinq minutes pour répondre, puis
+l'action va au worker en place. *volee looks after it* : c'est fait. *never* : l'action va au worker en place.
+
+**La source.** [Best practices](https://code.claude.com/docs/en/best-practices), et les tailles d'un lead.
 
 ### Un coordinateur quand la mission grandit
 

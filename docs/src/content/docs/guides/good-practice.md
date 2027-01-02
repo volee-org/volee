@@ -153,14 +153,37 @@ you are writing to it, or its notes are older than your last word.
   back. Nobody has proven yet that a fresh lead works as well as the one it replaces.
 - **Only a lead that volee started in the background.** For a lead in your own terminal, volee prepares the summary and
   its line tells you to type `/clear` there.
-- **Only a lead.** A worker and a coordinator are never replaced this way.
+- **Only a lead.** A coordinator is never replaced, and a worker has its own way, below.
 
 **Your choice:** `heavy_session`. *volee proposes* and *volee looks after it*: an advice. *never*: nothing is said, and the
-size is still shown.
+size is still shown. The same name decides for a heavy worker.
 
 **Source.** [Best practices](https://code.claude.com/docs/en/best-practices). The sizes come from [our own
 figures](../project/how-we-measured.md): a lead is called heavy from about 250,000 tokens, and from 120,000 once its
 cache is cold.
+
+### A worker that has grown heavy
+
+**The problem.** A worker that goes from one action to the next keeps the whole conversation of the ones before, and each
+turn sends it again.
+
+**What volee does.** When a heavy worker has finished its action and another one waits, a fresh agent takes that one. It
+works in the same folder, and starts from the result of the action before. The heavy worker is released first: its
+conversation is stopped, never removed, and the Journal says how to take it up again.
+
+volee keeps the worker that is there when something could be lost, and the Journal says why: a commit that is not
+delivered, a file that is not committed, something that still runs, a question, a message on its way, or words you wrote to
+it during its action. A fact that volee cannot read counts as one of these.
+
+- **volee must be open.** The daemon starts no agent: with no volee open, the action goes to the worker that is there.
+- **If the fresh agent does not start**, the action waits, and volee says so.
+- **During an action, nobody is replaced** and volee writes nothing to the worker. The agent above it is told once: the
+  size, what is not committed, and what to advise. If nobody is above it, the advice is for you.
+
+**Your choice:** `heavy_session`, as for a lead. *volee proposes*: you have five minutes to answer, then the action goes to
+the worker that is there. *volee looks after it*: done. *never*: the action goes to the worker that is there.
+
+**Source.** [Best practices](https://code.claude.com/docs/en/best-practices), and the sizes of a lead.
 
 ### A coordinator when a mission grows
 

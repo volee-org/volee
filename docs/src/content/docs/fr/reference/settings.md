@@ -267,6 +267,8 @@ la désactive.
 - **Certaines sont seulement proposées dans la 0.34.0, quel que soit votre choix.** Une conversation neuve pour un
   lead devenu lourd (`heavy_session`) et un [coordinateur](../guides/roles.md) pour une mission qui grandit (`coordinator_worth`) attendent
   votre accord. `hand_over` ne fait rien, sauf par votre commande, `volee mission handover`.
+- **`heavy_session` vaut aussi pour un [worker devenu lourd](../guides/good-practice.md#un-worker-devenu-lourd).** Son
+  action suivante va à un agent neuf : c'est fait sous `look_after`, avec votre accord sous `propose`.
 - **Quel que soit votre choix**, volee ne supprime jamais un travail, ne fusionne jamais sur des vérifications qui
   échouent, tournent encore ou sont illisibles, et ne publie jamais sans votre accord.
 - **Une pratique ajoutée par une version ultérieure** est proposée, pas faite, à quelqu'un qui a répondu dans volee

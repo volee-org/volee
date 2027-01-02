@@ -10,7 +10,7 @@ pub(super) fn action_words(worker: &LaunchRecord, volee: &str) -> String {
     format!(
         "\nONE ACTION AT A TIME\n\
          Your task is one action of a mission. When it is done, say so, then end your turn:\n\
-         \x20 {volee} done \"<what came of it, in a few lines>\"{which} --next \"<a step you \
+         \x20 {volee} done \"<done, left, where: the next agent has only this>\"{which} --next \"<a step you \
          propose>\"\n\
          `--next`: what you saw and did not do, one goal in one line each, or none. The person sees it in volee and starts it there: never start it \
          yourself, and do not ask for it. volee gives you the next action when there is one, with \

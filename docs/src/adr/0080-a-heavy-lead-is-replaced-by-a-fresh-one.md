@@ -331,10 +331,10 @@ refused as a name of two sessions
 For every agent: the conditions are facts, the summary is built from what volee stores,
 nothing is lost or the step is not made, and the Journal says it.
 
-- **A worker is never replaced.** Its work is in git and its task was one action. A heavy
-  worker ends its action, and the next action goes to a fresh worker when the person or
-  the lead says yes (ADR 0079, 5.1). The old one is released on the proofs of ADR 0050.
-  Since ADR 0094 (point 3), who directs it is told when it grows heavy during an action.
+- **A worker is never replaced during an action.** Its work is in git and its task was one
+  action. It ends it, and since ADR 0094 (point 3) the next one goes to a fresh worker: done
+  under `look_after`, on a yes under `propose`. The old one is released on the proofs of ADR
+  0050 and those of `fresh/worker.rs`. Who directs it is told when it grows heavy before.
 - **A coordinator** has one mission and no worktree, so the same steps would hold. This
   record does not turn them on: it stays an advice, at the boundary between two actions,
   until the lead's case has been lived with.

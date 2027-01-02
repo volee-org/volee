@@ -85,17 +85,17 @@ The briefs of a lead and a coordinator say the same. A subagent's model is its a
 ### 3. A fresh agent when the conversation is too heavy
 
 **Kept.** For a lead: the sizes (`Values::heavy_from`, `crates/volee-daemon/src/fresh/values.rs`), the
-conditions (`when.rs`), the steps, the way back, and `ONLY_ON_A_YES`. For a worker nothing exists.
+conditions (`when.rs`), the steps, the way back, and `ONLY_ON_A_YES`. For a worker: `fresh/worker.rs`, `fresh/next.rs`.
 
 **A worker is still never replaced during an action, and volee never writes to it.** When it grows heavy there,
 the agent *above* it is told, once per action: its size, what is not committed, and the advice (commit, write
 the state, rest: a fresh agent takes the rest). It goes with the next report, and is never a wake of its own
-when that parent is cold. The parent decides. Under a person with no lead, it is an advice on the screen. It
-follows the position of `heavy_session`. Then, who gets the next action:
+when that parent is not known to be warm. The parent decides. Under a person with no lead, it is an advice on
+the screen. It follows the position of `heavy_session`. Then, who gets the next action:
 
 - *Heavy*: the same `heavy_from`, by model, window and cache (200k, 250k or 300k; 120k when cold).
-- *When*: its action is done or said stuck, and another waits. With none waiting, it is released.
-- *It holds nothing*, each a fact that is read, and one that cannot be read refuses:
+- *When*: its action is done or said stuck, and another waits. Left to do: released when none waits.
+- *It holds nothing*, each a fact that is read, and one that cannot be read refuses; it is in its worktree:
 
 | What could be lost | The proof | Read today in |
 | --- | --- | --- |
@@ -103,14 +103,15 @@ follows the position of `heavy_session`. Then, who gets the next action:
 | files | a clean tree, new files included, and no merge or rebase under way | the same |
 | something that runs | no turn, no subagent; `background_tasks` and `session_crons` empty in its last `Stop`, no program of its own | the same for the first two; `fresh/when.rs`, for a lead only, for the others |
 | a question | none, none read in its last words, no opinion asked, no change of settings that waits | the same, and `fresh/when.rs` |
-| words on their way | no message, report or draft for it, no open view | `fresh/when.rs` |
+| words | no message, report or draft on its way, no open view; none of the person since its action began | `fresh/when.rs`, `fresh/worker.rs` |
 | temporary files | counted; the old session is stopped, never removed, and the fresh agent reads the path | `tune/temporary.rs` |
 
 - *How*: the old agent is released (ADR 0050), then the client that starts the action launches the fresh one
   in the worktree of the mission, with the result of the action before, as ADR 0061 (point 5) does for another
-  model. The daemon starts nobody (it would be a fourth exception to ADR 0015): with no client open, the
-  action goes to the agent there, and the Journal says why. What the worker did not write is lost: its brief
-  asks for a result to start from.
+  model. The daemon starts nobody (it would be a fourth exception to ADR 0015): it asks an open client. With
+  none, none in 20 seconds, or no answer to the advice in 5 minutes (one before a warm cache ends), the action
+  goes to the agent there, and the Journal says why. If the fresh one does not start, the action waits and is
+  said to. What the worker did not write is lost: its brief asks for a result to start from.
 - Unlike for a lead, `look_after` waits for no trial of quality: a new agent per action is ordinary since
   0061, and the old conversation can be resumed. A coordinator stays an advice (ADR 0080).
 - **When it does not pay**: warm and under the threshold, the agent goes on. A fresh one writes its start, `F`

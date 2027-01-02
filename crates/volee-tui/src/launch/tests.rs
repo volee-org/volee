@@ -211,7 +211,7 @@ fn a_worker_is_told_the_number_of_its_action_once_the_daemon_gave_it() {
     let said = action_words(&given, "'/opt/v 2/volee'");
     assert!(
         said.contains(
-            "'/opt/v 2/volee' done \"<what came of it, in a few lines>\" --action cart/3 "
+            "'/opt/v 2/volee' done \"<done, left, where: the next agent has only this>\" --action cart/3 "
         ),
         "{said}"
     );
