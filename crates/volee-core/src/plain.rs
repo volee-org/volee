@@ -1,6 +1,6 @@
 //! Words as they are compared: in lower case, without accents. One reading for
 //! the choice of a model ([`crate::choice`]), the names made of a request (in
-//! `volee-proto`) and the subject of a mission.
+//! `volee-proto`) and the subject of a mission ([`crate::subject`]).
 
 /// Words that say nothing of the subject, in English and in French.
 pub const EMPTY: &[&str] = &[

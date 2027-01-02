@@ -48,10 +48,10 @@ everything. Then the files its branch changed, which git says.
 
 ### 2. The words
 
-- Words are read as `choice.rs` reads them: lower case, no accents, and here no plural. Left out: the
-  empty words of `name_from` (`crates/volee-proto/src/work.rs`), numbers, the name of the repository, and
-  a closed list of **work words**, which say what is done and not to what (fix, finish, redesign, new,
-  version, current, variation, page, and the verbs of `choice.rs`).
+- Words are read as `choice.rs` reads them: lower case, no accents, and here no plural. Left out: empty
+  words (those of `name_from`, and up, they, were), numbers, the name of the repository, paths, addresses,
+  and a closed list of **work words**, which say what is done and not to what (fix, finish, redesign, new,
+  version, current, variation, page, and verbs of `choice.rs`, in full: `check*` would take `checkout`).
 - A closed table of pairs puts French and English together (`remboursement` and `refund`).
 - What is left are the **subject words**; a side that has none matches nothing but S1 and S2. The **stem**
   of a name is its subject words: `landing-redesign` and `landing-5-variations` both have the stem
@@ -72,7 +72,7 @@ everything. Then the files its branch changed, which git says.
 | D2 | all the subject words of one side are areas, and the other side names one of them, or its branch changed files there | unsure |
 | D3 | a path both write, or that one writes and the other's branch changed (`paths_in`, `same`, `crates/volee-core/src/named.rs`) | unsure |
 | D4 | a stem that holds the other one | unsure |
-| D5 | the other mission is named, or a number is shared among several or after a word such as "after", "like", "depuis", "comme" | unsure |
+| D5 | the other mission is named (a name of one word: after "mission", or as `name/3`), or a number is shared among several or after a word such as "after", "like", "depuis", "comme" | unsure |
 | | nothing of this | **other** |
 
 **The side it leans to.** A false match mixes two works in one branch, in silence. A missed one costs
@@ -146,7 +146,7 @@ The line of the Journal that says a join names this command.
 
 ## The cases
 
-To be the unit tests. Each was applied by hand to the words written here, not by a program.
+They are the unit tests of `crates/volee-core/src/subject.rs`.
 
 | # | Open mission | New launch | Answer | What decides |
 | --- | --- | --- | --- | --- |
@@ -164,7 +164,7 @@ To be the unit tests. Each was applied by hand to the words written here, not by
 | 12 | "Fix the rounding in src/cart.rs" | "Split src/cart.rs" | unsure | D3 |
 | 13 | `refunds`: "Add refunds to the checkout" | `remboursements`: "Ajoute les remboursements au paiement" | same | S3, by two pairs of the table |
 | 14 | "Redesign the landing page", finished and merged | "Redesign the landing page" | other | a finished mission is no candidate, and is named |
-| 15 | "Finish the site" | "Redesign the landing page" | other, **missed** | `landing` names no area; found only if the branch changed a folder of that name |
+| 15 | "Finish the site" | "Redesign the landing page" | other, **missed** | `landing` names no area; found only if a folder of the site has that name |
 
 **Said plainly.** Case 2, one of the two that started this, is only reached as unsure, and only by the
 fixed family `site`: without it there is no word in common. Case 1 is same with the words above, and falls

@@ -259,6 +259,13 @@ fn is(word: &str, among: &[&str]) -> bool {
     })
 }
 
+/// Whether the tables know `word` as work: [`crate::subject`] leaves such verbs
+/// out, in its own forms.
+#[cfg(test)]
+pub(crate) fn names_work(word: &str) -> bool {
+    [WRITES, TIDIES, LOOKS].iter().any(|among| is(word, among))
+}
+
 /// The words of [`WRITES`] that also ask for an analysis, or name what it is
 /// about: `do an analysis of the code`.
 const ALSO_SAID: &[&str] = &[

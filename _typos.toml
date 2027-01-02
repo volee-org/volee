@@ -9,6 +9,8 @@ extend-exclude = [
     # French sentences, read by the daemon.
     "crates/volee-daemon/src/waits/words.rs",
     "crates/volee-daemon/src/waits/words/",
+    # French verbs, left out of the subject of a request.
+    "crates/volee-core/src/subject/tables.rs",
     # French sentences, written inside the explanation of a change.
     "crates/volee-proto/src/said.rs",
     "docs/package-lock.json",

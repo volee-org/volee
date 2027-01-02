@@ -20,6 +20,7 @@ pub mod proof;
 pub mod reading;
 pub mod reconcile;
 pub mod state;
+pub mod subject;
 pub mod time;
 pub mod words;
 
