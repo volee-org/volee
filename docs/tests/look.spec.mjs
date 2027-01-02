@@ -90,7 +90,7 @@ test("the words of the home page never touch its drawing", async ({ page }, test
     await page.setViewportSize({ width, height: 800 });
     await page.goto(path);
     await expect(page.locator("#ask-bird")).toBeVisible();
-    const { words, bubble, oak, ground, edge, folded } = await page.evaluate(async () => {
+    const { words, bubble, oak, ground, edge, folded, room } = await page.evaluate(async () => {
       await document.fonts.ready;
       for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
       const box = ({ left, right, top, bottom }) => ({ left, right, top, bottom });
@@ -108,6 +108,7 @@ test("the words of the home page never touch its drawing", async ({ page }, test
         oak: box(document.querySelector(".oak").getBoundingClientRect()),
         ground: getComputedStyle(document.querySelector(".open")).backgroundColor,
         folded: [...document.querySelectorAll(".top nav a")].filter((one) => one.getClientRects().length && one.offsetHeight > 48).map(({ textContent }) => textContent),
+        room: document.querySelector(".top .lang").getBoundingClientRect().left - document.querySelector(".top nav").getBoundingClientRect().right,
       };
     });
     const where = `${path || "home"} at ${width}`;
@@ -116,6 +117,7 @@ test("the words of the home page never touch its drawing", async ({ page }, test
     expect(words.filter((one) => one.right > bubble.left && one.left < bubble.right && one.bottom > bubble.top && one.top < bubble.bottom), `${where}: under the question`).toEqual([]);
     expect(edge, `${where}: the drawing begins with the ground of the words`).toEqual([ground]);
     expect(folded, `${where}: a link of the top on two lines`).toEqual([]);
+    expect(room, `${where}: the top has room to spare, for a system that draws letters wider`).toBeGreaterThan(24);
     expect(await sideways(page), where).toEqual([]);
   }
 });

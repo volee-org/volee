@@ -17,4 +17,7 @@ button { font: inherit; color: inherit; cursor: pointer; } canvas { display: blo
 .top { display: flex; align-items: center; gap: .25rem; height: 2.875rem; padding: 0 1.5rem; } .top .logo { display: block; margin-right: 1.25rem; } .top .logo svg { display: block; height: 22px; }
 .top nav { display: flex; margin-right: auto; } .top nav a { padding: .5rem .625rem; white-space: nowrap; text-decoration: none; font-weight: 550; color: var(--soft); } .top nav a:hover, .top nav [aria-current] { color: var(--ink); text-decoration: underline; }
 .pause[aria-pressed="false"] .is-off, .pause[aria-pressed="true"] .is-on { display: none; }
-@media (max-width: 899px) { .top .logo { margin-right: .5rem; } .top .logo-line { gap: .375rem; } } /* room for the word "beta" beside the name */
+/* Room for the word "beta" beside the name. The French links are the longest, and some systems draw letters wider: smaller links,
+   and no GitHub, which the foot of the page has too, keep room to spare. */
+@media (max-width: 899px) { .top .logo { margin-right: .5rem; } .top .logo-line { gap: .375rem; } .top nav a { font-size: .875rem; } .top nav a:last-child { display: none; } }
+@media (max-width: 359px) { .top { gap: 0; } }
