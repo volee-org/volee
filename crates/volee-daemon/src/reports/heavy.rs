@@ -31,7 +31,7 @@ pub(super) struct Heavy<'a> {
     mission: &'a MissionCard,
     action: &'a Action,
     /// Its size, in words.
-    heavy: String,
+    weighs: String,
     tokens: u64,
 }
 
@@ -41,10 +41,10 @@ fn key(mission: &MissionCard, action: &Action) -> String {
 
 /// The workers that are heavy during an action. `weighs` says how heavy one is, in
 /// words, and nothing when it is light or when the setting says never.
-pub(super) fn found<'a>(
-    snapshot: &'a Snapshot,
+pub(super) fn found(
+    snapshot: &Snapshot,
     weighs: impl Fn(&UiAgent) -> Option<(u64, String)>,
-) -> Vec<Heavy<'a>> {
+) -> Vec<Heavy<'_>> {
     let worker = |child: &&UiAgent| child.place == Place::Worker && child.alive;
     let mut found = Vec::new();
     for child in snapshot.agents.iter().filter(worker) {
@@ -57,7 +57,7 @@ pub(super) fn found<'a>(
         if closed(snapshot, child.mission.as_deref()) {
             continue;
         }
-        let Some((tokens, heavy)) = weighs(child) else {
+        let Some((tokens, words)) = weighs(child) else {
             continue;
         };
         let mut agents = snapshot.agents.iter();
@@ -83,7 +83,7 @@ pub(super) fn found<'a>(
             parent,
             mission,
             action,
-            heavy,
+            weighs: words,
             tokens,
         });
     }
@@ -143,7 +143,7 @@ impl Heavy<'_> {
              result (what is done, what is left) and rests, then that a fresh agent takes the \
              rest ({program} tell {quoted} \"...\", then {program} mission ask {} \"...\").",
             role_of(snapshot, self.child),
-            self.heavy,
+            self.weighs,
             cited(self.action),
             called(&snapshot.missions, &self.mission.name),
         );
@@ -187,7 +187,7 @@ impl Heavy<'_> {
             why: format!(
                 "{}; {work}. Ask it to commit, to say the state of its work as its result and to \
                  rest: a fresh agent takes the rest",
-                self.heavy
+                self.weighs
             ),
             cost: self.tokens,
             yes: None,

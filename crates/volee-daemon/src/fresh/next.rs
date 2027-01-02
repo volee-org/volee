@@ -519,7 +519,7 @@ mod tests {
             action: 2,
             since: 10,
         };
-        assert_eq!(board.starts(), [next.clone()]);
+        assert_eq!(board.starts(), std::slice::from_ref(&next));
         assert!(board.is_offered(&next));
         // One that went on since is not started by an interface that is late.
         assert!(!board.is_offered(&Next {

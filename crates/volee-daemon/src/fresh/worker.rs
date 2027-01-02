@@ -66,13 +66,16 @@ pub(crate) fn holds(facts: &Facts, work: &Work, quiet_ms: i64) -> Option<Held> {
         (Row::Runs, runs(facts)),
         (Row::Question, question(facts, work)),
         (Row::Words, words(facts, work, quiet_ms)),
-        (Row::Temporary, when::temporary(facts).map(in_words)),
+        (
+            Row::Temporary,
+            when::temporary(facts).map(|refusal| in_words(&refusal)),
+        ),
     ];
     rows.into_iter()
         .find_map(|(row, why)| Some(Held { row, why: why? }))
 }
 
-fn in_words(refusal: Refusal) -> String {
+fn in_words(refusal: &Refusal) -> String {
     // No time is said of a worker: it keeps no notes.
     refusal.why(|at| at.to_string())
 }
@@ -102,13 +105,16 @@ fn ours(facts: &Facts, work: &Work) -> Option<String> {
 /// No turn, no subagent, nothing its last turn left, no program of its own.
 fn runs(facts: &Facts) -> Option<String> {
     let works = matches!(facts.rest, Rest::Works).then_some(Refusal::Works);
-    works.or_else(|| when::runs(facts)).map(in_words)
+    works
+        .or_else(|| when::runs(facts))
+        .map(|refusal| in_words(&refusal))
 }
 
 /// None, none read in its last words, no opinion asked, no change that waits.
 fn question(facts: &Facts, work: &Work) -> Option<String> {
     let asks = when::turn(facts).or_else(|| when::asked(facts));
-    asks.map(in_words).or_else(|| work.opinion.clone())
+    asks.map(|refusal| in_words(&refusal))
+        .or_else(|| work.opinion.clone())
 }
 
 /// Nothing on its way to it, and nothing the person said to it that only its
@@ -131,7 +137,7 @@ fn words(facts: &Facts, work: &Work, quiet_ms: i64) -> Option<String> {
             );
         }
     }
-    when::written_to(facts, quiet_ms).map(in_words)
+    when::written_to(facts, quiet_ms).map(|refusal| in_words(&refusal))
 }
 
 /// What is known of a worker beside its facts.
@@ -251,6 +257,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::too_many_lines)] // One row for each fact nobody could read.
     fn nothing_known_refuses() {
         let held = holds(&Facts::default(), &Work::default(), QUIET);
         assert_eq!(held.unwrap().row, Row::Ours);
@@ -382,7 +389,7 @@ mod tests {
     fn commits_its_mission_does_not_have() {
         let why = "it has commits that are not in mission/cart: ask it to deliver them";
         says(Row::Commits, why, |_, w| {
-            w.commits = Some(Err(why.to_owned()))
+            w.commits = Some(Err(why.to_owned()));
         });
     }
 

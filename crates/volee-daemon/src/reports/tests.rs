@@ -2588,15 +2588,12 @@ fn the_agent_above_hears_once_per_action_that_a_worker_is_heavy() {
     assert_eq!(file.record(found, true, NOW).len(), 1);
     // Heavier, a day later, with another agent on it: the same action.
     tree.agents[2].context_tokens = Some(400_000);
-    assert!(
-        file.record(heavy_events(&tree), true, NOW + 60_000)
-            .is_empty()
-    );
-    assert!(file.withdraw(&tree, NOW + 60_000).is_empty());
+    assert_eq!(file.record(heavy_events(&tree), true, NOW + 60_000), []);
+    assert_eq!(file.withdraw(&tree, NOW + 60_000), []);
     // Another action: what was said of the one before is taken back, and it is said anew.
     tree.missions[0].actions[1].state = ActionStep::Done;
     assert_eq!(file.withdraw(&tree, NOW + 70_000).len(), 1);
-    assert!(heavy_events(&tree).is_empty());
+    assert_eq!(heavy_events(&tree), []);
     let mut third = tree.missions[0].actions[1].clone();
     (third.id, third.at, third.state) = (3, 3, ActionStep::Doing);
     tree.missions[0].actions.push(third);
@@ -2627,7 +2624,7 @@ fn one_that_is_heavy_wakes_no_parent_whose_cache_is_not_warm() {
         assert_eq!(wakes(Cold, None), (0, 0), "{mode:?}");
         assert_eq!(wakes(Unknown, None), (0, 0), "{mode:?}");
         // It tells a warm one, grouped when the person chose that.
-        let warm = if mode == Mode::Do { 0 } else { 1 };
+        let warm = usize::from(mode != Mode::Do);
         assert_eq!(wakes(Warm, None).0, warm, "{mode:?}");
         // It leaves with a report that wakes its parent.
         let mut failed = heavy_events(&heavy_tree(Some("coord"))).remove(0);
@@ -2639,7 +2636,7 @@ fn one_that_is_heavy_wakes_no_parent_whose_cache_is_not_warm() {
 #[test]
 fn the_person_has_an_advice_for_a_worker_they_lead() {
     let tree = heavy_tree(None);
-    assert!(heavy_events(&tree).is_empty());
+    assert_eq!(heavy_events(&tree), []);
     let found = heavy::found(&tree, is_heavy);
     let offer = found[0].offer(LEFT).expect("an advice");
     assert_eq!(offer.part, volee_core::practice::Part::Advice);
