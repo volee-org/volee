@@ -148,6 +148,7 @@ anglais.
 | `volee mission close <name>` | Clôt (ferme) la mission et [range ce qu'elle laisse](../guides/tidy-up.md#clore-une-mission) |
 | `volee mission coordinate <name>` | Lance un nouveau [coordinateur](../guides/good-practice.md#un-coordinateur-quand-la-mission-grandit) au-dessus des agents d'une mission qui n'en a pas. Personne n'est arrêté |
 | `volee mission handover <agent> [<name>]` | Passe un agent à une autre mission du même projet, avec [les commits qu'il tient encore](../guides/good-practice.md#le-travail-qui-reste). Aucun commit ne bouge |
+| `volee mission split <name>/<number>` | Sort une action [de sa mission](../guides/run-a-mission.md#quand-volee-sest-trompé), dans une mission à elle. Aucune branche ne bouge |
 | `volee fix <repository> "<what is wrong>"` | Ajoute une correction à la [prochaine version](../guides/run-a-mission.md#préparer-une-version) d'un projet |
 
 | Option | Pour | Ce qu'elle fait |
@@ -167,6 +168,7 @@ anglais.
 | `--finished` | `close` | Ne la clôt que si elle est entièrement finie : refuse, sans rien changer, dès qu'une copie resterait, qu'un agent serait laissé, qu'une action n'est pas faite ou qu'un accord est nécessaire. C'est ce que lance volee quand il [clôt lui-même une mission finie](../guides/good-practice.md#une-mission-finie) |
 | `--stop-nobody` | `close --finished` | Refuse aussi quand il faudrait arrêter un agent |
 | `--back` | `coordinate` | Le retour : la mission est de nouveau sous celui qui l'a demandée. Ses agents sont prévenus une fois. Le coordinateur apprend qu'il ne coordonne plus rien, et reste jusqu'à ce que vous y mettiez fin |
+| `--into <name>` | `split` | La mission ouverte où va l'action, au lieu d'une nouvelle |
 | `--back` | `handover` | Le reprend : l'agent est de nouveau un worker de sa première mission. Rien n'est défait dans git |
 
 - **`volee mission coordinate`** est pour vous et pour le lead qui dirige la mission. Le coordinateur démarre en
@@ -180,6 +182,10 @@ anglais.
   commande est refusée, avec la raison, pour un agent qui travaille, qui demande quelque chose ou qui fait encore une
   action, pour un lead ou un coordinateur, quand il ne reste rien, et d'un projet à un autre. Dans la 0.34.0, cela ne
   se fait que par cette commande : volee ne propose aucun passage et n'en fait aucun de lui-même.
+- **`volee mission split`** est pour vous, ou pour un lead qui dirige les deux missions, une fois que vous êtes
+  d'accord. La commande est refusée, avec la raison, pour une action terminée, pour la publication d'une version, pour
+  un agent qui travaille ou qui demande quelque chose, et d'un projet à un autre. Sans `--into`, elle l'est aussi pour
+  la seule action d'une mission.
 - **`volee mission close --finished`** refuse avec une ligne par raison. `--remove`, `--frozen` et `--undone` ne
   peuvent pas être données avec elle.
 

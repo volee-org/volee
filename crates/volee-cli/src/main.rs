@@ -1059,6 +1059,20 @@ enum MissionCommand {
         #[arg(long)]
         dry_run: bool,
     },
+    /// Take an action out of its mission: into a mission of its own, or into
+    /// another open one of the same project. What volee joined by mistake leaves
+    /// this way, and what it opened beside another comes back. Not started, it
+    /// moves. At work in a folder of its own, its agent goes along. Mixed with
+    /// the work of its mission, the commits are listed and every branch stays as
+    /// it is. For you, or a lead above both missions once you agreed.
+    Split {
+        /// The action: its mission and its number, as in `landing/3`.
+        #[arg(value_name = "MISSION/NUMBER")]
+        action: String,
+        /// The open mission it goes to. Without one, a new mission opens.
+        #[arg(long, value_name = "MISSION")]
+        into: Option<String>,
+    },
     /// Start a fresh coordinator above the agents of a mission that has none:
     /// you, or the lead above it. Nobody is stopped: its agents go on, and are
     /// told once, at their next step, that they report to it. It starts in
@@ -1348,6 +1362,7 @@ async fn mission(what: MissionCommand) -> anyhow::Result<()> {
             back,
             dry_run,
         } => cmd::mission::handover(agent, mission, back, dry_run).await,
+        MissionCommand::Split { action, into } => cmd::work::split(&action, into).await,
         MissionCommand::Coordinate {
             mission,
             back,

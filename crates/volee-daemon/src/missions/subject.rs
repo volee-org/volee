@@ -18,7 +18,7 @@ use volee_proto::ui::Place;
 use volee_proto::work::{Asker, Origin, Step, one_line, undone};
 
 use super::acts::{self, Did, Here};
-use super::{Names, add, closed_list, led, may_lead};
+use super::{Names, add, closed_list, led, may_lead, split};
 use crate::delegation::{Caller, person_only};
 use crate::server::Shared;
 use crate::ui::LaunchStore;
@@ -595,11 +595,20 @@ fn opens(here: &Here<'_>, court: &Court<'_>, record: &LaunchRecord, found: &Foun
         });
     }
     let names: Vec<String> = open.iter().map(|mission| court.called(mission)).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
     Opens {
         said,
-        noted: Some(format!("opened beside {}", names.join(", "))),
+        noted: Some(beside(record, &names, "")),
         yes: None,
     }
+}
+
+/// The line of the Journal for `record`, which opens beside `others`, and how to join
+/// one of them after all.
+fn beside(record: &LaunchRecord, others: &[&str], more: &str) -> String {
+    let way = split::into_one(record, others);
+    let way = way.map_or_else(String::new, |way| format!(". {way}"));
+    format!("opened beside {}{more}{way}", others.join(", "))
 }
 
 /// Puts the task of a launch in `mission`, as an action: asked there when the
@@ -627,11 +636,19 @@ fn join(
         propose(here, mission, task, named, key, false)?
     };
     let id = did.answer.action.as_ref().map_or(0, |action| action.id);
-    let program = command_name();
-    let undo = if may {
+    let above = led(mission, here.snapshot);
+    let undo = if may_lead(here.snapshot, here.caller, &above, true, "splits it off").is_ok() {
+        let way = split::out_of(called, id);
+        if here.by.is_person() {
+            way
+        } else {
+            format!("{way}, once the person agrees")
+        }
+    } else if may {
         format!(
-            "Not the same subject? While it is not started: `{program} mission drop {called} {id}`, \
-             then launch it again with --because \"<why>\""
+            "Not the same subject? While it is not started: `{} mission drop {called} {id}`, then \
+             launch it again with --because \"<why>\"",
+            command_name()
         )
     } else {
         "Not the same subject? Launch it again with --because \"<why>\"".to_owned()
@@ -639,7 +656,10 @@ fn join(
     let message = format!("joined {called} as action {id}: {fact}");
     did.answer.message = format!("{message}\n{}\n{undo}", did.answer.message);
     let (name, goal) = (name_of(mission), one_line(task));
-    did.noted = did.noted.map(|_| format!("{name}: {message}. {goal}"));
+    let way = split::out_of(called, id);
+    did.noted = did
+        .noted
+        .map(|_| format!("{name}: {message}. {goal}. {way}"));
     Ok(did)
 }
 
@@ -825,10 +845,9 @@ fn as_said(
             }
             let all = found.same.iter().chain(&found.unsure);
             let names: Vec<String> = all.map(|(mission, _)| court.called(mission)).collect();
-            let names = names.join(", ");
+            let names: Vec<&str> = names.iter().map(String::as_str).collect();
             Ok(Gate::Opens(Opens {
-                noted: (!names.is_empty())
-                    .then(|| format!("opened beside {names}, as the person said")),
+                noted: (!names.is_empty()).then(|| beside(record, &names, ", as the person said")),
                 ..Opens::default()
             }))
         }
@@ -874,10 +893,7 @@ fn said_yes(
     let names: Vec<&str> = waiting.beside.iter().map(|one| one.name.as_str()).collect();
     Ok(Gate::Opens(Opens {
         said: Vec::new(),
-        noted: Some(format!(
-            "opened beside {}, as the person said",
-            names.join(", ")
-        )),
+        noted: Some(beside(record, &names, ", as the person said")),
         yes: Some(Box::new(waiting.clone())),
     }))
 }

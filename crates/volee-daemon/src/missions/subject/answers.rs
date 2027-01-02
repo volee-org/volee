@@ -193,8 +193,9 @@ fn joins(here: &Here<'_>, waiting: &Waiting, into: &str) -> Result<Did, String> 
     let mut did = acts::said(here, &after, id, false, "started");
     let goal = one_line(task);
     did.noted = Some(format!(
-        "{}: joined {into} as action {id}, as the person said. {goal}",
-        name_of(mission)
+        "{}: joined {into} as action {id}, as the person said. {goal}. {}",
+        name_of(mission),
+        super::super::split::out_of(into, id)
     ));
     Ok(did)
 }

@@ -7,6 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use anyhow::{Context, Result, bail};
 use volee_proto::client::ClientError;
 use volee_proto::methods::Method;
+use volee_proto::split::{MissionSplit, SplitParams};
 use volee_proto::ui::{MissionCard, UiAgent};
 use volee_proto::work::{
     ActParams, Action, ActionRef, Answer, Change, DoneParams, FixParams, LeadRename,
@@ -99,6 +100,20 @@ pub(crate) async fn act(mission: String, what: Change) -> Result<()> {
         key: key(),
     };
     said(asked::<MissionAct>(params).await?).await
+}
+
+/// `volee mission split <mission>/<number>`: sent once, for a second one would say that
+/// the action is gone.
+pub(crate) async fn split(action: &str, into: Option<String>) -> Result<()> {
+    let action = action_named(action)?;
+    let params = SplitParams {
+        mission: action.mission,
+        id: action.id,
+        into,
+        by: by(),
+    };
+    let client = connect_or_start().await?;
+    said(client.call::<MissionSplit>(params).await?).await
 }
 
 pub(crate) async fn rename(mission: String, name: String) -> Result<()> {

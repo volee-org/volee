@@ -154,6 +154,26 @@ que les deux ont en commun, et la raison de l'agent :
 Rien n'est choisi pour vous : choisissez avec `↓` ou un chiffre, puis `↵`. Si la mission ouverte se ferme avant, la
 question disparaît, et volee demande à l'agent de relancer.
 
+### Quand volee s'est trompé
+
+Une action peut quitter sa mission, ou en rejoindre une autre. Son numéro est dans `volee mission show`, et le Journal
+donne la commande chaque fois que volee joint un lancement à une mission, ou en ouvre une à côté d'une autre :
+
+```sh
+# L'action 3 est un autre sujet : une mission à elle.
+volee mission split landing/3
+# La mission « menu » était bien le même sujet.
+volee mission split menu/1 --into landing
+```
+
+| L'action | Ce qui se passe |
+| --- | --- |
+| N'est pas commencée | Elle change de mission. Une mission où il ne reste rien est close |
+| A un agent dans sa propre copie, et n'a rien livré | Son agent part avec elle et garde ses commits. Il doit être au repos |
+| Est mêlée au travail de sa mission | Elle reste. volee donne la liste des commits faits depuis son début, et propose dans l'autre mission une action pour les reprendre |
+
+Aucune branche ne change, et aucun commit n'est perdu. Une action terminée reste où elle est.
+
 Dans un terminal :
 
 ```sh

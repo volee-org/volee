@@ -146,6 +146,7 @@ itself stays in English.
 | `volee mission close <name>` | Closes the mission and [tidies what it leaves](../guides/tidy-up.md#close-a-mission) |
 | `volee mission coordinate <name>` | Starts a fresh [coordinator](../guides/good-practice.md#a-coordinator-when-a-mission-grows) above the agents of a mission that has none. Nobody is stopped |
 | `volee mission handover <agent> [<name>]` | Hands an agent over to another mission of the same project, with [the commits it still holds](../guides/good-practice.md#the-work-that-is-left). No commit moves |
+| `volee mission split <name>/<number>` | Takes an action [out of its mission](../guides/run-a-mission.md#when-volee-was-wrong), into one of its own. No branch moves |
 | `volee fix <repository> "<what is wrong>"` | Adds a fix to the [next version](../guides/run-a-mission.md#prepare-a-version) of a project |
 
 | Option | For | What it does |
@@ -165,6 +166,7 @@ itself stays in English.
 | `--finished` | `close` | Closes it only when it is entirely over: refuses, and changes nothing, as soon as a copy would stay, an agent would be left, an action is not done or a consent is needed. What volee runs when it [closes a finished mission by itself](../guides/good-practice.md#a-finished-mission) |
 | `--stop-nobody` | `close --finished` | Refuses also when an agent would have to be stopped |
 | `--back` | `coordinate` | The way back: the mission is again under whoever asked for it. Its agents are told once. The coordinator is told that it coordinates nothing any more, and stays until you end it |
+| `--into <name>` | `split` | The open mission it goes to, instead of a new one |
 | `--back` | `handover` | Takes it back: the agent is a worker of its first mission again. Nothing is undone in git |
 
 - **`volee mission coordinate`** is for you and the lead above the mission. The coordinator starts in Claude
@@ -177,6 +179,9 @@ itself stays in English.
   the only one that can take it is chosen, and several are named. It is refused, with the reason, for an agent that
   works, asks or still does an action, for a lead or a coordinator, when nothing is left, and from one project to
   another. In 0.34.0 it happens only by this command: volee proposes no hand over and does none by itself.
+- **`volee mission split`** is for you, or a lead above both missions once you agreed. It is refused, with the reason,
+  for an action that is done, for the release of a version, for an agent that works or asks, and from one project to
+  another. Without `--into`, it is also refused for the only action of a mission.
 - **`volee mission close --finished`** refuses with one line per reason. `--remove`, `--frozen` and `--undone`
   cannot be given with it.
 

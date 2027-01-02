@@ -149,6 +149,26 @@ have in common, and the reason of the agent:
 Nothing is chosen for you: pick with `↓` or a digit, then `↵`. If the open mission closes first, the question leaves,
 and volee asks the agent to launch again.
 
+### When volee was wrong
+
+An action can leave its mission, or join another one. Its number is in `volee mission show`, and the Journal names the
+command each time volee joins a launch, or opens one beside another:
+
+```sh
+# Action 3 is another subject: a mission of its own.
+volee mission split landing/3
+# The mission "menu" was the same subject after all.
+volee mission split menu/1 --into landing
+```
+
+| The action | What happens |
+| --- | --- |
+| Is not started | It moves. A mission left with nothing is closed |
+| Has an agent in a copy of its own, and delivered nothing | Its agent goes along with its commits. It has to be at rest |
+| Is mixed with the work of its mission | It stays. volee lists the commits made since it started, and proposes an action in the other mission to bring them over |
+
+No branch is changed, and no commit is lost. An action that is done stays where it is.
+
 In a terminal:
 
 ```sh

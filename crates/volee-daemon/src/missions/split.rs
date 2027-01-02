@@ -22,7 +22,7 @@ use volee_proto::work::{Action, Answer, Origin, Step, name_from, one_line};
 
 use super::acts::{self, Did, Here};
 use super::{
-    add, closed_list, letter_key, may_lead, new, next, number, opened_by, record_of, version,
+    add, closed_list, led, letter_key, may_lead, new, next, number, opened_by, record_of, version,
 };
 use crate::error::DaemonError;
 use crate::hand::{self, when};
@@ -119,6 +119,28 @@ fn command(mission: &str, id: u32, into: Option<&str>) -> String {
     format!("{} mission split {mission}/{id}{into}", command_name())
 }
 
+/// What undoes a join, for the Journal and for who may ask it.
+pub(super) fn out_of(mission: &str, id: u32) -> String {
+    let line = command(mission, id, None);
+    format!("Not the same subject? Until it is done: `{line}`")
+}
+
+/// What joins the mission that `record` opens to one of `others`, for the Journal.
+/// `None` for a mission with a coordinator: it opens with no action of its own.
+pub(super) fn into_one(record: &LaunchRecord, others: &[&str]) -> Option<String> {
+    let (first, more) = others.split_first()?;
+    if record.kind != Place::Worker {
+        return None;
+    }
+    let line = command(name_of(record), 1, Some(first));
+    let or = if more.is_empty() {
+        String::new()
+    } else {
+        format!(" (or {})", more.join(", "))
+    };
+    Some(format!("The same subject? Until it is done: `{line}`{or}"))
+}
+
 fn count(commits: usize) -> String {
     format!("{commits} commit{}", if commits == 1 { "" } else { "s" })
 }
@@ -127,11 +149,15 @@ fn one(here: &Here<'_>, with: &With<'_>, params: &SplitParams, left: &Left) -> R
     let (name, id) = (params.mission.as_str(), params.id);
     let source = acts::open(here, name)?;
     // Who asks is judged before anything is said of the mission.
-    may_lead(here.snapshot, here.caller, source, true, SPLITS)?;
+    let may = |mission| {
+        let led = led(mission, here.snapshot);
+        may_lead(here.snapshot, here.caller, &led, true, SPLITS)
+    };
+    may(source)?;
     let target = match &params.into {
         Some(into) => {
             let target = acts::open(here, into)?;
-            may_lead(here.snapshot, here.caller, target, true, SPLITS)?;
+            may(target)?;
             Some(target)
         }
         None => None,

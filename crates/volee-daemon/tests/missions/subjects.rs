@@ -166,9 +166,10 @@ async fn the_same_subject_joins_and_keeps_what_was_named() {
     let answer = joined(world.open(params.clone()).await);
     let says = "joined landing as action 2: same subject (landing, product)";
     assert!(answer.message.starts_with(says), "{}", answer.message);
-    assert!(answer.message.contains("mission drop landing 2"));
-    // What the daemon does not know is not named.
-    assert!(!answer.message.contains("split"));
+    // The way back is named to who may take it, and in the Journal.
+    let way = "Until it is done: `volee mission split landing/2`";
+    assert!(answer.message.contains(way), "{answer:?}");
+    assert!(world.journal_says(way));
     let card = world.mission("landing", |m| m.actions.len() == 2).await;
     let action = &card.actions[1];
     assert_eq!(action.model.as_deref(), Some("opus"));
@@ -899,5 +900,6 @@ async fn what_the_person_says_of_a_subject_is_done_at_once() {
         assert!(matches!(opened, Ok(Opened::Alone { .. })), "{opened:?}");
     }
     assert!(world.journal_says("opened beside landing, as the person said"));
+    assert!(world.journal_says(" --into landing`"));
     assert_eq!(world.waiting().await, []);
 }
