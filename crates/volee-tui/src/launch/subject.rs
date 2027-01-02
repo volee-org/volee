@@ -111,13 +111,13 @@ impl Form {
         let doubt = matches!(found, Found::Unsure(_));
         self.whole = false;
         if held && doubt {
-            self.to_the_subject();
+            self.ask_the_subject();
         }
         false
     }
 
     /// Puts the cursor on the answers to a doubt.
-    pub(super) fn to_the_subject(&mut self) {
+    pub(super) fn ask_the_subject(&mut self) {
         let fields = self.fields();
         let at = fields.iter().position(|field| *field == Field::Subject);
         self.field = at.unwrap_or(self.field);

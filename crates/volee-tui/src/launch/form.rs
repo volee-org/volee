@@ -552,7 +552,7 @@ impl Form {
             KeyCode::Enter if self.adds_path() => return FormKey::AddPath,
             // Nothing is chosen for the person.
             KeyCode::Enter if self.doubts() && self.subject.chosen.is_none() => {
-                self.to_the_subject();
+                self.ask_the_subject();
             }
             KeyCode::Enter if self.awaits() => self.subject.held = true,
             KeyCode::Enter => return FormKey::Launch,

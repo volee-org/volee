@@ -586,9 +586,9 @@ const TOLD: usize = 3;
 /// What a launch that waits is about: the labels in one column, the names in
 /// another.
 fn facts(item: &Item, width: usize) -> Vec<Line> {
-    let names = item.facts.iter().map(|fact| fact.name.width());
+    let widths = item.facts.iter().map(|fact| fact.name.width());
     let most = NAMED.min(width / 3);
-    let named = names.max().unwrap_or(0).min(most) + 2;
+    let named = widths.max().unwrap_or(0).min(most) + 2;
     let mut out = Vec::new();
     for fact in &item.facts {
         let style = if fact.strong {
