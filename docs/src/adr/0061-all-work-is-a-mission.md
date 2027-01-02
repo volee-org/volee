@@ -10,7 +10,7 @@
   [0006](0006-delivery-evidence.md) (nothing is removed without
   proof) and of [0030](0030-reports-to-the-parent.md) (what the person ended stays
   ended), and applies them to actions.
-  [0093](0093-one-subject-is-one-mission.md) (proposed) would add that two open missions of
+  [0093](0093-one-subject-is-one-mission.md) adds that two open missions of
   one repository never have the same subject, as they never have the same name.
 - Date: 2026-12-26
 

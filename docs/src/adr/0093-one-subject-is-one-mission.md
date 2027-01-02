@@ -1,6 +1,6 @@
 # 0093. One subject is one mission
 
-- Status: Proposed. Would amend [0061](0061-all-work-is-a-mission.md): two open missions of one repository
+- Status: Accepted on 2027-01-02. Amends [0061](0061-all-work-is-a-mission.md): two open missions of one repository
   may not have the same subject, as they may not have the same name today. Not a practice of
   [0079](0079-volee-looks-after-good-practice.md): no setting turns it off. Goes with
   [0094](0094-volee-protects-the-subscription.md), the rest of 0.35.0 for the person's subscription.
