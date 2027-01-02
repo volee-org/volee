@@ -93,12 +93,12 @@ combien il y en a.
 1. **Ouvrez le changement** : `R` ouvre To review, puis `d`.
 2. **Parcourez-le** : `tab` passe au fichier suivant, `]` au changement suivant.
 3. **Marquez un fichier comme lu** : `espace`.
-4. **Commentez une ligne** : `j` jusqu'à la ligne, `c`, votre remarque, `↵`.
+4. **Commentez une ligne** : `j` pour descendre jusqu'à la ligne, `c`, votre remarque, `↵`.
 5. **Commentez un autre fichier** : `tab`, puis la même chose.
 6. **Modifiez une remarque** : `c` sur la même ligne, vos mots, `↵`. Pour la retirer, effacez tout, puis `↵`.
 7. **Finissez la relecture** : `d`, puis `↵` sur *Send my 2 remarks* (envoyer mes 2 remarques). Vous relisez la
    demande mot pour mot.
-8. **Envoyez-la** : `↵`. L'agent se remet au travail avec elle.
+8. **Envoyez-la** : `↵`. L'agent se remet au travail avec cette demande.
 
 La fenêtre de relecture et ses parties :
 
@@ -193,7 +193,7 @@ brouillons restent des brouillons.
 
 ## Finir la relecture
 
-`d`, dans la fenêtre de relecture, termine votre lecture, là où vous lisez. Il propose trois choses :
+`d`, dans la fenêtre de relecture, termine votre lecture, là où vous lisez. Vous avez trois choix :
 
 1. **Nothing to report** (rien à signaler). volee retient que vous avez approuvé ce commit, et le travail
    quitte To review. Rien n'est fusionné.
@@ -211,7 +211,7 @@ Vous seul approuvez. Un agent qui le demande est refusé.
 ## Fusionner
 
 **Votre projet est chez un hébergeur de code ?** Il faut d'abord une pull request ouverte. Un agent lancé
-depuis volee a pour consigne de ne rien pousser : tapez `w` et demandez-lui « pousse ta branche
+depuis volee a pour consigne de ne rien pousser : tapez `w` et demandez-lui : « pousse ta branche
 et ouvre une pull request ». Sans elle, volee refuse de fusionner, même si la fenêtre annonce *a merge
 commit on this machine* (un commit de fusion sur cette machine).
 
@@ -262,7 +262,7 @@ résumé dans les mots de l'agent, le risque avec ses raisons, la relecture par 
 les fichiers, les commits et le plan. De là, `d` lit le changement, `r` demande la relecture par IA, `f`
 demande une correction, `m` fusionne, et `e` ouvre un fichier dans votre éditeur.
 
-**Le risque suit des règles simples**, il n'est pas jugé par une IA. Il est élevé pour une migration de base
+**Le risque suit des règles simples**, et aucune IA ne le juge. Il est élevé pour une migration de base
 de données ou un chemin que vous avez déclaré sensible. Il est au moins moyen pour une dépendance, un gros
 changement ou cinquante lignes sans test. *Low* (faible) veut dire qu'aucune règle ne s'est appliquée, pas
 que le changement est juste. Vous le jugez plus élevé ? `K` le monte, jusqu'au prochain commit.
@@ -329,5 +329,5 @@ outre une vérification obligatoire.
 
 ## Ensuite
 
-C'est fusionné ? [Rangez](tidy-up.md) ce qui reste. Il y a encore à faire ? [Confier un travail à un
+C'est fusionné ? [Rangez](tidy-up.md) ce qui reste. Il y a encore à faire ? [Confiez un travail à un
 agent](give-work.md).
