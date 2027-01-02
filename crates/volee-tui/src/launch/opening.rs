@@ -2,14 +2,49 @@
 //! one has its subject, and this client does what it says.
 
 use volee_proto::above::{Pick, What};
-use volee_proto::blocking::BlockingError;
+use volee_proto::blocking::{self, BlockingError};
+use volee_proto::methods::Empty;
 use volee_proto::mission::display_name;
+use volee_proto::practice::PracticeRead;
 use volee_proto::records::LaunchRecord;
 use volee_proto::subject::{LaunchOpen, More, OpenParams, Opened, Waiting};
 use volee_proto::ui::{Place, Snapshot};
 use volee_proto::work::Answer;
 
 use super::{Busy, Done, Kind, Plan, Repo, Request, Setup, Where, advice, run};
+
+/// How long the daemon has to say which positions hold.
+const POSITIONS: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// What is around a launch, with the positions that hold now. Those of a snapshot are
+/// of the last time it was built: a position changed a moment before is not there yet,
+/// and the launch followed the old one. A daemon that does not answer leaves them.
+fn around(setup: &Setup, snapshot: &Snapshot) -> advice::Around {
+    let mut around = advice::Around::of(snapshot);
+    if let Ok(now) = blocking::call::<PracticeRead>(&setup.socket, Empty {}, POSITIONS)
+        && now.known
+    {
+        around.said = now.said;
+    }
+    around
+}
+
+/// What a launch says when volee chooses nothing and something was not named: Claude
+/// Code then takes what the person set there, or else what it has for the model.
+fn your_own(request: &Request) -> Option<String> {
+    let what = match (&request.model, &request.effort) {
+        (None, None) => "the model and the effort",
+        (None, Some(_)) => "the model",
+        (Some(_), None) => "the effort",
+        (Some(_), Some(_)) => return None,
+    };
+    (request.kind != Kind::Lead).then(|| {
+        format!(
+            "{what} of your own Claude Code settings: volee chooses none here (`model_by_task` \
+             is `never`)"
+        )
+    })
+}
 
 /// Whether `plan` opens a mission, unless one has its subject.
 pub(super) fn opens(plan: &Plan) -> bool {
@@ -126,21 +161,21 @@ pub fn start(
     adapters: &[Box<dyn volee_mux::Multiplexer>],
     place: Where,
 ) -> Result<Done, String> {
-    let around = advice::Around::of(snapshot);
+    let around = around(setup, snapshot);
     let (follows, advice) = advice::for_request(&request, setup, &around);
     // "never" for that practice is the person's own default: nothing is chosen, and
     // what the launch names is still said.
-    let chosen = if follows {
-        super::choose(&mut request, setup)
+    let (chosen, own) = if follows {
+        (super::choose(&mut request, setup), None)
     } else {
-        super::named(&request, setup)
+        (super::named(&request, setup), your_own(&request))
     };
     let plan = super::plan(&request, setup, &super::new_session_id(), place)?;
     let mut done = super::launch(&plan, setup, adapters);
     if done.ok && !done.elsewhere {
         // The daemon gave it another model than the one named, and said so.
         let is_said = (done.report.lines.iter()).any(|line| line.starts_with("model "));
-        let chosen = chosen.filter(|_| !is_said);
+        let chosen = chosen.into_iter().chain(own).filter(|_| !is_said);
         let chosen = chosen.map(|line| format!("model      {line}"));
         done.report.lines.extend(chosen);
         let advice = advice
@@ -224,7 +259,78 @@ mod tests {
     use super::*;
     use volee_proto::above::Above;
 
+    use volee_core::practice::{Entry, MODEL_BY_TASK, Position, Scope, Source};
+
     use crate::launch::{choose, new_session_id, plan};
+
+    fn view(position: Position) -> volee_proto::practice::View {
+        let mut view = volee_proto::practice::View {
+            known: true,
+            ..Default::default()
+        };
+        view.said.entries.push(Entry {
+            scope: Scope::All,
+            practice: Some(MODEL_BY_TASK.to_owned()),
+            position,
+            source: Source::Chosen,
+            config: None,
+        });
+        view
+    }
+
+    #[test]
+    fn a_launch_follows_the_position_that_holds_and_not_the_one_of_the_snapshot() {
+        use std::io::{BufRead as _, BufReader, Write as _};
+
+        let dir = tempfile::tempdir().unwrap();
+        let setup = Setup {
+            socket: dir.path().join("s"),
+            ..Setup::default()
+        };
+        let before = Snapshot {
+            practice: view(Position::Never),
+            ..Snapshot::default()
+        };
+        let request = Request {
+            name: "texts".to_owned(),
+            task: "Write the texts".to_owned(),
+            ..Request::default()
+        };
+        let follows = |around| advice::for_request(&request, &setup, &around).0;
+        // Nobody answers: what the snapshot says.
+        assert!(!follows(around(&setup, &before)));
+
+        let listener = std::os::unix::net::UnixListener::bind(&setup.socket).unwrap();
+        let daemon = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut line = String::new();
+            BufReader::new(&stream).read_line(&mut line).unwrap();
+            let asked: serde_json::Value = serde_json::from_str(&line).unwrap();
+            let answer = serde_json::json!({"jsonrpc": "2.0", "id": asked["id"],
+                "result": view(Position::LookAfter)});
+            writeln!(&stream, "{answer}").unwrap();
+            asked["method"].clone()
+        });
+        assert!(follows(around(&setup, &before)));
+        assert_eq!(daemon.join().unwrap(), "practice.read");
+    }
+
+    #[test]
+    fn what_volee_neither_chose_nor_was_told_is_said() {
+        let mut request = Request {
+            kind: Kind::Worker,
+            ..Request::default()
+        };
+        let said = your_own(&request).unwrap();
+        assert!(
+            said.starts_with("the model and the effort of your own"),
+            "{said}"
+        );
+        request.model = Some("opus".to_owned());
+        assert!(your_own(&request).unwrap().starts_with("the effort of"));
+        request.effort = Some("low".to_owned());
+        assert_eq!(your_own(&request), None);
+    }
 
     #[test]
     fn what_volee_chose_is_not_said_to_be_named_and_a_yes_is_the_same_launch() {
