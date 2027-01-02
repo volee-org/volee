@@ -32,8 +32,10 @@ blockquote { margin: 0; padding: 1.25rem 1.5rem; background: var(--raise); box-s
 
 
 /* ---- the roles: four situations, each a drawing and its sentence ---- */
-.roles-four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5rem 2rem; margin: 1.5rem 0; } .roles-four .picture { margin: 0 auto .75rem; }
-@media (max-width: 1099px) { .roles-four { grid-template-columns: repeat(2, minmax(0, 1fr)); } } @media (max-width: 559px) { .roles-four { grid-template-columns: minmax(0, 1fr); } }
+.roles-four { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem 2rem; margin: 1.5rem 0; } .roles-four .picture { margin: 0 auto .75rem; }
+/* A lead and its missions: a row of its own, and on a phone the missions one under the other. */
+.roles-four .roles-lead { grid-column: 1 / -1; } .roles-lead .under { display: none; } .roles-lead > p { max-width: 44rem; margin-inline: auto; } .roles-lead .beside { display: block; width: 100%; max-width: 940px; height: auto; margin-inline: auto; }
+@media (max-width: 899px) { .roles-four { grid-template-columns: repeat(2, minmax(0, 1fr)); } } @media (max-width: 760px) { .roles-lead .beside { display: none; } .roles-lead .under { display: block; } } @media (max-width: 559px) { .roles-four { grid-template-columns: minmax(0, 1fr); } }
 
 .code.tall { position: relative; } .code.tall .copy { position: absolute; right: 0; top: 0; height: 2.25rem; }
 .sign-red { color: var(--red); } .sign-yellow { color: var(--yellow); } .sign-green { color: var(--green); } [class^="sign-"] { font-weight: 700; }

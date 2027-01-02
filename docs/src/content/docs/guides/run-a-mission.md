@@ -14,8 +14,7 @@ project, and follows them. [Who is who](roles.md) shows a mission that grows, an
 
 A mission needs no lead. You open it, you follow it, you merge it: nobody stands between you and its agents.
 
-<!-- DRAWING (site-merge): "One mission, without a lead": you, then the coordinator, then two workers in the frame
-     of the mission. The fourth drawing of the home page. -->
+<!-- PICTURE: one-mission -->
 
 **When it is enough.** You have one goal, and you want to follow it yourself.
 

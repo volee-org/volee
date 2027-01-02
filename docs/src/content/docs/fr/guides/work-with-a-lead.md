@@ -133,6 +133,8 @@ vous avez choisi dans les réglages que volee clôt les missions finies.
 <!-- SCREEN 6: the question of the lead, Close the mission?, held for the person. Marks: (1) the question; (2) its
      choices. -->
 
+Ce que donne une telle journée à l'écran, avec un seul agent : [le film d'un travail, de sa phrase à sa fusion](../start/first-steps.md#tout-le-chemin-en-un-film).
+
 ## Qui fait quoi
 
 Les lignes sont les moments d'un travail. La mission elle-même ne fait rien : c'est un objectif, une branche et une

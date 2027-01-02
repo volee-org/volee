@@ -111,6 +111,7 @@ Lead, coordinateur, worker : chacun est un agent, la même session Claude Code. 
 Quel que soit votre choix, une demande d'autorisation vous arrive directement, et vous pouvez écrire à
 n'importe quel agent. [Ce que vous pouvez ajouter, et ce dont vous pouvez vous
 passer](guides/your-way.md)
+
 Pourquoi répartir le travail ? Chaque agent ne garde en tête que sa tâche, et le lead suit l'ensemble d'après de
 courts comptes rendus. Cela utilise aussi plus de votre quota, et une petite tâche va mieux à un seul agent :
 [une journée avec un lead, du souhait à la fusion](guides/work-with-a-lead.md).

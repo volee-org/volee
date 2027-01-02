@@ -128,6 +128,8 @@ the settings that volee closes finished missions.
 <!-- SCREEN 6: the question of the lead, Close the mission?, held for the person. Marks: (1) the question; (2) its
      choices. -->
 
+What such a day looks like on screen, with one agent: [the film of one work, from its sentence to its merge](../start/first-steps.md#the-whole-way-in-one-film).
+
 ## Who does what
 
 The rows are the moments of a work. The mission itself does nothing: it is a goal, a branch and a list. "volee" is

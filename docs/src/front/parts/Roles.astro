@@ -1,6 +1,7 @@
 ---
-// Four situations, each with its drawing and its sentence.
-import { panels } from '../../pictures/roles.mjs';
+// Four situations, each with its drawing and its sentence: three side by side, then a lead and its missions,
+// which has a row of its own.
+import { leadMissions, panels, said } from '../../pictures/roles.mjs';
 const { t, lang } = Astro.props;
 ---
 <section class="wrap" id="roles">
@@ -8,6 +9,8 @@ const { t, lang } = Astro.props;
   <p set:html={t('roles.b1')} />
   <ul class="roles-four">
     {panels(lang).map((drawing, i) => <li><Fragment set:html={drawing} /><p set:html={t(`roles.b2.${i + 1}`)} /></li>)}
+    <li class="roles-lead"><div role="img" aria-label={said('lead-missions', lang)} set:html={leadMissions(lang)} /><p set:html={t('roles.b2.4')} /></li>
   </ul>
   <p set:html={t('roles.b3')} />
+  <p set:html={t('roles.b4')} />
 </section>

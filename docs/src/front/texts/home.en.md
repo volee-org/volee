@@ -109,6 +109,7 @@ Lead, coordinator, worker: each one is an agent, the same Claude Code session. O
 
 Whatever you choose, a permission comes straight to you, and you can write to any agent.
 [What you can add, and what you can do without](guides/your-way.md)
+
 Why share the work out? Each agent keeps only its task in mind, and the lead follows the whole from short reports.
 It also uses more of your quota, and a small task is better with one agent:
 [a day with a lead, from a wish to a merge](guides/work-with-a-lead.md).

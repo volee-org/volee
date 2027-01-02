@@ -15,8 +15,7 @@ une tâche dans un projet, et suit leur travail. [Qui est qui](roles.md) montre 
 Une mission n'a pas besoin de lead. Vous l'ouvrez, vous la suivez, vous la fusionnez : personne ne se tient entre
 vous et ses agents.
 
-<!-- DRAWING (site-merge): "One mission, without a lead": you, then the coordinator, then two workers in the frame
-     of the mission. The fourth drawing of the home page. -->
+<!-- PICTURE: one-mission -->
 
 **Quand cela suffit.** Vous avez un seul objectif, et vous voulez le suivre vous-même.
 
