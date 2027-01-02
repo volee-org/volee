@@ -75,6 +75,7 @@ const BANDS = {
   },
   fr: {
     played: "l’agent est joué",
+    signs: { Space: "espace" },
     says: { sentence: "votre phrase", remark: "votre remarque" },
     steps: [
       ["Lancez un travail", "Dites ce que vous voulez en une phrase. volee montre la commande, puis la lance."],
