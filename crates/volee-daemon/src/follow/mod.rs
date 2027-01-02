@@ -371,7 +371,7 @@ pub(crate) fn carry(store: &Store, dir: &Path) -> Result<bool, String> {
     let mut moved = store.carry_on().map_err(failed)?;
     moved |= crate::launches::change_all(store, |record| ways.launch(record)).map_err(failed)?;
     moved |= crate::waits::Kept::carry(store, &ways).map_err(failed)?;
-    moved |= crate::missions::subject::Kept::carry(store, &ways).map_err(failed)?;
+    moved |= crate::missions::pending::Kept::carry(store, &ways).map_err(failed)?;
     // One that fails does not keep the others from moving.
     let files = [
         roles::change(&dir.join(volee_proto::roles::FILE), |file| {

@@ -14,6 +14,7 @@ use volee_proto::ui::{Place, Snapshot, UiAgent};
 use volee_proto::work::{Action, Origin, Step, frozen};
 
 use super::acts::{Here, launches_one};
+use super::pending;
 use super::rights::open_one;
 use super::subject::{self, Ask, Gate, Opens, Stopped};
 use super::under_way::{Launches, STARTS_MS, preparations};
@@ -452,7 +453,7 @@ pub(crate) async fn told(
             return Ok(Told::Closed);
         }
         if let Some(waited) = &opens.yes {
-            subject::opened(&store, post.as_deref(), &snapshot, waited.id).map_err(failed)?;
+            pending::opened(&store, post.as_deref(), &snapshot, waited.id).map_err(failed)?;
         }
         Ok(Told::Open(opens))
     });

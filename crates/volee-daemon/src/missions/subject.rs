@@ -4,7 +4,6 @@
 
 mod answers;
 mod ground;
-mod kept;
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -18,15 +17,13 @@ use volee_proto::ui::Place;
 use volee_proto::work::{Asker, Origin, Step, one_line, undone};
 
 use super::acts::{self, Did, Here};
+use super::pending::{self, Kept, Refused, gone, kept};
 use super::{Names, add, closed_list, led, may_lead, split};
 use crate::delegation::{Caller, person_only};
 use crate::server::Shared;
-use crate::ui::LaunchStore;
 
-pub(crate) use answers::{answer, list, opened, sweep};
+pub(super) use answers::joins;
 pub(crate) use ground::{Ground, read};
-pub(crate) use kept::Kept;
-use kept::Refused;
 
 /// What a launch says of itself when its client knows this rule. One that does
 /// not is only refused, in words.
@@ -100,12 +97,8 @@ fn values() -> Values {
     Values::default()
 }
 
-fn within() -> i64 {
+pub(super) fn within() -> i64 {
     i64::try_from(values().reworded_within.as_millis()).unwrap_or(i64::MAX)
-}
-
-pub(super) fn kept(store: &LaunchStore, now: i64) -> Result<Kept, String> {
-    Kept::read(store, now, within())
 }
 
 /// Where a launch works: each repository it names.
@@ -736,32 +729,23 @@ fn waits(
     because: String,
     beside: Vec<Candidate>,
 ) -> Result<Gate, String> {
-    let same = |known: &&Waiting| {
-        known.by.session == here.by.session
-            && known.record.name == record.name
-            && known.record.task == record.task
-    };
-    let known = memory.waiting.iter().find(same).map(|known| known.id);
     let names: Vec<&str> = beside.iter().map(|one| one.name.as_str()).collect();
     let names = names.join(", ");
-    let noted = known.is_none().then(|| {
-        format!(
-            "{}: waits for the person: another subject than {names}? \"{because}\"",
-            record.name
-        )
-    });
-    let id = match known {
-        Some(id) => id,
-        None => memory.wait(Waiting {
-            id: 0,
-            record: record.clone(),
-            more: more.clone(),
-            because,
-            beside,
-            by: here.by.clone(),
-            at: here.now,
-        }),
+    let noted = format!(
+        "{}: waits for the person: another subject than {names}? \"{because}\"",
+        record.name
+    );
+    let waiting = Waiting {
+        id: 0,
+        record: record.clone(),
+        more: more.clone(),
+        because,
+        beside,
+        by: here.by.clone(),
+        at: here.now,
     };
+    let (id, is_new) = pending::once(memory, waiting);
+    let noted = is_new.then_some(noted);
     if let Caller::Agent(by) = here.caller {
         let asked =
             |refused: &Refused| beside_of(memory, id).any(|one| refused.beside.contains(one));
@@ -876,7 +860,7 @@ fn said_yes(
             "refused: this is not the launch that waits as {id}"
         ));
     }
-    if let Some(closed) = answers::closed_one(here.store, here.launches, waiting) {
+    if let Some(closed) = pending::closed_one(here.store, here.launches, waiting) {
         return Err(format!(
             "the mission {closed} is closed since: nothing was launched. Whoever asked is told to \
              launch it again"
@@ -896,14 +880,6 @@ fn said_yes(
         noted: Some(beside(record, &names, ", as the person said")),
         yes: Some(Box::new(waiting.clone())),
     }))
-}
-
-fn gone(id: u32) -> String {
-    format!(
-        "no launch waits as {id}: it was answered, or its mission was closed. See `{} mission \
-         beside`",
-        command_name()
-    )
 }
 
 #[cfg(test)]

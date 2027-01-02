@@ -2419,7 +2419,7 @@ impl Sources {
         let (rested, again): (Vec<_>, Vec<_>) = ended.into_iter().partition(|(_, rested)| *rested);
         let rows = |found: Vec<(Start, bool)>| found.into_iter().map(|(s, _)| s.agent).collect();
         let beside = self.store().map_or_else(Vec::new, |store| {
-            crate::missions::subject::Kept::shown(&store, &launches)
+            crate::missions::pending::Kept::shown(&store, &launches)
         });
         Snapshot {
             beside,

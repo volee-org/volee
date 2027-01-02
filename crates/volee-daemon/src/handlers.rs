@@ -85,11 +85,11 @@ pub(crate) async fn dispatch(
         }
         volee_proto::subject::SubjectList::NAME => {
             parse::<volee_proto::subject::SubjectList>(params)?;
-            respond(missions::subject::list(shared).await)
+            respond(missions::pending::list(shared).await)
         }
         volee_proto::subject::SubjectAnswer::NAME => {
             let params = parse::<volee_proto::subject::SubjectAnswer>(params)?;
-            respond(missions::subject::answer(shared, peer, params).await)
+            respond(missions::pending::answer(shared, peer, params).await)
         }
         volee_proto::trees::MissionDeliver::NAME => {
             let params = parse::<volee_proto::trees::MissionDeliver>(params)?;

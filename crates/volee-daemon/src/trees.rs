@@ -19,6 +19,7 @@ use crate::asides::{self, Aside};
 use crate::delegation::Caller;
 use crate::error::DaemonError;
 use crate::missions;
+use crate::missions::pending;
 use crate::missions::subject::{self, Ask, Gate, Opens, Stopped};
 use crate::server::Shared;
 use crate::support::blocking;
@@ -831,7 +832,7 @@ pub(crate) async fn give_place(
         }
         let (given, made) = given?;
         if let Some(waited) = &opens.yes {
-            subject::opened(&store, post.as_deref(), &snapshot, waited.id)?;
+            pending::opened(&store, post.as_deref(), &snapshot, waited.id)?;
         }
         Ok(Placed::Given(Box::new((given, made, opens))))
     })

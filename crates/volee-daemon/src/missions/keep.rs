@@ -477,7 +477,7 @@ impl Keeper {
         if changed {
             launches = self.store.open()?;
         }
-        changed |= super::subject::sweep(&self.store, &self.post, &snapshot, &launches, now)?;
+        changed |= super::pending::sweep(&self.store, &self.post, &snapshot, &launches, now)?;
         let launches = crate::trees::with_links(launches, &snapshot);
         let missions: Vec<&LaunchRecord> = launches
             .iter()

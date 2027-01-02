@@ -659,7 +659,7 @@ fn close_empty(here: &Here<'_>, with: &With<'_>, source: &LaunchRecord) -> Resul
         return Ok(Ended::Open);
     }
     let its = |l: &LaunchRecord| l.id != now.id && l.mission == now.mission;
-    let waits = super::subject::kept(here.store, here.now)?;
+    let waits = super::pending::kept(here.store, here.now)?;
     let held = !now.no_session
         || now.version.is_some()
         || launches.iter().any(its)

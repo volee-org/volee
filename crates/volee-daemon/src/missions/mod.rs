@@ -13,6 +13,7 @@ mod launched;
 mod names;
 mod next;
 pub(crate) mod past;
+pub(crate) mod pending;
 mod rights;
 mod split;
 mod stuck;
