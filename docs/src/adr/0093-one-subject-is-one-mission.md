@@ -11,10 +11,8 @@
 A mission opened beside another one on the same subject costs twice: two agents read the same files, and
 their branches meet at the merge. It happened twice (cases 1 and 2 below).
 
-Today only names are compared: the client refuses a name in use (`taken`,
-`crates/volee-tui/src/launch/mod.rs`), and the daemon again, under one lock (`told`,
-`crates/volee-daemon/src/missions/launched.rs`). The lead is asked to look for an open mission (`lead.md`),
-and nothing checks it. `volee fix` joins already the mission of the next version (ADR 0061): that stays.
+Until now only names were compared, by the client and by the daemon, and the lead was asked to look for an open
+mission, which nothing checked. `volee fix` joins already the mission of the next version (ADR 0061): that stays.
 
 The person decided: one subject is one mission, always. Work that an open mission covers joins it without
 asking. A second mission on that subject opens only on the person's yes.
@@ -23,13 +21,14 @@ asking. A second mission on that subject opens only on the person's yes.
 
 ### 1. Where it is judged
 
-In the daemon, where a launch is first written (`told`), under the lock that already guards names, so that
-two launches at once cannot both pass. It holds for `launch worker` without `--mission`, for `launch
+In the daemon, where a launch is first written (`launch.open`, `crates/volee-daemon/src/missions/subject.rs`), under
+the lock that already guards names, so that two launches at once cannot both pass. Git is read before that lock, for 2
+seconds at most: what it did not say is no changed file, and no finished mission. It holds for `launch worker` without `--mission`, for `launch
 mission`, and for the form of the interface, which asks the same function before it shows its last step.
 The judge is pure: facts in, answer out. No model is asked (ADR 0079, section 4).
 
 **Who is compared.** The open missions of the same repository (the main checkout; for a launch in several
-repositories, each of them). Not one that is being closed, not a version whose release started (its list
+repositories, each of them: same in one and not in the others is unsure). Not one made by links alone, not one that is being closed, not a version whose release started (its list
 is closed), and not one that is finished: nothing asked is left and its branch is in the base. A finished
 one is named in the answer, with the command that closes it.
 
@@ -77,7 +76,9 @@ caller joins with one more command, and the person is not asked.
   says so, with the fact: `joined landing-redesign as action 3: same subject (landing)`. `launch mission`
   joins too and starts no coordinator; the one there, if any, is told as for any action. Who may not add
   an action there (ADR 0061) has it proposed, and the person or the lead above starts it.
-- **Other: it opens**, as today.
+- **Other: it opens.** An agent is told each open mission of the repository, with the command that joins it, and the
+  Journal says "opened beside": 51 real actions of 94 are *other* beside their own mission (Measured), so the
+  program stops the doubles it can see, not every one. The person is told nothing more.
 - **Unsure: nothing starts and nothing is merged.** The launch is refused, with each candidate, its
   objective and the fact. The caller then does one of two things:
   - it joins: `volee mission ask <name> "<task>"`;
@@ -88,7 +89,7 @@ With `--because`, a *same* becomes that question too. Two missions that are both
 whose agent is stopped or heavy is joined all the same: the action goes to a fresh agent in its worktree
 (ADR 0061, point 5; ADR 0094, point 3).
 
-Three holes in the first idea are closed here:
+Three holes are closed here:
 
 - *Other words for the same thing*, after a refusal: for `reworded_within`, a launch of the same caller in
   the same repository is judged on the refused words as well as on the new ones.
@@ -103,12 +104,13 @@ The question is a card volee holds, as the one of a change of settings (`request
 person answers it: the daemon reads who calls (`person_only`, `crates/volee-daemon/src/delegation.rs`), a
 lead that answers questions does not answer this one, and no message and no option is a yes. The yes is
 for those words beside those missions: a candidate that closes takes the card away, and the caller is told
-to launch again. The client that reads the yes starts the agent (ADR 0015).
+to launch again. The client that reads the yes starts the agent (ADR 0015). The card of the interface is still to
+come: until then `volee mission beside` lists what waits, and there the person opens, joins or drops it.
 
 | Who launches | Same | Unsure |
 | --- | --- | --- |
 | The person, in the interface | a line says which mission it joins; one key opens another one | the candidates; their key is the yes |
-| The person, in their terminal | it joins, and says so | asked there, and the answer is checked as theirs (ADR 0059) |
+| The person, in their terminal | it joins, and says so | refused, then kept with `--because`; `volee mission beside <n> open` is the yes, checked as theirs (ADR 0059) |
 | An agent volee knows | it joins | refused, then a card with `--because` |
 | A script or a program volee cannot tell (`Caller::Unknown`) | refused, with the name: it adds nothing to an open mission today either (ADR 0061) | refused, with no card: a job that runs each hour would ask each hour |
 
@@ -117,8 +119,8 @@ a notification calls the person, and nothing starts before they answer: no delay
 
 ### 6. Undoing a wrong join
 
-`volee mission split <mission>/<number>`, by the person, or by a lead on their yes. The Journal names it
-beside each join.
+`volee mission split <mission>/<number>`, by the person, or by a lead on their yes. Until it exists, a join names
+`volee mission drop`, which works while the action is not started.
 
 - **not started**: the action leaves and opens its own mission. Nothing else moves;
 - **started in a folder of its own, not delivered**: its launch goes to the new mission, in place (ADR 0085);
@@ -183,10 +185,9 @@ unsure / other.
 | `area_depth` | 2 levels | a default, not measured: `docs/site` and `crates/volee-daemon` are two deep |
 | `reworded_within` | 30 minutes | a default, not measured |
 
-The lists of words, pairs and areas grow by one case at a time, each with its row.
-
 ## Consequences
 
+- The lists of words, pairs and areas grow by one case at a time, each with its row.
 - Two repositories are two missions, unless one launch names both. A doubtful launch waits, at night too.
 - How often unsure comes is counted at each version ([the measure](../../../journeys/MEASURE.md)).
 

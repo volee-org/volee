@@ -69,9 +69,11 @@ volee refuses a name that is already taken, and offers a free one.
 | `--worker-effort <effort>` | `mission`, `lead` | Their effort |
 | `--permission-mode <mode>` | the three | `manual`, `acceptEdits`, `auto` or `plan`. Refused to an agent |
 | `--lead-answers <yes or no>` | `worker`, `mission` | Whether its lead [answers its questions for you](../guides/work-with-a-lead.md#let-it-answer-questions-for-you). Refused to an agent |
+| `--because "<why>"` | `worker`, `mission` | Says why it is another subject than an open mission, when volee is not sure. [You are asked](../guides/run-a-mission.md#one-subject-one-mission), and nothing starts before you answer |
 | `--questions-first` | `worker`, `mission` | For a vague task: the agent first asks you its questions, each with the answer it advises, then works. Off unless you give it. Anybody may ask for it |
 
-At a launch volee says what it has to say, and refuses nothing: why it chose this model, how many agents already
+A launch on the subject of an open mission [joins that mission](../guides/run-a-mission.md#one-subject-one-mission).
+For the rest, volee says what it has to say, and refuses nothing: why it chose this model, how many agents already
 work when this one makes more than three, and a file that this task and the action of another agent both name.
 The first two follow [good practice](../guides/good-practice.md#the-practices): set to `never`, they say nothing.
 The notice of a common file is always given. Only paths written in the tasks are compared.
@@ -134,6 +136,8 @@ itself stays in English.
 | `volee mission ls` | Lists the open missions |
 | `volee mission show <name>` | Shows its actions, which are what it has to do, with their results |
 | `volee mission ask <name> "<what>"` | Adds an action |
+| `volee mission beside` | Lists the launches that wait for you: is each [another subject](../guides/run-a-mission.md#one-subject-one-mission)? |
+| `volee mission beside <number> open`, `join [<name>]` or `drop` | Opens one in a mission of its own, joins it to the open mission, or drops it. Refused to an agent |
 | `volee mission start <name> <number>` | Starts an action that waits |
 | `volee mission drop <name> <number>` | Takes one out |
 | `volee mission move <name> <number>` | Puts one last, or before another |
@@ -147,7 +151,7 @@ itself stays in English.
 | Option | For | What it does |
 | --- | --- | --- |
 | `--all` | `ls` | Adds the closed ones |
-| `--json` | `ls`, `show`, `close` | Prints JSON |
+| `--json` | `ls`, `show`, `beside`, `close` | Prints JSON |
 | `--model <model>`, `--effort <effort>` | `ask`, `start`, `volee fix` | Another model or effort. If the agent there runs with another one, a new agent does the action |
 | `--model <model>`, `--effort <effort>` | `coordinate` | The model and the effort of the coordinator |
 | `--now` | `ask`, `start` | Does not wait for the agent at work: a new one starts beside it |

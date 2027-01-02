@@ -68,9 +68,11 @@ en arrière-plan, et volee peut l'ouvrir. volee refuse un nom déjà pris et en 
 | `--worker-effort <effort>` | `mission`, `lead` | Le niveau d'effort des agents qu'il lance |
 | `--permission-mode <mode>` | les trois | Le mode d'autorisation : `manual`, `acceptEdits`, `auto` ou `plan`. Un agent ne peut pas utiliser cette option |
 | `--lead-answers <yes or no>` | `worker`, `mission` | `yes` : son lead [répond à ses questions pour vous](../guides/work-with-a-lead.md#le-laisser-répondre-aux-questions-pour-vous). Un agent ne peut pas utiliser cette option |
+| `--because "<why>"` | `worker`, `mission` | Dit pourquoi c'est un autre sujet qu'une mission ouverte, quand volee n'est pas sûr. [volee vous pose la question](../guides/run-a-mission.md#un-sujet-une-mission), et rien ne démarre avant votre réponse |
 | `--questions-first` | `worker`, `mission` | Pour une tâche vague : l'agent vous pose d'abord ses questions, chacune avec la réponse qu'il conseille, puis travaille. Inactive tant que vous ne la donnez pas. Tout le monde peut la demander |
 
-À un lancement, volee dit ce qu'il a à dire, et ne refuse rien : pourquoi il a choisi ce modèle, combien d'agents
+Un lancement sur le sujet d'une mission ouverte [rejoint cette mission](../guides/run-a-mission.md#un-sujet-une-mission).
+Pour le reste, volee dit ce qu'il a à dire, et ne refuse rien : pourquoi il a choisi ce modèle, combien d'agents
 travaillent déjà quand celui-ci en fait plus de trois, et un fichier que nomment à la fois cette tâche et l'action
 d'un autre agent. Les deux premiers suivent [les bonnes pratiques](../guides/good-practice.md#les-pratiques) :
 réglés sur `never`, ils ne disent rien. L'avis sur un fichier commun est toujours donné. Seuls les chemins écrits
@@ -136,6 +138,8 @@ anglais.
 | `volee mission ls` | Liste les missions ouvertes |
 | `volee mission show <name>` | Montre les actions de la mission, c'est-à-dire ce qu'elle a à faire, avec leurs résultats |
 | `volee mission ask <name> "<what>"` | Ajoute une action à la mission |
+| `volee mission beside` | Liste les lancements qui vous attendent : est-ce [un autre sujet](../guides/run-a-mission.md#un-sujet-une-mission) ? |
+| `volee mission beside <number> open`, `join [<name>]` ou `drop` | Ouvre le lancement dans sa propre mission, le joint à la mission ouverte, ou l'abandonne. Un agent ne peut pas utiliser cette commande |
 | `volee mission start <name> <number>` | Lance une action qui attend |
 | `volee mission drop <name> <number>` | Retire une action |
 | `volee mission move <name> <number>` | Déplace une action à la fin, ou avant une autre |
@@ -149,7 +153,7 @@ anglais.
 | Option | Pour | Ce qu'elle fait |
 | --- | --- | --- |
 | `--all` | `ls` | Ajoute les missions closes |
-| `--json` | `ls`, `show`, `close` | Affiche du JSON |
+| `--json` | `ls`, `show`, `beside`, `close` | Affiche du JSON |
 | `--model <model>`, `--effort <effort>` | `ask`, `start`, `volee fix` | Le modèle ou le niveau d'effort de l'action. Si l'agent en place en utilise un autre, un nouvel agent se charge de l'action |
 | `--model <model>`, `--effort <effort>` | `coordinate` | Le modèle et le niveau d'effort du coordinateur |
 | `--now` | `ask`, `start` | N'attend pas la fin du travail en cours : un nouvel agent démarre à côté |

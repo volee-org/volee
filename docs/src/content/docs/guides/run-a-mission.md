@@ -128,6 +128,31 @@ volee mission ask refunds \
 volee mission drop refunds 4
 ```
 
+## One subject, one mission
+
+Two missions on the same subject read the same files twice, and meet at the merge. So volee compares each
+launch with the open missions of its project:
+
+- **The same subject**: the launch joins that mission, as one more action. volee says which one, and why.
+- **Not sure**: nothing starts. volee names the mission it may be, and the agent that launched it adds its
+  task there, or says why it is another subject.
+- **Another subject**: its mission opens. An agent is also told which other missions are open.
+
+When an agent says that it is another subject, **only you answer**, whoever answers your other questions:
+
+```sh
+# What waits for you, with the reason:
+volee mission beside
+# It is another subject, its agent starts:
+volee mission beside 3 open
+# It is the same one:
+volee mission beside 3 join refunds
+# Nobody does it:
+volee mission beside 3 drop
+```
+
+volee reads words, not ideas: it stops the doubles it can see, and not every one.
+
 ## One branch for each project
 
 A mission makes one branch in each project it touches, named `mission/` and the name of the

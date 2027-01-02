@@ -133,6 +133,31 @@ volee mission ask refunds \
 volee mission drop refunds 4
 ```
 
+## Un sujet, une mission
+
+Deux missions sur le même sujet lisent deux fois les mêmes fichiers, et se gênent à la fusion. volee compare donc
+chaque lancement aux missions ouvertes de son projet :
+
+- **Le même sujet** : le lancement rejoint cette mission, comme une action de plus. volee dit laquelle, et pourquoi.
+- **Pas sûr** : rien ne démarre. volee nomme la mission dont il s'agit peut-être. L'agent qui a demandé le lancement y
+  ajoute sa tâche, ou dit pourquoi c'est un autre sujet.
+- **Un autre sujet** : sa mission s'ouvre. volee dit aussi à un agent quelles autres missions sont ouvertes.
+
+Quand un agent dit que c'est un autre sujet, **vous seul répondez**, même si un autre répond à vos autres questions :
+
+```sh
+# Ce qui vous attend, avec la raison :
+volee mission beside
+# C'est un autre sujet, son agent démarre :
+volee mission beside 3 open
+# C'est le même :
+volee mission beside 3 join refunds
+# Personne ne le fait :
+volee mission beside 3 drop
+```
+
+volee lit des mots, pas des idées : il arrête les doublons qu'il voit, et pas tous.
+
 ## Une branche par projet
 
 Une mission crée une branche dans chaque projet qu'elle touche, nommée `mission/` suivi du nom de la
