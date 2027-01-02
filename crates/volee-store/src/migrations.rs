@@ -324,6 +324,24 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (file, named, key)
     ) WITHOUT ROWID;
     ",
+    // 21: what a mission closed for long used, added up, in place of its requests: by
+    // agent, model and kind of token (`body`, JSON), and what its sessions used at each
+    // effort.
+    "
+    CREATE TABLE usage_kept (
+        mission   TEXT    NOT NULL,
+        closed_at INTEGER NOT NULL,
+        body      TEXT    NOT NULL,
+        PRIMARY KEY (mission, closed_at)
+    ) WITHOUT ROWID;
+    CREATE TABLE usage_efforts (
+        session_id TEXT    NOT NULL,
+        effort     INTEGER NOT NULL,
+        requests   INTEGER NOT NULL,
+        output     INTEGER NOT NULL,
+        PRIMARY KEY (session_id, effort)
+    ) WITHOUT ROWID;
+    ",
 ];
 
 /// The newest schema version this build understands.

@@ -43,6 +43,10 @@ const ASKED: u64 = 2 * ROUND;
 /// lines may be written after. Older ones are read when somebody asks for their mission.
 const AFTER_CLOSE_MS: i64 = 24 * 60 * 60 * 1000;
 
+/// How long after a mission was closed its requests are kept one by one. They serve only to
+/// count each once: then its sums take their place. A default, not measured.
+const KEPT_AFTER_CLOSE_MS: i64 = 7 * 24 * 60 * 60 * 1000;
+
 /// A launch, with when it was written and when it was taken back.
 type Launched = (LaunchRecord, i64, Option<i64>);
 
@@ -183,7 +187,71 @@ impl Reader {
             .chain(roles)
             .flat_map(|session| known.conversations(&session))
             .collect();
-        self.round(&store, &known, &listed, &sessions, ROUND)
+        let left = self.round(&store, &known, &listed, &sessions, ROUND)?;
+        if left > 0 {
+            return Ok(left);
+        }
+        self.add_up_closed(&store, &known, &listed, &sessions, now)
+    }
+
+    /// Keeps only the sums of the first mission that was closed for long and whose
+    /// requests are still here. `at_work`: the sessions every round reads. What is left
+    /// to read before, in bytes.
+    fn add_up_closed(
+        &self,
+        store: &Store,
+        known: &Known,
+        listed: &[(String, PathBuf)],
+        at_work: &BTreeSet<String>,
+        now: i64,
+    ) -> Result<u64, StoreError> {
+        let groups = known.groups(listed);
+        let sessions = |group: &Group| -> BTreeSet<String> {
+            let of = group.members.iter().filter_map(|it| it.session.as_deref());
+            of.flat_map(|it| known.conversations(it)).collect()
+        };
+        // What another mission still counts by its requests.
+        let mut needed = at_work.clone();
+        let mut due = None;
+        for group in &groups {
+            let kept = match (&group.mission, group.closed_at()) {
+                (Some(name), Some(at)) => {
+                    if store.usage_kept(name, at)?.is_some() {
+                        continue;
+                    }
+                    (now - at >= KEPT_AFTER_CLOSE_MS).then_some((name, at))
+                }
+                _ => None,
+            };
+            let own = sessions(group);
+            if let Some((name, at)) = kept.filter(|_| due.is_none()) {
+                let mut read = false;
+                for session in &own {
+                    read |= !store.usage_files(session)?.is_empty();
+                }
+                // One nobody read has nothing to drop.
+                if read {
+                    due = Some((name, at, group, own));
+                    continue;
+                }
+            }
+            needed.extend(own);
+        }
+        let Some((name, at, group, own)) = due else {
+            return Ok(0);
+        };
+        let left = self.round(store, known, listed, &own, ROUND)?;
+        if left > 0 {
+            return Ok(left);
+        }
+        let body = serde_json::to_string(&known.mission(store, name, group)?);
+        let Ok(body) = body else {
+            return Ok(0);
+        };
+        let gone: Vec<_> = own.difference(&needed).cloned().collect();
+        store.keep_usage(name, at, &body, &gone)?;
+        tracing::debug!(mission = %name, "kept the sums of a closed mission, and dropped its requests");
+        Ok(0)
     }
 
     fn usage(&self, mission: Option<&str>) -> Result<Option<Usage>, StoreError> {
@@ -198,6 +266,16 @@ impl Reader {
             let Some(last) = groups.pop() else {
                 return Ok(None);
             };
+            let kept = match last.closed_at() {
+                Some(at) => store.usage_kept(name, at)?,
+                None => None,
+            };
+            if let Some(mission) = kept.and_then(|body| serde_json::from_str(&body).ok()) {
+                return Ok(Some(Usage {
+                    missions: vec![mission],
+                    ..Usage::default()
+                }));
+            }
             groups = vec![last];
         } else {
             groups.retain(|group| !group.closed);
@@ -210,17 +288,9 @@ impl Reader {
         self.round(&store, &known, &listed, &sessions, ASKED)?;
         let mut usage = Usage::default();
         for group in &groups {
-            let (agents, used) = known.add_up(&store, group)?;
             match &group.mission {
-                None => usage.others = agents,
-                Some(name) => usage.missions.push(MissionUse {
-                    name: name.clone(),
-                    shown: None,
-                    closed: group.closed,
-                    read: count(agents.iter().filter(|one| one.reading == Reading::Whole)),
-                    used,
-                    agents,
-                }),
+                None => usage.others = known.add_up(&store, group)?.0,
+                Some(name) => usage.missions.push(known.mission(&store, name, group)?),
             }
         }
         Ok(Some(usage))
@@ -360,10 +430,17 @@ struct Member {
 struct Group {
     mission: Option<String>,
     closed: bool,
+    /// When it was closed last, even when it was opened again.
+    was_closed: Option<i64>,
     members: Vec<Member>,
 }
 
 impl Group {
+    /// When it was closed, when it is.
+    fn closed_at(&self) -> Option<i64> {
+        self.was_closed.filter(|_| self.closed)
+    }
+
     /// The same with each session once, as the last launch of it says, and without the
     /// launches that were taken back before any session was known.
     fn each_once(mut self) -> Self {
@@ -411,6 +488,7 @@ impl Known {
                 Group {
                     mission: Some(name.to_owned()),
                     closed: closed.is_some(),
+                    was_closed: closed,
                     members: Vec::new(),
                 }
             });
@@ -523,6 +601,19 @@ impl Known {
         }
         all.reverse();
         all
+    }
+
+    /// What the mission `name` used.
+    fn mission(&self, store: &Store, name: &str, group: &Group) -> Result<MissionUse, StoreError> {
+        let (agents, used) = self.add_up(store, group)?;
+        Ok(MissionUse {
+            name: name.to_owned(),
+            shown: None,
+            closed: group.closed,
+            read: count(agents.iter().filter(|one| one.reading == Reading::Whole)),
+            used,
+            agents,
+        })
     }
 
     /// What each agent of `group` used, and what they used together.

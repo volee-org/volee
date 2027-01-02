@@ -204,8 +204,55 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    /// What a mission that was closed at `closed_at` used, when only its sums are kept.
+    pub fn usage_kept(&self, mission: &str, closed_at: i64) -> Result<Option<String>, StoreError> {
+        let mut read = self
+            .connection
+            .prepare_cached("SELECT body FROM usage_kept WHERE mission = ?1 AND closed_at = ?2")?;
+        let body = read.query_row(params![mission, closed_at], |row| row.get(0));
+        Ok(body.optional()?)
+    }
+
+    /// Keeps the sums of a mission that was closed at `closed_at`, and drops what was
+    /// read of `sessions`, request by request: both, or neither. What these used at each
+    /// effort stays.
+    pub fn keep_usage(
+        &self,
+        mission: &str,
+        closed_at: i64,
+        body: &str,
+        sessions: &[String],
+    ) -> Result<(), StoreError> {
+        let transaction = rusqlite::Transaction::new_unchecked(
+            &self.connection,
+            rusqlite::TransactionBehavior::Immediate,
+        )?;
+        transaction.execute(
+            "INSERT OR REPLACE INTO usage_kept (mission, closed_at, body) VALUES (?1, ?2, ?3)",
+            params![mission, closed_at, body],
+        )?;
+        let efforts = self.usage_by_effort()?;
+        for session in sessions {
+            for of in efforts.iter().filter(|of| of.session_id == *session) {
+                transaction.execute(
+                    "INSERT OR REPLACE INTO usage_efforts (session_id, effort, requests, output) \
+                     VALUES (?1, ?2, ?3, ?4)",
+                    params![of.session_id, of.effort, of.requests, of.output],
+                )?;
+            }
+            transaction.execute(
+                "DELETE FROM usage_requests WHERE file IN \
+                 (SELECT id FROM usage_files WHERE session_id = ?1)",
+                [session],
+            )?;
+            transaction.execute("DELETE FROM usage_files WHERE session_id = ?1", [session])?;
+        }
+        transaction.commit()?;
+        Ok(())
+    }
+
     /// What each session used at each effort that is known, a request that was copied in
-    /// another file once.
+    /// another file once. What is read now counts before what was kept of it.
     pub fn usage_by_effort(&self) -> Result<Vec<OfEffort>, StoreError> {
         let mut read = self.connection.prepare_cached(
             "SELECT session_id, effort, count(*), sum(output) FROM ( \
@@ -213,7 +260,10 @@ impl Store {
                  max(r.output) AS output \
                  FROM usage_requests r JOIN usage_files f ON f.id = r.file \
                  WHERE r.effort > 0 AND r.named = 1 GROUP BY r.key \
-             ) GROUP BY session_id, effort ORDER BY session_id, effort",
+             ) GROUP BY session_id, effort \
+             UNION ALL SELECT session_id, effort, requests, output FROM usage_efforts \
+             WHERE session_id NOT IN (SELECT session_id FROM usage_files) \
+             ORDER BY 1, 2",
         )?;
         let rows = read.query_map([], |row| {
             Ok(OfEffort {
@@ -310,5 +360,24 @@ mod tests {
         };
         let expected = [of("s", 5, 2, 11), of("t", 3, 1, 4)];
         assert_eq!(store.usage_by_effort().unwrap(), expected);
+    }
+
+    #[test]
+    fn sums_take_the_place_of_the_requests_and_the_efforts_stay() {
+        let store = Store::open_in_memory().unwrap();
+        for (path, session) in [("/a", "s"), ("/b", "t")] {
+            let key = i64::from(session == "t");
+            let file = read(path, session, 1);
+            let wrote = store.put_usage(&file, None, false, &[request(key, 5, 5)]);
+            assert!(wrote.unwrap());
+        }
+        let efforts = store.usage_by_effort().unwrap();
+        store.keep_usage("m", 7, "{}", &["s".to_owned()]).unwrap();
+        assert_eq!(store.usage_kept("m", 7).unwrap().as_deref(), Some("{}"));
+        assert_eq!(store.usage_kept("m", 8).unwrap(), None);
+        assert_eq!(outputs(&store, "s"), [0_i64; 0]);
+        assert_eq!(store.usage_files("s").unwrap(), []);
+        assert_eq!(outputs(&store, "t"), [5]);
+        assert_eq!(store.usage_by_effort().unwrap(), efforts);
     }
 }

@@ -279,3 +279,34 @@ fn the_effort_of_a_launch_is_kept_with_what_it_used() {
         "{said}"
     );
 }
+
+#[test]
+fn a_mission_closed_for_long_keeps_its_sums_and_not_its_requests() {
+    let world = World::new();
+    world.launch("a", 1, |_| {});
+    world.launch("lead", 1, |lead| {
+        lead.mission = None;
+        lead.kind = Place::Lead;
+    });
+    world.writes("a.jsonl", &[reply("1", 1, 1), reply("2", 2, 2)]);
+    world.writes("lead.jsonl", &[reply("3", 4, 1)]);
+    let closed = volee_store::ClosedMission {
+        name: "m".to_owned(),
+        closed_at: 10,
+        ..volee_store::ClosedMission::default()
+    };
+    let launches = ["m".to_owned(), "a".to_owned()];
+    world.store.close_mission(&closed, &launches, &[]).unwrap();
+    let before = world.mission("m");
+    let after = 10 + KEPT_AFTER_CLOSE_MS;
+    assert_eq!(world.reader.everyone(after - 1).unwrap(), 0);
+    assert_eq!(world.store.usage_requests("a").unwrap().len(), 2);
+    assert_eq!(world.reader.everyone(after).unwrap(), 0);
+    assert_eq!(world.store.usage_requests("a").unwrap(), []);
+    assert_eq!(world.store.usage_requests("lead").unwrap().len(), 1);
+    std::fs::remove_dir_all(world.dir.path().join("projects")).unwrap();
+    assert_eq!(world.mission("m"), before);
+    // A later round has nothing more to do, and reads nothing again.
+    assert_eq!(world.reader.everyone(after).unwrap(), 0);
+    assert_eq!(world.mission("m"), before);
+}
