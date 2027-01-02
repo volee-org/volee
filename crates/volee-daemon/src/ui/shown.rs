@@ -35,6 +35,8 @@ fn same_beside_agents(a: &Snapshot, b: &Snapshot) -> bool {
         && a.error == b.error
         && a.missions == b.missions
         && a.settled == b.settled
+        // A launch that waits for the person is often all that moved.
+        && a.beside == b.beside
         && a.again == b.again
         && a.rested == b.rested
         && a.lead_answers == b.lead_answers
@@ -96,6 +98,17 @@ mod tests {
         after.practice.said.asked = true;
         assert!(!same(&before, &after) && !looks_the_same(&before, &after));
         assert!(looks_the_same(&before, &before.clone()));
+    }
+
+    /// An agent at rest launches what waits for the person: nothing else moves.
+    #[test]
+    fn a_launch_that_waits_for_the_person_is_a_change_to_show() {
+        let before = Snapshot::default();
+        let after = Snapshot {
+            beside: vec![volee_proto::subject::Waiting::default()],
+            ..Snapshot::default()
+        };
+        assert!(!same(&before, &after) && !looks_the_same(&before, &after));
     }
 
     /// The language of the AI moves alone: passed, chosen or guessed again,
