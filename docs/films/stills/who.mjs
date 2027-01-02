@@ -16,11 +16,11 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { cellsOf, draw, helper, openTerminal, page, THEMES, wordsOf } from "../screen.mjs";
 
-const { values: options } = parseArgs({ options: { volee: { type: "string" }, out: { type: "string" }, words: { type: "boolean" } } });
+const { values: options } = parseArgs({ options: { volee: { type: "string" }, out: { type: "string" }, words: { type: "boolean" }, story: { type: "string", default: "who" } } });
 if (!options.volee) throw new Error("give the program to show: --volee <binary>");
 const volee = realpathSync(options.volee);
 const here = fileURLToPath(new URL(".", import.meta.url));
-const out = options.out ?? join(here, "../../public/who");
+const out = options.out ?? join(here, "../../public", options.story);
 const { chromium } = createRequire(join(here, "../../package.json"))("@playwright/test");
 
 const THEME = "dark", COLUMNS = 130, ROWS = 38;
@@ -128,6 +128,49 @@ const STORY = [
   { shot: "tabs", part: [28, 2, 98, 2], marks: [] },
 ];
 
+/**
+ * The screens of the guide "Work with a lead": the same invented world, and a mission that the lead opens
+ * with its coordinator, a worker in each project. Its pictures go to `public/lead`.
+ */
+const TASKS = [["commits", "links-shop", "fix: repair two dead links", "guide.md"], ["commits", "links-docs", "fix: repair a link", "api.md"]];
+const LEAD = [
+  { ask: ["lead", "lead-shop", "Look after the shop."] },
+  { see: "good practice" }, { hold: 2 }, { key: "Enter" }, { see: "The language of the AI" }, { hold: 2 }, { key: "Escape" }, { hold: 1 },
+  { ask: ["project", "shop-docs"] },
+  { ask: ["mission", "links", "Fix the dead links of the guides, in the shop and in its documentation.", "lead-shop"] }, { ask: ["works", "links"] },
+  { ask: ["worker", "links-shop", "Fix the dead links of the guide of the shop.", "links", "links"] }, { ask: ["works", "links-shop"] },
+  { ask: ["worker", "links-docs", "Fix the dead links of the documentation.", "links", "links", "shop-docs"] }, { ask: ["works", "links-docs"] },
+  ...TASKS.map((ask) => ({ ask })),
+  { hold: 6 }, { tree: true }, { see: "shop, shop-docs" }, { key: "g" }, { hold: 6 },
+  { shot: "tree", part: [43, 1, 87, 31], marks: [["◆ LEAD lead-shop", -5, 0], ["▣ MISSION links", -5, 0], ["shop, shop-docs", 22, 1], ["╭─ links-shop ─", 30, 1], ["╭─ links-docs ─", 30, 1]] },
+  // A worker asks for a permission: the person is asked, never the lead.
+  { ask: ["asks", "links-docs", "npm publish"] },
+  { see: "◉ permission" }, { hold: 3 },
+  { shot: "permission", part: [0, 0, 130, 32], marks: [["╭─ links-docs ─", 30, 1], ["links-docs <1 m", 17, 0], ["◆ LEAD lead-shop", -5, 0]] },
+  { key: "M" }, { see: "It wants to run this command" }, { hold: 1 },
+  { shot: "permission-asked", part: [4, 2, 122, 22], marks: [["asks you a permission", 34, 0], ["$ npm publish", 18, 0], ["1 Allow, this time only", 28, 0]] },
+  { key: "1" }, { hold: 1 }, { key: "Enter" }, { hold: 3 }, { key: "Escape" }, { hold: 1 },
+  // A worker asks a question with the question tool: volee holds it.
+  { ask: ["wonders", "links-shop", "The guide links to a page that no longer exists. What do I do with that link?", "Remove the link", "Point it to the new page"] },
+  { see: "1 waits for you" }, { hold: 2 }, { key: "M" }, { see: "asks you a question" }, { hold: 1 },
+  { shot: "question", part: [4, 2, 122, 18], marks: [["The guide links to", 0, -1], ["1 Remove the link", 22, 0]] },
+  { key: "1" }, { hold: 1 }, { key: "Enter" }, { hold: 2 },
+  { shot: "question-answered", part: [4, 2, 122, 13], marks: [["ANSWERED", 12, 0], ["Your answer:", 34, 0]] },
+  { key: "Escape" }, { hold: 1 },
+  // The work ends: each agent says what came of it.
+  { ask: ["rests", "links-shop", "The two dead links of the guide are repaired."] }, { ask: ["rests", "links-docs", "The dead link of the documentation is repaired."] },
+  { ask: ["rests", "links", "Both projects are done: two links in shop, one in shop-docs."] },
+  { see: "1 to review" }, { hold: 3 }, { key: "R" }, { see: "FINISHED" }, { hold: 1 },
+  { shot: "review", part: [4, 2, 122, 19], marks: [["links · mission · shop", 26, 0], ["1 Read the result", 22, 0]] },
+  { key: "Enter" }, { hold: 4 },
+  { shot: "review-changes", part: [0, 0, 130, 12], marks: [["1 file to read", 18, 0], ["A guide.md    +1", 22, 0]] },
+  { key: "Escape" }, { hold: 1 }, { key: "Escape" }, { hold: 1 },
+  // The lead asks whether to close, with the question tool.
+  { ask: ["wonders", "lead-shop", "The mission links is finished. Close it?", "Close the mission", "Keep it open"] },
+  { see: "1 waits for you" }, { hold: 2 }, { key: "M" }, { see: "asks you a question" }, { hold: 1 },
+  { shot: "close", part: [4, 2, 122, 18], marks: [["The mission links is finished. Close it?", 42, 0], ["1 Close the mission", 24, 0]] },
+];
+
 /** Where the marks of a picture go, in cells of the whole screen. */
 function placed(name, rows, marks) {
   const lines = rows.map((row) => row.map(({ letter }) => letter));
@@ -162,11 +205,14 @@ async function main() {
       throw new Error(`the screen never wrote "${words}":\n${wordsOf(await screen())}`);
     };
     if (!options.words) mkdirSync(out, { recursive: true });
-    for (const step of STORY) {
+    const story = { who: STORY, lead: LEAD }[options.story];
+    if (!story) throw new Error(`no story is named ${options.story}: who, or lead`);
+    for (const step of story) {
       if (step.ask) await agents.ask(...step.ask.map((word) => word.replace("$SHOP", agents.world.shop)));
       else if (step.key) await terminal.press(step.key);
       else if (step.hold) await sleep(step.hold);
       else if (step.see) await see(step.see);
+      else if (step.tree) { for (let times = 0; !wordsOf(await screen()).includes("╔═ ◆ LEAD") && times < 3; times++) { await terminal.press("v"); await sleep(1); } }
       else if (step.select) {
         // The arrows go from card to card, until the panel under the rail has the name.
         const keys = step.keys ?? ["Down"];

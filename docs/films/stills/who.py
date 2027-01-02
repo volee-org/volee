@@ -76,12 +76,23 @@ class Who:
         if mission:
             said["mission"] = mission
         given = self.bench.ask("mission.seat", said)
+        if "seat" not in given:
+            raise RuntimeError("no place given to {}: {}".format(name, json.dumps(given)[:600]))
         seat = given["seat"]
         if seat["own"]:  # `claude -w` makes that one.
             self.work.git(home, "worktree", "add", "-q", "-b", "worktree-" + name, seat["folder"], seat["branch"])
         agent = self._comes(name, seat["folder"])
         self.bench.ask("records.put", dict(given, session_id=agent.session))
         return {"branch": seat["branch"], "own": seat["own"]}
+
+    def mission(self, name, objective, above=""):
+        """What `volee launch mission` records: a mission opened with its coordinator, in the main folder."""
+        agent = self._comes(name, self.shop)
+        said = {"id": agent.session, "kind": "mission", "name": name, "session_id": agent.session,
+                "cwd": self.shop, "mission": name, "objective": objective, "task": objective, "trees": []}
+        if above:
+            said["parent"] = self.agents[above].session
+        self.bench.ask("records.put", said)
 
     def alone(self, name):
         """A session the person started in a terminal, and gave no role."""
@@ -138,6 +149,25 @@ class Who:
             self._tool(name, "PermissionRequest", "Bash", given, call)
         except (OSError, http.client.HTTPException):
             pass  # The daemon ended before the person answered.
+
+    def wonders(self, name, question, *choices):
+        """A question asked with the question tool: volee holds it until somebody answers."""
+        given = {"questions": [{"question": question, "header": "Question", "multiSelect": False,
+                                "options": [{"label": choice, "description": ""} for choice in choices]}]}
+        threading.Thread(target=self._waits, args=(name, given, self._call()), daemon=True).start()
+
+    def _waits(self, name, given, call):
+        # The hook of the question tool is a command that asks the daemon at this address, and waits.
+        event, body = self.agents[name].body("PreToolUse", tool_name="AskUserQuestion", tool_input=given, tool_use_id=call)
+        link = http.client.HTTPConnection("127.0.0.1", self.bench.port, timeout=900)
+        try:
+            link.request("POST", "/decide/AskUserQuestion", body,
+                         {"Authorization": "Bearer " + self.bench.token, "Content-Type": "application/json"})
+            link.getresponse().read()
+        except (OSError, http.client.HTTPException):
+            pass  # The daemon ended before anybody answered.
+        finally:
+            link.close()
 
     def launches(self, name, helper, kind="Explore"):
         self._send(name, "SubagentStart", agent_id=helper, agent_type=kind)
