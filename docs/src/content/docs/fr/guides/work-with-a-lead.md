@@ -8,7 +8,7 @@ vous tient au courant. C'est un agent comme les autres, la même session Claude 
 travail de sa première phrase à sa fin, puis dit qui fait quoi, pourquoi le travail est réparti, et quand ne pas le
 faire.
 
-Un lead est un choix. Vous pouvez utiliser volee sans lead : [quand ne pas le faire](#quand-ne-pas-le-faire) fait
+Un lead est un choix. Vous pouvez utiliser volee sans lead : [quand ne pas répartir le travail](#quand-ne-pas-répartir-le-travail) fait
 autant partie de cette page que le reste, et [Qui est qui](roles.md) montre chaque rôle à l'écran.
 
 ## Lancer un lead
@@ -40,8 +40,8 @@ nommé `lead-shop`.
 
 ### 1. Vous dites ce que vous voulez
 
-Parlez au lead comme à la personne qui mène une équipe. `↵` sur sa carte ouvre sa conversation, `i` vous laisse
-écrire. Par exemple :
+Parlez au lead comme à quelqu'un qui mène une équipe. `↵` sur sa carte ouvre sa conversation, `i` vous permet
+d'écrire. Par exemple :
 
 > Les liens des guides ne marchent plus, dans la boutique et dans sa documentation. Fais-les corriger.
 
@@ -51,8 +51,8 @@ avec des choix à cocher.
 ### 2. Le lead choisit, écrit la tâche et lance
 
 Tout travail entre dans une **mission** : un nom, un objectif, une branche, et la liste de ce qu'il y a à faire.
-Une mission n'est pas un agent : elle a des agents. Le lead regarde d'abord les missions ouvertes : quand l'une couvre déjà le sujet, il demande
-là. Sinon il en ouvre une, sous l'une de deux formes :
+Une mission n'est pas un agent : elle a des agents. Le lead regarde d'abord les missions ouvertes : quand l'une couvre déjà le sujet, c'est à elle
+qu'il confie la demande. Sinon il en ouvre une, sous l'une de deux formes :
 
 - **Un agent, dans un projet.** Le lead lance un **worker**, un agent qui fait une tâche dans un projet.
 - **Plusieurs agents, ou plusieurs projets.** Le lead lance un **coordinateur**, un agent qui mène une mission : il
@@ -63,11 +63,11 @@ pour qu'il se suffise à lui-même : les agents sous ses ordres ne voient pas vo
 
 C'est la même mission que celle que vous ouvrez vous-même avec `espace`, `a`, `w` ou `espace`, `a`, `m`, et vous
 pouvez toujours en ouvrir une ainsi sous votre lead. Le lead ouvre des missions et lance des agents sans vous
-demander d'abord.
+le demander d'abord.
 
 ### 3. volee prépare le lieu de travail pour la mission
 
-Cette partie est celle de volee. volee est un programme aux règles fixes, pas un agent, et aucune IA n'y prend
+Cette partie, c'est volee qui la fait. volee est un programme aux règles fixes, pas un agent, et aucune IA n'y prend
 part :
 
 - **Une branche pour la mission dans chaque projet**, ici `mission/links`.
@@ -91,7 +91,7 @@ court compte rendu : ce qu'il a fait, ce qu'il a vérifié, ce qu'il n'a pas vé
 
 - **Une question technique** va au coordinateur de sa mission, par message.
 - **Un compte rendu** va à l'agent du dessus : d'un worker au coordinateur, du coordinateur au lead. volee le
-  porte, et réveille celui du dessus s'il se repose.
+  transmet, et réveille celui du dessus s'il se repose.
 - **Une autorisation**, par exemple pour lancer une commande, vient à vous. Aucun agent n'autorise jamais une
   commande pour un autre, pas même un lead.
 - **Une question pour vous** vient à vous aussi, sauf si vous laissez le lead y répondre : voir
@@ -126,8 +126,8 @@ volee refuse sa fusion quand les derniers tests ont échoué.
 
 ### 7. Le lead propose de clore
 
-Quand tout est fusionné, le lead vous demande s'il faut clore la mission. Sur votre oui, volee la clôt, et dit
-d'abord ce qui s'arrête, ce qui part et ce qui reste. [Ranger](tidy-up.md) Rien ne se clôt sans votre oui, sauf si
+Quand tout est fusionné, le lead vous demande s'il faut clore la mission. Avec votre accord, volee la clôt et dit
+d'abord ce qui s'arrête, ce qui part et ce qui reste. [Ranger](tidy-up.md) Rien ne se clôt sans votre accord, sauf si
 vous avez choisi dans les réglages que volee clôt les missions finies.
 
 <!-- SCREEN 6: the question of the lead, Close the mission?, held for the person. Marks: (1) the question; (2) its
@@ -144,12 +144,12 @@ liste. « volee » est le programme : ce qu'il fait, aucune IA ne le fait.
 | Préparer le lieu de travail | Vous acceptez une fois les commandes qui préparent une copie | Rien | Dit quels fichiers sont à qui. Avant cela volee, qui n'est pas un agent, crée la branche de la mission et une copie pour chaque worker, et lance les commandes que vous avez acceptées | Démarrent dans une copie qui est prête |
 | Écrire du code | Si vous voulez | Non : il lui est dit de ne pas le faire, et il démarre sans ses outils d'édition | Non : il lui est dit de ne pas le faire | Oui |
 | Tester | Si vous voulez | Non | Vérifie le travail quand un compte rendu arrive | Testent ce qu'ils touchent, puis lancent tous les tests une fois tous les commits faits. volee lit le résultat |
-| Suivre | L'arbre montre qui travaille pour qui | Lit les comptes rendus de ses missions | Lit les comptes rendus de ses workers. volee porte chaque compte rendu | Finissent chaque tour par un compte rendu |
+| Suivre | L'arbre montre qui travaille pour qui | Lit les comptes rendus de ses missions | Lit les comptes rendus de ses workers. volee transmet chaque compte rendu | Finissent chaque tour par un compte rendu |
 | Répondre à une question | Oui, toujours | Seulement si vous l'avez activé, et seulement pour les agents sous ses ordres | Répond aux questions techniques de ses workers, et tranche quand deux d'entre eux veulent le même fichier | Demandent |
 | Autoriser une commande | Vous seul | Jamais | Jamais | Jamais |
 | Lire le travail | Oui | D'après les comptes rendus | Le vérifie. [Une relecture par IA](ai-review.md) si vous en demandez une | Non |
 | Fusionner | Oui | Seulement quand vous le demandez. volee refuse quand les derniers tests ont échoué | Jamais | Livrent dans la branche de la mission, jamais dans votre branche principale |
-| Clore la mission | Oui | Seulement sur votre oui | Jamais, même si un autre agent le demande | Jamais |
+| Clore la mission | Oui | Seulement avec votre accord | Jamais, même si un autre agent le demande | Jamais |
 
 Il y a trois sortes de lignes dans ce tableau, et elles n'ont pas la même force :
 
@@ -157,7 +157,7 @@ Il y a trois sortes de lignes dans ce tableau, et elles n'ont pas la même force
   question, la fusion refusée.
 - **Ce qui est dit à un agent** est une consigne que volee écrit à son démarrage : ne pas coder, demander avant de
   fusionner. Un agent la suit le plus souvent, et volee ne le vérifie pas.
-- **Ce que vous seul faites** : autoriser une commande, et dire oui à ce qui peut se perdre.
+- **Ce que vous seul faites** : autoriser une commande, et donner votre accord quand quelque chose peut se perdre.
 
 [Ce qu'un lead peut faire à votre place](#ce-quun-lead-peut-faire-à-votre-place) donne chaque droit, un par un.
 [Qui fait quoi](who-does-what.md) dit la même chose pour volee et vos agents sans lead.
@@ -175,7 +175,7 @@ a ouverts, la sortie de chaque commande. C'est son **contexte**. Trois choses so
 - **Long, il est résumé.** Claude Code compacte de lui-même une conversation avant que son contexte soit plein : ce
   qui a été dit il y a une heure est alors un résumé, pas les mots.
 
-Claude Code dit les deux premières de ses propres sessions, dans [ce qu'elles coûtent](https://code.claude.com/docs/en/costs).
+Pour ses propres sessions, Claude Code dit les deux premiers points dans [ce qu'elles coûtent](https://code.claude.com/docs/en/costs).
 Pour en savoir plus, ses [bonnes pratiques](https://code.claude.com/docs/en/best-practices).
 
 ### Un agent qui garde tout, ou le même travail réparti
@@ -202,24 +202,24 @@ Aussi vrai que le reste :
 
 - **Plus de sessions sur votre quota.** Un lead, un coordinateur et deux workers, ce sont quatre conversations, pas
   une.
-- **Le temps de passer la main.** Chaque tâche doit être écrite pour se suffire à elle-même, et chaque compte rendu
+- **Le temps de confier le travail.** Chaque tâche doit être écrite pour se suffire à elle-même, et chaque compte rendu
   lu. Un message qui réveille un agent au repos a un prix aussi :
   [Comment nous avons mesuré](../project/how-we-measured.md) donne ce qui a été compté, sur une
   machine.
 - **Une tâche mal comprise** est mal faite de bonne foi : le worker n'a vu que sa tâche.
 
-Aucun chiffre ici ne dit que répartir coûte moins ou plus qu'un seul agent : cette comparaison n'est pas faite.
+Aucun chiffre ici ne dit que répartir coûte moins ou plus qu'un seul agent : cette comparaison n'a pas été faite.
 
-## Quand ne pas le faire
+## Quand ne pas répartir le travail
 
-- **Une petite tâche.** Une phrase, un fichier, dix minutes : un seul agent vaut mieux. Passer la main prendrait
+- **Une petite tâche.** Une phrase, un fichier, dix minutes : un seul agent vaut mieux. La confier prendrait
   plus de temps que de la faire.
 - **Un travail que vous voulez suivre ligne à ligne.** Parlez à l'agent qui le fait.
-- **Une journée avec une seule chose à faire.** Un lead est utile quand il y a plus à suivre que vous ne le pouvez.
+- **Une journée avec une seule chose à faire.** Un lead est utile quand il y a plus de choses à suivre que vous ne le pouvez.
 - **Un quota serré.** Chaque agent de plus est une conversation de plus.
 
-Un agent sans lead reste une façon entière d'utiliser volee, et bien des journées ne demandent rien d'autre. De même
-[une mission, sans lead](run-a-mission.md#une-mission-sans-lead) :
+Un agent sans lead reste une façon à part entière d'utiliser volee, et bien des journées ne demandent rien d'autre. Il en
+va de même pour [une mission, sans lead](run-a-mission.md#une-mission-sans-lead) :
 [confiez un travail à un agent](give-work.md), ou lancez vos agents comme aujourd'hui et laissez volee montrer qui
 attend. [Votre façon de travailler](your-way.md)
 
@@ -252,10 +252,10 @@ défile, et son cadre compte les agents hors de vue, en rouge quand l'un d'eux v
 compte le plus sous lui : qui attend, le travail fini, combien travaillent. `]` et `[` passent de l'un à l'autre,
 et un chiffre va droit à l'un d'eux. `v` donne la liste de tous les agents.
 
-![Un deuxième lead, night, vient d'être lancé. Une rangée d'onglets est au-dessus de l'arbre : lead, night, on their own. L'arbre montre night seul. Le crochet ouvrant montre le premier lead avec ses missions, le crochet fermant revient à night, et le crochet fermant encore une fois montre les agents seuls.](../../../../../public/films/lead-tabs.webp)
+![Un deuxième lead, night, vient d'être lancé. Une rangée d'onglets est au-dessus de l'arbre : lead, night, on their own (les sessions seules). L'arbre montre night seul. Le crochet ouvrant montre le premier lead avec ses missions, le crochet fermant revient à night, et le crochet fermant encore une fois montre les agents seuls.](../../../../../public/films/lead-tabs.webp)
 *Un lead à la fois. Chaque onglet dit qui attend sous lui.*
 
-**Un lead qui dure des jours devient lourd.** Sa conversation s'allonge, et chaque tour coûte plus cher. volee
+**Un lead qui travaille des jours durant devient lourd.** Sa conversation s'allonge, et chaque tour coûte plus cher. volee
 peut lui ouvrir [une conversation neuve](good-practice.md#un-lead-devenu-lourd), avec ses notes, si vous le
 choisissez.
 
@@ -279,15 +279,15 @@ pull request échouent, tournent encore ou ne peuvent pas être lues. Si volee n
 peut fusionner. Juste après un push, volee attend deux minutes avant de dire qu'un projet n'en a pas.
 
 **Un lead ne doit fusionner, ou clore une mission, que si vous le demandez.** C'est sa consigne. volee ne
-vérifie pas que vous l'avez demandé : un lead pourrait donc fusionner sans que vous l'ayez demandé. Le Journal garde le nom de
-celui qui a fusionné.
+vérifie pas que vous l'avez demandé : un lead pourrait donc fusionner sans que vous l'ayez demandé. volee note qui a
+fusionné.
 
 **N'importe quel agent peut en lancer un autre**, et cela dépense votre quota. Aucun réglage ne l'empêche
 aujourd'hui. On demande à un lead de ne pas dépasser trois agents à la fois sans votre accord, mais volee ne
 le vérifie pas.
 
-Les limites du lead ne s'appliquent pas à vous : volee vous laisse fusionner même si des tests ont échoué, et
-vous le signale. Il ne vous montre pas les [vérifications de votre hébergeur de
+Les limites du lead ne s'appliquent pas à vous : volee vous laisse fusionner même si des tests ont échoué
+et vous le signale. Il ne vous montre pas les [vérifications de votre hébergeur de
 code](../reference/code-hosts.md). Une règle vaut pour vous deux : un projet qui est chez un hébergeur de
 code se fusionne [par une pull request ouverte](read-and-merge.md#fusionner).
 
@@ -296,15 +296,15 @@ code se fusionne [par une pull request ouverte](read-and-merge.md#fusionner).
 C'est désactivé au départ. Ouvrez les réglages avec `,` et activez *the lead answers for me* (le lead répond
 pour moi). volee vous demande de confirmer avec `y`.
 
-**Son oui vaut alors le vôtre**, même pour publier. Il ne répond jamais à une demande d'autorisation. Vous
+**Son accord vaut alors le vôtre**, même pour publier. Il ne répond jamais à une demande d'autorisation. Vous
 pouvez toujours répondre avant lui. S'il ne dit rien pendant deux minutes, volee vous appelle.
 
 Tant que c'est activé, la ligne du haut dit `the lead answers for you` (le lead répond pour vous), avec la touche
-qui le reprend. Claude Code peut encore vous demander avant une fusion : les réglages le disent, et `volee doctor`
+pour reprendre la main. Claude Code peut encore vous demander votre accord avant une fusion : les réglages le disent, et `volee doctor`
 aussi.
 
-Il doit vous laisser toute question où l'on risque de perdre quelque chose, comme une suppression. Mais
-volee ne peut pas vérifier qu'il le fait : une question est un texte libre.
+Sa consigne est de vous laisser toute question où l'on risque de perdre quelque chose, comme une
+suppression. volee ne peut pas non plus le vérifier : une question est un texte libre.
 
 Pour un seul agent, sélectionnez-le, puis tapez `S` (`maj` et `s`) : *the lead answers* (le lead répond), oui ou
 non.
