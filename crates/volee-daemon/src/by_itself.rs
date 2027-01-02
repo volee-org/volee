@@ -15,13 +15,15 @@
 //!    whose fact is no longer true is withdrawn.
 //!
 //! The rounds: guessed waits that grew old, the work that is left in a mission
-//! that ends (`hand`), and the finished missions (`close`).
+//! that ends (`hand`), the heavy workers that nothing waits for (`spare`), and the
+//! finished missions (`close`).
 //!
 //! Nothing here is one of the acts ADR 0079, section 2, lists: no work is
 //! deleted, nothing is merged or published, and no agent that works is stopped.
-//! One thing here does stop agents: the close of a finished mission stops those
-//! of it that rest, where the person chose that volee closes such missions, or
-//! on their yes to its advice (ADR 0020 as amended, ADR 0079, 5.14).
+//! Two things here do stop agents, where the person chose so or on their yes to the
+//! advice: the close of a finished mission stops those of it that rest (ADR 0020 as
+//! amended, ADR 0079, 5.14), and a heavy worker that holds nothing and that nothing
+//! waits for is released (ADR 0094, point 3).
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -44,6 +46,7 @@ use crate::waits::old::{self, GUESSED_WAIT_OLD_MS, Old};
 mod close;
 mod hand;
 mod share;
+mod spare;
 
 /// How often the facts are looked at when nothing changes: time alone makes a
 /// wait old.
@@ -116,6 +119,8 @@ pub(crate) struct Service {
     hands: Mutex<hand::Hands>,
     /// The agents whose work is looked at, by session, to take an advice back.
     handed: Mutex<HashSet<String>>,
+    /// The heavy workers that nothing waits for, by session.
+    spares: Mutex<spare::Spares>,
 }
 
 /// Looks after what the person chose, until `stop`.
@@ -138,6 +143,7 @@ pub(crate) async fn watch(
         sharing: Mutex::default(),
         hands: Mutex::default(),
         handed: Mutex::default(),
+        spares: Mutex::default(),
     });
     loop {
         let round = Arc::clone(&service);
@@ -211,6 +217,8 @@ impl Service {
         crate::missions::look_at_stuck(&self.shared, &snapshot);
         // Before the close: what is handed over no longer holds its mission open.
         self.left_work(&snapshot);
+        // And before it too: a heavy worker does not wait for the whole mission to end.
+        self.spare_workers(&snapshot);
         self.finished_missions(&snapshot);
         self.shared_machine(&snapshot);
     }

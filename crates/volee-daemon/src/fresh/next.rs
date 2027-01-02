@@ -5,7 +5,7 @@
 //! a client that starts the action itself gets that launch in its answer. What is
 //! not taken goes to the agent that is there, as before, and the Journal says why.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use volee_core::practice::{HEAVY_SESSION, Part, Subject, Verdict, find};
@@ -35,6 +35,13 @@ pub(crate) const ANSWER_MS: i64 = 5 * 60_000;
 
 /// How long before its cache turns cold a warm agent is given its action after all.
 const BEFORE_COLD_MS: i64 = 60_000;
+
+/// Until when an answer is waited for since `from`: [`ANSWER_MS`], or less when the warm
+/// cache of the agent turns cold before, at `cold_at`.
+pub(crate) fn answer_by(from: i64, cold_at: Option<i64>) -> i64 {
+    let late = from + ANSWER_MS;
+    cold_at.map_or(late, |at| late.min(at - BEFORE_COLD_MS))
+}
 
 /// What the weighing of the agent an action would go to says.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -142,6 +149,16 @@ impl Scale {
     /// Whether `agent` is heavy, by the table that a lead is judged by.
     fn heavy(&self, agent: &UiAgent, now: i64) -> Option<(u64, Moment)> {
         heavy(agent, &self.values, now)
+    }
+
+    /// Whether `agent` is heavy now.
+    pub(crate) fn is_heavy(&self, agent: &UiAgent, now: i64) -> bool {
+        self.heavy(agent, now).is_some()
+    }
+
+    /// What the setting says of a heavy conversation where `agent` works.
+    pub(crate) fn says(&self, agent: &UiAgent) -> Verdict {
+        self.stance(agent).0
     }
 
     /// What volee does of it where `agent` works.
@@ -382,13 +399,12 @@ struct Entry {
 
 impl Entry {
     fn new(free: &Free, now: i64) -> Self {
-        let before_cold = free.cold_at.map(|at| at - BEFORE_COLD_MS);
         Self {
             session: free.session.clone(),
             name: free.name.clone(),
             heavy: free.heavy.clone(),
             since: now,
-            until: before_cold.map_or(now + ANSWER_MS, |at| at.min(now + ANSWER_MS)),
+            until: answer_by(now, free.cold_at),
             agreed_at: free.does.then_some(now),
             settled: false,
         }
@@ -398,12 +414,41 @@ impl Entry {
 /// The next actions that wait for a fresh agent. In memory only: a daemon that
 /// starts again judges again.
 #[derive(Debug, Default)]
-pub(crate) struct Board(Mutex<HashMap<Key, Entry>>);
+pub(crate) struct Board {
+    waits: Mutex<HashMap<Key, Entry>>,
+    /// The sessions volee releases by itself now.
+    releases: Mutex<HashSet<String>>,
+}
+
+/// While it lives, the release of this session is volee's own.
+pub(crate) struct ByItself<'a>(&'a Board, String);
+
+impl Drop for ByItself<'_> {
+    fn drop(&mut self) {
+        self.0.releases().remove(&self.1);
+    }
+}
 
 impl Board {
     fn all(&self) -> std::sync::MutexGuard<'_, HashMap<Key, Entry>> {
         // An entry is whole between two statements, whoever panicked.
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.waits.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn releases(&self) -> std::sync::MutexGuard<'_, HashSet<String>> {
+        self.releases.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Notes that volee releases `session` by itself, until what this gives is dropped.
+    pub(crate) fn by_itself(&self, session: &str) -> ByItself<'_> {
+        self.releases().insert(session.to_owned());
+        ByItself(self, session.to_owned())
+    }
+
+    /// Whether the release of `session` that runs is volee's own: who runs it writes it in
+    /// the Journal.
+    pub(crate) fn releases_by_itself(&self, session: &str) -> bool {
+        self.releases().contains(session)
     }
 
     fn of(&self, key: &Key) -> Option<Entry> {

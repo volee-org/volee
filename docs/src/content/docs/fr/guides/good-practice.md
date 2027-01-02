@@ -178,6 +178,10 @@ renvoie.
 travaille dans le même dossier, et part du résultat de l'action d'avant. Le worker lourd est d'abord libéré : sa
 conversation est arrêtée, jamais supprimée, et le Journal dit comment la reprendre.
 
+Quand aucune action ne l'attend, le worker lourd est libéré aussi, de la même façon. volee attend d'abord que l'agent
+au-dessus de lui ait lu son résultat, puis cinq minutes, ou moins si son cache va expirer, au cas où cet agent lui
+répondrait. S'il n'y a personne au-dessus, volee vous le propose seulement : vous voulez peut-être continuer avec lui.
+
 volee garde le worker en place quand quelque chose pourrait se perdre, et le Journal dit pourquoi : un commit pas livré,
 un fichier pas committé, quelque chose qui tourne encore, une question, un message en route, ou des mots que vous lui avez
 écrits pendant son action. Un fait que volee ne peut pas lire compte comme l'un d'eux.

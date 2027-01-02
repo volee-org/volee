@@ -582,6 +582,9 @@ async fn done(
     });
     written.await?.map_err(DaemonError::Unavailable)?;
     crate::ui::launches_changed(shared);
+    if *caller == Caller::Person && shared.practice.next.releases_by_itself(session) {
+        return Ok(());
+    }
     let by = match caller {
         Caller::Agent(id) => snapshot
             .agents

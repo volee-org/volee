@@ -63,7 +63,7 @@ fn what_a_launch_leaves_is_still_asked_for() {
     let one = &record.actions[0];
     assert_eq!(one.missed.as_deref(), Some(NEVER_CAME));
     assert_eq!((one.agent.as_ref(), one.started_at), (None, Some(3)));
-    assert!(next::is_wanted(one) && !next::is_launching(one, 4));
+    assert!(is_wanted(one) && !next::is_launching(one, 4));
     // Said already, it is not said again; what else was said of it is.
     let ended = "its session ended before it read it";
     let told = [

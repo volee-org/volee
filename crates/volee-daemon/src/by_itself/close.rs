@@ -559,7 +559,7 @@ fn offer_close(
 
 /// Lets a late close end by itself, and reads what it says so that it is not
 /// held up. What it gives is true while it runs.
-fn left_to_end(child: Child) -> Arc<AtomicBool> {
+pub(super) fn left_to_end(child: Child) -> Arc<AtomicBool> {
     let runs = Arc::new(AtomicBool::new(true));
     let over = Arc::clone(&runs);
     let wait = move || {

@@ -94,7 +94,12 @@ when that parent is not known to be warm. The parent decides. Under a person wit
 the screen. It follows the position of `heavy_session`. Then, who gets the next action:
 
 - *Heavy*: the same `heavy_from`, by model, window and cache (200k, 250k or 300k; 120k when cold).
-- *When*: its action is done or said stuck, and another waits. Left to do: released when none waits.
+- *When*: its action is done or said stuck, and another waits.
+- *When none waits* (`by_itself/spare.rs`): once its action is done, not stuck, it is released under `look_after`, and
+  by an advice under `propose`. Not before the agent above read its result and rested for the time an advice waits:
+  5 minutes, or until one before a warm cache ends. With nobody above it, it is an advice whatever the setting: only
+  the person knows whether they go on with it. The daemon runs `volee release`, which proves everything again, and the
+  Journal has the command that takes the conversation up.
 - *It holds nothing*, each a fact that is read, and one that cannot be read refuses; it is in its worktree:
 
 | What could be lost | The proof | Read today in |

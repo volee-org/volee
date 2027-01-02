@@ -43,7 +43,7 @@ pub(crate) use launched::{
     linked, not_started, open, opened, post_of, started, taken_back, told,
 };
 pub(crate) use names::{Names, as_called, give, rename, resolve, resolve_role, resolve_some};
-pub(crate) use next::{agent_of, effort_of};
+pub(crate) use next::{agent_of, effort_of, is_wanted, rests};
 pub(crate) use next::{cited, inline, quoted, whose};
 pub(crate) use rights::{asker, called, coordinators, led, linked_coordinator, may_lead, unlink};
 pub(crate) use split::split;
@@ -327,7 +327,7 @@ pub(crate) fn is_all_of(record: &LaunchRecord, launches: &[LaunchRecord], folder
     record.no_session
         && matches!(trees, [tree] if tree.folder == folder)
         && crew.all(|l| l.seat.as_ref().is_some_and(|seat| seat.folder == folder))
-        && !record.actions.iter().any(next::is_wanted)
+        && !record.actions.iter().any(is_wanted)
 }
 
 #[cfg(test)]

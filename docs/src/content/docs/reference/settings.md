@@ -268,7 +268,8 @@ off.
 - **`quiet_reports` is also for an action that is done** while another one of the mission goes on, when it leaves the
   agent above [nothing to decide](../guides/good-practice.md#a-report-that-asks-nothing).
 - **`heavy_session` is also for a [heavy worker](../guides/good-practice.md#a-worker-that-has-grown-heavy).** Its next
-  action goes to a fresh agent: done under `look_after`, on your yes under `propose`.
+  action goes to a fresh agent, and with no next action it is released: done under `look_after`, on your yes under
+  `propose`. With no agent above it, it is released only on your yes.
 - **Whatever you choose**, volee never deletes work, merges on checks that fail, still run or cannot be read, or
   publishes without your yes.
 - **A practice added by a later version** is proposed, not done, to somebody who answered in volee before it

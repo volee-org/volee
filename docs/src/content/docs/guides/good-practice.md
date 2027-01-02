@@ -173,6 +173,10 @@ turn sends it again.
 works in the same folder, and starts from the result of the action before. The heavy worker is released first: its
 conversation is stopped, never removed, and the Journal says how to take it up again.
 
+When no action waits for it, the heavy worker is released too, in the same way. volee first waits until the agent above it
+has read its result, and then five minutes, or less when its cache is about to end, in case that agent answers. With nobody
+above it, volee only proposes it to you: you may want to go on with it.
+
 volee keeps the worker that is there when something could be lost, and the Journal says why: a commit that is not
 delivered, a file that is not committed, something that still runs, a question, a message on its way, or words you wrote to
 it during its action. A fact that volee cannot read counts as one of these.

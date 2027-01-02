@@ -264,9 +264,11 @@ impl Practices {
                 mission: offer.mission.as_deref(),
             };
             let verdict = said.stance(practice, offer.part, &place).verdict;
-            // What only tells has no act that volee could look after: it is said all the
-            // same.
-            let tells = offer.part == Part::Advice && offer.yes.is_none();
+            // What only tells has no act that volee could look after, and what is only
+            // advised of a heavy conversation is never done without a yes: both are said
+            // all the same.
+            let tells = offer.part == Part::Advice
+                && (offer.yes.is_none() || practice.name == rule::HEAVY_SESSION);
             let proposed = verdict == Verdict::Propose
                 || asks_first(practice.name, verdict)
                 || tells && verdict == Verdict::Do;
@@ -504,6 +506,12 @@ mod tests {
         assert_eq!(practices.advice(&works), None);
         tells.part = Part::Advice;
         tells.event = "e2".to_owned();
+        practices.offer(tells.clone());
+        assert!(practices.advice(&works).is_some());
+        practices.withdraw(HEAVY_SESSION, &tells.subject);
+        // Nor does volee ever do this one without a yes.
+        tells.event = "e3".to_owned();
+        tells.yes = Some(("releases a".to_owned(), Arc::new(|| Ok(String::new()))));
         practices.offer(tells);
         assert!(practices.advice(&works).is_some());
     }
