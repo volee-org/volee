@@ -241,7 +241,9 @@ Who merges, what happens with conflicts, how volee is tested: [more questions](q
 volee has no server and no account. But it runs `claude`, with your own Claude account. The start of each agent's
 task goes to Anthropic, to write the line that says what the agent is for. A finished change goes there too when
 you ask for an AI review or for an explanation of it, or each time a work finishes if you turned that on: on a new
-installation, neither starts by itself. All of it can be switched off.
+installation, neither starts by itself. An installation from before 0.31.0 keeps the automatic review on. A report,
+a message, your opinion or the next task goes there as well, when volee gives it to an agent at rest: of these, only
+the reports can be switched off. All the rest can.
 
 ### Does it use my tokens?
 

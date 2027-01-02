@@ -35,8 +35,10 @@ partie de ces essais. [Comment volee est testé](../project/how-volee-is-tested.
 
 volee n'a ni serveur ni compte. Mais il lance `claude`, avec votre propre compte Claude. Le début de la tâche de
 chaque agent part chez Anthropic, pour écrire la ligne qui dit à quoi sert l'agent. Un changement fini y part aussi
-quand vous en demandez une relecture par IA ou une explication, ou à chaque travail fini si vous l'avez activé :
-sur une nouvelle installation, aucune des deux ne démarre d'elle-même. Tout cela se désactive.
+quand vous en demandez une relecture par IA ou une explication, ou à chaque travail fini si vous l'avez activé.
+Sur une nouvelle installation, aucune ne démarre d'elle-même. Une installation d'avant la 0.31.0 garde la relecture
+automatique activée. Un compte rendu, un message, votre avis ou l'action suivante y part aussi, quand volee le donne
+à un agent au repos : de ceux-là, seuls les comptes rendus se désactivent. Tout le reste se désactive.
 
 ## Est-ce que ça utilise mes tokens ?
 

@@ -58,7 +58,7 @@ sur sa ligne : les deux sont affichés, `r` revient au fichier, et volee n'écri
 ```lua
 return {
   descriptions = { model = false },
-  review = { auto = false },
+  review = { auto = false, explain = "on_a_key" },
   reports = { wake = false },
 }
 ```

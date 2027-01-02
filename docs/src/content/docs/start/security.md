@@ -55,7 +55,7 @@ to the file, and volee never writes that file.
 ```lua
 return {
   descriptions = { model = false },
-  review = { auto = false },
+  review = { auto = false, explain = "on_a_key" },
   reports = { wake = false },
 }
 ```

@@ -135,7 +135,9 @@ that moves is a fact.
 - **What it sends.** volee has no server, no account and no usage statistics. But it runs `claude` with
   your own account, on your quota, and **the beginning of each agent's task goes to Anthropic without being
   asked**, to write one line about it. A finished change goes too when you ask for an AI review or an
-  explanation of it, or each time a work finishes if you turned that on.
+  explanation of it, or each time a work finishes if you turned that on. An installation from before 0.31.0
+  keeps the automatic review on. A report, a message, your opinion or the next task goes there as well,
+  when volee gives it to an agent at rest.
 - **What it keeps.** Your history, which holds your prompts and your agents' commands, stays on your machine
   in `~/.local/state/volee/daemon`, **not encrypted**.
 - **What it writes.** With your yes, its own lines in `~/.claude/settings.json`, and the copies of your
