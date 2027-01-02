@@ -3,8 +3,8 @@
 
 use volee_proto::settings::{SetParams as SettingParams, SettingsSet};
 use volee_proto::subject::{
-    AnswerParams as BesideParams, LaunchOpen, More, OpenParams, Opened, SubjectAnswer, SubjectList,
-    Waiting,
+    AnswerParams as BesideParams, JudgeParams, Judged, LaunchOpen, More, OpenParams, Opened, Said,
+    SubjectAnswer, SubjectJudge, SubjectList, Waiting,
 };
 use volee_store::StoredLetter;
 
@@ -45,6 +45,16 @@ impl World {
         let opened = self.open(self.asks("landing", LANDING, parent)).await;
         assert!(matches!(opened, Ok(Opened::Alone { .. })), "{opened:?}");
         self.mission("landing", |_| true).await;
+    }
+
+    /// What the form is told of a launch before it is asked.
+    async fn judged(&self, name: &str, task: &str) -> Judged {
+        let params = JudgeParams {
+            name: name.to_owned(),
+            task: task.to_owned(),
+            repos: vec![self.repo.clone()],
+        };
+        self.client.call::<SubjectJudge>(params).await.unwrap()
     }
 
     async fn waiting(&self) -> Vec<Waiting> {
@@ -768,4 +778,66 @@ async fn two_requests_at_once_both_wait() {
     assert_eq!(world.waiting().await, []);
     let card = world.mission("landing", |m| m.actions.len() > 1).await;
     assert_eq!(card.actions.len(), 2);
+}
+
+/// What the form of the interface asks while the person fills it: nothing is opened,
+/// joined or kept by it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn what_is_typed_is_judged_and_nothing_comes_of_it() {
+    let world = start().await;
+    assert_eq!(world.judged("texts", TEXTS).await, Judged::default());
+    world.landing(None).await;
+    let same = world.judged("landing-5-variations", VARIATIONS).await;
+    assert_eq!(same.unsure, []);
+    let same = same.same.unwrap();
+    assert_eq!(same.name, "landing");
+    assert!(same.fact.contains("(landing, product)"), "{same:?}");
+    let unsure = world.judged("texts", TEXTS).await;
+    assert_eq!((unsure.same, unsure.unsure.len()), (None, 1));
+    assert_eq!(world.judged("menu", MENU).await, Judged::default());
+    // A name in use is refused as one.
+    assert_eq!(world.judged("landing", TEXTS).await, Judged::default());
+    let card = world.mission("landing", |_| true).await;
+    assert_eq!(card.actions.len(), 1);
+    assert_eq!(world.waiting().await, []);
+    assert_eq!(world.open_ones().await, ["landing"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn what_the_person_says_of_a_subject_is_done_at_once() {
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    world.landing(None).await;
+    let read = world.judged("texts", TEXTS).await.unsure.remove(0).launch;
+    let says = |name: &str, task: &str, said: Said| OpenParams {
+        subject: Some(said),
+        ..world.asks(name, task, None)
+    };
+    // The word of an agent is not theirs.
+    {
+        let _by = common::run_by(boss);
+        for said in [Said::Same(read.clone()), Said::Other(vec![read.clone()])] {
+            let why = world.open(says("texts", TEXTS, said)).await.unwrap_err();
+            assert!(why.contains("person"), "{why}");
+        }
+    }
+    // It is for the missions they read.
+    for said in [Said::Same("gone".to_owned()), Said::Other(Vec::new())] {
+        let why = world.open(says("texts", TEXTS, said)).await.unwrap_err();
+        assert!(why.contains("nothing was launched"), "{why}");
+    }
+    let same = Said::Same(read.clone());
+    let answer = joined(world.open(says("texts", TEXTS, same)).await);
+    assert!(answer.ok, "{answer:?}");
+    let card = world.mission("landing", |m| m.actions.len() == 2).await;
+    assert!(!card.actions[1].unsure, "{card:?}");
+    assert_eq!(world.open_ones().await, ["landing"]);
+    // Another subject, also where volee was sure that it was the same.
+    let other = || Said::Other(vec![read.clone()]);
+    for (name, task) in [("landing-5-variations", VARIATIONS), ("menu", MENU)] {
+        let opened = world.open(says(name, task, other())).await;
+        assert!(matches!(opened, Ok(Opened::Alone { .. })), "{opened:?}");
+    }
+    assert!(world.journal_says("opened beside landing, as the person said"));
+    assert_eq!(world.waiting().await, []);
 }

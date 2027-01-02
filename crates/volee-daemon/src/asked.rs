@@ -126,6 +126,7 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         | ui::AgentPanes::NAME
         | questions::Answers::NAME
         | subject::SubjectList::NAME
+        | subject::SubjectJudge::NAME
         | questions::OpenFeedback::NAME
         | letters::LettersList::NAME
         | act::WorkGet::NAME

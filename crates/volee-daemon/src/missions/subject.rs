@@ -12,7 +12,7 @@ use volee_core::subject::{self as rule, Answer as Judgement, Match, Side, Values
 use volee_mux::shell::quote;
 use volee_proto::paths::command_name;
 use volee_proto::records::LaunchRecord;
-use volee_proto::subject::{Candidate, More, Opened, Waiting};
+use volee_proto::subject::{Candidate, Judged, More, Opened, Said, Waiting};
 use volee_proto::ui::Place;
 use volee_proto::work::{Asker, Origin, Step, one_line, undone};
 
@@ -34,6 +34,7 @@ pub(crate) struct Ask {
     pub(crate) more: More,
     pub(crate) because: Option<String>,
     pub(crate) yes: Option<u32>,
+    pub(crate) subject: Option<Said>,
 }
 
 /// What the rule says of a launch.
@@ -301,6 +302,30 @@ fn ask_line(mission: &str, task: &str) -> String {
     format!("{} mission ask {mission} {words}", command_name())
 }
 
+/// What would be found of a launch called `name` that asks `task`, for who types it.
+pub(super) fn judge(
+    here: &Here<'_>,
+    ground: &Ground,
+    name: &str,
+    task: &str,
+) -> Result<Judged, String> {
+    let court = Court::new(here, ground, "")?;
+    let found = court.judge(name, &one_line(task));
+    // A name in use here is refused as one.
+    let unsure = if court.is_called(name) {
+        Vec::new()
+    } else {
+        found.unsure
+    };
+    Ok(Judged {
+        same: found.same.map(|(m, one)| court.candidate(m, &one)),
+        unsure: unsure
+            .iter()
+            .map(|(m, one)| court.candidate(m, one))
+            .collect(),
+    })
+}
+
 /// Judges `record`, a launch that would open a mission of its own.
 pub(super) fn gate(
     here: &Here<'_>,
@@ -315,6 +340,9 @@ pub(super) fn gate(
     let mut found = court.judge(&record.name, &words);
     if let Some(id) = ask.and_then(|ask| ask.yes) {
         return said_yes(here, &court, &memory, record, &found, id);
+    }
+    if let Some((ask, said)) = ask.and_then(|ask| Some((ask, ask.subject.as_ref()?))) {
+        return as_said(here, &court, record, &found, &ask.more, said);
     }
     let again = if found.same.is_none() && found.unsure.is_empty() {
         let asked = (record.name.as_str(), words.as_str());
@@ -722,6 +750,64 @@ fn beside_of(memory: &Kept, id: u32) -> impl Iterator<Item = &String> {
     waiting.flat_map(|waiting| waiting.beside.iter().map(|one| &one.launch))
 }
 
+/// The first mission of that subject that the person did not read of.
+fn unread(court: &Court<'_>, found: &Found<'_>, read: &[&str]) -> Option<Candidate> {
+    let mut all = found.same.iter().chain(&found.unsure);
+    let new = all.find(|(mission, _)| !read.contains(&mission.id.as_str()));
+    new.map(|(mission, one)| court.candidate(mission, one))
+}
+
+/// The person read the missions that may have the subject of `record`, and says what
+/// it is. That word is for those missions, and nothing else.
+fn as_said(
+    here: &Here<'_>,
+    court: &Court<'_>,
+    record: &LaunchRecord,
+    found: &Found<'_>,
+    more: &More,
+    said: &Said,
+) -> Result<Gate, String> {
+    person_only(here.caller, "says what the subject of a launch is")?;
+    match said {
+        Said::Same(id) => {
+            let mut all = found.same.iter().chain(&found.unsure);
+            let Some((mission, _)) = all.find(|(mission, _)| mission.id == *id) else {
+                return Err(
+                    "nothing was launched: the mission it was to join is closed since".to_owned(),
+                );
+            };
+            let did = join(
+                here,
+                mission,
+                &court.called(mission),
+                record.task.as_deref().unwrap_or_default(),
+                (more.model.clone(), more.effort.clone()),
+                &record.id,
+                "the person said that it is the same subject",
+            )?;
+            Ok(stopped(Opened::Joined(Box::new(did.answer)), did.noted))
+        }
+        Said::Other(read) => {
+            let read: Vec<&str> = read.iter().map(String::as_str).collect();
+            if let Some(new) = unread(court, found, &read) {
+                return Err(format!(
+                    "nothing was launched: {} was opened since, and may have this subject too \
+                     ({}). Launch it again",
+                    new.name, new.fact
+                ));
+            }
+            let all = found.same.iter().chain(&found.unsure);
+            let names: Vec<String> = all.map(|(mission, _)| court.called(mission)).collect();
+            let names = names.join(", ");
+            Ok(Gate::Opens(Opens {
+                noted: (!names.is_empty())
+                    .then(|| format!("opened beside {names}, as the person said")),
+                ..Opens::default()
+            }))
+        }
+    }
+}
+
 /// The person opens the request `id` with `record`. The yes is for those words
 /// beside those missions, and nothing else.
 fn said_yes(
@@ -750,16 +836,8 @@ fn said_yes(
              launch it again"
         ));
     }
-    let all = found.same.iter().chain(&found.unsure);
-    let new = all
-        .map(|(mission, one)| court.candidate(mission, one))
-        .find(|one| {
-            waiting
-                .beside
-                .iter()
-                .all(|known| known.launch != one.launch)
-        });
-    if let Some(new) = new {
+    let read: Vec<&str> = waiting.beside.iter().map(|b| b.launch.as_str()).collect();
+    if let Some(new) = unread(court, found, &read) {
         return Err(format!(
             "nothing was launched: {} was opened since, and may have this subject too ({}). Drop \
              the request, and launch it again",

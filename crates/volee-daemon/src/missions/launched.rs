@@ -464,6 +464,51 @@ pub(crate) fn post_of(shared: &Shared) -> Option<Arc<crate::letters::Post>> {
     shared.services.get().and_then(|s| s.post.clone())
 }
 
+/// The launches as `caller` is linked to them.
+fn as_linked(all: &Launches<'_>, launches: &[LaunchRecord], caller: &Caller) -> Vec<LaunchRecord> {
+    let launches = launches.to_vec();
+    match caller {
+        Caller::Agent(session) => crate::trees::with_caller(launches, all.snapshot, session),
+        _ => crate::trees::with_links(launches, all.snapshot),
+    }
+}
+
+fn here<'a>(all: &Launches<'a>, launches: &'a [LaunchRecord], caller: &'a Caller) -> Here<'a> {
+    Here {
+        snapshot: all.snapshot,
+        caller,
+        by: asker(all.snapshot, caller),
+        launches,
+        store: all.store,
+        preparations: all.preparations,
+        now: crate::acts::now_ms(),
+    }
+}
+
+/// `subject.judge`: read only, so it takes no lock.
+pub(crate) async fn judge(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    params: volee_proto::subject::JudgeParams,
+) -> Result<volee_proto::subject::Judged, DaemonError> {
+    let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
+    let store = crate::ui::launch_store(shared)?;
+    let preparations = preparations(shared);
+    let found = blocking(move || {
+        let launches = store.open()?;
+        let ground = subject::read(&launches, &params.repos);
+        let all = Launches {
+            store: &store,
+            snapshot: &snapshot,
+            preparations: &preparations,
+        };
+        let launches = as_linked(&all, &launches, &caller);
+        let here = here(&all, &launches, &caller);
+        subject::judge(&here, &ground, &params.name, &params.task)
+    });
+    found.await?.map_err(DaemonError::Unavailable)
+}
+
 /// Judges `record`, which would open a mission (ADR 0093). One the person says yes
 /// to is the launch of whoever asked: it goes under the same agent.
 pub(crate) fn judged(
@@ -474,21 +519,9 @@ pub(crate) fn judged(
     ground: &subject::Ground,
     ask: Option<&Ask>,
 ) -> Result<Gate, String> {
-    let launches = launches.to_vec();
-    let launches = match caller {
-        Caller::Agent(session) => crate::trees::with_caller(launches, all.snapshot, session),
-        _ => crate::trees::with_links(launches, all.snapshot),
-    };
-    let now = crate::acts::now_ms();
-    let here = Here {
-        snapshot: all.snapshot,
-        caller,
-        by: asker(all.snapshot, caller),
-        launches: &launches,
-        store: all.store,
-        preparations: all.preparations,
-        now,
-    };
+    let launches = as_linked(all, launches, caller);
+    let here = here(all, &launches, caller);
+    let now = here.now;
     let gate = subject::gate(&here, ground, record, ask)?;
     match &gate {
         Gate::Opens(opens) => {
@@ -528,8 +561,14 @@ pub(crate) async fn open(
         more,
         because,
         yes,
+        subject,
     } = params;
-    let ask = Some(Ask { more, because, yes });
+    let ask = Some(Ask {
+        more,
+        because,
+        yes,
+        subject,
+    });
     match (record.kind, &record.mission) {
         (Place::Worker, None) => crate::trees::give_place(shared, peer, record, ask).await,
         (Place::Mission, Some(name)) => {

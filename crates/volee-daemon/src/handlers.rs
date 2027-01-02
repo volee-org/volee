@@ -79,6 +79,10 @@ pub(crate) async fn dispatch(
             means(shared, &mut params.record);
             respond(missions::open(shared, peer, params).await)
         }
+        volee_proto::subject::SubjectJudge::NAME => {
+            let params = parse::<volee_proto::subject::SubjectJudge>(params)?;
+            respond(missions::judge(shared, peer, params).await)
+        }
         volee_proto::subject::SubjectList::NAME => {
             parse::<volee_proto::subject::SubjectList>(params)?;
             respond(missions::subject::list(shared).await)

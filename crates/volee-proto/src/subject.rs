@@ -38,6 +38,54 @@ pub struct OpenParams {
     /// this call. Refused to anybody else.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub yes: Option<u32>,
+    /// What the person says of its subject, once they read what [`SubjectJudge`]
+    /// found. Refused from anyone else.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<Said>,
+}
+
+/// What the person says of the subject of a launch. Missions are named by the id of
+/// their launch, as in [`Candidate`]: nothing opened since is part of the word.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Said {
+    /// It is the one of this mission, which it joins.
+    Same(String),
+    /// It is another one than those of these missions, beside which it opens.
+    Other(Vec<String>),
+}
+
+/// Whether an open mission has the subject of a launch that was not asked yet: what
+/// [`LaunchOpen`] would find. It opens, joins and keeps nothing.
+#[derive(Debug, Clone, Copy)]
+pub struct SubjectJudge;
+
+impl Method for SubjectJudge {
+    const NAME: &'static str = "subject.judge";
+    type Params = JudgeParams;
+    type Output = Judged;
+}
+
+/// Parameters of [`SubjectJudge`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JudgeParams {
+    /// The name of the launch.
+    pub name: String,
+    /// What it asks.
+    pub task: String,
+    /// Where it works.
+    pub repos: Vec<PathBuf>,
+}
+
+/// What [`SubjectJudge`] found: nothing when the launch has a subject of its own.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Judged {
+    /// The mission it has the subject of: it would join it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub same: Option<Candidate>,
+    /// Those it may have the subject of.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unsure: Vec<Candidate>,
 }
 
 /// What was asked of a launch and is not on its record.
