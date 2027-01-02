@@ -121,6 +121,8 @@ pub(crate) struct Service {
     handed: Mutex<HashSet<String>>,
     /// The heavy workers that nothing waits for, by session.
     spares: Mutex<spare::Spares>,
+    /// When one of them may be released, if nothing changes until then.
+    due: Mutex<Option<i64>>,
 }
 
 /// Looks after what the person chose, until `stop`.
@@ -144,6 +146,7 @@ pub(crate) async fn watch(
         hands: Mutex::default(),
         handed: Mutex::default(),
         spares: Mutex::default(),
+        due: Mutex::default(),
     });
     loop {
         let round = Arc::clone(&service);
@@ -152,7 +155,7 @@ pub(crate) async fn watch(
         }
         tokio::select! {
             changed = snapshots.changed() => if changed.is_err() { return },
-            () = tokio::time::sleep(LOOK) => {}
+            () = tokio::time::sleep(service.pause()) => {}
             _ = stop.changed() => return,
         }
         // Snapshots come in bursts: one look serves them all.
@@ -208,7 +211,20 @@ fn old_guesses(
     found
 }
 
+/// How long until the next look when nothing changes: [`LOOK`], or less when something
+/// is due before. What is due comes right before a cache ends: a minute late is too late.
+fn pause(due: Option<i64>, now: i64) -> Duration {
+    due.map_or(LOOK, |at| {
+        Duration::from_millis(u64::try_from(at - now).unwrap_or_default()).min(LOOK)
+    })
+}
+
 impl Service {
+    fn pause(&self) -> Duration {
+        let due = *self.due.lock().unwrap_or_else(PoisonError::into_inner);
+        pause(due, now_ms())
+    }
+
     fn round(&self) {
         let Some(snapshot) = snapshot_of(&self.shared) else {
             return;
@@ -381,5 +397,14 @@ mod tests {
         assert_eq!(none.close_after_ms, 10_000);
         let wrong = Values::read(|_| Some("soon".to_owned()));
         assert_eq!(wrong, Values::default());
+    }
+
+    #[test]
+    fn what_is_due_is_looked_at_on_time() {
+        let secs = Duration::from_secs;
+        assert_eq!(pause(None, 5_000), LOOK);
+        assert_eq!(pause(Some(25_000), 5_000), secs(20));
+        assert_eq!(pause(Some(500_000), 5_000), LOOK);
+        assert_eq!(pause(Some(1_000), 5_000), secs(0));
     }
 }

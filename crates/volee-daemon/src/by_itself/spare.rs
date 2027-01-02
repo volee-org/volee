@@ -59,6 +59,8 @@ enum NotYet {
     NotTold,
     /// The agent above it may still answer.
     MayAnswer,
+    /// The same, and only time is missing: until then.
+    Until(i64),
 }
 
 /// Whether `action` goes to the agent of `launch`, or may: one that no agent was named
@@ -117,8 +119,9 @@ fn judge<'a>(
             told_at
         }
     };
-    if now < answer_by(told_at, cold_at) {
-        return Err(NotYet::MayAnswer);
+    let due = answer_by(told_at, cold_at);
+    if now < due {
+        return Err(NotYet::Until(due));
     }
     Ok(Spare {
         agent,
@@ -193,7 +196,7 @@ fn run(program: &Path, session: &str) -> Result<Vec<String>, String> {
 fn released(name: &str, free: &Free, lines: &[String]) -> String {
     format!(
         "{name} released by volee: its action is done, no other waits for it, and it holds \
-         nothing ({}). {} To stop this: the settings (,), good practice",
+         nothing ({}). To stop this: the settings (,), good practice. {}",
         free.heavy,
         lines.join(" ")
     )
@@ -254,6 +257,7 @@ impl Service {
         let heavy: Vec<&UiAgent> = snapshot.agents.iter().filter(heavy).collect();
         let mut all = self.spares.lock().unwrap_or_else(PoisonError::into_inner);
         if heavy.is_empty() && all.is_empty() {
+            *self.due.lock().unwrap_or_else(PoisonError::into_inner) = None;
             return;
         }
         let path = crate::ui::reports_file(&self.shared);
@@ -261,10 +265,14 @@ impl Service {
         let reports = reports.unwrap_or_default();
         let ended = |session: &str| Some(store.digest(session).ended.as_ref()?.at);
         let mut still = HashSet::new();
+        let mut due: Option<i64> = None;
         for agent in heavy {
             let spare = match judge(snapshot, agent, &reports, ended, now) {
                 Ok(spare) => spare,
                 Err(why) => {
+                    if let NotYet::Until(at) = why {
+                        due = Some(due.map_or(at, |before| before.min(at)));
+                    }
                     tracing::trace!(agent = %agent.session_id, ?why, "a heavy worker stays");
                     continue;
                 }
@@ -297,6 +305,7 @@ impl Service {
             }
             all.insert(session, looked);
         }
+        *self.due.lock().unwrap_or_else(PoisonError::into_inner) = due;
         all.retain(|session, _| snapshot.agents.iter().any(|a| a.session_id == *session));
         // One that works again, or that holds something now, takes its advice along.
         (self.shared.practice).withdraw_unless(HEAVY_SESSION, |_, event| {
@@ -504,11 +513,15 @@ mod tests {
     #[test]
     fn nobody_is_released_while_the_agent_above_may_answer() {
         let not = |change: fn(&mut Scene)| assert_eq!(judged(change), Err(NotYet::MayAnswer));
-        not(|s| s.now = LATER - 1);
         not(|s| s.snapshot.agents[1].state = Some(AgentState::Working));
         // The turn in which it reads it did not end.
         not(|s| s.ended = Some(DONE));
         not(|s| s.ended = None);
+    }
+
+    #[test]
+    fn only_time_is_missing_until_the_delay_is_over() {
+        assert_eq!(judged(|s| s.now = LATER - 1), Err(NotYet::Until(LATER)));
     }
 
     fn cache(cold_at: i64) -> Cache {
@@ -530,8 +543,11 @@ mod tests {
             })
         };
         assert_eq!(at(TOLD + 2 * MINUTE, TOLD + 3 * MINUTE), Ok(false));
-        assert_eq!(at(TOLD + MINUTE, TOLD + 3 * MINUTE), Err(NotYet::MayAnswer));
-        assert_eq!(at(TOLD + 2 * MINUTE, TOLD), Err(NotYet::MayAnswer));
+        assert_eq!(
+            at(TOLD + MINUTE, TOLD + 3 * MINUTE),
+            Err(NotYet::Until(TOLD + 2 * MINUTE))
+        );
+        assert_eq!(at(TOLD + 2 * MINUTE, TOLD), Err(NotYet::Until(LATER)));
     }
 
     #[test]
@@ -564,6 +580,7 @@ mod tests {
             said.starts_with("cart released by volee: its action is done"),
             "{said}"
         );
-        assert!(said.contains("claude --resume cart"), "{said}");
+        // Last, to be copied as it is.
+        assert!(said.ends_with("claude --resume cart"), "{said}");
     }
 }
