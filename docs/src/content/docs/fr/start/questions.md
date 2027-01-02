@@ -38,7 +38,7 @@ chaque agent part chez Anthropic, pour écrire la ligne qui dit à quoi sert l'a
 quand vous en demandez une relecture par IA ou une explication, ou à chaque travail fini si vous l'avez activé.
 Sur une nouvelle installation, aucune ne démarre d'elle-même. Une installation d'avant la 0.31.0 garde la relecture
 automatique activée. Un compte rendu, un message, votre avis ou l'action suivante y part aussi, quand volee le donne
-à un agent au repos : de ceux-là, seuls les comptes rendus se désactivent. Tout le reste se désactive.
+à un agent au repos : de ceux-là, seuls les comptes rendus se désactivent. Les autres envois, plus haut, se désactivent tous.
 
 ## Est-ce que ça utilise mes tokens ?
 
