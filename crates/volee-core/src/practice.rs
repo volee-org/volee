@@ -165,13 +165,8 @@ pub const PRACTICES: &[Practice] = &[
 /// counted nowhere; setting one by its name is refused and writes nothing; a
 /// position stored or written in `config.lua` for one is kept and ignored. A
 /// practice leaves this list in the change that gives it a reader.
-pub const NOT_IN_THIS_VERSION: &[&str] = &[
-    CHECK_IN_BRIEF,
-    SHORT_INSTRUCTIONS,
-    RIGHT_WINDOW,
-    QUOTA_STOP,
-    LONG_WAIT,
-];
+pub const NOT_IN_THIS_VERSION: &[&str] =
+    &[CHECK_IN_BRIEF, SHORT_INSTRUCTIONS, RIGHT_WINDOW, LONG_WAIT];
 
 /// What is answered to who sets a practice of [`NOT_IN_THIS_VERSION`] by its name.
 pub fn not_in_this_version(name: &str) -> String {
@@ -244,6 +239,8 @@ pub enum Subject {
     Project(String),
     /// The mission with this name.
     Mission(String),
+    /// The account of the person: what is about every agent at once.
+    Account,
 }
 
 /// Where a position is written.
@@ -954,6 +951,7 @@ mod tests {
             "SHARE_MACHINE",
         ),
         (HAND_OVER, "volee-daemon/src/by_itself/hand.rs", "HAND_OVER"),
+        (QUOTA_STOP, "volee-daemon/src/limit.rs", "QUOTA_STOP"),
     ];
 
     #[test]

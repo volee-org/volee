@@ -105,6 +105,11 @@ pub(crate) fn fate_of(method: &str) -> Option<Fate> {
         | volee_proto::practice::PracticeNotNow::NAME => {
             ToItsEnd("what volee does of good practice")
         }
+        // Its client leaves without the answer: it is the line of an agent.
+        volee_proto::limit::LimitSeen::NAME => ToItsEnd("a reading of the limit"),
+        volee_proto::limit::LimitLetGo::NAME => ToItsEnd("letting go what waits for the limit"),
+        // Asked again by the client that is about to start an agent.
+        volee_proto::limit::LimitStart::NAME => WithItsClient,
         act::WorktreesTidy::NAME => ToItsEnd("tidying a worktree"),
         act::WorktreesSetAside::NAME => ToItsEnd("setting a work aside"),
         disk::DiskClean::NAME => ToItsEnd("making room on the disk"),
@@ -452,6 +457,9 @@ mod tests {
             volee_proto::practice::PracticeStance::NAME,
             volee_proto::practice::PracticeAnswer::NAME,
             volee_proto::share::ShareLetGo::NAME,
+            volee_proto::limit::LimitSeen::NAME,
+            volee_proto::limit::LimitStart::NAME,
+            volee_proto::limit::LimitLetGo::NAME,
             volee_proto::practice::PracticeRead::NAME,
             volee_proto::grow::MissionGrow::NAME,
             volee_proto::grow::MissionGrowBack::NAME,

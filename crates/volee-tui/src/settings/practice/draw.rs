@@ -66,6 +66,7 @@ fn about(silenced: &Silenced) -> String {
     match &silenced.subject {
         Subject::Agent(id) => name.unwrap_or_else(|| id.chars().take(8).collect()),
         Subject::Project(project) => format!("project {project}"),
+        Subject::Account => "your account".to_owned(),
         Subject::Mission(mission) => format!("mission {mission}"),
     }
 }

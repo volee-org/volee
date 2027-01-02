@@ -224,8 +224,16 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
         None => Ok(()),
     });
     let plan = &plan;
+    let mut told = None;
     let outcome = ready
-        .and_then(|()| super::prepare::before(plan, setup))
+        .and_then(|()| super::prepare::limit(plan, setup))
+        .and_then(|limit| match limit {
+            super::prepare::Limit::Waits(lines) => Ok(Some(lines)),
+            super::prepare::Limit::Starts(said) => {
+                told = said;
+                super::prepare::before(plan, setup)
+            }
+        })
         .map_err(Unstarted::from)
         .and_then(|waits| match waits {
             Some(lines) => Ok((lines, None)),
@@ -238,6 +246,7 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
         Ok((mut lines, open)) => {
             lines.extend(note);
             lines.extend(said);
+            lines.extend(told);
             // A mission of one that grows (ADR 0084).
             if let (volee_proto::ui::Place::Worker, Some(mission)) =
                 (plan.record.kind, &plan.record.mission)

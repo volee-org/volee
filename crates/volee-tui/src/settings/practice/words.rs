@@ -170,13 +170,14 @@ pub(crate) fn of(name: &str) -> Option<Words> {
             "",
         ),
         QUOTA_STOP => words(
-            "a stop by the quota",
-            "An agent stopped by the quota goes on by itself after the reset.",
-            "It is shown as waiting for the quota, not as failed, and the agent above is not \
-             woken to hear that there is no quota.",
-            "\"builder stopped on the quota: hold its report until the reset? y yes  n not now  \
+            "the limit of your subscription",
+            "At the limit every agent stops in the middle of its work, until the reset.",
+            "From 80 % of the 5 hours or of the week, next actions and the launches of agents \
+             wait for the reset, then go on one at a time. Nobody at work is stopped, and your \
+             own launches never wait.",
+            "\"82 % of the 5 hours is used: start nothing more until 15:10? y yes  n not now  \
              a always\"",
-            "It reports as any stop does.",
+            "Nothing is said and nothing waits. `volee usage` still says the share.",
         ),
         LONG_WAIT => words(
             "a command that only waits",

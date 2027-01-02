@@ -64,6 +64,7 @@ fn subject(subject: &Subject) -> &'static str {
     match subject {
         Subject::Agent(_) => "this agent",
         Subject::Project(_) => "this project",
+        Subject::Account => "your account",
         Subject::Mission(_) => "this mission",
     }
 }

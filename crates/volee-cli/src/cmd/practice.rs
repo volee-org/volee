@@ -34,6 +34,7 @@ fn subject(subject: &Subject) -> String {
     match subject {
         Subject::Agent(id) => format!("agent {}", id.chars().take(8).collect::<String>()),
         Subject::Project(name) => format!("project {name}"),
+        Subject::Account => "your account".to_owned(),
         Subject::Mission(name) => format!("mission {name}"),
     }
 }

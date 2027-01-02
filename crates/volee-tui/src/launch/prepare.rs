@@ -6,6 +6,9 @@
 //! starts the agent: nothing blocks, and closing volee changes nothing. The
 //! plan waits in a file, so that the agent can still be started once the person
 //! has said what to do about a failure.
+//!
+//! The same small program waits for the limit of the subscription, when an agent asks for
+//! a launch while it is near (ADR 0094, point 6).
 
 use std::fs;
 use std::io::{self, Write as _};
@@ -19,6 +22,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use volee_mux::Multiplexer;
 use volee_proto::blocking::{self, BlockingError};
+use volee_proto::limit::{LimitStart, StartParams as Asks, StartSaid};
 use volee_proto::prepare::{
     Choice, LaunchRef, LookParams, Phase, Preparation, PrepareLook, PrepareStart, PrepareState,
     PrepareUnstarted, StartParams, UnstartedParams,
@@ -36,6 +40,10 @@ const LOOK: Duration = Duration::from_secs(30);
 const AGAIN: Duration = Duration::from_millis(400);
 /// How long the daemon may be away before the wait gives up.
 const AWAY: Duration = Duration::from_secs(60);
+/// How often a launch that waits for the limit asks again, which may be for hours.
+const LIMIT_AGAIN: Duration = Duration::from_secs(5);
+/// And how long the daemon may be away meanwhile.
+const LIMIT_AWAY: Duration = Duration::from_secs(60 * 60);
 
 /// A plan that waits. Without the variables: they may hold secrets, and are
 /// those of whoever starts it in the end.
@@ -45,13 +53,16 @@ struct Waiting {
     cwd: PathBuf,
     argv: Vec<String>,
     record: LaunchRecord,
+    /// It waits for the limit of the subscription first.
+    #[serde(default)]
+    limit: bool,
 }
 
 fn file(setup: &Setup, launch: &str) -> PathBuf {
     setup.briefs.join(format!("{launch}.launch.json"))
 }
 
-fn keep(plan: &Plan, setup: &Setup) -> io::Result<()> {
+fn keep(plan: &Plan, setup: &Setup, limit: bool) -> io::Result<()> {
     let path = file(setup, &plan.record.id);
     fs::create_dir_all(&setup.briefs)?;
     let waiting = Waiting {
@@ -62,6 +73,7 @@ fn keep(plan: &Plan, setup: &Setup) -> io::Result<()> {
         cwd: plan.cwd.clone(),
         argv: plan.argv.clone(),
         record: plan.record.clone(),
+        limit,
     };
     fs::OpenOptions::new()
         .write(true)
@@ -87,6 +99,44 @@ fn start(setup: &Setup, launch: &str, without: bool) -> Result<Option<Preparatio
     }
 }
 
+/// Asks the daemon whether the limit of the subscription lets `launch` start. One from
+/// before this holds nothing.
+fn near_the_limit(setup: &Setup, launch: &str) -> Result<StartSaid, BlockingError> {
+    let params = Asks {
+        launch: launch.to_owned(),
+    };
+    match blocking::call::<LimitStart>(&setup.socket, params, LOOK) {
+        Err(BlockingError::OlderDaemon) => Ok(StartSaid::default()),
+        said => said,
+    }
+}
+
+/// What the limit of the subscription does of a launch.
+pub(super) enum Limit {
+    /// It waits for it: what to say.
+    Waits(Vec<String>),
+    /// It starts, and the person is told this.
+    Starts(Option<String>),
+}
+
+/// Before anything of `plan` starts: one that an agent asks for waits while the limit is
+/// near, and starts by itself after.
+pub(super) fn limit(plan: &Plan, setup: &Setup) -> Result<Limit, String> {
+    let said = near_the_limit(setup, &plan.record.id)
+        .map_err(|error| format!("no agent was started: {error}"))?;
+    let Some(why) = said.waits else {
+        return Ok(Limit::Starts(
+            said.told.map(|told| format!("limit      {told}")),
+        ));
+    };
+    keep(plan, setup, true).map_err(|error| format!("cannot keep the launch: {error}"))?;
+    wait_apart(setup, &plan.record.id)?;
+    Ok(Limit::Waits(vec![
+        format!("✓ waits for the limit: {why}"),
+        "Its agent starts by itself then. Do not launch another one for this.".to_owned(),
+    ]))
+}
+
 /// Before the agent of `plan` starts: what to say when it waits for its
 /// worktree, `None` when it can start now.
 pub(super) fn before(plan: &Plan, setup: &Setup) -> Result<Option<Vec<String>>, String> {
@@ -98,7 +148,7 @@ pub(super) fn before(plan: &Plan, setup: &Setup) -> Result<Option<Vec<String>>, 
     else {
         return Ok(None);
     };
-    keep(plan, setup).map_err(|error| format!("cannot keep the launch: {error}"))?;
+    keep(plan, setup, false).map_err(|error| format!("cannot keep the launch: {error}"))?;
     wait_apart(setup, &plan.record.id)?;
     Ok(Some(vec![
         format!("✓ preparing {}", view.folder.display()),
@@ -201,6 +251,9 @@ fn next(said: Result<Option<Preparation>, BlockingError>) -> Option<Next> {
 ///
 /// Why the agent did not start; its card says it too.
 pub fn wait(setup: &Setup, launch: &str, adapters: &[Box<dyn Multiplexer>]) -> Result<(), String> {
+    if waits_for_the_limit(&file(setup, launch)) && !wait_for_the_limit(setup, launch)? {
+        return Ok(());
+    }
     let mut heard = Instant::now();
     loop {
         let params = LaunchRef {
@@ -241,6 +294,37 @@ pub fn wait(setup: &Setup, launch: &str, adapters: &[Box<dyn Multiplexer>]) -> R
     }
     let _ = fs::remove_file(taken);
     Ok(())
+}
+
+/// Whether the plan at `path` waits for the limit first.
+fn waits_for_the_limit(path: &Path) -> bool {
+    let waiting = fs::read(path).ok();
+    let waiting = waiting.and_then(|text| serde_json::from_slice::<Waiting>(&text).ok());
+    waiting.is_some_and(|waiting| waiting.limit)
+}
+
+/// Waits until the limit lets `launch` go, then has its worktree prepared. `false` when the
+/// launch is over.
+fn wait_for_the_limit(setup: &Setup, launch: &str) -> Result<bool, String> {
+    let mut heard = Instant::now();
+    loop {
+        match near_the_limit(setup, launch) {
+            Ok(said) if said.waits.is_none() => break,
+            Ok(_) => heard = Instant::now(),
+            Err(BlockingError::Rpc(_)) => {
+                forget(setup, launch);
+                return Ok(false);
+            }
+            Err(_) if heard.elapsed() > LIMIT_AWAY => return Err("the daemon is gone".to_owned()),
+            Err(_) => {}
+        }
+        thread::sleep(LIMIT_AGAIN);
+    }
+    // Only a worker has one: for another the daemon says that nothing is to be done.
+    if let Err(why) = start(setup, launch, false) {
+        tracing::warn!(why, "the worktree of a launch that waited is not prepared");
+    }
+    Ok(true)
 }
 
 /// Gives back the plan that a process took and that ended before it was done:

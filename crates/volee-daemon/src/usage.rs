@@ -254,6 +254,23 @@ impl Reader {
         Ok(0)
     }
 
+    /// The sessions that used something since `at`, what weighs the most first.
+    pub(crate) fn since(&self, at: i64) -> Result<Vec<String>, StoreError> {
+        let store = Store::open(&self.database)?;
+        let mut all: HashMap<String, Requests> = HashMap::new();
+        for (session, one) in store.usage_since(at)? {
+            all.entry(session).or_default().put(request(one));
+        }
+        let mut all: Vec<_> = (all.into_iter())
+            .map(|(session, used)| {
+                let sum = used.sum();
+                (sum.weight().unwrap_or(0), sum.tokens().all(), session)
+            })
+            .collect();
+        all.sort_unstable_by(|one, other| other.cmp(one));
+        Ok(all.into_iter().map(|(.., session)| session).collect())
+    }
+
     fn usage(&self, mission: Option<&str>) -> Result<Option<Usage>, StoreError> {
         let store = Store::open(&self.database)?;
         let known = self.known(&store)?;
@@ -336,6 +353,7 @@ pub(crate) async fn read(shared: &Shared, params: UsageParams) -> Result<Usage, 
         let name = params.mission.unwrap_or_default();
         DaemonError::NotFound(format!("volee knows no mission called {name}"))
     })?;
+    usage.limit = Some(Box::new(shared.limit.view(shared.now())));
     if let Some(now) = shared.ui.get().and_then(|ui| ui.newest()) {
         for mission in &mut usage.missions {
             let called = volee_proto::mission::called(&now.missions, &mission.name);

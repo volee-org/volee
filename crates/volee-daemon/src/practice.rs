@@ -80,6 +80,8 @@ struct State {
     lua: Option<files::Lines>,
     /// Its values for the machine agents share; `None` when it does not load.
     share: Option<volee_config::Share>,
+    /// Its values for the limit of the subscription; `None` when it does not load.
+    limit: Option<volee_config::Limit>,
     /// The projects volee knows, by name, with their main checkout.
     repos: Vec<(String, PathBuf)>,
     /// The model of each level of work.
@@ -189,7 +191,7 @@ impl Practices {
                 let repos = config.current_repos();
                 let repos = repos.into_iter().map(|(name, repo)| (name, repo.path));
                 (
-                    Some((config.practice, config.share)),
+                    Some((config.practice, (config.share, config.limit))),
                     repos.collect(),
                     models,
                 )
@@ -201,7 +203,8 @@ impl Practices {
                 (None, Vec::new(), config.models(file))
             }
         };
-        let (lua, share) = lua.unzip();
+        let (lua, values) = lua.unzip();
+        let (share, limit) = values.unzip();
         let chosen = volee_config::chosen::read(&self.settings_file())
             .ok()
             .map(serde_json::Value::Object);
@@ -211,6 +214,7 @@ impl Practices {
             stamps,
             lua,
             share,
+            limit,
             repos,
             models,
             said,
@@ -238,6 +242,20 @@ impl Practices {
             .filter(|(_, root)| listed.auto_merges(root))
             .map(|(name, _)| name.clone())
             .collect()
+    }
+
+    /// What `config.lua` says now of the limit of the subscription; `None` when it does
+    /// not load.
+    pub(crate) fn limit(&self) -> Option<volee_config::Limit> {
+        self.state().as_ref().and_then(|state| state.limit)
+    }
+
+    /// Writes what is known of the limit and changed, where this keeps its memory.
+    pub(crate) fn keep_limit(&self, limit: &crate::limit::Service) {
+        let store = self.store.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(store) = store.as_ref() {
+            limit.keep(store);
+        }
     }
 
     /// What `config.lua` says now of the machine agents share (ADR 0079, 5.16);
@@ -513,6 +531,7 @@ fn said_of(subject: &Subject) -> String {
         Subject::Agent(id) => format!("the agent {}", id.get(..8).unwrap_or(id)),
         Subject::Project(name) => format!("the project {name}"),
         Subject::Mission(name) => format!("the mission {name}"),
+        Subject::Account => "your account".to_owned(),
     }
 }
 
@@ -940,7 +959,8 @@ mod tests {
         assert_eq!(bench.journal(), Vec::<String>::new());
         assert!(!bench.dir.path().join("settings.json").exists());
         // What an earlier volee stored, and what a config.lua says.
-        let stored = r#"{"practice": {"position": "propose", "apart": {"quota_stop": "never"}}}"#;
+        let stored =
+            r#"{"practice": {"position": "propose", "apart": {"short_instructions": "never"}}}"#;
         bench.write("settings.json", stored);
         bench.write(
             "config.lua",
@@ -956,7 +976,7 @@ mod tests {
             let named = |entry: &&Entry| entry.practice.as_deref() == Some(name);
             said.entries.iter().find(named).map(|entry| entry.position)
         };
-        assert_eq!(kept("quota_stop"), Some(Position::Never));
+        assert_eq!(kept("short_instructions"), Some(Position::Never));
         assert_eq!(kept("check_in_brief"), Some(Position::LookAfter));
         // The rest is read as before, and another choice keeps the stored one.
         assert_eq!(
@@ -966,12 +986,12 @@ mod tests {
         let other = set(Scope::All, Some(QUIET_REPORTS), Some(Position::Never));
         assert!(practices.set(&other, By::Command).ok);
         let after = std::fs::read_to_string(bench.dir.path().join("settings.json")).unwrap();
-        assert!(after.contains("quota_stop"), "{after}");
+        assert!(after.contains("short_instructions"), "{after}");
         // And the person may take away what was stored for one.
-        let away = set(Scope::All, Some("quota_stop"), None);
+        let away = set(Scope::All, Some("short_instructions"), None);
         assert!(practices.set(&away, By::Command).ok);
         let after = std::fs::read_to_string(bench.dir.path().join("settings.json")).unwrap();
-        assert!(!after.contains("quota_stop"), "{after}");
+        assert!(!after.contains("short_instructions"), "{after}");
     }
 
     #[test]

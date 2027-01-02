@@ -138,6 +138,7 @@ fn id_of(practice: &str, subject: &Subject, event: &str) -> String {
         Subject::Agent(id) => format!("agent:{id}"),
         Subject::Project(name) => format!("project:{name}"),
         Subject::Mission(name) => format!("mission:{name}"),
+        Subject::Account => "account".to_owned(),
     };
     format!("{practice}/{subject}/{event}")
 }
@@ -227,6 +228,12 @@ impl Practices {
     pub(crate) fn was_answered(&self, practice: &str, subject: &Subject, event: &str) -> bool {
         let board = self.board();
         (board.spent.iter()).any(|id| *id == id_of(practice, subject, event))
+    }
+
+    /// Whether the advice `event` of `practice` is on the board, shown or not.
+    pub(crate) fn is_offered(&self, practice: &str, event: &str) -> bool {
+        let board = self.board();
+        (board.offers.iter()).any(|one| one.practice == practice && one.event == event)
     }
 
     /// Withdraws every advice of `practice` whose subject and event `still` does

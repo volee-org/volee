@@ -34,6 +34,9 @@ pub struct Usage {
     /// The agents that are in no mission, such as a lead.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub others: Vec<AgentUse>,
+    /// How near the limit of the subscription is (ADR 0094, point 6).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<Box<crate::limit::Limit>>,
 }
 
 /// What a mission used, with the agents that left it.

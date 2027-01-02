@@ -182,6 +182,10 @@ pub struct Snapshot {
     /// them (ADR 0079, 5.16): absent under two runs with nothing held.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub machine: Option<Box<crate::share::Machine>>,
+    /// The limit of the subscription and what waits for it (ADR 0094, point 6): absent
+    /// when it is unknown and nothing waits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<Box<crate::limit::Limit>>,
     /// The settings of the sound that cannot be read, on one line: the file, the
     /// key and what it cuts (ADR 0065).
     #[serde(default, skip_serializing_if = "Option::is_none")]

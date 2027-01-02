@@ -311,10 +311,15 @@ enum Command {
     /// What each mission and each of its agents used: the tokens read in their
     /// transcripts, by kind and by model, and apart, what they weigh by list
     /// prices, an estimate. Without a mission, the open ones and the agents in
-    /// none. Agents that left count; what could not be read is said.
+    /// none. Agents that left count; what could not be read is said. The first
+    /// line is the share of your subscription that is used, and when it was read.
     Usage {
         /// This mission only, closed or not.
         mission: Option<String>,
+        /// Let what waits for the limit of the subscription go on now: that of the
+        /// mission, or everything until a window comes near again. For the person.
+        #[arg(long, conflicts_with = "json")]
+        let_go: bool,
         /// Print JSON, with every number whole.
         #[arg(long)]
         json: bool,
@@ -1483,7 +1488,12 @@ fn async_main(command: Command) -> ExitCode {
                 json,
             } => cmd::resume::run(agent, all, yes, json).await,
             Command::Anomalies { json } => cmd::anomalies::run(json).await,
-            Command::Usage { mission, json } => cmd::usage::run(mission, json).await,
+            Command::Usage {
+                mission,
+                let_go: true,
+                ..
+            } => cmd::usage::let_go(mission).await,
+            Command::Usage { mission, json, .. } => cmd::usage::run(mission, json).await,
             Command::Report {
                 action: ReportAction::Now { agent },
             } => cmd::tell::reports_now(agent).await,

@@ -345,6 +345,18 @@ pub(crate) async fn dispatch(
             let params = parse::<volee_proto::practice::PracticeAnswer>(params)?;
             respond(crate::practice::answer(shared, peer, params).await)
         }
+        volee_proto::limit::LimitSeen::NAME => {
+            let params = parse::<volee_proto::limit::LimitSeen>(params)?;
+            respond(Ok(crate::limit::seen(shared, &params)))
+        }
+        volee_proto::limit::LimitStart::NAME => {
+            let params = parse::<volee_proto::limit::LimitStart>(params)?;
+            respond(crate::limit::start(shared, peer, params).await)
+        }
+        volee_proto::limit::LimitLetGo::NAME => {
+            let params = parse::<volee_proto::limit::LimitLetGo>(params)?;
+            respond(crate::limit::let_go(shared, peer, params).await)
+        }
         volee_proto::share::ShareLetGo::NAME => {
             let params = parse::<volee_proto::share::ShareLetGo>(params)?;
             respond(crate::share::let_go(shared, peer, params).await)

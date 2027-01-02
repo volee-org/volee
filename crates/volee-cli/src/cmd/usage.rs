@@ -4,6 +4,8 @@
 use std::fmt::Write as _;
 
 use anyhow::Result;
+use volee_proto::limit::{Limit, LimitLetGo, Window};
+use volee_proto::share::LetGo;
 use volee_proto::usage::{
     AgentUse, Estimate, Gone, MissionUse, Reading, Usage, UsageParams, UsageRead, Used,
 };
@@ -26,9 +28,85 @@ pub(crate) async fn run(mission: Option<String>, json: bool) -> Result<()> {
     if json {
         println!("{}", serde_json::to_string_pretty(&usage)?);
     } else {
-        print!("{}", printable(&told(&usage)));
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()
+            .and_then(|since| i64::try_from(since.as_millis()).ok());
+        let limit = usage.limit.as_deref().zip(now);
+        let limit = limit.map_or_else(String::new, |(limit, now)| limit_says(limit, now));
+        print!("{}", printable(&format!("{limit}{}", told(&usage))));
     }
     Ok(())
+}
+
+/// Lets what waits for the limit go on; the daemon refuses an agent.
+pub(crate) async fn let_go(mission: Option<String>) -> Result<()> {
+    let done = connect_or_start()
+        .await?
+        .call::<LimitLetGo>(LetGo { mission })
+        .await?;
+    if !done.ok {
+        anyhow::bail!("{}", done.message);
+    }
+    println!("{}", printable(&done.message));
+    Ok(())
+}
+
+/// How near the limit of the subscription is, on the first line, then what waits for it.
+fn limit_says(limit: &Limit, now: i64) -> String {
+    let mut text = match &limit.read {
+        Some(read) => {
+            let window = |window: Option<Window>, name: &str| {
+                let window = window?;
+                let again = lasts(window.resets_at - now);
+                Some(format!("{} % of {name} (again in {again})", window.used))
+            };
+            let both = [
+                window(read.five_hour, "the 5 hours"),
+                window(read.seven_day, "the week"),
+            ];
+            let both: Vec<String> = both.into_iter().flatten().collect();
+            let old = if read.old { ", old" } else { "" };
+            let ago = lasts(now - read.at);
+            format!("Limit: {}; read {ago} ago{old}\n", both.join(", "))
+        }
+        None => {
+            let why = limit.unknown.as_deref().unwrap_or("nobody said it");
+            format!("Limit unknown: {why}\n")
+        }
+    };
+    if let Some(near) = limit.near.as_ref().filter(|near| near.let_go) {
+        let _ = writeln!(text, "{}, and you let what waited go", near.seen);
+    }
+    for held in &limit.held {
+        let of = match (&held.mission, held.action) {
+            (Some(mission), Some(id)) => format!("{mission}, action #{id}: "),
+            (Some(mission), None) => format!("{mission}, launch of "),
+            _ => "launch of ".to_owned(),
+        };
+        let until = if held.until > now {
+            format!("until the reset, in {}", lasts(held.until - now))
+        } else {
+            "for its turn".to_owned()
+        };
+        let line = format!("  waits {until}: {of}{}", one_line(&held.what));
+        let _ = writeln!(text, "{}", clipped(&line, WIDTH));
+    }
+    if !limit.held.is_empty() {
+        text.push_str("  `volee usage --let-go` lets it go now\n");
+    }
+    text.push('\n');
+    text
+}
+
+/// `3 days`, `1 h 10`, `4 min`.
+fn lasts(ms: i64) -> String {
+    let minutes = ms.max(0) / 60_000;
+    match (minutes / 60, minutes % 60) {
+        (hours, _) if hours >= 48 => format!("{} days", hours / 24),
+        (0, minutes) => format!("{minutes} min"),
+        (hours, minutes) => format!("{hours} h {minutes:02}"),
+    }
 }
 
 fn told(usage: &Usage) -> String {
@@ -308,5 +386,67 @@ mod tests {
         }
         assert!(text.contains("Agents in no mission"));
         assert!(told(&Usage::default()).starts_with("No mission is open"));
+    }
+
+    #[test]
+    fn the_first_line_says_the_share_with_its_time_or_that_it_is_unknown() {
+        use volee_proto::limit::{HeldStart, Near, Read};
+        const MIN: i64 = 60_000;
+        let now = 1_000_000 * MIN;
+        let window = |used, minutes| {
+            let resets_at = now + minutes * MIN;
+            Some(Window { used, resets_at })
+        };
+        let mut limit = Limit {
+            read: Some(Read {
+                at: now - 2 * MIN,
+                old: false,
+                five_hour: window(82, 70),
+                seven_day: window(40, 3 * 24 * 60),
+            }),
+            ..Limit::default()
+        };
+        assert_eq!(
+            limit_says(&limit, now),
+            "Limit: 82 % of the 5 hours (again in 1 h 10), 40 % of the week (again in 3 days); \
+             read 2 min ago\n\n"
+        );
+        limit.read = limit.read.map(|read| Read {
+            at: now - 45 * MIN,
+            old: true,
+            seven_day: None,
+            ..read
+        });
+        limit.near = Some(Near {
+            seen: "82 % of the 5 hours is used".to_owned(),
+            let_go: false,
+            until: now + 70 * MIN,
+        });
+        let held = |action, until| HeldStart {
+            mission: Some("cart".to_owned()),
+            action,
+            what: "a long goal ".repeat(20),
+            until,
+            ..HeldStart::default()
+        };
+        limit.held = vec![held(Some(3), now + 70 * MIN), held(None, now - 1)];
+        let text = limit_says(&limit, now);
+        assert!(
+            text.starts_with(
+                "Limit: 82 % of the 5 hours (again in 1 h 10); read 45 min ago, old\n"
+            )
+        );
+        assert!(text.contains("  waits until the reset, in 1 h 10: cart, action #3: a long"));
+        assert!(text.contains("  waits for its turn: cart, launch of a long"));
+        assert!(text.contains("volee usage --let-go"));
+        assert!(
+            text.lines().all(|line| line.chars().count() <= WIDTH),
+            "{text}"
+        );
+        let unknown = Limit {
+            unknown: Some("why".to_owned()),
+            ..Limit::default()
+        };
+        assert_eq!(limit_says(&unknown, now), "Limit unknown: why\n\n");
     }
 }

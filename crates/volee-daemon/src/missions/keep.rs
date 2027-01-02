@@ -69,6 +69,10 @@ const CUT_MS: i64 = 60_000;
 /// long it takes, it is not lost. `false` once it was to be started and nothing
 /// showed it, and for one that has no such card.
 pub(crate) fn may_still_start(snapshot: &Snapshot, launch: &LaunchRecord) -> bool {
+    let limit = snapshot.limit.as_ref();
+    if limit.is_some_and(|limit| limit.holds_launch(&launch.id)) {
+        return true;
+    }
     let mut cards = snapshot.agents.iter().filter(|a| is_card_of(launch, a));
     cards.any(|a| {
         a.preparation
@@ -379,6 +383,10 @@ pub(crate) struct Keeper {
     pub(crate) pace: crate::pace::Pace,
     /// What holds a next action while the machine is shared (ADR 0079, 5.16).
     pub(crate) share: Arc<crate::share::Share>,
+    /// What holds it while the limit of the subscription is near (ADR 0094, point 6).
+    pub(crate) limit: Arc<crate::limit::Service>,
+    /// What the person lets volee do of it.
+    pub(crate) practice: Arc<crate::practice::Practices>,
     /// What says that a fresh agent does it instead (ADR 0094, point 3).
     pub(crate) scale: crate::fresh::next::Scale,
 }
@@ -529,8 +537,14 @@ impl Keeper {
                     }
                 }
                 if let Need::Hand(to) = &need {
-                    // It waits where it is, as it would for an agent that works.
-                    let (held, said) = self.share.holds(mission, id, now);
+                    // It waits where it is, as it would for an agent that works. Before a
+                    // fresh agent is thought of: that one is a start too.
+                    let near = (self.limit).holds(&self.practice, &snapshot, mission, id, now);
+                    let (held, said) = if near.0 {
+                        near
+                    } else {
+                        self.share.holds(mission, id, now)
+                    };
                     if let (Some(said), Some(of)) = (said, of) {
                         self.post.note_action(of, &said);
                     }

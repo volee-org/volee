@@ -89,6 +89,24 @@ fn file(row: &Row<'_>) -> rusqlite::Result<UsageFile> {
     })
 }
 
+/// The columns of a request, in the order every reading names them.
+fn request(row: &Row<'_>) -> rusqlite::Result<UsageRequest> {
+    Ok(UsageRequest {
+        file: row.get(0)?,
+        named: row.get(1)?,
+        key: row.get(2)?,
+        at: row.get(3)?,
+        model: row.get(4)?,
+        effort: row.get(5)?,
+        input: row.get(6)?,
+        read: row.get(7)?,
+        written_5m: row.get(8)?,
+        written_1h: row.get(9)?,
+        written_unknown: row.get(10)?,
+        output: row.get(11)?,
+    })
+}
+
 const FILE: &str =
     "SELECT path, session_id, upto, print, size, changed_at, behind FROM usage_files";
 
@@ -185,22 +203,18 @@ impl Store {
              FROM usage_files f JOIN usage_requests r ON r.file = f.id \
              WHERE f.session_id = ?1 ORDER BY r.file",
         )?;
-        let rows = read.query_map([session], |row| {
-            Ok(UsageRequest {
-                file: row.get(0)?,
-                named: row.get(1)?,
-                key: row.get(2)?,
-                at: row.get(3)?,
-                model: row.get(4)?,
-                effort: row.get(5)?,
-                input: row.get(6)?,
-                read: row.get(7)?,
-                written_5m: row.get(8)?,
-                written_1h: row.get(9)?,
-                written_unknown: row.get(10)?,
-                output: row.get(11)?,
-            })
-        })?;
+        let rows = read.query_map([session], request)?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// The requests made since `at`, each with its session.
+    pub fn usage_since(&self, at: i64) -> Result<Vec<(String, UsageRequest)>, StoreError> {
+        let mut read = self.connection.prepare_cached(
+            "SELECT r.file, r.named, r.key, r.at, r.model, r.effort, r.input, r.read, \
+             r.written_5m, r.written_1h, r.written_unknown, r.output, f.session_id \
+             FROM usage_requests r JOIN usage_files f ON f.id = r.file WHERE r.at >= ?1",
+        )?;
+        let rows = read.query_map([at], |row| Ok((row.get(12)?, request(row)?)))?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
 

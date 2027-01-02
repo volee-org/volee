@@ -94,6 +94,8 @@ pub(crate) struct Shared {
     /// The whole test runs seen at once, and the next actions that wait for
     /// them (ADR 0079, 5.16).
     pub(crate) share: Arc<crate::share::Share>,
+    /// How near the limit of the subscription is, and what waits for it (ADR 0094).
+    pub(crate) limit: Arc<crate::limit::Service>,
     /// Whether the lead may answer for the person, read live.
     pub(crate) delegation: Arc<crate::delegation::Setting>,
     /// Where fix requests are delivered and confirmed.
@@ -212,8 +214,11 @@ impl Daemon {
         let share = crate::share::Values::read(config.evidence.settings.share, |name| {
             std::env::var(name).ok()
         });
+        let store = volee_store::Store::open(&config.paths.database())?;
+        let limit = crate::limit::Service::new(config.evidence.settings.limit, Some(&store));
         let shared = Arc::new(Shared {
             practice,
+            limit: Arc::new(limit),
             share: Arc::new(crate::share::Share::new(share)),
             started_at: config.clock.now(),
             clock: config.clock,
@@ -733,6 +738,8 @@ fn spawn_post(
                     unseen: std::sync::Mutex::default(),
                     pace: shared.pace,
                     share: Arc::clone(&shared.share),
+                    limit: Arc::clone(&shared.limit),
+                    practice: Arc::clone(&shared.practice),
                     scale: crate::fresh::next::Scale::new(shared),
                 },
                 stop.clone(),

@@ -45,6 +45,7 @@ use crate::waits::old::{self, GUESSED_WAIT_OLD_MS, Old};
 
 mod close;
 mod hand;
+mod limit;
 mod share;
 mod spare;
 
@@ -237,6 +238,7 @@ impl Service {
         self.spare_workers(&snapshot);
         self.finished_missions(&snapshot);
         self.shared_machine(&snapshot);
+        self.near_the_limit(&snapshot);
     }
 
     /// The guessed waits that grew old (ADR 0079, 5.13).
