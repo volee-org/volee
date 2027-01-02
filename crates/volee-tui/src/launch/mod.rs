@@ -185,6 +185,9 @@ pub struct Setup {
     /// The folder of the person's own instructions per role (ADR 0078); empty
     /// when there is none to read.
     pub instructions: PathBuf,
+    /// Whether the agents get the status line that reads the limit of the subscription
+    /// (`limit.read`, ADR 0094).
+    pub reads_limit: bool,
 }
 
 /// What the words of `request` deserve; `None` for a lead, which is launched on

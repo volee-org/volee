@@ -581,9 +581,81 @@ pub(crate) fn with_own_settings(plan: &Plan, setup: &Setup) -> Result<Vec<String
     let text = fs::read_to_string(&*file)
         .map_err(|error| failed(format!("cannot read {file}: {error}")))?;
     let text = settings_with(&text, &own_launch, &plan.record.id, &setup.socket).map_err(failed)?;
+    let text = with_its_status_line(text, &plan.cwd, setup);
     write_brief(&own, &text).map_err(failed)?;
     *file = own.display().to_string();
     Ok(argv)
+}
+
+/// The settings `text` with the status line that reads the limit of the subscription and
+/// runs the one of the person. As they were when volee is not sure which one that is:
+/// their line is worth more than a number.
+fn with_its_status_line(text: String, cwd: &Path, setup: &Setup) -> String {
+    use volee_harness::status_line;
+    use volee_mux::shell::quote;
+
+    let Some(mut settings) = setup
+        .reads_limit
+        .then(|| serde_json::from_str::<serde_json::Value>(&text).ok())
+        .flatten()
+    else {
+        return text;
+    };
+    let home = PathBuf::from(setup.env.get("HOME").cloned().unwrap_or_default());
+    let machine = volee_setup::agents::Env {
+        home: home.clone(),
+        vars: setup.env.clone(),
+    };
+    let account = volee_setup::agents::claude_file(&machine, &volee_setup::agents::Scope::Account);
+    let own = match status_line::theirs(&account, cwd, &home) {
+        Ok(own) => own,
+        Err(why) => {
+            tracing::info!(%why, "the agent does not read the limit of the subscription");
+            return text;
+        }
+    };
+    let hooks = settings["hooks"]["SessionStart"].as_array();
+    let Some((_, volee, _)) = hooks.and_then(|entries| how_called(entries, "SessionStart")) else {
+        return text;
+    };
+    let mut command = format!("{}{volee} hook share", at_socket(&setup.socket));
+    if let Some(theirs) = own.as_ref().and_then(status_line::command) {
+        // The shell that runs this line runs theirs too.
+        command = format!("{command} \"$0\" {}", quote(theirs));
+    }
+    settings["statusLine"] = status_line::with_command(own, &command);
+    serde_json::to_string_pretty(&settings).unwrap_or(text)
+}
+
+/// How the hooks `entries` of `event` call volee: the mark by which it knows its own, what
+/// comes after it, and their timeout.
+fn how_called(
+    entries: &[serde_json::Value],
+    event: &str,
+) -> Option<(&'static str, String, Option<serde_json::Value>)> {
+    let end = format!(" hook {event}");
+    let (volee, timeout) = entries
+        .iter()
+        .filter_map(|entry| entry.get("hooks")?.as_array())
+        .flatten()
+        .find_map(|hook| {
+            let start = hook.get("command")?.as_str()?.strip_suffix(&end)?;
+            Some((start.to_owned(), hook.get("timeout").cloned()))
+        })?;
+    let mark = volee_setup::hooks::MARKER;
+    Some(match volee.strip_prefix(mark) {
+        Some(after) => (mark, after.to_owned(), timeout),
+        None => ("", volee, timeout),
+    })
+}
+
+/// What makes a command reach the daemon at `socket`, before its program.
+fn at_socket(socket: &Path) -> String {
+    if socket.as_os_str().is_empty() {
+        return String::new();
+    }
+    let socket = volee_mux::shell::quote(&socket.display().to_string());
+    format!("VOLEE_SOCKET={socket} ")
 }
 
 /// The events whose hook says which session the launch started: at once, and again
@@ -607,29 +679,11 @@ fn with_its_hook(settings: &mut serde_json::Value, id: &str, socket: &Path) {
         else {
             continue;
         };
-        let end = format!(" hook {event}");
-        let volee = entries
-            .iter()
-            .filter_map(|entry| entry.get("hooks")?.as_array())
-            .flatten()
-            .find_map(|hook| {
-                let start = hook.get("command")?.as_str()?.strip_suffix(&end)?;
-                Some((start.to_owned(), hook.get("timeout").cloned()))
-            });
-        let Some((volee, timeout)) = volee else {
+        let Some((mark, volee, timeout)) = how_called(entries, event) else {
             continue;
         };
         // Right after the mark by which volee knows its own hooks.
-        let mark = volee_setup::hooks::MARKER;
-        let (mark, volee) = volee
-            .strip_prefix(mark)
-            .map_or(("", &*volee), |v| (mark, v));
-        let at = if socket.as_os_str().is_empty() {
-            String::new()
-        } else {
-            let socket = volee_mux::shell::quote(&socket.display().to_string());
-            format!("VOLEE_SOCKET={socket} ")
-        };
+        let at = at_socket(socket);
         let mut hook = serde_json::json!({
             "type": "command",
             "command": format!("{mark}{at}{volee} hook came {id}"),
@@ -859,6 +913,47 @@ mod tests {
         assert_eq!(settings["env"]["A"], "1");
         assert!(settings["hooks"]["Stop"].is_array());
         assert!(settings_with("[]", &env, "own", socket).is_err());
+    }
+
+    #[test]
+    fn an_agent_gets_a_status_line_that_runs_the_one_of_the_person_when_it_is_sure() {
+        let home = tempfile::tempdir().unwrap();
+        let home = home.path();
+        let setup = Setup {
+            reads_limit: true,
+            socket: "/run/v.sock".into(),
+            env: [("HOME".to_owned(), home.display().to_string())].into(),
+            ..Setup::default()
+        };
+        let text = r#"{"hooks": {"SessionStart": [{"hooks": [{"type": "command",
+            "command": "VOLEE_HOOK=1 VOLEE_STATE_DIR='/a b' /bin/volee hook SessionStart"}]}]}}"#;
+        let line = |cwd: &Path, setup: &Setup| {
+            let text = with_its_status_line(text.to_owned(), cwd, setup);
+            let settings: serde_json::Value = serde_json::from_str(&text).unwrap();
+            assert!(settings["hooks"]["SessionStart"].is_array());
+            settings["statusLine"].clone()
+        };
+        let volee = "VOLEE_SOCKET=/run/v.sock VOLEE_STATE_DIR='/a b' /bin/volee hook share";
+        let bare = serde_json::json!({"type": "command", "command": volee});
+        let repo = home.join("repo");
+        assert_eq!(line(&repo, &setup), bare);
+        for dir in [home.join(".claude"), repo.join(".claude")] {
+            fs::create_dir_all(dir).unwrap();
+        }
+        let theirs = r#"{"statusLine": {"type": "command", "command": "echo 'it'", "padding": 1}}"#;
+        fs::write(home.join(".claude/settings.json"), theirs).unwrap();
+        let wrapped = line(&repo, &setup);
+        assert_eq!(wrapped["padding"], 1);
+        let quoted = volee_mux::shell::quote("echo 'it'");
+        assert_eq!(wrapped["command"], format!("{volee} \"$0\" {quoted}"));
+        let off = Setup {
+            reads_limit: false,
+            ..setup.clone()
+        };
+        assert!(line(&repo, &off).is_null());
+        let of_the_project = r#"{"statusLine": {"type": "command", "command": "other"}}"#;
+        fs::write(repo.join(".claude/settings.json"), of_the_project).unwrap();
+        assert!(line(&repo, &setup).is_null());
     }
 
     #[test]

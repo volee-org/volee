@@ -33,6 +33,7 @@ pub(crate) mod settings;
 pub(crate) mod setup;
 pub(crate) mod setup_host;
 pub(crate) mod sound;
+pub(crate) mod status_line;
 pub(crate) mod tell;
 pub(crate) mod theme;
 pub(crate) mod tui;

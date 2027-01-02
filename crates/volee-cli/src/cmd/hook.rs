@@ -1,4 +1,4 @@
-//! `volee hook`: hidden. Four kinds of caller.
+//! `volee hook`: hidden. Five kinds of caller.
 //!
 //! - `volee hook <Event>` and `volee hook decide <Tool>` are the hooks that
 //!   `volee agents setup` writes into an agent's settings. The command reads
@@ -16,6 +16,8 @@
 //! - `volee hook reads <home> <volee...>` is in the settings of the session of
 //!   the guided start, and only there: it judges each tool call of that session
 //!   by itself and exits 2 to block one (ADR 0081).
+//! - `volee hook share` is the status line of the agents volee starts, and only theirs
+//!   ([`super::status_line`]).
 //! - Anything else (`hook stop --agent x`) is a hook of an earlier volee that
 //!   a session still calls: the payload is read and the command succeeds in
 //!   silence, because an unknown command would exit 2, which Claude Code
@@ -103,6 +105,11 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
         && reads == "reads"
     {
         return judge_a_read(home, volee, &payload);
+    }
+    if let [share, own @ ..] = args
+        && share == "share"
+    {
+        return super::status_line::run(own, &payload);
     }
     if let [came, launch] = args
         && came == "came"

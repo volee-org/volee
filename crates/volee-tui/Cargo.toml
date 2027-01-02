@@ -26,6 +26,7 @@ unicode-width.workspace = true
 volee-config.workspace = true
 volee-core.workspace = true
 volee-git.workspace = true
+volee-harness.workspace = true
 volee-live.workspace = true
 volee-mux.workspace = true
 volee-proto.workspace = true

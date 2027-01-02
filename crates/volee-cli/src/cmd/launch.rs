@@ -33,6 +33,7 @@ pub(crate) fn setup(paths: &Paths) -> Result<Setup> {
         env,
         busy: launch::Busy::default(),
         models: config.models(&paths.config_file()),
+        reads_limit: config.limit.read,
         instructions: paths.config_dir.join(launch::own::FOLDER),
     })
 }

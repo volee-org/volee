@@ -130,6 +130,14 @@ return {
                             -- "nearest": the mission with the fewest actions left
   },
 
+  limit = {
+    -- The limit of your subscription, which Claude Code says to a status line only. volee
+    -- gives one to the agents it starts, which runs yours and prints what it prints. It
+    -- writes in no file of yours. false: none, and the limit is "unknown".
+    -- read = true,
+    -- near = 80,           -- percent, of the 5 hours or of the week
+  },
+
   lead = {
     -- true: the lead above an agent may answer, in your place, a question
     -- that agent asks you with its question tool, at any depth. Its yes then

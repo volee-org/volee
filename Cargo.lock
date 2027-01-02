@@ -2627,6 +2627,7 @@ dependencies = [
  "volee-config",
  "volee-core",
  "volee-git",
+ "volee-harness",
  "volee-live",
  "volee-mux",
  "volee-proto",

@@ -49,6 +49,7 @@ mod error;
 mod harness;
 mod lenient;
 mod runner;
+pub mod status_line;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 mod version;

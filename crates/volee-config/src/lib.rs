@@ -151,6 +151,9 @@ pub struct Config {
     /// The machine agents share: from how many whole test runs the next action
     /// of a mission waits, and who goes first (ADR 0079, 5.16).
     pub share: Share,
+    /// The limit of the subscription: whether volee reads how near it is, and from
+    /// where the next actions wait (ADR 0094, point 6).
+    pub limit: Limit,
     /// What the person lets their lead do for them (ADR 0031).
     pub lead: Lead,
     /// The person's editors, the first one first. When empty, the editors of
@@ -434,6 +437,38 @@ pub struct Disk {
 impl Default for Disk {
     fn default() -> Self {
         Self { warn_below: 20 }
+    }
+}
+
+/// The limit of the subscription (ADR 0094, point 6).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Limit {
+    /// Whether the agents volee starts get a status line that reads the share used,
+    /// and runs the person's own.
+    pub read: bool,
+    /// `quota_near`: from which share, in percent, the limit is near.
+    #[serde(deserialize_with = "percent")]
+    pub near: u8,
+}
+
+impl Default for Limit {
+    fn default() -> Self {
+        // 80 is a default, not measured.
+        Self {
+            read: true,
+            near: 80,
+        }
+    }
+}
+
+/// From 1 to 100.
+fn percent<'de, D: serde::Deserializer<'de>>(from: D) -> Result<u8, D::Error> {
+    let said = u8::deserialize(from)?;
+    if (1..=100).contains(&said) {
+        Ok(said)
+    } else {
+        Err(serde::de::Error::custom("expected a percentage, 1 to 100"))
     }
 }
 

@@ -44,6 +44,7 @@ pub mod hand;
 pub mod history;
 pub mod language;
 pub mod letters;
+pub mod limit;
 pub mod methods;
 pub mod mission;
 pub mod notice;
