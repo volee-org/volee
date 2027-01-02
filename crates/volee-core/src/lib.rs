@@ -23,6 +23,7 @@ pub mod reconcile;
 pub mod state;
 pub mod subject;
 pub mod time;
+pub mod usage;
 pub mod words;
 
 pub use state::AgentState;

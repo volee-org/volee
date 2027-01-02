@@ -66,6 +66,18 @@ pub fn of(name: &str) -> Option<&'static Price> {
     PRICES.iter().find(|price| name.contains(price.family))
 }
 
+/// The price of the model whose whole id is `id`, as a reply says it: of that version
+/// only, for an earlier or a later one may have another price.
+#[must_use]
+pub fn of_id(id: &str) -> Option<&'static Price> {
+    let id = id.to_ascii_lowercase();
+    PRICES.iter().find(|price| {
+        let named = price.model.to_ascii_lowercase().replace([' ', '.'], "-");
+        let mut after = id.split(named.as_str()).skip(1);
+        after.any(|rest| !rest.starts_with(|next: char| next.is_ascii_digit()))
+    })
+}
+
 /// The price of a token on the model called `name`, with its date, for who chooses it.
 #[must_use]
 pub fn said(name: &str) -> String {
@@ -124,5 +136,18 @@ mod tests {
         assert!(said("Haiku").contains("$0.50") && said("haiku").contains("$0.10"));
         assert_eq!(said("other"), "volee knows no list price for other");
         assert_eq!(dollars(125), "$0.125");
+    }
+
+    #[test]
+    fn a_reply_is_priced_for_its_version_only() {
+        let of = |id| of_id(id).map(|price| price.model);
+        assert_eq!(of("claude-opus-5-6"), Some("Opus 5.6"));
+        assert_eq!(
+            of("us.anthropic.claude-haiku-5-5-20260901"),
+            Some("Haiku 5.5")
+        );
+        assert_eq!(of("claude-opus-5-5"), None);
+        assert_eq!(of("claude-opus-5-60"), None);
+        assert_eq!(of("opus"), None);
     }
 }
