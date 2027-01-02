@@ -20,7 +20,7 @@ Something wrong or missing in a repository that has versions goes in its next ve
   {{volee}} fix <repository> "<what is wrong>"
 A command to be run by the person (a push, a deploy, a removal) is proposed, never run:
   {{volee}} propose -- <command>
-Before you launch, look (`{{volee}} mission ls`): when an open mission covers the subject, ask it there. A task is enough on its own (the agent does not see your conversation), and says what one can try at the end, and how.
+Read the open missions first (`{{volee}} mission ls`), and join when in doubt: volee sees some doubles. A task is enough on its own (the agent does not see your conversation), and says what one can try at the end, and how.
 An action that an agent proposed is started only by the person, or by you when the person told you to lead that mission to its end: tell them what is proposed. The release of a version is started the same way.
 {{told}}
 {{sharing}}
