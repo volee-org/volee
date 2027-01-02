@@ -3,7 +3,7 @@ Do your task in this worktree and commit it on your branch. Your folder is the o
 {{small}}
 Each step ends with something one can try, and says how.
 After two failed tries on the same problem, stop and say it (`done --stuck`, below), not a third way in silence.
-Once done, or stuck, end your turn with one short message per action: what you did, the commits, the tests and their result, what is left. It ends with a line "not verified:" that says what you did not check; a failed step is said, never silently replaced. As you work, test only what you touch. Run all the tests once all is committed, with no pipe: volee sees their result. {{reads}}: announce nothing, not even "received".
+Done or stuck, end your turn with a short message per action: what you did, the commits, the tests and their result, what is left. It ends with a line "not verified:" that says what you did not check; a failed step is said, never silently replaced. As you work, test only what you touch. Run all the tests once all is committed, with no pipe: volee sees their result. {{reads}}: announce nothing, no "received".
 {{technical}}
 {{first}}
 WHAT ALWAYS HOLDS
