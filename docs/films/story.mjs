@@ -2,6 +2,7 @@
 //
 //   node docs/films/story.mjs film --volee <binary> --take <folder> [--words]
 //   node docs/films/story.mjs draw --take <folder> --out <folder> [--language en|fr] [--width 1708]
+//   node docs/films/story.mjs draw --take <folder> --out docs/public/films --language en --site
 //
 // `film` plays the story once in the real program and keeps every screen with its time (the take). `draw` makes a
 // film from a take: the screens as the program drew them, and above them a band that says the step, in one
@@ -21,7 +22,7 @@ const { values: options, positionals: [verb] } = parseArgs({
   allowPositionals: true,
   options: {
     volee: { type: "string" }, take: { type: "string" }, out: { type: "string" }, words: { type: "boolean" },
-    language: { type: "string", default: "en" }, width: { type: "string", default: "1708" },
+    language: { type: "string", default: "en" }, width: { type: "string", default: "1708" }, site: { type: "boolean" },
   },
 });
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -256,7 +257,7 @@ async function drawFilm() {
   const margin = [CELL.height / 2, CELL.width];
   const screen = { width: (take.columns + 2) * CELL.width, height: (take.rows + 1) * CELL.height, cell: CELL, margin };
   const size = { width: screen.width, height: screen.height + BAND };
-  const { chromium } = createRequire(join(here, "../package.json"))("@playwright/test");
+  const require = createRequire(join(here, "../package.json")), { chromium } = require("@playwright/test");
   const work = mkdtempSync(join(realpathSync(tmpdir()), "volee-story-"));
   const browser = await chromium.launch();
   const name = `story.${options.language}`, out = options.out;
@@ -298,11 +299,23 @@ async function drawFilm() {
     for (const [index, picture] of ends.entries()) { await show(picture); await tab.screenshot({ path: join(work, `end-${index}.png`) }); }
     await tab.close();
 
-    const ffmpeg = (...args) => execFileSync("nice", ["-n", "15", "ffmpeg", "-v", "error", "-y", ...args], { stdio: ["ignore", "inherit", "inherit"] });
+    const ffmpeg = (...args) => execFileSync("nice", ["-n", "15", "ffmpeg", "-v", "error", "-y", ...args], { stdio: ["ignore", "inherit", "inherit"], env: { ...process.env, SVT_LOG: "1" } });
     const seconds = pictures.reduce((all, { stays }) => all + stays, 0), width = Number(options.width);
     const input = ["-f", "concat", "-i", join(work, "list")], length = ["-t", seconds.toFixed(2), "-an", "-map_metadata", "-1"];
     const made = [];
     const file = (end) => { made.push(`${name}.${end}`); return join(out, `${name}.${end}`); };
+    if (options.site) {
+      // For a page of the site: the three files its films are made of (site/films.mjs), under its limits of
+      // weight, named story-en and story-fr. The still is the end of step 4: what To review says of a work.
+      const site = (end) => { made.push(`story-${options.language}.${end}`); return join(out, `story-${options.language}.${end}`); };
+      ffmpeg(...input, "-vf", "fps=10,format=yuv420p", "-c:v", "libsvtav1", "-crf", "47", "-preset", "4", "-g", "480", ...length, site("webm"));
+      ffmpeg(...input, "-vf", "fps=10,format=yuv420p", "-c:v", "libx264", "-crf", "34", "-preset", "veryslow", "-tune", "animation", "-g", "480", "-movflags", "+faststart", ...length, site("mp4"));
+      ffmpeg("-i", join(work, "end-3.png"), "-frames:v", "1", join(work, "still.png"));
+      await require("sharp")(join(work, "still.png")).webp({ quality: 55, effort: 6 }).toFile(site("webp"));
+      for (const one of made) console.log(`  ${one.padEnd(22)} ${Math.ceil(statSync(join(out, one)).size / 1024)} KB`);
+      console.log(`story-${options.language}: ${JSON.stringify({ width: size.width, height: size.height, seconds: Number(seconds.toFixed(1)), volee: take.version })}`);
+      return;
+    }
     ffmpeg(...input, "-vf", "fps=20,format=yuv420p", "-c:v", "libx264", "-crf", "24", "-preset", "slow", "-tune", "animation", "-g", "400", "-movflags", "+faststart", ...length, file("mp4"));
     ffmpeg(...input, "-vf", `fps=10,scale=${width}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle`, "-final_delay", `${REST * 100}`, ...length, file("gif"));
     ffmpeg(...ends.flatMap((_, index) => ["-i", join(work, `end-${index}.png`)]), "-filter_complex", `${ends.map((_, index) => `[${index}:v]scale=${size.width / 2}:-1[s${index}]`).join(";")};${ends.map((_, index) => `[s${index}]`).join("")}xstack=inputs=${ends.length}:layout=${ends.map((_, index) => `${index % 2 ? "w0" : "0"}_${Array.from({ length: Math.floor(index / 2) }, () => "h0").join("+") || "0"}`).join("|")}:fill=black`, "-frames:v", "1", file("sheet.png"));

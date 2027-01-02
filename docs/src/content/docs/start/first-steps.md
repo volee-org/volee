@@ -3,6 +3,24 @@ title: First steps
 description: Install volee, answer an agent, give it something to do, and merge its work.
 ---
 
+## The whole way, in one film
+
+![One work in volee, in seven steps. A sentence is typed in the window new mission, which shows the command it will run, and the agent starts. Its card says what it is doing. It asks to run npm test: Messages shows the command, and Allow, this time only is sent. Its work is finished: To review says what was asked, what the agent says it did and what volee checked. The change is read file by file, tests first. A remark is written on a line of page.js and sent as one fix request, read word for word before it leaves. The agent corrects, the work comes back with two commits, and it is merged into main: volee says the merge commit and its evidence.](../../../../public/films/story-en.webp)
+*One work, from the sentence that asks for it to its merge, in volee 0.34.0. The agent is played from a script: no AI model ran. The band above the screen is not part of volee: it says the step and its keys.*
+
+1. **Launch a work**: `space`, `a`, `w`, your sentence, `tab`, `→` to choose the project, `↵`. volee shows the
+   command it will run, then runs it. Once you have a lead, you say the same sentence to it and it opens the
+   mission: both give the same mission.
+2. **The agent works**: `esc` leaves its conversation, which volee opens after a launch. Its card says what it
+   is doing.
+3. **It asks, you answer**: `M`, then `1` and `↵`.
+4. **Its work is finished**: `esc`, then `R` opens To review.
+5. **Read the change**: `d`, then `tab` from file to file.
+6. **Write a remark on a line**: `j` to the line, `c`, your remark, `↵`, then `d`, `↵` and `↵` to send it.
+7. **It corrects, you merge**: `esc`, `R`, then `m`, `m` and `y`.
+
+The rest of this page goes through these steps one by one, on your machine.
+
 ## What you need
 
 - Claude Code, already signed in.

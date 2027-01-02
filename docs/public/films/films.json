@@ -127,6 +127,20 @@
     "seconds": 9.5,
     "volee": "volee 0.34.0 (585c64c)"
   },
+  "story-en": {
+    "width": 1708,
+    "height": 1250,
+    "seconds": 72.2,
+    "volee": "volee 0.34.0 (585c64c)",
+    "note": "Made by docs/films/story.mjs, with a played agent."
+  },
+  "story-fr": {
+    "width": 1708,
+    "height": 1250,
+    "seconds": 72.2,
+    "volee": "volee 0.34.0 (585c64c)",
+    "note": "Made by docs/films/story.mjs, with a played agent."
+  },
   "talk": {
     "width": 930,
     "height": 1102,

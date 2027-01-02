@@ -3,6 +3,25 @@ title: Premiers pas
 description: Installer volee, répondre à un agent, lui confier un travail et fusionner ce qu'il a fait.
 ---
 
+## Tout le chemin, en un film
+
+![Un travail dans volee, en sept étapes. Une phrase est tapée dans la fenêtre new mission, qui montre la commande qu’elle va lancer, et l’agent démarre. Sa carte dit ce qu’il fait. Il demande à lancer npm test : Messages montre la commande, et Allow, this time only est envoyé. Son travail est fini : To review dit ce qui a été demandé, ce que l’agent dit avoir fait et ce que volee a vérifié. Le changement est lu fichier par fichier, les tests d’abord. Une remarque est écrite sur une ligne de page.js et part en une seule demande de correction, relue mot pour mot avant son envoi. L’agent corrige, le travail revient avec deux commits, et il est fusionné dans main : volee dit le commit de fusion et sa preuve.](../../../../../public/films/story-fr.webp)
+*Un travail, de la phrase qui le demande à sa fusion, dans volee 0.34.0. L’agent est joué par un script : aucun modèle d’IA n’a tourné. La bande au-dessus de l’écran ne fait pas partie de volee : elle dit l’étape et ses touches.*
+
+1. **Lancez un travail** : `space`, `a`, `w`, votre phrase, `tab`, `→` pour choisir le projet, `↵`. volee montre
+   la commande, puis la lance. Dès que vous avez un lead, vous lui dites la même phrase et c'est lui qui ouvre
+   la mission : les deux donnent la même mission.
+2. **L'agent travaille** : `esc` quitte sa conversation, que volee ouvre après un lancement. Sa carte dit ce
+   qu'il fait.
+3. **Il demande, vous répondez** : `M`, puis `1` et `↵`.
+4. **Son travail est fini** : `esc`, puis `R` ouvre To review.
+5. **Lisez le changement** : `d`, puis `tab` d'un fichier à l'autre.
+6. **Écrivez une remarque sur une ligne** : `j` jusqu'à la ligne, `c`, votre remarque, `↵`, puis `d`, `↵` et
+   `↵` pour l'envoyer.
+7. **Il corrige, vous fusionnez** : `esc`, `R`, puis `m`, `m` et `y`.
+
+La suite de cette page reprend ces étapes une à une, sur votre machine.
+
 ## Ce qu'il vous faut
 
 - Claude Code, déjà connecté à votre compte.
