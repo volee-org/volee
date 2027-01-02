@@ -80,6 +80,50 @@ are.
 
 [Every key of the review window](../reference/keys.md)
 
+## Read a change and comment the code
+
+![Reading a change and commenting its code, in eight steps. d opens the change of a finished work: four files on the left, one file beside them. tab goes to cart.js, and the closing square bracket to its next change. space marks that file as read: 1 of 4 files read. In discount.js, the cursor goes down to line 7, c opens a box, and a remark is typed: round this to a whole cent, 10% of 199 is 19.9. A pencil stays on the line and beside the file. A second remark is written on a line of page.js, then c opens it again and more words are added. d opens End the review, with Send my 2 remarks chosen. Enter shows the two remarks as the agent will read them. Enter sends them, and the agent goes back to work.](../../../../public/films/diff-en.webp)
+*A change is read and commented, in volee 0.34.0. The agent is played from a script: no AI model ran. The band above the screen is not part of volee: it says the step and its keys.*
+
+1. **Open the change**: `R` opens To review, then `d`.
+2. **Go through it**: `tab` to the next file, `]` to the next change.
+3. **Mark a file as read**: `space`.
+4. **Comment on a line**: `j` down to the line, `c`, your remark, `↵`.
+5. **Comment on another file**: `tab`, then the same.
+6. **Change a remark**: `c` on the same line, your words, `↵`. To remove it, erase it all, then `↵`.
+7. **End the review**: `d`, then `↵` on *Send my 2 remarks*. You read the request word for word.
+8. **Send it**: `↵`. The agent goes back to work on it.
+
+The review window and its parts:
+
+![The review window, with six marks. At the top, what was asked, what the agent says it did and what volee checked. Under them, 1 of 4 files read. On the left, the files: one test, then three files of code, and cart.js has a check mark. On the right, the change of cart.js, file 2 of 4, change 3 of 3, with the cursor on a removed line. At the bottom, the keys.](../../../../public/review/window.webp)
+
+1. What was asked, what the agent says it did, and what volee checked. `v` shows the whole request.
+2. How many files you marked as read.
+3. The files, in the order they are best read in. `✓` is a file you marked as read.
+4. Where you are: the file, and the change in that file.
+5. The cursor, a bar at the left of the line. `c` writes on this line.
+6. The keys of the moment. `?` shows them all.
+
+A line that has your remark:
+
+![Part of the review window after a remark. A pencil is at the left of line 7 of discount.js, and another one beside discount.js in the list of files. The first line says 1 remark to send.](../../../../public/review/remark.webp)
+
+1. The line has a `✎` at its left. With the cursor on it, the bottom line says your remark again.
+2. The file has one too. The first line counts the remarks: *1 remark to send*.
+
+| Key | What it does |
+| --- | --- |
+| `tab` `shift+tab` | The next file, the one before |
+| `]` `[` | The next change, the one before |
+| `j` `k`, or `↓` `↑` | One line down, one line up |
+| `space` | Marks the file as read. Again takes the mark away |
+| `c` | A remark on this line, or your remark again if it has one |
+| `C` | A remark on the whole change |
+| `s` | Shows what would leave, then sends it on `↵` |
+| `d` | Ends the review |
+| `esc` | Closes. Your remarks stay drafts |
+
 ## Ask an AI to explain it, or to read it too
 
 Both are opinions of an AI, and are said to be. Neither blocks anything. Each starts **when you ask**, or **by
@@ -178,8 +222,8 @@ does not show their state: look at them there before you merge.
 No branch is deleted, and nothing is ever forced. The Journal (`J`, that is `shift` and `j`) keeps the trace. [What volee does, step by
 step](who-does-what.md#what-happens-when-you-merge)
 
-If you let a lead answer for you, Claude Code may still ask you before a merge: its permissions are its own.
-The settings and `volee doctor` say so.
+If you let a lead (an agent that talks with you and follows everything) answer for you, Claude Code may still
+ask you before a merge: its permissions are its own. The settings and `volee doctor` say so.
 
 ## When volee refuses to merge
 

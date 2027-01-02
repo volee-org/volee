@@ -85,6 +85,52 @@ combien il y en a.
 
 [Toutes les touches de la fenêtre de relecture](../reference/keys.md)
 
+## Lire un changement et commenter le code
+
+![Lire un changement et commenter son code, en huit étapes. d ouvre le changement d’un travail fini : quatre fichiers à gauche, l’un d’eux à côté. tab passe à cart.js, et le crochet fermant à son changement suivant. espace marque ce fichier comme lu : 1 of 4 files read. Dans discount.js, le curseur descend à la ligne 7, c ouvre un cadre, et une remarque est tapée en anglais : arrondir au centime, car 10 % de 199 font 19,9. Un crayon reste sur la ligne et à côté du fichier. Une deuxième remarque est écrite sur une ligne de page.js, puis c la rouvre et des mots sont ajoutés. d ouvre End the review, où Send my 2 remarks est choisi. Entrée montre les deux remarques telles que l’agent les lira. Entrée les envoie, et l’agent se remet au travail.](../../../../../public/films/diff-fr.webp)
+*Un changement est lu et commenté, dans volee 0.34.0. L’agent est joué par un script : aucun modèle d’IA n’a tourné. La bande au-dessus de l’écran ne fait pas partie de volee : elle dit l’étape et ses touches.*
+
+1. **Ouvrez le changement** : `R` ouvre To review, puis `d`.
+2. **Parcourez-le** : `tab` passe au fichier suivant, `]` au changement suivant.
+3. **Marquez un fichier comme lu** : `espace`.
+4. **Commentez une ligne** : `j` jusqu'à la ligne, `c`, votre remarque, `↵`.
+5. **Commentez un autre fichier** : `tab`, puis la même chose.
+6. **Modifiez une remarque** : `c` sur la même ligne, vos mots, `↵`. Pour la retirer, effacez tout, puis `↵`.
+7. **Finissez la relecture** : `d`, puis `↵` sur *Send my 2 remarks* (envoyer mes 2 remarques). Vous relisez la
+   demande mot pour mot.
+8. **Envoyez-la** : `↵`. L'agent se remet au travail avec elle.
+
+La fenêtre de relecture et ses parties :
+
+![La fenêtre de relecture, avec six repères. En haut, ce qui a été demandé, ce que l'agent dit avoir fait et ce que volee a vérifié. Dessous, 1 of 4 files read. À gauche, les fichiers : un test, puis trois fichiers de code, et cart.js est coché. À droite, le changement de cart.js, fichier 2 sur 4, changement 3 sur 3, avec le curseur sur une ligne retirée. En bas, les touches.](../../../../../public/review/window.webp)
+
+1. Ce qui a été demandé, ce que l'agent dit avoir fait et ce que volee a vérifié. `v` montre toute la demande.
+2. Combien de fichiers vous avez marqués comme lus.
+3. Les fichiers, dans l'ordre où ils se lisent le mieux. `✓` : un fichier que vous avez marqué comme lu.
+4. Où vous êtes : le fichier, et le changement dans ce fichier.
+5. Le curseur, une barre à gauche de la ligne. `c` écrit sur cette ligne.
+6. Les touches du moment. `?` les montre toutes.
+
+Une ligne qui porte votre remarque :
+
+![Une partie de la fenêtre de relecture après une remarque. Un crayon est à gauche de la ligne 7 de discount.js, et un autre à côté de discount.js dans la liste des fichiers. La première ligne dit 1 remark to send.](../../../../../public/review/remark.webp)
+
+1. La ligne porte un `✎` à sa gauche. Quand le curseur est dessus, la ligne du bas redit votre remarque.
+2. Le fichier en porte un aussi. La première ligne compte les remarques : *1 remark to send* (1 remarque à
+   envoyer).
+
+| Touche | Ce qu'elle fait |
+| --- | --- |
+| `tab` `maj+tab` | Le fichier suivant, le précédent |
+| `]` `[` | Le changement suivant, le précédent |
+| `j` `k`, ou `↓` `↑` | Une ligne plus bas, une ligne plus haut |
+| `espace` | Marque le fichier comme lu. Une deuxième fois retire la marque |
+| `c` | Une remarque sur cette ligne, ou de nouveau la vôtre si elle en a une |
+| `C` | Une remarque sur tout le changement |
+| `s` | Montre ce qui partirait, puis l'envoie sur `↵` |
+| `d` | Finit la relecture |
+| `esc` | Ferme la fenêtre. Vos remarques restent des brouillons |
+
 ## Demander à une IA de l'expliquer, ou de le lire aussi
 
 Ce sont deux avis d'une IA, et l'écran le dit. Aucun ne bloque quoi que ce soit. Chacun démarre **quand vous le
@@ -188,8 +234,9 @@ code](../reference/code-hosts.md), et volee ne montre pas leur état : regardez-
 Aucune branche n'est supprimée, et rien n'est jamais fait de force. Le Journal (`J`, c'est-à-dire `maj` et `j`) garde la trace de la
 fusion. [Ce que volee fait, étape par étape](who-does-what.md#ce-qui-se-passe-quand-vous-fusionnez)
 
-Si vous laissez un lead répondre à votre place, Claude Code peut quand même vous poser une question avant
-une fusion : ses autorisations sont les siennes. Les réglages et `volee doctor` le disent.
+Si vous laissez un lead (un agent qui parle avec vous et suit tout) répondre à votre place, Claude Code
+peut quand même vous poser une question avant une fusion : ses autorisations sont les siennes. Les réglages et
+`volee doctor` le disent.
 
 ## Quand volee refuse de fusionner
 
