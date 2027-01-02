@@ -6,6 +6,8 @@
   in a file volee writes) and [0070](0070-agents-share-the-work.md) (agents share the
   work), and gives [0006](0006-delivery-evidence.md) and
   [0036](0036-the-lead-merges-and-tidies-on-request.md) a place in a wider rule.
+  [0094](0094-volee-protects-the-subscription.md) (proposed) would extend 5.1, 5.2, 5.3 and
+  5.9 to protect the person's subscription.
 - Date: 2026-12-29
 
 ## Context

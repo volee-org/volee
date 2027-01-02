@@ -7,6 +7,8 @@
   [0067](0067-the-settings-of-one-agent.md). Uses
   [0063](0063-an-agent-keeps-its-role-in-a-new-session.md) to move the role, and is one
   practice of [0079](0079-volee-looks-after-good-practice.md) (5.1, a heavy session).
+  [0094](0094-volee-protects-the-subscription.md) (proposed), point 3, would amend section 6: the next action
+  of a heavy worker goes to a fresh one.
 - Date: 2026-12-29
 
 ## Context
