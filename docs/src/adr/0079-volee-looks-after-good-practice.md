@@ -177,6 +177,17 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   answer names what the summary must keep, and its `SessionStart` answer gives back the
   role, the mission and the action in hand ("Use a `SessionStart` hook with a `compact`
   matcher to re-inject critical context after every compaction.", same page).
+- A heavy worker that no action waits for (`by_itself/spare.rs`, ADR 0094, point 3) is not
+  released before the agent above read its result and rested for the time an advice waits:
+  5 minutes, or until one before a warm cache ends. With nobody above it, it is an advice
+  whatever the setting: only the person knows whether they go on with it. The daemon runs
+  `volee release`, which proves everything again, and the Journal has the command that
+  takes the conversation up.
+- When a fresh worker does not pay (ADR 0094, point 3): warm and under the threshold, the
+  agent goes on. A fresh one writes its start, `F` tokens, at 40 times the price of reading
+  them (80 on Fable), to read `C - F` less at each request: it takes `40 F / (C - F)`
+  requests to win. With `F` at 50k, a guess: 10 at 250k, 40 at 100k. Cold, it wins at once:
+  going on writes `C`, not `F`.
 - Class: the fresh agent is **advised**. The two hook answers are **on by default**.
 - What is kept: numbers and states. The size comes with the time of the last answer;
   the lifetime of the cache is the kind of the newest cache write of the main thread in
@@ -271,6 +282,18 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   that was written again. Once a day per parent at most, and not at all once the advice
   was refused twice for that agent. The wake already left when the advice is said, so
   nothing is left to do for that one: the advice offers "always" and "not now", not "yes".
+- That action done, as the code judges it (`crates/volee-daemon/src/reports/goes_on.rs`):
+  - The other action counts only when its agent is under the same parent, which will hear how it ends: a coordinator
+    and the lead above it are judged each for itself. An action that waits for somebody to start an agent, or that the
+    coordinator has to give, does not start by itself.
+  - Looked at again at each round: once that other action stops, fails, waits for the quota or is dropped, the held
+    report asks again and leaves. When it is done, its own report, on its way, takes the held one along: 30 seconds are
+    left for it.
+  - The check is the one of 5.4, asked when the report is made. Failed, cut, or not readable: it wakes. A
+    project that declares no check has none that failed.
+  - The turn an agent ended and the action it did in it are one report, never two. An agent that gets its next action as
+    soon as it rests works again before that report is made: the next one says what came of both.
+  - The letter says which of its reports volee held, and why.
 - Class: **on by default**. Off, reports leave as they do in 0.31.
 
 **5.4 A check that passes or fails, in each brief (`check_in_brief`).**
@@ -421,6 +444,40 @@ For each: the page, the fact, the lever that needs no typing (ADR 0015), the cla
   `quota_auto_resume_fired`, `quota_auto_resume_stale` and `quota_auto_resume_disabled`.
   Where a status line reports it, `rate_limits.five_hour.used_percentage`,
   `rate_limits.seven_day.used_percentage` and their `resets_at`.
+- **Where a status line runs.** Tried on 2 January 2027 with Claude Code 2.1.358, a home and
+  a configuration of its own, a made-up subscription token, and a local server that played
+  the model and sent the `anthropic-ratelimit-unified-*` headers. The command was given with
+  `--settings`:
+
+  | Session | The command runs | `rate_limits` |
+  | --- | --- | --- |
+  | `claude --bg`, nobody attached | at the start, then after each answer, those between two tools included | absent at the start, both windows after the first answer |
+  | the same, then `claude attach` | once more on attaching, then after each answer; not on leaving | both windows, those of the last answer until the next one |
+  | in a pane (tmux) | as in `--bg` | the same as `--bg` |
+  | `claude -p` | never | its `stream-json` has a `rate_limit_event` with both windows, whose fields the page does not list |
+
+  With a made-up gateway token (`ANTHROPIC_AUTH_TOKEN`) it ran the same, and the field never
+  came. At rest nothing ran, unless `refreshInterval` was set: it then ran on time in `--bg` too.
+  By the page (<https://code.claude.com/docs/en/statusline>), a window that resets runs it
+  once more. No hook seen carried a share (`SessionStart`, `Stop`, `SessionEnd`).
+- **Not proven: the field on a real account.** The names of the headers after `unified-` are
+  not documented, and the server sent the ones we knew. The trial that remains, on the
+  person's yes and not before Sunday 3 January 2027, 06:00: one `claude --bg --model haiku
+  --settings <file> "Say hello"`, with their login, where the file has only a `statusLine`
+  that writes its input to a file. Expected: two runs, the second with both windows, equal to
+  what `/usage` shows. Then `claude attach`, one more run with the field, and `claude stop`.
+- **Other sources, by the pages.** `claude agents --json` lists no share
+  (<https://code.claude.com/docs/en/agent-view>), nor do the hooks
+  (<https://code.claude.com/docs/en/hooks>): `StopFailure` says `rate_limit` once it is too
+  late. `/usage` sent as a prompt may attach a `usage_report` with `rate_limits.limits`, each
+  with `percent` and `resets_at`, but "The type is experimental: its shape may change"
+  (<https://code.claude.com/docs/en/agent-sdk/typescript>). Tried with `claude -p`, it asked
+  the model nothing and, with the made-up token, gave no share.
+- **So: the status line is the source, `StopFailure` the fallback.** A reading is as old as
+  the last answer of its session: volee keeps the newest of all, with its time, and drops a
+  window once it has reset. To settle before it is built: `--settings` wins over the person's
+  own file, so their status line would vanish from the agents volee starts, unless volee's
+  command shows it.
 - Lever: volee's own display and wake rule. Such an agent is shown as waiting for the
   quota, not as failed, and its parent is not woken to be told that there is no quota.
 - Three states, each from one hook: the turn stopped at a limit (`StopFailure`,
@@ -989,10 +1046,10 @@ choice, and the first trial says where a build stops looking like a wait.
   worker under the lead goes as well as under a coordinator; that the quota weighs a
   cache write against a read as the price list does, on which every ratio here rests;
   and where `wait_too_long` and `agents_at_once` should sit.
-- Open, to be settled by a trial and not by this text: whether a status line runs in a
-  session with no terminal; whether the hook answers at a compaction reach the agent with
-  volee's hooks as installed; what `crossSessionInbound` set to `hold` does to a wake by
-  volee.
+- Open, to be settled by a trial and not by this text: whether a real account gets
+  `rate_limits` in a session with no terminal, as a made-up one did (5.9); whether the
+  hook answers at a compaction reach the agent with volee's hooks as installed; what
+  `crossSessionInbound` set to `hold` does to a wake by volee.
 
 ## Alternatives considered
 
@@ -1017,4 +1074,4 @@ choice, and the first trial says where a build stops looking like a wait.
   did not ask for.
 - **Put a command of volee in every status line.** It is where Claude Code states the
   quota and the cache, and there is one such setting per session, which is the person's.
-  It may come for the agents volee starts, after the trial named above.
+  It may come for the agents volee starts only (5.9).

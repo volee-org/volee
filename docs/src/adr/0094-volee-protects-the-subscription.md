@@ -94,12 +94,8 @@ when that parent is not known to be warm. The parent decides. Under a person wit
 the screen. It follows the position of `heavy_session`. Then, who gets the next action:
 
 - *Heavy*: the same `heavy_from`, by model, window and cache (200k, 250k or 300k; 120k when cold).
-- *When*: its action is done or said stuck, and another waits.
-- *When none waits* (`by_itself/spare.rs`): once its action is done, not stuck, it is released under `look_after`, and
-  by an advice under `propose`. Not before the agent above read its result and rested for the time an advice waits:
-  5 minutes, or until one before a warm cache ends. With nobody above it, it is an advice whatever the setting: only
-  the person knows whether they go on with it. The daemon runs `volee release`, which proves everything again, and the
-  Journal has the command that takes the conversation up.
+- *When*: its action is done or said stuck, and another waits. *When none waits* and it is not stuck: released
+  under `look_after`, an advice under `propose` or with nobody above it (the moment: ADR 0079, 5.1).
 - *It holds nothing*, each a fact that is read, and one that cannot be read refuses; it is in its worktree:
 
 | What could be lost | The proof | Read today in |
@@ -119,10 +115,7 @@ the screen. It follows the position of `heavy_session`. Then, who gets the next 
   said to. What the worker did not write is lost: its brief asks for a result to start from.
 - Unlike for a lead, `look_after` waits for no trial of quality: a new agent per action is ordinary since
   0061, and the old conversation can be resumed. A coordinator stays an advice (ADR 0080).
-- **When it does not pay**: warm and under the threshold, the agent goes on. A fresh one writes its start, `F`
-  tokens, at 40 times the price of reading them (80 on Fable), to read `C - F` less at each request: it takes
-  `40 F / (C - F)` requests to win. With `F` at 50k, a guess: 10 at 250k, 40 at 100k. Cold, it wins at once:
-  going on writes `C`, not `F`.
+- **When it does not pay**: warm and under the threshold, the agent goes on. The sum is in ADR 0079, 5.1.
 
 ### 4. Fewer wakes between agents
 
@@ -138,19 +131,7 @@ quota. One kind joins it:
   not fail, it proposes nothing, and another asked action of the mission is in progress or starts by itself.
   The last one always wakes: somebody must say what comes of the whole.
 
-What the code makes of it (`crates/volee-daemon/src/reports/goes_on.rs`):
-
-- The other action counts only when its agent is under the same parent, which will hear how it ends: a coordinator
-  and the lead above it are judged each for itself. An action that waits for somebody to start an agent, or that the
-  coordinator has to give, does not start by itself.
-- Looked at again at each round: once that other action stops, fails, waits for the quota or is dropped, the held
-  report asks again and leaves. When it is done, its own report, on its way, takes the held one along: 30 seconds are
-  left for it.
-- The check is the one of ADR 0079, 5.4, asked when the report is made. Failed, cut, or not readable: it wakes. A
-  project that declares no check has none that failed.
-- The turn an agent ended and the action it did in it are one report, never two. An agent that gets its next action as
-  soon as it rests works again before that report is made: the next one says what came of both.
-- The letter says which of its reports volee held, and why.
+How the code judges each word of it is in ADR 0079, 5.3.
 
 What agents send each other by Claude Code's own tool is not volee's to hold; the briefs ask for less of it.
 
@@ -172,15 +153,15 @@ read is said: "3 of 4 agents".
 `crates/volee-daemon/src/digest/weight.rs`). No code reads a percentage, and `quota_stop` is in
 `NOT_IN_THIS_VERSION` (`crates/volee-core/src/practice.rs`).
 
-**Added.** The one source is the status line (`rate_limits.five_hour` and `seven_day`: `used_percentage`,
-`resets_at`), which Claude Code gives to subscribers only, after a first answer. volee puts one on the agents
-it starts, through their `--settings`, and never in the person's file. Whether it runs in a session with no
-terminal is still open (ADR 0079): that trial comes first. At `quota_near`, one line: the share, when it
-resets, and what to pause, the largest recent use first, without what the person writes to. **To pause is to
-start nothing more**: next actions wait, as `crates/volee-daemon/src/share.rs` holds them already for the
-machine, and new launches with them, until the limit resets or one key lets them go. An agent at work ends its
-action. With no percentage, volee says that the limit is unknown, and offers the same pause at the first stop
-by it.
+**Added.** The source is the status line (`rate_limits`, ADR 0079, 5.9), given to subscribers only, after a
+first answer. volee puts one on the agents it starts, through `--settings`, never in the person's file.
+**Tried on Claude Code 2.1.358, with a made-up account: it runs with no terminal**, in `claude --bg`, and
+carries both windows; a real account has still to prove it. The newest reading of any agent counts. At
+`quota_near`, one line: the share, when it resets, and what to pause, the largest recent use first, without
+what the person writes to. **To pause is to start nothing more**: next actions wait, as
+`crates/volee-daemon/src/share.rs` holds them already for the machine, and new launches with them, until the
+limit resets or one key lets them go. An agent at work ends its action. **The fallback**, with no percentage:
+volee says that the limit is unknown, and offers the same pause at the first stop by it (`StopFailure`).
 
 ### 8. Previews belong to the mission
 
