@@ -308,6 +308,17 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// What each mission and each of its agents used: the tokens read in their
+    /// transcripts, by kind and by model, and apart, what they weigh by list
+    /// prices, an estimate. Without a mission, the open ones and the agents in
+    /// none. Agents that left count; what could not be read is said.
+    Usage {
+        /// This mission only, closed or not.
+        mission: Option<String>,
+        /// Print JSON, with every number whole.
+        #[arg(long)]
+        json: bool,
+    },
     /// The reports volee makes for the agent above a worker or a coordinator.
     Report {
         #[command(subcommand)]
@@ -1472,6 +1483,7 @@ fn async_main(command: Command) -> ExitCode {
                 json,
             } => cmd::resume::run(agent, all, yes, json).await,
             Command::Anomalies { json } => cmd::anomalies::run(json).await,
+            Command::Usage { mission, json } => cmd::usage::run(mission, json).await,
             Command::Report {
                 action: ReportAction::Now { agent },
             } => cmd::tell::reports_now(agent).await,
