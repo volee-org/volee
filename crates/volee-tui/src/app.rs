@@ -373,6 +373,9 @@ pub enum Effect {
     Launch(Box<launch::Request>),
     /// Start the agent an action of a mission needs.
     ForAction(Box<volee_proto::work::NewAgent>),
+    /// Open the launch that waits beside the missions it may have the subject of, on
+    /// the person's yes (ADR 0093).
+    Beside(Box<volee_proto::subject::Waiting>),
     /// Look whether this session can be ended, before asking to confirm.
     CheckEnd(String),
     /// End this session, as confirmed.

@@ -7,8 +7,9 @@
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use volee_proto::act::Decision;
+use volee_proto::subject::AnswerParams;
 use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
-use volee_proto::work::Change;
+use volee_proto::work::{Answer, Change};
 
 use super::Asked;
 use super::items::{Chosen, Go, Item, Kind, answer_to, verdict};
@@ -257,7 +258,7 @@ impl App {
             KeyCode::Enter => return Some(self.send(item)),
             KeyCode::Left | KeyCode::Char('h') => self.turn_part(item, false),
             KeyCode::Right | KeyCode::Char('l') => self.turn_part(item, true),
-            KeyCode::Char('i') if item.kind == Kind::Unassigned => {
+            KeyCode::Char('i') if matches!(item.kind, Kind::Unassigned | Kind::Beside) => {
                 self.say(item.not_aside().to_owned());
                 self.hold_the_sentence();
             }
@@ -275,6 +276,9 @@ impl App {
                 self.hold_the_sentence();
             }
             KeyCode::Char('o' | 'x') if item.kind == Kind::Unassigned => {
+                self.say(item.not_aside().to_owned());
+            }
+            KeyCode::Char('x') if item.kind == Kind::Beside => {
                 self.say(item.not_aside().to_owned());
             }
             KeyCode::Char('o') => {
@@ -517,6 +521,9 @@ impl App {
                 self.inbox.done = Some(item.subject());
                 self.tell_to_go_on(&item.session)
             }
+            go @ (Go::Join(_) | Go::Beside | Go::Drop) if item.kind == Kind::Beside => {
+                self.on_waiting(item, go)
+            }
             go @ (Go::Launch | Go::Give | Go::Drop | Go::Release) => self.on_action(item, go),
             _ => self.answers(item),
         }
@@ -573,6 +580,54 @@ impl App {
             self.inbox.done = Some(item.subject());
         }
         asked
+    }
+
+    /// Does what was chosen for a launch that waits: the daemon joins it or drops it,
+    /// and to open it is a launch, which this client makes (ADR 0015).
+    fn on_waiting(&mut self, item: &Item, go: Go) -> Option<Effect> {
+        if matches!(self.connection, Connection::Offline(_)) {
+            self.say(UNREACHABLE.to_owned());
+            return None;
+        }
+        let waiting = self.waiting_on(&item.line)?.clone();
+        if self.act.asking {
+            self.say("Your last request is on its way: its answer comes first.".to_owned());
+            return None;
+        }
+        let join = match go {
+            Go::Join(at) => Some(waiting.beside.get(at)?.name.clone()),
+            _ => None,
+        };
+        self.act.asking = true;
+        self.act.busy = Some(match go {
+            Go::Beside => "opening its mission…",
+            Go::Join(_) => "joining it…",
+            _ => "dropping it…",
+        });
+        self.inbox.done = Some(item.subject());
+        if go == Go::Beside {
+            return Some(Effect::Beside(Box::new(waiting)));
+        }
+        Some(Effect::Call(Call::Beside(AnswerParams {
+            id: waiting.id,
+            join,
+            by: None,
+        })))
+    }
+
+    /// What became of a launch that waited: the agent its action needs is started.
+    pub(crate) fn beside_said(&mut self, answer: Answer) -> Option<Effect> {
+        self.act.busy = None;
+        self.act.asking = false;
+        if answer.ok {
+            self.mention(answer.message);
+            return answer.launch.map(Effect::ForAction);
+        }
+        // Once it is gone, it is no error: somebody else answered, or its mission
+        // closed, and the line says so as it leaves.
+        self.inbox.done = None;
+        self.told("the launch that waited", &answer.message);
+        None
     }
 
     /// Sends the answer to `item`, or keeps it when other questions are asked
@@ -638,7 +693,7 @@ impl App {
 
     /// Whether `x` puts `item` away.
     pub(crate) fn can_aside(&self, item: &Item) -> bool {
-        if item.kind == Kind::Unassigned {
+        if matches!(item.kind, Kind::Unassigned | Kind::Beside) {
             return false;
         }
         let agent = self.agent(&item.session);
@@ -717,7 +772,7 @@ impl App {
 
     /// What the agent of `item` said last, as volee read it.
     pub(super) fn context_of(&self, item: &Item) -> Option<String> {
-        if item.kind == Kind::Unassigned {
+        if matches!(item.kind, Kind::Unassigned | Kind::Beside) {
             return None;
         }
         let said = self.agent(&item.session)?.last_said.as_ref()?;
@@ -969,6 +1024,11 @@ impl App {
             let shown = here.as_ref().filter(|here| here.item.subject() == id);
             let words = match shown {
                 // Only a request that volee holds is answered, here or elsewhere.
+                Some(here) if here.item.kind == Kind::Beside => Some(
+                    "That launch waits for you no more: it was answered elsewhere, or a mission \
+                     it was beside is closed."
+                        .to_owned(),
+                ),
                 Some(here) if !here.item.held() => self.what_became(here),
                 _ => Some(format!(
                     "That request is gone: it was {}. Nothing was sent.",

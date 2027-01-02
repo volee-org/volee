@@ -1098,3 +1098,18 @@ fn a_request_about_settings_takes_no_words() {
         "{sent:?}"
     );
 }
+
+/// A launch that waits comes over the conversation too, with the question for a title.
+#[test]
+fn a_launch_that_waits_opens_over_a_conversation() {
+    use crate::messages::beside_tests::{SIZES, launched};
+    for (width, height) in SIZES {
+        let mut app = viewing(Vec::new());
+        let mut next = app.snapshot.clone();
+        next.beside = vec![launched()];
+        app.take(next);
+        open(&mut app);
+        let shown = screen(&mut app, width, height);
+        insta::assert_snapshot!(format!("beside_{width}x{height}"), shown);
+    }
+}

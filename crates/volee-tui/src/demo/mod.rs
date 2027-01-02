@@ -259,6 +259,7 @@ impl App {
                 // No invented agent was cut.
                 Effect::Again(..)
                 | Effect::ForAction(_)
+                | Effect::Beside(_)
                 | Effect::Relay(_)
                 | Effect::Tool(_)
                 | Effect::ToTool(_)
@@ -396,6 +397,8 @@ impl App {
             | Call::Projects
             | Call::TakeBack(..)
             | Call::LeaveEnded(_)
+            // No invented launch waits.
+            | Call::Beside(_)
             | Call::ExplainFollow(_) => None,
             Call::TuneCancel(session) => {
                 let moved = self.changed(|snapshot, _| {

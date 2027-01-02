@@ -544,6 +544,9 @@ fn interface(options: &Options, alone: bool) -> Closed {
                 Some(Effect::ForAction(agent)) => {
                     start_for_action(&app, *agent, &home, &way, &sender);
                 }
+                Some(Effect::Beside(waiting)) => {
+                    open_beside(&app, *waiting, &home, &way, &sender);
+                }
                 Some(Effect::Prepare(ask)) => {
                     let deed = ask.changes().then(|| Deed::here("a launch being prepared"));
                     let (setup, sender) = (app.launching.clone(), way.carry(deed, &sender));
@@ -903,6 +906,7 @@ fn interface(options: &Options, alone: bool) -> Closed {
     let heard = |answer| match received(&mut app, &mut None, answer, (0, 0)) {
         Some(Effect::Setting(params)) => ask_setting(params, &options.socket, &way, &sender),
         Some(Effect::ForAction(agent)) => start_for_action(&app, *agent, &home, &way, &sender),
+        Some(Effect::Beside(waiting)) => open_beside(&app, *waiting, &home, &way, &sender),
         Some(Effect::Call(asked)) => {
             if let Some(deed) = app.deed(&asked) {
                 call(&asked, &options.socket, way.carry(Some(deed), &sender));
@@ -1536,6 +1540,16 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
                 });
                 let reply = Reply::Changed(asked, Box::new(answer));
                 let _ = sender.send(Message::Reply(Box::new(reply)));
+                return;
+            }
+            Call::Beside(params) => {
+                let said =
+                    blocking::call::<volee_proto::subject::SubjectAnswer>(&socket, params, slow);
+                let answer = said.unwrap_or_else(|error| volee_proto::work::Answer {
+                    message: error.to_string(),
+                    ..volee_proto::work::Answer::default()
+                });
+                let _ = sender.send(Message::Reply(Box::new(Reply::Beside(Box::new(answer)))));
                 return;
             }
             Call::Rename(asked) => {
@@ -2314,6 +2328,38 @@ fn start_for_action(
         // It does not open: the person is at the mission, not at the agent.
         let why = (!done.ok).then(|| done.report.lines.join("\n"));
         let _ = sender.answer(Message::Launched(agent.record.name, done.report, None), why);
+    });
+}
+
+/// Opens the launch that waits beside the others, off the loop, as `volee mission
+/// beside` does.
+fn open_beside(
+    app: &App,
+    waiting: volee_proto::subject::Waiting,
+    home: &Path,
+    way: &Way,
+    sender: &Sender<Message>,
+) {
+    let deed = Deed::here(format!("the launch of {}", waiting.record.name));
+    let sender = way.carry(Some(deed), sender);
+    let (setup, home, snapshot) = (app.launching.clone(), home.to_owned(), app.snapshot.clone());
+    thread::spawn(move || {
+        let adapters = volee_mux::detect(&home, &setup.env);
+        let place = launch::Where::Background;
+        let done = launch::open_beside(&waiting, &setup, &snapshot, &adapters, place);
+        // It does not open: it is the agent of whoever launched it.
+        let answer = match done {
+            Ok(done) => volee_proto::work::Answer {
+                ok: done.ok,
+                message: done.report.lines.join("\n"),
+                ..volee_proto::work::Answer::default()
+            },
+            Err(why) => volee_proto::work::Answer {
+                message: why,
+                ..volee_proto::work::Answer::default()
+            },
+        };
+        let _ = sender.send(Message::Reply(Box::new(Reply::Beside(Box::new(answer)))));
     });
 }
 

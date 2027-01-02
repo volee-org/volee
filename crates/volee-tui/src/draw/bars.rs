@@ -101,18 +101,34 @@ fn who(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let to_read: Vec<String> = to_read.iter().map(|a| a.session_id.clone()).collect();
     // With nobody who waits, what is to read is said first: never that nothing
     // waits while something is there.
-    let read_first = names.is_empty() && !to_read.is_empty();
+    let read_first = names.is_empty() && app.snapshot.beside.is_empty() && !to_read.is_empty();
     let aside: &[String] = if read_first { &[] } else { &to_read };
     let mut right = counts(app, area.width, names.len(), aside);
+    // A launch that waits is asked of the person, and holds no agent.
+    let launches: Vec<String> = app.besides().collect();
+    let ends = |one, several| if launches.len() == 1 { one } else { several };
+    let asked = format!(
+        "◉ {} launch{} for you",
+        launches.len(),
+        ends(" waits", "es wait")
+    );
+    if let Some(first) = launches.first().filter(|_| !names.is_empty()) {
+        let press = Some(Press::Request(first.clone()));
+        right.insert(0, Part::new(asked.clone(), bold(theme::PEACH), press));
+    }
     let head = match names.len() {
+        0 if !launches.is_empty() => asked,
         0 if read_first => format!("✓ {} to review", to_read.len()),
         0 => nobody(app),
         1 => "◉ 1 waits for you".to_owned(),
         many => format!("◉ {many} wait for you"),
     };
     let first = names.first().map(|(.., session)| session.clone());
+    let first = first.or_else(|| launches.first().cloned());
     let first = first.or_else(|| to_read.first().cloned());
-    let style = if names.is_empty() {
+    let style = if names.is_empty() && !launches.is_empty() {
+        bold(theme::PEACH)
+    } else if names.is_empty() {
         bold(theme::GREEN)
     } else {
         bold(app.pulse(theme::RED.into(), 1_400))

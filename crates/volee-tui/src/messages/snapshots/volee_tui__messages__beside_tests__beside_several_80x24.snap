@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/messages/beside_tests.rs
+expression: shown
+---
+ VOLEE   ◉ 1 launch waits for you
+╔═ Messages ═ R To review ═ J Journal ═ W Worktrees ═ H History ═══ esc close ═╗
+║  ▌ For you  1 to answer     Between agents               tab the other part  ║
+║  ──────────────────────────────────────────────────────────────────────────  ║
+║   ◉ lead                                                                     ║
+║                                                                              ║
+║  lead   ◉ launched a mission that waits for you · 1 min                      ║
+║  Another subject, or the same one?                                           ║
+║  It wants     texts    Translate the landing page into Spanish, with the     ║
+║                        product names                                         ║
+║  Open now     landing  Redesign the landing page of the product              ║
+║  In common    landing, product                                               ║
+║  Open now     prices   Show the prices of the product                        ║
+║  In common    product                                                        ║
+║  Open now     menu     Repair the menu of the landing page                   ║
+║  In common    landing                                                        ║
+║  And          1 more: volee mission beside 3                                 ║
+║  It says      "only the words of the page change"                            ║
+║     1 Join landing           one more action there                           ║
+║     2 Join prices            one more action there                           ║
+║  ↓ 3 more lines   ctrl-d ctrl-u                                              ║
+║  Choose with ↓ or a digit: nothing leaves without ↵.                         ║
+╚═ ↑↓ 1-5 choose   o its conversation   tab between agents ════════════════════╝
+ MESSAGES   R To review  J Journal  W Worktrees  │ ? keys

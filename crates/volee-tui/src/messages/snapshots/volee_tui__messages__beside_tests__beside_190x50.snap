@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/messages/beside_tests.rs
+expression: shown
+---
+ VOLEE   ◉ 1 launch waits for you                                                                                                                                     4 at work · 3 missions
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 4  finished 0  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead ══════════════════════════════ ○ idle · 50 min ═╗                                             ┃
+│   ◆ lead                     ○ │┃                                             ║ missions 3  workers 4                                        ║                                             ┃
+│                                │┃                                             ║ work                                                         ║                                             ┃
+│ ▾ MISSIONS ────╔═ Messages ═ R To review ═ J Journal ═ W Worktrees ═ H History ═══════════════════════════════════════════════════════════════════════════════ esc close ═╗                ┃
+│   ▣ birds-nests║  ▌ For you  1 to answer     Between agents                                                                                           tab the other part  ║                ┃
+│   ▣ shop-design║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                ┃
+│   ▣ volee-0-25-║   TO ANSWER · 1                               │    ->     lead · lead · work                                                                             ║                ┃
+│                ║  ▌  ->   ◉ lead                        1 min  │    L      ◉ launched a mission that waits for you · 1 min                                                ║                ┃
+│                ║  ▌  L    texts: another subject than…         │                                                                                                          ║                ┃
+│                ║                                               │                                                                                                          ║                ┃
+│                ║                                               │ Another subject, or the same one?                                                                        ║                ┃
+│                ║                                               │                                                                                                          ║                ┃
+│                ║                                               │ It wants     texts    Translate the landing page into Spanish, with the product names                    ║                ┃
+│                ║                                               │ Open now     landing  Redesign the landing page of the product                                           ║                ┃
+│                ║                                               │ In common    landing, product                                                                            ║━━ ● working ━┓ ┃
+│                ║                                               │ It says      "only the words of the page change"                                                         ║              ┃ ┃
+│                ║                                               │                                                                                                          ║              ┃ ┃
+│                ║                                               │    1 Join landing              one more action there                                                     ║              ┃ ┃
+│                ║                                               │    2 Open it beside landing    its own mission: its agent starts                                         ║ngs ━━━━━━━━━━┛ ┃
+│                ║                                               │    3 Drop it                   nobody does it                                                            ║                ┃
+│                ║                                               │                                                                                                          ║                ┃
+│                ║                                               │                                                                                                          ║                ┃
+│                ║                                               │                                                                                                          ║                ┃
+│                ║                                               │                                                                                                          ║                ┃
+│                ║                                               │                                                                                                          ║                ┃
+│                ║                                               │                                                                                                          ║                ┃
+│                ║                                               │                                                                                                          ║                ┃
+│                ║                                               │                                                                                                          ║── ● working ─╮ ┃
+│                ║                                               │                                                                                                          ║              │ ┃
+╰─ ? keys ───────║                                               │                                                                                                          ║              │ ┃
+╭─ actions-daemon║                                               │                                                                                                          ║              │ ┃
+│ ● working · 4 m║                                               │                                                                                                          ║──────────────╯ ┃
+│ repo     volee ║                                               │                                                                                                          ║                ┃
+│ branch   action║                                               │                                                                                                          ║                ┃
+│ mission  volee-║                                               │                                                                                                          ║                ┃
+│ role     worker║                                               │                                                                                                          ║                ┃
+│ model    Opus 5║                                               │                                                                                                          ║                ┃
+│ ctx      38%   ║                                               │                                                                                                          ║                ┃
+│ where    a term║                                               │                                                                                                          ║                ┃
+│                ║                                               │                                                                                                          ║                ┃
+│                ║                                               │                                                                                                          ║                ┃
+│                ║                                               │ Choose with ↓ or a digit: nothing leaves without ↵.                                                      ║                ┃
+│                ╚═ ↑↓ 1-3 choose   o its conversation   tab between agents ════════════════════════════════════════════════════════════════════════════════════════════════╝                ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+│                                │┃                                                                                                                                                          ┃
+╰ ↵ open  S settings  o detail ──╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ MESSAGES   esc back to the tree  │ R To review  J Journal  W Worktrees  H History  │ ? keys

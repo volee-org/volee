@@ -63,6 +63,11 @@ impl Kind {
             Self::Unstarted => ("◉", red, "did not start yet"),
             Self::ToRead => ("✓", theme::GREEN.into(), "has finished"),
             Self::Unassigned => ("◌", theme::YELLOW.into(), "has an action nobody does"),
+            Self::Beside => (
+                "◉",
+                theme::PEACH.into(),
+                "launched a mission that waits for you",
+            ),
             Self::Opinion => ("◐", theme::YELLOW.into(), "asks your opinion, and goes on"),
         }
     }
@@ -310,6 +315,7 @@ fn role_of(app: &App, session: &str) -> String {
                 None => format!("{role} · {}", place_of(agent)),
             }
         }
+        None if session.is_empty() => "in a terminal".to_owned(),
         None => "not in the list".to_owned(),
     }
 }
@@ -498,8 +504,15 @@ fn whole(app: &App, item: &Item, width: usize, room: Room) -> Vec<Line> {
         });
         part += 1;
     };
-    for row in markdown::page(&item.ask, width, bold(theme::TEXT)).rows {
-        read(&mut out, Line::of(row.spans()));
+    // Over a conversation, the window has that question for a title.
+    if item.kind != Kind::Beside || app.asks.is_none() {
+        for row in markdown::page(&item.ask, width, bold(theme::TEXT)).rows {
+            read(&mut out, Line::of(row.spans()));
+        }
+        blank(&mut out, airy && !item.facts.is_empty());
+    }
+    for line in facts(item, width) {
+        read(&mut out, line);
     }
     if item.recap() {
         recap(item, width, airy, &mut out);
@@ -557,9 +570,68 @@ fn whole(app: &App, item: &Item, width: usize, room: Room) -> Vec<Line> {
         choice(item, at, width, room, &mut out);
         // An answer nobody saw is one too.
         read_from(&mut out[start..], &mut part);
-        blank(&mut out, room == Room::Airy);
+        blank(&mut out, room == Room::Airy && item.kind != Kind::Beside);
     }
     own_words(app, item, width, &mut out);
+    out
+}
+
+/// The columns of the labels of the facts.
+const LABEL: usize = 13;
+/// The most columns the name of a mission takes in them.
+const NAMED: usize = 24;
+/// The most lines one of them takes: a long reason is cut, and whole in the command.
+const TOLD: usize = 3;
+
+/// What a launch that waits is about: the labels in one column, the names in
+/// another.
+fn facts(item: &Item, width: usize) -> Vec<Line> {
+    let names = item.facts.iter().map(|fact| fact.name.width());
+    let most = NAMED.min(width / 3);
+    let named = names.max().unwrap_or(0).min(most) + 2;
+    let mut out = Vec::new();
+    for fact in &item.facts {
+        let style = if fact.strong {
+            fg(theme::YELLOW)
+        } else {
+            fg(theme::TEXT)
+        };
+        let start = if fact.name.is_empty() {
+            LABEL
+        } else {
+            LABEL + named
+        };
+        let room = width.saturating_sub(start).max(1);
+        let mut told = lines(&fact.words, room);
+        if told.len() > TOLD {
+            told.truncate(TOLD);
+            if let Some(last) = told.last_mut() {
+                *last = format!(
+                    "{}…",
+                    cut(last, room.saturating_sub(1)).trim_end_matches('…')
+                );
+            }
+        }
+        if told.is_empty() {
+            told.push(String::new());
+        }
+        for (row, words) in told.into_iter().enumerate() {
+            let mut spans = Vec::new();
+            if row == 0 {
+                let label = format!("{:<LABEL$}", fact.label);
+                spans.push(span(label, fg(theme::DIM)));
+                if !fact.name.is_empty() {
+                    let name = cut(&fact.name, named - 2);
+                    let gap = " ".repeat(named.saturating_sub(name.width()));
+                    spans.extend([span(name, bold(theme::TEXT)), span(gap, soft())]);
+                }
+            } else {
+                spans.push(span(" ".repeat(start), soft()));
+            }
+            spans.push(span(words, style));
+            out.push(Line::of(spans));
+        }
+    }
     out
 }
 
@@ -665,6 +737,11 @@ fn choice(item: &Item, at: usize, width: usize, room: Room, out: &mut Vec<Line>)
         click: Some(Click::Choice(item.line.clone(), at)),
         ..Line::of(spans)
     };
+    // Short effects are beside their answers, in one column.
+    let widest = item.choices.iter().map(|one| one.label.width()).max();
+    let column = widest.unwrap_or(0) + 4;
+    let fits = |one: &super::items::Choice| indent + column + one.effect.width() <= width;
+    let aside = item.kind == Kind::Beside && item.choices.iter().all(fits);
     let label = lines(&choice.label, width.saturating_sub(indent));
     for (row, words) in label.into_iter().enumerate() {
         let mut spans = if row == 0 {
@@ -680,9 +757,13 @@ fn choice(item: &Item, at: usize, width: usize, room: Room, out: &mut Vec<Line>)
         if row == 0 && advised {
             spans.push(span("  advised", fg(theme::GREEN)));
         }
+        if aside {
+            let gap = " ".repeat(column.saturating_sub(choice.label.width()));
+            spans.push(span(gap + &choice.effect, fg(theme::DIM)));
+        }
         out.push(line(spans));
     }
-    if choice.effect.is_empty() {
+    if choice.effect.is_empty() || aside {
         return;
     }
     let none = item.at.is_none() && !item.own;
@@ -799,6 +880,8 @@ fn enter(app: &App, item: &Item, width: usize) -> Vec<Line> {
                 | Go::Launch
                 | Go::Give
                 | Go::Drop
+                | Go::Join(_)
+                | Go::Beside
                 | Go::Release
         )
     );

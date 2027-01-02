@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/asks/tests.rs
+expression: shown
+---
+━ INSERT  ○ idle  lead-shop  ·  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+x╔═ Another subject, or the same one? ════════════════════════════════════════╗x
+x║                                                                            ║x
+x║            lead · not in the list                                          ║x
+x║            ◉ launched a mission that waits for you · 1 min                 ║x
+x║                                                                            ║x
+x║                                                                            ║x
+x║  It wants     texts    Translate the landing page into Spanish, with the   ║x
+x║                        product names                                       ║x
+x║  Open now     landing  Redesign the landing page of the product            ║x
+x║  In common    landing, product                                             ║x
+x║  It says      "only the words of the page change"                          ║x
+x║                                                                            ║x
+x║     1 Join landing              one more action there                      ║x
+x║     2 Open it beside landing    its own mission: its agent starts          ║x
+x║     3 Drop it                   nobody does it                             ║x
+x║                                                                            ║x
+x║                                                                            ║x
+x║  Choose with ↓ or a digit: nothing leaves without ↵.                       ║x
+x║  ↑↓ 1-3 choose   esc back to lead-shop                                     ║x
+x║                                                                            ║x
+x╚════════════════════════════════════════════════════════════════════════════╝x
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  FOR YOU   keys answer here, none goes to lead-shop

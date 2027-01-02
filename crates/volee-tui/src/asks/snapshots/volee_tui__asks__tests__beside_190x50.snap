@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/asks/tests.rs
+expression: shown
+---
+ VOLEE   ◉ 1 launch waits for you                                                                                                                     ✓ 1 to review   4 at work · 2 missions
+ ◇ 2 ╔═ ○ idle  lead-shop  ·  lead  ·  repo shop ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+╭─ RA║                                                                                                                                                                                  ║━━━━┓
+│ ▾ L║                                                                                                                                                                                  ║    ┃
+│▸  ◆║                                                                                                                                                                                  ║    ┃
+│    ║                                                                                                                                                                                  ║    ┃
+│ ▾ M║                                                                                                                                                                                  ║    ┃
+│   ▣║                                                                                                                                                                                  ║    ┃
+│   ▣║                                                                                                                                                                                  ║    ┃
+│    ║                                                                                                                                                                                  ║    ┃
+│ ▾ O║                                                                                                                                                                                  ║    ┃
+│   ●║                                                                                                                                                                                  ║    ┃
+│   ○║                                                ╭────────────────────────────────────────────────────────────────────────────────╮                                                ║    ┃
+│    ║                                                │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│                                                ║    ┃
+│    ║                           ╔═ Another subject, or the same one? ══════════════════════════════════════════════════════════════════════════════════════╗                           ║    ┃
+│    ║                           ║                                                                                                                          ║                           ║ ─╮ ┃
+│    ║                           ║            lead · not in the list                                                                                        ║                           ║  │ ┃
+│    ║                           ║            ◉ launched a mission that waits for you · 1 min                                                               ║                           ║… │ ┃
+│    ║                           ║                                                                                                                          ║                           ║  │ ┃
+│    ║                           ║                                                                                                                          ║                           ║  │ ┃
+│    ║                           ║  It wants     texts    Translate the landing page into Spanish, with the product names                                   ║                           ║  │ ┃
+│    ║                           ║  Open now     landing  Redesign the landing page of the product                                                          ║                           ║──╯ ┃
+│    ║                           ║  In common    landing, product                                                                                           ║                           ║in  ┃
+│    ║                           ║  It says      "only the words of the page change"                                                                        ║                           ║in  ┃
+│    ║                           ║                                                                                                                          ║                           ║in  ┃
+│    ║                           ║     1 Join landing              one more action there                                                                    ║                           ║    ┃
+│    ║                           ║     2 Open it beside landing    its own mission: its agent starts                                                        ║                           ║ ─╮ ┃
+│    ║                           ║     3 Drop it                   nobody does it                                                                           ║                           ║  │ ┃
+│    ║                           ║                                                                                                                          ║                           ║s │ ┃
+│    ║                           ║                                                                                                                          ║                           ║  │ ┃
+│    ║                           ║  Choose with ↓ or a digit: nothing leaves without ↵.                                                                     ║                           ║  │ ┃
+│    ║                           ║  ↑↓ 1-3 choose   esc back to lead-shop                                                                                   ║                           ║  │ ┃
+│    ║                           ║                                                                                                                          ║                           ║──╯ ┃
+│    ║                           ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝                           ║    ┃
+╰─ ? ║                                                │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│                                                ║    ┃
+╭─ le║                                                ╰────────────────────────────────────────────────────────────────────────────────╯                                                ║    ┃
+│ ○ i║                                                 its terminal is smaller: its new size is on its way                                                                              ║    ┃
+│ rep║                                                                                                                                                                                  ║ ─╮ ┃
+│ bra║                                                                                                                                                                                  ║  │ ┃
+│ rol║                                                                                                                                                                                  ║  │ ┃
+│ mod║                                                                                                                                                                                  ║  │ ┃
+│ ctx║                                                                                                                                                                                  ║  │ ┃
+│ whe║                                                                                                                                                                                  ║  │ ┃
+│    ║                                                                                                                                                                                  ║  │ ┃
+│    ║                                                                                                                                                                                  ║──╯ ┃
+│    ║                                                                                                                                                                                  ║    ┃
+│    ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝    ┃
+│                                │┃                                                                                                                                                          ┃
+╰ ↵ open  S settings  o detail ──╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+  FOR YOU   keys answer here, none goes to lead-shop

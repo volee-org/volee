@@ -31,7 +31,7 @@ use volee_proto::ui::Place;
 
 pub use action::for_action;
 pub use form::{Form, FormKey, Parents};
-pub use opening::said_yes;
+pub use opening::{open_beside, start};
 pub use run::{Done, launch, new_session_id, propose};
 pub(crate) use run::{SETTLE, about_a_session, background, with_own_settings};
 use seat::{action_words, seat_words};

@@ -159,6 +159,8 @@ pub enum Call {
     LeaveEnded(String),
     /// Take back a message volee holds: the session, its number, its words.
     TakeBack(String, i64, String),
+    /// Join a launch that waits to a mission, or drop it (ADR 0093).
+    Beside(volee_proto::subject::AnswerParams),
     /// The projects, ignored and with sessions.
     Projects,
     /// Ignore the project of a directory.
@@ -282,6 +284,8 @@ pub enum Reply {
         Box<volee_proto::work::ActParams>,
         Box<volee_proto::work::Answer>,
     ),
+    /// What became of a launch that waited for the person.
+    Beside(Box<volee_proto::work::Answer>),
     /// What came of another name for a mission, with that name.
     Renamed(
         Box<volee_proto::work::RenameParams>,
@@ -2098,6 +2102,7 @@ impl App {
                 self.act.projects = list;
             }
             Reply::Settings(settings) => self.act.settings = settings,
+            Reply::Beside(answer) => return self.beside_said(*answer),
             Reply::Changed(asked, answer) => return self.change_answered(&asked, *answer),
             Reply::Renamed(asked, answer) => self.name_answered(&asked, *answer),
             Reply::LeadRenamed(asked, answer) => self.lead_name_answered(&asked, *answer),

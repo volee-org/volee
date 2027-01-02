@@ -8,7 +8,7 @@ use volee_proto::subject::{LaunchOpen, More, OpenParams, Opened, Waiting};
 use volee_proto::ui::{Place, Snapshot};
 use volee_proto::work::Answer;
 
-use super::{Done, Kind, Plan, Repo, Request, Setup, run};
+use super::{Busy, Done, Kind, Plan, Repo, Request, Setup, Where, advice, run};
 
 /// Whether `plan` opens a mission, unless one has its subject.
 pub(super) fn opens(plan: &Plan) -> bool {
@@ -104,9 +104,60 @@ pub(super) fn joined(
     done
 }
 
+/// Launches `request` as `volee launch` does: with the model its words deserve where it
+/// names none, and the advice of a launch (ADR 0079), which is never a refusal and says
+/// nothing of what the person said "never" to. The error says why it cannot be.
+pub fn start(
+    mut request: Request,
+    setup: &Setup,
+    snapshot: &Snapshot,
+    adapters: &[Box<dyn volee_mux::Multiplexer>],
+    place: Where,
+) -> Result<Done, String> {
+    let around = advice::Around::of(snapshot);
+    let (follows, advice) = advice::for_request(&request, setup, &around);
+    // "never" for that practice is the person's own default.
+    let chosen = follows
+        .then(|| super::choose(&mut request, setup))
+        .flatten();
+    let plan = super::plan(&request, setup, &super::new_session_id(), place)?;
+    let mut done = super::launch(&plan, setup, adapters);
+    if done.ok && !done.elsewhere {
+        let chosen = chosen.map(|line| format!("model      {line}"));
+        done.report.lines.extend(chosen);
+        let advice = advice
+            .iter()
+            .map(|one| format!("advice     {}", one.line()));
+        done.report.lines.extend(advice);
+    }
+    Ok(done)
+}
+
+/// The person opens the launch `waiting` beside the missions that may have its subject:
+/// it is the launch whoever asked wanted.
+pub fn open_beside(
+    waiting: &Waiting,
+    setup: &Setup,
+    snapshot: &Snapshot,
+    adapters: &[Box<dyn volee_mux::Multiplexer>],
+    place: Where,
+) -> Result<Done, String> {
+    let setup = Setup {
+        busy: Busy::of(snapshot),
+        ..setup.clone()
+    };
+    start(
+        said_yes(waiting, snapshot),
+        &setup,
+        snapshot,
+        adapters,
+        place,
+    )
+}
+
 /// The launch that `waiting` is, which the person opens beside the others: the
 /// same words, under the agent that asked.
-pub fn said_yes(waiting: &Waiting, snapshot: &Snapshot) -> Request {
+fn said_yes(waiting: &Waiting, snapshot: &Snapshot) -> Request {
     let (record, more) = (&waiting.record, &waiting.more);
     let mut repos: Vec<Repo> = more.repos.iter().map(|path| Repo::at(path)).collect();
     if repos.is_empty() {
@@ -155,12 +206,7 @@ mod tests {
             ..Request::default()
         };
         choose(&mut request, &setup);
-        let asked = plan(
-            &request,
-            &setup,
-            &new_session_id(),
-            crate::launch::Where::Background,
-        );
+        let asked = plan(&request, &setup, &new_session_id(), Where::Background);
         let asked = asked.unwrap();
         assert!(opens(&asked) && asked.record.model.is_some());
         assert_eq!(asked.opens.more.model, None);
@@ -178,12 +224,7 @@ mod tests {
         assert_eq!((yes.model, &yes.parent), (None, &request.parent));
         // One more in an open mission opens none.
         request.mission = Some("landing".to_owned());
-        let more = plan(
-            &request,
-            &setup,
-            &new_session_id(),
-            crate::launch::Where::Background,
-        );
+        let more = plan(&request, &setup, &new_session_id(), Where::Background);
         assert!(!opens(&more.unwrap()));
     }
 }

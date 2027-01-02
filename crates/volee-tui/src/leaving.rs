@@ -301,6 +301,7 @@ fn why_not(message: &Message) -> Option<String> {
             }
             Reply::Letter(_, _, Ok(sent)) => sent.refused.clone(),
             Reply::Changed(_, answer)
+            | Reply::Beside(answer)
             | Reply::Renamed(_, answer)
             | Reply::LeadRenamed(_, answer) => (!answer.ok).then(|| answer.message.clone()),
             _ => None,
@@ -646,6 +647,16 @@ impl App {
             }
             Call::Write(session, text, _) => {
                 Deed::asked(format!("your message to {}", self.whose(session))).with_text(text)
+            }
+            Call::Beside(asked) => {
+                let of = self.snapshot.beside.iter().find(|one| one.id == asked.id);
+                let name = of.map_or("a launch", |one| one.record.name.as_str());
+                let what = if asked.join.is_some() {
+                    "joined"
+                } else {
+                    "dropped"
+                };
+                Deed::asked(format!("{name}, {what}"))
             }
             Call::LeaveEnded(session) => Deed::asked(format!("{} left ended", self.whose(session))),
             Call::TakeBack(session, _, text) => Deed::asked(format!(

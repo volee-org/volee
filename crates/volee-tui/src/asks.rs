@@ -206,7 +206,18 @@ impl App {
                 what,
             })
         });
-        held.chain(elsewhere).collect()
+        // A launch that waits holds nobody: it is on a line of its own, also when who
+        // launched it is in front.
+        let launches = self.snapshot.beside.iter().map(|waiting| {
+            let line = crate::messages::beside_line(waiting.id);
+            Ask {
+                id: line.clone(),
+                session: line,
+                name: waiting.by.spoken(),
+                what: "another subject?",
+            }
+        });
+        held.chain(elsewhere).chain(launches).collect()
     }
 
     /// The lines of the window: those of what waits, then the opinions, as in
@@ -580,6 +591,9 @@ fn title(app: &App) -> String {
         };
     }
     match app.inbox_item() {
+        Some(item) if item.kind == crate::messages::Kind::Beside => {
+            crate::messages::ANOTHER.to_owned()
+        }
         Some(item) if !item.waits() => format!("What {} shows you", item.name),
         Some(item) => format!("What {} asks you", item.name),
         None => "FOR YOU".to_owned(),

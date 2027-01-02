@@ -46,8 +46,9 @@ use crate::act::Mode;
 use crate::app::{App, Effect};
 use crate::drawer::Drawer;
 pub(crate) use answer::READ_MS;
-use items::{Chosen, Go, Item, Kind};
-pub(crate) use items::{opinion_numbered, unanswered_above};
+pub(crate) use items::Kind;
+pub(crate) use items::{ANOTHER, beside_line, opinion_numbered, unanswered_above};
+use items::{Chosen, Go, Item};
 use outbox::Outbox;
 #[cfg(test)]
 pub(crate) use outbox::UNDO_MS;
@@ -195,6 +196,7 @@ impl App {
                 None => {}
             }
         }
+        waits.extend(self.besides());
         waits.extend(self.unassigned());
         let opinions = self.opinions.iter().map(items::opinion_line);
         waits.extend(opinions.filter(|line| !self.inbox.out.answered(line)));
@@ -203,7 +205,7 @@ impl App {
     }
 
     /// The lines of Messages, in the order `n` goes: what waits for the person,
-    /// the actions nobody has, what they are asked an opinion on, what an agent
+    /// the launches that do, the actions nobody has, what they are asked an opinion on, what an agent
     /// above was asked. Each is the session of its agent, but for an action and
     /// an opinion, which have a line of their own.
     pub(crate) fn to_answer(&self) -> Vec<String> {
@@ -246,6 +248,9 @@ impl App {
         if let Some((card, _)) = self.action_on(line) {
             let mission = self.line_or_coordinator_of(&card.name)?;
             return Some(mission.session_id.clone());
+        }
+        if let Some(waiting) = self.waiting_on(line) {
+            return waiting.by.session.clone();
         }
         match self.opinion_on(line) {
             Some(card) => card.session_id.clone(),
@@ -529,7 +534,9 @@ impl App {
         let agent = agent.filter(|_| item.kind != Kind::Unassigned);
         if item.kind == Kind::Opinion {
             key(3, "x set aside");
-        } else if agent.is_some_and(|agent| self.may_set_aside(agent).is_some()) {
+        } else if item.kind != Kind::Beside
+            && agent.is_some_and(|agent| self.may_set_aside(agent).is_some())
+        {
             key(5, "x it does not wait for me");
         }
         if item.kind == Kind::ToRead && item.delta.is_some() && !over {
@@ -560,6 +567,8 @@ impl App {
                 Go::Launch => return "launch",
                 Go::Give => return "give it",
                 Go::Drop => return "drop it",
+                Go::Join(_) => return "join",
+                Go::Beside => return "open it beside",
                 _ => {}
             },
             Chosen::All => return "send",
@@ -714,6 +723,8 @@ pub(crate) fn fitted(mut keys: Vec<(u8, String)>, width: u16) -> String {
     line(&keys)
 }
 
+#[cfg(test)]
+pub(crate) mod beside_tests;
 #[cfg(test)]
 pub(crate) mod finished_tests;
 #[cfg(test)]

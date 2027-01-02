@@ -8,9 +8,10 @@ use serde_json::Value;
 use volee_proto::act::Decision;
 use volee_proto::prepare::CARD_PREFIX;
 use volee_proto::questions::FeedbackCard;
+use volee_proto::subject::Waiting;
 use volee_proto::tune::Change;
 use volee_proto::ui::{DecisionCard, DecisionKind, MissionCard, Place, UiAgent};
-use volee_proto::work::Action;
+use volee_proto::work::{Action, one_line};
 
 use super::effect::{self, Effect};
 use super::pick::Pick;
@@ -28,6 +29,25 @@ const OPINION: &str = "\u{1}opinion ";
 /// How the line of an action nobody has starts. The mission and the number follow.
 const ACTION: &str = "\u{1}action ";
 
+/// How the line of a launch that waits for the person starts (ADR 0093), by its number.
+const BESIDE: &str = "\u{1}beside ";
+
+/// The missions a launch can join from its card, a digit each: the others are
+/// counted, and `volee mission beside` names them all.
+const JOINS: usize = 3;
+
+/// The line of the launch that waits as `id`.
+pub(crate) fn beside_line(id: u32) -> String {
+    format!("{BESIDE}{id}")
+}
+
+/// What was found in both, without where it was found when it is only words.
+pub(crate) fn in_common(fact: &str) -> String {
+    let words = fact.split_once("words in common (");
+    let words = words.and_then(|(_, rest)| rest.strip_suffix(')'));
+    honest(words.unwrap_or(fact))
+}
+
 /// The line of the action `id` of `mission`, which nobody has.
 pub(crate) fn action_line(mission: &str, id: u32) -> String {
     format!("{ACTION}{id} {mission}")
@@ -42,6 +62,9 @@ pub(crate) fn opinion_line(card: &FeedbackCard) -> String {
 pub(crate) fn opinion_numbered(id: i64) -> String {
     format!("{OPINION}{id}")
 }
+
+/// What is asked of a launch that waits.
+pub(crate) const ANOTHER: &str = "Another subject, or the same one?";
 
 /// Why a line is there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,6 +92,20 @@ pub(crate) enum Kind {
     /// An action whose agent never came: nobody does it before somebody gives it
     /// again (ADR 0061).
     Unassigned,
+    /// A launch that waits for the person to say whether it is another subject than
+    /// an open mission (ADR 0093).
+    Beside,
+}
+
+/// A named thing that a request is about, on a line of its own.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Fact {
+    pub(crate) label: &'static str,
+    /// The mission it is of; empty when the line names none.
+    pub(crate) name: String,
+    pub(crate) words: String,
+    /// What the question comes from.
+    pub(crate) strong: bool,
 }
 
 /// What a choice does.
@@ -95,8 +132,12 @@ pub(crate) enum Go {
     Launch,
     /// The action goes to an agent that is free.
     Give,
-    /// The action leaves the list of its mission.
+    /// The action leaves the list of its mission, or the launch is not made.
     Drop,
+    /// The launch is an action of the mission at this place.
+    Join(usize),
+    /// The launch opens its own mission.
+    Beside,
     /// The release of a version starts from its own window.
     Release,
 }
@@ -147,6 +188,8 @@ pub(crate) struct Item {
     pub(crate) ask: String,
     /// What was said around it; empty when nothing was.
     pub(crate) why: String,
+    /// What it is about, a line each, under what is asked.
+    pub(crate) facts: Vec<Fact>,
     pub(crate) command: Option<String>,
     pub(crate) effect: Option<Effect>,
     pub(crate) choices: Vec<Choice>,
@@ -211,6 +254,8 @@ impl Item {
             "Another agent has it first: it leaves this list once that one answers."
         } else if self.kind == Kind::Unassigned {
             "Nobody does this action: give it again, or drop it."
+        } else if self.kind == Kind::Beside {
+            "Nothing starts before you answer: join it, open it beside, or drop it."
         } else if self.waits() {
             "It is stopped until you answer: a question is not set aside."
         } else {
@@ -288,7 +333,7 @@ impl Item {
             return false;
         }
         match self.kind {
-            Kind::Unstarted | Kind::Unassigned => false,
+            Kind::Unstarted | Kind::Unassigned | Kind::Beside => false,
             Kind::Elsewhere | Kind::Failed => self.choices.iter().any(|c| c.go == Go::Open),
             _ => true,
         }
@@ -302,7 +347,7 @@ impl Item {
 
     /// What this line asks: another request on the same line is another one.
     pub(crate) fn subject(&self) -> String {
-        if self.kind == Kind::Opinion {
+        if matches!(self.kind, Kind::Opinion | Kind::Beside) {
             return self.line.clone();
         }
         // The same request while who is free changes: its answers keep their digits.
@@ -415,6 +460,8 @@ impl App {
         } else if line.starts_with(ACTION) {
             let (card, action) = self.action_on(line)?;
             self.action_item(card, action)?
+        } else if line.starts_with(BESIDE) {
+            self.beside_item(self.waiting_on(line)?)
         } else {
             self.asked_on(line)?
         };
@@ -438,6 +485,75 @@ impl App {
                 let lost = self.unassigned_in(card).into_iter();
                 lost.map(|id| action_line(&card.name, id))
             })
+    }
+
+    /// The lines of the launches that wait for the person, the oldest first.
+    pub(crate) fn besides(&self) -> impl Iterator<Item = String> {
+        let waiting = self.snapshot.beside.iter();
+        waiting.map(|waiting| beside_line(waiting.id))
+    }
+
+    /// The launch that waits on the line `line`.
+    pub(crate) fn waiting_on(&self, line: &str) -> Option<&Waiting> {
+        let id: u32 = line.strip_prefix(BESIDE)?.parse().ok()?;
+        self.snapshot.beside.iter().find(|one| one.id == id)
+    }
+
+    /// What was launched, the missions it may have the subject of, and why whoever
+    /// launched it says that it has another one. To join comes first: one subject is
+    /// one mission.
+    fn beside_item(&self, waiting: &Waiting) -> Item {
+        let called = |name: &str| honest(name).replace('\n', " ");
+        let line = |text: &str| one_line(&honest(text));
+        let session = waiting.by.session.clone().unwrap_or_default();
+        let name = self.agent(&session);
+        let name = name.map_or_else(|| called(&waiting.by.spoken()), |agent| self.title(agent));
+        let fact = |label, name: &str, words: String, strong| Fact {
+            label,
+            name: called(name),
+            words,
+            strong,
+        };
+        let task = waiting.record.task.as_deref().unwrap_or_default();
+        let mut facts = vec![fact("It wants", &waiting.record.name, line(task), false)];
+        for one in waiting.beside.iter().take(JOINS) {
+            facts.push(fact("Open now", &one.name, line(&one.objective), false));
+            facts.push(fact("In common", "", in_common(&one.fact), true));
+        }
+        let more = waiting.beside.len().saturating_sub(JOINS);
+        if more > 0 {
+            let words = format!("{more} more: volee mission beside {}", waiting.id);
+            facts.push(fact("And", "", words, false));
+        }
+        let because = format!("\"{}\"", line(&waiting.because));
+        facts.push(fact("It says", "", because, false));
+        let joins = waiting.beside.iter().take(JOINS).enumerate();
+        let mut choices: Vec<Choice> = joins
+            .map(|(at, one)| {
+                let label = format!("Join {}", called(&one.name));
+                choice(&label, "one more action there", Go::Join(at))
+            })
+            .collect();
+        let beside = match waiting.beside.as_slice() {
+            [only] => format!("Open it beside {}", called(&only.name)),
+            _ => "Open it beside them".to_owned(),
+        };
+        let opens = "its own mission: its agent starts";
+        choices.push(choice(&beside, opens, Go::Beside));
+        choices.push(choice("Drop it", "nobody does it", Go::Drop));
+        let than = waiting.beside.first().map(|one| called(&one.name));
+        Item {
+            title: format!(
+                "{}: another subject than {}?",
+                called(&waiting.record.name),
+                than.unwrap_or_default()
+            ),
+            ask: ANOTHER.to_owned(),
+            facts,
+            choices,
+            since: Some(waiting.at),
+            ..Item::on(beside_line(waiting.id), session, name, Kind::Beside)
+        }
     }
 
     /// The action on the line `line`, with its mission.
@@ -851,6 +967,7 @@ impl Item {
             title: String::new(),
             ask: String::new(),
             why: String::new(),
+            facts: Vec::new(),
             command: None,
             effect: None,
             choices: Vec::new(),
@@ -951,6 +1068,18 @@ fn commands_alone(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_is_in_common_is_its_words_or_the_whole_fact() {
+        use volee_core::subject::Fact;
+        let words = Fact::WordsInCommon(vec!["landing".to_owned(), "product".to_owned()]);
+        assert_eq!(
+            in_common(&format!("its objective: {words}")),
+            "landing, product"
+        );
+        let path = format!("action 2: {}", Fact::Path("src/cart.rs".to_owned()));
+        assert_eq!(in_common(&path), path);
+    }
 
     #[test]
     fn a_sentence_ends_where_it_ends() {

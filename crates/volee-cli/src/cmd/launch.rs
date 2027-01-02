@@ -167,34 +167,19 @@ fn perform(asked: Asked) -> Result<()> {
 /// The person opens the launch `waiting` beside the missions that may have its
 /// subject (ADR 0093): it is the launch whoever asked wanted.
 pub(super) fn beside(waiting: &volee_proto::subject::Waiting) -> Result<()> {
-    let mut setup = setup(&paths()?)?;
+    let setup = setup(&paths()?)?;
     let snapshot = running()?;
-    setup.busy = launch::Busy::of(&snapshot);
-    start(launch::said_yes(waiting, &snapshot), &setup, &snapshot)
+    let adapters = adapters(&setup);
+    let place = typed_in(&setup, &adapters);
+    let done = launch::open_beside(waiting, &setup, &snapshot, &adapters, place);
+    say(&done.map_err(anyhow::Error::msg)?)
 }
 
-fn start(mut request: Request, setup: &Setup, snapshot: &volee_proto::ui::Snapshot) -> Result<()> {
-    // The advice of a launch (ADR 0079): never a refusal, and nothing of what
-    // the person said "never" to, where the model is then their own default.
-    let around = launch::advice::Around::of(snapshot);
-    let (follows, advice) = launch::advice::for_request(&request, setup, &around);
-    let chosen = follows
-        .then(|| launch::choose(&mut request, setup))
-        .flatten();
+fn start(request: Request, setup: &Setup, snapshot: &volee_proto::ui::Snapshot) -> Result<()> {
     let adapters = adapters(setup);
     let place = typed_in(setup, &adapters);
-    let plan = launch::plan(&request, setup, &launch::new_session_id(), place)
-        .map_err(anyhow::Error::msg)?;
-    let mut done = launch::launch(&plan, setup, &adapters);
-    if done.ok && !done.elsewhere {
-        let chosen = chosen.map(|line| format!("model      {line}"));
-        done.report.lines.extend(chosen);
-        let advice = advice
-            .iter()
-            .map(|advice| format!("advice     {}", advice.line()));
-        done.report.lines.extend(advice);
-    }
-    say(&done)
+    let done = launch::start(request, setup, snapshot, &adapters, place);
+    say(&done.map_err(anyhow::Error::msg)?)
 }
 
 /// The lead `name`, started in `dir` for the guided start: in Claude Code's
