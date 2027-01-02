@@ -154,6 +154,26 @@ que les deux ont en commun, et la raison de l'agent :
 Rien n'est choisi pour vous : choisissez avec `↓` ou un chiffre, puis `↵`. Si la mission ouverte se ferme avant, la
 question disparaît, et volee demande à l'agent de relancer.
 
+Dans un terminal :
+
+```sh
+# Ce qui vous attend, avec la raison :
+volee mission choose
+# C'est un autre sujet, son agent démarre :
+volee mission choose 3 open
+# C'est le même :
+volee mission choose 3 join refunds
+# Personne ne le fait :
+volee mission choose 3 drop
+```
+
+**Quand vous lancez une mission vous-même**, la fenêtre le dit avant que vous tapiez `↵` :
+
+- `SAME SUBJECT` (même sujet) : `↵` rejoint la mission ouverte, et `ctrl+n` en ouvre une autre.
+- `NOT SURE` (pas sûr) : vous dites lequel, *the same* (le même) ou *another subject* (un autre sujet), et `↵` le fait.
+
+volee lit des mots, pas des idées : il arrête les doublons qu'il voit, et pas tous.
+
 ### Quand volee s'est trompé
 
 Une action peut quitter sa mission, ou en rejoindre une autre. Son numéro est dans `volee mission show`, et le Journal
@@ -173,26 +193,6 @@ volee mission split menu/1 --into landing
 | Est mêlée au travail de sa mission | Elle reste. volee donne la liste des commits faits depuis son début, et propose dans l'autre mission une action pour les reprendre |
 
 Aucune branche ne change, et aucun commit n'est perdu. Une action terminée reste où elle est.
-
-Dans un terminal :
-
-```sh
-# Ce qui vous attend, avec la raison :
-volee mission beside
-# C'est un autre sujet, son agent démarre :
-volee mission beside 3 open
-# C'est le même :
-volee mission beside 3 join refunds
-# Personne ne le fait :
-volee mission beside 3 drop
-```
-
-**Quand vous lancez une mission vous-même**, la fenêtre le dit avant que vous tapiez `↵` :
-
-- `SAME SUBJECT` (même sujet) : `↵` rejoint la mission ouverte, et `ctrl+n` en ouvre une autre.
-- `NOT SURE` (pas sûr) : vous dites lequel, *the same* (le même) ou *another subject* (un autre sujet), et `↵` le fait.
-
-volee lit des mots, pas des idées : il arrête les doublons qu'il voit, et pas tous.
 
 ## Une branche par projet
 

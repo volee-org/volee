@@ -96,14 +96,17 @@ d'une conversation n'est pas gratuit : chaque modèle a son propre cache, et tou
 **Ce que fait volee.** Quand vous lancez un agent depuis volee, la fenêtre remplit un modèle et un niveau d'effort d'après les mots
 de la tâche, et dit pourquoi : le plus fort pour le travail difficile, un moyen pour le travail ordinaire, un petit pour
 lire ou ranger. Dans le doute, le travail est ordinaire. Le modèle que vous nommez l'emporte toujours, et volee dit ce
-qu'il change pour votre quota. volee ne choisit jamais l'effort `max`, et ne change jamais de lui-même le modèle d'un
+qu'il change pour votre quota. Un agent qui nomme l'effort `max`
+[vous fait choisir](../reference/commands.md#quand-un-agent-en-demande-plus) avant que rien ne démarre. volee ne choisit jamais l'effort `max`, et ne change jamais de lui-même le modèle d'un
 agent. [Les trois niveaux](../reference/commands.md#le-modèle-que-volee-choisit)
 
 Un agent libre, dont la conversation est récente et pas trop longue, continue quel que soit le niveau : un nouvel agent
 devrait tout relire.
 
-**Votre choix :** `model_by_task`. *volee looks after it* et *volee proposes* font ici la même chose. *never* : la fenêtre
-ne propose rien, et un lancement ne parle que d'un modèle que vous nommez et que volee n'aurait pas choisi.
+**Votre choix :** `model_by_task`. il dit aussi ce qui se passe quand un agent nomme le modèle le plus fort pour un travail qui
+n'est pas difficile. *volee looks after it* : volee prend son propre modèle, et le dit. *volee proposes* : volee vous pose
+la question. *never* : le modèle passe, et volee le dit. Avec *never*, la fenêtre ne propose rien non plus, et un
+lancement ne parle que d'un modèle nommé que volee n'aurait pas choisi.
 
 **La source.** [Prompt caching](https://code.claude.com/docs/en/prompt-caching) et [Manage
 costs](https://code.claude.com/docs/en/costs).

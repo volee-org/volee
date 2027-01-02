@@ -109,6 +109,33 @@ model      opus, max effort, as named: max uses far more of the quota, and only 
 
 volee ne choisit jamais de lui-même l'effort `max`. Nommez-le quand vous le voulez : `--effort max`.
 
+### Quand un agent en demande plus
+
+Un agent peut nommer un modèle ou un effort, lui aussi. Pour deux d'entre eux, vous choisissez avant que rien ne démarre :
+
+| L'agent nomme | Ce qui se passe |
+| --- | --- |
+| L'effort `max` | volee vous pose la question, à chaque fois |
+| Le modèle le plus fort, pour un travail ordinaire ou léger | Cela suit [votre choix](../guides/good-practice.md#un-modèle-pour-chaque-genre-de-tâche) pour `model_by_task` : volee prend son propre modèle et le dit, vous pose la question, ou laisse passer et le dit |
+
+La question donne le prix de ce modèle, et la date où il a été lu. Personne ne peut dire avant combien l'agent
+consommera. L'agent est prévenu de ne pas attendre. S'il redemande avec moins, son travail démarre tout de suite, et la
+question disparaît. Quand le sujet n'est pas sûr non plus, c'est lui qui vous est demandé d'abord.
+
+```text
+4  cart: Fix the total of the cart
+   launched by boss: effort max on opus?
+   by its words: ordinary work, opus, medium effort: writes code
+   list price of Opus 5.6, read on 2 January 2027: $20 for a million tokens it writes, $4 for a million it is sent
+   what it will use: nobody can tell before
+   high effort, and it starts  volee mission choose 4 high
+   max, this time              volee mission choose 4 max
+   nobody does it              volee mission choose 4 drop
+```
+
+C'est pareil pour un lancement, une action, une correction, et un changement de réglages demandé par un lead : celui-là
+arrive sous forme de carte. Vous seul répondez, même là où votre lead répond à vos autres questions. Un script est refusé.
+
 ### Vos propres consignes
 
 Un lead, un coordinateur et un worker reçoivent chacun des consignes de volee. Vous ajoutez les vôtres, dans des
@@ -154,8 +181,10 @@ anglais.
 | `volee mission ls` | Liste les missions ouvertes |
 | `volee mission show <name>` | Montre les actions de la mission, c'est-à-dire ce qu'elle a à faire, avec leurs résultats |
 | `volee mission ask <name> "<what>"` | Ajoute une action à la mission |
-| `volee mission beside` | Liste les lancements qui vous attendent : est-ce [un autre sujet](../guides/run-a-mission.md#un-sujet-une-mission) ? |
-| `volee mission beside <number> open`, `join [<name>]` ou `drop` | Ouvre le lancement dans sa propre mission, le joint à la mission ouverte, ou l'abandonne. Un agent ne peut pas utiliser cette commande |
+| `volee mission choose` | Liste les lancements qui vous attendent, chacun avec ses réponses. `beside` est un autre mot pour `choose` |
+| `volee mission choose <number> open`, `join [<name>]` ou `drop` | Est-ce [un autre sujet](../guides/run-a-mission.md#un-sujet-une-mission) ? Ouvre le lancement dans sa propre mission, le joint à la mission ouverte, ou l'abandonne. Un agent ne peut pas utiliser cette commande |
+| `volee mission choose <number> high`, `max` ou `drop` | Il nomme l'effort `max`. [Ce qui vous est demandé](#quand-un-agent-en-demande-plus) |
+| `volee mission choose <number> table`, `named`, `always` ou `drop` | Il nomme le modèle le plus fort pour un travail qui n'est pas difficile : le modèle que volee choisit, celui qu'il nomme pour cette fois, ou toujours dans cette mission |
 | `volee mission start <name> <number>` | Lance une action qui attend |
 | `volee mission drop <name> <number>` | Retire une action |
 | `volee mission move <name> <number>` | Déplace une action à la fin, ou avant une autre |

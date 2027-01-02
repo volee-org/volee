@@ -149,6 +149,26 @@ have in common, and the reason of the agent:
 Nothing is chosen for you: pick with `↓` or a digit, then `↵`. If the open mission closes first, the question leaves,
 and volee asks the agent to launch again.
 
+In a terminal:
+
+```sh
+# What waits for you, with the reason:
+volee mission choose
+# It is another subject, its agent starts:
+volee mission choose 3 open
+# It is the same one:
+volee mission choose 3 join refunds
+# Nobody does it:
+volee mission choose 3 drop
+```
+
+**When you start a mission yourself**, the window says it before you press `↵`:
+
+- `SAME SUBJECT`: `↵` joins the open mission, and `ctrl+n` opens another one.
+- `NOT SURE`: you say which, *the same* or *another subject*, and `↵` does it.
+
+volee reads words, not ideas: it stops the doubles it can see, and not every one.
+
 ### When volee was wrong
 
 An action can leave its mission, or join another one. Its number is in `volee mission show`, and the Journal names the
@@ -168,26 +188,6 @@ volee mission split menu/1 --into landing
 | Is mixed with the work of its mission | It stays. volee lists the commits made since it started, and proposes an action in the other mission to bring them over |
 
 No branch is changed, and no commit is lost. An action that is done stays where it is.
-
-In a terminal:
-
-```sh
-# What waits for you, with the reason:
-volee mission beside
-# It is another subject, its agent starts:
-volee mission beside 3 open
-# It is the same one:
-volee mission beside 3 join refunds
-# Nobody does it:
-volee mission beside 3 drop
-```
-
-**When you start a mission yourself**, the window says it before you press `↵`:
-
-- `SAME SUBJECT`: `↵` joins the open mission, and `ctrl+n` opens another one.
-- `NOT SURE`: you say which, *the same* or *another subject*, and `↵` does it.
-
-volee reads words, not ideas: it stops the doubles it can see, and not every one.
 
 ## One branch for each project
 
