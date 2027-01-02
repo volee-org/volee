@@ -45,10 +45,6 @@ const GROWN = [["▣ MISSION links", -5, 0], ["╭─ links ─", 30, 1], ["╭�
  * list. `alone`: the picture has no whole screen beside it.
  */
 const STORY = [
-  // What volee draws when there is no agent yet: who is above whom.
-  { see: "no agent yet" }, { hold: 1 },
-  { shot: "arranged", part: [21, 6, 70, 14], marks: [] },
-
   // The person starts a lead, and the lead opens the mission: the daemon is asked what `volee launch
   // worker` asks it, with the lead above. A new home is asked two things once: what volee does by itself
   // (Enter keeps "volee proposes"), and the language of the AI (Escape keeps the guess).

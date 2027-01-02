@@ -28,9 +28,10 @@ What is not an agent:
 
 ## Who is above whom
 
-volee draws it itself, on its first screen, before any agent is there:
+You open volee by typing `volee` in a terminal: [the first steps](../start/first-steps.md) tell it.
+This is what it then holds together:
 
-![The drawing volee shows when it has no agent yet. At the top, you. Under you, a frame LEAD: you talk to it, it hands out work. Under the lead, a frame MISSION, one goal, several repositories, with two workers under it, and beside it a worker alone: one task, one repository, its own branch.](../../../../public/who/arranged.webp)
+<!-- PICTURE: lead-missions -->
 
 - You talk to a lead.
 - The lead opens missions.
@@ -101,7 +102,9 @@ The lead opens a mission. It runs this command in its own session:
 volee launch worker shop links "Fix the dead links of the guide in docs/guide.md."
 ```
 
-`shop` is the project, `links` is the name of the agent, and of the mission it opens.
+`shop` is the project, `links` is the name of the agent, and of the mission it opens. The command is
+named `launch worker` whatever the count of agents. An agent that is alone in its mission is shown as
+its mission.
 
 Without a lead, you do the same: `space`, `a`, `w`, write the sentence, then `↵`. Or you type that
 command in a terminal. [Give work to an agent](give-work.md)
@@ -123,7 +126,7 @@ A mission is three things:
 
 - **A goal**, in one line: what you wrote.
 - **A branch** in your project, named after the mission: `mission/links`. The agent works in a copy of
-  the project, on that branch. Your own folder does not change.
+  the project that volee makes for the mission, right on that branch. Your own folder does not change.
 - **A list of actions.** An **action** is one thing that was asked. Here there is one.
 
 `+` on the card shows them:
@@ -199,8 +202,9 @@ volee launch worker shop-docs links-docs \
 - `links-docs` is the name of the new agent.
 - `--mission links` puts it in the mission. Without it, a new mission opens.
 
-From the screen, `space`, `a`, `w` has a line *under*. It lists the missions that have a coordinator.
-For a mission with no coordinator, use the command.
+From the screen, `space`, `a`, `w` opens the launch window. One of its lines is named *under*: there
+you choose the mission that the new agent joins. Only a mission that has a coordinator is in that
+list. For a mission with no coordinator, use the command.
 
 ![The mission links with two agents. At the top, the card MISSION links, 2 working, which names two projects: shop, shop-docs. Under it, two cards: links, which changes guide.md, and links-docs, in shop-docs.](../../../../public/who/projects.webp)
 
@@ -224,8 +228,8 @@ In words: one goal, and in each project one branch `mission/links`, its agents, 
 
 - An agent works in one project.
 - Each project has its own branch, named after the mission.
-- In a project, the first agent works right on that branch. Each other agent of the same project
-  gets a copy of the project, and brings its work into that branch.
+- In a project, the first agent works in the copy of the mission, right on that branch. Each other
+  agent of the same project gets a copy of its own, and brings its work into that branch.
 - You read and merge each project on its own, in *To review* (`R`). With a coordinator, they come one
   after the other, in the order of the mission. Nothing merges them all at once.
 - [One branch for each project](run-a-mission.md#one-branch-for-each-project)
@@ -237,6 +241,9 @@ is in charge of it, the lead here, or you.
 
 A **coordinator** is an agent that leads one mission. It says who touches what, and reads what the
 agents of the mission report. It is told not to write code.
+
+Here the work starts small and grows. A wish that names several projects from the start gets a
+coordinator at once: [work with a lead](work-with-a-lead.md) tells that day.
 
 volee proposes one only when it reads a fact. It reads the tasks and the actions, never what an agent
 said:
@@ -449,7 +456,7 @@ In the panel, the line *role* of an agent of a mission says *agent* until it cha
 | Have somebody say who touches what | A coordinator | `!` then `y`, when volee proposes it. Or "Give links a coordinator" |
 | Start one big goal, in one project or several | A mission with its coordinator | "It is a big one, in both projects", or `space` `a` `m` |
 | Stop telling each agent what comes next | A lead | `space` `a` `l` |
-| Give a role to a session I already have | A link | `L` |
+| Give a role to a session I already have | A link: `L` opens the window *link*, which puts a session under a lead or in a mission, or takes it out | `L` |
 | See what an agent launched | The window of what it launched | `O` |
 | Answer the agent that waits | Messages | `M` |
 | Read what is finished | To review | `R` |

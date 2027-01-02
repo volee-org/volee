@@ -28,9 +28,10 @@ Ce qui n'est pas un agent :
 
 ## Qui est au-dessus de qui
 
-volee le dessine lui-même, sur son premier écran, avant qu'un agent soit là :
+Vous ouvrez volee en tapant `volee` dans un terminal : [les premiers pas](../start/first-steps.md) le
+racontent. Voici ce qu'il tient ensuite ensemble :
 
-![Le dessin que volee montre quand il n'a encore aucun agent. En haut, vous. Sous vous, un cadre LEAD : vous lui parlez, il distribue le travail. Sous le lead, un cadre MISSION, un objectif, plusieurs dépôts, avec deux workers dessous, et à côté un worker seul : une tâche, un dépôt, sa propre branche.](../../../../../public/who/arranged.webp)
+<!-- PICTURE: lead-missions -->
 
 - Vous parlez à un lead.
 - Le lead ouvre des missions.
@@ -101,7 +102,9 @@ Le lead ouvre une mission. Il lance cette commande dans sa propre session :
 volee launch worker shop links "Fix the dead links of the guide in docs/guide.md."
 ```
 
-`shop` est le projet, `links` est le nom de l'agent, et celui de la mission qu'il ouvre.
+`shop` est le projet, `links` est le nom de l'agent, et celui de la mission qu'il ouvre. La commande
+s'appelle `launch worker` quel que soit le nombre d'agents. Un agent seul dans sa mission est montré
+comme sa mission.
 
 Sans lead, vous faites la même chose : `espace`, `a`, `w`, écrivez la phrase, puis `↵`. Ou vous tapez
 cette commande dans un terminal. [Confier un travail à un agent](give-work.md)
@@ -124,7 +127,8 @@ Une mission, c'est trois choses :
 
 - **Un objectif**, en une ligne : ce que vous avez écrit.
 - **Une branche** dans votre projet, au nom de la mission : `mission/links`. L'agent travaille dans une
-  copie du projet, sur cette branche. Votre dossier ne change pas.
+  copie du projet que volee crée pour la mission, directement sur cette branche. Votre dossier ne
+  change pas.
 - **Une liste d'actions.** Une **action** est une chose qui a été demandée. Ici il y en a une.
 
 `+` sur la carte les montre :
@@ -201,8 +205,9 @@ volee launch worker shop-docs links-docs \
 - `links-docs` est le nom du nouvel agent.
 - `--mission links` le met dans la mission. Sans cela, une nouvelle mission s'ouvre.
 
-Depuis l'écran, `espace`, `a`, `w` a une ligne *under* (sous). Elle liste les missions qui ont un
-coordinateur. Pour une mission sans coordinateur, utilisez la commande.
+Depuis l'écran, `espace`, `a`, `w` ouvre la fenêtre de lancement. Une de ses lignes s'appelle *under*
+(sous) : vous y choisissez la mission que le nouvel agent rejoint. Seule une mission qui a un
+coordinateur est dans cette liste. Pour une mission sans coordinateur, utilisez la commande.
 
 ![La mission links avec deux agents. En haut, la carte MISSION links, 2 working, qui nomme deux projets : shop, shop-docs. Sous elle, deux cartes : links, qui modifie guide.md, et links-docs, dans shop-docs.](../../../../../public/who/projects.webp)
 
@@ -227,8 +232,9 @@ fusion.
 
 - Un agent travaille dans un seul projet.
 - Chaque projet a sa branche, au nom de la mission.
-- Dans un projet, le premier agent travaille directement sur cette branche. Chaque autre agent du même
-  projet reçoit une copie du projet, et apporte son travail dans cette branche.
+- Dans un projet, le premier agent travaille dans la copie de la mission, directement sur cette
+  branche. Chaque autre agent du même projet reçoit une copie à lui, et apporte son travail dans cette
+  branche.
 - Vous lisez et fusionnez chaque projet séparément, dans *To review* (à relire, `R`). Avec un
   coordinateur, ils viennent l'un après l'autre, dans l'ordre de la mission. Rien ne les fusionne tous
   d'un coup.
@@ -241,6 +247,9 @@ mission : celui qui l'a demandée en a la charge, ici le lead, ou vous.
 
 Un **coordinateur** est un agent qui mène une mission. Il dit qui touche à quoi, et lit les comptes
 rendus des agents de la mission. Il n'écrit pas de code : c'est sa consigne.
+
+Ici le travail commence petit et grandit. Une demande qui nomme plusieurs projets dès le début reçoit
+un coordinateur tout de suite : [travailler avec un lead](work-with-a-lead.md) raconte cette journée.
 
 volee en propose un seulement quand il lit un fait. Il lit les tâches et les actions, jamais ce qu'un
 agent a dit :
@@ -464,7 +473,7 @@ fichier, puis *worker* : c'est le même agent. [Tous les signes](../reference/si
 | Que quelqu'un dise qui touche à quoi | Un coordinateur | `!` puis `y`, quand volee le propose. Ou « Donne un coordinateur à links » |
 | Lancer un gros objectif, dans un projet ou plusieurs | Une mission avec son coordinateur | « C'est un gros objectif, dans les deux projets », ou `espace` `a` `m` |
 | Ne plus dire à chaque agent quoi faire ensuite | Un lead | `espace` `a` `l` |
-| Donner un rôle à une session que j'ai déjà | Un lien | `L` |
+| Donner un rôle à une session que j'ai déjà | Un lien : `L` ouvre la fenêtre *link* (lien), qui met une session sous un lead ou dans une mission, ou l'en sort | `L` |
 | Voir ce qu'un agent a lancé | La fenêtre de ce qu'il a lancé | `O` |
 | Répondre à l'agent qui attend | Messages | `M` |
 | Lire ce qui est fini | To review (à relire) | `R` |
