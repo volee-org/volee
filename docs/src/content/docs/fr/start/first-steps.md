@@ -16,7 +16,7 @@ description: Installer volee, répondre à un agent, lui confier un travail et f
 3. **Il demande, vous répondez** : `M`, puis `1` et `↵`.
 4. **Son travail est fini** : `esc`, puis `R` ouvre To review.
 5. **Lisez le changement** : `d`, puis `tab` d'un fichier à l'autre.
-6. **Écrivez une remarque sur une ligne** : `j` jusqu'à la ligne, `c`, votre remarque, `↵`, puis `d`, `↵` et
+6. **Écrivez une remarque sur une ligne** : `j` pour descendre jusqu'à la ligne, `c`, votre remarque, `↵`, puis `d`, `↵` et
    `↵` pour l'envoyer.
 7. **Il corrige, vous fusionnez** : `esc`, `R`, puis `m`, `m` et `y`.
 
@@ -62,8 +62,8 @@ dit donc `+15 −12` pour `docs-fix`, et sa relecture montre un changement plus 
 mots. Avec vos propres agents, chaque travail montre son propre changement.
 L'interface est en anglais.
 
-Lead, coordinateur, worker : chacun est un agent, la même session Claude Code. Seul son rôle change : ce qui lui est demandé. Un **lead** est un agent qui parle avec vous et suit tout, un **coordinateur** un agent qui
-mène une mission, un **worker** un agent qui fait une tâche dans un projet. [Qui est qui](../guides/roles.md)
+Lead, coordinateur, worker : chacun est un agent, la même session Claude Code. Seul son rôle change : ce qui lui est demandé. Un **lead** est un agent qui
+parle avec vous et suit tout, un **coordinateur** un agent qui mène une mission, un **worker** un agent qui fait une tâche dans un projet. [Qui est qui](../guides/roles.md)
 
 Le milieu de l'écran est un arbre : le lead en haut, une branche par mission, et une carte par agent. Une carte
 garde sa place quoi que fasse son agent, et ce que l'agent fait tourner est écrit dessous.

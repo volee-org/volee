@@ -28,8 +28,8 @@ Ce qui n'est pas un agent :
 
 ## Qui est au-dessus de qui
 
-Vous ouvrez volee en tapant `volee` dans un terminal : [les premiers pas](../start/first-steps.md) le
-racontent. Voici ce qu'il tient ensuite ensemble :
+Vous ouvrez volee en tapant `volee` dans un terminal : [les premiers pas](../start/first-steps.md)
+l'expliquent. Voici ce qu'il réunit ensuite :
 
 <!-- PICTURE: lead-missions -->
 
@@ -103,7 +103,7 @@ volee launch worker shop links "Fix the dead links of the guide in docs/guide.md
 ```
 
 `shop` est le projet, `links` est le nom de l'agent, et celui de la mission qu'il ouvre. La commande
-s'appelle `launch worker` quel que soit le nombre d'agents. Un agent seul dans sa mission est montré
+s'appelle `launch worker` quel que soit le nombre d'agents. Un agent seul dans sa mission apparaît
 comme sa mission.
 
 Sans lead, vous faites la même chose : `espace`, `a`, `w`, écrivez la phrase, puis `↵`. Ou vous tapez
@@ -473,7 +473,7 @@ fichier, puis *worker* : c'est le même agent. [Tous les signes](../reference/si
 | Que quelqu'un dise qui touche à quoi | Un coordinateur | `!` puis `y`, quand volee le propose. Ou « Donne un coordinateur à links » |
 | Lancer un gros objectif, dans un projet ou plusieurs | Une mission avec son coordinateur | « C'est un gros objectif, dans les deux projets », ou `espace` `a` `m` |
 | Ne plus dire à chaque agent quoi faire ensuite | Un lead | `espace` `a` `l` |
-| Donner un rôle à une session que j'ai déjà | Un lien : `L` ouvre la fenêtre *link* (lien), qui met une session sous un lead ou dans une mission, ou l'en sort | `L` |
+| Donner un rôle à une session que j'ai déjà | Un lien : `L` ouvre la fenêtre *link* (lien), qui met une session sous un lead ou dans une mission, ou l'en retire | `L` |
 | Voir ce qu'un agent a lancé | La fenêtre de ce qu'il a lancé | `O` |
 | Répondre à l'agent qui attend | Messages | `M` |
 | Lire ce qui est fini | To review (à relire) | `R` |

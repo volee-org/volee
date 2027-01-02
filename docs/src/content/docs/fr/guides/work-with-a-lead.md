@@ -13,7 +13,7 @@ autant partie de cette page que le reste, et [Qui est qui](roles.md) montre chaq
 
 ## Lancer un lead
 
-Pour ouvrir volee, tapez `volee` dans un terminal, dans n'importe quel dossier. La première fois, [Premiers
+Pour ouvrir volee, tapez `volee` dans un terminal, dans n'importe quel dossier. La première fois, la page [Premiers
 pas](../start/first-steps.md#ouvrir-volee-pour-la-première-fois) vous guide dans ses quelques écrans.
 
 volee doit d'abord connaître votre projet : un lead reçoit la liste des projets que volee connaît, et sa consigne est
@@ -106,13 +106,13 @@ court compte rendu : ce qu'il a fait, ce qu'il a vérifié, ce qu'il n'a pas vé
 
 - **Une question technique** est un message entre agents. Elle va à l'agent du dessus, qui y répond : ici, le
   coordinateur. Dans une mission sans coordinateur, c'est le lead qui a lancé le worker. Si vous l'avez lancé
-  vous-même et qu'aucun agent n'est au-dessus de lui, c'est à vous qu'il demande.
+  vous-même et qu'aucun agent n'est au-dessus de lui, c'est à vous qu'il la pose.
 - **Un compte rendu** va à l'agent du dessus : d'un worker au coordinateur, du coordinateur au lead. volee le
   transmet, et réveille celui du dessus s'il se repose.
 - **Une autorisation**, par exemple pour lancer une commande, vient à vous. Aucun agent n'autorise jamais une
   commande pour un autre, pas même un lead.
 - **Une question pour vous** porte sur ce que vous seul pouvez décider. Elle arrive avec des choix, et volee la garde
-  jusqu'à ce qu'on y réponde : vous, ou le lead au-dessus de cet agent si vous [l'avez
+  jusqu'à ce qu'elle reçoive une réponse : la vôtre, ou celle du lead au-dessus de cet agent si vous [l'avez
   permis](#le-laisser-répondre-aux-questions-pour-vous). Un coordinateur n'y répond jamais.
 
 ![Le même arbre, avec tout l'écran autour. La carte de links-docs est rouge : permission, npm publish. La ligne du haut dit 1 waits for you, links-docs. La carte de lead-shop dit 1 worker waits.](../../../../../public/lead/permission.webp)

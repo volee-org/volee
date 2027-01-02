@@ -20,7 +20,7 @@ de Claude Code que volee lance de lui-même, à part de l'agent qui a écrit le 
 | Quoi | La relecture par IA | L'explication |
 | --- | --- | --- |
 | Quand elle démarre | Quand vous tapez `r`. D'elle-même sur chaque travail fini seulement si vous avez activé *automatic review* (relecture automatique) | Quand vous tapez `a`. À l'avance seulement si vous avez mis *explanation of a change* (explication d'un changement) sur plus que *only on a key* (seulement sur une touche) |
-| Sur une nouvelle installation | Seulement quand vous demandez | Seulement quand vous demandez |
+| Sur une nouvelle installation | Seulement quand vous la demandez | Seulement quand vous la demandez |
 | Ce qu'elle peut faire | Lire le changement et les fichiers du dossier de l'agent. Pas de shell, aucun outil qui écrit | La même chose |
 | Ce qui sort de votre machine | Le changement, et les fichiers que la session ouvre, vont chez Anthropic par votre compte Claude | La même chose |
 | Ce qu'elle utilise | Votre quota Claude | Votre quota Claude. Le temps et les tokens sont annoncés avant votre demande, mais pas quand elle est écrite à l'avance |

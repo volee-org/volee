@@ -89,7 +89,7 @@ commandes de volee. Tout le reste lui est refusé, et un hook qui échoue refuse
 ## La relecture par IA et l'explication
 
 volee les lance quand vous le demandez, ou de lui-même à chaque travail fini, si vous l'avez activé : sur une
-installation neuve, aucune des deux ne démarre d'elle-même. Depuis la 0.34.0, la session ne fait que lire : trois
+nouvelle installation, aucune des deux ne démarre d'elle-même. Depuis la 0.34.0, la session ne fait que lire : trois
 outils, pas de shell, aucun outil qui écrit, aucun outil réseau, aucun outil d'un serveur MCP, aucun hook, et un
 plafond sur son coût. Elle charge vos propres réglages Claude Code, jamais ceux de la copie qu'elle lit.
 

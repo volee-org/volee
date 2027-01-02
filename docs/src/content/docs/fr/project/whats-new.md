@@ -25,7 +25,7 @@ volee a vérifié, chaque ligne avec le nom de qui le dit.
   pouvez toujours lancer vous-même.
 - `a` dans la fenêtre de relecture demande à un petit modèle d'expliquer le changement : ce qu'il fait, pourquoi,
   où regarder d'abord. Rien n'est écrit tant que vous ne le demandez pas, et le coût est dit avant, sauf si vous
-  avez choisi qu'elle soit écrite à l'avance. volee vérifie chaque endroit cité ; le reste est l'avis d'un modèle,
+  avez choisi que l'explication soit écrite à l'avance. volee vérifie chaque endroit cité ; le reste est l'avis d'un modèle,
   et il ne bloque rien.
 - `d` dans la fenêtre de relecture approuve ce que vous avez lu. Le travail revient dans To review quand l'agent fait
   un nouveau commit.

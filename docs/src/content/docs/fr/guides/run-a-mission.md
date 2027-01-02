@@ -11,7 +11,7 @@ Une mission à plusieurs agents peut aussi avoir un **coordinateur**, un agent q
 l'objectif entre les workers, et suit leur travail. Sans coordinateur, c'est celui qui a demandé la mission qui la
 dirige : vous, ou votre lead.
 
-volee propose un coordinateur quand les tâches de deux agents se touchent, ou à partir de trois agents. Vous pouvez
+volee propose un coordinateur quand les tâches de deux agents se croisent, ou à partir de trois agents. Vous pouvez
 aussi ouvrir la mission avec un coordinateur : `espace`, `a`, `m`. [L'objectif grandit](roles.md#lobjectif-grandit)
 montre une mission qui reçoit le sien en chemin.
 
@@ -47,7 +47,7 @@ Une autorisation vient à vous dans les deux cas : un lead n'autorise jamais une
 - **Elle a un seul agent, sans coordinateur.** Sélectionnez cet agent, tapez `L` et choisissez *worker of lead*
   (worker du lead), avec le nom de votre lead. Sa mission vient avec lui.
 
-Depuis un shell, les deux mêmes :
+Les deux mêmes gestes depuis un shell :
 
 ```sh
 # Le coordinateur d'une mission :

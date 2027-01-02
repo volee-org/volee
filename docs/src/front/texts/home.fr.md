@@ -125,7 +125,7 @@ Les écrans sont ceux de volee 0.34.0, dans un projet inventé. L'agent est jou�
 3. **Il demande, vous répondez** : `M`, puis `1` et `↵`.
 4. **Son travail est fini** : `esc`, puis `R` ouvre To review.
 5. **Lisez le changement** : `d`, puis `tab` d'un fichier à l'autre.
-6. **Écrivez une remarque sur une ligne** : `j` jusqu'à la ligne, `c`, votre remarque, `↵`, puis `d`, `↵` et `↵` pour l'envoyer.
+6. **Écrivez une remarque sur une ligne** : `j` pour descendre jusqu'à la ligne, `c`, votre remarque, `↵`, puis `d`, `↵` et `↵` pour l'envoyer.
 7. **Il corrige, vous fusionnez** : `esc`, `R`, puis `m`, `m` et `y`.
 
 ## Une mission, une branche
@@ -246,7 +246,7 @@ Qui fusionne, que devient un conflit, comment volee est testé : [d'autres quest
 volee n'a ni serveur ni compte. Mais il lance `claude`, avec votre propre compte Claude. Le début de la tâche de
 chaque agent part chez Anthropic, pour écrire la ligne qui dit à quoi sert l'agent. Un changement fini y part aussi
 quand vous en demandez une relecture par IA ou une explication, ou à chaque travail fini si vous l'avez activé :
-sur une installation neuve, aucune des deux ne démarre d'elle-même. Tout cela se désactive.
+sur une nouvelle installation, aucune des deux ne démarre d'elle-même. Tout cela se désactive.
 
 ### Est-ce que ça utilise mes tokens ?
 
