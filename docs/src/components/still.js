@@ -7,7 +7,7 @@ let large = null;
 
 function open(link) {
   if (!large) {
-    large = Object.assign(document.createElement('dialog'), { className: 'still-large' });
+    large = Object.assign(document.createElement('dialog'), { className: 'shot-large' });
     large.setAttribute('aria-label', WORDS[1]);
     large.innerHTML = '<form method="dialog"><button></button></form><div tabindex="0"><img alt=""></div>';
     large.querySelector('button').textContent = WORDS[0];
@@ -20,7 +20,7 @@ function open(link) {
   large.showModal();
 }
 
-for (const link of document.querySelectorAll('a.still')) link.addEventListener('click', (event) => {
+for (const link of document.querySelectorAll('a.shot')) link.addEventListener('click', (event) => {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !HTMLDialogElement.prototype.showModal) return;
   event.preventDefault(); open(link);
 });

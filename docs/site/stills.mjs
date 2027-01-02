@@ -33,5 +33,5 @@ export function still(node, ctx, file, root) {
   if (statSync(path).size > MOST) wrong(`is too heavy: ${name}.webp may have ${MOST / 1024} kB`);
   shown.add(name);
   const from = `${BASE}${name}.webp`, large = sizes.has(`${name}-whole`) ? `${BASE}${name}-whole.webp` : from;
-  ctx.replaceNode(node, { type: 'html', value: `<a class="still not-content" href="${large}" style="--still: ${Math.round(size.width * 0.75)}px"><img src="${from}" width="${size.width}" height="${size.height}" alt="${escaped(node.alt)}" loading="lazy" decoding="async"></a>` });
+  ctx.replaceNode(node, { type: 'html', value: `<a class="shot not-content" href="${large}" style="--shot: ${Math.round(size.width * 0.75)}px"><img src="${from}" width="${size.width}" height="${size.height}" alt="${escaped(node.alt)}" loading="lazy" decoding="async"></a>` });
 }
