@@ -1,0 +1,13 @@
+---
+// Light or dark. ThemeScript.astro listens to it, on every page.
+import { langOf } from './lang.mjs';
+const label = langOf(Astro.url) === 'fr' ? 'Passer au clair ou au sombre' : 'Switch light or dark';
+---
+<button type="button" class="icon" data-switch-theme data-testid="theme" aria-label={label} title={label}>
+  <svg viewBox="0 0 12 12" width="20" height="20" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2z"/><path class="half" d="M6 2h2v1h1v1h1v4H9v1H8v1H6z"/></svg>
+</button>
+<style is:global>
+  .icon { min-width: 2.25rem; height: 2.25rem; padding: 0; display: grid; place-items: center; background: none; border: 0; color: inherit; cursor: pointer; }
+  .icon .half { fill: var(--ground); } html:not(.js) .icon { display: none; }
+  @media (max-width: 699px) { .icon { min-width: 2.5rem; height: 2.75rem; } }
+</style>

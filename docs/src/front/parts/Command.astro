@@ -1,0 +1,5 @@
+---
+// The command that installs volee, taken from the text of the page, with its button.
+const { t, id } = Astro.props, command = /<code>([\s\S]*?)<\/code>/.exec(t('install.b1'))[1];
+---
+<div class="cmd"><pre tabindex="0" id={id} aria-label={t('cmdlabel')}><code set:html={command} /></pre><button type="button" class="copy" data-copy={id}><span set:html={t('copy')} /></button></div>

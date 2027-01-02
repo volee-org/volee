@@ -1,0 +1,7 @@
+---
+const { t } = Astro.props;
+---
+<section class="deep" id="away"><div class="wrap split wide-left">
+  <div><h2 set:html={t('away.h')} /><div set:html={t('away')} /></div>
+  <figure class="sky" role="img" aria-label={t('skyaway')}><canvas id="sky-away"></canvas></figure>
+</div></section>

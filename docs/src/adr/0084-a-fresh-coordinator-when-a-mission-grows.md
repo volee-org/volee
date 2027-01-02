@@ -3,11 +3,11 @@
 - Status: Accepted on 2026-12-30: the person accepted its content, and it ships in 0.32.0. In this
   version volee always asks first (see "In this version it is held back"). Adds no case to "the daemon never starts an agent"
   ([0015](0015-launching-and-proposing.md)): the client starts it. Completes
-  [0061](0061-missions-are-lists-of-actions.md) ("a coordinator ... that the person, or
+  [0061](0061-all-work-is-a-mission.md) ("a coordinator ... that the person, or
   the lead above the mission, links to it later") and is the second half of one practice
   of [0079](0079-volee-looks-after-good-practice.md) (5.11, `coordinator_worth`,
   corrected with this record). Rests on [0030](0030-reports-to-the-parent.md),
-  [0050](0050-a-mission-has-one-branch.md) and
+  [0050](0050-one-branch-per-mission.md) and
   [0080](0080-a-heavy-lead-is-replaced-by-a-fresh-one.md) for the handover.
 - Date: 2026-12-30
 

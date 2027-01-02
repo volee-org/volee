@@ -1,0 +1,9 @@
+---
+import Command from './Command.astro';
+const { t } = Astro.props;
+---
+<section class="wrap split" id="install">
+  <figure class="sky band" role="img" aria-label={t('skyhome')}><canvas id="sky-home"></canvas></figure>
+  <div><h2 set:html={t('install.h')} /><Command t={t} id="cmd2" /><p set:html={t('install.b3')} /><p set:html={t('install.b4')} /></div>
+  <div><div class="needs" set:html={t('install.b2')} /></div>
+</section>

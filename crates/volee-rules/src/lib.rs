@@ -24,7 +24,7 @@
 //! the safest outcome, and a function that fails at run time makes that one
 //! answer the safest one. Every failure is reported with its file and line
 //! ([`RuleError`]) and none is silent. See the ADR "Lua config and rules" and
-//! `docs/src/reference/rules.md`.
+//! `docs/src/content/docs/reference/rules.md`.
 
 mod data;
 mod defaults;

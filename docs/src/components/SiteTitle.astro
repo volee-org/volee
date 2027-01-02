@@ -1,0 +1,6 @@
+---
+import Logo from './Logo.astro';
+import { langOf } from './lang.mjs';
+import { BASE } from '../../site/pages.mjs';
+---
+<a class="site-logo" href={langOf(Astro.url) === 'fr' ? `${BASE}fr/` : BASE} aria-label={langOf(Astro.url) === 'fr' ? 'volee, bêta' : 'volee, beta'}><Logo /></a>

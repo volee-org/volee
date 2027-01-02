@@ -3,7 +3,7 @@
 volee is a Rust workspace that builds one binary. A **daemon** observes Claude
 Code and holds what waits for you; **clients** (the terminal interface, the
 command line, the MCP server) talk to it over a Unix socket. Each significant
-choice has a [decision record](../adr/index.html).
+choice has a [decision record](../adr/README.md).
 
 ## Principles
 
@@ -22,14 +22,16 @@ choice has a [decision record](../adr/index.html).
   session; and [the next action](../adr/0061-all-work-is-a-mission.md) of a mission,
   asked or chosen by somebody, to the agent that is free for it (with one reminder
   when it rests and does not say that its action is done).
-- **Never get in the way.** A session does not depend on volee being up: an
-  unreachable daemon is a non-blocking error for Claude Code.
+- **Never get in the way.** A session does not depend on volee being up: when no
+  daemon answers, the hook says nothing and Claude Code asks in its own terminal.
 - **Keep what was said, raw.** Each hook event is stored as it arrived; what it
-  means is decided later, from the raw text. Two weeks later, only that is left
-  ([ADR 0043](../adr/0043-old-events-are-erased.md)).
+  means is decided later, from the raw text. Two weeks later, the raw text is
+  erased and a summary stays ([ADR 0043](../adr/0043-old-events-are-erased.md)).
 - **Local and authenticated.** The daemon listens on the loopback interface and
   on a socket only you can open, and every hook request carries a per-install
-  token.
+  token. It sends nothing to a server of volee: there is none. What leaves the
+  machine goes through `claude`, `git` and `gh`, with your own accounts
+  ([what, and when](../content/docs/start/security.md#what-leaves-your-machine)).
 - **Evidence before action.** Removing a worktree or merging needs
   [delivery evidence](git.md#delivery-evidence).
 
@@ -55,8 +57,8 @@ flowchart LR
   CLI[command line]
   MCP[MCP server]
   MUX[multiplexer<br/>Rex, tmux, tuios, herdr]
-  A1 -- http hooks --> H
-  A2 -- http hooks --> H
+  A1 -- hook commands --> H
+  A2 -- hook commands --> H
   H --> DB
   P -- claude agents --json --> CC
   T --> CC
@@ -64,7 +66,7 @@ flowchart LR
   L --> P
   P --> S
   ACT --> G
-  ACT -- fix request --> A1
+  ACT -- messages, fix requests --> A1
   S <--> TUI
   S <--> CLI
   S <--> MCP
@@ -86,7 +88,7 @@ flowchart LR
 | --- | --- |
 | `crates/volee-daemon` | The daemon: hook server, agents view, held decisions, rules host, review, actions, the work screen, the socket |
 | `crates/volee-rules` | The sandboxed Lua engine and the typed `Change` and `FinishedFacts`; depends on no other volee crate |
-| `crates/volee-config` | `config.lua` and `repos.json` |
+| `crates/volee-config` | `config.lua`, the settings chosen in volee, and `repos.json` |
 | `crates/volee-setup` | Read-only detection of the machine for the guided start |
 | `crates/volee-prepare` | What prepares a new worktree: the guess, what a yes binds, the bounded run, the weights (ADR 0053) |
 | `crates/volee-sound` | The sound played when an agent needs the person (ADR 0032) |
@@ -94,7 +96,7 @@ flowchart LR
 | `crates/volee-git` | git and the forge through your own `git` and `gh` |
 | `crates/volee-harness` | The Claude Code profile and the hook settings |
 | `crates/volee-tui` | The terminal interface (ratatui) |
-| `crates/volee-live` | The live view of one pane |
+| `crates/volee-live` | The live view: one pane, or a terminal of volee's own |
 | `crates/volee-mux` | The multiplexer adapters |
 | `crates/volee-mcp` | The MCP server |
 | `crates/volee-core`, `crates/volee-proto` | The domain types and the socket protocol |

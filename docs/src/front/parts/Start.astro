@@ -1,0 +1,13 @@
+---
+// The first start: three steps, and the list that volee asks to validate, as its screen shows it.
+const { t } = Astro.props;
+const projects = [['x', 'api', 'CLAUDE.md, .claude'], ['x', 'web', '.claude'], [' ', 'cli', '.codex']];
+---
+<section class="deep" id="start"><div class="wrap split">
+  <div><h2 set:html={t('start.h')} /><div class="start-steps" set:html={t('start.b1')} /><p class="more" set:html={t('start.b2')} /></div>
+  <div class="choose" role="img" aria-label={t('startalt')} lang="en">
+    <b>your projects · space takes or leaves one</b>
+    {projects.map(([on, name, holds], i) => <p class:list={{ on: on === 'x', here: !i }}><i>{i ? '' : '▸'}</i><span>[{on}]</span><strong>{name}</strong><span class="where">~/code/{name}</span><span>holds {holds}</span></p>)}
+    <small><kbd>space</kbd> take/leave <kbd>Z</kbd> ignore <kbd>↵</kbd> validate <kbd>←</kbd> back <kbd>esc</kbd> skip</small>
+  </div>
+</div></section>

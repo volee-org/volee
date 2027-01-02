@@ -1,6 +1,6 @@
 # Contributing to volee
 
-Thanks for your interest in volee. It is a control tower for coding agents in
+Thanks for your interest in volee. It is the control tower for your coding agents in
 your terminal: a Rust daemon that observes Claude Code and a terminal interface
 where you answer what agents ask and read and merge their work. It is in early
 development, so there is plenty to do and your help is welcome.
@@ -44,7 +44,7 @@ volee supports macOS and Linux.
    | [cargo-nextest](https://nexte.st) | Faster test runner |
    | [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) | License and advisory checks |
    | [typos](https://github.com/crate-ci/typos) | Spell checking |
-   | [mdBook](https://rust-lang.github.io/mdBook/) and mdbook-mermaid | Building the docs |
+   | [Node.js](https://nodejs.org) 22.23.4 or newer | Building the site |
    | Rust 1.90 (`rustup toolchain install 1.90 --profile minimal`) | Checking the MSRV |
    | [zig](https://ziglang.org/download) and `rustup target add x86_64-unknown-linux-gnu` | `just check-linux`, from macOS |
 
@@ -56,7 +56,7 @@ volee supports macOS and Linux.
 | --- | --- |
 | `crates/` | The Rust crates of the workspace |
 | `journeys/` | The release gate: what a person does, done for real (`python3 journeys/run.py`, never in CI) |
-| `docs/` | The mdBook documentation site |
+| `docs/` | The site, built with [Astro](https://astro.build) and [Starlight](https://starlight.astro.build) |
 | `docs/src/adr/` | Architecture decision records |
 | `AGENTS.md`, `CLAUDE.md` | Instructions for coding agents |
 | `RELEASING.md` | How maintainers cut a release |
@@ -129,9 +129,15 @@ same PR.
 
 ## Documentation changes
 
-Docs live in `docs/src` and are built with mdBook. Run `mdbook serve docs` to
-preview your changes, and run `typos` before you push. Small fixes are welcome
-as direct pull requests.
+The pages are in `docs/src/content/docs`, with their French versions in `fr/`; how volee
+is built is in `docs/src/architecture`, and the decisions in `docs/src/adr`. Run
+`just docs-serve` to see your changes, then `just docs` and `typos` before you push: the
+build stops at a link that leads nowhere. Write a link as the path of the file, such
+as `../reference/keys.md#move`, so that it works on GitHub too. A new page also needs its
+line in `docs/site/pages.mjs`, which makes the menu. The French pages of the site
+(`docs/src/content/docs/fr` and the French home page) translate their English page and
+change in the same pull request; everything else is in English. Small fixes are welcome as
+direct pull requests.
 
 ## Working with coding agents
 

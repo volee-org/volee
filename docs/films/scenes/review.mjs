@@ -1,0 +1,30 @@
+// The review window: the files in reading order, one marked read, and the review ended where it is read.
+export default {
+  columns: 60,
+  rows: 30,
+  command: ["demo"],
+  start: "M Messages 2",
+  before: [
+    { key: "R" },
+    { see: "ASKED" },
+    { hold: 0.8 },
+  ],
+  steps: [
+    { hold: 1 },
+    { key: "d" },
+    { see: "files to read" },
+    { hold: 2.4 },
+    { key: "Tab" },
+    { see: "file 2/14" },
+    { hold: 1.6 },
+    { key: "Space" },
+    { see: "1 of 14 read" },
+    { hold: 1.8 },
+    { key: "d" },
+    { see: "End the review" },
+    { still: true },
+    { hold: 3.4 },
+    { key: "Enter" },
+    { hold: 2.4 },
+  ],
+};

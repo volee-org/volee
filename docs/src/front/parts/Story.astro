@@ -1,0 +1,31 @@
+---
+// The film of one work, made by docs/films/story.mjs. Only its still picture is in the page, and it comes when
+// the reader gets near: the film is asked for when they press the button, and the same button pauses it.
+import { BASE } from '../../../site/pages.mjs';
+const { t, lang } = Astro.props, from = `${BASE}films/story-${lang}`;
+---
+<section class="wrap" id="story">
+  <h2 set:html={t('story.h')} />
+  <figure class="story-film">
+    <div class="story-frame" data-film={from}><img src={`${from}.webp`} width="1708" height="1250" alt={t('storyalt')} loading="lazy" decoding="async" /></div>
+    <figcaption><span set:html={t('story.b1')} /><button type="button" class="story-button" data-play={t('storyplay')} data-pause={t('storypause')} set:html={t('storyplay')} /></figcaption>
+  </figure>
+  <div class="story-steps" set:html={`<ol>${t('story.b2').replace(/^<ol>|<\/ol>$/g, '')}</ol>`} />
+</section>
+<script is:inline>
+  (() => {
+    const button = document.querySelector('.story-button'), frame = document.querySelector('.story-frame');
+    let video;
+    const say = () => { button.textContent = video && !video.paused ? button.dataset.pause : button.dataset.play; };
+    button.addEventListener('click', () => {
+      if (!video) {
+        video = Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true });
+        video.setAttribute('aria-hidden', 'true');
+        for (const [type, end] of [['video/webm; codecs="av01.0.05M.08"', 'webm'], ['video/mp4', 'mp4']]) video.append(Object.assign(document.createElement('source'), { type, src: `${frame.dataset.film}.${end}` }));
+        for (const change of ['play', 'pause']) video.addEventListener(change, say);
+        frame.append(video);
+      }
+      if (video.paused) video.play().catch(say); else video.pause();
+    });
+  })();
+</script>

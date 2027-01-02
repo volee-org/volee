@@ -1,0 +1,7 @@
+---
+const { t } = Astro.props;
+---
+<section class="wrap split" id="missions">
+  <div><h2 set:html={t('missions.h')} /><div class="prose" set:html={t('missions')} /></div>
+  <figure class="tree-fig"><div id="branches" role="img" aria-label={t('branchesalt')}></div><figcaption set:html={t('branchescap')} /></figure>
+</section>

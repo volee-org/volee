@@ -1,0 +1,32 @@
+// The explanation of a change: its price is said first, then the text and its two diagrams. In the demo it is invented.
+export default {
+  columns: 60,
+  rows: 30,
+  command: ["demo"],
+  start: "M Messages 2",
+  note: "The explanation of the demo is invented: no model is called. For real, the wait after Enter lasts about half a minute.",
+  before: [
+    { key: "R" },
+    { see: "ASKED" },
+    { hold: 0.8 },
+    { key: "d" },
+    { see: "files to read" },
+    { hold: 0.8 },
+  ],
+  steps: [
+    { hold: 1 },
+    { key: "a" },
+    { see: "ASK THE REVIEW SESSION" },
+    { hold: 3.4 },
+    { key: "Enter" },
+    { see: "WHAT CHANGES" },
+    { still: true },
+    { hold: 3.6 },
+    { key: "l" },
+    { see: "2/3" },
+    { hold: 3.4 },
+    { key: "l" },
+    { see: "3/3" },
+    { hold: 3.4 },
+  ],
+};

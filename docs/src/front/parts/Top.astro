@@ -1,0 +1,21 @@
+---
+import Languages from '../../components/Languages.astro';
+import Logo from '../../components/Logo.astro';
+import ThemeButton from '../../components/ThemeButton.astro';
+import { REPO } from '../../../site/pages.mjs';
+const { t, home } = Astro.props;
+---
+<header class="top">
+  <a class="logo" href={home} aria-label={t('name')}><Logo /></a>
+  <nav aria-label={t('nav')}>
+    <a href="#demo" set:html={t('nav.how')} />
+    <a href="#guard" set:html={t('nav.safe')} />
+    <a href={`${home}start/first-steps/`} set:html={t('nav.docs')} />
+    <a href={REPO}>GitHub</a>
+  </nav>
+  <Languages />
+  <button type="button" class="icon pause" data-pause aria-pressed="false" aria-label={t('pause')} title={t('pause')}>
+    <svg viewBox="0 0 12 12" width="20" height="20" shape-rendering="crispEdges" aria-hidden="true"><path class="is-on" fill="currentColor" d="M3 2h2v8H3zM7 2h2v8H7z"/><path class="is-off" fill="currentColor" d="M3 1h2v1h2v1h2v1h1v4H9v1H7v1H5v1H3z"/></svg>
+  </button>
+  <ThemeButton />
+</header>

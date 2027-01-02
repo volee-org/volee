@@ -1,0 +1,7 @@
+---
+const { t } = Astro.props;
+---
+<section class="deep" id="settings"><div class="wrap split">
+  <div><h2 set:html={t('settings.h')} /><p set:html={t('settings.b1')} /><p set:html={t('settings.b2')} /></div>
+  <div class="grow" set:html={t('settings.b3')} />
+</div></section>

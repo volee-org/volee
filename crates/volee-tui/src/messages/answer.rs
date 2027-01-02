@@ -418,7 +418,7 @@ impl App {
 
     /// The keys of a finished work in To review, which has no list of choices:
     /// one letter each, with the meaning it has in the review window (the
-    /// table of docs/src/guide/shortcuts.md). None for a key that means here
+    /// table of docs/src/content/docs/reference/keys.md). None for a key that means here
     /// what it means on every request: the arrows, `↵`, `i`, `o`, `m`, `f`.
     #[allow(clippy::option_option)] // As every key handler here.
     fn finished_key(&mut self, item: &Item, code: KeyCode) -> Option<Option<Effect>> {

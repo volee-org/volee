@@ -2,10 +2,10 @@
 
 - Status: Accepted on 2026-12-30: the person accepted its content, and it ships in 0.32.0. In this
   version volee always asks first (see "Only on a yes, for now"). One practice of [0079](0079-volee-looks-after-good-practice.md)
-  (5.17, `hand_over`). Rests on [0050](0050-a-mission-has-one-branch.md) (one branch per
-  mission, moved forward only by a delivery), [0061](0061-missions-are-lists-of-actions.md)
-  (a mission is a list of actions) and [0006](0006-evidence-before-destruction.md).
-  Adds no proof to what closing a mission may delete ([0035](0035-closing-a-mission-tidies.md)).
+  (5.17, `hand_over`). Rests on [0050](0050-one-branch-per-mission.md) (one branch per
+  mission, moved forward only by a delivery), [0061](0061-all-work-is-a-mission.md)
+  (a mission is a list of actions) and [0006](0006-delivery-evidence.md).
+  Adds no proof to what closing a mission may delete ([0035](0035-closing-deletes-proven-branches.md)).
 - Date: 2026-12-30
 
 ## Context

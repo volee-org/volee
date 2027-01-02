@@ -1,0 +1,19 @@
+---
+// Before the page is drawn: the theme the reader chose, or the one of the system.
+---
+<script is:inline>
+  {
+    document.documentElement.classList.add('js');
+    const light = matchMedia('(prefers-color-scheme: light)');
+    const chosen = () => { try { return localStorage.getItem('starlight-theme'); } catch { return null; } };
+    const put = (theme) => { document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark'; dispatchEvent(new CustomEvent('volee:theme')); };
+    put(chosen() || (light.matches ? 'light' : 'dark'));
+    light.addEventListener('change', (e) => { if (!chosen()) put(e.matches ? 'light' : 'dark'); });
+    addEventListener('click', (e) => {
+      if (!e.target.closest('[data-switch-theme]')) return;
+      const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('starlight-theme', theme); } catch { /* a private window keeps nothing */ }
+      put(theme);
+    });
+  }
+</script>

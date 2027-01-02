@@ -697,8 +697,7 @@ fn no_instruction_says_the_old_rules() {
     for entry in std::fs::read_dir(root.join("crates")).unwrap() {
         read(&entry.unwrap().path().join("src"), &mut all);
     }
-    read(&root.join("docs/src/guide"), &mut all);
-    read(&root.join("docs/src/reference"), &mut all);
+    read(&root.join("docs/src/content/docs"), &mut all);
     for one in ["launch/seat.rs", "src/example.lua", "reference/mcp.md"] {
         assert!(all.iter().any(|(path, _)| path.ends_with(one)), "{one}");
     }
