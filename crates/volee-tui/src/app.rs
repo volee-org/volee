@@ -1998,6 +1998,37 @@ impl App {
         }
     }
 
+    /// What the dialog asks the daemon of its subject, once the person paused.
+    pub fn next_subject(&mut self) -> Option<Effect> {
+        let now = self.now;
+        let Some(Overlay::New(form)) = &mut self.overlay else {
+            return None;
+        };
+        let question = form.next_question(now)?;
+        Some(Effect::Call(Call::Judge(question)))
+    }
+
+    /// Whether that question is still to leave.
+    pub(crate) fn subject_waits(&self) -> bool {
+        matches!(&self.overlay, Some(Overlay::New(form)) if form.question_waits())
+    }
+
+    /// The answer to it: the launch goes on when Enter waited for it, and nothing was
+    /// found.
+    pub(crate) fn subject_judged(
+        &mut self,
+        question: volee_proto::subject::JudgeParams,
+        judged: volee_proto::subject::Judged,
+    ) -> Option<Effect> {
+        let Some(Overlay::New(form)) = &mut self.overlay else {
+            return None;
+        };
+        if form.judged(question, judged) {
+            return self.form_key(KeyCode::Enter);
+        }
+        None
+    }
+
     pub(crate) fn form_key(&mut self, key: KeyCode) -> Option<Effect> {
         let Some(Overlay::New(form)) = &mut self.overlay else {
             return None;
@@ -2041,6 +2072,7 @@ impl App {
             }
             FormKey::Launch => {
                 let mut request = form.request();
+                request.subject = form.said_of_the_subject();
                 match main {
                     Some(Ok(repo)) => {
                         if !request.remember.is_empty() {
@@ -2239,7 +2271,15 @@ impl App {
             && key.code == KeyCode::Char('o')
             && let Some(Overlay::New(form)) = &mut self.overlay
         {
-            form.whole = !form.whole;
+            form.whole = !form.whole && !form.hides_the_command();
+            return None;
+        }
+        // No field takes it, and no multiplexer: `ctrl+b` is the prefix of three.
+        if control
+            && key.code == KeyCode::Char('n')
+            && let Some(Overlay::New(form)) = &mut self.overlay
+            && form.turn_apart()
+        {
             return None;
         }
         // The explanation of a review has one: ctrl+x stops its writing.

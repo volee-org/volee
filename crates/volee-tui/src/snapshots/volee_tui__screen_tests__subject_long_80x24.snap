@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: shown
+---
+ VOLEE   ◉ 1 waits for you  api-orders                           ✓ 1 to review
+ ╔═ new mission ══════════════════════════════════════════════════════════════╗
+┏║    what         te the landing page into Spanish, with the product names   ║┓
+┃║    repository   ‹ shop-api ›   /work/shop-api                              ║┃
+┃║    name         translate-landing-page-into   from your words              ║┃
+┃║    agents       ‹ one ›   or a coordinator that starts several             ║┃
+┃║    under        ‹ nobody ›                                                 ║┃
+┃║    model        ‹ opus ›   in doubt: writes code · d keeps your own        ║┃
+┃║    effort       ‹ medium ›                                                 ║┃
+┃║    questions    [ ] first   it asks you first, with advised answers        ║┃
+┃║                                                                            ║┃
+┃║  One agent does it all. No branch is shown until it writes something.      ║┃
+┃║                                                                            ║┃
+┃║  NOT SURE      is it the subject of landing-page-of-the-product-redesig…?  ║┃
+┃║                Redesign every part of the landing page Redesign every…     ║┃
+┃║                in common: landing, landing, landing, landing, landing…     ║┃
+┃║    › 1 The same           joins landing-page-of-the-pro…                   ║┃
+┃║      2 Another subject    opens translate-landing-page-… beside it         ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║  ↑↓ 1-2 choose, then ↵ launches   tab next field   esc cancel              ║┃
+┗╚════════════════════════════════════════════════════════════════════════════╝┛
+ NEW   esc close

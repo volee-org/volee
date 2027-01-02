@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: shown
+---
+ VOLEE   ◉ 1 waits for you  api-orders                           ✓ 1 to review
+ ╔═ new mission ══════════════════════════════════════════════════════════════╗
+┏║    what         te the landing page into Spanish, with the product names   ║┓
+┃║    repository   ‹ shop-api ›   /work/shop-api                              ║┃
+┃║    name         translate-landing-page-into   from your words              ║┃
+┃║    agents       ‹ one ›   or a coordinator that starts several             ║┃
+┃║    under        ‹ nobody ›                                                 ║┃
+┃║    model        ‹ opus ›   in doubt: writes code · d keeps your own        ║┃
+┃║    effort       ‹ medium ›                                                 ║┃
+┃║    questions    [ ] first   it asks you first, with advised answers        ║┃
+┃║                                                                            ║┃
+┃║  NOT SURE      is it the subject of one of these?                          ║┃
+┃║    landing  in common: landing, product                                    ║┃
+┃║    prices   in common: page                                                ║┃
+┃║    menu     in common: page                                                ║┃
+┃║    and 1 more: footer                                                      ║┃
+┃║    › 1 The same as landing    joins landing, as one more action            ║┃
+┃║      2 The same as prices     joins prices, as one more action             ║┃
+┃║      3 The same as menu       joins menu, as one more action               ║┃
+┃║      4 Another subject        opens translate-landing-page-… beside them   ║┃
+┃║                                                                            ║┃
+┃║  ↑↓ 1-4 choose, then ↵ launches   tab next field   esc cancel              ║┃
+┗╚════════════════════════════════════════════════════════════════════════════╝┛
+ NEW   esc close

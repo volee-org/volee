@@ -34,6 +34,7 @@ pub(super) fn of(request: &Request) -> OpenParams {
         },
         because: request.because.clone(),
         yes: request.yes,
+        subject: request.subject.clone(),
         ..OpenParams::default()
     }
 }

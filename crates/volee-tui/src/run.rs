@@ -776,6 +776,7 @@ fn interface(options: &Options, alone: bool) -> Closed {
             app.answer_due(),
             app.next_output(),
             app.next_tails(),
+            app.next_subject(),
         ];
         for next in nexts {
             if let Some(Effect::Call(asked)) = next {
@@ -1540,6 +1541,16 @@ pub(crate) fn call(asked: &Call, socket: &Path, sender: Carrier) {
                 });
                 let reply = Reply::Changed(asked, Box::new(answer));
                 let _ = sender.send(Message::Reply(Box::new(reply)));
+                return;
+            }
+            Call::Judge(params) => {
+                // Enter may wait for it: a daemon that does not answer is not waited for.
+                let within = Duration::from_secs(4);
+                let asked = params.clone();
+                let said =
+                    blocking::call::<volee_proto::subject::SubjectJudge>(&socket, params, within);
+                let judged = said.unwrap_or_default();
+                let _ = sender.send(Message::Reply(Box::new(Reply::Judged(asked, judged))));
                 return;
             }
             Call::Beside(params) => {

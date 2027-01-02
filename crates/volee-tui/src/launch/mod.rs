@@ -19,6 +19,7 @@ pub mod prepare;
 mod run;
 mod seat;
 mod setup;
+mod subject;
 mod together;
 mod view;
 
@@ -147,6 +148,8 @@ pub struct Request {
     pub because: Option<String>,
     /// The launch that waits which the person opens with this one.
     pub yes: Option<u32>,
+    /// What the person says of its subject, in the dialog.
+    pub subject: Option<volee_proto::subject::Said>,
     /// Whether volee chose the model, and the effort: [`choose`] says so.
     pub chosen: (bool, bool),
 }

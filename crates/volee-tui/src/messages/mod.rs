@@ -47,7 +47,7 @@ use crate::app::{App, Effect};
 use crate::drawer::Drawer;
 pub(crate) use answer::READ_MS;
 pub(crate) use items::Kind;
-pub(crate) use items::{ANOTHER, beside_line, opinion_numbered, unanswered_above};
+pub(crate) use items::{ANOTHER, beside_line, in_common, opinion_numbered, unanswered_above};
 use items::{Chosen, Go, Item};
 use outbox::Outbox;
 #[cfg(test)]

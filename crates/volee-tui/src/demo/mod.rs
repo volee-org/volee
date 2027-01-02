@@ -397,8 +397,9 @@ impl App {
             | Call::Projects
             | Call::TakeBack(..)
             | Call::LeaveEnded(_)
-            // No invented launch waits.
+            // No invented launch waits, and the daemon is asked nothing.
             | Call::Beside(_)
+            | Call::Judge(_)
             | Call::ExplainFollow(_) => None,
             Call::TuneCancel(session) => {
                 let moved = self.changed(|snapshot, _| {

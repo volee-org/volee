@@ -159,6 +159,8 @@ pub enum Call {
     LeaveEnded(String),
     /// Take back a message volee holds: the session, its number, its words.
     TakeBack(String, i64, String),
+    /// Whether an open mission has the subject of what is typed in the dialog.
+    Judge(volee_proto::subject::JudgeParams),
     /// Join a launch that waits to a mission, or drop it (ADR 0093).
     Beside(volee_proto::subject::AnswerParams),
     /// The projects, ignored and with sessions.
@@ -283,6 +285,11 @@ pub enum Reply {
     Changed(
         Box<volee_proto::work::ActParams>,
         Box<volee_proto::work::Answer>,
+    ),
+    /// What was found of the subject of what was typed: nothing when nobody answers.
+    Judged(
+        volee_proto::subject::JudgeParams,
+        volee_proto::subject::Judged,
     ),
     /// What became of a launch that waited for the person.
     Beside(Box<volee_proto::work::Answer>),
@@ -2102,6 +2109,7 @@ impl App {
                 self.act.projects = list;
             }
             Reply::Settings(settings) => self.act.settings = settings,
+            Reply::Judged(asked, judged) => return self.subject_judged(asked, judged),
             Reply::Beside(answer) => return self.beside_said(*answer),
             Reply::Changed(asked, answer) => return self.change_answered(&asked, *answer),
             Reply::Renamed(asked, answer) => self.name_answered(&asked, *answer),
@@ -2215,6 +2223,7 @@ impl App {
         // What the bottom line says of a dropped key goes away in time.
         self.dropped_words()
             .map(|_| 250)
+            .or_else(|| self.subject_waits().then_some(100))
             .or_else(|| self.asks_move().then_some(1000))
             .or_else(|| self.read_waits().then_some(reading))
             .or_else(|| self.output_wakes())

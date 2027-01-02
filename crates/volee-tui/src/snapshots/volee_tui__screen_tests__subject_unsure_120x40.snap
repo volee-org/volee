@@ -1,0 +1,44 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: shown
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                   ✓ 1 to review   3 at work · 2 missions
+ ◇ 2 without a role · L links them
+╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━┓
+│ ▾ LEADS ──────────────── │┃             ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗             ┃
+│   ◆ lead-shop          ◉ │┃             ║ missions 2  workers 3                                        ║             ┃
+│                          │┃             ║ shop                                                         ║             ┃
+│ ▾ MISSIONS ───────────── │┃             ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║             ┃
+│   ▣ auth-refactor      ● │┃             ║ Opus 5.5                                                     ║             ┃
+│   ▣ checkout╔═ new mission ════════════════════════════════════════════════════════════════════════════╗             ┃
+│             ║                                                                                          ║             ┃
+│ ▾ ON THEIR O║    what         Translate the landing page into Spanish, with the product names          ║◉ 1 waits ─┐ ┃
+│   ● nightly-║    repository   ‹ shop-api ›   /work/shop-api                                            ║r cart     │ ┃
+│   ○ try-rata║    name         translate-landing-page-into   from your words                            ║rking      │ ┃
+│             ║    agents       ‹ one ›   or a coordinator that starts several                           ║eb         │ ┃
+│             ║    under        ‹ nobody ›                                                               ║           │ ┃
+│             ║    model        ‹ opus ›   in doubt: writes code · d keeps your own                      ║───────────┘ ┃
+│             ║    effort       ‹ medium ›                                                               ║ermission ━┓ ┃
+│             ║    questions    [ ] first   it asks its questions first, each with an advised answer     ║s -q       ┃ ┃
+│             ║                                                                                          ║       38% ┃ ┃
+│             ║  One agent does it all. No branch is shown until it writes something.                    ║pen ━━━━━━━┛ ┃
+│             ║                                                                                          ║      2 min  ┃
+│             ║  NOT SURE      is it the subject of landing?                                             ║      4 min  ┃
+│             ║                Redesign the landing page of the product                                  ║ · 26 min ─╮ ┃
+│             ║                in common: landing, product                                               ║           │ ┃
+╰─ ? keys ────║    › 1 The same           joins landing, as one more action                              ║points     │ ┃
+╭─ api-orders ║      2 Another subject    opens translate-landing-page-… beside it                       ║           │ ┃
+│ ◉ permission║                                                                                          ║           │ ┃
+│ Bash  pytest║                                                                                          ║───────────╯ ┃
+│ tests/orders║                                                                                          ║g · 3 min ─╮ ┃
+│ Run the orde║  ↑↓ 1-2 choose, then ↵ launches   tab next field   esc cancel                            ║           │ ┃
+│ repo     sho║                                                                                          ║       22% │ ┃
+│ branch   fea╚══════════════════════════════════════════════════════════════════════════════════════════╝ge         │ ┃
+│ changes  +212 −18 ↑3     │┃                                                   │ feat/checkout                      │ ┃
+│ mission  checkout        │┃                                                   ╰────────────────────────────────────╯ ┃
+│ role     worker          │┃                                                                                          ┃
+│ model    Opus 5.5        │┃                                                                                          ┃
+│ ctx      38%             │┃                                                                                          ┃
+│ where    a terminal      │┃                                                                                          ┃
+╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ NEW   esc close

@@ -547,6 +547,7 @@ impl App {
         Some(match call {
             // Reads, and the time asked for while one types.
             Call::Extend(_)
+            | Call::Judge(_)
             | Call::Work(_)
             | Call::MergeRead(_)
             | Call::Journal

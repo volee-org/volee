@@ -41,6 +41,8 @@ pub(crate) enum Field {
     WorkerEffort,
     /// Questions first: off unless ticked.
     Questions,
+    /// The answers to a doubt on the subject (ADR 0093).
+    Subject,
 }
 
 /// What a key asked for.
@@ -112,6 +114,8 @@ pub struct Form {
     pub(crate) refused: Option<String>,
     /// A free name offered after a refusal for a name in use: Tab takes it.
     pub(crate) offered: Option<String>,
+    /// Whether an open mission has its subject, as the daemon says.
+    pub(super) subject: super::subject::Subject,
 }
 
 /// Where `value` is in `list`.
@@ -396,6 +400,9 @@ impl Form {
         if remembers {
             fields.push(Field::Remember);
         }
+        if self.doubts() {
+            fields.push(Field::Subject);
+        }
         fields
     }
 
@@ -515,13 +522,14 @@ impl Form {
                 self.worker_effort = turn(self.worker_effort, by, self.worker_efforts().len());
             }
             Field::Questions => self.questions = !self.questions,
-            Field::Name | Field::Task | Field::Path | Field::Remember => {}
+            Field::Name | Field::Task | Field::Path | Field::Remember | Field::Subject => {}
         }
     }
 
     /// A key press.
     pub fn key(&mut self, key: KeyCode) -> FormKey {
         self.refused = None;
+        self.subject.held = false;
         // Back to the fields; `esc` does no more than that.
         if std::mem::take(&mut self.whole) && key == KeyCode::Esc {
             return FormKey::Filling;
@@ -542,7 +550,13 @@ impl Form {
         match key {
             KeyCode::Esc => return FormKey::Cancel,
             KeyCode::Enter if self.adds_path() => return FormKey::AddPath,
+            // Nothing is chosen for the person.
+            KeyCode::Enter if self.doubts() && self.subject.chosen.is_none() => {
+                self.to_the_subject();
+            }
+            KeyCode::Enter if self.awaits() => self.subject.held = true,
             KeyCode::Enter => return FormKey::Launch,
+            key if on == Field::Subject && self.answer_key(key) => {}
             KeyCode::Tab if on == Field::Path => {
                 match paths::complete(self.typed(), &self.suggestions, self.suggestion, &self.home)
                 {

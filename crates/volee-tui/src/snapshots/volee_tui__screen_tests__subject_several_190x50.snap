@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: shown
+---
+ VOLEE   ◉ 1 waits for you  api-orders 12 min                                                                                                         ✓ 1 to review   3 at work · 2 missions
+ ◇ 2 without a role · L links them
+╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  finished 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────────────── │┃                                             ╔═ ◆ LEAD lead-shop ════════════════════════ ◉ 1 worker waits ═╗                                             ┃
+│   ◆ lead-shop                ◉ │┃                                             ║ missions 2  workers 3                                        ║                                             ┃
+│                                │┃                                             ║ shop                                                         ║                                             ┃
+│ ▾ MISSIONS ─────────────────── │┃                                             ║ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         ║                                             ┃
+│   ▣ auth-refactor            ● │┃                                             ║ Opus 5.5                                                     ║                                             ┃
+│   ▣ checkout                 ◉ │┃                                             ╚══════════════════════════════════════════════════════════════╝                                             ┃
+│                                │┃                                                                             ┃                                                                            ┃
+│ ▾ ON THEIR OWN ─────────────── │┃                                                                             ┃                                                                            ┃
+│   ● nightly-deps             ● │┃                                                                             ┃                                                                            ┃
+│   ○ try-ratatui              ○ │┃              ╔═ new mission ════════════════════════════════════════════════════════════════════════════╗                                                ┃
+│                                │┃              ║                                                                                          ║                                                ┃
+│                                │┃              ║    what         Translate the landing page into Spanish, with the product names          ║                                                ┃
+│                                │┃              ║    repository   ‹ shop-api ›   /work/shop-api                                            ║1 waits ─┐   ┏━ api-orders ━ ▷1 ◉ permission ━┓ ┃
+│                                │┃              ║    name         translate-landing-page-into   from your words                            ║ per     │┈•┈┃ Bash: pytest tests/orders -q   ┃ ┃
+│                                │┃              ║    agents       ‹ one ›   or a coordinator that starts several                           ║         │ ┊ ┃ +212 −18 ↑3                    ┃ ┃
+│                                │┃              ║    under        ‹ nobody ›                                                               ║ working │ ┊ ┃ Builds the orders API behind … ┃ ┃
+│                                │┃              ║    model        ‹ opus ›   in doubt: writes code · d keeps your own                      ║p-web    │ ┊ ┃ feat/orders                    ┃ ┃
+│                                │┃              ║    effort       ‹ medium ›                                                               ║         │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%               ┃ ┃
+│                                │┃              ║    questions    [ ] first   it asks its questions first, each with an advised answer     ║         │ ┊ ┗━ + zoom · M answer · ↵ open ━━━┛ ┃
+│                                │┃              ║                                                                                          ║─────────┘ ┊   ◇ cart totals             2 min  ┃
+│                                │┃              ║  One agent does it all. No branch is shown until it writes something.                    ║           ┊   ◎ watch the build         4 min  ┃
+│                                │┃              ║                                                                                          ║           ┊   ▷ cargo test --workspace  5 min  ┃
+│                                │┃              ║  NOT SURE      is it the subject of one of these?                                        ║           ┊                                    ┃
+│                                │┃              ║    landing  in common: landing, product                                                  ║           ┊ ╭─ docs-api ──────── ✓ finished ─╮ ┃
+│                                │┃              ║    prices   in common: page                                                              ║           •┈│ +40 −0 ↑1                      │ ┃
+│                                │┃    On their o║    menu     in common: page                                                              ║           ┊ │ Documents the orders endpoints │ ┃
+│                                │┃    ╭╌ nightly║    and 1 more: footer                                                                    ║           ┊ │ docs/orders                    │ ┃
+│                                │┃    ╎ deps    ║    › 1 The same as landing    joins landing, as one more action                          ║           ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%               │ ┃
+│                                │┃    ╎ ctx ▰▰▰▱║      2 The same as prices     joins prices, as one more action                           ║           ┊ │ Haiku 4.5                      │ ┃
+│                                │┃    ╎ Opus 5.5║      3 The same as menu       joins menu, as one more action                             ║           ┊ ╰────────────────────────────────╯ ┃
+│                                │┃    ╰╌╌╌╌╌╌╌╌╌║      4 Another subject        opens translate-landing-page-… beside them                 ║           ┊                                    ┃
+╰─ ? keys ───────────────────────╯┃              ║                                                                                          ║           ┊                                    ┃
+╭─ api-orders ───────────────────╮┃              ║  ↑↓ 1-4 choose, then ↵ launches   tab next field   esc cancel                            ║           ┊                                    ┃
+│ ◉ permission · 12 min          │┃              ║                                                                                          ║           ┊                                    ┃
+│ Bash  pytest tests/orders -q   │┃              ╚══════════════════════════════════════════════════════════════════════════════════════════╝           ┊ ╭─ web-checkout ───── ● working ─╮ ┃
+│ Run the order tests            │┃                                                                                                                     •┈│ changes CartPage.tsx           │ ┃
+│ repo     shop-api              │┃                                                                                                                       │ +96 −4 ↑1                      │ ┃
+│ branch   feat/orders           │┃                                                                                                                       │ Rebuilds the checkout page     │ ┃
+│ changes  +212 −18 ↑3           │┃                                                                                                                       │ feat/checkout                  │ ┃
+│ mission  checkout              │┃                                                                                                                       │ ctx ▰▰▱▱▱▱▱▱ 22%               │ ┃
+│ role     worker                │┃                                                                                                                       │ Opus 5.5                       │ ┃
+│ model    Opus 5.5              │┃                                                                                                                       ╰────────────────────────────────╯ ┃
+│ ctx      38%                   │┃                                                                                                                                                          ┃
+│ where    a terminal            │┃                                                                                                                                                          ┃
+│ ◇ cart totals                  │┃                                                                                                                                                          ┃
+╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+ NEW   esc close

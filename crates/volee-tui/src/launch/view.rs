@@ -6,6 +6,7 @@ use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr;
 
 use super::form::Field;
+use super::subject::Tone;
 use super::{Form, Kind, Setup, Where, plan};
 use crate::draw::{put, windows};
 use crate::missions::choice;
@@ -50,20 +51,60 @@ pub(crate) fn draw(form: &Form, setup: &Setup, buffer: &mut Buffer, area: Rect) 
         Field::Repositories => "tab next field   ←→ move   space tick   ↵ launch   esc cancel",
         Field::Path => "tab complete, then next field   ↑↓ suggestion   ↵ launch   esc cancel",
         Field::Remember | Field::Questions => "tab next field   space tick   ↵ launch   esc cancel",
-        Field::Task | Field::Name => "tab next field   ↵ launch   esc cancel",
+        Field::Subject | Field::Task | Field::Name => "tab next field   ↵ launch   esc cancel",
         _ => "tab next field   ←→ change   ↵ launch   esc cancel",
     };
+    let of_the_subject = form.keys_of_the_subject(usize::from(inside.width.saturating_sub(4)));
+    let of_the_subject = of_the_subject.filter(|_| !form.whole && !form.adds_path());
+    let keys = of_the_subject.as_deref().unwrap_or(keys);
     for (y, (line, style)) in (inside.y..).zip(lines) {
+        let (line, effect) = line.split_once(EFFECT).unwrap_or((&line, ""));
         put(
             buffer,
             inside.x + 2,
             y,
             inside.width.saturating_sub(4),
-            &line,
+            line,
             style,
+        );
+        let start = u16::try_from(line.width()).unwrap_or(u16::MAX);
+        let left = inside.width.saturating_sub(4).saturating_sub(start);
+        let dim = fg(theme::DIM);
+        put(
+            buffer,
+            (inside.x + 2).saturating_add(start),
+            y,
+            left,
+            effect,
+            dim,
         );
     }
     windows::foot(buffer, inside, keys);
+}
+
+/// Before what an answer does, which is dim.
+const EFFECT: char = '\u{1}';
+
+/// What is said of the subject, in the place of what will run.
+fn subject(form: &Form, room: usize) -> Vec<(String, Style)> {
+    let mut lines = vec![(String::new(), fg(theme::TEXT))];
+    for (words, tone) in form.about_the_subject(room) {
+        lines.push(match tone {
+            Tone::Same => (words, bold(theme::MAUVE)),
+            Tone::Doubt => (words, bold(theme::YELLOW)),
+            Tone::Dim => (words, fg(theme::DIM)),
+            Tone::Fact => (words, fg(theme::YELLOW)),
+            Tone::Answer { chosen, effect } => {
+                let style = if chosen {
+                    bold(theme::LAVENDER)
+                } else {
+                    fg(theme::TEXT)
+                };
+                (format!("{words}{EFFECT}{effect}"), style)
+            }
+        });
+    }
+    lines
 }
 
 /// Each line cut at spaces to `room` columns; what follows the first line is
@@ -71,7 +112,7 @@ pub(crate) fn draw(form: &Form, setup: &Setup, buffer: &mut Buffer, area: Rect) 
 fn wrapped(lines: Vec<(String, Style)>, room: usize) -> Vec<(String, Style)> {
     let mut out = Vec::new();
     for (line, style) in lines {
-        if line.width() <= room {
+        if line.width() <= room || line.contains(EFFECT) {
             out.push((line, style));
             continue;
         }
@@ -328,6 +369,8 @@ fn body(
                 let value = with_words(&format!("[{tick}] first"), &said, room);
                 lines.push(line(field, "questions", value));
             }
+            // Below, in the place of what will run.
+            Field::Subject => {}
             Field::WorkerEffort => {
                 lines.push(line(
                     field,
@@ -358,7 +401,16 @@ fn body(
             );
         }
     }
-    lines.extend(will_run(form, setup, room, small));
+    if form.found().is_some() {
+        lines.extend(subject(form, room));
+    }
+    if !form.hides_the_command() {
+        lines.extend(will_run(form, setup, room, small));
+    }
+    if form.subject.held {
+        let asks = "Looking whether an open mission has this subject…".to_owned();
+        lines.push((asks, fg(theme::DIM)));
+    }
     if let Some(why) = &form.refused {
         lines.extend(why.lines().map(|line| (line.to_owned(), fg(theme::RED))));
     }

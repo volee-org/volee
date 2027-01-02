@@ -43,7 +43,8 @@ pub(crate) fn beside_line(id: u32) -> String {
 
 /// What was found in both, without where it was found when it is only words.
 pub(crate) fn in_common(fact: &str) -> String {
-    let words = fact.split_once("words in common (");
+    let mut said = ["words in common (", "same subject ("].into_iter();
+    let words = said.find_map(|start| fact.split_once(start));
     let words = words.and_then(|(_, rest)| rest.strip_suffix(')'));
     honest(words.unwrap_or(fact))
 }
@@ -1077,6 +1078,7 @@ mod tests {
             in_common(&format!("its objective: {words}")),
             "landing, product"
         );
+        assert_eq!(in_common("its name: same subject (landing)"), "landing");
         let path = format!("action 2: {}", Fact::Path("src/cart.rs".to_owned()));
         assert_eq!(in_common(&path), path);
     }

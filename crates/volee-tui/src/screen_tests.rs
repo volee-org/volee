@@ -2001,3 +2001,195 @@ fn the_weight_of_a_conversation_at_the_three_sizes() {
     app.now = NOW + crate::fixture::minutes(-60).abs();
     assert!(screen(&mut app, 190, 50).contains("38% cold"));
 }
+
+/// The dialog of a worker in `api`, with `task` typed and the daemon's answer to it.
+fn of_a_subject(task: &str, judged: &volee_proto::subject::Judged) -> App {
+    let mut app = app();
+    app.launching = launching();
+    let api = crate::launch::Repo::at(std::path::Path::new("/work/shop-api"));
+    app.launching.repos.push(api);
+    screen(&mut app, 120, 40);
+    space(&mut app, "aw");
+    app.paste(task);
+    let asked = asked_of_it(&mut app);
+    assert_eq!(app.subject_judged(asked, judged.clone()), None);
+    app
+}
+
+/// The question that leaves once the person paused.
+fn asked_of_it(app: &mut App) -> volee_proto::subject::JudgeParams {
+    assert_eq!(app.next_subject(), None, "not while they type");
+    assert!(app.subject_waits());
+    app.now += 250;
+    let Some(Effect::Call(Call::Judge(asked))) = app.next_subject() else {
+        panic!("the daemon is asked")
+    };
+    assert_eq!(app.next_subject(), None, "once");
+    asked
+}
+
+fn control(app: &mut App, c: char) -> Option<Effect> {
+    app.key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL))
+}
+
+const TEXTS: &str = "Translate the landing page into Spanish, with the product names";
+
+fn landing() -> volee_proto::subject::Candidate {
+    crate::messages::beside_tests::candidate(
+        "landing",
+        "Redesign the landing page of the product",
+        "landing, product",
+    )
+}
+
+fn unsure(candidates: Vec<volee_proto::subject::Candidate>) -> volee_proto::subject::Judged {
+    volee_proto::subject::Judged {
+        same: None,
+        unsure: candidates,
+    }
+}
+
+fn same() -> volee_proto::subject::Judged {
+    volee_proto::subject::Judged {
+        same: Some(landing()),
+        unsure: Vec::new(),
+    }
+}
+
+/// What the launch says of its subject.
+fn subject_of(effect: Option<Effect>) -> Option<volee_proto::subject::Said> {
+    match effect {
+        Some(Effect::Launch(request)) => request.subject,
+        other => panic!("a launch: {other:?}"),
+    }
+}
+
+#[test]
+fn the_dialog_joins_the_same_subject_and_one_key_opens_another_mission() {
+    use volee_proto::subject::Said;
+    let mut app = of_a_subject(TEXTS, &same());
+    let shown = screen(&mut app, 120, 40);
+    assert!(
+        shown.contains("it joins landing, as one more action"),
+        "{shown}"
+    );
+    assert!(shown.contains("↵ join landing"), "{shown}");
+    assert!(!shown.contains("WILL RUN"), "{shown}");
+    let mut other = app.clone();
+    assert_eq!(subject_of(press(&mut app, &[KeyCode::Enter])), None);
+    // Nothing typed is lost by that key, and it goes back.
+    assert_eq!(control(&mut other, 'n'), None);
+    let shown = screen(&mut other, 120, 40);
+    assert!(
+        shown.contains("WILL RUN") && shown.contains("↵ launch"),
+        "{shown}"
+    );
+    control(&mut other, 'n');
+    assert!(!screen(&mut other, 120, 40).contains("WILL RUN"));
+    control(&mut other, 'n');
+    assert_eq!(
+        subject_of(press(&mut other, &[KeyCode::Enter])),
+        Some(Said::Other(vec!["l-landing".to_owned()]))
+    );
+}
+
+#[test]
+fn a_doubt_is_answered_by_the_person_and_nothing_is_chosen_for_them() {
+    use volee_proto::subject::Said;
+    let app = of_a_subject(TEXTS, &unsure(vec![landing()]));
+    let answered = |keys: &[KeyCode]| {
+        let mut app = app.clone();
+        // The first Enter goes to the answers, the second one launches nothing.
+        assert_eq!(press(&mut app, &[KeyCode::Enter, KeyCode::Enter]), None);
+        press(&mut app, keys)
+    };
+    let (one, two) = (KeyCode::Char('1'), KeyCode::Char('2'));
+    let (joins, opens) = (
+        Some(Said::Same("l-landing".to_owned())),
+        Some(Said::Other(vec!["l-landing".to_owned()])),
+    );
+    assert_eq!(subject_of(answered(&[one, KeyCode::Enter])), joins);
+    assert_eq!(
+        subject_of(answered(&[KeyCode::Down, KeyCode::Enter])),
+        joins
+    );
+    assert_eq!(subject_of(answered(&[two, KeyCode::Enter])), opens);
+    assert_eq!(answered(&[KeyCode::Char('3'), KeyCode::Enter]), None);
+    // A digit is a letter of the task while it is typed.
+    let mut typing = app.clone();
+    press(&mut typing, &[one]);
+    assert!(!screen(&mut typing, 120, 40).contains("NOT SURE"));
+    // Another subject than several is said of each of them, the fourth too.
+    let names = ["landing", "prices", "menu", "footer"];
+    let several = names.map(|name| crate::messages::beside_tests::candidate(name, "", "page"));
+    let mut app = of_a_subject(TEXTS, &unsure(several.to_vec()));
+    press(&mut app, &[KeyCode::Enter, KeyCode::Char('4')]);
+    let all = names.map(|name| format!("l-{name}")).to_vec();
+    assert_eq!(
+        subject_of(press(&mut app, &[KeyCode::Enter])),
+        Some(Said::Other(all))
+    );
+}
+
+#[test]
+fn a_late_answer_or_none_leaves_the_dialog_as_it_was() {
+    use volee_proto::subject::Judged;
+    let mut app = of_a_subject(TEXTS, &Judged::default());
+    let before = screen(&mut app, 120, 40);
+    assert!(before.contains("WILL RUN"), "{before}");
+    app.paste(" too");
+    let late = asked_of_it(&mut app);
+    app.paste(", and the menu");
+    assert_eq!(app.subject_judged(late, same()), None);
+    assert!(!screen(&mut app, 120, 40).contains("SAME SUBJECT"));
+    // Enter waits for the answer to what is typed now, and a key takes that back.
+    let now = asked_of_it(&mut app);
+    assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
+    assert!(screen(&mut app, 120, 40).contains("Looking whether"));
+    let mut back = app.clone();
+    press(&mut back, &[KeyCode::Tab]);
+    assert_eq!(back.subject_judged(now.clone(), Judged::default()), None);
+    let launched = app.subject_judged(now, Judged::default());
+    assert_eq!(subject_of(launched), None);
+}
+
+#[test]
+fn the_dialog_asks_nothing_of_a_launch_that_opens_no_mission() {
+    let mut app = app();
+    app.launching = launching();
+    screen(&mut app, 120, 40);
+    space(&mut app, "al");
+    app.paste("boss");
+    app.now += 1_000;
+    assert_eq!(app.next_subject(), None);
+    assert!(!app.subject_waits());
+}
+
+#[test]
+fn the_dialog_of_each_subject() {
+    let mut long = landing();
+    long.name = "landing-page-of-the-product-redesigned-for-the-spring".to_owned();
+    long.objective = "Redesign every part of the landing page ".repeat(6);
+    long.fact = format!(
+        "its objective: words in common ({})",
+        "landing, ".repeat(20)
+    );
+    let more = ["prices", "menu", "footer"]
+        .map(|name| crate::messages::beside_tests::candidate(name, "", "page"));
+    let several = [vec![landing()], more.to_vec()].concat();
+    for (width, height) in crate::messages::beside_tests::SIZES {
+        for (name, judged) in [
+            ("same", same()),
+            ("unsure", unsure(vec![landing()])),
+            ("long", unsure(vec![long.clone()])),
+            ("several", unsure(several.clone())),
+        ] {
+            let mut app = of_a_subject(TEXTS, &judged);
+            if name != "same" {
+                press(&mut app, &[KeyCode::Enter, KeyCode::Char('1')]);
+            }
+            let shown = screen(&mut app, width, height);
+            insta::assert_snapshot!(format!("subject_{name}_{width}x{height}"), shown);
+        }
+    }
+}
