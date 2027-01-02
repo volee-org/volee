@@ -322,7 +322,7 @@ pub(super) enum Settled {
     /// It is done with these, and what is said of it.
     Goes(Named, Option<String>),
     /// It waits for the person: nothing is done.
-    Waits(Did),
+    Waits(Box<Did>),
 }
 
 /// Something an agent asks that is no launch: `words`, in the open mission `into`, or
@@ -417,7 +417,7 @@ pub(super) fn settles(here: &Here<'_>, work: Work<'_>) -> Result<Settled, String
             let mut did = Did::refused(message);
             did.answer.ok = true;
             (did.noted, did.waits) = (noted, true);
-            Settled::Waits(did)
+            Settled::Waits(Box::new(did))
         }
     })
 }

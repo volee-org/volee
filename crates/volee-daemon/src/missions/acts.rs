@@ -656,7 +656,7 @@ pub(super) fn asks(
     };
     let (named, line) = match settles(here, Work::of(mission, text, named, door))? {
         Settled::Goes(named, line) => (named, line),
-        Settled::Waits(did) => return Ok(did),
+        Settled::Waits(did) => return Ok(*did),
     };
     let mut did = if proposes {
         subject::propose(here, mission, text, named, &params.key, unsure)?
@@ -686,7 +686,7 @@ fn starts(
     };
     let (named, line) = match settles(here, Work::of(mission, text, named, door))? {
         Settled::Goes(named, line) => (named, line),
-        Settled::Waits(did) => return Ok(did),
+        Settled::Waits(did) => return Ok(*did),
     };
     Ok(start(here, mission, action, named, now, untested)?.with(line))
 }

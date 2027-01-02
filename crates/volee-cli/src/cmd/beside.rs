@@ -119,7 +119,7 @@ fn listed(all: &[Waiting], program: &str) -> String {
                     .map(|m| format!("   beside {}: {} ({})", m.name, m.objective, m.fact)),
             );
         }
-        lines.push(align(&answers(one, program)));
+        lines.push(align(&answers(one, program)).trim_end().to_owned());
         lines.join("\n")
     };
     all.iter().map(one).collect::<Vec<_>>().join("\n\n")

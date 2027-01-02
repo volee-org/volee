@@ -453,7 +453,7 @@ pub(super) fn goes_on(
     };
     let ((model, effort), line) = match settles(here, work)? {
         Settled::Goes(named, line) => (named, line),
-        Settled::Waits(did) => return Ok(did),
+        Settled::Waits(did) => return Ok(*did),
     };
     let params = FixParams {
         model,

@@ -47,7 +47,7 @@ pub(crate) fn joins(here: &Here<'_>, waiting: &Waiting, into: &str) -> Result<Di
                 command_name(),
                 waiting.id
             );
-            return Ok(did);
+            return Ok(*did);
         }
     };
     let mut id = 0;

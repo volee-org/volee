@@ -171,9 +171,9 @@ fn forget(store: &LaunchStore, id: u32, now: i64) -> Result<(), String> {
 
 /// What they answered of the model and the effort of `waiting`, for its agent.
 fn chose(waiting: &Waiting) -> String {
-    let named = |name: &Option<String>| name.clone();
-    let (model, effort) = (named(&waiting.more.model), named(&waiting.more.effort));
-    let model = model.map_or_else(|| "the model of the table".to_owned(), |model| model);
+    let more = &waiting.more;
+    let model = more.model.as_deref().unwrap_or("the model of the table");
+    let effort = more.effort.as_ref();
     let effort = effort.map_or_else(String::new, |effort| format!(", {effort} effort"));
     format!("They chose {model}{effort}")
 }

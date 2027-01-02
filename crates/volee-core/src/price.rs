@@ -26,14 +26,14 @@ pub struct Price {
 
 const fn price(
     (family, model): (&'static str, &'static str),
-    [input, written_5m, written_1h, read, output]: [u32; 5],
+    [input, written_short, written_long, read, output]: [u32; 5],
 ) -> Price {
     Price {
         family,
         model,
         input,
-        written_5m,
-        written_1h,
+        written_5m: written_short,
+        written_1h: written_long,
         read,
         output,
     }
