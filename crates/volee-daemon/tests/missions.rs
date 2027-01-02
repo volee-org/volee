@@ -95,6 +95,10 @@ struct World {
     /// The process that stands for the agents that get messages.
     process: std::process::Child,
     store: Store,
+    /// The sounds that were played.
+    rang: Arc<Mutex<Vec<volee_sound::Kind>>>,
+    /// The file where each notification is a line.
+    notified: PathBuf,
     _dir: tempfile::TempDir,
 }
 
@@ -586,6 +590,19 @@ async fn start_on(
         ..EvidenceSources::default()
     };
     evidence.settings.review.enabled = false;
+    // Never the sounds nor the notifications of this machine.
+    let rang = Arc::new(Mutex::new(Vec::new()));
+    let (rings, home) = (Arc::clone(&rang), root.clone());
+    let sounds = paths.config_file();
+    evidence.chime = Some(volee_daemon::Chime::new(
+        move || volee_sound::Settings::load(&sounds, &home),
+        move |kind, _| rings.lock().unwrap().push(kind),
+    ));
+    let (notified, notifier) = (root.join("notified"), root.join("notify"));
+    let script = format!("#!/bin/sh\necho \"$@\" >> '{}'\n", notified.display());
+    std::fs::write(&notifier, script).unwrap();
+    std::fs::set_permissions(&notifier, std::fs::Permissions::from_mode(0o755)).unwrap();
+    evidence.notifier = Some(volee_daemon::Notifier::with(notifier.to_string_lossy()));
     "false".clone_into(&mut evidence.settings.claude.command);
     let (socket, database) = (paths.socket.clone(), paths.database());
     let config = Config {
@@ -623,6 +640,8 @@ async fn start_on(
         deaf,
         process,
         store: Store::open(&database).unwrap(),
+        rang,
+        notified,
         _dir: dir,
     }
 }

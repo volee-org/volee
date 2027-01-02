@@ -20,6 +20,9 @@ pub(super) struct Refused {
     pub(super) by: String,
     /// The repositories it was for.
     pub(super) roots: Vec<PathBuf>,
+    /// The folders that name an area there.
+    #[serde(default)]
+    pub(super) areas: Vec<String>,
     /// The name and the short line it asked with.
     pub(super) name: String,
     pub(super) words: String,

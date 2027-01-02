@@ -547,8 +547,10 @@ fn change(
         "changes what it has to do"
     };
     // What it was refused to open a moment ago may go there, as an idea at least.
-    let asks = matches!(params.what, Change::Ask { .. });
-    let unsure = asks && subject::was_unsure(here, mission)?;
+    let unsure = match &params.what {
+        Change::Ask { words, .. } => subject::was_unsure(here, mission, words)?,
+        _ => false,
+    };
     let may = may_lead(
         here.snapshot,
         here.caller,
@@ -569,7 +571,7 @@ fn change(
     {
         let named = (model.clone(), effort.clone());
         let mut did = subject::propose(here, mission, words, named, &params.key, true)?;
-        subject::settled(here, mission)?;
+        subject::settled(here, mission, words)?;
         did.noted = did.noted.map(|noted| format!("{noted}. {NOT_SURE}"));
         return Ok(did);
     }
@@ -587,7 +589,7 @@ fn change(
             let named = (model, effort);
             let mut did = ask(here, mission, &words, named, now, &params.key, unsure)?;
             if unsure {
-                subject::settled(here, mission)?;
+                subject::settled(here, mission, &words)?;
                 did.noted = did.noted.map(|noted| format!("{noted}. {NOT_SURE}"));
             }
             Ok(did)

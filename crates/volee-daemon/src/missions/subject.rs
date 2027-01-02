@@ -6,6 +6,7 @@ mod answers;
 mod ground;
 mod kept;
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use volee_core::subject::{self as rule, Answer as Judgement, Match, Side, Values};
@@ -410,6 +411,7 @@ pub(super) fn gate(
         memory.refused.push(Refused {
             by: by.clone(),
             roots: ground.projects.iter().map(|p| p.root.clone()).collect(),
+            areas: areas_of(ground),
             name: record.name.clone(),
             words,
             beside: candidates.iter().map(|one| one.launch.clone()).collect(),
@@ -494,6 +496,23 @@ fn share(root: &Path, areas: &[String], one: (&str, &str), other: (&str, &str)) 
     };
     let (one, other) = (text(one), text(other));
     has(one.clone(), &other) || has(other, &one)
+}
+
+/// The folders that name an area in the repositories of a launch.
+fn areas_of(ground: &Ground) -> Vec<String> {
+    let all = ground.projects.iter().flat_map(|p| &p.areas);
+    all.cloned().collect::<BTreeSet<_>>().into_iter().collect()
+}
+
+/// Whether what its caller asks in a mission, `words`, is the launch it was refused.
+fn is_that(refused: &Refused, words: &str) -> bool {
+    let words = one_line(words);
+    let root = refused
+        .roots
+        .first()
+        .map_or(Path::new(""), PathBuf::as_path);
+    let before = (refused.name.as_str(), refused.words.as_str());
+    words == refused.words || share(root, &refused.areas, ("", &words), before)
 }
 
 fn stopped(opened: Opened, noted: Option<String>) -> Gate {
@@ -657,26 +676,34 @@ pub(super) fn propose(
     Ok(Did::done(&name, Some(id), message))
 }
 
-/// Whether `caller` was refused a launch a moment ago because of `mission`: what
-/// it asks there now is that launch. It is then forgotten.
-pub(super) fn was_unsure(here: &Here<'_>, mission: &LaunchRecord) -> Result<bool, String> {
+/// Whether `words`, which the caller asks in `mission`, are a launch it was refused a
+/// moment ago because of that mission. One that shares nothing with it is another
+/// thing, as for a launch ([`reworded`]).
+pub(super) fn was_unsure(
+    here: &Here<'_>,
+    mission: &LaunchRecord,
+    words: &str,
+) -> Result<bool, String> {
     let Caller::Agent(by) = here.caller else {
         return Ok(false);
     };
     let memory = kept(here.store, here.now)?;
-    let its = |refused: &Refused| refused.by == *by && refused.beside.contains(&mission.id);
+    let its = |refused: &Refused| {
+        refused.by == *by && refused.beside.contains(&mission.id) && is_that(refused, words)
+    };
     Ok(memory.refused.iter().any(its))
 }
 
-/// Forgets what `caller` was refused because of `mission`: it joined it.
-pub(super) fn settled(here: &Here<'_>, mission: &LaunchRecord) -> Result<(), String> {
+/// Forgets what the caller was refused because of `mission` and asked there since,
+/// in `words`.
+pub(super) fn settled(here: &Here<'_>, mission: &LaunchRecord, words: &str) -> Result<(), String> {
     let Caller::Agent(by) = here.caller else {
         return Ok(());
     };
     let mut memory = kept(here.store, here.now)?;
-    memory
-        .refused
-        .retain(|refused| refused.by != *by || !refused.beside.contains(&mission.id));
+    memory.refused.retain(|refused| {
+        refused.by != *by || !refused.beside.contains(&mission.id) || !is_that(refused, words)
+    });
     memory.write(here.store)
 }
 

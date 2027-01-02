@@ -6,6 +6,7 @@ use volee_proto::subject::{
     AnswerParams as BesideParams, JudgeParams, Judged, LaunchOpen, More, OpenParams, Opened, Said,
     SubjectAnswer, SubjectJudge, SubjectList, Waiting,
 };
+use volee_sound::Kind;
 use volee_store::StoredLetter;
 
 use super::*;
@@ -266,6 +267,61 @@ async fn a_doubt_starts_nothing_and_an_agent_that_joins_is_marked() {
     let next = world.asks("speed", "Measure how fast the tests run", Some("boss"));
     let opened = world.open(next).await;
     assert!(matches!(opened, Ok(Opened::Alone { .. })), "{opened:?}");
+}
+
+/// Only what it was refused is in doubt: the rest of what it asks there is not.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_mark_of_a_doubt_is_only_on_what_was_refused() {
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    let _by = common::run_by(boss);
+    world.landing(Some("boss")).await;
+    unsure(world.open(world.asks("texts", TEXTS, Some("boss"))).await);
+    for (at, words, marked) in [
+        (1, "Measure how fast the tests run", false),
+        // In other words, as for a launch.
+        (2, SPANISH, true),
+        // It was asked there: nothing is in doubt any more.
+        (3, TEXTS, false),
+    ] {
+        assert!(world.act("landing", ask(words)).await.ok);
+        let card = world.mission("landing", |m| m.actions.len() > at).await;
+        assert_eq!(card.actions[at].unsure, marked, "{words}");
+    }
+}
+
+/// A launch that waits for the person calls them as any question does, once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_launch_that_waits_rings_and_notifies_once() {
+    let mut world = start().await;
+    let boss = world.lead("boss").await;
+    let _by = common::run_by(boss);
+    world.landing(Some("boss")).await;
+    // The client that read a snapshot is an open interface, which shows the request:
+    // nobody is notified while it is there.
+    let socket = Paths::rooted(world.repo.with_file_name("volee")).socket;
+    world.client = Client::connect(&socket).await.unwrap();
+    let questions = || {
+        let rang = world.rang.lock().unwrap();
+        rang.iter().filter(|k| **k == Kind::Question).count()
+    };
+    let told = || std::fs::read_to_string(&world.notified).unwrap_or_default();
+    assert_eq!((questions(), told()), (0, String::new()));
+    let id = world.argued(Some("boss")).await;
+    for _ in 0..200 {
+        if questions() > 0 && !told().is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    // Asked again, it is the same request.
+    assert_eq!(world.argued(Some("boss")).await, id);
+    tokio::time::sleep(Duration::from_millis(800)).await;
+    assert_eq!(questions(), 1);
+    let told = told();
+    assert_eq!(told.lines().count(), 1, "{told}");
+    assert!(told.contains("boss waits for a question"), "{told}");
+    assert!(told.contains(WHY), "{told}");
 }
 
 /// A lead that launches several things at once is held for the one in doubt only.
