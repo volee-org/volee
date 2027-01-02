@@ -270,6 +270,25 @@ impl GitCli {
         self.commit_of(worktree, "HEAD")
     }
 
+    /// When the commit checked out in `worktree` was made, in milliseconds.
+    ///
+    /// # Errors
+    ///
+    /// When git does not answer, or nothing is committed there.
+    pub fn last_commit_at(&self, worktree: &Path) -> Result<i64, GitError> {
+        let said = self
+            .git(worktree)
+            .args(["log", "-1", "--format=%ct", "HEAD"])
+            .stdout()?;
+        let text = String::from_utf8_lossy(&said);
+        let seconds = text.trim().parse::<i64>();
+        seconds
+            .map(|at| at * 1_000)
+            .map_err(|_| GitError::UnknownRevision {
+                revision: "HEAD".to_owned(),
+            })
+    }
+
     /// The files with changes nobody committed, and the untracked ones that
     /// are not ignored.
     ///

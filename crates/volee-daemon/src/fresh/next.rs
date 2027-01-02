@@ -20,8 +20,8 @@ use super::facts::Of;
 use super::values::Values;
 use super::when::{self, Facts, Moment, heavy_words};
 use super::worker::{self, About};
-use crate::practice::Offer;
 use crate::practice::stands::Stands;
+use crate::practice::{Offer, Practices};
 use crate::server::Shared;
 use crate::ui::LaunchStore;
 
@@ -98,6 +98,29 @@ pub(crate) enum Kept {
     Waits,
 }
 
+/// Whether `agent` is heavy, by the table that a lead is judged by.
+pub(crate) fn heavy(agent: &UiAgent, values: &Values, now: i64) -> Option<(u64, Moment)> {
+    let facts = Facts {
+        tokens: agent.context_tokens,
+        window: agent.context_window.map(|window| window.tokens),
+        model: agent.model.clone(),
+        cache: agent.cache.map(|cache| cache.at(now)),
+        ..Facts::default()
+    };
+    when::heavy(&facts, values)
+}
+
+/// What volee does of a heavy conversation where `agent` works.
+pub(crate) fn stance(practices: &Practices, agent: &UiAgent) -> (Verdict, Stands) {
+    let stands = Stands::of(agent.repo.as_deref(), agent.mission.as_deref());
+    let subject = Subject::Agent(agent.session_id.clone());
+    let verdict = find(HEAVY_SESSION).map_or(Verdict::Nothing, |practice| {
+        let stance = practices.stance(practice, Part::Act, &stands.place(), Some(&subject));
+        stance.verdict
+    });
+    (verdict, stands)
+}
+
 /// What weighs an agent: the facts are read where the daemon keeps them.
 pub(crate) struct Scale {
     shared: Arc<Shared>,
@@ -117,27 +140,13 @@ impl Scale {
     }
 
     /// Whether `agent` is heavy, by the table that a lead is judged by.
-    pub(crate) fn heavy(&self, agent: &UiAgent, now: i64) -> Option<(u64, Moment)> {
-        let facts = Facts {
-            tokens: agent.context_tokens,
-            window: agent.context_window.map(|window| window.tokens),
-            model: agent.model.clone(),
-            cache: agent.cache.map(|cache| cache.at(now)),
-            ..Facts::default()
-        };
-        when::heavy(&facts, &self.values)
+    fn heavy(&self, agent: &UiAgent, now: i64) -> Option<(u64, Moment)> {
+        heavy(agent, &self.values, now)
     }
 
     /// What volee does of it where `agent` works.
-    pub(crate) fn stance(&self, agent: &UiAgent) -> (Verdict, Stands) {
-        let stands = Stands::of(agent.repo.as_deref(), agent.mission.as_deref());
-        let subject = Subject::Agent(agent.session_id.clone());
-        let verdict = find(HEAVY_SESSION).map_or(Verdict::Nothing, |practice| {
-            let practices = &self.shared.practice;
-            let stance = practices.stance(practice, Part::Act, &stands.place(), Some(&subject));
-            stance.verdict
-        });
-        (verdict, stands)
+    fn stance(&self, agent: &UiAgent) -> (Verdict, Stands) {
+        stance(&self.shared.practice, agent)
     }
 
     /// Weighs the agent of `launch`, which would get the next action of `mission`.

@@ -47,12 +47,17 @@ use volee_store::WentOn;
 
 use crate::delegation;
 use crate::digest::{Digest, Wrote};
+use crate::fresh::next;
+use crate::fresh::values::Values;
+use crate::fresh::when::heavy_words;
 use crate::missions::{cited, inline, whose};
 
+mod heavy;
 pub(crate) mod quiet;
 
 use quiet::{Mode, Quiet, Verdict};
-use volee_proto::report::Held;
+use volee_proto::report::{Held, HeldWhy};
+use volee_proto::weight::CacheState;
 
 /// The name of the file, in the state directory.
 pub(crate) const FILE: &str = "child-reports.json";
@@ -138,6 +143,8 @@ pub(crate) enum What {
     /// A usage limit stopped its turn: it waits, and nothing failed (ADR 0079,
     /// 5.9).
     Quota,
+    /// Its conversation grew heavy in the middle of an action (ADR 0094, point 3).
+    Heavy,
 }
 
 impl What {
@@ -215,7 +222,12 @@ impl Report {
 
     /// Whether it is worth a wake by itself.
     fn would_wake(&self) -> bool {
-        (self.what.wakes() || self.urged) && !self.spent
+        // What is dearer than what it tells never wakes by itself, whatever the person
+        // chose for the other reports.
+        let spares = self.what == What::Heavy
+            && !self.urged
+            && self.quiet.is_some_and(|held| held.until.is_none());
+        (self.what.wakes() || self.urged) && !self.spent && !spares
     }
 }
 
@@ -1336,7 +1348,7 @@ impl File {
     fn unread(&self, parent: &str, ended: i64) -> bool {
         self.reports
             .iter()
-            .filter(|r| r.parent == parent && r.what.wakes())
+            .filter(|r| r.parent == parent && r.what.wakes() && r.what != What::Heavy)
             .any(|r| match r.state {
                 // One no wake carries any more is read nobody knows when: what
                 // waits for it to be read goes on.
@@ -1613,6 +1625,9 @@ impl File {
                     // It goes on: somebody wrote to it.
                     || r.key.starts_with("c:")
                         && agent(&r.child).is_some_and(|a| busy(a.state.as_ref()))
+                    // Its action is over, and the report on that says more.
+                    || r.what == What::Heavy
+                        && agent(&r.child).is_none_or(|a| heavy::is_over(snapshot, a, &r.key))
                     || shut(&r.parent)
                     || shut(&r.child)
                     || agent(&r.parent)
@@ -1873,6 +1888,28 @@ impl File {
         quiet: &Quiet,
         now: i64,
     ) -> ((Vec<Report>, Vec<Report>), bool) {
+        let rests = |parent: &str| {
+            let state = parents.get(parent);
+            matches!(state, Some(Parent::Rests | Parent::Stopped))
+        };
+        // A wake of a parent whose cache is not known to be warm costs more than what a
+        // heavy agent does: it leaves with another report, or with its next turn.
+        let spares = |report: &Report| {
+            let cache = quiet.weighs(&report.parent).cache;
+            let why = match cache {
+                CacheState::Warm => return None,
+                CacheState::Cold => HeldWhy::Cold,
+                CacheState::Unknown => HeldWhy::Unknown,
+            };
+            let heavy = report.what == What::Heavy && !report.urged && rests(&report.parent);
+            (heavy && wake).then_some(Held { until: None, why })
+        };
+        let marked: Vec<Option<Held>> = self.reports.iter().map(spares).collect();
+        for (report, held) in self.reports.iter_mut().zip(&marked) {
+            if report.what == What::Heavy && report.quiet.is_none() {
+                report.quiet = *held;
+            }
+        }
         let held: HashMap<&str, Held> = parents
             .iter()
             .filter(|(parent, _)| wake && quiet.mode_for(parent) == Mode::Do)
@@ -1882,9 +1919,10 @@ impl File {
         let held: HashMap<String, Held> =
             held.into_iter().map(|(p, h)| (p.to_owned(), h)).collect();
         let (mut first, mut still, mut changed) = (Vec::new(), Vec::new(), false);
-        for report in &mut self.reports {
+        for (report, spared) in self.reports.iter_mut().zip(marked) {
             let waits = report.state == NoticeState::Waiting && report.what.wakes();
-            let now_held = held.get(&report.parent).copied().filter(|_| waits);
+            let now_held = held.get(&report.parent).copied().or(spared);
+            let now_held = now_held.filter(|_| waits);
             if report.quiet != now_held {
                 report.quiet = now_held;
                 changed = true;
@@ -1952,7 +1990,7 @@ impl File {
             // One that asks nothing is never given up while its parent exists: it
             // is held, shown, and leaves with the next turn.
             let does = quiet.mode_for(parent) == Mode::Do;
-            let kept = |r: &Report| does && !r.asks && r.what.wakes();
+            let kept = |r: &Report| (does || r.what == What::Heavy) && !r.asks && r.what.wakes();
             let (old, fresh): (Vec<&Report>, Vec<&Report>) = reports
                 .into_iter()
                 .partition(|r| now - r.created_at >= WAITS_MS && !kept(r));
@@ -2611,7 +2649,7 @@ fn advice_of(
     let tokens = quiet.weighs(parent).tokens;
     let size = tokens.map_or_else(String::new, |tokens| format!(": {}k tokens", tokens / 1000));
     let cache = match held.why {
-        volee_proto::report::HeldWhy::Cold => "its cache was cold",
+        HeldWhy::Cold => "its cache was cold",
         _ => "its cache could not be read",
     };
     let project = agent.and_then(|a| a.repo.clone());
@@ -2646,6 +2684,10 @@ struct Memory {
     wakes: HashMap<String, i64>,
     /// When the advice of the quiet reports was last said, by parent.
     advised: HashMap<String, i64>,
+    /// The actions whose agent was said heavy to the person.
+    heavy: HashSet<String>,
+    /// From which size an agent is heavy.
+    values: Option<Values>,
 }
 
 /// How a wake ended.
@@ -2899,6 +2941,52 @@ fn keep(
     })
 }
 
+/// The workers that are heavy in the middle of an action: what the agent above each is
+/// told, and the advice of those the person leads themself. Git is read for what was not
+/// said yet.
+fn during(
+    path: &Path,
+    whole: &Snapshot,
+    launches: &[LaunchRecord],
+    program: &str,
+    practices: &crate::practice::Practices,
+    memory: &mut Memory,
+    now: i64,
+) -> Vec<Event> {
+    use volee_core::practice::{HEAVY_SESSION, Verdict};
+    let values =
+        *(memory.values).get_or_insert_with(|| Values::read(|name| std::env::var(name).ok()));
+    let weighs = |agent: &UiAgent| {
+        let (tokens, moment) = next::heavy(agent, &values, now)?;
+        let (verdict, _) = next::stance(practices, agent);
+        (verdict != Verdict::Nothing).then(|| (tokens, heavy_words(tokens, moment)))
+    };
+    let all = heavy::found(whole, weighs);
+    let still: HashSet<&str> = all.iter().map(|one| one.key.as_str()).collect();
+    practices.withdraw_unless(HEAVY_SESSION, |_, event| {
+        !event.starts_with(heavy::KEY) || still.contains(event)
+    });
+    let file = read(path);
+    let git = volee_git::GitCli::new();
+    let mut events = Vec::new();
+    for one in all {
+        if file.said(&one.key) || memory.heavy.contains(&one.key) {
+            continue;
+        }
+        let mut its = launches.iter();
+        let launch = its.find(|launch| Some(&launch.id) == one.child.launch.as_ref());
+        let seat = launch.and_then(|launch| launch.seat.as_ref());
+        let folder = seat.map_or(one.child.cwd.as_path(), |seat| seat.folder.as_path());
+        let work = heavy::work_of(&git, folder, now);
+        events.extend(one.event(whole, &work, program, now));
+        if let Some(offer) = one.offer(&work) {
+            memory.heavy.insert(one.key.clone());
+            practices.offer(offer);
+        }
+    }
+    events
+}
+
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 fn round(
     path: &Path,
@@ -2995,6 +3083,9 @@ fn round(
             );
         }
     }
+    found.extend(during(
+        path, &whole, &launches, program, practices, memory, now,
+    ));
     // A stopped parent that a wake resumed shows a turn, or its report goes
     // again; one that works will read it.
     let signs: HashMap<String, i64> = whole

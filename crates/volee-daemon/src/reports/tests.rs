@@ -2287,7 +2287,7 @@ fn an_agent_cleared_in_the_middle_of_an_action_is_told_once_to_the_one_above() {
 }
 
 /// The practice, for one parent whose cache is in `cache`.
-fn quiet_for(parent: &str, cache: volee_proto::weight::CacheState, tokens: u64) -> Quiet {
+fn quiet_for(parent: &str, cache: CacheState, tokens: u64) -> Quiet {
     let weighs = quiet::Weighs {
         cache,
         lifetime_ms: Some(3_600_000),
@@ -2527,4 +2527,161 @@ fn the_setting_is_read_where_each_parent_works() {
     only.mode = Mode::Off;
     only.modes.insert("coord".to_owned(), Mode::Do);
     assert_eq!(woken(&file, &only, later), NOBODY);
+}
+
+/// A worker at work on action 2, which is heavy.
+fn heavy_tree(parent: Option<&str>) -> Snapshot {
+    let mut worker = agent("api", Place::Worker, parent, AgentState::Working);
+    worker.launch = Some("l".to_owned());
+    worker.context_tokens = Some(260_000);
+    let mut tree = mission_tree(worker);
+    let action = |id, state| Action {
+        id,
+        at: i64::from(id),
+        goal: format!("Goal {id}"),
+        state,
+        agent: Some("l".to_owned()),
+        ..Action::default()
+    };
+    tree.missions.push(MissionCard {
+        name: "refunds".to_owned(),
+        actions: vec![action(1, ActionStep::Done), action(2, ActionStep::Doing)],
+        ..MissionCard::default()
+    });
+    tree
+}
+
+fn is_heavy(agent: &UiAgent) -> Option<(u64, String)> {
+    let tokens = agent.context_tokens?;
+    Some((tokens, "its conversation is 260k".to_owned()))
+}
+
+const LEFT: &str =
+    "3 files are not committed in its worktree, and the last commit there is 2 h old";
+
+fn heavy_events(tree: &Snapshot) -> Vec<Event> {
+    let found = heavy::found(tree, is_heavy);
+    let events = found
+        .iter()
+        .filter_map(|one| one.event(tree, LEFT, "volee", NOW));
+    events.collect()
+}
+
+#[test]
+fn the_agent_above_hears_once_per_action_that_a_worker_is_heavy() {
+    let mut tree = heavy_tree(Some("coord"));
+    let found = heavy_events(&tree);
+    assert_eq!(found.len(), 1);
+    let event = &found[0];
+    assert_eq!((event.parent.as_str(), event.what), ("coord", What::Heavy));
+    for words in [
+        "its conversation is 260k",
+        LEFT,
+        "volee writes nothing to it",
+        "volee tell api",
+        "volee mission ask refunds",
+        "a fresh agent takes the rest",
+    ] {
+        assert!(event.text.contains(words), "{words}: {}", event.text);
+    }
+    let mut file = File::default();
+    assert_eq!(file.record(found, true, NOW).len(), 1);
+    // Heavier, a day later, with another agent on it: the same action.
+    tree.agents[2].context_tokens = Some(400_000);
+    assert!(
+        file.record(heavy_events(&tree), true, NOW + 60_000)
+            .is_empty()
+    );
+    assert!(file.withdraw(&tree, NOW + 60_000).is_empty());
+    // Another action: what was said of the one before is taken back, and it is said anew.
+    tree.missions[0].actions[1].state = ActionStep::Done;
+    assert_eq!(file.withdraw(&tree, NOW + 70_000).len(), 1);
+    assert!(heavy_events(&tree).is_empty());
+    let mut third = tree.missions[0].actions[1].clone();
+    (third.id, third.at, third.state) = (3, 3, ActionStep::Doing);
+    tree.missions[0].actions.push(third);
+    assert_eq!(
+        file.record(heavy_events(&tree), true, NOW + 80_000).len(),
+        1
+    );
+}
+
+#[test]
+fn one_that_is_heavy_wakes_no_parent_whose_cache_is_not_warm() {
+    use CacheState::{Cold, Unknown, Warm};
+    let parents = HashMap::from([("coord".to_owned(), Parent::Rests)]);
+    let later = NOW + WAKE_EVERY_MS;
+    for mode in [Mode::Off, Mode::Propose, Mode::Do] {
+        let wakes = |cache, also: Option<Event>| {
+            let mut file = File::default();
+            file.record(heavy_events(&heavy_tree(Some("coord"))), true, NOW);
+            file.record(also.into_iter().collect(), true, NOW);
+            let mut quiet = quiet_for("coord", cache, 20_000);
+            quiet.mode = mode;
+            file.mark_quiet(&parents, true, &quiet, later);
+            let ids = woken(&file, &quiet, later);
+            // What leaves is judged again by what is left.
+            let gone = file.depart("coord", &["r1".to_owned()], later);
+            (ids.len(), gone.len())
+        };
+        assert_eq!(wakes(Cold, None), (0, 0), "{mode:?}");
+        assert_eq!(wakes(Unknown, None), (0, 0), "{mode:?}");
+        // It tells a warm one, grouped when the person chose that.
+        let warm = if mode == Mode::Do { 0 } else { 1 };
+        assert_eq!(wakes(Warm, None).0, warm, "{mode:?}");
+        // It leaves with a report that wakes its parent.
+        let mut failed = heavy_events(&heavy_tree(Some("coord"))).remove(0);
+        (failed.key, failed.what, failed.asks) = ("f:1".to_owned(), What::Failed, true);
+        assert_eq!(wakes(Cold, Some(failed)).0, 2, "{mode:?}");
+    }
+}
+
+#[test]
+fn the_person_has_an_advice_for_a_worker_they_lead() {
+    let tree = heavy_tree(None);
+    assert!(heavy_events(&tree).is_empty());
+    let found = heavy::found(&tree, is_heavy);
+    let offer = found[0].offer(LEFT).expect("an advice");
+    assert_eq!(offer.part, volee_core::practice::Part::Advice);
+    assert!(offer.why.contains(LEFT) && offer.yes.is_none() && offer.agent.is_none());
+    // One with an agent above it is that agent's.
+    assert!(
+        heavy::found(&heavy_tree(Some("coord")), is_heavy)[0]
+            .offer(LEFT)
+            .is_none()
+    );
+    // Light, or under a setting that says never: nothing.
+    assert!(heavy::found(&tree, |_| None).is_empty());
+}
+
+#[test]
+fn what_is_not_committed_is_counted_and_what_git_does_not_say_is_said() {
+    let folder = tempfile::tempdir().unwrap();
+    let git = volee_git::GitCli::new();
+    let said = heavy::work_of(&git, folder.path(), NOW);
+    assert_eq!(
+        said,
+        "volee cannot read what is not committed in its worktree"
+    );
+    let run = |args: &[&str]| {
+        let mut command = std::process::Command::new("git");
+        command.arg("-C").arg(folder.path());
+        command.args(["-c", "user.name=a", "-c", "user.email=a@example.org"]);
+        let env = command
+            .env("GIT_COMMITTER_DATE", "@1700000000 +0000")
+            .args(args);
+        assert!(env.output().unwrap().status.success());
+    };
+    run(&["init", "-q"]);
+    run(&["commit", "-q", "--allow-empty", "-m", "one"]);
+    let at = 1_700_000_000_000 + 42 * 60_000;
+    let said = || heavy::work_of(&git, folder.path(), at);
+    assert!(said().starts_with("everything in its worktree is committed"));
+    for name in ["a", "b"] {
+        std::fs::write(folder.path().join(name), "x").unwrap();
+    }
+    assert_eq!(
+        said(),
+        "2 files are not committed in its worktree, and the last commit there is 42 min old"
+    );
 }
