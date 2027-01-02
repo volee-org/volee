@@ -1,6 +1,8 @@
 //! The model and the effort a request deserves, from its words (ADR 0061):
 //! English and French. A table read in order; in doubt, it writes code.
 
+use crate::plain::words_of;
+
 /// Which model, by what it is worth: the settings name it for each agent, so
 /// that a new version of a model changes nothing here.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -249,27 +251,6 @@ const STUDIES: &[&str] = &[
     "recherche*",
     "examen*",
 ];
-
-/// The words of a text, in lower case, without accents.
-fn words_of(text: &str) -> Vec<String> {
-    let bare = |c: char| match c {
-        'à' | 'â' | 'ä' => 'a',
-        'é' | 'è' | 'ê' | 'ë' => 'e',
-        'î' | 'ï' => 'i',
-        'ô' | 'ö' => 'o',
-        'ù' | 'û' | 'ü' => 'u',
-        'ç' => 'c',
-        c => c,
-    };
-    text.chars()
-        .flat_map(char::to_lowercase)
-        .map(bare)
-        .collect::<String>()
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|word| !word.is_empty())
-        .map(str::to_owned)
-        .collect()
-}
 
 fn is(word: &str, among: &[&str]) -> bool {
     among.iter().any(|known| match known.strip_suffix('*') {

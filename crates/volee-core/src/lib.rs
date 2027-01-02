@@ -14,6 +14,7 @@ pub mod finished;
 pub mod harness;
 pub mod named;
 pub mod parts;
+pub mod plain;
 pub mod practice;
 pub mod proof;
 pub mod reading;

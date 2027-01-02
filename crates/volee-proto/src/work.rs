@@ -5,6 +5,7 @@
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
+use volee_core::plain::{EMPTY, plain};
 
 use crate::methods::Method;
 use crate::records::LaunchRecord;
@@ -472,15 +473,6 @@ pub fn one_line(words: &str) -> String {
     cut
 }
 
-/// Words that say nothing of the subject, in English and in French.
-const EMPTY: &[&str] = &[
-    "a", "an", "the", "of", "to", "in", "on", "at", "for", "and", "or", "with", "that", "is",
-    "are", "it", "its", "my", "our", "this", "do", "does", "why", "how", "what", "where", "when",
-    "which", "le", "la", "les", "un", "une", "des", "du", "de", "d", "l", "s", "n", "c", "qu",
-    "que", "qui", "et", "ou", "au", "aux", "en", "dans", "pour", "avec", "est", "sont", "ce", "se",
-    "ses", "son", "sa", "pourquoi", "comment", "quoi", "quel", "quelle", "quand",
-];
-
 /// A name for a mission or an agent, from the words of what is asked: up to
 /// four of the first sentence, in lower case, without accents. `work` when it
 /// holds none.
@@ -492,19 +484,7 @@ pub fn name_from(words: &str) -> String {
         matches!(c, '?' | '!' | ';') || c == '.' && next.is_none_or(char::is_whitespace)
     };
     let end = line.char_indices().find(|(at, c)| ends(*at, *c));
-    let bare: String = line[..end.map_or(line.len(), |(at, _)| at)]
-        .chars()
-        .flat_map(char::to_lowercase)
-        .map(|c| match c {
-            'à' | 'â' | 'ä' => 'a',
-            'é' | 'è' | 'ê' | 'ë' => 'e',
-            'î' | 'ï' => 'i',
-            'ô' | 'ö' => 'o',
-            'ù' | 'û' | 'ü' => 'u',
-            'ç' => 'c',
-            c => c,
-        })
-        .collect();
+    let bare = plain(&line[..end.map_or(line.len(), |(at, _)| at)]);
     let mut name = String::new();
     let kept = bare
         .split(|c: char| !c.is_ascii_alphanumeric())
