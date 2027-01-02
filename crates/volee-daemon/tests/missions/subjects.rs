@@ -534,3 +534,238 @@ async fn one_action_of_many_is_found_and_the_others_do_not_add_up() {
         answer.message
     );
 }
+
+/// A file of git that nobody can read to its end while this is there: a pipe that
+/// no one writes to. Dropped, whoever still reads it goes on.
+struct Stuck {
+    path: PathBuf,
+    kept: Vec<u8>,
+}
+
+impl Stuck {
+    /// Of the files that `branch` holds in `repo`: its commits still answer.
+    fn files_of(repo: &Path, branch: &str) -> Self {
+        let tree = git(repo, &["rev-parse", &format!("{branch}^{{tree}}")]);
+        let path = repo.join(".git/objects").join(&tree[..2]).join(&tree[2..]);
+        let kept = std::fs::read(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        let made = std::process::Command::new("mkfifo").arg(&path).status();
+        assert!(made.unwrap().success());
+        Self { path, kept }
+    }
+}
+
+impl Drop for Stuck {
+    fn drop(&mut self) {
+        // Open for both ways, it waits for nobody.
+        let both = std::fs::File::options()
+            .read(true)
+            .write(true)
+            .open(&self.path);
+        let _ = std::fs::remove_file(&self.path);
+        let _ = std::fs::write(&self.path, &self.kept);
+        drop(both);
+    }
+}
+
+/// Git is asked for two seconds at most, and the words are judged without it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_git_that_hangs_holds_no_launch() {
+    let world = start().await;
+    world.landing(None).await;
+    commit_in(&world, "landing").await;
+    let stuck = Stuck::files_of(&world.repo, "mission/landing");
+    let begun = std::time::Instant::now();
+    let same = world.asks("landing-5-variations", VARIATIONS, None);
+    let answer = joined(world.open(same).await);
+    let took = begun.elapsed();
+    assert!(
+        answer.message.starts_with("joined landing as action 2"),
+        "{}",
+        answer.message
+    );
+    // It did hang, and the launch was held for that time and not more.
+    assert!(took >= Duration::from_secs(2), "{took:?}");
+    assert!(took < Duration::from_secs(10), "{took:?}");
+    let begun = std::time::Instant::now();
+    let opened = world.open(world.asks("menu", MENU, None)).await;
+    let took = begun.elapsed();
+    assert!(matches!(opened, Ok(Opened::Alone { .. })), "{opened:?}");
+    assert!(took < Duration::from_secs(10), "{took:?}");
+    drop(stuck);
+}
+
+/// A launch that names two repositories joins a mission only when it is the same in both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_launch_over_several_repositories_is_judged_in_each() {
+    let world = start().await;
+    let till = world.repo.with_file_name("till");
+    common::repository(&till);
+    let both = |id: &str, task: &str| OpenParams {
+        record: LaunchRecord {
+            kind: Place::Mission,
+            mission: Some(id.to_owned()),
+            objective: Some(task.to_owned()),
+            options: vec![format!("--add-dir={}", till.display())],
+            trees: Some(Vec::new()),
+            ..world.asks(id, task, None).record
+        },
+        more: More {
+            repos: vec![world.repo.clone(), till.clone()],
+            ..More::default()
+        },
+        ..OpenParams::default()
+    };
+    world.landing(None).await;
+    // The same in one of them only: joining would lose the work of the other one.
+    let message = unsure(world.open(both("landing-everywhere", LANDING)).await);
+    assert!(
+        message.contains(&format!("landing: {LANDING} (")),
+        "{message}"
+    );
+    assert_eq!(world.open_ones().await, ["landing"]);
+    // One open in both.
+    let opened = world.open(both("menu", MENU)).await;
+    assert!(matches!(opened, Ok(Opened::Alone { .. })), "{opened:?}");
+    let answer = joined(world.open(both("menu-again", MENU)).await);
+    assert!(
+        answer.message.starts_with("joined menu as action"),
+        "{}",
+        answer.message
+    );
+    // It is found from each of them, and the one of the first is not from the second.
+    let there = |name: &str, task: &str| {
+        let mut asked = world.asks(name, task, None);
+        asked.record.cwd.clone_from(&till);
+        asked
+    };
+    let answer = joined(world.open(there("menu-there", MENU)).await);
+    assert!(
+        answer.message.starts_with("joined menu as action"),
+        "{}",
+        answer.message
+    );
+    let opened = world.open(there("landing-there", LANDING)).await;
+    assert!(matches!(opened, Ok(Opened::Alone { .. })), "{opened:?}");
+}
+
+/// Nothing is left to do there and its branch is in the base: it is named, with the
+/// command that closes it, and nothing joins it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_finished_mission_is_named_and_is_no_candidate() {
+    let world = start().await;
+    let (boss, agent) = (world.lead("boss").await, common::a_process());
+    {
+        let _by = common::run_by(boss);
+        world.landing(Some("boss")).await;
+    }
+    let folder = commit_in(&world, "landing").await;
+    world.list("landing", &folder, AgentState::Idle, agent);
+    world.came("landing", agent).await;
+    {
+        let _by = common::run_by(agent);
+        let said = world.done("The page is there", &[], None).await;
+        assert!(said.ok, "{said:?}");
+    }
+    let _by = common::run_by(boss);
+    // Done, and not in the base yet: it is joined.
+    let asked = world.asks("landing-5-variations", VARIATIONS, Some("boss"));
+    let answer = joined(world.open(asked).await);
+    assert!(answer.message.starts_with("joined landing as action 2"));
+    assert!(world.act("landing", Change::Drop { id: 2 }).await.ok);
+    git(
+        &world.repo,
+        &["merge", "-q", "--no-ff", "-m", "landing", "mission/landing"],
+    );
+    let asked = world.asks("landing-6-variations", VARIATIONS, Some("boss"));
+    let opened = world.open(asked).await;
+    let Ok(Opened::Alone { said, .. }) = opened else {
+        panic!("{opened:?}")
+    };
+    // Named as finished, and not among those that are open.
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].contains("landing had this subject"), "{said:?}");
+    assert!(said[0].contains("mission close landing"), "{said:?}");
+    let card = world.mission("landing", |_| true).await;
+    assert!(card.actions.iter().all(|a| a.id < 3), "{:?}", card.actions);
+}
+
+/// The yes would be for all those it was asked beside.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn one_of_two_candidates_that_closes_takes_the_request_away_once() {
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    let asked = || world.argued(Some("boss"));
+    let id = {
+        let _by = common::run_by(boss);
+        world.launched("landing", Some("boss"), 4_000_001).await;
+        let words = "Count the product names of the Spanish page";
+        let opened = world.open(world.asks("names", words, None)).await;
+        assert!(matches!(opened, Ok(Opened::Alone { .. })), "{opened:?}");
+        asked().await
+    };
+    let waiting = world.waiting().await;
+    let beside: Vec<&str> = (waiting[0].beside.iter())
+        .map(|one| one.name.as_str())
+        .collect();
+    assert_eq!(beside.len(), 2, "{beside:?}");
+    // The other one is still open, and nothing is joined to it by itself.
+    assert_eq!(world.close("landing").await, Ok(()));
+    let told = world.answered("boss").await.text;
+    assert!(told.contains("landing is closed since"), "{told}");
+    assert!(!world.answers(id, Some("names")).await.ok);
+    let card = world.mission("names", |_| true).await;
+    assert_eq!(card.actions.len(), 1);
+    // Launched again, it is another request, beside what is left.
+    let again = {
+        let _by = common::run_by(boss);
+        asked().await
+    };
+    assert_ne!(again, id);
+    let waiting = world.waiting().await;
+    assert_eq!(waiting.len(), 1);
+    assert_eq!(waiting[0].beside.len(), 1);
+    assert_eq!(waiting[0].beside[0].name, "names");
+}
+
+/// Neither is lost, and each has its own answer.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn two_requests_at_once_both_wait() {
+    let world = start().await;
+    world.landing(None).await;
+    let socket = Paths::rooted(world.repo.with_file_name("volee")).socket;
+    let other = Client::connect(&socket).await.unwrap();
+    let argued = |name: &str, task: &str| OpenParams {
+        because: Some(WHY.to_owned()),
+        ..world.asks(name, task, None)
+    };
+    let colours = "Choose the colours of the landing page of each product";
+    let (one, two, again) = tokio::join!(
+        world.open(argued("texts", TEXTS)),
+        other.call::<LaunchOpen>(argued("colours", colours)),
+        world.open(argued("texts", TEXTS)),
+    );
+    let id = |opened: Opened| match opened {
+        Opened::Waits { id, .. } => id,
+        other => panic!("{other:?}"),
+    };
+    let (one, two) = (id(one.unwrap()), id(two.unwrap()));
+    assert_ne!(one, two);
+    assert_eq!(id(again.unwrap()), one, "asked twice, it waits once");
+    assert_eq!(world.waiting().await.len(), 2);
+    // Answered at once as well, and one of them twice.
+    let drop = BesideParams {
+        id: two,
+        ..BesideParams::default()
+    };
+    let (joined, dropped, late) = tokio::join!(
+        world.answers(one, Some("landing")),
+        other.call::<SubjectAnswer>(drop),
+        world.answers(one, Some("landing")),
+    );
+    assert!(dropped.unwrap().ok);
+    assert!(joined.ok != late.ok, "{joined:?} {late:?}");
+    assert_eq!(world.waiting().await, []);
+    let card = world.mission("landing", |m| m.actions.len() > 1).await;
+    assert_eq!(card.actions.len(), 2);
+}
