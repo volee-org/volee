@@ -128,7 +128,7 @@ again alone, with `make.mjs`, once the limit is reset, and `films.json` says mea
       now. The scenes that read or merge `docs-fix` open To review (`R`) first, before the film starts.
 - [ ] **Look at each sheet**, then read again the text for those who cannot see the film, and its caption,
       in English and in French: `git grep -n "public/films/" docs/src/content README.md`.
-- [ ] **The README.** Its tree is made by the command above. Its film is `answer-a-permission.gif`. Its oak comes from
+- [ ] **The README.** Its tree is made by the command above. Its film is `assets/readme/story/story.en.gif`, made by `story.mjs` (below); the site's copies are `story-en` and `story-fr`, made with `--site`. Its birds are `node assets/readme/gifs.mjs`. Its oak comes from
       the site: build it, then `node assets/readme/build.mjs`.
 - [ ] **The marked passages.** `git grep -n "with the next release" docs/src/content SECURITY.md`: `remove` goes
       away with the defect it describes, or with the advice the mark names when its condition came true, `re-read` is tried again on the new version. No mark is left after. A mark
