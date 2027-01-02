@@ -168,6 +168,8 @@ conversation is empty, so the film leaves it at once; and its session ends when 
 hands the remark over by resuming it. The explanation of a change and the AI review are a model's words: they are
 not in this film.
 
+[FINAL-STORY.md](FINAL-STORY.md) is the brief of the film that will replace it, with real agents.
+
 `banded.mjs` holds what the films with a band share: the take, the cuts, the band and the files.
 
 ## The film of a change
