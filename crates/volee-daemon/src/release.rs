@@ -507,6 +507,17 @@ pub(crate) fn elsewhere(
     Some(format!("it works in {}: {why}", there.display()))
 }
 
+/// Why `folder`, where it works, is not its place: what it did there is in no proof read
+/// in its worktree. For who replaces an agent nobody asked to end: [`elsewhere`] lets
+/// one that only went to look at the main checkout be released.
+pub(crate) fn away(seat: &Seat, folder: &Path) -> Option<String> {
+    let there = crate::agents_view::git_root(folder);
+    let there = there.as_deref().unwrap_or(folder);
+    let is = |place: &Path| crate::acts::same(there, place);
+    let is_its_place = is(&seat.folder) || is(&seat.mission_folder);
+    (!is_its_place).then(|| format!("it is in {}, not in its worktree", there.display()))
+}
+
 /// The session and the name of the agent that asks; `None`: the person.
 pub(crate) fn agent_of(snapshot: &Snapshot, caller: &Caller) -> Option<(String, String)> {
     let Caller::Agent(id) = caller else {
@@ -612,6 +623,28 @@ mod tests {
     use volee_proto::ui::WaitsForPerson;
 
     use super::*;
+
+    #[test]
+    fn what_works_out_of_its_worktree_is_away() {
+        let root = tempfile::tempdir().unwrap();
+        let place = |name: &str| {
+            let folder = root.path().join(name);
+            std::fs::create_dir_all(folder.join(".git")).unwrap();
+            std::fs::create_dir_all(folder.join("src")).unwrap();
+            folder
+        };
+        let (shop, cart) = (place("shop"), place("cart"));
+        let seat = Seat {
+            folder: cart.clone(),
+            mission_folder: cart.clone(),
+            ..Seat::default()
+        };
+        assert_eq!(away(&seat, &cart), None);
+        assert_eq!(away(&seat, &cart.join("src")), None);
+        let why = away(&seat, &shop).unwrap();
+        assert!(why.ends_with("shop, not in its worktree"), "{why}");
+        assert!(away(&seat, Path::new("/gone")).is_some());
+    }
 
     #[test]
     fn a_worker_that_waits_for_the_person_is_not_released() {

@@ -966,7 +966,8 @@ fn goes(here: &Here, mission: &LaunchRecord, id: u32, who: Who<'_>, what: &str) 
     };
     match who {
         Who::Free(launch) => match super::instead::of(here, mission, id, launch) {
-            Instead::Starts(free) => super::instead::start(here, mission, action, &free, what),
+            Instead::Starts(free) => super::instead::start(here, mission, action, &free, what)
+                .unwrap_or_else(Did::refused),
             Instead::Goes(more) => Did::done(
                 &name,
                 Some(id),

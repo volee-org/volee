@@ -896,6 +896,24 @@ impl LaunchStore {
         Ok(found)
     }
 
+    /// When `session` read `task`, when that is the first prompt it was given.
+    pub(crate) fn task_read_at(&self, session: &str, task: &str) -> Option<i64> {
+        let mut first = None;
+        let read = self.with(|store| {
+            store.each_hook_event(session, 0, |event| {
+                if first.is_none() && event.event == "UserPromptSubmit" {
+                    let payload = serde_json::from_str::<Value>(&event.payload).ok();
+                    let prompt = payload.as_ref().and_then(|p| p.get("prompt")?.as_str());
+                    first = Some((event.received_at, prompt.map(|words| words.trim() == task)));
+                }
+            })
+        });
+        read.ok()?;
+        first
+            .filter(|(_, is_task)| *is_task == Some(true))
+            .map(|(at, _)| at)
+    }
+
     /// Whether a hook of `session` was ever received.
     pub(crate) fn was_heard(&self, session: &str) -> bool {
         self.0.digest(session).last.is_some()

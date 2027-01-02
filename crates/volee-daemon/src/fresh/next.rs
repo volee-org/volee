@@ -179,8 +179,11 @@ impl Scale {
         let others: Vec<&Seat> = others.filter_map(|other| other.seat.as_ref()).collect();
         let its = mission.actions.iter();
         let its = its.filter(|action| action.agent.as_ref() == Some(&launch.id));
-        // Its task reached it a moment after its launch was written.
-        let began = launch.first_turn.as_ref().map(|turn| turn.at);
+        // Its task reached it a moment after its launch was written, as the words of the
+        // person: they are no word said during the action.
+        let task = launch.task.as_deref().unwrap_or_default().trim();
+        let first = launch.first_turn.as_ref().map(|turn| turn.at);
+        let began = first.max(store.task_read_at(&agent.session_id, task));
         let about = About {
             seat,
             others: &others,

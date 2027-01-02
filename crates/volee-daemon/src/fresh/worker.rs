@@ -164,9 +164,9 @@ pub(crate) fn read(of: &Of<'_>, about: &About<'_>) -> (Option<Held>, Temporary) 
     let there = about.seat.folder.is_dir();
     let files = there.then(|| {
         crate::release::files_left(&git, about.seat)?;
-        let works_in = agent.alive.then_some(agent.cwd.as_path());
-        let left = works_in
-            .and_then(|folder| crate::release::elsewhere(&git, about.seat, about.others, folder));
+        let folder = agent.cwd.as_path();
+        let left = crate::release::elsewhere(&git, about.seat, about.others, folder)
+            .or_else(|| crate::release::away(about.seat, folder));
         left.map_or(Ok(()), Err)
     });
     let work = Work {

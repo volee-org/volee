@@ -3968,6 +3968,75 @@ async fn the_next_agent_takes_the_folder_of_the_one_just_released() {
     assert_eq!((seat.folder, seat.own), (given.seat.unwrap().folder, false));
 }
 
+/// What a client says when the fresh agent it was to launch instead of a heavy one is
+/// not there.
+async fn no_fresh(world: &World) -> Answer {
+    let back = volee_proto::fresh::NextBackParams {
+        mission: "cart".to_owned(),
+        action: 2,
+        why: "the model is not there".to_owned(),
+        by: None,
+    };
+    let said = world.client.call::<volee_proto::fresh::FreshNextBack>(back);
+    said.await.unwrap()
+}
+
+/// The one before was released, then nothing started: the action waits, who leads is told
+/// why, and it can be given again. The record of the conversation before is there.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_action_no_fresh_agent_started_for_is_not_lost() {
+    let world = start().await;
+    world.launched("cart", None, common::a_process()).await;
+    assert!(world.done("Done", &[], Some(("cart", 1))).await.ok);
+    let (ok, said) = world.release("cart", ReleaseStep::Done).await;
+    assert!(ok, "{said}");
+    assert!(world.act("cart", ask("More")).await.launch.is_some());
+    let back = no_fresh(&world).await;
+    assert!(back.ok, "{back:?}");
+    assert_eq!(
+        back.message,
+        "no fresh agent started for action 2, which waits: the model is not there"
+    );
+    let missed = |m: &MissionCard| m.actions.iter().any(|a| a.id == 2 && a.missed.is_some());
+    world.mission("cart", missed).await;
+    let again = world.act("cart", at_once(2)).await;
+    assert!(again.ok && again.launch.is_some(), "{again:?}");
+}
+
+/// Nothing was stopped: the action goes to the agent that is there.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_action_goes_to_the_agent_there_when_no_fresh_one_can_start() {
+    let world = start().await;
+    world.launched("cart", None, world.process.id()).await;
+    assert!(world.act("cart", ask("More")).await.ok);
+    assert!(world.act("cart", at_once(2)).await.launch.is_some());
+    let back = no_fresh(&world).await;
+    assert!(back.ok, "{back:?}");
+    assert_eq!(
+        back.message,
+        "no fresh agent does action 2, cart does: the model is not there"
+    );
+    assert!(world.done("Done", &[], Some(("cart", 1))).await.ok);
+    let given = |m: &MissionCard| m.actions.iter().any(|a| a.id == 2 && a.agent.is_some());
+    world.mission("cart", given).await;
+}
+
+/// Nobody takes a launch that volee did not ask for.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn no_interface_takes_a_fresh_agent_that_was_not_asked_for() {
+    let world = start().await;
+    world.launched("cart", None, world.process.id()).await;
+    assert!(world.act("cart", ask("More")).await.ok);
+    let next = volee_proto::fresh::Next {
+        mission: "cart".to_owned(),
+        action: 2,
+        since: 1,
+    };
+    let said = world.client.call::<volee_proto::fresh::FreshNext>(next);
+    let said = said.await.unwrap();
+    assert!(!said.ok && said.launch.is_none(), "{said:?}");
+}
+
 /// A mission whose action 2 cannot wait for "cart", which works: two keys, or two
 /// screens, start it, and one agent is launched for it. Nothing shows that agent, and
 /// its time is over: what was to launch it is given back.

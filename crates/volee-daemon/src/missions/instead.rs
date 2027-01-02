@@ -58,7 +58,15 @@ pub(super) fn start(
     action: &Action,
     free: &Free,
     what: &str,
-) -> Did {
+) -> Result<Did, String> {
+    let id = action.id;
+    // It was said to go to the one that is released: it is nobody's until the fresh one
+    // takes it.
+    rewritten(here, mission, |record| {
+        if let Some(action) = record.actions.iter_mut().find(|a| a.id == id) {
+            action.named = None;
+        }
+    })?;
     let mut agent = new_agent(here, mission, action);
     agent.release_first = Some(free.session.clone());
     agent.instead = true;
@@ -68,11 +76,10 @@ pub(super) fn start(
         task.push_str(&left);
     }
     let name = mission.mission.clone().unwrap_or_default();
-    let id = action.id;
     let message = format!("action {id} is {what}: a new agent does it, {}", free.why());
     let mut did = Did::done(&name, Some(id), message);
     did.answer.launch = Some(Box::new(agent));
-    did
+    Ok(did)
 }
 
 /// `fresh.next`: an open interface takes the launch it was asked for. Everything is
@@ -106,7 +113,7 @@ pub(crate) async fn fresh(
             return Err(late());
         };
         match scale.weigh(here.snapshot, here.store, here.launches, mission, launch) {
-            Weighed::Free(free) => Ok(start(here, mission, action, &free, "started")),
+            Weighed::Free(free) => start(here, mission, action, &free, "started"),
             Weighed::Goes => {
                 scale.board().settle(&key(mission, action.id));
                 Err(late())
@@ -161,16 +168,24 @@ pub(crate) async fn fresh_back(
                 );
                 (None, said)
             }
-            // The time it had to come is over: the watch says so now, to who is told.
+            // The time it had to come is over: the watch says so now, to who is told,
+            // unless the launch that was taken back had it said already.
             Who::New(_) => (
-                Some(here.now - STARTS_MS),
+                match action.missed {
+                    Some(_) => action.started_at,
+                    None => Some(here.now - STARTS_MS),
+                },
                 format!("no fresh agent started for action {id}, which waits: {why}"),
             ),
         };
         rewritten(here, mission, |record| {
             if let Some(action) = record.actions.iter_mut().find(|a| a.id == id) {
                 action.started_at = started_at;
+                if started_at.is_none() {
+                    (action.missed, action.lost_at, action.nobody_at) = (None, None, None);
+                }
             }
+            next::name_one(here.snapshot, record, id, here.launches, false);
         })?;
         Ok(Did::done(&params.mission, Some(id), said))
     })
