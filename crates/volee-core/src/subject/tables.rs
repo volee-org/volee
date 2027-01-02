@@ -130,10 +130,25 @@ pub(super) const GRAMMAR: &[&str] = &[
     "par", "si", "sur", "vous", "y",
 ];
 
-/// Numbers in letters: left out as the others are.
-pub(super) const NUMBERS: &[&str] = &[
-    "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "deux", "trois",
-    "quatre", "cinq", "sept", "huit", "neuf", "dix",
+/// Numbers in letters, and what they say.
+pub(super) const NUMBERS: &[(&str, &str)] = &[
+    ("two", "2"),
+    ("three", "3"),
+    ("four", "4"),
+    ("five", "5"),
+    ("six", "6"),
+    ("seven", "7"),
+    ("eight", "8"),
+    ("nine", "9"),
+    ("ten", "10"),
+    ("deux", "2"),
+    ("trois", "3"),
+    ("quatre", "4"),
+    ("cinq", "5"),
+    ("sept", "7"),
+    ("huit", "8"),
+    ("neuf", "9"),
+    ("dix", "10"),
 ];
 
 /// French, then the English word it is read as.

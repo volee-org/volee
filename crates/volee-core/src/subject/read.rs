@@ -48,9 +48,16 @@ fn bare_form(word: &str) -> String {
     word.to_owned()
 }
 
-fn is_number(word: &str) -> bool {
+/// The number that `word` is, written one way: `093`, `v93` and `93` are one.
+fn number_of(word: &str) -> Option<&str> {
     let digits = word.strip_prefix('v').unwrap_or(word);
-    !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()) || NUMBERS.contains(&word)
+    if !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()) {
+        let short = digits.trim_start_matches('0');
+        return Some(if short.is_empty() { "0" } else { short });
+    }
+    let mut letters = NUMBERS.iter();
+    let (_, number) = letters.find(|(letters, _)| *letters == word)?;
+    Some(number)
 }
 
 /// What the repository says to the words: its name and its folders.
@@ -95,7 +102,7 @@ impl Ground {
                 .iter()
                 .any(|list| list.contains(&word.as_str()));
             let letter = word.len() == 1;
-            if !listed && !letter && !is_number(word) {
+            if !listed && !letter && number_of(word).is_none() {
                 kept.entry(key(word)).or_insert_with(|| word.clone());
             }
         }
@@ -165,6 +172,9 @@ pub(super) struct Text {
     /// The paths it writes.
     pub(super) paths: Vec<String>,
     numbers: Vec<Number>,
+    /// Every number it says, an issue or not: `0.33.0` is one. No subject
+    /// word, but two texts that say different ones are not equal.
+    counts: BTreeSet<String>,
 }
 
 impl Text {
@@ -173,6 +183,7 @@ impl Text {
         // letters are no words of the subject.
         let mut words: Vec<String> = Vec::new();
         let mut numbers = Vec::new();
+        let mut counts = BTreeSet::new();
         for token in raw.split_whitespace() {
             if let Some(number) = number_in(token, &words, &ground.name) {
                 let before = words.iter().rev();
@@ -185,8 +196,14 @@ impl Text {
                     words.truncate(words.len() - 2);
                 }
                 numbers.push(Number { number, landmark });
+                counts.insert(number.to_string());
             } else if !token.contains("://") && paths_in(token).is_empty() {
-                words.extend(words_of(token));
+                let spoken = words_of(token);
+                let said: Vec<&str> = spoken.iter().filter_map(|word| number_of(word)).collect();
+                if !said.is_empty() {
+                    counts.insert(said.join("."));
+                }
+                words.extend(spoken);
             }
         }
         let words = ground.subject(&words);
@@ -201,7 +218,13 @@ impl Text {
             words,
             paths: paths_in(raw),
             numbers,
+            counts,
         }
+    }
+
+    /// Whether both say numbers, and not the same ones: `ADR 93` and `ADR 94`.
+    pub(super) fn counts_differ(&self, other: &Self) -> bool {
+        !self.counts.is_empty() && !other.counts.is_empty() && self.counts != other.counts
     }
 
     /// Every number it names.

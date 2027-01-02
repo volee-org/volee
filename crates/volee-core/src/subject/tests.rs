@@ -177,6 +177,18 @@ const ROWS: &[Row] = &[
         ("redesign-landing-page", "Redesign the landing page"),
         "other",
     ),
+    row(
+        16,
+        ("write-adr-93", "Write ADR 93"),
+        ("write-adr-94", "Write ADR 94"),
+        "unsure D1",
+    ),
+    row(
+        17,
+        ("cart-loses-items-12", "Cart loses its items, #12"),
+        ("cart-loses-items-13", "Cart loses its items, #13"),
+        "unsure D1",
+    ),
 ];
 
 #[test]
@@ -353,6 +365,27 @@ fn a_number_is_an_issue_of_this_repository_or_nothing() {
     ] {
         let judged = asked(&side("", words), std::slice::from_ref(&mission));
         assert_eq!(short(&judged), answer, "{words}");
+    }
+}
+
+#[test]
+fn only_different_numbers_on_both_sides_take_same_away() {
+    for (mission, launch, answer) in [
+        ("Write ADR 93", "Write ADR 093", "same S3"),
+        ("Write ADR 93", "Write the ADR", "same S3"),
+        ("Draw three menus", "Draw 3 menus", "same S3"),
+        ("Draw trois menus", "Draw six menus", "unsure D1"),
+        ("Write ADR 93", "Write ADR 93 and 94", "unsure D1"),
+        (
+            "Prepare the notes of 0.33.0",
+            "Prepare the notes of 0.3.30",
+            "unsure D1",
+        ),
+        // The same issue is the same subject, whatever else is counted.
+        ("Round 3 prices, #12", "Round 4 prices, #12", "same S1"),
+    ] {
+        let judged = asked(&side("one", launch), &[open(side("one", mission))]);
+        assert_eq!(short(&judged), answer, "{mission}, {launch}");
     }
 }
 

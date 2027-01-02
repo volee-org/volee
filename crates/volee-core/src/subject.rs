@@ -405,7 +405,9 @@ impl Pair<'_> {
         if !launch.all.is_empty() && launch.all == mission.all {
             return Some(Fact::SameWords(launch.raw.clone()));
         }
-        let equal = launch.words.keys().eq(mission.words.keys());
+        // The numbers are no subject words, so they are asked here. S2 needs
+        // nothing: they are among the words it compares.
+        let equal = launch.words.keys().eq(mission.words.keys()) && !launch.counts_differ(mission);
         let place = |key: &String| !self.ground.named_by(key).is_empty();
         if equal && !launch.words.keys().all(place) && self.one_stem() {
             return Some(Fact::SameSubject(written(&launch.words)));

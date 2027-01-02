@@ -66,7 +66,7 @@ everything. Then the files its branch changed, which git says.
 | --- | --- | --- |
 | S1 | each side names one issue or pull request, and it is the same one of this repository | **same** |
 | S2 | the same words, once cleaned of accents and case | **same** |
-| S3 | the same stem, and the same set of subject words, one of which is no area | **same** |
+| S3 | the same stem, and the same set of subject words, one of which is no area; and not when each says numbers and they differ | **same** |
 | V | both sides name areas, and none is common | **other**, whatever words they share |
 | D1 | two subject words in common, or all those of one side | unsure |
 | D2 | all the subject words of one side are areas, and the other side names one of them, or its branch changed files there | unsure |
@@ -165,6 +165,8 @@ They are the unit tests of `crates/volee-core/src/subject.rs`.
 | 13 | `refunds`: "Add refunds to the checkout" | `remboursements`: "Ajoute les remboursements au paiement" | same | S3, by two pairs of the table |
 | 14 | "Redesign the landing page", finished and merged | "Redesign the landing page" | other | a finished mission is no candidate, and is named |
 | 15 | "Finish the site" | "Redesign the landing page" | other, **missed** | `landing` names no area; found only if a folder of the site has that name |
+| 16 | "Write ADR 93" | "Write ADR 94" | unsure | the numbers differ, so not S3; D1 |
+| 17 | "Cart loses its items, #12" | the same words, #13 | unsure | the same |
 
 **Said plainly.** Case 2, one of the two that started this, is only reached as unsure, and only by the
 fixed family `site`: without it there is no word in common. Case 1 is same with the words above, and falls
