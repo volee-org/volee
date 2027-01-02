@@ -13,6 +13,13 @@ autant partie de cette page que le reste, et [Qui est qui](roles.md) montre chaq
 
 ## Lancer un lead
 
+Pour ouvrir volee, tapez `volee` dans un terminal, dans n'importe quel dossier. La première fois, [Premiers
+pas](../start/first-steps.md#ouvrir-volee-pour-la-première-fois) vous guide dans ses quelques écrans.
+
+volee doit d'abord connaître votre projet : un lead reçoit la liste des projets que volee connaît, et sa consigne est
+de ne pas regarder ailleurs. Vous les choisissez la première fois. Pour en ajouter un plus tard :
+`volee repos add <son dossier>`.
+
 1. Dans volee, tapez `espace`, `a`, `l`, l'un après l'autre.
 2. Donnez-lui un nom et dites ce que vous voulez. Vous pouvez laisser cette ligne vide.
 3. Lancez-le avec `↵`. Sa conversation s'ouvre dans volee : tapez `i` pour lui écrire.
@@ -58,7 +65,8 @@ qu'il confie la demande. Sinon il en ouvre une, sous l'une de deux formes :
 - **Plusieurs agents, ou plusieurs projets.** Le lead lance un **coordinateur**, un agent qui mène une mission : il
   découpe l'objectif, donne chaque partie à un worker, et les suit jusqu'au bout.
 
-Ici l'objectif touche deux projets, donc le lead ouvre la mission `links` avec un coordinateur. Il écrit l'objectif
+Ici votre phrase nomme deux projets dès le départ, donc le lead ouvre la mission `links` avec un coordinateur. Dans
+[Qui est qui](roles.md#lobjectif-grandit), le même travail commence plus petit, avec un seul agent, puis grandit. Le lead écrit l'objectif
 pour qu'il se suffise à lui-même : les agents sous ses ordres ne voient pas votre conversation avec le lead.
 
 C'est la même mission que celle que vous ouvrez vous-même avec `espace`, `a`, `w` ou `espace`, `a`, `m`, et vous
@@ -71,34 +79,55 @@ Cette partie, c'est volee qui la fait. volee est un programme aux règles fixes,
 part :
 
 - **Une branche pour la mission dans chaque projet**, ici `mission/links`.
-- **Une copie du projet pour chaque worker**, pour que deux agents n'écrivent jamais dans le même dossier. Le
-  premier worker d'un projet travaille directement sur la branche de la mission. Chacun des autres a un dossier à
-  lui, et livre dans cette branche.
+- **Une copie du projet où travailler.** Aucun worker lancé par la mission ne travaille dans votre propre dossier.
+  Dans chaque projet, le premier travaille dans la copie que volee crée pour la mission, directement sur sa branche.
+  Chacun des autres reçoit une copie à lui, et **livre** : il apporte ses commits dans cette branche.
 - **Les outils du projet**, si vous l'avez accepté : dans une nouvelle copie, volee peut lancer les commandes qui
   installent ce dont le projet a besoin, avant que l'agent démarre. Il lance exactement les commandes auxquelles
   vous avez dit oui, et rien que vous n'ayez vu. [Préparer les copies](../reference/commands.md#préparer-les-copies)
 
 Le coordinateur donne ensuite sa partie à chaque worker, et dit quels fichiers sont les siens et lesquels sont à un
-autre.
+autre. Ici, `links-shop` travaille dans `shop`, et `links-docs` dans `shop-docs`.
 
-<!-- SCREEN 2: the tree once launched. Marks: (1) lead-shop on top; (2) the mission links; (3) its coordinator;
-     (4) the worker in shop; (5) the worker in shop-docs, both at work. -->
+![L'arbre, une fois la mission lancée. En haut, la carte LEAD lead-shop, au repos, missions 1, workers 2. Sous elle, la carte MISSION links, au travail, pour shop et shop-docs. Sous la mission, deux cartes : links-docs et links-shop, toutes deux au travail.](../../../../../public/lead/tree.webp)
+
+1. Le lead, `lead-shop`. Il est `idle` (au repos) : ce sont les autres qui travaillent.
+2. La mission `links`, avec ses deux projets.
+3. Son coordinateur : la session qui est derrière cette même carte. La carte porte le nom de la mission.
+4. Le worker `links-shop`, dans `shop`.
+5. Le worker `links-docs`, dans `shop-docs`.
+
+Les agents de ces écrans sont joués : aucun modèle d'IA n'a tourné. Les écrans sont ceux de volee 0.34.0.
 
 ### 4. Les workers travaillent, et leurs questions remontent
 
 Chaque worker connaît sa tâche et rien d'autre. Il écrit, teste ce qu'il touche, fait ses commits, et finit par un
 court compte rendu : ce qu'il a fait, ce qu'il a vérifié, ce qu'il n'a pas vérifié.
 
-- **Une question technique** va au coordinateur de sa mission, par message.
+- **Une question technique** est un message entre agents. Elle va à l'agent du dessus, qui y répond : ici, le
+  coordinateur. Dans une mission sans coordinateur, c'est le lead qui a lancé le worker. Si vous l'avez lancé
+  vous-même et qu'aucun agent n'est au-dessus de lui, c'est à vous qu'il demande.
 - **Un compte rendu** va à l'agent du dessus : d'un worker au coordinateur, du coordinateur au lead. volee le
   transmet, et réveille celui du dessus s'il se repose.
 - **Une autorisation**, par exemple pour lancer une commande, vient à vous. Aucun agent n'autorise jamais une
   commande pour un autre, pas même un lead.
-- **Une question pour vous** vient à vous aussi, sauf si vous laissez le lead y répondre : voir
-  [plus bas](#le-laisser-répondre-aux-questions-pour-vous).
+- **Une question pour vous** porte sur ce que vous seul pouvez décider. Elle arrive avec des choix, et volee la garde
+  jusqu'à ce qu'on y réponde : vous, ou le lead au-dessus de cet agent si vous [l'avez
+  permis](#le-laisser-répondre-aux-questions-pour-vous). Un coordinateur n'y répond jamais.
 
-<!-- SCREEN 3: the same tree, one worker in red, waiting for a permission. Marks: (1) the red card; (2) the line at
-     the top that counts who waits for you; (3) lead-shop, which is not asked. -->
+![Le même arbre, avec tout l'écran autour. La carte de links-docs est rouge : permission, npm publish. La ligne du haut dit 1 waits for you, links-docs. La carte de lead-shop dit 1 worker waits.](../../../../../public/lead/permission.webp)
+
+1. La carte de `links-docs` est rouge : il demande une autorisation, pour lancer `npm publish`.
+2. La ligne du haut compte ceux qui vous attendent, et les nomme.
+3. `lead-shop` montre seulement qu'un de ses workers attend. Ce n'est pas à lui qu'on demande.
+
+`M` ouvre la demande :
+
+![Messages, sur la demande de links-docs : il vous demande une autorisation. Il veut lancer la commande npm publish. Une ligne en rouge dit qu'une version publiée ne peut pas être remplacée. Puis les choix : autoriser cette fois seulement, refuser, répondre dans son propre terminal.](../../../../../public/lead/permission-asked.webp)
+
+1. Qui demande, et quoi : une autorisation.
+2. La commande.
+3. Votre réponse, *Allow, this time only* (autoriser, cette fois seulement).
 
 ### 5. Le lead suit, et vous apporte ce qui vous revient
 
@@ -109,20 +138,34 @@ choix.
 
 Pendant ce temps, vous pouvez lui parler d'autre chose : ce n'est pas lui qui code.
 
-<!-- SCREEN 4: a question of a worker, and who answered it. Marks: (1) the question; (2) the word that says who
-     answered. -->
+![Messages, sur une question de links-shop : le guide renvoie à une page qui n'existe plus, que faire de ce lien ? Les choix : retirer le lien, le faire pointer vers la nouvelle page, répondre dans son propre terminal, ou répondre avec vos mots.](../../../../../public/lead/question.webp)
+
+1. La question de `links-shop`, gardée pour vous.
+2. Ses choix. `i` permet de répondre avec vos mots.
+
+Si vous [l'avez permis](#le-laisser-répondre-aux-questions-pour-vous), le lead peut répondre à celle-ci à votre place.
+Cet écran ne le montre pas : ici, la question vous attend.
 
 ### 6. Vous lisez, vous laissez une remarque, vous fusionnez
 
 Quel que soit le nombre d'agents, une mission crée une seule branche par projet. Ici il y a deux changements à
-lire : un dans `shop`, un dans `shop-docs`. Vous [lisez chacun](read-and-merge.md), vous écrivez une remarque sur
+lire : un dans `shop`, un dans `shop-docs`. To review (à relire, `R`) les montre l'un après l'autre, dans l'ordre de la
+mission : le second arrive une fois le premier fusionné. Vous [lisez chacun](read-and-merge.md), vous écrivez une remarque sur
 une ligne si quelque chose ne va pas, et vous fusionnez.
 
 Ou vous demandez au lead de le faire : « fusionne la mission links ». Il ne fusionne que si vous le demandez, et
 volee refuse sa fusion quand les derniers tests ont échoué.
 
-<!-- SCREEN 5: To review, the finished mission. Marks: (1) the change of shop; (2) the change of shop-docs; (3) the
-     keys to read and to merge. -->
+![To review, avec un travail fini : links, mission, shop. Il a fini. Les choix : lire le résultat, le garder pour plus tard, vu : le ranger.](../../../../../public/lead/review.webp)
+
+1. Le travail à lire, et son projet : `shop`. Celui de `shop-docs` vient après.
+2. `Read the result` (lire le résultat) ouvre le changement :
+
+![La relecture de links, de mission/links vers main, 1 commit. À gauche, les fichiers à lire : guide.md. À droite, son changement, une ligne ajoutée.](../../../../../public/lead/review-changes.webp)
+
+1. Ce qu'il reste à lire. Sur la même ligne, les touches pour l'explication, pour la relecture par IA et pour finir la
+   relecture.
+2. Le changement, fichier par fichier.
 
 ### 7. Le lead propose de clore
 
@@ -130,8 +173,10 @@ Quand tout est fusionné, le lead vous demande s'il faut clore la mission. Avec 
 d'abord ce qui s'arrête, ce qui part et ce qui reste. [Ranger](tidy-up.md) Rien ne se clôt sans votre accord, sauf si
 vous avez choisi dans les réglages que volee clôt les missions finies.
 
-<!-- SCREEN 6: the question of the lead, Close the mission?, held for the person. Marks: (1) the question; (2) its
-     choices. -->
+![Messages, sur une question de lead-shop : la mission links est finie, faut-il la clore ? Les choix : clore la mission, la garder ouverte, répondre dans son propre terminal, ou répondre avec vos mots.](../../../../../public/lead/close.webp)
+
+1. La question du lead, gardée pour vous. Ses mots sont un exemple : un vrai lead écrit les siens.
+2. Ses deux choix.
 
 Ce que donne une telle journée à l'écran, avec un seul agent : [le film d'un travail, de sa phrase à sa fusion](../start/first-steps.md#tout-le-chemin-en-un-film).
 
@@ -140,17 +185,21 @@ Ce que donne une telle journée à l'écran, avec un seul agent : [le film d'un 
 Les lignes sont les moments d'un travail. La mission elle-même ne fait rien : c'est un objectif, une branche et une
 liste. « volee » est le programme : ce qu'il fait, aucune IA ne le fait.
 
+volee n'a pas de colonne à lui. Avant qu'un worker démarre, c'est volee qui crée la branche de la mission et les
+copies, et qui lance les commandes que vous avez acceptées.
+
 | Moment | Vous | Le lead (un agent) | Le coordinateur de la mission (un agent) | Les workers (des agents) |
 | --- | --- | --- | --- | --- |
 | Décider l'objectif | Vous le dites, avec vos mots | Demande ce qui lui manque, et écrit un objectif qui se suffit à lui-même | Le découpe en parties, une pour chaque worker | Reçoivent une partie chacun |
-| Préparer le lieu de travail | Vous acceptez une fois les commandes qui préparent une copie | Rien | Dit quels fichiers sont à qui. Avant cela volee, qui n'est pas un agent, crée la branche de la mission et une copie pour chaque worker, et lance les commandes que vous avez acceptées | Démarrent dans une copie qui est prête |
+| Préparer le lieu de travail | Vous acceptez une fois les commandes qui préparent une copie | Rien | Dit quels fichiers sont à qui | Démarrent dans une copie qui est prête |
 | Écrire du code | Si vous voulez | Non : il lui est dit de ne pas le faire, et il démarre sans ses outils d'édition | Non : il lui est dit de ne pas le faire | Oui |
 | Tester | Si vous voulez | Non | Vérifie le travail quand un compte rendu arrive | Testent ce qu'ils touchent, puis lancent tous les tests une fois tous les commits faits. volee lit le résultat |
 | Suivre | L'arbre montre qui travaille pour qui | Lit les comptes rendus de ses missions | Lit les comptes rendus de ses workers. volee transmet chaque compte rendu | Finissent chaque tour par un compte rendu |
-| Répondre à une question | Oui, toujours | Seulement si vous l'avez activé, et seulement pour les agents sous ses ordres | Répond aux questions techniques de ses workers, et tranche quand deux d'entre eux veulent le même fichier | Demandent |
+| Répondre à une question gardée pour vous | Oui, toujours | Seulement si vous l'avez activé, et seulement pour les agents sous ses ordres | Jamais | La posent |
+| Répondre à une question technique, envoyée par message | Quand aucun agent n'est au-dessus de celui qui la pose | Pour les agents qu'il a lancés lui-même | Pour ses workers. Il tranche aussi quand deux d'entre eux veulent le même fichier | La posent |
 | Autoriser une commande | Vous seul | Jamais | Jamais | Jamais |
 | Lire le travail | Oui | D'après les comptes rendus | Le vérifie. [Une relecture par IA](ai-review.md) si vous en demandez une | Non |
-| Fusionner | Oui | Seulement quand vous le demandez. volee refuse quand les derniers tests ont échoué | Jamais | Livrent dans la branche de la mission, jamais dans votre branche principale |
+| Fusionner | Oui | Seulement quand vous le demandez. volee refuse quand les derniers tests ont échoué | Jamais | Livrent : ils apportent leurs commits dans la branche de la mission, jamais dans votre branche principale |
 | Clore la mission | Oui | Seulement avec votre accord | Jamais, même si un autre agent le demande | Jamais |
 
 Il y a trois sortes de lignes dans ce tableau, et elles n'ont pas la même force :
@@ -240,7 +289,7 @@ défile, et son cadre compte les agents hors de vue, en rouge quand l'un d'eux v
   [répondez là, ou dans la conversation](answer-an-agent.md).
 - **Un seul cas passe d'abord par le lead** : un agent finit son tour par une question dans ses propres mots,
   comme « je continue ? », sans la poser vraiment. L'agent qui le dirige a cinq minutes pour répondre.
-  Ensuite, c'est vous qu'il attend.
+  Ensuite, c'est vous que la question attend.
 - **Le lead est informé du reste.** Quand un agent sous ses ordres finit, échoue ou demande quelque chose,
   volee prévient le lead et le réveille s'il est au repos. Pour garder les comptes rendus jusqu'à son
   prochain tour, changez *reports* (comptes rendus) dans les réglages (`,`). Un agent arrêté par une limite
@@ -266,8 +315,8 @@ choisissez.
 | Qui peut | Vous | Un lead | Un autre agent |
 | --- | --- | --- | --- |
 | Autoriser une commande | Oui | Non | Non |
-| Répondre à la question d'un autre agent | Oui | Seulement si vous l'avez permis, et pour les agents sous ses ordres | Non |
-| Donner un avis | Oui | Non | Non |
+| Répondre à une question gardée pour vous, posée par un autre agent | Oui | Seulement si vous l'avez permis, et pour les agents sous ses ordres | Non |
+| Donner un [avis](answer-an-agent.md#donner-votre-avis), quand un agent montre quelque chose et continue sans attendre | Oui | Non | Non |
 | Fusionner | Oui | Le travail de ses agents, à la condition ci-dessous | Non |
 | Changer le modèle ou le niveau d'effort d'un agent | Oui | Pour les agents sous ses ordres | Non |
 | Changer ce qu'un agent peut faire sans demander | Oui | Non | Non |
@@ -275,6 +324,10 @@ choisissez.
 | Clore une mission | Oui | Une mission sous ses ordres, ou une mission qu'aucun lead en marche ne dirige | Non |
 | Lancer un agent | Oui | Oui | **Oui** |
 | Lancer un lead | Oui | Oui | Non |
+
+**Une question gardée pour vous n'est pas un message.** Les agents s'écrivent aussi entre eux, et se répondent : un
+coordinateur répond aux questions techniques de ses workers. [Les deux, côte à
+côte](#4-les-workers-travaillent-et-leurs-questions-remontent)
 
 **volee refuse la fusion à un lead** quand les derniers tests ont échoué, ou tant que les vérifications de la
 pull request échouent, tournent encore ou ne peuvent pas être lues. Si volee ne voit aucune vérification, le lead
@@ -298,8 +351,11 @@ code se fusionne [par une pull request ouverte](read-and-merge.md#fusionner).
 C'est désactivé au départ. Ouvrez les réglages avec `,` et activez *the lead answers for me* (le lead répond
 pour moi). volee vous demande de confirmer avec `y`.
 
-**Son accord vaut alors le vôtre**, même pour publier. Il ne répond jamais à une demande d'autorisation. Vous
-pouvez toujours répondre avant lui. S'il ne dit rien pendant deux minutes, volee vous appelle.
+**Son accord vaut alors le vôtre**, même quand un agent demande s'il peut pousser, ou publier ou installer une version
+de votre projet. Il ne répond jamais à une demande d'autorisation. Vous pouvez toujours répondre avant lui. S'il ne
+dit rien pendant deux minutes, volee vous appelle. Ces deux minutes concernent une question gardée pour vous, posée
+avec ses choix. Les cinq minutes [plus haut](#suivre-sans-tout-lire) concernent une question qu'un agent a seulement
+laissée dans son texte.
 
 Tant que c'est activé, la ligne du haut dit `the lead answers for you` (le lead répond pour vous), avec la touche
 pour reprendre la main. Claude Code peut encore vous demander votre accord avant une fusion : les réglages le disent, et `volee doctor`

@@ -13,6 +13,12 @@ rest, and [Who is who](roles.md) shows each role on the screen.
 
 ## Start a lead
 
+To open volee, type `volee` in a terminal, in any folder. The first time, [First
+steps](../start/first-steps.md#open-volee-for-the-first-time) goes through its short screens.
+
+volee must know your project first: a lead gets the list of the projects volee knows, and is told to look nowhere
+else. You choose them the first time. To add one later: `volee repos add <its folder>`.
+
 1. In volee, press `space`, `a`, `l`, one after the other.
 2. Give it a name, and say what you would like. You can leave that empty.
 3. `↵` starts it. Its conversation opens in volee: `i` to write to it.
@@ -57,7 +63,8 @@ opens one, in one of two shapes:
 - **Several agents, or several projects.** The lead starts a **coordinator**, an agent that leads one mission: it
   splits the goal, gives each part to a worker, and follows them to the end.
 
-Here the goal touches two projects, so the lead opens the mission `links` with a coordinator. It writes the goal so
+Here your sentence names two projects from the start, so the lead opens the mission `links` with a coordinator. In
+[Who is who](roles.md#the-goal-grows), the same work starts smaller, with one agent, and grows. The lead writes the goal so
 that it is enough on its own: the agents under it do not see your conversation with the lead.
 
 It is the same mission as the one you open yourself with `space`, `a`, `w` or `space`, `a`, `m`, and you can still
@@ -68,33 +75,55 @@ open one that way under your lead. The lead opens missions and starts agents wit
 This part is volee's. volee is a program with fixed rules, not an agent, and no AI takes part in it:
 
 - **One branch for the mission in each project**, `mission/links` here.
-- **A copy of the project for each worker**, so that two agents never write in the same folder. The first worker of
-  a project works right on the branch of the mission. Each other one has a folder of its own, and delivers into
-  that branch.
+- **A copy of the project to work in.** No worker that the mission starts works in your own folder. In each project,
+  the first one works in the copy volee makes for the mission, right on its branch. Each other one gets a copy of
+  its own, and **delivers**: it brings its commits into that branch.
 - **The tools of the project**, if you agreed to it: in a new copy, volee can run the commands that install what
   the project needs, before the agent starts. It runs exactly the commands you said yes to, and nothing you did not
   see. [Prepare the copies](../reference/commands.md#prepare-the-copies)
 
-The coordinator then gives each worker its part, and says which files are its own and which are another's.
+The coordinator then gives each worker its part, and says which files are its own and which are another's. Here
+`links-shop` works in `shop`, and `links-docs` in `shop-docs`.
 
-<!-- SCREEN 2: the tree once launched. Marks: (1) lead-shop on top; (2) the mission links; (3) its coordinator;
-     (4) the worker in shop; (5) the worker in shop-docs, both at work. -->
+![The tree once the mission is launched. At the top, the card LEAD lead-shop, idle, missions 1, workers 2. Under it, the card MISSION links, working, for shop and shop-docs. Under the mission, two cards: links-docs and links-shop, both working.](../../../../public/lead/tree.webp)
+
+1. The lead, `lead-shop`. It is `idle`: the others work.
+2. The mission `links`, with its two projects.
+3. Its coordinator: the session behind that same card. The card has the name of the mission.
+4. The worker `links-shop`, in `shop`.
+5. The worker `links-docs`, in `shop-docs`.
+
+The agents of these screens are played: no AI model ran. The screens are those of volee 0.34.0.
 
 ### 4. The workers work, and their questions go up
 
 Each worker knows its task and nothing else. It writes, tests what it touches, commits, and ends with a short
 report: what it did, what it checked, what it did not.
 
-- **A technical question** goes to the coordinator of its mission, by message.
+- **A technical question** is a message between agents. It goes to the agent above, which answers it: here, the
+  coordinator. In a mission without a coordinator, that is the lead that started the worker. When you started it
+  yourself and no agent is above it, it asks you.
 - **A report** goes to the agent above: from a worker to the coordinator, from the coordinator to the lead. volee
   carries it, and wakes the one above if it rests.
 - **A permission**, such as running a command, comes to you. No agent ever allows a command for another, a lead
   included.
-- **A question for you** comes to you too, unless you let the lead answer it: see
-  [below](#let-it-answer-questions-for-you).
+- **A question for you** is about what only you can decide. It comes with choices, and volee holds it until it is
+  answered: by you, or by the lead above that agent if you [turned that on](#let-it-answer-questions-for-you). A
+  coordinator never answers it.
 
-<!-- SCREEN 3: the same tree, one worker in red, waiting for a permission. Marks: (1) the red card; (2) the line at
-     the top that counts who waits for you; (3) lead-shop, which is not asked. -->
+![The same tree, with the whole screen around it. The card of links-docs is red: permission, npm publish. The top line says 1 waits for you, links-docs. The card of lead-shop says 1 worker waits.](../../../../public/lead/permission.webp)
+
+1. The card of `links-docs` is red: it asks for a permission, to run `npm publish`.
+2. The top line counts who waits for you, and names it.
+3. `lead-shop` only shows that one of its workers waits. It is not the one that is asked.
+
+`M` opens the request:
+
+![Messages, on the request of links-docs: it asks you a permission. It wants to run the command npm publish. A line in red says that a published version cannot be replaced. Then the choices: allow this time only, deny, answer it in its own terminal.](../../../../public/lead/permission-asked.webp)
+
+1. Who asks, and what: a permission.
+2. The command.
+3. Your answer, for this time only.
 
 ### 5. The lead follows, and brings you what is yours
 
@@ -104,20 +133,33 @@ it proposes. What only you can decide reaches you as a question, with choices.
 
 Meanwhile you can talk to it about something else: it is not the one that codes.
 
-<!-- SCREEN 4: a question of a worker, and who answered it. Marks: (1) the question; (2) the word that says who
-     answered. -->
+![Messages, on a question of links-shop: the guide links to a page that no longer exists, what do I do with that link? The choices: remove the link, point it to the new page, answer it in its own terminal, or answer in your own words.](../../../../public/lead/question.webp)
+
+1. The question of `links-shop`, held for you.
+2. Its choices. `i` answers in your own words.
+
+If you [turned that on](#let-it-answer-questions-for-you), the lead may answer this one in your place. This screen
+does not show it: here the question waits for you.
 
 ### 6. You read, you leave a remark, you merge
 
 However many agents worked, a mission makes one branch in each project. Here there are two changes to read: one in
-`shop`, one in `shop-docs`. You [read each one](read-and-merge.md), you write a remark on a line if something is
+`shop`, one in `shop-docs`. To review (`R`) shows them one after the other, in the order of the mission: the second
+comes once the first is merged. You [read each one](read-and-merge.md), you write a remark on a line if something is
 wrong, and you merge.
 
 Or you tell the lead to: "merge the links mission". It merges only when you ask, and volee refuses its merge when
 the last tests failed.
 
-<!-- SCREEN 5: To review, the finished mission. Marks: (1) the change of shop; (2) the change of shop-docs; (3) the
-     keys to read and to merge. -->
+![To review, with one finished work: links, mission, shop. It has finished. The choices: read the result, keep it for later, seen: put it away.](../../../../public/lead/review.webp)
+
+1. The work to read, and its project: `shop`. The one of `shop-docs` comes after it.
+2. `Read the result` opens the change:
+
+![The review of links, mission/links into main, 1 commit. On the left, the files to read: guide.md. On the right, its change, one line added.](../../../../public/lead/review-changes.webp)
+
+1. What is left to read. On the same line, the keys for the explanation, for the AI review and to end the review.
+2. The change, file by file.
 
 ### 7. The lead proposes to close
 
@@ -125,8 +167,10 @@ When everything is merged, the lead asks you whether to close the mission. On yo
 first what stops, what goes and what stays. [Tidy up](tidy-up.md) Nothing closes without your yes, unless you chose in
 the settings that volee closes finished missions.
 
-<!-- SCREEN 6: the question of the lead, Close the mission?, held for the person. Marks: (1) the question; (2) its
-     choices. -->
+![Messages, on a question of lead-shop: the mission links is finished, close it? The choices: close the mission, keep it open, answer it in its own terminal, or answer in your own words.](../../../../public/lead/close.webp)
+
+1. The question of the lead, held for you. Its words are an example: a real lead writes its own.
+2. Its two choices.
 
 What such a day looks like on screen, with one agent: [the film of one work, from its sentence to its merge](../start/first-steps.md#the-whole-way-in-one-film).
 
@@ -135,17 +179,21 @@ What such a day looks like on screen, with one agent: [the film of one work, fro
 The rows are the moments of a work. The mission itself does nothing: it is a goal, a branch and a list. "volee" is
 the program: what it does, no AI does.
 
+volee has no column of its own. Before a worker starts, it is volee that makes the branch of the mission and the
+copies, and runs the commands you agreed to.
+
 | Moment | You | The lead (an agent) | The coordinator of the mission (an agent) | The workers (agents) |
 | --- | --- | --- | --- | --- |
 | Decide the goal | You say it, in your words | Asks what it lacks, and writes a goal that is enough on its own | Splits it into parts, one for each worker | Get one part each |
-| Prepare the place of work | You agree once to the commands that prepare a copy | Nothing | Says which files are whose. Before that, volee, which is not an agent, makes the branch of the mission and a copy for each worker, and runs the commands you agreed to | Start in a copy that is ready |
+| Prepare the place of work | You agree once to the commands that prepare a copy | Nothing | Says which files are whose | Start in a copy that is ready |
 | Write code | If you like | No: it is told not to, and starts without its editing tools | No: it is told not to | Yes |
 | Test | If you like | No | Checks the work when a report comes | Test what they touch, then run all the tests once all is committed. volee reads the result |
 | Follow | The tree shows who works for whom | Reads the reports of its missions | Reads the reports of its workers. volee carries every report | End each turn with a report |
-| Answer a question | Yes, always | Only if you turned it on, and only for agents under it | Answers the technical questions of its workers, and decides when two of them want the same file | Ask |
+| Answer a question held for you | Yes, always | Only if you turned it on, and only for agents under it | Never | Ask it |
+| Answer a technical question, sent by message | When no agent is above the one that asks | For the agents it started itself | For its workers. It also decides when two of them want the same file | Ask it |
 | Allow a command | Only you | Never | Never | Never |
 | Read the work | Yes | From the reports | Checks it. [An AI review](ai-review.md) if you ask for one | No |
-| Merge | Yes | Only when you ask. volee refuses when the last tests failed | Never | Deliver into the branch of the mission, never into your main branch |
+| Merge | Yes | Only when you ask. volee refuses when the last tests failed | Never | Deliver: bring their commits into the branch of the mission, never into your main branch |
 | Close the mission | Yes | Only on your yes | Never, even when another agent asks | Never |
 
 Three kinds of lines are in this table, and they are not equally strong:
@@ -231,8 +279,8 @@ agents out of sight, in red when one of them waits for you.
 - **Red** still means you. A permission, and by default a question, comes to you, whoever the
   agent works for. Messages gathers them all: [answer there, or in the conversation](answer-an-agent.md).
 - **One case goes to the lead first**: an agent that ends its turn on a question in its own words, such as
-  "shall I go on?", without really asking it. The agent in charge of it has five minutes to answer. After that,
-  it waits for you.
+  "shall I go on?", without really asking it. The agent in charge of it has five minutes to answer. After
+  that, the question waits for you.
 - **The lead hears the rest.** When an agent under it ends, fails or asks, volee tells the lead,
   and wakes it if it rests. To keep the reports for its next turn, change *reports* in the
   settings (`,`). An agent that a usage limit stopped makes one report, and wakes nobody: waking the lead
@@ -256,8 +304,8 @@ fresh conversation for it](good-practice.md#a-lead-that-has-grown-heavy), with i
 | Who may | You | A lead | Any other agent |
 | --- | --- | --- | --- |
 | Allow a command | Yes | No | No |
-| Answer another agent's question | Yes | Only if you turn it on, and only for agents under it | No |
-| Give an opinion | Yes | No | No |
+| Answer a question held for you, asked by another agent | Yes | Only if you turn it on, and only for agents under it | No |
+| Give an [opinion](answer-an-agent.md#give-your-opinion), when an agent shows something and goes on without waiting | Yes | No | No |
 | Merge | Yes | Work under it, on the condition below | No |
 | Change an agent's model or effort | Yes | Agents under it | No |
 | Change what an agent may do without asking | Yes | No | No |
@@ -265,6 +313,9 @@ fresh conversation for it](good-practice.md#a-lead-that-has-grown-heavy), with i
 | Close a mission | Yes | One under it, or one with no running lead above it | No |
 | Start an agent | Yes | Yes | **Yes** |
 | Start a lead | Yes | Yes | No |
+
+**A question held for you is not a message.** Agents also write to one another, and answer: a coordinator answers the
+technical questions of its workers. [The two, side by side](#4-the-workers-work-and-their-questions-go-up)
 
 **volee refuses a lead's merge** when the last tests failed, or while the checks of the pull request fail,
 still run or cannot be read. When volee sees no check at all, the lead may merge. Right after a push, volee waits
@@ -285,8 +336,10 @@ request](read-and-merge.md#merge).
 
 Off at first. `,` opens the settings: *the lead answers for me*. volee asks for your `y`.
 
-**Its yes then counts as yours**, for a publication too. It never answers a permission. You can
-still answer first. When the lead says nothing for two minutes, the question calls you.
+**Its yes then counts as yours**, even when an agent asks whether it may push, or publish or install a version of your
+project. It never answers a permission. You can still answer first. When the lead says nothing for two minutes, the
+question calls you. These two minutes are for a question held for you, asked with its choices. The five minutes
+[above](#follow-without-reading-everything) are for a question that an agent only left in its text.
 
 While it is on, the top line says `the lead answers for you`, with the key that takes it back. Claude Code may
 still ask you before a merge: the settings say so, and so does `volee doctor`.
