@@ -52,6 +52,7 @@ use crate::fresh::values::Values;
 use crate::fresh::when::heavy_words;
 use crate::missions::{cited, inline, whose};
 
+mod goes_on;
 mod heavy;
 pub(crate) mod quiet;
 
@@ -206,6 +207,9 @@ pub(crate) struct Event {
     /// Whether it asks the parent anything (ADR 0079, 5.3): one that does not
     /// is not worth a cold wake.
     pub(crate) asks: bool,
+    /// It asks nothing for as long as another action of this mission goes on
+    /// ([`goes_on`]).
+    pub(crate) while_on: Option<String>,
 }
 
 impl Report {
@@ -294,6 +298,10 @@ pub(crate) struct Report {
     /// send it. A volee before 0.33 does not read it, and wakes again.
     #[serde(default)]
     pub(crate) spent: bool,
+    /// The mission whose other actions go on, for a report that asks nothing only for
+    /// as long as they do (ADR 0094, point 4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) while_on: Option<String>,
 }
 
 /// The reports that were set aside because too many waited for one parent, since
@@ -848,6 +856,7 @@ pub(crate) fn events(
             held_until: None,
             turned: None,
             asks: what.asks(),
+            while_on: None,
             key,
             parent: parent.session_id.clone(),
             parent_name: parent.name.clone(),
@@ -1687,6 +1696,23 @@ impl File {
         (back, lost)
     }
 
+    /// The reports that asked nothing while another action went on, and now ask
+    /// something: `still` says of a mission and a parent whether one does. Nobody
+    /// waits for a parent that was not told. Whether that changed something.
+    pub(crate) fn ask_again(&mut self, still: impl Fn(&str, &str) -> bool) -> bool {
+        let mut changed = false;
+        for report in &mut self.reports {
+            let on = report.while_on.as_deref();
+            if report.state == NoticeState::Waiting
+                && on.is_some_and(|mission| !still(mission, &report.parent))
+            {
+                (report.asks, report.while_on) = (true, None);
+                changed = true;
+            }
+        }
+        changed
+    }
+
     /// Keeps the events not said yet as waiting reports; returns the new
     /// ones. `wake` is the person's setting. A question its terminal seems to
     /// ask is not said while the hold of the card before it would still run,
@@ -1742,6 +1768,7 @@ impl File {
                 card,
                 held_until: event.held_until,
                 asks: event.asks,
+                while_on: event.while_on,
                 urged: false,
                 quiet: None,
                 quiet_at: None,
@@ -3081,6 +3108,13 @@ fn round(
                 waits.join("; "),
                 called(&whole.missions, mission)
             );
+        } else if event.asks
+            && event.key.starts_with("e:")
+            && let Some(child) = child
+        {
+            let facts = stops.get(&child.session_id);
+            event.while_on = goes_on::of(&whole, &launches, child, facts, now);
+            event.asks = event.while_on.is_none();
         }
     }
     found.extend(during(
@@ -3141,7 +3175,14 @@ fn round(
         .keys()
         .map(|parent| (parent.clone(), mode_of(practices, snapshot, parent)))
         .collect();
-    let (held, still) = update_later(path, |file| file.mark_quiet(&parents, wake, &quiet, now));
+    let goes_on = |mission: &str, parent: &str| {
+        goes_on::still(&whole, &launches, |id| stops.get(id), mission, parent, now)
+    };
+    let (held, still) = update_later(path, |file| {
+        let asked = file.ask_again(goes_on);
+        let (marked, changed) = file.mark_quiet(&parents, wake, &quiet, now);
+        (marked, changed || asked)
+    });
     for report in &still {
         let parent = report.parent_name.as_deref().unwrap_or(&report.parent);
         let said = format!(
@@ -3417,6 +3458,7 @@ fn escalate(unheard: &[Report], snapshot: &Snapshot, now: i64) -> Vec<Event> {
                 held_until: None,
                 turned: None,
                 asks: true,
+                while_on: None,
             })
         })
         .collect()

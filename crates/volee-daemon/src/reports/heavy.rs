@@ -161,6 +161,7 @@ impl Heavy<'_> {
             held_until: None,
             turned: None,
             asks: What::Heavy.asks(),
+            while_on: None,
         })
     }
 

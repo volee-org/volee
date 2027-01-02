@@ -890,6 +890,7 @@ fn waiting(file: &mut File, parent: &str, at: i64, what: What) -> String {
         quiet_at: None,
         still_said: false,
         spent: false,
+        while_on: None,
     });
     id
 }
@@ -2681,4 +2682,32 @@ fn what_is_not_committed_is_counted_and_what_git_does_not_say_is_said() {
         said(),
         "2 files are not committed in its worktree, and the last commit there is 42 min old"
     );
+}
+
+/// The report on an action done while another goes on: held, it leaves at once when that
+/// one stops, and takes its place among those that need their parent.
+#[test]
+fn a_report_held_while_another_action_goes_on_leaves_when_it_stops() {
+    use volee_proto::weight::CacheState::Cold;
+    let mut file = File::default();
+    let id = waiting(&mut file, "coord", NOW, What::Ended);
+    let report = &mut file.reports[0];
+    (report.asks, report.while_on) = (false, Some("refunds".to_owned()));
+    let cold = quiet_for("coord", Cold, 500_000);
+    let later = NOW + WAKE_EVERY_MS;
+    assert!(!file.ask_again(|mission, parent| (mission, parent) == ("refunds", "coord")));
+    assert_eq!(woken(&file, &cold, later), NOBODY);
+    // Never, and propose: it wakes as it did.
+    for mode in [Mode::Off, Mode::Propose] {
+        let quiet = Quiet {
+            mode,
+            ..cold.clone()
+        };
+        assert_eq!(woken(&file, &quiet, later), std::slice::from_ref(&id));
+    }
+    // It survives the daemon, with what it rests on.
+    let mut file: File = serde_json::from_str(&serde_json::to_string(&file).unwrap()).unwrap();
+    assert!(file.ask_again(|_, _| false));
+    assert_eq!(woken(&file, &cold, later), [id]);
+    assert!(!file.ask_again(|_, _| false));
 }
